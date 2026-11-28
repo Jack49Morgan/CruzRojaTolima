@@ -85,7 +85,7 @@ header button:focus-visible{outline-color:#fff}
 .tablewrap{overflow:auto;max-height:560px}
 table{border-collapse:collapse;width:100%;font-size:13px}
 th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
-th:first-child,td:first-child,th:nth-child(2),td:nth-child(2),th:nth-child(3),td:nth-child(3){text-align:left}
+th:first-child,td:first-child,th:nth-child(2),td:nth-child(2),th:nth-child(4),td:nth-child(4),th:last-child,td:last-child{text-align:left}
 .badge{display:inline-block;font-size:11px;font-weight:600;padding:1px 6px;border-radius:4px;margin-right:6px;color:#fff;vertical-align:1px}
 .badge.bad{background:var(--bad)} .badge.warn{background:var(--warn)} .badge.off{background:var(--off)} .badge.ok{background:var(--ok)}
 .offtxt{color:var(--off)}
@@ -417,8 +417,9 @@ h2 button.info{vertical-align:2px}
   .kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   .kpi{padding:8px 10px}.kpi .l{font-size:10.5px}.kpi .v{font-size:19px;margin-top:2px}.kpi .d{font-size:11px}
   th,td{padding:6px 5px}
-  th:nth-child(2),td:nth-child(2){display:none}
-  td:first-child{max-width:140px;overflow:hidden;text-overflow:ellipsis}
+  td:first-child{max-width:130px;overflow:hidden;text-overflow:ellipsis}
+  td:nth-child(2){max-width:90px;overflow:hidden;text-overflow:ellipsis}
+  td .badge[data-s]{font-size:0;padding:1px 5px;margin-right:4px} td .badge[data-s]::before{content:attr(data-s);font-size:11px}
   td .icons{gap:1px} td .ic{width:13px;height:13px}
   .tablewrap{max-height:70vh}
   .chart{height:200px}
@@ -596,9 +597,9 @@ body.sprint #shbar{display:flex} #shbar b{margin-right:auto} #shbar .btn[aria-pr
       <div class="tablewrap">
         <table id="tbl">
           <thead><tr>
-            <th data-k="name">Estación · fuente</th><th data-k="mun">Municipio</th><th data-k="nvars">Datos</th>
+            <th data-k="name">Estación</th><th data-k="mun">Municipio</th><th data-k="last">Último dato</th><th data-k="nvars">Datos</th>
             <th data-k="rain"><svg class="ic rain"><use href="#i-rain"/></svg>Lluvia (mm)</th><th data-k="temp"><svg class="ic temp"><use href="#i-temp"/></svg>Temp (°C)</th>
-            <th data-k="hum"><svg class="ic hum"><use href="#i-hum"/></svg>HR (%)</th><th data-k="wind"><svg class="ic wind"><use href="#i-wind"/></svg>Viento (m/s)</th><th data-k="level"><svg class="ic level"><use href="#i-level"/></svg>Nivel río (m)</th><th data-k="last">Último dato</th>
+            <th data-k="hum"><svg class="ic hum"><use href="#i-hum"/></svg>HR (%)</th><th data-k="wind"><svg class="ic wind"><use href="#i-wind"/></svg>Viento (m/s)</th><th data-k="level"><svg class="ic level"><use href="#i-level"/></svg>Nivel río (m)</th><th data-k="src">Proveedor</th>
           </tr></thead>
           <tbody></tbody>
         </table>
@@ -1007,7 +1008,7 @@ const CATALOG = "hp9r-jxuu"; // IDEAM station catalog
 const OFF_H = 6;             // no data for this many hours before the newest reading = not transmitting
 const VARS = [["rain","Lluvia"],["temp","Temperatura"],["hum","Humedad"],["wind","Viento"],["level","Nivel del río"]];
 const icon = (v, on=true, title="") => `<svg class="ic ${on ? v : "off"}" role="img" aria-label="${title}"><title>${title}</title><use href="#i-${v}"/></svg>`;
-const STATUS = {off:["off","Sin transmisión"], incomplete:["warn","Datos incompletos"], odd:["warn","Valores dudosos"]};
+const STATUS = {off:["off","Sin transmisión","✕"], incomplete:["warn","Datos incompletos","!"], odd:["warn","Valores dudosos","?"]};
 let hours = 24, latest = null, cut = null, stations = [], sel = new URLSearchParams(location.search).get("estacion"), map, layer, alertLayer, sortK = "rain", sortDir = -1;
 const charts = {};
 let SHARE = null, ctrlRef = null;   // SHARE: the decoded #mapa=… link (shared-map mode), see shareDecode()
@@ -3820,9 +3821,10 @@ function renderMap(){
   document.getElementById("maptitle").textContent = `Lluvia acumulada hoy desde las 0:00 (hora Colombia) · ${fmtLocal(new Date()).slice(0,10)}`;
 }
 
+const sortVal = (s, k) => k === "src" ? (s.src || "IDEAM") : s[k];
 function renderTable(){
   const rows = [...stations, ...davisRows()].sort((a,b) => {
-    const x = a[sortK], y = b[sortK];
+    const x = sortVal(a, sortK), y = sortVal(b, sortK);
     if (x == null) return 1; if (y == null) return -1;
     return (x > y ? 1 : x < y ? -1 : 0) * sortDir;
   });
@@ -3835,23 +3837,24 @@ function renderTable(){
     const stale = !s.last || (s.davis ? new Date() : latest) - s.last > 3*3600e3;
     // name cell: status badge + name
     const tdN = document.createElement("td");
-    if (s.status !== "ok") { const b = document.createElement("span"); b.className = "badge " + STATUS[s.status][0]; b.textContent = STATUS[s.status][1]; tdN.appendChild(b); }
-    tdN.appendChild(document.createTextNode(s.name)); tdN.insertAdjacentHTML("beforeend", " " + srcTag(s.src || "IDEAM")); tr.appendChild(tdN);
-    const tdM = document.createElement("td"); tdM.textContent = s.mun; tr.appendChild(tdM);
+    if (s.status !== "ok") { const b = document.createElement("span"); b.className = "badge " + STATUS[s.status][0]; b.textContent = STATUS[s.status][1]; b.title = STATUS[s.status][1]; b.dataset.s = STATUS[s.status][2]; tdN.appendChild(b); }
+    tdN.appendChild(document.createTextNode(s.name)); tr.appendChild(tdN);
+    const tdM = document.createElement("td"); tdM.textContent = s.mun; tdM.title = s.mun; tr.appendChild(tdM);
+    const tdL = document.createElement("td"); tdL.textContent = s.last ? fmtLocal(s.last).slice(5) : "sin datos"; tdL.className = "num" + (stale ? " stale" : ""); tr.appendChild(tdL);
     const tdI = document.createElement("td"); tdI.innerHTML = `<span class="icons">${VARS.map(([v,l]) => icon(v, s.has[v], l + (s.has[v] ? "" : ": sin datos"))).join("")}</span>`; tr.appendChild(tdI);
-    const cells = [fmt(s.rain), fmt(s.temp), fmt(s.hum,0), fmt(s.wind), fmt(s.level,2), s.last ? fmtLocal(s.last).slice(5) : "sin datos"];
+    const cells = [fmt(s.rain), fmt(s.temp), fmt(s.hum,0), fmt(s.wind), fmt(s.level,2)];
     cells.forEach((c,i) => {
       const td = document.createElement("td"); td.textContent = c; td.className = "num";
-      if (i===5 && stale) td.className += " stale";
       if (i===4 && s.alert) { const d = document.createElement("span"); d.className = "al-dot al-" + s.alert; d.title = ALERTS[s.alert]; td.prepend(d); }
       tr.appendChild(td);
     });
+    const tdP = document.createElement("td"); tdP.innerHTML = srcTag(s.src || "IDEAM"); tr.appendChild(tdP);
     tr.addEventListener("click", () => s.davis ? openDavisPop(s.davis) : loadDetail(s.id));
     tb.appendChild(tr);
   }
 }
 document.querySelectorAll("#tbl th").forEach(th => th.addEventListener("click", () => {
-  const k = th.dataset.k; if (sortK === k) sortDir *= -1; else { sortK = k; sortDir = (k==="name"||k==="mun") ? 1 : -1; }
+  const k = th.dataset.k; if (sortK === k) sortDir *= -1; else { sortK = k; sortDir = (k==="name"||k==="mun"||k==="src") ? 1 : -1; }
   renderTable();
 }));
 
