@@ -238,10 +238,10 @@ h2 button.info{vertical-align:2px}
 .tri.sel{filter:drop-shadow(0 0 2px #0b2540) drop-shadow(0 0 2px #0b2540)}
 /* Rain legend: one horizontal strip of drops that grow and darken with the amount */
 .maplegend{background:#fffffff2;color:#0b2a5b;border-radius:10px;box-shadow:0 1px 6px #0004;font:12px/1.2 var(--sans);padding:7px 10px 8px;border-left:4px solid var(--red)}
-.seglg{border-left-color:#6a1b9a}
+.seglg{border-left-color:#0a5cc0}
 .seglg>div:not(.hd){display:flex;align-items:center;gap:6px;margin:2px 0;white-space:nowrap}
 .seglg .sw{display:inline-block;width:14px;height:11px;border:1.5px solid;border-radius:2px}
-.seglg .sw.dot{width:11px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px #4a148c}
+.seglg .sw.dot{width:11px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px #0c2955}
 .seglg .sw.ln{height:0;border-width:0;border-top:2.5px dashed}
 .caplg{border-left-color:#f57c00;max-width:240px}
 .caplg>div:not(.hd):not(.sub){display:flex;align-items:center;gap:6px;margin:2px 0;white-space:nowrap}
@@ -251,6 +251,12 @@ h2 button.info{vertical-align:2px}
 .segpop .segact{display:flex;flex-wrap:wrap;gap:4px 10px;margin:4px 0}
 .segpop .segact span{display:inline-flex;align-items:center;gap:3px;font-size:12px}
 .segactm{display:flex;gap:2px;filter:drop-shadow(0 1px 1px #0006)}
+.segpop .segplace{font-size:14px;margin-bottom:4px;padding-bottom:4px;border-bottom:1px solid #0a5cc033}
+.segpop .segqh{margin:7px 0 3px;font-weight:600;color:#0a4a9c}
+.segpop .segq{margin:4px 0;padding:3px 0 3px 8px;border-left:3px solid #0a5cc0;font-style:italic}
+.segpop .segq .sub{font-style:normal}
+.segpop .segq a{font-style:normal;white-space:nowrap}
+.seglg .sub{color:#5c6b80;font-size:11px;margin:-2px 0 3px}
 .maplegend .hd{font-weight:600;font-size:12.5px;margin-bottom:5px;white-space:nowrap}
 .maplegend .hd span{font-weight:400;color:#5c6b80;font-size:11px;margin-left:4px}
 .maplegend .scale{display:grid;grid-template-columns:repeat(5,auto);gap:0 10px;align-items:end}
@@ -582,6 +588,7 @@ body.sprint #shbar{display:flex} #shbar b{margin-right:auto} #shbar .btn[aria-pr
       <div class="legend" id="fwinfo" hidden></div>
       <div class="legend" id="hsinfo" hidden></div>
       <div class="legend" id="spiinfo" hidden></div>
+      <div class="legend" id="climainfo" hidden></div>
     </div>
     <div class="panel">
       <h2>Estaciones</h2>
@@ -650,9 +657,9 @@ body.sprint #shbar{display:flex} #shbar b{margin-right:auto} #shbar .btn[aria-pr
     </div>
   </section>
 
-  <section class="panel" id="clima">
+  <section class="panel" id="clima" hidden>
     <div class="detail-head">
-      <h2>Histórico climático · <span id="ctitle">Todo el Tolima</span> <button type="button" class="info" data-info="clima" aria-label="Qué es el histórico climático">i</button></h2>
+      <h2>Histórico climático · <span id="ctitle">Todo el Tolima</span> <button type="button" class="info" data-info="clima" aria-label="Qué es el histórico climático">i</button> <button type="button" class="btn sm" data-info="metodo" style="font-weight:400">Cómo se calcula</button></h2>
       <div class="hist-controls">
         <select id="cmun" aria-label="Municipio"><option value="Tolima">Todo el Tolima</option></select>
         <div class="seg" id="cbase" role="group" aria-label="Anomalía en">
@@ -678,9 +685,12 @@ body.sprint #shbar{display:flex} #shbar b{margin-right:auto} #shbar .btn[aria-pr
     <div class="charts">
       <div><div class="sub">Calendario de lluvias: promedio de cada mes (1991–2020), el último año y el año elegido</div><div class="chart"><canvas id="cClim"></canvas></div>
         <div class="hist-controls" style="margin-top:4px"><label>Comparar con <select id="cyear" aria-label="Año a comparar"></select></label></div></div>
-      <div><div class="sub">Emergencias reportadas a la UNGRD por mes (2019–2025) y la lluvia del mes <button type="button" class="info" data-info="ungrd" aria-label="Qué son las emergencias UNGRD">i</button></div><div class="chart"><canvas id="cEv"></canvas></div>
+      <div><div class="sub">Emergencias reportadas a la UNGRD por mes (enero 2019 a diciembre 2025, lo último publicado) y la lluvia del mes <button type="button" class="info" data-info="ungrd" aria-label="Qué son las emergencias UNGRD">i</button></div><div class="chart"><canvas id="cEv"></canvas></div>
         <div class="sub" id="cevsum"></div></div>
     </div>
+    <div class="cwide"><div class="sub">🌳 Pérdida de bosque por año y biomasa (satélite Landsat, 30 m) <button type="button" class="info" data-info="bosque" aria-label="Qué es la pérdida de bosque">i</button></div>
+      <div class="cstats" id="cbstats"></div>
+      <div class="chart"><canvas id="cBosque"></canvas></div></div>
     <div class="sub" id="csrc" style="margin-top:6px"></div>
   </section>
 
@@ -1450,7 +1460,7 @@ const infoBtn = (k, label = "") => `<button type="button" class="info" data-info
 // Population popups (tap/click) for municipios and veredas; tooltips only on devices with a mouse
 const HOVER = matchMedia("(hover: hover)").matches;
 const popHtml = (title, sub, n) => `<div class="flpop"><b>${esc(title)}</b>${sub ? `<br><span class="sub">${esc(sub)}</span>` : ""}
-  <div style="margin-top:4px">Población: <b>${fmtPeople(n)}</b> personas</div><div class="sub">GHS-POP 2025 (JRC) ${infoBtn("poblacion", "población")}</div>${acPopLine(sub === "Municipio" ? title : null)}${ACLICK ? altSlot(ACLICK, "Altitud del punto tocado") : ""}${sub === "Municipio" && !SHARE ? `<button type="button" class="btn sm" data-climun="${esc(title)}" style="margin-top:6px">📈 Histórico climático</button>` : ""}</div>`;
+  <div style="margin-top:4px">Población: <b>${fmtPeople(n)}</b> personas</div><div class="sub">GHS-POP 2025 (JRC) ${infoBtn("poblacion", "población")}</div>${acPopLine(sub === "Municipio" ? title : null)}${ACLICK ? altSlot(ACLICK, "Altitud del punto tocado") : ""}${sub === "Municipio" && !SHARE && CL.on ? `<button type="button" class="btn sm" data-climun="${esc(title)}" style="margin-top:6px">📈 Histórico climático</button>` : ""}</div>`;
 function renderSatInfo(){
   const el = document.getElementById("satinfo"); if (!el) return;
   const on = Object.values(SAT).filter(o => map && o.layer && map.hasLayer(o.layer));
@@ -2324,11 +2334,14 @@ function buildVolcLayer(){
 // municipios in a faint fill, and the corregimientos, veredas and centros poblados it names in a darker shade of the same colour.
 // Places were matched by name to the DANE 2020 veredas; centros poblados and sectors that are not veredas use OpenStreetMap points.
 // Actor symbols and corridors are approximate (the alert gives places by name, not coordinates). Add new alerts to SEG_AT.
-const SEG_COL = {mun:"#8e24aa", ver:"#6a1b9a", cas:"#4a148c"};
+// Defensoría del Pueblo blue (header #0a5cc0 and footer #0c2955 of defensoria.gov.co)
+const SEG_COL = {mun:"#0a5cc0", ver:"#0a4a9c", cas:"#0c2955"};
 const SEG_ACT = { // armed groups named in the alerts, with the symbol the Defensoría uses on its map
   EMC:{n:"Estado Mayor Central (EMC)", d:"Disidencia de las extintas FARC-EP (facción de alias «Iván Mordisco»). Bloque Central Isaías Pardo: Frentes Ismael Ruiz y Gerónimo Galeano.", s:"star", c:"#7b3f7f"},
   SM:{n:"Segunda Marquetalia", d:"Redes de extorsión asociadas a la extracción ilícita de oro. Sin control territorial ni accionar armado identificado.", s:"dot", c:"#f9a825"},
   EGC:{n:"Ejército Gaitanista de Colombia (EGC)", d:"Cobros extorsivos alrededor de entables mineros y la comercialización del oro. Sin presencia armada permanente identificada.", s:"dot", c:"#2e7d32"},
+  EMBF:{n:"Estado Mayor de los Bloques y Frentes (EMBF)", d:"Disidencia de las extintas FARC-EP (facción de alias «Calarcá Córdoba»). Frente Joaquín González: carnetización, reuniones obligatorias, extorsión y artefactos explosivos.", s:"star", c:"#ef6c00"},
+  F57:{n:"Frente 57 «Yair Bermúdez»", d:"Disidencia independiente de las extintas FARC-EP, separada del EMC a finales de 2023. Llega desde el Valle del Cauca por los pasos occidentales de Roncesvalles.", s:"star", c:"#5d4037"},
 };
 const SEG_AT = [{
   id:"AT 031-26", n:"Alerta Temprana 031 de 2026", f:"2026-11-18", nivel:"Alto", pdf:"data/alertas/AT-031-2026.pdf",
@@ -2378,54 +2391,122 @@ const SEG_AT = [{
        ["Planadas – Gaitania",[[3.1973,-75.6446],[3.0906,-75.6723]]],["Planadas – Bilbao",[[3.1973,-75.6446],[3.2745,-75.7471]]]],
   // where the actor symbols go (inside each municipio, roughly as on the alert's Mapa 1)
   ap:{"Ataco":[3.48,-75.45],"Chaparral":[3.86,-75.58],"Rioblanco":[3.55,-75.88],"Planadas":[3.13,-75.78]},
+  // what the alert says about each place, quoted word for word with its page: "municipio|DANE vereda" (a leading * matches part of
+  // the name), "cp|centro poblado"; mq = one sentence on the whole municipio, for places the text does not name; loc = page of the location map
+  loc:"5–6", vq:{"Ataco|Mesa de Pole":[["Estas dinámicas se concentran en Mesa de Pole, Polecito, Santiago Pérez, Puente Amarillo, La Ensillada y sectores asociados a las cuencas de los ríos Atá y Saldaña.",31],["El 23 de agosto de 2026, hombres armados interceptaron e incendiaron un bus de servicio público en el sector La Hamaca, vereda Mesa de Pole, sobre la vía Ataco – Planadas.",41]],"Ataco|Polecito":[["Estas dinámicas se concentran en Mesa de Pole, Polecito, Santiago Pérez, Puente Amarillo, La Ensillada y sectores asociados a las cuencas de los ríos Atá y Saldaña.",31],["A manera de ilustración, a partir de la operación desarrollada en agosto de 2025, en el sector de Polecito, las autoridades informaron que la extracción ilícita de oro producía aproximadamente 6.000 gramos mensuales de oro y generaba una renta estimada cercana a $229,8 millones mensuales para la estructura Ismael Ruiz.",33]],"Ataco|Pueblo Nuevo":[["De este corredor se desprenden caminos hacia Puente Amarillo, Mesa de Pole, Polecito, Pueblo Nuevo y otros sectores próximos a los ríos Atá y Saldaña.",15]],"Ataco|Santiago Perez":[["Estas dinámicas se concentran en Mesa de Pole, Polecito, Santiago Pérez, Puente Amarillo, La Ensillada y sectores asociados a las cuencas de los ríos Atá y Saldaña.",31],["Entre los hechos que cobran mayor visibilidad se destacan el homicidio de dos integrantes de la Policía Nacional, ocurrido el 1 de agosto de 2026 en Santiago Pérez, Ataco, frente al cual el Ministerio de Defensa mencionó como posibles determinadores a alias “Chapolo” y alias “El Enfermero”, del EMC.",37],["Una posible expresión de esta dinámica corresponde a los hechos ocurridos el 6 de mayo de 2026 en el corregimiento de Santiago Pérez, municipio de Ataco. Durante un procedimiento de la Fuerza Pública dirigido a intervenir actividades de extracción ilícita, se habría presentado la oposición de integrantes de la población civil a la actuación institucional.",44]],"Ataco|La Ensillada":[["Estas dinámicas se concentran en Mesa de Pole, Polecito, Santiago Pérez, Puente Amarillo, La Ensillada y sectores asociados a las cuencas de los ríos Atá y Saldaña.",31],["Por su parte, en Ataco, el 29 de mayo de 2026, en el sector de La Ensillada–Puente Amarillo, fueron capturadas cuatro personas señaladas de integrar la comisión Gerónimo Galeano, entre ellas quien sería uno de sus responsables en la zona, y recuperada una adolescente.",39]],"Chaparral|Tuluni":[["Durante 2026, dicha dinámica adquiere manifestaciones propias en Chaparral, especialmente en las veredas de Tuluní, Apa, Guanábano y El Limón, y otros sectores rurales, mediante el establecimiento de unidades de producción minera y el uso de maquinaria pesada.",14],["Estos han sido identificados en los sectores de Amoyá, Santa Rosa, El Totumo, Tuluní y Mesa de Aguayo.",34]],"Chaparral|Guanabano":[["Durante 2026, dicha dinámica adquiere manifestaciones propias en Chaparral, especialmente en las veredas de Tuluní, Apa, Guanábano y El Limón, y otros sectores rurales, mediante el establecimiento de unidades de producción minera y el uso de maquinaria pesada.",14],["En junio, en la vereda Guanábano de Chaparral, fueron capturados tres presuntos integrantes de la misma comisión y recuperados dos menores de edad; las autoridades les atribuyeron extorsiones relacionadas con la extracción ilegal de yacimientos mineros, citaciones intimidatorias y amenazas contra población rural.",42]],"Chaparral|Amoya":[["Estos han sido identificados en los sectores de Amoyá, Santa Rosa, El Totumo, Tuluní y Mesa de Aguayo.",34],["El 24 de enero de 2026, en desarrollo de la denominada Operación Saldaña, fueron intervenidas unidades de producción minera localizadas en sectores de Amoyá y Santa Rosa, allí fueron inutilizadas siete excavadoras y otros elementos.",34]],"Chaparral|Santa Rosa":[["Estos han sido identificados en los sectores de Amoyá, Santa Rosa, El Totumo, Tuluní y Mesa de Aguayo.",34],["El 24 de enero de 2026, en desarrollo de la denominada Operación Saldaña, fueron intervenidas unidades de producción minera localizadas en sectores de Amoyá y Santa Rosa, allí fueron inutilizadas siete excavadoras y otros elementos.",34]],"Chaparral|Mesa de Aguayo":[["Estos han sido identificados en los sectores de Amoyá, Santa Rosa, El Totumo, Tuluní y Mesa de Aguayo.",34]],"Chaparral|Violetas Totumo":[["Estos han sido identificados en los sectores de Amoyá, Santa Rosa, El Totumo, Tuluní y Mesa de Aguayo.",34]],"Chaparral|Brisas Totumo":[["Estos han sido identificados en los sectores de Amoyá, Santa Rosa, El Totumo, Tuluní y Mesa de Aguayo.",34]],"Chaparral|*Hermosas":[["El municipio comprende, además, el Cañón de Las Hermosas, cuya continuidad geográfica hacia la cordillera Central y el Valle del Cauca ofrece pasos de montaña, caminos veredales y áreas de difícil acceso susceptibles de ser utilizadas para el ocultamiento y el repliegue.",14]],"Rioblanco|Puerto Saldaña":[["Dentro de esta configuración, el corredor Carrusel – Rioblanco – Puerto Saldaña – Herrera constituye el principal eje de acceso al occidente municipal.",14],["En Rioblanco, se registran restricciones de movilidad (como en el eje de Herrera y Puerto Saldaña, y las conexiones con Gaitán), amenazas y coacción en contra de autoridades y liderazgos comunales y hechos de reclutamiento, utilización y uso de NNA; a su vez, se registran hechos de coacción en contra de autoridades civiles.",33],["En febrero de 2026 fueron encontrados cilindros en el corredor Rioblanco–Herrera–Puerto Saldaña, uno de ellos contenía pentolita y había sido preparado para activarse al paso de tropas.",40]],"Rioblanco|Gaitan":[["A manera de ilustración, en Rioblanco las amenazas posteriores a las elecciones comunales de abril de 2026 y el desplazamiento de un liderazgo de la comunidad de Gaitán (Rioblanco) muestran la afectación a los procesos de renovación de la representación comunitaria.",19],["En Rioblanco, se registran restricciones de movilidad (como en el eje de Herrera y Puerto Saldaña, y las conexiones con Gaitán), amenazas y coacción en contra de autoridades y liderazgos comunales y hechos de reclutamiento, utilización y uso de NNA; a su vez, se registran hechos de coacción en contra de autoridades civiles.",33]],"Rioblanco|Las Mercedes":[["A ello se suma la identificación de actividades de extracción ilícita de oro en Herrera, Palmichara, la cuenca del río Mendarco y el sector rural de Las Mercedes (diferente del Resguardo Indígena Páez Las Mercedes).",15]],"Rioblanco|*Palmichal":[["Por su parte, de acuerdo con la información recabada en el monitoreo desarrollado por el Sistema de Alertas Tempranas, en el municipio de Rioblanco se registran actividades de extracción en sectores como Herrera, Palmichara y áreas de influencia del río Mendarco y sus afluentes.",34]],"Planadas|Esmeralda Alta":[["Las presiones al alcalde de Rioblanco en marzo de 2026 y la irrupción armada en Esmeralda Alta (Planadas) el 24 de agosto, ilustran riesgos para la autoridad civil y para la participación de las comunidades en actividades institucionales.",21]],"Planadas|Bilbao":[["La vía Ataco–Planadas constituye su principal acceso terrestre, mientras que los corredores hacia Gaitania, Bilbao y los diferentes núcleos veredales permiten la comunicación con áreas montañosas próximas al norte del Huila y al oriente del Cauca.",16]],"cp|Herrera":[["A ello se suma la identificación de actividades de extracción ilícita de oro en Herrera, Palmichara, la cuenca del río Mendarco y el sector rural de Las Mercedes (diferente del Resguardo Indígena Páez Las Mercedes).",15],["En febrero de 2026 fueron encontrados cilindros en el corredor Rioblanco–Herrera–Puerto Saldaña, uno de ellos contenía pentolita y había sido preparado para activarse al paso de tropas.",40],["El 21 de agosto, se registró un nuevo ataque con dron contra tropas en Herrera (Rioblanco) el cual dejó herido a un soldado y fue atribuido institucionalmente al Frente Ismael Ruiz.",41],["En Rioblanco ya se habían registrado desvinculaciones de adolescentes en Herrera y, de acuerdo con información territorial, dos niñas fueron obligadas a realizar labores para integrantes armados en el sector de San Mateo.",42]],"cp|Gaitania":[["La vía Ataco–Planadas constituye su principal acceso terrestre, mientras que los corredores hacia Gaitania, Bilbao y los diferentes núcleos veredales permiten la comunicación con áreas montañosas próximas al norte del Huila y al oriente del Cauca.",16],["Días antes había circulado un falso comunicado que prohibía el transporte de combustible hacia Ataco, Santiago Pérez, Planadas y Gaitania.",41]],"cp|El Limón":[["Desde su cabecera se establecen conexiones hacia el municipio de Rioblanco por el corredor de El Limón; hacia los municipios de Ataco y Planadas por el eje del puente de Las Señoritas; y, hacia los municipios de San Antonio, Rovira e Ibagué.",14],["Durante 2026, dicha dinámica adquiere manifestaciones propias en Chaparral, especialmente en las veredas de Tuluní, Apa, Guanábano y El Limón, y otros sectores rurales, mediante el establecimiento de unidades de producción minera y el uso de maquinaria pesada.",14]]},
+  mq:{"Ataco":["La relevancia estratégica del municipio de Ataco se incrementa por la extracción ilícita de oro en los ríos Atá y Saldaña y en la quebrada Pole.",15],"Chaparral":["De este modo, en Chaparral se presentan acciones armadas contra la fuerza pública, redes de apoyo, extorsiones, obtención de rentas criminales en áreas de extracción ilícita, reclutamiento y utilización de adolescentes.",33],"Rioblanco":["En Rioblanco, se registran restricciones de movilidad (como en el eje de Herrera y Puerto Saldaña, y las conexiones con Gaitán), amenazas y coacción en contra de autoridades y liderazgos comunales y hechos de reclutamiento, utilización y uso de NNA; a su vez, se registran hechos de coacción en contra de autoridades civiles.",33],"Planadas":["En Planadas se tienen ataques contra instalaciones militares, movilidad de comisiones y redes de apoyo que pueden respaldar las exigencias económicas y las presiones sobre comunidades campesinas, autoridades Nasa y personas firmantes del Acuerdo de Paz, así como hechos de coacción en contra de autoridades civiles.",33]},
+}, {
+  id:"AT 029-26", n:"Alerta Temprana 029 de 2026", f:"2026-11-03", nivel:"Alto", pdf:"https://alertasstg.blob.core.windows.net/alertas/029-26.pdf", resumen:"data/alertas/AT-029-2026-resumen.pdf",
+  res:"Riesgo de violaciones a los DD. HH. e infracciones al DIH por la consolidación y expansión de tres disidencias de las extintas FARC-EP en Rovira, San Antonio y Roncesvalles, que buscan control social (carnetización, reuniones obligatorias, extorsión, vigilancia de caminos) más que la confrontación armada.",
+  cierra:"Antecedente: AT de Inminencia 003 de 2025 (Roncesvalles), cuyo riesgo el Informe de Seguimiento 020-26 (11 jun 2026) dio por mitigado; esta alerta analiza su paso a un riesgo alto y estructural de los tres municipios en conjunto. 19 recomendaciones en 7 ejes.",
+  pob:"Comunidades campesinas y caficultores; pueblo Pijao (Resguardo San Antonio de Calarma y comunidades de San Antonio); dignatarios de JAC, lideresas, líderes y personas defensoras de DD. HH.; niñas, niños, adolescentes y jóvenes (reclutamiento y utilización); firmantes del Acuerdo de Paz en Santa Helena; mujeres rurales; comerciantes, transportadores, docentes, personal de salud y contratistas.",
+  mun:{
+    "Rovira":{esc:"Consolidación", act:["EMBF"], pg:24,
+      txt:"Consolidación del Frente Joaquín González (EMBF): mensajes amenazantes, personas armadas en cafetales y caminos veredales, vigilancia de los recorridos del personal de educación, salud y psicosocial, extorsión a comerciantes y agricultores, panfletos, explosivos y combates. Es el municipio con el accionar más intenso.",
+      corr:["Riomanso"], ver:["El Real","El Tuamo","La Esperanza","Hato Viejo","Agua Bonita","Alto Bonito","Calichosa","El Cedral","El Corazón","El Pando","Guadualito","Hervidero","La Cabaña","La Cauchera","La Esmeralda","La Florida","La Islandia","La Luisa","La Osera","La Paz Guadualito","La Reforma","La Selva","Las Auras","Las Mangas–Andes","Las Mangas–Sector Primavera","Los Andes–La Bella","Pajuil","Palo Bajo","Pando La Joya","Paraíso Alto–Los Rusos","Patio Bonito","Providencia","San Pedro","Vegas de Chili"]},
+    "San Antonio":{esc:"Consolidación (EMC) y expansión (EMBF)", act:["EMC","EMBF"], pg:25,
+      txt:"Consolidación del Frente Gerónimo Galeano (EMC), articulado con el Frente Ismael Ruiz: redes financieras, extorsiones a caficultores, comerciantes, transportadores y propietarios, pequeñas comisiones y presión sobre actores rurales. A la vez se expande el Frente Joaquín González desde Rovira, con riesgo de represalias por supuesta colaboración con la estructura rival.",
+      corr:["Playarrica","Florida Baja"], ver:["Tolda Blanca","Legía Alta","Los Guayabos","San Gerónimo","San Francisco","Las Pavas","El Triunfo","Las Brisas","Mesetas Ventillas","Recreo Alto","Recreo Bajo","Desierto Peñalisa","Tetuancito","El Corazón","El Salado","El Silencio","La Unión","El Cural","Las Juntas","Lugo Bajo","Lugo Alto","La Cristalina","Las Palmas"],
+      res:"Resguardo Indígena Pijao San Antonio de Calarma y comunidades Pijao Vino Llano Grande y Pijao de Oro (1.936 personas indígenas, 14,2 % de la población según DANE 2026)."},
+    "Roncesvalles":{esc:"Expansión o recuperación de influencia", act:["EMC","EMBF","F57"], pg:25,
+      txt:"Tras la mitigación del riesgo inminente de 2025, hay nuevas manifestaciones de interés armado: reactivación de redes de apoyo, información y financiación de los frentes Joaquín González (EMBF) y Gerónimo Galeano (EMC), e interés persistente del Frente 57 «Yair Bermúdez» en los pasos occidentales hacia el Valle del Cauca (Yerbabuena) y en las conexiones con Las Hermosas.",
+      corr:["Santa Helena","El Cedro"], ver:["Las Orquídeas","El Topacio","Tolda Vieja","Dinamarca","Las Perlas","El Paraíso","Yerbabuena","Orisol","El Oso","Diamante Chilí","Agua de Dios"],
+      resl:"Población con riesgo particular", res:"Personas firmantes del Acuerdo de Paz en proceso de reincorporación en el corregimiento de Santa Helena."},
+  },
+  zona:{"Rovira":"zona rural de Riomanso","San Antonio":"zona rural de Playarrica y Florida Baja","Roncesvalles":"zona rural de El Cedro y Santa Helena"},
+  dv:{"Rovira":["Río Manso","El Real","Tu Amo","La Esperanza","Hato Viejo","Agua Bonita","Alto Bonito","Calichosa","El Cedral","Corazón","El Pando","Guadualito","Hervidero","La Cabaña","La Cauchera","La Esmeralda","La Florida","La Islandia","La Luisa","La Osera","La Paz Guadualito","La Reforma","La Selva","Las Auras","Las Mangas los Andes","Las Mangas Sector la Primavera","La Bella los Andes","Pajuil","Palo Bajo","El Pando la Joya","Patio Bonito","Providencia","San Pedro","Vegas de Chili"],
+      "San Antonio":["Florida Baja","Tolda Blanca","Legia Alta","Los Guayabos","San Jeronimo","San Francisco","Las Pavas","El Triunfo","Mesetas","Recreo Alto","Recreo Bajo","Desierto_peña Lisa","Tetuancito","El Corazón","El Salado","El Silencio","El Cural","Las Juntas","Maetas - Lago Bajo","Lago - Alto","La Cristalina"],
+      "Roncesvalles":["Santa Helena","El Cedro","Orquideas","Topacio","Tolda Vieja","Dinamarca","Las Perlas","El Paraiso","Yerbabuena","Orisol","El Oso","Diamante Chili","Agua de Dios"]},
+  // how the alert spells the DANE veredas whose name differs (Lugo Alto/Bajo matched to Lago - Alto and Maetas - Lago Bajo by position on the alert's map)
+  alias:{"Tu Amo":"El Tuamo","Río Manso":"Riomanso","Corazón":"El Corazón","Las Mangas los Andes":"Las Mangas–Andes","Las Mangas Sector la Primavera":"Las Mangas–Sector Primavera","La Bella los Andes":"Los Andes–La Bella","El Pando la Joya":"Pando La Joya",
+    "Legia Alta":"Legía Alta","San Jeronimo":"San Gerónimo","Mesetas":"Mesetas Ventillas","Desierto_peña Lisa":"Desierto Peñalisa","Maetas - Lago Bajo":"Lugo Bajo","Lago - Alto":"Lugo Alto",
+    "Orquideas":"Las Orquídeas","Topacio":"El Topacio","El Paraiso":"El Paraíso","Diamante Chili":"Diamante Chilí"},
+  cp:[["Rovira",4.2393,-75.2400,"Rovira",1],["San Antonio",3.9142,-75.4794,"San Antonio",1],["Roncesvalles",4.0111,-75.6052,"Roncesvalles",1],
+      ["Playarrica",4.0554,-75.4122,"San Antonio"],["Riomanso",4.2063,-75.4166,"Rovira"],["Santa Helena",4.1237,-75.4981,"Roncesvalles"],["El Cedro",4.0742,-75.4686,"Roncesvalles"]],
+  // the six corridors of section 2.1 (points: [lat, lon] or "municipio|DANE vereda" for its centre)
+  cor:[["Rovira – Playarrica – Roncesvalles",[[4.2393,-75.2400],[4.0554,-75.4122],[4.0111,-75.6052]]],
+       ["Santa Helena – Tolda Vieja – Playarrica",[[4.1237,-75.4981],"Roncesvalles|Tolda Vieja",[4.0554,-75.4122]]],
+       ["Roncesvalles – Los Guayabos – San Antonio – Chaparral",[[4.0111,-75.6052],"San Antonio|Los Guayabos",[3.9142,-75.4794],[3.7246,-75.4852]]],
+       ["Roncesvalles – vereda Portugal – San José de Las Hermosas (Chaparral)",[[4.0111,-75.6052],[3.9048,-75.6959]]],
+       ["Yerbabuena – La Línea – Barragán (Valle del Cauca)",["Roncesvalles|Yerbabuena",[4.0324,-75.8855]]],
+       ["Santa Helena – El Oso – Pijao (Quindío)",[[4.1237,-75.4981],"Roncesvalles|El Oso",[4.3337,-75.7047]]]],
+  ap:{"Rovira":[4.15,-75.33],"San Antonio":[3.97,-75.53],"Roncesvalles":[4.07,-75.66]},
+  loc:"6", vq:{"Roncesvalles|Santa Helena":[["Centro poblado de Santa Helena y vereda Tolda Vieja, municipio de Roncesvalles – centro poblado de Playarrica, municipio de San Antonio. Esta trayectoria articula comunidades rurales donde se han conocido reuniones impuestas, exigencias económicas y presiones sobre organizaciones comunitarias.",13,"Corredor 2:"],["Centro poblado de Santa Helena – vereda El Oso, municipio de Roncesvalles – municipio de Pijao, Quindío. La conexión se desarrolla por caminos, trochas y pasos de montaña y no corresponde en toda su extensión a una vía vehicular continua. Su vigilancia o restricción puede afectar la movilidad cotidiana de las comunidades de Santa Helena, El Oso, Orisol y sectores aledaños.",13,"Corredor 6:"],["En el municipio de Roncesvalles, las personas firmantes del Acuerdo de Paz y en proceso de reincorporación ubicadas en el corregimiento de Santa Helena enfrentan un riesgo particular de afectación individual y colectiva.",16],["Este anuncio fue seguido por la convocatoria a una reunión en la vereda Las Orquídeas en el municipio de Roncesvalles, dirigida principalmente a comerciantes y residentes procedentes del municipio de Rovira, y por posteriores actuaciones en las veredas el Topacio, Tolda Vieja, Santa Helena, Dinamarca, Las Perlas, El Volga y El Paraíso.",19,"Frente «Joaquín González», tras anunciar su llegada en octubre de 2024:"],["Así, entre noviembre del año 2024 y los meses siguientes se conocieron convocatorias en Topacio, Tolda Vieja, Santa Helena, Orisol, Las Perlas, Vega, Las Orquídeas, Dinamarca, El Paraíso, Yerbabuena, Volga y el Cañón de La Linda.",21,"Según la AT 003 de 2025, retomada en esta alerta (presidentes de JAC obligados a citar a las comunidades):"]],"Roncesvalles|Tolda Vieja":[["Centro poblado de Santa Helena y vereda Tolda Vieja, municipio de Roncesvalles – centro poblado de Playarrica, municipio de San Antonio. Esta trayectoria articula comunidades rurales donde se han conocido reuniones impuestas, exigencias económicas y presiones sobre organizaciones comunitarias.",13,"Corredor 2:"],["Este anuncio fue seguido por la convocatoria a una reunión en la vereda Las Orquídeas en el municipio de Roncesvalles, dirigida principalmente a comerciantes y residentes procedentes del municipio de Rovira, y por posteriores actuaciones en las veredas el Topacio, Tolda Vieja, Santa Helena, Dinamarca, Las Perlas, El Volga y El Paraíso.",19,"Frente «Joaquín González», tras anunciar su llegada en octubre de 2024:"],["Así, entre noviembre del año 2024 y los meses siguientes se conocieron convocatorias en Topacio, Tolda Vieja, Santa Helena, Orisol, Las Perlas, Vega, Las Orquídeas, Dinamarca, El Paraíso, Yerbabuena, Volga y el Cañón de La Linda.",21,"Según la AT 003 de 2025, retomada en esta alerta (presidentes de JAC obligados a citar a las comunidades):"],["En octubre del 2025, en Tolda Vieja, Roncesvalles, fue capturado alias “Arley” o “El paisa”, señalado como responsable financiero del Frente “Joaquín González” y de exigir pagos a agricultores, ganaderos, piscicultores, transportadores y comerciantes en los municipios advertidos.",30]],"Roncesvalles|Orquideas":[["Este anuncio fue seguido por la convocatoria a una reunión en la vereda Las Orquídeas en el municipio de Roncesvalles, dirigida principalmente a comerciantes y residentes procedentes del municipio de Rovira, y por posteriores actuaciones en las veredas el Topacio, Tolda Vieja, Santa Helena, Dinamarca, Las Perlas, El Volga y El Paraíso.",19,"Frente «Joaquín González», tras anunciar su llegada en octubre de 2024:"],["Así, entre noviembre del año 2024 y los meses siguientes se conocieron convocatorias en Topacio, Tolda Vieja, Santa Helena, Orisol, Las Perlas, Vega, Las Orquídeas, Dinamarca, El Paraíso, Yerbabuena, Volga y el Cañón de La Linda.",21,"Según la AT 003 de 2025, retomada en esta alerta (presidentes de JAC obligados a citar a las comunidades):"]],"Roncesvalles|Topacio":[["Este anuncio fue seguido por la convocatoria a una reunión en la vereda Las Orquídeas en el municipio de Roncesvalles, dirigida principalmente a comerciantes y residentes procedentes del municipio de Rovira, y por posteriores actuaciones en las veredas el Topacio, Tolda Vieja, Santa Helena, Dinamarca, Las Perlas, El Volga y El Paraíso.",19,"Frente «Joaquín González», tras anunciar su llegada en octubre de 2024:"],["Así, entre noviembre del año 2024 y los meses siguientes se conocieron convocatorias en Topacio, Tolda Vieja, Santa Helena, Orisol, Las Perlas, Vega, Las Orquídeas, Dinamarca, El Paraíso, Yerbabuena, Volga y el Cañón de La Linda.",21,"Según la AT 003 de 2025, retomada en esta alerta (presidentes de JAC obligados a citar a las comunidades):"]],"Roncesvalles|Dinamarca":[["Este anuncio fue seguido por la convocatoria a una reunión en la vereda Las Orquídeas en el municipio de Roncesvalles, dirigida principalmente a comerciantes y residentes procedentes del municipio de Rovira, y por posteriores actuaciones en las veredas el Topacio, Tolda Vieja, Santa Helena, Dinamarca, Las Perlas, El Volga y El Paraíso.",19,"Frente «Joaquín González», tras anunciar su llegada en octubre de 2024:"],["Así, entre noviembre del año 2024 y los meses siguientes se conocieron convocatorias en Topacio, Tolda Vieja, Santa Helena, Orisol, Las Perlas, Vega, Las Orquídeas, Dinamarca, El Paraíso, Yerbabuena, Volga y el Cañón de La Linda.",21,"Según la AT 003 de 2025, retomada en esta alerta (presidentes de JAC obligados a citar a las comunidades):"]],"Roncesvalles|Las Perlas":[["Este anuncio fue seguido por la convocatoria a una reunión en la vereda Las Orquídeas en el municipio de Roncesvalles, dirigida principalmente a comerciantes y residentes procedentes del municipio de Rovira, y por posteriores actuaciones en las veredas el Topacio, Tolda Vieja, Santa Helena, Dinamarca, Las Perlas, El Volga y El Paraíso.",19,"Frente «Joaquín González», tras anunciar su llegada en octubre de 2024:"],["Así, entre noviembre del año 2024 y los meses siguientes se conocieron convocatorias en Topacio, Tolda Vieja, Santa Helena, Orisol, Las Perlas, Vega, Las Orquídeas, Dinamarca, El Paraíso, Yerbabuena, Volga y el Cañón de La Linda.",21,"Según la AT 003 de 2025, retomada en esta alerta (presidentes de JAC obligados a citar a las comunidades):"]],"Roncesvalles|El Paraiso":[["Este anuncio fue seguido por la convocatoria a una reunión en la vereda Las Orquídeas en el municipio de Roncesvalles, dirigida principalmente a comerciantes y residentes procedentes del municipio de Rovira, y por posteriores actuaciones en las veredas el Topacio, Tolda Vieja, Santa Helena, Dinamarca, Las Perlas, El Volga y El Paraíso.",19,"Frente «Joaquín González», tras anunciar su llegada en octubre de 2024:"],["Así, entre noviembre del año 2024 y los meses siguientes se conocieron convocatorias en Topacio, Tolda Vieja, Santa Helena, Orisol, Las Perlas, Vega, Las Orquídeas, Dinamarca, El Paraíso, Yerbabuena, Volga y el Cañón de La Linda.",21,"Según la AT 003 de 2025, retomada en esta alerta (presidentes de JAC obligados a citar a las comunidades):"]],"Roncesvalles|Yerbabuena":[["Vereda Yerbabuena, municipio de Roncesvalles – sector de La Línea – área de Barragán, Valle del Cauca. Esta conexión occidental enlaza el Tolima con zonas próximas a la influencia del Frente 57 “Yair Bermúdez”.",13,"Corredor 5:"],["Para finales del año 2024, se reportó su presencia en la vereda Yerbabuena del municipio de Roncesvalles, donde habría realizado reuniones, difundido mensajes intimidatorios e impartido pautas de comportamiento.",20,"Frente 57 «Yair Bermúdez»:"],["Así, entre noviembre del año 2024 y los meses siguientes se conocieron convocatorias en Topacio, Tolda Vieja, Santa Helena, Orisol, Las Perlas, Vega, Las Orquídeas, Dinamarca, El Paraíso, Yerbabuena, Volga y el Cañón de La Linda.",21,"Según la AT 003 de 2025, retomada en esta alerta (presidentes de JAC obligados a citar a las comunidades):"]],"Roncesvalles|Orisol":[["Centro poblado de Santa Helena – vereda El Oso, municipio de Roncesvalles – municipio de Pijao, Quindío. La conexión se desarrolla por caminos, trochas y pasos de montaña y no corresponde en toda su extensión a una vía vehicular continua. Su vigilancia o restricción puede afectar la movilidad cotidiana de las comunidades de Santa Helena, El Oso, Orisol y sectores aledaños.",13,"Corredor 6:"],["Así, entre noviembre del año 2024 y los meses siguientes se conocieron convocatorias en Topacio, Tolda Vieja, Santa Helena, Orisol, Las Perlas, Vega, Las Orquídeas, Dinamarca, El Paraíso, Yerbabuena, Volga y el Cañón de La Linda.",21,"Según la AT 003 de 2025, retomada en esta alerta (presidentes de JAC obligados a citar a las comunidades):"]],"Roncesvalles|El Oso":[["Centro poblado de Santa Helena – vereda El Oso, municipio de Roncesvalles – municipio de Pijao, Quindío. La conexión se desarrolla por caminos, trochas y pasos de montaña y no corresponde en toda su extensión a una vía vehicular continua. Su vigilancia o restricción puede afectar la movilidad cotidiana de las comunidades de Santa Helena, El Oso, Orisol y sectores aledaños.",13,"Corredor 6:"]],"San Antonio|Legia Alta":[["En el municipio de San Antonio, el 25 de diciembre de 2025 fueron capturados en la vereda Legía Alta tres presuntos integrantes del Frente “Gerónimo Galeano”, entre ellos alias “Libardo” o “Alexander”, señalado como responsable financiero y tercer mando de la estructura.",30]],"San Antonio|Tolda Blanca":[["En diciembre de 2025, en la vereda Tolda Blanca, corregimiento de Playarrica, jurisdicción de San Antonio, el Ejército Nacional informó la localización de aproximadamente 30 kilogramos de explosivos, panfletos y otros elementos atribuidos al Frente “Joaquín González”, que, según esa autoridad, serían empleados en una acción armada.",31]],"San Antonio|Los Guayabos":[["Cabecera municipal de Roncesvalles – vereda Los Guayabos, municipio de San Antonio – cabecera municipal de San Antonio – municipio de Chaparral. La conexión integral de zonas rurales de Roncesvalles y San Antonio con áreas de influencia del Frente “Gerónimo Galeano” en el sur del Tolima.",13,"Corredor 3:"]],"Rovira|El Real":[["El 26 de febrero de 2026, la misma institución reportó la destrucción controlada de 43 artefactos explosivos improvisados en la vereda El Real de Rovira, cerca de la vía rural que comunica con Roncesvalles.",31]],"Rovira|Tu Amo":[["El 27 de abril de 2026 el Ejército Nacional informó combates en la vereda El Tuamo, la recuperación de una persona menor de edad y la incautación de armas, municiones y equipos.",31],["La información pública sobre los combates del 27 de abril confirma la recuperación de una persona menor de edad en la vereda El Tuamo, aunque los datos que permiten relacionarla con el caso específico deben conservarse bajo reserva.",33]],"cp|Playarrica":[["Cabecera municipal de Rovira – centro poblado de Playarrica, municipio de San Antonio – cabecera municipal de Roncesvalles. Esta conexión comunica el centro del Tolima con sectores rurales de la cordillera Central.",12,"Corredor 1 de interés de los grupos armados:"],["Centro poblado de Santa Helena y vereda Tolda Vieja, municipio de Roncesvalles – centro poblado de Playarrica, municipio de San Antonio. Esta trayectoria articula comunidades rurales donde se han conocido reuniones impuestas, exigencias económicas y presiones sobre organizaciones comunitarias.",13,"Corredor 2:"],["En el mes de octubre de 2025, un bus de servicio público que transitaba por la vía Rovira–Playarrica fue retenido; sus pasajeros fueron obligados a descender y posteriormente el vehículo fue incinerado.",31],["En diciembre de 2025, en la vereda Tolda Blanca, corregimiento de Playarrica, jurisdicción de San Antonio, el Ejército Nacional informó la localización de aproximadamente 30 kilogramos de explosivos, panfletos y otros elementos atribuidos al Frente “Joaquín González”, que, según esa autoridad, serían empleados en una acción armada.",31]],"cp|Santa Helena":[["Centro poblado de Santa Helena y vereda Tolda Vieja, municipio de Roncesvalles – centro poblado de Playarrica, municipio de San Antonio. Esta trayectoria articula comunidades rurales donde se han conocido reuniones impuestas, exigencias económicas y presiones sobre organizaciones comunitarias.",13,"Corredor 2:"],["Centro poblado de Santa Helena – vereda El Oso, municipio de Roncesvalles – municipio de Pijao, Quindío. La conexión se desarrolla por caminos, trochas y pasos de montaña y no corresponde en toda su extensión a una vía vehicular continua. Su vigilancia o restricción puede afectar la movilidad cotidiana de las comunidades de Santa Helena, El Oso, Orisol y sectores aledaños.",13,"Corredor 6:"],["En el municipio de Roncesvalles, las personas firmantes del Acuerdo de Paz y en proceso de reincorporación ubicadas en el corregimiento de Santa Helena enfrentan un riesgo particular de afectación individual y colectiva.",16],["Este anuncio fue seguido por la convocatoria a una reunión en la vereda Las Orquídeas en el municipio de Roncesvalles, dirigida principalmente a comerciantes y residentes procedentes del municipio de Rovira, y por posteriores actuaciones en las veredas el Topacio, Tolda Vieja, Santa Helena, Dinamarca, Las Perlas, El Volga y El Paraíso.",19,"Frente «Joaquín González», tras anunciar su llegada en octubre de 2024:"]],"cp|Rovira":[["Cabecera municipal de Rovira – centro poblado de Playarrica, municipio de San Antonio – cabecera municipal de Roncesvalles. Esta conexión comunica el centro del Tolima con sectores rurales de la cordillera Central.",12,"Corredor 1 de interés de los grupos armados:"],["En el municipio de Rovira, el accionar del Frente “Joaquin González” se expresa a través de mensajes amenazantes y presencia de personas armadas en cafetales, caminos veredales y trayectos entre predios.",24],["El 26 de febrero de 2026, la misma institución reportó la destrucción controlada de 43 artefactos explosivos improvisados en la vereda El Real de Rovira, cerca de la vía rural que comunica con Roncesvalles.",31]],"cp|Roncesvalles":[["Cabecera municipal de Rovira – centro poblado de Playarrica, municipio de San Antonio – cabecera municipal de Roncesvalles. Esta conexión comunica el centro del Tolima con sectores rurales de la cordillera Central.",12,"Corredor 1 de interés de los grupos armados:"],["Cabecera municipal de Roncesvalles – vereda Los Guayabos, municipio de San Antonio – cabecera municipal de San Antonio – municipio de Chaparral. La conexión integral de zonas rurales de Roncesvalles y San Antonio con áreas de influencia del Frente “Gerónimo Galeano” en el sur del Tolima.",13,"Corredor 3:"],["En el municipio de Roncesvalles, luego de la mitigación del escenario de riesgo inminente advertido en 2025, se tiene registro de nuevas manifestaciones de interés e injerencia armada.",25]],"cp|San Antonio":[["Cabecera municipal de Roncesvalles – vereda Los Guayabos, municipio de San Antonio – cabecera municipal de San Antonio – municipio de Chaparral. La conexión integral de zonas rurales de Roncesvalles y San Antonio con áreas de influencia del Frente “Gerónimo Galeano” en el sur del Tolima.",13,"Corredor 3:"],["En el municipio de San Antonio, el accionar del Frente “Gerónimo Galeano” se da a través de redes y la utilización de las conexiones rurales hacia Chaparral, Roncesvalles y Rovira.",25]]},
+  mq:{"Rovira":["En el municipio de Rovira, el accionar del Frente “Joaquin González” se expresa a través de mensajes amenazantes y presencia de personas armadas en cafetales, caminos veredales y trayectos entre predios.",24],"San Antonio":["En el municipio de San Antonio, el accionar del Frente “Gerónimo Galeano” se da a través de redes y la utilización de las conexiones rurales hacia Chaparral, Roncesvalles y Rovira.",25],"Roncesvalles":["En el municipio de Roncesvalles, luego de la mitigación del escenario de riesgo inminente advertido en 2025, se tiene registro de nuevas manifestaciones de interés e injerencia armada.",25]},
 }];
 const segNorm = s => String(s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 const segActIcon = (k, sz = 18) => { const a = SEG_ACT[k];
   return a.s === "star" ? `<svg viewBox="0 0 24 24" width="${sz}" height="${sz}" aria-hidden="true"><path d="M12 1.8l3 6.6 7.2.8-5.4 4.9 1.5 7.1L12 17.6l-6.3 3.6 1.5-7.1L1.8 9.2 9 8.4z" fill="${a.c}" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>`
     : `<svg viewBox="0 0 24 24" width="${sz}" height="${sz}" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="${a.c}" stroke="#222" stroke-width="1.6"/></svg>`; };
 const segMinIcon = (sz = 16) => `<svg viewBox="0 0 24 22" width="${sz}" height="${sz * 22 / 24}" aria-hidden="true"><path d="M12 2 22.5 20.5h-21z" fill="#c62828" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><path d="M12 2 22.5 20.5h-21z" fill="none" stroke="#3e0000" stroke-width=".8" stroke-linejoin="round"/></svg>`;
-function segMunHtml(a, mn, head = ""){
+// "Lo que dice la alerta": quotes word for word, each with a link to its page of the PDF
+const segPdf = (a, p) => `${a.pdf}#page=${p}`;
+const segQ = (a, [t, p, note]) => `<blockquote class="segq">${note ? `<span class="sub">${esc(note)}</span><br>` : ""}“${esc(t)}” <a href="${esc(segPdf(a, p))}" target="_blank" rel="noopener">(p. ${p})</a></blockquote>`;
+const segQuotes = (a, mn, vn) => { const out = [], vq = a.vq || {}, k = segNorm(vn);
+  for (const [key, qs] of Object.entries(vq)) { const [m, n] = key.split("|");
+    if (m !== mn) continue;
+    if (n.startsWith("*") ? k.includes(segNorm(n.slice(1))) : segNorm(n) === k) out.push(...qs); }
+  return out; };
+const segSrc = a => `<div class="sub" style="margin-top:6px">📄 <a href="${esc(a.pdf)}" target="_blank" rel="noopener">Leer la alerta completa (PDF)</a>${a.resumen ? ` · <a href="${esc(a.resumen)}" target="_blank" rel="noopener">Resumen (5 p.)</a>` : ""} · Fuente: Defensoría del Pueblo, Sistema de Alertas Tempranas, ${esc(a.id)}. Las citas son textuales, con su página. Ubicaciones aproximadas.</div>`;
+function segMunBody(a, mn){
   const m = a.mun[mn], li = (t, arr) => arr?.length ? `<div style="margin-top:4px"><b>${t}:</b> ${arr.map(esc).join("; ")}</div>` : "";
-  return `<div class="segpop">${head}<b>${esc(a.n)}</b> <span class="sub">Defensoría del Pueblo · ${esc(fmtFecha(a.f))}</span><br>
-    <span class="vlvl" style="background:#ef6c00;color:#fff">Riesgo ${esc(a.nivel.toLowerCase())}</span> <span class="vlvl" style="background:${SEG_COL.ver};color:#fff">${esc(mn)} · ${esc(m.esc)}</span>
+  return `<span class="vlvl" style="background:#ef6c00;color:#fff">Riesgo ${esc(a.nivel.toLowerCase())}</span> <span class="vlvl" style="background:${SEG_COL.ver};color:#fff">${esc(mn)} · ${esc(m.esc)}</span>
     <div class="segact">${m.act.map(k => `<span title="${esc(SEG_ACT[k].d)}">${segActIcon(k, 14)} ${esc(SEG_ACT[k].n)}</span>`).join("")}</div>
-    <div>${esc(m.txt)}</div>${li("Corregimientos", m.corr)}${li("Veredas y sectores", m.ver)}${li("Comunidades indígenas", m.res ? [m.res] : [])}
-    <details style="margin-top:5px"><summary>Población en riesgo y contexto</summary><div class="sub" style="margin-top:3px">${esc(a.res)}</div><div class="sub" style="margin-top:3px">${esc(a.pob)}</div><div class="sub" style="margin-top:3px">${esc(a.cierra)}</div></details>
-    <div class="sub" style="margin-top:6px">📄 <a href="${esc(a.pdf)}" target="_blank" rel="noopener">Leer la alerta completa (PDF)</a> · Fuente: Defensoría del Pueblo, Sistema de Alertas Tempranas. Ubicaciones aproximadas.</div></div>`;
+    <div>${esc(m.txt)}</div>${a.mq?.[mn] ? segQ(a, a.mq[mn]) : ""}${li("Corregimientos y centros poblados", m.corr)}${li("Veredas y sectores", m.ver)}${li(m.resl || "Comunidades indígenas", m.res ? [m.res] : [])}
+    <details style="margin-top:5px"><summary>Población en riesgo y contexto de la alerta</summary><div class="sub" style="margin-top:3px">${esc(a.res)}</div><div class="sub" style="margin-top:3px">${esc(a.pob)}</div><div class="sub" style="margin-top:3px">${esc(a.cierra)}</div></details>`;
+}
+const segHead = a => `<b>${esc(a.n)}</b> <span class="sub">Defensoría del Pueblo · ${esc(fmtFecha(a.f))}</span>`;
+function segMunHtml(a, mn, head = ""){
+  return `<div class="segpop">${head}${segHead(a)}<br>${segMunBody(a, mn)}${segSrc(a)}</div>`;
+}
+// One place (vereda, centro poblado or casco urbano): first what the alert says about that place, then the municipio in a fold
+function segPlaceHtml(a, mn, kind, name, key, opts = {}){
+  const alias = a.alias?.[name], qs = segQuotes(a, key === "cp" ? "cp" : mn, name);
+  let body = qs.length ? `<div class="segqh">Lo que dice la alerta sobre este lugar</div>${qs.map(q => segQ(a, q)).join("")}`
+    : `<div class="segqh">La alerta no da hechos propios de este lugar</div><div class="sub">${opts.map ? `Es una vereda focalizada en riesgo en el mapa «Localización geográfica del riesgo» de la alerta${a.zona?.[mn] ? ` (${esc(a.zona[mn])})` : ""}, <a href="${esc(segPdf(a, String(a.loc).split("–")[0]))}" target="_blank" rel="noopener">p. ${esc(a.loc)}</a>.` : "Aparece entre los lugares nombrados por la alerta."} Sobre ${esc(mn)} en general, dice:</div>${a.mq?.[mn] ? segQ(a, a.mq[mn]) : ""}`;
+  if (qs.length && opts.map) body += `<div class="sub">También está entre las veredas focalizadas en riesgo del mapa de localización (p. ${esc(a.loc)}).</div>`;
+  return `<div class="segpop"><div class="segplace"><span class="sub">${esc(kind)}</span> <b>${esc(name)}</b>${alias ? ` <span class="sub">(«${esc(alias)}» en la alerta)</span>` : ""} · ${esc(mn)}</div>
+    ${segHead(a)}<br><span class="vlvl" style="background:#ef6c00;color:#fff">Riesgo ${esc(a.nivel.toLowerCase())}</span> <span class="vlvl" style="background:${SEG_COL.ver};color:#fff">${esc(a.mun[mn].esc)}</span>
+    ${body}
+    <details style="margin-top:5px"><summary>Resumen de ${esc(mn)} en la alerta</summary>${segMunBody(a, mn)}</details>${segSrc(a)}</div>`;
 }
 function buildSegLayer(){
   const g = L.featureGroup(); let built = false, legend = null;
-  const popO = {maxWidth:Math.min(340, innerWidth - 70), autoPanPadding:[10,10]};
+  const popO = {maxWidth:Math.min(360, innerWidth - 60), maxHeight:Math.round(Math.min(420, innerHeight * 0.5)), autoPanPadding:[10,10]};
   const vCentre = vi => { const rings = VEREDAS.f[vi][2].map(rs => decPoly(rs[0])); let best = rings[0], bA = 0;
     for (const r of rings) { const b = L.latLngBounds(r), A = (b.getNorth() - b.getSouth()) * (b.getEast() - b.getWest()); if (A > bA) { bA = A; best = r; } }
     let la = 0, lo = 0; best.forEach(p => { la += p[0]; lo += p[1]; }); return [la / best.length, lo / best.length]; };
   const findV = (mn, name) => { const mi = VEREDAS.m.indexOf(mn), k = segNorm(name); return VEREDAS.f.findIndex(f => f[0] === mi && segNorm(f[1]) === k); };
+  // a point given as [lat, lon] or as "municipio|vereda" (its centre)
+  const pt = p => { if (Array.isArray(p)) return p; const [mn, v] = p.split("|"), vi = findV(mn, v); return vi < 0 ? null : vCentre(vi); };
   function build(){
     for (const a of SEG_AT.filter(a => !SHARE?.at?.length || SHARE.at.includes(a.id))) {
+      const tag = a.id;
       // 1) municipios, faint
       for (const mn of Object.keys(a.mun)) {
         const f = TOLIMA_GEO.mun.features.find(x => x.properties.n === mn); if (!f) continue;
         L.geoJSON(f, {style:{color:SEG_COL.ver, weight:2, opacity:0.9, fillColor:SEG_COL.mun, fillOpacity:0.13}})
-          .bindTooltip(`🛡️ ${esc(mn)} · ${esc(a.n)} (${esc(a.mun[mn].esc.toLowerCase())})`, {sticky:true, direction:"top", className:"muntip"})
+          .bindTooltip(`🛡️ ${esc(mn)} · ${esc(tag)} (${esc(a.mun[mn].esc.toLowerCase())})`, {sticky:true, direction:"top", className:"muntip"})
           .bindPopup(() => segMunHtml(a, mn), popO).addTo(g);
       }
-      // 2) veredas named in the alert, darker
+      // 2) veredas named in the alert, darker; each one opens what the alert says about it
       for (const [mn, names] of Object.entries(a.dv)) for (const name of names) {
         const vi = findV(mn, name); if (vi < 0) continue;
-        const vn = VEREDAS.f[vi][1], urb = /^Z U /.test(vn);
+        const vn = VEREDAS.f[vi][1], urb = /^Z U /.test(vn), nq = segQuotes(a, mn, vn).length;
         L.polygon(VEREDAS.f[vi][2].map(rs => rs.map(decPoly)), {color:SEG_COL.cas, weight:1, opacity:0.9, fillColor:SEG_COL.ver, fillOpacity:urb ? 0.75 : 0.5})
-          .bindTooltip(`<b>${esc(urb ? "Casco urbano de " + mn : vn)}</b><br>${esc(mn)} · nombrada en la ${esc(a.n)}`, {sticky:true, direction:"top", className:"muntip"})
-          .bindPopup(() => segMunHtml(a, mn, `<div class="sub" style="margin-bottom:3px">${urb ? "Casco urbano" : "Vereda"} <b>${esc(urb ? mn : vn)}</b></div>`), popO).addTo(g);
+          .bindTooltip(`<b>${esc(urb ? "Casco urbano de " + mn : vn)}</b><br>${esc(mn)} · ${esc(tag)}${nq ? ` · ${nq} ${nq === 1 ? "cita" : "citas"}` : ""}`, {sticky:true, direction:"top", className:"muntip"})
+          .bindPopup(() => segPlaceHtml(a, mn, urb ? "Casco urbano" : "Vereda", urb ? mn : vn, null, {map:!urb}), popO).addTo(g);
       }
       // 3) corridors (approximate)
-      for (const [n, pts] of a.cor) L.polyline(pts, {color:SEG_COL.cas, weight:2.5, opacity:0.85, dashArray:"6 5"})
-        .bindTooltip(`Corredor ${esc(n)}<br><span class="sub">Trazado aproximado (une los lugares, no sigue la vía)</span>`, {sticky:true}).addTo(g);
+      for (const [n, pts] of a.cor || []) { const ll = pts.map(pt).filter(Boolean); if (ll.length < 2) continue;
+        L.polyline(ll, {color:SEG_COL.cas, weight:2.5, opacity:0.85, dashArray:"6 5"})
+          .bindTooltip(`Corredor ${esc(n)} · ${esc(tag)}<br><span class="sub">Trazado aproximado (une los lugares, no sigue la vía)</span>`, {sticky:true}).addTo(g); }
       // 4) cascos urbanos and centros poblados
-      for (const [n, la, lo, mn, cab] of a.cp) L.circleMarker([la, lo], {radius:cab ? 8 : 6, color:"#fff", weight:2, fillColor:SEG_COL.cas, fillOpacity:0.95})
+      for (const [n, la, lo, mn, cab] of a.cp || []) L.circleMarker([la, lo], {radius:cab ? 8 : 6, color:"#fff", weight:2, fillColor:SEG_COL.cas, fillOpacity:0.95})
         .bindTooltip(`<b>${esc(n)}</b> · ${cab ? "cabecera municipal" : "centro poblado, " + esc(mn)}`, {direction:"top"})
-        .bindPopup(() => segMunHtml(a, mn, `<div class="sub" style="margin-bottom:3px">${cab ? "Casco urbano" : "Centro poblado"} <b>${esc(n)}</b></div>`), popO).addTo(g);
+        .bindPopup(() => segPlaceHtml(a, mn, cab ? "Casco urbano" : "Centro poblado", n, "cp"), popO).addTo(g);
       // 5) illegal mining
-      for (const [n, mn, where, note] of a.min) {
+      for (const [n, mn, where, note] of a.min || []) {
         let ll = where; if (typeof where === "string") { const vi = findV(mn, where); if (vi < 0) continue; ll = vCentre(vi); }
         L.marker(ll, {icon:L.divIcon({className:"", html:segMinIcon(16), iconSize:[16,15], iconAnchor:[8,10]}), zIndexOffset:300})
           .bindTooltip(`⛏️ <b>Extracción ilícita de oro</b><br>${esc(n)} (${esc(mn)})${note ? "<br>" + esc(note) : ""}`, {direction:"top", offset:[0,-6]})
@@ -2440,14 +2521,17 @@ function buildSegLayer(){
     }
   }
   g.on("add", () => { if (!built) { built = true; build(); }
+    const shown = SEG_AT.filter(a => !SHARE?.at?.length || SHARE.at.includes(a.id));
+    const acts = [...new Set(shown.flatMap(a => Object.values(a.mun).flatMap(m => m.act)))];
     legend = L.control({position:"bottomright"});
     legend.onAdd = () => { const d = L.DomUtil.create("div", "maplegend seglg");
       d.innerHTML = `<div class="hd">Seguridad <span>Alertas Tempranas</span></div>
+        <div class="sub">${shown.map(a => esc(a.id)).join(" · ")}</div>
         <div><span class="sw" style="background:${SEG_COL.mun}22;border-color:${SEG_COL.ver}"></span>Municipio en alerta</div>
         <div><span class="sw" style="background:${SEG_COL.ver}99;border-color:${SEG_COL.cas}"></span>Vereda / corregimiento nombrado</div>
         <div><span class="sw dot" style="background:${SEG_COL.cas}"></span>Casco urbano o centro poblado</div>
-        <div>${segMinIcon(14)} Extracción ilícita de oro</div>
-        ${Object.keys(SEG_ACT).map(k => `<div>${segActIcon(k, 14)} ${esc(SEG_ACT[k].n.replace(/ \(.*\)$/, ""))}</div>`).join("")}
+        ${shown.some(a => a.min?.length) ? `<div>${segMinIcon(14)} Extracción ilícita de oro</div>` : ""}
+        ${acts.map(k => `<div>${segActIcon(k, 14)} ${esc(SEG_ACT[k].n.replace(/ \(.*\)$/, ""))}</div>`).join("")}
         <div><span class="sw ln" style="border-color:${SEG_COL.cas}"></span>Corredor (aprox.)</div>`;
       L.DomEvent.disableClickPropagation(d); return d; };
     legend.addTo(g._map); });
@@ -2756,7 +2840,7 @@ function shareBuilder(){
       <fieldset><legend>Capas incluidas</legend><p class="m" style="margin:0">Vienen marcados los límites y las capas que usted encendió en el tablero.</p>
         <div class="mlayers">${groups.map(([g, ls]) => `<div><div class="mg">${esc(g)}</div>${ls.map(([lab, id]) => `<label class="ch2"><input type="checkbox" value="${esc(id)}" ${active.has(id) ? "checked" : ""}> ${esc(lab)}</label>`).join("")}</div>`).join("")}</div>
         <div id="mdl_eq" class="row" hidden><span>Sismos desde</span><input type="date" id="mdl_ef" max="${today}"><span>hasta</span><input type="date" id="mdl_et" max="${today}"></div>
-        <div id="mdl_at" hidden><span class="m">Alertas Tempranas a incluir:</span>${SEG_AT.map((a, i) => `<label class="ch2"><input type="checkbox" value="${esc(a.id)}" ${i === 0 ? "checked" : ""}> ${esc(a.n)} (${esc(fmtFecha(a.f))})</label>`).join("")}</div>
+        <div id="mdl_at" hidden><span class="m">Alertas Tempranas a incluir:</span>${SEG_AT.map((a, i) => `<label class="ch2"><input type="checkbox" value="${esc(a.id)}" checked> ${esc(a.n)} (${esc(fmtFecha(a.f))})</label>`).join("")}</div>
       </fieldset>
       <div class="row"><label>Mapa base <select id="mdl_b">${BASEMAPS.map(b => `<option value="${b.id}" ${b.id === CUR_BASE ? "selected" : ""}>${esc(b.short)}</option>`).join("")}</select></label></div>
       <div class="row mfoot"><span class="m" id="mdl_msg"></span><button type="button" class="btn" id="mdl_pv">Vista previa</button><button type="button" class="btn go" id="mdl_go">Crear enlace</button></div>
@@ -3324,6 +3408,17 @@ const INFO = {
      <p>Las franjas de color de fondo marcan los periodos de <b>El Niño</b> (rojo, en el Tolima suele llover menos) y <b>La Niña</b> (azul, suele llover más), según el índice ONI de la NOAA: hay episodio cuando el ONI pasa de +0,5 (o baja de −0,5) durante al menos cinco trimestres seguidos.</p>
      <p>Las franjas por año van de café (año seco) a azul (año lluvioso); el color lleno es un 35 % o más por encima o por debajo de lo normal. El calendario de lluvias compara cada mes con lo normal, con el último año y con el año que usted elija. El botón CSV descarga la serie mensual con la anomalía, el SPI y el ONI.</p>
      <p>Los datos se actualizan solos cada mes (el 24), cuando el CHC publica el mes anterior.</p>`],
+  metodo: ["Cómo se calcula el histórico climático",
+    `<p><b>1. Lluvia de cada municipio.</b> CHIRPS es una cuadrícula de lluvia mensual desde 1981, con celdas de unos 5 km (0,05°), que mezcla satélite y estaciones. Para cada municipio se toma el promedio de las celdas que caen dentro de su límite; una celda que queda en el borde cuenta según la parte que cae dentro (se revisan 25 puntos por celda). “Todo el Tolima” es el promedio del departamento. El resultado son milímetros por mes, como si fuera una estación en el promedio del municipio.</p>
+     <p><b>2. Lo normal.</b> Para cada mes del año (enero, febrero…) se promedia la lluvia de 1991 a 2020, el periodo de referencia de la OMM. La <b>anomalía</b> es la lluvia del mes menos ese promedio (en mm o en %). La línea negra es el promedio de los últimos 12 meses de esas anomalías.</p>
+     <p><b>3. SPI.</b> Se suma la lluvia de 1, 3, 6 o 12 meses. Para cada mes del año se ajusta una distribución gamma a esas sumas de 1991–2020 (método de Thom; los meses sin lluvia se tratan aparte) y cada valor se pasa a la escala normal estándar. Así un SPI de −1,5 significa lo mismo en Natagaima que en Murillo: un periodo más seco que el 93 % de los de esa época.</p>
+     <p><b>4. El Niño y La Niña.</b> Se usa el índice ONI de la NOAA (temperatura del mar en la región Niño 3.4, promedio de 3 meses, ubicado en el mes del medio: DJF = enero). Un mes es de El Niño si hace parte de al menos 5 trimestres seguidos con ONI de +0,5 o más (La Niña: −0,5 o menos), la regla de la NOAA. Si el episodio sigue en curso al final de los datos, se marca desde su inicio aunque aún no complete los 5 trimestres, como hace la NOAA al declarar condiciones de El Niño. A cada año se le muestran sus meses de El Niño o La Niña.</p>
+     <p><b>5. Emergencias.</b> Conteo mensual de las emergencias que cada municipio reportó a la UNGRD (datos abiertos, 2019–2025), sin modificar. <b>6. Bosque.</b> Mapa de pérdida de cobertura arbórea de Hansen (Universidad de Maryland) a 30 m: se suma el área que tenía 30 % o más de copa en 2000 y se perdió cada año; la biomasa sale del mapa de biomasa aérea de 2000 de WHRC.</p>
+     <p>Los cálculos 1 y 6 se hacen en GitHub con los programas del sitio (tools/chirps_historico.py, tools/bosque_tolima.py); el 2, 3 y 4 se hacen en su navegador. Son cálculos propios con datos públicos, no boletines oficiales del IDEAM.</p>`],
+  bosque: ["Pérdida de bosque y biomasa",
+    `<p><b>Bosque perdido</b>: hectáreas que en el año 2000 tenían árboles de más de 5 m cubriendo al menos el 30 % del suelo y que perdieron esa cobertura en cada año, según el mapa Global Forest Change de la Universidad de Maryland (Hansen y otros), hecho con imágenes Landsat a 30 m. Es el mismo dato que usa Global Forest Watch.</p>
+     <p>“Pérdida” no es siempre deforestación: incluye tala, quemas, incendios forestales, deslizamientos, cosecha de plantaciones y árboles caídos por vendavales. El bosque que vuelve a crecer no se resta. Desde 2011 el método mejoró, así que comparar años antiguos con recientes requiere cautela.</p>
+     <p><b>Biomasa aérea en 2000</b>: toneladas de madera viva (troncos, ramas, hojas) según el mapa de WHRC (Zarin y otros, 2016) que usa Global Forest Watch. El <b>CO₂</b> es una estimación propia: biomasa de los píxeles perdidos × 0,47 (fracción de carbono) × 44/12; no incluye raíces, suelo ni otros gases. Se actualiza una vez al año, cuando la Universidad de Maryland publica el año nuevo.</p>`],
   spi: ["Índice de precipitación estandarizado (SPI)",
     `<p>El <b>SPI</b> dice qué tan rara es la lluvia de un periodo comparada con la misma época de otros años. Un SPI de 0 es lo normal; −1 es un periodo seco que pasa más o menos uno de cada seis años; −2 o menos, algo que pasa uno de cada 40 años. Lo positivo es lo mismo hacia el lado lluvioso.</p>
      <p><b>SPI-1</b> mira solo el último mes; <b>SPI-3</b> los últimos tres (útil para cultivos y suelos); <b>SPI-6</b> y <b>SPI-12</b> la lluvia acumulada de seis y doce meses (ríos, embalses y acueductos).</p>
@@ -3459,9 +3554,10 @@ const INFO = {
      <span style="color:#8d5524">●</span> deslizamiento · <span style="color:#e0a100">●</span> caída (de roca, detritos o tierra) · <span style="color:#00897b">●</span> flujo (de lodo, detritos o tierra, avalanchas) · <span style="color:#7cb342">●</span> reptación · <span style="color:#616161">●</span> otros (volcamiento, deformaciones).</p>
      <p>Es un inventario histórico: muestra dónde ya ha habido movimientos, que suelen repetirse con lluvias fuertes, no alertas actuales. Toque un punto para ver tipo, subtipo, municipio y código SIMMA. El archivo del inventario no trae la fecha de cada evento; la fecha se puede consultar con el código en el SIMMA. Más información en <a href="https://simma.sgc.gov.co" target="_blank" rel="noopener">simma.sgc.gov.co</a>.</p>`],
   seguridad: ["Seguridad: Alertas Tempranas (Defensoría del Pueblo)",
-    `<p>Zonas advertidas por el <b>Sistema de Alertas Tempranas</b> de la Defensoría del Pueblo por riesgo de violaciones a los derechos humanos y al DIH relacionadas con el conflicto armado. Ahora muestra la <b>Alerta Temprana 031 de 2026</b> (18 nov 2026, riesgo <b>alto</b>) para Ataco, Chaparral, Rioblanco y Planadas.</p>
-     <p>Los municipios de la alerta van en color tenue; los corregimientos, veredas y cascos urbanos que nombra la alerta, en un tono más oscuro del mismo color. Los triángulos rojos son sectores con extracción ilícita de oro, y los símbolos de estrella y círculo indican los grupos armados presentes en cada municipio (EMC, Segunda Marquetalia, EGC), como en el mapa de la Defensoría.</p>
-     <p><b>Ubicaciones aproximadas:</b> la alerta da los lugares por nombre. Se buscaron en la capa de veredas del DANE (2020) y, si no es una vereda, en OpenStreetMap. Algunos sectores (Aponte, La Hamaca, Apa, El Oso, río Mendarco) no se encontraron y solo aparecen en el texto. Los símbolos de grupos armados no marcan un punto exacto y los corredores son líneas rectas entre los lugares que unen. Toque cualquier zona para ver el resumen y el PDF de la alerta.</p>`],
+    `<p>Zonas advertidas por el <b>Sistema de Alertas Tempranas</b> de la Defensoría del Pueblo por riesgo de violaciones a los derechos humanos y al DIH relacionadas con el conflicto armado. Ahora muestra dos alertas vigentes: la <b>Alerta Temprana 031 de 2026</b> (18 nov 2026, riesgo <b>alto</b>) para Ataco, Chaparral, Rioblanco y Planadas, y la <b>Alerta Temprana 029 de 2026</b> (3 nov 2026, riesgo <b>alto</b>) para Rovira, San Antonio y Roncesvalles.</p>
+     <p>Los municipios de cada alerta van en azul tenue; los corregimientos, veredas y cascos urbanos que nombra la alerta, en un azul más oscuro. Los triángulos rojos son sectores con extracción ilícita de oro, y los símbolos de estrella y círculo indican los grupos armados presentes en cada municipio, como en los mapas de la Defensoría.</p>
+     <p><b>Toque una vereda</b> para ver lo que la alerta dice de ese lugar en concreto, citado textualmente y con la página del PDF (por ejemplo, capturas, explosivos, reuniones impuestas o corredores). Si la alerta solo la marca en su mapa de localización, se indica así y se cita lo que dice del municipio. El resumen del municipio queda debajo, plegado.</p>
+     <p><b>Ubicaciones aproximadas:</b> la alerta da los lugares por nombre. Se buscaron en la capa de veredas del DANE (2020) y, si no es una vereda, en OpenStreetMap. Algunos lugares no se encontraron y solo aparecen en el texto (AT 031: Aponte, La Hamaca, Apa, El Oso, río Mendarco; AT 029: Las Brisas, La Unión, Las Palmas, Paraíso Alto–Los Rusos, Portugal, El Volga, Vega, Cañón de La Linda). Los símbolos de grupos armados no marcan un punto exacto y los corredores son líneas rectas entre los lugares que unen.</p>`],
   cap: ["Alertas oficiales del IDEAM (CAP)",
     `<p>Alertas que publica el <b>IDEAM</b> en el formato internacional <b>CAP</b> (Common Alerting Protocol) para deslizamientos, incendios forestales, crecientes súbitas y tiempo severo. Aquí solo se muestran las que tocan el Tolima y siguen vigentes.</p>
      <p><span class="vlvl" style="background:#fdd835;color:#222">Amarilla</span> probabilidad baja: esté atento · <span class="vlvl" style="background:#f57c00;color:#fff">Naranja</span> probabilidad moderada: prepárese · <span class="vlvl" style="background:#d32f2f;color:#fff">Roja</span> probabilidad alta: actúe.</p>
@@ -3563,6 +3659,10 @@ function renderMap(){
     // Remote-sensing overlays sit in their own pane: above the basemap, below boundaries and stations
     map.createPane("sat").style.zIndex = 350;
     map.on("preclick", e => { ACLICK = e.latlng; });
+    // hover labels over areas (municipios, veredas, pronóstico, etc.) close 1 s after they open; entering another area shows its label again
+    let tipTimer = null;
+    map.on("tooltipopen", e => { const t = e.tooltip; if (!t.options.sticky || t.options.permanent || !(t._source instanceof L.Polygon)) return;
+      clearTimeout(tipTimer); tipTimer = setTimeout(() => { if (t._map) t._source.closeTooltip(); }, 1000); });
     map.createPane("veredas").style.zIndex = 410;
     for (const [k, z] of [["viasLo", 414], ["vias", 415]]) { const p = map.createPane(k); p.style.zIndex = z; p.style.pointerEvents = "none"; }
     const satOverlays = {};
@@ -3601,11 +3701,6 @@ function renderMap(){
     const LAYER_GROUPS = [
       ["Fronteras administrativas", [["Límite departamental", dep, "dep"], ["Municipios", mun, "mun"],
         [`Veredas (DANE 2020) ${infoBtn("veredas", "veredas")}`, verL, "ver"]]],
-      ["Investigación", [
-        [`Sismos M4+ (elija las fechas) ${infoBtn("sismos", "sismos")}`, buildEqLayer(), "eq"],
-        [`Movimientos en masa (SGC, ${MOVMASA.length}) ${infoBtn("movmasa", "movimientos en masa")}`, buildMovLayer(), "movmasa"],
-        [`Alerta volcánica (SGC) ${infoBtn("volcanes", "alerta volcánica")}`, buildVolcLayer(), "volc"],
-        [`Sequía o exceso de lluvia, SPI-3 (CHIRPS) ${infoBtn("spi", "SPI")}`, buildSpiLayer(TOLIMA_GEO.mun), "spi"]]],
       ["Estaciones meteorológicas", [["Estaciones IDEAM", layer, "est"],
         [`Estaciones Davis (WeatherLink) ${infoBtn("davis", "estaciones Davis")}`, davisL, "davis"],
         [`Nivel de ríos: alertas IDEAM ${infoBtn("umbrales", "umbrales de nivel")}`, alertLayer, "alert"]]],
@@ -3630,6 +3725,12 @@ function renderMap(){
         [`Cierres viales (INVÍAS) ${infoBtn("cierres", "cierres viales")}`, buildCierresLayer(), "cierres"]]],
       ["Terreno", [
         [`Relieve (sombreado) ${infoBtn("altitud", "relieve y altitud")}`, buildReliefLayer(), "relieve"]]],
+      ["Investigación", [
+        [`Sismos M4+ (elija las fechas) ${infoBtn("sismos", "sismos")}`, buildEqLayer(), "eq"],
+        [`Movimientos en masa (SGC, ${MOVMASA.length}) ${infoBtn("movmasa", "movimientos en masa")}`, buildMovLayer(), "movmasa"],
+        [`Alerta volcánica (SGC) ${infoBtn("volcanes", "alerta volcánica")}`, buildVolcLayer(), "volc"],
+        [`Clima histórico por municipio (CHIRPS desde 1981) ${infoBtn("clima", "clima histórico")}`, buildClimaLayer(), "clima"],
+        [`Sequía o exceso de lluvia, SPI-3 (CHIRPS) ${infoBtn("spi", "SPI")}`, buildSpiLayer(TOLIMA_GEO.mun), "spi"]]],
     ];
     const inGroup = new Set(LAYER_GROUPS.flatMap(([, ls]) => ls.map(([, l]) => l)));
     for (const o of Object.values(SAT)) if (!inGroup.has(o.layer)) LAYER_GROUPS.find(([g]) => g === "Clima actual")[1].push(satL(Object.keys(SAT).find(k => SAT[k] === o)));
@@ -3959,7 +4060,7 @@ document.getElementById("hcsv").addEventListener("click", () => {
 // ---- Histórico climático: monthly CHIRPS rain per municipio since 1981 (data/historico-lluvia.json, built monthly by
 // tools/chirps_historico.py), anomalies against 1991-2020, El Niño / La Niña from the NOAA ONI, SPI, yearly stripes,
 // the rain calendar and the emergencies reported to the UNGRD (data/historico-eventos.json, tools/ungrd_eventos.py).
-const CL = {rain:null, ev:null, loading:null, mun:"Tolima", u:"mm", k:3, years:0, cmp:null, charts:{}};
+const CL = {on:false, rain:null, ev:null, loading:null, mun:"Tolima", u:"mm", k:3, years:0, cmp:null, charts:{}};
 const CL_BASE = [1991, 2020];
 const CL_MES = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
 const CL_MESL = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
@@ -3976,8 +4077,9 @@ const clX = i => { const a = clM0() + i; return Math.floor(a / 12) + (a % 12 + 0
 function clLoad(){
   if (!CL.loading) CL.loading = Promise.all([
     fetch("data/historico-lluvia.json", {cache:"no-cache"}).then(r => r.ok ? r.json() : null).catch(() => null),
-    fetch("data/historico-eventos.json", {cache:"no-cache"}).then(r => r.ok ? r.json() : null).catch(() => null)])
-    .then(([r, e]) => { CL.rain = r; CL.ev = e; CL.cache = {}; return CL; });
+    fetch("data/historico-eventos.json", {cache:"no-cache"}).then(r => r.ok ? r.json() : null).catch(() => null),
+    fetch("data/historico-bosque.json", {cache:"no-cache"}).then(r => r.ok ? r.json() : null).catch(() => null)])
+    .then(([r, e, b]) => { if (r) r.fase = clFase(r.oni); CL.rain = r; CL.ev = e; CL.bos = b; CL.cache = {}; return CL; });
   return CL.loading;
 }
 
@@ -4033,11 +4135,32 @@ function clStats(mun){
   const spi = {}; for (const k of [1, 3, 6, 12]) spi[k] = spiSeries(v, k);
   return CL.cache[mun] = {v, clim, anom, pct, years, normal, spi};
 }
+// ENSO phase of each month from the ONI, as NOAA CPC classifies it: El Niño (N) / La Niña (L) when the ONI is at or beyond
+// ±0.5 for at least 5 overlapping seasons in a row. A run still going at the end of the record is shown as soon as it
+// starts (provisional), because CPC already declares El Niño or La Niña conditions then; the 5-season rule only confirms it later.
+function clFase(oni){
+  const ph = Array(oni.length).fill("."), lastOk = oni.reduce((a, x, i) => x != null ? i : a, -1);
+  for (const [sg, ch] of [[1, "N"], [-1, "L"]]) for (let i = 0; i < oni.length;) {
+    let j = i; while (j < oni.length && oni[j] != null && sg * oni[j] >= 0.5) j++;
+    if (j - i >= 5 || (j > i && j - 1 === lastOk)) for (let k = i; k < j; k++) ph[k] = ch;
+    i = Math.max(j, i + 1); }
+  // months after the last ONI value carry the current phase on (ONI comes out a month after CHIRPS at most)
+  for (let k = lastOk + 1; k < ph.length; k++) ph[k] = ph[lastOk] ?? ".";
+  return ph.join("");
+}
 function clPhaseName(ch){ return ch === "N" ? "El Niño" : ch === "L" ? "La Niña" : "neutral"; }
-function clYearPhase(y){            // dominant ENSO phase of a year (most months)
-  const m0 = clM0(), f = CL.rain.fase || "", c = {N:0, L:0, ".":0};
-  for (let m = 0; m < 12; m++) { const ch = f[y * 12 + m - m0]; if (ch) c[ch]++; }
-  return c.N >= 6 ? "N" : c.L >= 6 ? "L" : ".";
+// "El Niño abr–sep", "La Niña ene–mar · El Niño jun–dic" or "neutral": the ENSO months of a year, as NOAA classifies them
+function clYearPhaseText(y){
+  const m0 = clM0(), f = CL.rain.fase || "", runs = []; let cur = null;
+  for (let m = 0; m < 12; m++) { const ch = f[y * 12 + m - m0];
+    if (ch && ch !== ".") { if (cur && cur.ch === ch && cur.b === m - 1) cur.b = m; else runs.push(cur = {ch, a:m, b:m}); } }
+  if (!runs.length) return "neutral";
+  return runs.map(r => `${clPhaseName(r.ch)} ${r.a === 0 && r.b === 11 ? "todo el año" : CL_MES[r.a] + (r.b > r.a ? "–" + CL_MES[r.b] : "")}`).join(" · ");
+}
+function clYearPhase(y){            // dominant ENSO phase of a year: at least half of its months so far
+  const m0 = clM0(), f = CL.rain.fase || "", c = {N:0, L:0, ".":0}; let n = 0;
+  for (let m = 0; m < 12; m++) { const ch = f[y * 12 + m - m0]; if (ch) { c[ch]++; n++; } }
+  return !n ? "." : c.N * 2 >= n && c.N >= c.L ? "N" : c.L * 2 >= n ? "L" : ".";
 }
 
 // draws El Niño / La Niña bands behind a chart whose x axis is decimal years
@@ -4054,9 +4177,11 @@ const ensoBands = {id:"enso", beforeDatasetsDraw(c){
 function clChart(id, cfg){ if (CL.charts[id]) CL.charts[id].destroy(); CL.charts[id] = new Chart(document.getElementById(id), cfg); return CL.charts[id]; }
 function clAxes(xmin, xmax, yTitle){
   const grid = css("--line"), muted = css("--muted");
-  return {x:{type:"linear", min:xmin, max:xmax, grid:{color:grid}, ticks:{color:muted, maxRotation:0, autoSkip:false, callback:v => String(v)},
+  // a year's label sits in the middle of that year; the grid lines mark where years start (1 January)
+  return {x:{type:"linear", min:xmin, max:xmax, grid:{color:c => c.tick && !Number.isInteger(c.tick.value) ? "transparent" : grid},
+      ticks:{color:muted, maxRotation:0, autoSkip:false, callback:v => Number.isInteger(v) ? "" : String(Math.floor(v))},
       afterBuildTicks:ax => { const nar = ax.chart.width < 600, st = xmax - xmin > 25 ? (nar ? 10 : 5) : xmax - xmin > 8 ? (nar ? 5 : 2) : 1, t = [];
-        for (let y = Math.ceil(xmin / st) * st; y <= xmax; y += st) t.push({value:y}); ax.ticks = t; }},
+        for (let y = Math.ceil(xmin / st) * st; y <= xmax; y += st) { t.push({value:y}); if (y + 0.5 < xmax) t.push({value:y + 0.5}); } ax.ticks = t; }},
     y:{grid:{color:grid}, ticks:{color:muted}, title:{display:!!yTitle, text:yTitle, color:muted, font:{size:11}}}};
 }
 
@@ -4078,8 +4203,8 @@ function clRender(){
     `<span>Lluvia normal al año<br><b>${fmtN(S.normal)} mm</b></span>`,
     `<span>Último mes (${ymLabel(last)})<br><b>${fmtN(S.v[last])} mm</b> · ${S.pct[last] == null ? "" : (S.pct[last] >= 0 ? "+" : "") + Math.round(S.pct[last]) + " %"} de lo normal</span>`,
     lc ? `<span>SPI-3 actual<br><b style="color:${lc.c === "#d9dedc" ? fg : lc.c}">${fmt(lastSpi, 1)}</b> · ${lc.n}</span>` : "",
-    `<span>Año más lluvioso<br><b>${wet[0]}</b> · ${fmtN(wet[1])} mm (${clPhaseName(clYearPhase(wet[0]))})</span>`,
-    `<span>Año más seco<br><b>${dryY[0]}</b> · ${fmtN(dryY[1])} mm (${clPhaseName(clYearPhase(dryY[0]))})</span>`,
+    `<span>Año más lluvioso<br><b>${wet[0]}</b> · ${fmtN(wet[1])} mm (${clYearPhaseText(wet[0])})</span>`,
+    `<span>Año más seco<br><b>${dryY[0]}</b> · ${fmtN(dryY[1])} mm (${clYearPhaseText(dryY[0])})</span>`,
     `<span>ENSO ahora (ONI)<br><b>${(() => { const k = R.oni.map((x, i) => [x, i]).filter(([x]) => x != null).pop(); return k ? `${k[0] > 0 ? "+" : ""}${fmt(k[0], 1)} · ${k[0] >= 0.5 ? "cálido (El Niño)" : k[0] <= -0.5 ? "frío (La Niña)" : "neutral"}</b> (${ymLabel(k[1])})` : "—</b>"; })()}</span>`].join("");
   // 1) anomaly bars + 12-month running mean
   const bars = [], run = [];
@@ -4111,22 +4236,31 @@ function clRender(){
   const sc = p => { const t = Math.max(-1, Math.min(1, p / 35));      // ±35 % of normal = full colour
     const mix = (a, b, f) => a.map((x, i) => Math.round(x + (b[i] - x) * f)), w = [246, 244, 238];
     const c = t >= 0 ? mix(w, [29, 78, 143], t) : mix(w, [140, 81, 10], -t); return `rgb(${c})`; };
-  const wy = W / full.length; full.forEach(([y, s], j) => { g.fillStyle = sc(100 * (s / S.normal - 1)); g.fillRect(j * wy, 0, wy + 0.5, H);
-    const ph = clYearPhase(y); if (ph !== ".") { g.fillStyle = ph === "N" ? "#c8102e" : "#1f6fb2"; g.fillRect(j * wy + wy * 0.2, H - 5, wy * 0.6, 4); } });
-  st.onclick = e => { const j = Math.floor((e.offsetX) / wy), f = full[j]; if (!f) return;
+  // [year, rain, normal for the same months, months]; the year in course is compared with the normal of its months so far
+  const strip = Object.entries(S.years).map(([y, o]) => { y = +y; let nm = 0;
+    for (let m = 0; m < 12; m++) { const i = y * 12 + m - m0; if (i >= 0 && i < n && S.v[i] != null) nm += S.clim[m]; }
+    return [y, o.s, nm, o.n]; }).filter(x => x[3] >= 3);
+  const wy = W / strip.length, f8 = CL.rain.fase;
+  strip.forEach(([y, s, nm], j) => { g.fillStyle = sc(100 * (s / nm - 1)); g.fillRect(j * wy, 0, wy + 0.5, H);
+    for (let m = 0; m < 12; m++) { const ch = f8[y * 12 + m - m0]; if (ch === "N" || ch === "L") { g.fillStyle = ch === "N" ? "#c8102e" : "#1f6fb2"; g.fillRect(j * wy + m * wy / 12, H - 6, wy / 12 + 0.3, 5); } } });
+  const lastStrip = strip[strip.length - 1];
+  if (lastStrip[3] < 12) { g.fillStyle = "#0006"; g.font = "10px " + css("--sans"); g.save(); g.translate((strip.length - 0.5) * wy, H / 2); g.rotate(-Math.PI / 2); g.textAlign = "center"; g.fillText("en curso", 0, 3); g.restore(); }
+  st.onclick = e => { const j = Math.floor((e.offsetX) / wy), f = strip[j]; if (!f) return;
     let el = document.getElementById("cstripinfo"); if (!el) { el = document.createElement("div"); el.id = "cstripinfo"; document.getElementById("cstripax").after(el); }
-    el.innerHTML = `<b>${f[0]}</b>: ${fmtN(f[1])} mm, ${Math.round(100 * (f[1] / S.normal - 1)) >= 0 ? "+" : ""}${Math.round(100 * (f[1] / S.normal - 1))} % de lo normal · ${clPhaseName(clYearPhase(f[0]))}`;
+    const p = Math.round(100 * (f[1] / f[2] - 1));
+    el.innerHTML = `<b>${f[0]}</b>${f[3] < 12 ? ` (ene–${CL_MES[f[3] - 1]}, en curso)` : ""}: ${fmtN(f[1])} mm, ${p >= 0 ? "+" : ""}${p} % de lo normal${f[3] < 12 ? " de esos meses" : ""} · ${clYearPhaseText(f[0])}`;
     CL.cmp = f[0]; document.getElementById("cyear").value = f[0]; clClim(S); };
-  document.getElementById("cstripax").innerHTML = `<span>${full[0][0]}</span><span>marca roja = año de El Niño, azul = La Niña</span><span>${full[full.length - 1][0]}</span>`;
+  document.getElementById("cstripax").innerHTML = `<span>${strip[0][0]}</span><span>rayitas abajo: meses de El Niño (rojo) y La Niña (azul), según NOAA</span><span>${lastStrip[0]}</span>`;
   // 4) calendar
   const ysel = document.getElementById("cyear"), ys = Object.keys(S.years).map(Number).sort((a, b) => b - a);
   if (CL.cmp == null || !ys.includes(CL.cmp)) CL.cmp = ys[1] ?? ys[0];
-  ysel.innerHTML = ys.map(y => `<option value="${y}"${y === CL.cmp ? " selected" : ""}>${y}${S.years[y].n < 12 ? " (en curso)" : ""} · ${clPhaseName(clYearPhase(y))}</option>`).join("");
+  ysel.innerHTML = ys.map(y => `<option value="${y}"${y === CL.cmp ? " selected" : ""}>${y}${S.years[y].n < 12 ? " (en curso)" : ""} · ${clYearPhaseText(y)}</option>`).join("");
   clClim(S);
   // 5) UNGRD events by month, stacked by type, with the month's rain
   clEvents(S);
+  clForest();
   document.getElementById("ccsv").disabled = false;
-  document.getElementById("csrc").innerHTML = `Fuentes: ${esc(R.fuente)}. ${CL.ev ? esc(CL.ev.fuente) + "." : ""} Actualizado ${esc((R.actualizado || "").slice(0, 10))}. `
+  document.getElementById("csrc").innerHTML = `Fuentes: ${esc(R.fuente)}. ${CL.ev ? esc(CL.ev.fuente) + "." : ""} ${CL.bos ? "Bosque: " + esc(CL.bos.fuente) + "." : ""} Actualizado ${esc((R.actualizado || "").slice(0, 10))}. `
     + `CHIRPS combina satélite y estaciones en celdas de unos 5 km; en zonas de montaña puede diferir de las estaciones del IDEAM.`;
 }
 function clClim(S){
@@ -4158,12 +4292,39 @@ function clEvents(S){
     options:{responsive:true, maintainAspectRatio:false, animation:false, parsing:false,
       plugins:{legend:{labels:{color:muted, boxWidth:10, font:{size:10.5}}}, tooltip:{callbacks:{title:it => { const v = it[0].parsed.x - 1 / 24, a = Math.round(v * 12); return `${CL_MES[a % 12]} ${Math.floor(a / 12)}`; },
         label:it => it.dataset.yAxisID === "y2" ? `Lluvia: ${Math.round(it.parsed.y)} mm` : `${it.dataset.label}: ${it.parsed.y}`}}},
-      scales:{x:{type:"linear", min:y0, max:y1 + 1, stacked:true, grid:{color:grid}, ticks:{color:muted, stepSize:1, callback:v => v}},
+      scales:{x:{...clAxes(y0, y1 + 1).x, stacked:true},
         y:{stacked:true, beginAtZero:true, grid:{color:grid}, ticks:{color:muted, precision:0}, title:{display:true, text:"emergencias por mes", color:muted, font:{size:11}}},
         y2:{position:"right", beginAtZero:true, grid:{display:false}, ticks:{color:muted}, title:{display:true, text:"mm", color:muted, font:{size:11}}}}}});
   const top = byT.map((n, k) => [n, E.tipos[k]]).filter(([n]) => n).sort((a, b) => b[0] - a[0]);
   sum.innerHTML = list.length ? `<b>${list.length.toLocaleString("es-CO")}</b> emergencias entre ${y0} y ${y1}: ${top.map(([n, t]) => `${esc(t.toLowerCase())} ${n}`).join(", ")}. `
     + `Personas afectadas ${per.toLocaleString("es-CO")}, viviendas destruidas o averiadas ${viv.toLocaleString("es-CO")}, fallecidos ${fal}.` : "No hay emergencias reportadas a la UNGRD en este municipio entre 2019 y 2025.";
+}
+// forest: Hansen GFC tree cover loss (canopy >= 30 % in 2000) and WHRC aboveground biomass, per year
+function clForest(){
+  const B = CL.bos, st = document.getElementById("cbstats"), muted = css("--muted"), grid = css("--line");
+  const d = B?.mun?.[CL.mun];
+  if (!d) { st.innerHTML = `<span class="sub">Sin datos de bosque.</span>`; clChart("cBosque", {type:"bar", data:{datasets:[]}}); return; }
+  const yrs = d.perdida_ha.map((_, i) => B.desde + i), co2 = d.biomasa_perdida_Mg.map(x => x * 0.47 * 44 / 12);
+  const tl = d.perdida_ha.reduce((a, b) => a + b, 0), tco2 = co2.reduce((a, b) => a + b, 0);
+  const n0 = x => Math.round(x).toLocaleString("es-CO"), mt = x => (x / 1e6).toLocaleString("es-CO", {maximumFractionDigits:1});
+  const top = yrs.map((y, i) => [y, d.perdida_ha[i]]).sort((a, b) => b[1] - a[1])[0];
+  const last5 = d.perdida_ha.slice(-5).reduce((a, b) => a + b, 0) / 5, first5 = d.perdida_ha.slice(0, 5).reduce((a, b) => a + b, 0) / 5;
+  st.innerHTML = [
+    `<span>Bosque en 2000<br><b>${n0(d.bosque2000_ha)} ha</b></span>`,
+    `<span>Perdido ${B.desde}–${B.hasta}<br><b>${n0(tl)} ha</b> · ${d.bosque2000_ha ? (100 * tl / d.bosque2000_ha).toFixed(1).replace(".", ",") : "—"} % del bosque de 2000</span>`,
+    `<span>Año con más pérdida<br><b>${top[0]}</b> · ${n0(top[1])} ha</span>`,
+    `<span>Promedio anual<br>${n0(first5)} ha (${B.desde}–${B.desde + 4}) → <b>${n0(last5)} ha</b> (${B.hasta - 4}–${B.hasta})</span>`,
+    `<span>Biomasa aérea en 2000<br><b>${mt(d.biomasa2000_Mg)} millones de t</b> · ${d.bosque2000_ha ? Math.round(d.biomasa2000_Mg / d.bosque2000_ha) : "—"} t/ha</span>`,
+    `<span>CO₂ por la pérdida (aprox.)<br><b>${mt(tco2)} millones de t</b></span>`].join("");
+  const x = i => yrs[i] + 0.5;
+  clChart("cBosque", {type:"bar", data:{datasets:[
+    {type:"line", label:"CO₂ por la biomasa perdida (t, aprox.)", data:co2.map((v, i) => ({x:x(i), y:v})), yAxisID:"y2", borderColor:muted, borderDash:[4,3], borderWidth:1.3, pointRadius:2, tension:.2},
+    {label:"Bosque perdido (ha)", data:d.perdida_ha.map((v, i) => ({x:x(i), y:v})), backgroundColor:"#2f7d32", borderWidth:0, barPercentage:0.9, categoryPercentage:1}]},
+    options:{responsive:true, maintainAspectRatio:false, animation:false, parsing:false,
+      plugins:{legend:{labels:{color:muted, boxWidth:12, font:{size:11}}}, tooltip:{callbacks:{title:it => String(Math.floor(it[0].parsed.x)),
+        label:it => it.dataset.yAxisID === "y2" ? `CO₂: ${n0(it.parsed.y)} t` : `Bosque perdido: ${n0(it.parsed.y)} ha`}}},
+      scales:{x:clAxes(B.desde, B.hasta + 1).x, y:{beginAtZero:true, grid:{color:grid}, ticks:{color:muted}, title:{display:true, text:"hectáreas", color:muted, font:{size:11}}},
+        y2:{position:"right", beginAtZero:true, grid:{display:false}, ticks:{color:muted, callback:v => v >= 1e6 ? (v / 1e6) + " M" : v >= 1e3 ? (v / 1e3) + " mil" : v}, title:{display:true, text:"t CO₂", color:muted, font:{size:11}}}}}});
 }
 function clCsv(){
   const S = clStats(CL.mun), R = CL.rain, m0 = clM0();
@@ -4189,13 +4350,21 @@ function clShow(mun, scroll){
   document.getElementById("cyear").addEventListener("change", e => { CL.cmp = +e.target.value; clClim(clStats(CL.mun)); });
   document.getElementById("ccsv").addEventListener("click", clCsv);
   // "Histórico climático" button in the municipio popups
-  document.addEventListener("click", e => { const b = e.target.closest?.("[data-climun]"); if (b) { map?.closePopup(); clShow(b.dataset.climun, true); } });
+  document.addEventListener("click", e => { const b = e.target.closest?.("[data-climun]"); if (b && CL.on) { map?.closePopup(); clShow(b.dataset.climun, true); } });
   // load when the panel comes near the screen
-  const io = "IntersectionObserver" in window ? new IntersectionObserver(es => { if (es.some(x => x.isIntersecting)) { io.disconnect(); clShow(CL.mun); } }, {rootMargin:"300px"}) : null;
-  if (io && !location.hash.includes("mapa=")) io.observe(document.getElementById("clima"));
   let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => CL.rain && clRender(), 250); });
 }
 
+// ---- "Clima histórico" entry in the layer menu: while it is on, the panel shows and municipio popups offer
+// "📈 Histórico climático"; while it is off there is no histórico option anywhere. It draws nothing on the map.
+function buildClimaLayer(){
+  const g = L.layerGroup(), sec = document.getElementById("clima"), box = document.getElementById("climainfo");
+  g.on("add", () => { CL.on = true; sec.hidden = false; map?.closePopup();
+    box.innerHTML = `<span><b>Clima histórico</b>: toque un municipio en el mapa y elija “📈 Histórico climático”, o escójalo en el panel <a href="#clima">Histórico climático</a> debajo del mapa. ${infoBtn("clima", "clima histórico")}</span>`;
+    box.hidden = false; clShow(CL.mun); });
+  g.on("remove", () => { CL.on = false; sec.hidden = true; box.hidden = true; map?.closePopup(); });
+  return g;
+}
 // ---- Map layer: municipios coloured by the latest SPI-3 (CHIRPS), in the Investigación group
 function buildSpiLayer(munFeatures){
   const box = document.getElementById("spiinfo");
@@ -4204,7 +4373,7 @@ function buildSpiLayer(munFeatures){
     return `<div class="flpop"><b>${esc(n)}</b><br><span class="sub">SPI-3 a ${ymLabel(i)} (CHIRPS)</span>`
       + `<div style="margin-top:4px">${c ? `<span class="csw" style="--c:${c.c};margin-left:0"></span><b>${fmt(z, 1)}</b> · ${c.n}` : "sin dato"}</div>`
       + `<div class="sub">Lluvia de los últimos 3 meses: ${Math.round(S.v.slice(-3).reduce((a, b) => a + (b || 0), 0))} mm (normal ${Math.round([0, 1, 2].reduce((a, k) => a + (S.clim[(clM0() + i - k) % 12] || 0), 0))} mm)</div>`
-      + `<button type="button" class="btn sm" data-climun="${esc(n)}" style="margin-top:6px">📈 Ver histórico climático</button></div>`; };
+      + (CL.on ? `<button type="button" class="btn sm" data-climun="${esc(n)}" style="margin-top:6px">📈 Ver histórico climático</button>` : "") + `</div>`; };
   g.eachLayer(l => l.bindPopup(() => pop(l.feature.properties.n), {maxWidth:270}));
   const paint = () => clLoad().then(() => {
     if (!map.hasLayer(g)) return;
