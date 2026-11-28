@@ -589,6 +589,7 @@ body.sprint #shbar{display:flex} #shbar b{margin-right:auto} #shbar .btn[aria-pr
       <div class="legend" id="hsinfo" hidden></div>
       <div class="legend" id="spiinfo" hidden></div>
       <div class="legend" id="climainfo" hidden></div>
+      <div class="legend" id="bosqueinfo" hidden></div>
     </div>
     <div class="panel">
       <h2>Estaciones</h2>
@@ -3730,7 +3731,8 @@ function renderMap(){
         [`Movimientos en masa (SGC, ${MOVMASA.length}) ${infoBtn("movmasa", "movimientos en masa")}`, buildMovLayer(), "movmasa"],
         [`Alerta volcánica (SGC) ${infoBtn("volcanes", "alerta volcánica")}`, buildVolcLayer(), "volc"],
         [`Clima histórico por municipio (CHIRPS desde 1981) ${infoBtn("clima", "clima histórico")}`, buildClimaLayer(), "clima"],
-        [`Sequía o exceso de lluvia, SPI-3 (CHIRPS) ${infoBtn("spi", "SPI")}`, buildSpiLayer(TOLIMA_GEO.mun), "spi"]]],
+        [`Sequía o exceso de lluvia, SPI-3 (CHIRPS) ${infoBtn("spi", "SPI")}`, buildSpiLayer(TOLIMA_GEO.mun), "spi"],
+        [`Pérdida de bosque y biomasa por municipio (2001–2025) ${infoBtn("bosque", "pérdida de bosque")}`, buildBosqueLayer(TOLIMA_GEO.mun), "bosque"]]],
     ];
     const inGroup = new Set(LAYER_GROUPS.flatMap(([, ls]) => ls.map(([, l]) => l)));
     for (const o of Object.values(SAT)) if (!inGroup.has(o.layer)) LAYER_GROUPS.find(([g]) => g === "Clima actual")[1].push(satL(Object.keys(SAT).find(k => SAT[k] === o)));
@@ -4350,15 +4352,56 @@ function clShow(mun, scroll){
   document.getElementById("cyear").addEventListener("change", e => { CL.cmp = +e.target.value; clClim(clStats(CL.mun)); });
   document.getElementById("ccsv").addEventListener("click", clCsv);
   // "Histórico climático" button in the municipio popups
-  document.addEventListener("click", e => { const b = e.target.closest?.("[data-climun]"); if (b && CL.on) { map?.closePopup(); clShow(b.dataset.climun, true); } });
+  document.addEventListener("click", e => { const b = e.target.closest?.("[data-climun]"); if (!b) return;
+    if (!CL.on && b.dataset.climon && CL.layer && map) map.addLayer(CL.layer);   // the forest layer's popup turns the panel on
+    if (CL.on) { map?.closePopup(); clShow(b.dataset.climun, true); if (b.dataset.climon) setTimeout(() => document.getElementById("cBosque")?.scrollIntoView({behavior:"smooth", block:"center"}), 600); } });
   // load when the panel comes near the screen
   let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => CL.rain && clRender(), 250); });
 }
 
 // ---- "Clima histórico" entry in the layer menu: while it is on, the panel shows and municipio popups offer
 // "📈 Histórico climático"; while it is off there is no histórico option anywhere. It draws nothing on the map.
+// ---- Map layer: municipios coloured by forest loss 2001-2025 (Hansen GFC) or by biomass in 2000 (WHRC), from
+// data/historico-bosque.json; the popup opens the Histórico panel at the forest chart.
+const BOSQUE_MODOS = {
+  pct: {n:"% del bosque de 2000 perdido", v:d => d.bosque2000_ha ? 100 * d.perdida_ha.reduce((a, b) => a + b, 0) / d.bosque2000_ha : null,
+    br:[3, 5, 7, 10, 13], f:v => v.toFixed(1).replace(".", ",") + " %", c:["#fff7bc", "#fee391", "#fec44f", "#fe9929", "#d95f0e", "#993404"]},
+  ha: {n:"hectáreas de bosque perdidas", v:d => d.perdida_ha.reduce((a, b) => a + b, 0),
+    br:[500, 1000, 2000, 3500, 5000], f:v => Math.round(v).toLocaleString("es-CO") + " ha", c:["#fff7bc", "#fee391", "#fec44f", "#fe9929", "#d95f0e", "#993404"]},
+  bio: {n:"biomasa aérea en 2000 (t por ha de bosque)", v:d => d.bosque2000_ha ? d.biomasa2000_Mg / d.bosque2000_ha : null,
+    br:[110, 130, 150, 170, 190], f:v => Math.round(v) + " t/ha", c:["#edf8e9", "#c7e9c0", "#a1d99b", "#74c476", "#31a354", "#006d2c"]}};
+function buildBosqueLayer(munFeatures){
+  const box = document.getElementById("bosqueinfo"); let modo = "pct";
+  const g = L.geoJSON(munFeatures, {style:{color:"#0b2a5b", weight:0.6, opacity:0.5, fillOpacity:0}, attribution:"Bosque: Hansen/UMD GFC; biomasa: WHRC"});
+  const col = (M, v) => { if (v == null) return null; let i = 0; while (i < M.br.length && v >= M.br[i]) i++; return M.c[i]; };
+  const pop = n => { const B = CL.bos, d = B?.mun?.[n]; if (!d) return "Cargando…";
+    const tl = d.perdida_ha.reduce((a, b) => a + b, 0), top = d.perdida_ha.map((v, i) => [B.desde + i, v]).sort((a, b) => b[1] - a[1])[0];
+    const n0 = x => Math.round(x).toLocaleString("es-CO");
+    return `<div class="flpop"><b>${esc(n)}</b><br><span class="sub">Bosque (copa ≥ ${B.umbral_cobertura} %) · ${B.desde}–${B.hasta}</span>
+      <div style="margin-top:4px">Bosque en 2000: <b>${n0(d.bosque2000_ha)} ha</b><br>Perdido ${B.desde}–${B.hasta}: <b>${n0(tl)} ha</b> (${BOSQUE_MODOS.pct.f(BOSQUE_MODOS.pct.v(d) || 0)})<br>
+      Año con más pérdida: ${top[0]} (${n0(top[1])} ha)<br>Biomasa aérea 2000: ${(d.biomasa2000_Mg / 1e6).toLocaleString("es-CO", {maximumFractionDigits:1})} millones de t</div>
+      <button type="button" class="btn sm" data-climun="${esc(n)}" data-climon="1" style="margin-top:6px">📈 Ver pérdida por año en el histórico</button></div>`; };
+  g.eachLayer(l => l.bindPopup(() => pop(l.feature.properties.n), {maxWidth:280}));
+  const paint = () => clLoad().then(() => {
+    if (!map.hasLayer(g)) return;
+    const B = CL.bos;
+    if (!B) { box.innerHTML = "<b>Pérdida de bosque</b>: datos no disponibles todavía."; box.hidden = false; return; }
+    const M = BOSQUE_MODOS[modo];
+    g.eachLayer(l => { const d = B.mun[l.feature.properties.n], c = d ? col(M, M.v(d)) : null; l.setStyle({fillColor:c || "#999", fillOpacity:c ? 0.7 : 0}); });
+    const ranked = Object.entries(B.mun).filter(([k]) => k !== "Tolima").map(([k, d]) => [k, M.v(d)]).filter(x => x[1] != null).sort((a, b) => b[1] - a[1]);
+    const T = B.mun.Tolima;
+    box.innerHTML = `<div style="flex-basis:100%"><b>Bosque por municipio</b>: <span class="seg" style="vertical-align:middle">${Object.entries(BOSQUE_MODOS).map(([k, m]) =>
+        `<button type="button" data-bmodo="${k}" aria-pressed="${k === modo}">${k === "pct" ? "% perdido" : k === "ha" ? "Hectáreas perdidas" : "Biomasa"}</button>`).join("")}</span> ${infoBtn("bosque", "pérdida de bosque")}</div>`
+      + `<div style="flex-basis:100%">${esc(M.n)}${modo === "bio" ? " (2000)" : `, ${B.desde}–${B.hasta}`}. Más alto: ${ranked.slice(0, 3).map(([k, v]) => `${esc(k)} ${M.f(v)}`).join(", ")}. `
+      + (modo === "bio" ? "" : `Todo el Tolima: ${Math.round(T.perdida_ha.reduce((a, b) => a + b, 0)).toLocaleString("es-CO")} ha de ${Math.round(T.bosque2000_ha).toLocaleString("es-CO")} ha.`) + `</div>`
+      + M.c.map((c, i) => `<span><span class="csw" style="--c:${c};margin-left:0"></span>${i === 0 ? "menos de " + M.f(M.br[0]) : i === M.c.length - 1 ? M.f(M.br[i - 1]) + " o más" : M.f(M.br[i - 1]) + " a " + M.f(M.br[i])}</span>`).join("");
+    box.querySelectorAll("[data-bmodo]").forEach(b => b.onclick = () => { modo = b.dataset.bmodo; paint(); });
+    box.hidden = false; });
+  g.on("add", paint); g.on("remove", () => { box.hidden = true; });
+  return g;
+}
 function buildClimaLayer(){
-  const g = L.layerGroup(), sec = document.getElementById("clima"), box = document.getElementById("climainfo");
+  const g = CL.layer = L.layerGroup(), sec = document.getElementById("clima"), box = document.getElementById("climainfo");
   g.on("add", () => { CL.on = true; sec.hidden = false; map?.closePopup();
     box.innerHTML = `<span><b>Clima histórico</b>: toque un municipio en el mapa y elija “📈 Histórico climático”, o escójalo en el panel <a href="#clima">Histórico climático</a> debajo del mapa. ${infoBtn("clima", "clima histórico")}</span>`;
     box.hidden = false; clShow(CL.mun); });
