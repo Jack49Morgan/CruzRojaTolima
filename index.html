@@ -588,6 +588,7 @@ body.sprint #shbar{display:flex} #shbar b{margin-right:auto} #shbar .btn[aria-pr
       <div class="legend" id="fwinfo" hidden></div>
       <div class="legend" id="hsinfo" hidden></div>
       <div class="legend" id="spiinfo" hidden></div>
+      <div class="legend" id="climainfo" hidden></div>
     </div>
     <div class="panel">
       <h2>Estaciones</h2>
@@ -656,9 +657,9 @@ body.sprint #shbar{display:flex} #shbar b{margin-right:auto} #shbar .btn[aria-pr
     </div>
   </section>
 
-  <section class="panel" id="clima">
+  <section class="panel" id="clima" hidden>
     <div class="detail-head">
-      <h2>Histórico climático · <span id="ctitle">Todo el Tolima</span> <button type="button" class="info" data-info="clima" aria-label="Qué es el histórico climático">i</button></h2>
+      <h2>Histórico climático · <span id="ctitle">Todo el Tolima</span> <button type="button" class="info" data-info="clima" aria-label="Qué es el histórico climático">i</button> <button type="button" class="btn sm" data-info="metodo" style="font-weight:400">Cómo se calcula</button></h2>
       <div class="hist-controls">
         <select id="cmun" aria-label="Municipio"><option value="Tolima">Todo el Tolima</option></select>
         <div class="seg" id="cbase" role="group" aria-label="Anomalía en">
@@ -684,9 +685,12 @@ body.sprint #shbar{display:flex} #shbar b{margin-right:auto} #shbar .btn[aria-pr
     <div class="charts">
       <div><div class="sub">Calendario de lluvias: promedio de cada mes (1991–2020), el último año y el año elegido</div><div class="chart"><canvas id="cClim"></canvas></div>
         <div class="hist-controls" style="margin-top:4px"><label>Comparar con <select id="cyear" aria-label="Año a comparar"></select></label></div></div>
-      <div><div class="sub">Emergencias reportadas a la UNGRD por mes (2019–2025) y la lluvia del mes <button type="button" class="info" data-info="ungrd" aria-label="Qué son las emergencias UNGRD">i</button></div><div class="chart"><canvas id="cEv"></canvas></div>
+      <div><div class="sub">Emergencias reportadas a la UNGRD por mes (enero 2019 a diciembre 2025, lo último publicado) y la lluvia del mes <button type="button" class="info" data-info="ungrd" aria-label="Qué son las emergencias UNGRD">i</button></div><div class="chart"><canvas id="cEv"></canvas></div>
         <div class="sub" id="cevsum"></div></div>
     </div>
+    <div class="cwide"><div class="sub">🌳 Pérdida de bosque por año y biomasa (satélite Landsat, 30 m) <button type="button" class="info" data-info="bosque" aria-label="Qué es la pérdida de bosque">i</button></div>
+      <div class="cstats" id="cbstats"></div>
+      <div class="chart"><canvas id="cBosque"></canvas></div></div>
     <div class="sub" id="csrc" style="margin-top:6px"></div>
   </section>
 
@@ -1456,7 +1460,7 @@ const infoBtn = (k, label = "") => `<button type="button" class="info" data-info
 // Population popups (tap/click) for municipios and veredas; tooltips only on devices with a mouse
 const HOVER = matchMedia("(hover: hover)").matches;
 const popHtml = (title, sub, n) => `<div class="flpop"><b>${esc(title)}</b>${sub ? `<br><span class="sub">${esc(sub)}</span>` : ""}
-  <div style="margin-top:4px">Población: <b>${fmtPeople(n)}</b> personas</div><div class="sub">GHS-POP 2025 (JRC) ${infoBtn("poblacion", "población")}</div>${acPopLine(sub === "Municipio" ? title : null)}${ACLICK ? altSlot(ACLICK, "Altitud del punto tocado") : ""}${sub === "Municipio" && !SHARE ? `<button type="button" class="btn sm" data-climun="${esc(title)}" style="margin-top:6px">📈 Histórico climático</button>` : ""}</div>`;
+  <div style="margin-top:4px">Población: <b>${fmtPeople(n)}</b> personas</div><div class="sub">GHS-POP 2025 (JRC) ${infoBtn("poblacion", "población")}</div>${acPopLine(sub === "Municipio" ? title : null)}${ACLICK ? altSlot(ACLICK, "Altitud del punto tocado") : ""}${sub === "Municipio" && !SHARE && CL.on ? `<button type="button" class="btn sm" data-climun="${esc(title)}" style="margin-top:6px">📈 Histórico climático</button>` : ""}</div>`;
 function renderSatInfo(){
   const el = document.getElementById("satinfo"); if (!el) return;
   const on = Object.values(SAT).filter(o => map && o.layer && map.hasLayer(o.layer));
@@ -3407,6 +3411,17 @@ const INFO = {
      <p>Las franjas de color de fondo marcan los periodos de <b>El Niño</b> (rojo, en el Tolima suele llover menos) y <b>La Niña</b> (azul, suele llover más), según el índice ONI de la NOAA: hay episodio cuando el ONI pasa de +0,5 (o baja de −0,5) durante al menos cinco trimestres seguidos.</p>
      <p>Las franjas por año van de café (año seco) a azul (año lluvioso); el color lleno es un 35 % o más por encima o por debajo de lo normal. El calendario de lluvias compara cada mes con lo normal, con el último año y con el año que usted elija. El botón CSV descarga la serie mensual con la anomalía, el SPI y el ONI.</p>
      <p>Los datos se actualizan solos cada mes (el 24), cuando el CHC publica el mes anterior.</p>`],
+  metodo: ["Cómo se calcula el histórico climático",
+    `<p><b>1. Lluvia de cada municipio.</b> CHIRPS es una cuadrícula de lluvia mensual desde 1981, con celdas de unos 5 km (0,05°), que mezcla satélite y estaciones. Para cada municipio se toma el promedio de las celdas que caen dentro de su límite; una celda que queda en el borde cuenta según la parte que cae dentro (se revisan 25 puntos por celda). “Todo el Tolima” es el promedio del departamento. El resultado son milímetros por mes, como si fuera una estación en el promedio del municipio.</p>
+     <p><b>2. Lo normal.</b> Para cada mes del año (enero, febrero…) se promedia la lluvia de 1991 a 2020, el periodo de referencia de la OMM. La <b>anomalía</b> es la lluvia del mes menos ese promedio (en mm o en %). La línea negra es el promedio de los últimos 12 meses de esas anomalías.</p>
+     <p><b>3. SPI.</b> Se suma la lluvia de 1, 3, 6 o 12 meses. Para cada mes del año se ajusta una distribución gamma a esas sumas de 1991–2020 (método de Thom; los meses sin lluvia se tratan aparte) y cada valor se pasa a la escala normal estándar. Así un SPI de −1,5 significa lo mismo en Natagaima que en Murillo: un periodo más seco que el 93 % de los de esa época.</p>
+     <p><b>4. El Niño y La Niña.</b> Se usa el índice ONI de la NOAA (temperatura del mar en la región Niño 3.4, promedio de 3 meses, ubicado en el mes del medio: DJF = enero). Un mes es de El Niño si hace parte de al menos 5 trimestres seguidos con ONI de +0,5 o más (La Niña: −0,5 o menos), la regla de la NOAA. Si el episodio sigue en curso al final de los datos, se marca desde su inicio aunque aún no complete los 5 trimestres, como hace la NOAA al declarar condiciones de El Niño. A cada año se le muestran sus meses de El Niño o La Niña.</p>
+     <p><b>5. Emergencias.</b> Conteo mensual de las emergencias que cada municipio reportó a la UNGRD (datos abiertos, 2019–2025), sin modificar. <b>6. Bosque.</b> Mapa de pérdida de cobertura arbórea de Hansen (Universidad de Maryland) a 30 m: se suma el área que tenía 30 % o más de copa en 2000 y se perdió cada año; la biomasa sale del mapa de biomasa aérea de 2000 de WHRC.</p>
+     <p>Los cálculos 1 y 6 se hacen en GitHub con los programas del sitio (tools/chirps_historico.py, tools/bosque_tolima.py); el 2, 3 y 4 se hacen en su navegador. Son cálculos propios con datos públicos, no boletines oficiales del IDEAM.</p>`],
+  bosque: ["Pérdida de bosque y biomasa",
+    `<p><b>Bosque perdido</b>: hectáreas que en el año 2000 tenían árboles de más de 5 m cubriendo al menos el 30 % del suelo y que perdieron esa cobertura en cada año, según el mapa Global Forest Change de la Universidad de Maryland (Hansen y otros), hecho con imágenes Landsat a 30 m. Es el mismo dato que usa Global Forest Watch.</p>
+     <p>“Pérdida” no es siempre deforestación: incluye tala, quemas, incendios forestales, deslizamientos, cosecha de plantaciones y árboles caídos por vendavales. El bosque que vuelve a crecer no se resta. Desde 2011 el método mejoró, así que comparar años antiguos con recientes requiere cautela.</p>
+     <p><b>Biomasa aérea en 2000</b>: toneladas de madera viva (troncos, ramas, hojas) según el mapa de WHRC (Zarin y otros, 2016) que usa Global Forest Watch. El <b>CO₂</b> es una estimación propia: biomasa de los píxeles perdidos × 0,47 (fracción de carbono) × 44/12; no incluye raíces, suelo ni otros gases. Se actualiza una vez al año, cuando la Universidad de Maryland publica el año nuevo.</p>`],
   spi: ["Índice de precipitación estandarizado (SPI)",
     `<p>El <b>SPI</b> dice qué tan rara es la lluvia de un periodo comparada con la misma época de otros años. Un SPI de 0 es lo normal; −1 es un periodo seco que pasa más o menos uno de cada seis años; −2 o menos, algo que pasa uno de cada 40 años. Lo positivo es lo mismo hacia el lado lluvioso.</p>
      <p><b>SPI-1</b> mira solo el último mes; <b>SPI-3</b> los últimos tres (útil para cultivos y suelos); <b>SPI-6</b> y <b>SPI-12</b> la lluvia acumulada de seis y doce meses (ríos, embalses y acueductos).</p>
@@ -3647,6 +3662,10 @@ function renderMap(){
     // Remote-sensing overlays sit in their own pane: above the basemap, below boundaries and stations
     map.createPane("sat").style.zIndex = 350;
     map.on("preclick", e => { ACLICK = e.latlng; });
+    // hover labels over areas (municipios, veredas, pronóstico, etc.) close 1 s after they open; entering another area shows its label again
+    let tipTimer = null;
+    map.on("tooltipopen", e => { const t = e.tooltip; if (!t.options.sticky || t.options.permanent || !(t._source instanceof L.Polygon)) return;
+      clearTimeout(tipTimer); tipTimer = setTimeout(() => { if (t._map) t._source.closeTooltip(); }, 1000); });
     map.createPane("veredas").style.zIndex = 410;
     for (const [k, z] of [["viasLo", 414], ["vias", 415]]) { const p = map.createPane(k); p.style.zIndex = z; p.style.pointerEvents = "none"; }
     const satOverlays = {};
@@ -3685,11 +3704,6 @@ function renderMap(){
     const LAYER_GROUPS = [
       ["Fronteras administrativas", [["Límite departamental", dep, "dep"], ["Municipios", mun, "mun"],
         [`Veredas (DANE 2020) ${infoBtn("veredas", "veredas")}`, verL, "ver"]]],
-      ["Investigación", [
-        [`Sismos M4+ (elija las fechas) ${infoBtn("sismos", "sismos")}`, buildEqLayer(), "eq"],
-        [`Movimientos en masa (SGC, ${MOVMASA.length}) ${infoBtn("movmasa", "movimientos en masa")}`, buildMovLayer(), "movmasa"],
-        [`Alerta volcánica (SGC) ${infoBtn("volcanes", "alerta volcánica")}`, buildVolcLayer(), "volc"],
-        [`Sequía o exceso de lluvia, SPI-3 (CHIRPS) ${infoBtn("spi", "SPI")}`, buildSpiLayer(TOLIMA_GEO.mun), "spi"]]],
       ["Estaciones meteorológicas", [["Estaciones IDEAM", layer, "est"],
         [`Estaciones Davis (WeatherLink) ${infoBtn("davis", "estaciones Davis")}`, davisL, "davis"],
         [`Nivel de ríos: alertas IDEAM ${infoBtn("umbrales", "umbrales de nivel")}`, alertLayer, "alert"]]],
@@ -3714,6 +3728,12 @@ function renderMap(){
         [`Cierres viales (INVÍAS) ${infoBtn("cierres", "cierres viales")}`, buildCierresLayer(), "cierres"]]],
       ["Terreno", [
         [`Relieve (sombreado) ${infoBtn("altitud", "relieve y altitud")}`, buildReliefLayer(), "relieve"]]],
+      ["Investigación", [
+        [`Sismos M4+ (elija las fechas) ${infoBtn("sismos", "sismos")}`, buildEqLayer(), "eq"],
+        [`Movimientos en masa (SGC, ${MOVMASA.length}) ${infoBtn("movmasa", "movimientos en masa")}`, buildMovLayer(), "movmasa"],
+        [`Alerta volcánica (SGC) ${infoBtn("volcanes", "alerta volcánica")}`, buildVolcLayer(), "volc"],
+        [`Clima histórico por municipio (CHIRPS desde 1981) ${infoBtn("clima", "clima histórico")}`, buildClimaLayer(), "clima"],
+        [`Sequía o exceso de lluvia, SPI-3 (CHIRPS) ${infoBtn("spi", "SPI")}`, buildSpiLayer(TOLIMA_GEO.mun), "spi"]]],
     ];
     const inGroup = new Set(LAYER_GROUPS.flatMap(([, ls]) => ls.map(([, l]) => l)));
     for (const o of Object.values(SAT)) if (!inGroup.has(o.layer)) LAYER_GROUPS.find(([g]) => g === "Clima actual")[1].push(satL(Object.keys(SAT).find(k => SAT[k] === o)));
@@ -4043,7 +4063,7 @@ document.getElementById("hcsv").addEventListener("click", () => {
 // ---- Histórico climático: monthly CHIRPS rain per municipio since 1981 (data/historico-lluvia.json, built monthly by
 // tools/chirps_historico.py), anomalies against 1991-2020, El Niño / La Niña from the NOAA ONI, SPI, yearly stripes,
 // the rain calendar and the emergencies reported to the UNGRD (data/historico-eventos.json, tools/ungrd_eventos.py).
-const CL = {rain:null, ev:null, loading:null, mun:"Tolima", u:"mm", k:3, years:0, cmp:null, charts:{}};
+const CL = {on:false, rain:null, ev:null, loading:null, mun:"Tolima", u:"mm", k:3, years:0, cmp:null, charts:{}};
 const CL_BASE = [1991, 2020];
 const CL_MES = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
 const CL_MESL = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
@@ -4060,8 +4080,9 @@ const clX = i => { const a = clM0() + i; return Math.floor(a / 12) + (a % 12 + 0
 function clLoad(){
   if (!CL.loading) CL.loading = Promise.all([
     fetch("data/historico-lluvia.json", {cache:"no-cache"}).then(r => r.ok ? r.json() : null).catch(() => null),
-    fetch("data/historico-eventos.json", {cache:"no-cache"}).then(r => r.ok ? r.json() : null).catch(() => null)])
-    .then(([r, e]) => { CL.rain = r; CL.ev = e; CL.cache = {}; return CL; });
+    fetch("data/historico-eventos.json", {cache:"no-cache"}).then(r => r.ok ? r.json() : null).catch(() => null),
+    fetch("data/historico-bosque.json", {cache:"no-cache"}).then(r => r.ok ? r.json() : null).catch(() => null)])
+    .then(([r, e, b]) => { if (r) r.fase = clFase(r.oni); CL.rain = r; CL.ev = e; CL.bos = b; CL.cache = {}; return CL; });
   return CL.loading;
 }
 
@@ -4117,11 +4138,32 @@ function clStats(mun){
   const spi = {}; for (const k of [1, 3, 6, 12]) spi[k] = spiSeries(v, k);
   return CL.cache[mun] = {v, clim, anom, pct, years, normal, spi};
 }
+// ENSO phase of each month from the ONI, as NOAA CPC classifies it: El Niño (N) / La Niña (L) when the ONI is at or beyond
+// ±0.5 for at least 5 overlapping seasons in a row. A run still going at the end of the record is shown as soon as it
+// starts (provisional), because CPC already declares El Niño or La Niña conditions then; the 5-season rule only confirms it later.
+function clFase(oni){
+  const ph = Array(oni.length).fill("."), lastOk = oni.reduce((a, x, i) => x != null ? i : a, -1);
+  for (const [sg, ch] of [[1, "N"], [-1, "L"]]) for (let i = 0; i < oni.length;) {
+    let j = i; while (j < oni.length && oni[j] != null && sg * oni[j] >= 0.5) j++;
+    if (j - i >= 5 || (j > i && j - 1 === lastOk)) for (let k = i; k < j; k++) ph[k] = ch;
+    i = Math.max(j, i + 1); }
+  // months after the last ONI value carry the current phase on (ONI comes out a month after CHIRPS at most)
+  for (let k = lastOk + 1; k < ph.length; k++) ph[k] = ph[lastOk] ?? ".";
+  return ph.join("");
+}
 function clPhaseName(ch){ return ch === "N" ? "El Niño" : ch === "L" ? "La Niña" : "neutral"; }
-function clYearPhase(y){            // dominant ENSO phase of a year (most months)
-  const m0 = clM0(), f = CL.rain.fase || "", c = {N:0, L:0, ".":0};
-  for (let m = 0; m < 12; m++) { const ch = f[y * 12 + m - m0]; if (ch) c[ch]++; }
-  return c.N >= 6 ? "N" : c.L >= 6 ? "L" : ".";
+// "El Niño abr–sep", "La Niña ene–mar · El Niño jun–dic" or "neutral": the ENSO months of a year, as NOAA classifies them
+function clYearPhaseText(y){
+  const m0 = clM0(), f = CL.rain.fase || "", runs = []; let cur = null;
+  for (let m = 0; m < 12; m++) { const ch = f[y * 12 + m - m0];
+    if (ch && ch !== ".") { if (cur && cur.ch === ch && cur.b === m - 1) cur.b = m; else runs.push(cur = {ch, a:m, b:m}); } }
+  if (!runs.length) return "neutral";
+  return runs.map(r => `${clPhaseName(r.ch)} ${r.a === 0 && r.b === 11 ? "todo el año" : CL_MES[r.a] + (r.b > r.a ? "–" + CL_MES[r.b] : "")}`).join(" · ");
+}
+function clYearPhase(y){            // dominant ENSO phase of a year: at least half of its months so far
+  const m0 = clM0(), f = CL.rain.fase || "", c = {N:0, L:0, ".":0}; let n = 0;
+  for (let m = 0; m < 12; m++) { const ch = f[y * 12 + m - m0]; if (ch) { c[ch]++; n++; } }
+  return !n ? "." : c.N * 2 >= n && c.N >= c.L ? "N" : c.L * 2 >= n ? "L" : ".";
 }
 
 // draws El Niño / La Niña bands behind a chart whose x axis is decimal years
@@ -4138,9 +4180,11 @@ const ensoBands = {id:"enso", beforeDatasetsDraw(c){
 function clChart(id, cfg){ if (CL.charts[id]) CL.charts[id].destroy(); CL.charts[id] = new Chart(document.getElementById(id), cfg); return CL.charts[id]; }
 function clAxes(xmin, xmax, yTitle){
   const grid = css("--line"), muted = css("--muted");
-  return {x:{type:"linear", min:xmin, max:xmax, grid:{color:grid}, ticks:{color:muted, maxRotation:0, autoSkip:false, callback:v => String(v)},
+  // a year's label sits in the middle of that year; the grid lines mark where years start (1 January)
+  return {x:{type:"linear", min:xmin, max:xmax, grid:{color:c => c.tick && !Number.isInteger(c.tick.value) ? "transparent" : grid},
+      ticks:{color:muted, maxRotation:0, autoSkip:false, callback:v => Number.isInteger(v) ? "" : String(Math.floor(v))},
       afterBuildTicks:ax => { const nar = ax.chart.width < 600, st = xmax - xmin > 25 ? (nar ? 10 : 5) : xmax - xmin > 8 ? (nar ? 5 : 2) : 1, t = [];
-        for (let y = Math.ceil(xmin / st) * st; y <= xmax; y += st) t.push({value:y}); ax.ticks = t; }},
+        for (let y = Math.ceil(xmin / st) * st; y <= xmax; y += st) { t.push({value:y}); if (y + 0.5 < xmax) t.push({value:y + 0.5}); } ax.ticks = t; }},
     y:{grid:{color:grid}, ticks:{color:muted}, title:{display:!!yTitle, text:yTitle, color:muted, font:{size:11}}}};
 }
 
@@ -4162,8 +4206,8 @@ function clRender(){
     `<span>Lluvia normal al año<br><b>${fmtN(S.normal)} mm</b></span>`,
     `<span>Último mes (${ymLabel(last)})<br><b>${fmtN(S.v[last])} mm</b> · ${S.pct[last] == null ? "" : (S.pct[last] >= 0 ? "+" : "") + Math.round(S.pct[last]) + " %"} de lo normal</span>`,
     lc ? `<span>SPI-3 actual<br><b style="color:${lc.c === "#d9dedc" ? fg : lc.c}">${fmt(lastSpi, 1)}</b> · ${lc.n}</span>` : "",
-    `<span>Año más lluvioso<br><b>${wet[0]}</b> · ${fmtN(wet[1])} mm (${clPhaseName(clYearPhase(wet[0]))})</span>`,
-    `<span>Año más seco<br><b>${dryY[0]}</b> · ${fmtN(dryY[1])} mm (${clPhaseName(clYearPhase(dryY[0]))})</span>`,
+    `<span>Año más lluvioso<br><b>${wet[0]}</b> · ${fmtN(wet[1])} mm (${clYearPhaseText(wet[0])})</span>`,
+    `<span>Año más seco<br><b>${dryY[0]}</b> · ${fmtN(dryY[1])} mm (${clYearPhaseText(dryY[0])})</span>`,
     `<span>ENSO ahora (ONI)<br><b>${(() => { const k = R.oni.map((x, i) => [x, i]).filter(([x]) => x != null).pop(); return k ? `${k[0] > 0 ? "+" : ""}${fmt(k[0], 1)} · ${k[0] >= 0.5 ? "cálido (El Niño)" : k[0] <= -0.5 ? "frío (La Niña)" : "neutral"}</b> (${ymLabel(k[1])})` : "—</b>"; })()}</span>`].join("");
   // 1) anomaly bars + 12-month running mean
   const bars = [], run = [];
@@ -4195,22 +4239,31 @@ function clRender(){
   const sc = p => { const t = Math.max(-1, Math.min(1, p / 35));      // ±35 % of normal = full colour
     const mix = (a, b, f) => a.map((x, i) => Math.round(x + (b[i] - x) * f)), w = [246, 244, 238];
     const c = t >= 0 ? mix(w, [29, 78, 143], t) : mix(w, [140, 81, 10], -t); return `rgb(${c})`; };
-  const wy = W / full.length; full.forEach(([y, s], j) => { g.fillStyle = sc(100 * (s / S.normal - 1)); g.fillRect(j * wy, 0, wy + 0.5, H);
-    const ph = clYearPhase(y); if (ph !== ".") { g.fillStyle = ph === "N" ? "#c8102e" : "#1f6fb2"; g.fillRect(j * wy + wy * 0.2, H - 5, wy * 0.6, 4); } });
-  st.onclick = e => { const j = Math.floor((e.offsetX) / wy), f = full[j]; if (!f) return;
+  // [year, rain, normal for the same months, months]; the year in course is compared with the normal of its months so far
+  const strip = Object.entries(S.years).map(([y, o]) => { y = +y; let nm = 0;
+    for (let m = 0; m < 12; m++) { const i = y * 12 + m - m0; if (i >= 0 && i < n && S.v[i] != null) nm += S.clim[m]; }
+    return [y, o.s, nm, o.n]; }).filter(x => x[3] >= 3);
+  const wy = W / strip.length, f8 = CL.rain.fase;
+  strip.forEach(([y, s, nm], j) => { g.fillStyle = sc(100 * (s / nm - 1)); g.fillRect(j * wy, 0, wy + 0.5, H);
+    for (let m = 0; m < 12; m++) { const ch = f8[y * 12 + m - m0]; if (ch === "N" || ch === "L") { g.fillStyle = ch === "N" ? "#c8102e" : "#1f6fb2"; g.fillRect(j * wy + m * wy / 12, H - 6, wy / 12 + 0.3, 5); } } });
+  const lastStrip = strip[strip.length - 1];
+  if (lastStrip[3] < 12) { g.fillStyle = "#0006"; g.font = "10px " + css("--sans"); g.save(); g.translate((strip.length - 0.5) * wy, H / 2); g.rotate(-Math.PI / 2); g.textAlign = "center"; g.fillText("en curso", 0, 3); g.restore(); }
+  st.onclick = e => { const j = Math.floor((e.offsetX) / wy), f = strip[j]; if (!f) return;
     let el = document.getElementById("cstripinfo"); if (!el) { el = document.createElement("div"); el.id = "cstripinfo"; document.getElementById("cstripax").after(el); }
-    el.innerHTML = `<b>${f[0]}</b>: ${fmtN(f[1])} mm, ${Math.round(100 * (f[1] / S.normal - 1)) >= 0 ? "+" : ""}${Math.round(100 * (f[1] / S.normal - 1))} % de lo normal · ${clPhaseName(clYearPhase(f[0]))}`;
+    const p = Math.round(100 * (f[1] / f[2] - 1));
+    el.innerHTML = `<b>${f[0]}</b>${f[3] < 12 ? ` (ene–${CL_MES[f[3] - 1]}, en curso)` : ""}: ${fmtN(f[1])} mm, ${p >= 0 ? "+" : ""}${p} % de lo normal${f[3] < 12 ? " de esos meses" : ""} · ${clYearPhaseText(f[0])}`;
     CL.cmp = f[0]; document.getElementById("cyear").value = f[0]; clClim(S); };
-  document.getElementById("cstripax").innerHTML = `<span>${full[0][0]}</span><span>marca roja = año de El Niño, azul = La Niña</span><span>${full[full.length - 1][0]}</span>`;
+  document.getElementById("cstripax").innerHTML = `<span>${strip[0][0]}</span><span>rayitas abajo: meses de El Niño (rojo) y La Niña (azul), según NOAA</span><span>${lastStrip[0]}</span>`;
   // 4) calendar
   const ysel = document.getElementById("cyear"), ys = Object.keys(S.years).map(Number).sort((a, b) => b - a);
   if (CL.cmp == null || !ys.includes(CL.cmp)) CL.cmp = ys[1] ?? ys[0];
-  ysel.innerHTML = ys.map(y => `<option value="${y}"${y === CL.cmp ? " selected" : ""}>${y}${S.years[y].n < 12 ? " (en curso)" : ""} · ${clPhaseName(clYearPhase(y))}</option>`).join("");
+  ysel.innerHTML = ys.map(y => `<option value="${y}"${y === CL.cmp ? " selected" : ""}>${y}${S.years[y].n < 12 ? " (en curso)" : ""} · ${clYearPhaseText(y)}</option>`).join("");
   clClim(S);
   // 5) UNGRD events by month, stacked by type, with the month's rain
   clEvents(S);
+  clForest();
   document.getElementById("ccsv").disabled = false;
-  document.getElementById("csrc").innerHTML = `Fuentes: ${esc(R.fuente)}. ${CL.ev ? esc(CL.ev.fuente) + "." : ""} Actualizado ${esc((R.actualizado || "").slice(0, 10))}. `
+  document.getElementById("csrc").innerHTML = `Fuentes: ${esc(R.fuente)}. ${CL.ev ? esc(CL.ev.fuente) + "." : ""} ${CL.bos ? "Bosque: " + esc(CL.bos.fuente) + "." : ""} Actualizado ${esc((R.actualizado || "").slice(0, 10))}. `
     + `CHIRPS combina satélite y estaciones en celdas de unos 5 km; en zonas de montaña puede diferir de las estaciones del IDEAM.`;
 }
 function clClim(S){
@@ -4242,12 +4295,39 @@ function clEvents(S){
     options:{responsive:true, maintainAspectRatio:false, animation:false, parsing:false,
       plugins:{legend:{labels:{color:muted, boxWidth:10, font:{size:10.5}}}, tooltip:{callbacks:{title:it => { const v = it[0].parsed.x - 1 / 24, a = Math.round(v * 12); return `${CL_MES[a % 12]} ${Math.floor(a / 12)}`; },
         label:it => it.dataset.yAxisID === "y2" ? `Lluvia: ${Math.round(it.parsed.y)} mm` : `${it.dataset.label}: ${it.parsed.y}`}}},
-      scales:{x:{type:"linear", min:y0, max:y1 + 1, stacked:true, grid:{color:grid}, ticks:{color:muted, stepSize:1, callback:v => v}},
+      scales:{x:{...clAxes(y0, y1 + 1).x, stacked:true},
         y:{stacked:true, beginAtZero:true, grid:{color:grid}, ticks:{color:muted, precision:0}, title:{display:true, text:"emergencias por mes", color:muted, font:{size:11}}},
         y2:{position:"right", beginAtZero:true, grid:{display:false}, ticks:{color:muted}, title:{display:true, text:"mm", color:muted, font:{size:11}}}}}});
   const top = byT.map((n, k) => [n, E.tipos[k]]).filter(([n]) => n).sort((a, b) => b[0] - a[0]);
   sum.innerHTML = list.length ? `<b>${list.length.toLocaleString("es-CO")}</b> emergencias entre ${y0} y ${y1}: ${top.map(([n, t]) => `${esc(t.toLowerCase())} ${n}`).join(", ")}. `
     + `Personas afectadas ${per.toLocaleString("es-CO")}, viviendas destruidas o averiadas ${viv.toLocaleString("es-CO")}, fallecidos ${fal}.` : "No hay emergencias reportadas a la UNGRD en este municipio entre 2019 y 2025.";
+}
+// forest: Hansen GFC tree cover loss (canopy >= 30 % in 2000) and WHRC aboveground biomass, per year
+function clForest(){
+  const B = CL.bos, st = document.getElementById("cbstats"), muted = css("--muted"), grid = css("--line");
+  const d = B?.mun?.[CL.mun];
+  if (!d) { st.innerHTML = `<span class="sub">Sin datos de bosque.</span>`; clChart("cBosque", {type:"bar", data:{datasets:[]}}); return; }
+  const yrs = d.perdida_ha.map((_, i) => B.desde + i), co2 = d.biomasa_perdida_Mg.map(x => x * 0.47 * 44 / 12);
+  const tl = d.perdida_ha.reduce((a, b) => a + b, 0), tco2 = co2.reduce((a, b) => a + b, 0);
+  const n0 = x => Math.round(x).toLocaleString("es-CO"), mt = x => (x / 1e6).toLocaleString("es-CO", {maximumFractionDigits:1});
+  const top = yrs.map((y, i) => [y, d.perdida_ha[i]]).sort((a, b) => b[1] - a[1])[0];
+  const last5 = d.perdida_ha.slice(-5).reduce((a, b) => a + b, 0) / 5, first5 = d.perdida_ha.slice(0, 5).reduce((a, b) => a + b, 0) / 5;
+  st.innerHTML = [
+    `<span>Bosque en 2000<br><b>${n0(d.bosque2000_ha)} ha</b></span>`,
+    `<span>Perdido ${B.desde}–${B.hasta}<br><b>${n0(tl)} ha</b> · ${d.bosque2000_ha ? (100 * tl / d.bosque2000_ha).toFixed(1).replace(".", ",") : "—"} % del bosque de 2000</span>`,
+    `<span>Año con más pérdida<br><b>${top[0]}</b> · ${n0(top[1])} ha</span>`,
+    `<span>Promedio anual<br>${n0(first5)} ha (${B.desde}–${B.desde + 4}) → <b>${n0(last5)} ha</b> (${B.hasta - 4}–${B.hasta})</span>`,
+    `<span>Biomasa aérea en 2000<br><b>${mt(d.biomasa2000_Mg)} millones de t</b> · ${d.bosque2000_ha ? Math.round(d.biomasa2000_Mg / d.bosque2000_ha) : "—"} t/ha</span>`,
+    `<span>CO₂ por la pérdida (aprox.)<br><b>${mt(tco2)} millones de t</b></span>`].join("");
+  const x = i => yrs[i] + 0.5;
+  clChart("cBosque", {type:"bar", data:{datasets:[
+    {type:"line", label:"CO₂ por la biomasa perdida (t, aprox.)", data:co2.map((v, i) => ({x:x(i), y:v})), yAxisID:"y2", borderColor:muted, borderDash:[4,3], borderWidth:1.3, pointRadius:2, tension:.2},
+    {label:"Bosque perdido (ha)", data:d.perdida_ha.map((v, i) => ({x:x(i), y:v})), backgroundColor:"#2f7d32", borderWidth:0, barPercentage:0.9, categoryPercentage:1}]},
+    options:{responsive:true, maintainAspectRatio:false, animation:false, parsing:false,
+      plugins:{legend:{labels:{color:muted, boxWidth:12, font:{size:11}}}, tooltip:{callbacks:{title:it => String(Math.floor(it[0].parsed.x)),
+        label:it => it.dataset.yAxisID === "y2" ? `CO₂: ${n0(it.parsed.y)} t` : `Bosque perdido: ${n0(it.parsed.y)} ha`}}},
+      scales:{x:clAxes(B.desde, B.hasta + 1).x, y:{beginAtZero:true, grid:{color:grid}, ticks:{color:muted}, title:{display:true, text:"hectáreas", color:muted, font:{size:11}}},
+        y2:{position:"right", beginAtZero:true, grid:{display:false}, ticks:{color:muted, callback:v => v >= 1e6 ? (v / 1e6) + " M" : v >= 1e3 ? (v / 1e3) + " mil" : v}, title:{display:true, text:"t CO₂", color:muted, font:{size:11}}}}}});
 }
 function clCsv(){
   const S = clStats(CL.mun), R = CL.rain, m0 = clM0();
@@ -4273,13 +4353,21 @@ function clShow(mun, scroll){
   document.getElementById("cyear").addEventListener("change", e => { CL.cmp = +e.target.value; clClim(clStats(CL.mun)); });
   document.getElementById("ccsv").addEventListener("click", clCsv);
   // "Histórico climático" button in the municipio popups
-  document.addEventListener("click", e => { const b = e.target.closest?.("[data-climun]"); if (b) { map?.closePopup(); clShow(b.dataset.climun, true); } });
+  document.addEventListener("click", e => { const b = e.target.closest?.("[data-climun]"); if (b && CL.on) { map?.closePopup(); clShow(b.dataset.climun, true); } });
   // load when the panel comes near the screen
-  const io = "IntersectionObserver" in window ? new IntersectionObserver(es => { if (es.some(x => x.isIntersecting)) { io.disconnect(); clShow(CL.mun); } }, {rootMargin:"300px"}) : null;
-  if (io && !location.hash.includes("mapa=")) io.observe(document.getElementById("clima"));
   let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => CL.rain && clRender(), 250); });
 }
 
+// ---- "Clima histórico" entry in the layer menu: while it is on, the panel shows and municipio popups offer
+// "📈 Histórico climático"; while it is off there is no histórico option anywhere. It draws nothing on the map.
+function buildClimaLayer(){
+  const g = L.layerGroup(), sec = document.getElementById("clima"), box = document.getElementById("climainfo");
+  g.on("add", () => { CL.on = true; sec.hidden = false; map?.closePopup();
+    box.innerHTML = `<span><b>Clima histórico</b>: toque un municipio en el mapa y elija “📈 Histórico climático”, o escójalo en el panel <a href="#clima">Histórico climático</a> debajo del mapa. ${infoBtn("clima", "clima histórico")}</span>`;
+    box.hidden = false; clShow(CL.mun); });
+  g.on("remove", () => { CL.on = false; sec.hidden = true; box.hidden = true; map?.closePopup(); });
+  return g;
+}
 // ---- Map layer: municipios coloured by the latest SPI-3 (CHIRPS), in the Investigación group
 function buildSpiLayer(munFeatures){
   const box = document.getElementById("spiinfo");
@@ -4288,7 +4376,7 @@ function buildSpiLayer(munFeatures){
     return `<div class="flpop"><b>${esc(n)}</b><br><span class="sub">SPI-3 a ${ymLabel(i)} (CHIRPS)</span>`
       + `<div style="margin-top:4px">${c ? `<span class="csw" style="--c:${c.c};margin-left:0"></span><b>${fmt(z, 1)}</b> · ${c.n}` : "sin dato"}</div>`
       + `<div class="sub">Lluvia de los últimos 3 meses: ${Math.round(S.v.slice(-3).reduce((a, b) => a + (b || 0), 0))} mm (normal ${Math.round([0, 1, 2].reduce((a, k) => a + (S.clim[(clM0() + i - k) % 12] || 0), 0))} mm)</div>`
-      + `<button type="button" class="btn sm" data-climun="${esc(n)}" style="margin-top:6px">📈 Ver histórico climático</button></div>`; };
+      + (CL.on ? `<button type="button" class="btn sm" data-climun="${esc(n)}" style="margin-top:6px">📈 Ver histórico climático</button>` : "") + `</div>`; };
   g.eachLayer(l => l.bindPopup(() => pop(l.feature.properties.n), {maxWidth:270}));
   const paint = () => clLoad().then(() => {
     if (!map.hasLayer(g)) return;

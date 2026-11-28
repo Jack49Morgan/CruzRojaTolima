@@ -64,7 +64,7 @@ def rows(ds):
 
 def main():
     dst = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else "data/historico-eventos.json")
-    mun, seen, unknown = {}, set(), {}
+    mun, unknown = {}, {}
     for ds in SETS:
         for r in rows(ds):
             name = ALIAS.get(key(r.get("municipio")))
@@ -74,9 +74,9 @@ def main():
             tipo = TIPO_OF.get(key(r.get("evento")), len(TIPOS) - 1)
             ev = [fecha, tipo, num(r, "personas"), num(r, "viviendas_destruidas", "viv_destru") + num(r, "viviendas_averiadas", "viv_aver"),
                   num(r, "fallecidos", "muertos")]
-            k = (name, *ev)
-            if k in seen: continue                       # the yearly sets overlap at the edges
-            seen.add(k); mun.setdefault(name, []).append(ev)
+            # no de-duplication: rows that look alike (several forest fires on the same day with no damage) are separate events,
+            # and the yearly sets do not overlap (2019-2022, 2023-2024, 2025)
+            mun.setdefault(name, []).append(ev)
     if unknown: print("municipios sin emparejar:", unknown, file=sys.stderr)
     for v in mun.values(): v.sort()
     n = sum(len(v) for v in mun.values())
