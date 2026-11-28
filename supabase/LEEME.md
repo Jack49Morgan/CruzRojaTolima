@@ -210,3 +210,11 @@ y se dan de baja en la misma página. En la ventana **📣 Enviar alerta** el eq
 
 Inalambria no recibe respuestas (no hay palabra SALIR): la baja se hace en sms.html. El estado de cada envío
 se ve con "Ver estado de entrega" y, número por número, en Inalambria > Historial de envíos.
+
+# Mapas para compartir con el logo de Cruz Roja
+
+Solo quien inició sesión puede crear un mapa con el logo y el nombre de Cruz Roja. El tablero registra la huella del enlace
+y el mapa muestra el logo solo si la encuentra; un enlace hecho o modificado sin sesión sale sin logo.
+
+1. **Supabase** > **SQL Editor** > **New query**: pegue [`mapas.sql`](mapas.sql) y pulse **Run**.
+2. Cree un mapa nuevo con **🗺️ Mapa para compartir**. Los enlaces creados antes de este cambio se ven sin logo: créelos de nuevo.
