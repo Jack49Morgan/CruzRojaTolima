@@ -455,6 +455,14 @@ h2 button.info{vertical-align:2px}
 #mapdlg .mfoot{justify-content:flex-end;margin-top:6px} #mapdlg .mfoot .m{flex:1}
 #mapdlg .go,#share .go{background:#c8102e;border-color:#c8102e;color:#fff;font-weight:600} #mapdlg .bad{color:#b83a3a;font-weight:600}
 #mdl_out{border-top:1px solid var(--line);margin-top:10px;padding-top:6px}
+#mapdlg .mfile{position:relative;overflow:hidden;cursor:pointer} #mapdlg .mfile input{position:absolute;inset:0;opacity:0;cursor:pointer}
+#mapdlg .madds{display:grid;gap:8px} #mapdlg .madds:empty{display:none}
+#mapdlg .mag{border:1px solid var(--line);border-radius:6px;padding:6px 8px;display:grid;gap:5px}
+#mapdlg .mah input[type=text]{flex:1;min-width:150px;font-weight:600} #mapdlg .maf{gap:6px} #mapdlg .maf input[type=text]{flex:1;min-width:130px}
+#mapdlg .maf select{flex:none;min-width:0;padding:5px 6px;font-size:13px} #mapdlg .msym{display:inline-flex;gap:3px;align-items:center;min-width:22px}
+#mapdlg .mrm{font-size:12px;padding:3px 8px} #mapdlg .mx2{border:0;background:none;color:var(--muted);cursor:pointer;font-size:14px;padding:4px 6px}
+.mdraw{position:absolute;z-index:1000;top:10px;left:50%;transform:translateX(-50%);background:var(--panel,#fff);color:var(--fg,#17221f);border:1px solid var(--line,#ccc);border-radius:10px;box-shadow:0 4px 16px #0003;padding:8px 10px;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;max-width:calc(100% - 100px);font-size:13px;cursor:default}
+.mdraw .mdb{display:flex;gap:6px} .mdraw .go{background:#c8102e;border-color:#c8102e;color:#fff;font-weight:600}
 #share{display:grid;gap:10px}
 body.smode .wrap>:not(#share),body.smode>footer.copyright{display:none!important}
 body.smode .wrap{max-width:1600px;gap:10px}
@@ -495,7 +503,7 @@ body.sexp{--bg:#fff;--panel:#fff;--fg:#17221f;--muted:#4a5753;--line:#c9d1ce;--n
 body.sexp::before{display:none}
 body.sexp .wrap{width:auto;max-width:none;padding:8px;margin:0;display:block}
 body.sexp #share{width:var(--xw);gap:8px;background:#fff;padding:10px;margin-top:var(--xtop,150px)}
-body.sexp .shbtns,body.sexp .shhelp,body.sexp #shnotes,body.sexp .shsec:has(#shnotes),body.sexp .shsec:has(#shhl),body.sexp .shprinted,body.sexp .shfoot,
+body.sexp .shbtns,body.sexp .shhelp,body.sexp #shnotes,body.sexp .shsec:has(#shnotes),body.sexp .shsec:has(#shhl),body.sexp .shsec:has(#shaddl),body.sexp .shprinted,body.sexp .shfoot,
 body.sexp .coordbox,body.sexp .leaflet-control-zoom,body.sexp .leaflet-control-layers,body.sexp #map .maplegend,body.sexp .eqctl,body.sexp .eqlist,body.sexp .medir,body.sexp .animbar,body.sexp .shmap .legend:empty{display:none!important}
 body.sexp.sxnot .shead{display:none}
 body.sexp .shead{padding:6px 8px;border-top-width:3px;gap:8px} body.sexp .shemb{width:40px;height:40px} body.sexp .shtit h1{font-size:18px}
@@ -527,7 +535,7 @@ body.sprint #shbar{display:flex} #shbar b{margin-right:auto} #shbar .btn[aria-pr
   body{background:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact} body::before{display:none!important}
   body.smode .wrap{max-width:none;padding:0;margin:0;gap:4mm} #shbar{display:none!important}
   body.smode .shead{padding:2mm 3mm;border-radius:2mm} .shemb{width:14mm;height:14mm} .shtit h1{font-size:17pt}
-  .shprinted{display:inline!important} .shbtns,.shhelp,.leaflet-control-zoom,.leaflet-control-layers,#map .maplegend,.eqctl,.medir,.coordbox,.animbar,dialog{display:none!important}
+  .shprinted{display:inline!important} .shbtns,.shhelp,.leaflet-control-zoom,.leaflet-control-layers,#map .maplegend,.eqctl,.medir,.coordbox,.animbar,dialog,.shsec:has(#shaddl),.mdraw{display:none!important}
   .shgrid{gap:3mm} .shside .sub{font-size:inherit}
   #shlgmore{display:block!important} .eqlist button{display:none!important} .shside .shsec{padding:1.5mm 0} .shsec h3{font-size:7.5pt;margin-bottom:1mm}
   .shmap .panel{border:1px solid #999;padding:0} .shside{font-size:8pt;line-height:1.3;padding:0 3mm}
@@ -763,6 +771,7 @@ const fmtPeople = n => n == null ? "sin dato" : n < 10 ? "menos de 10" : "~" + (
 <script src="incstore.js?v=33"></script>
 <script src="incexport.js?v=33"></script>
 <script src="mapexport.js?v=1"></script>
+<script src="mapadd.js?v=1"></script>
 <script src="alertas.js?v=4" defer></script>
 <script src="enviar-alerta.js?v=1" defer></script>
 <script src="ubicaciones.js?v=21"></script>
@@ -2576,7 +2585,7 @@ async function shareDecode(){
     let bytes = b64u.dec(data);
     if (k === "1") bytes = await pipeBytes(bytes, new DecompressionStream("deflate-raw"));
     const o = JSON.parse(new TextDecoder().decode(bytes));
-    o.L = Array.isArray(o.L) ? o.L : []; o.h = o.h || {};
+    o.L = Array.isArray(o.L) ? o.L : []; o.h = o.h || {}; o.x = typeof MapAdd !== "undefined" ? MapAdd.unpack(o.x) : [];
     // links made before each Alerta Temprana had its own layer: "seg" plus the chosen alerts in o.at
     if (o.L.includes("seg")) o.L = o.L.flatMap(id => id !== "seg" ? [id] : SEG_AT.filter(a => !o.at?.length || o.at.includes(a.id)).map(a => a.lid));
     return o;
@@ -2590,6 +2599,46 @@ const shFindV = (mn, names) => { const vs = shVer(mn); return names.flatMap(n =>
   const ex = vs.filter(([f]) => f[1] === n); return (ex.length ? ex : vs.filter(([f]) => segNorm(f[1]) === segNorm(n))).map(([, vi]) => vi); }); };
 
 // the highlighted areas, as their own toggleable layer
+// ---- Own elements on a shared map: points, lines and polygons drawn in the builder, typed coordinates and imported files
+// (KML, KMZ, shapefile, GeoJSON; read by mapadd.js). Each group is one layer in the shared map's layer list.
+const ADD_DEF = {c:"#c8102e", w:3, o:0.25};
+const ADD_PAL = ["#1e88e5", "#8e24aa", "#2e7d32", "#f57c00", "#6d4c41", "#fdd835"];
+const ADD_T = {p:"Punto", l:"Línea", a:"Polígono"};
+const addKm = pts => pts.reduce((s, p, i) => i ? s + L.latLng(pts[i - 1]).distanceTo(p) : 0, 0) / 1000;
+const addKm2 = ring => { const la0 = ring[0][0] * Math.PI / 180, kx = 111.32 * Math.cos(la0), ky = 110.57; let s = 0;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) s += (ring[j][1] * kx) * (ring[i][0] * ky) - (ring[i][1] * kx) * (ring[j][0] * ky); return Math.abs(s / 2); };
+const fmtDMS = (v, pos, ng) => { const a = Math.abs(v), d = Math.floor(a), m = Math.floor((a - d) * 60), s = ((a - d) * 3600 - m * 60).toFixed(1); return `${d}°${m}'${s}"${v < 0 ? ng : pos}`; };
+function addFeatureLayer(gr){
+  if (!map.getPane("shadd")) map.createPane("shadd").style.zIndex = 450;
+  const g = L.featureGroup(); g._items = [];
+  for (const f of gr.f) {
+    const c = f.c || gr.s.c, w = f.w ?? gr.s.w, o = f.o ?? gr.s.o; let l, info;
+    if (f.t === "p") { l = L.circleMarker(f.g, {pane:"shadd", radius:4 + w, color:"#fff", weight:2, fillColor:c, fillOpacity:1});
+      info = `${f.g[0].toFixed(5)}, ${f.g[1].toFixed(5)}<br><span class="sub">${fmtDMS(f.g[0], "N", "S")} ${fmtDMS(f.g[1], "E", "O")}</span>`; }
+    else if (f.t === "l") { l = L.polyline(f.g, {pane:"shadd", color:c, weight:w, opacity:1, lineCap:"round", lineJoin:"round"});
+      info = `Longitud: ${fmtN(f.g.reduce((s, p) => s + addKm(p), 0), 2)} km`; }
+    else { l = L.polygon(f.g, {pane:"shadd", color:c, weight:w, opacity:1, fillColor:c, fillOpacity:o});
+      info = `Área aprox.: ${fmtN(f.g.reduce((s, p) => s + addKm2(p[0]) - p.slice(1).reduce((h, r) => h + addKm2(r), 0), 0), 2)} km²`; }
+    l.bindPopup(`<div class="flpop"><b>${esc(f.n || ADD_T[f.t])}</b><br><span class="sub">${esc(gr.n)}</span><br>${info}</div>`, {maxWidth:260});
+    if (gr.lb && f.n) l.bindTooltip(esc(f.n), {permanent:true, direction:f.t === "p" ? "right" : "center", offset:f.t === "p" ? [6 + w, 0] : [0, 0], className:"shlab"});
+    l.addTo(g); g._items.push([f, l]);
+  }
+  return g;
+}
+// the symbol of one element for legends and lists
+function addSym(t, c, w = 3, o = 0.25){
+  if (t === "p") return `<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5" fill="${c}" stroke="#fff" stroke-width="2"/><circle cx="8" cy="8" r="6.5" fill="none" stroke="#0003"/></svg>`;
+  if (t === "l") return `<svg width="22" height="12" viewBox="0 0 22 12" aria-hidden="true"><path d="M1 9 8 3 14 8 21 2" fill="none" stroke="${c}" stroke-width="${Math.min(4, w)}" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  return `<svg width="22" height="14" viewBox="0 0 22 14" aria-hidden="true"><path d="M2 12 4 2 15 1 20 8 12 13Z" fill="${c}" fill-opacity="${Math.max(o, 0.12)}" stroke="${c}" stroke-width="${Math.min(3, w)}" stroke-linejoin="round"/></svg>`;
+}
+// legend lines for one group: drawn elements one by one (up to 14), an imported file as one line per kind of element
+function addLegend(gr){
+  const st = f => [f.c || gr.s.c, f.w ?? gr.s.w, f.o ?? gr.s.o];
+  if (gr.drawn && gr.f.length <= 14) return gr.f.map(f => `<div>${addSym(f.t, ...st(f))}${esc(f.n || ADD_T[f.t])}</div>`).join("");
+  const kinds = [...new Set(gr.f.map(f => f.t))];
+  return kinds.map(t => `<div>${addSym(t, gr.s.c, gr.s.w, gr.s.o)}${esc(gr.n)}${kinds.length > 1 ? ` <span class="sub">(${ADD_T[t].toLowerCase()}s)</span>` : ""}</div>`).join("");
+}
+
 function shareHlLayer(s){
   const g = L.featureGroup(), col = s.c || SH_COLORS[0][0]; g._items = new Map();   // "municipio|name" -> polygon, for the zoom list
   map.createPane("shl").style.zIndex = 430;
@@ -2617,14 +2666,16 @@ function shareHlLayer(s){
 }
 
 // Called by renderMap() in shared mode, before the layer control is built: keep only the chosen layers (switched on)
-function shareFilterLayers(groups, hl){
+function shareFilterLayers(groups, hl, adds = []){
   const want = new Set(SHARE.L);
   for (const [, ls] of groups) for (let i = ls.length - 1; i >= 0; i--) {
     const [, l, id] = ls[i];
     if (want.has(id)) { if (!map.hasLayer(l)) l.addTo(map); } else { if (map.hasLayer(l)) map.removeLayer(l); ls.splice(i, 1); }
   }
   for (let i = groups.length - 1; i >= 0; i--) if (!groups[i][1].length) groups.splice(i, 1);
-  if (hl.getLayers().length) { groups.unshift(["Selección", [["Áreas resaltadas", hl, "hl"]]]); hl.addTo(map); }
+  const sel = [...(hl.getLayers().length ? [["Áreas resaltadas", hl, "hl"]] : []), ...adds];
+  for (const [, l, id] of sel) { l._shId = id; l.addTo(map); }
+  if (sel.length) groups.unshift(["Selección", sel]);
 }
 
 const SH_SRC = {dep:"Límites: shapefile del Tolima (MAGNA-SIRGAS), simplificado", mun:"Límites: shapefile del Tolima (MAGNA-SIRGAS), simplificado",
@@ -2637,7 +2688,7 @@ const shDate = d => d.toLocaleString("es-CO", {timeZone:"America/Bogota", day:"n
 const shDay = s => fmtFecha(s);
 
 // Called by renderMap() in shared mode once the map, the layer control and the default layers exist
-function shareAfterMap({ctrl, hl}){
+function shareAfterMap({ctrl, hl, adds = []}){
   const S = SHARE, box = document.getElementById("share");
   L.control.scale({imperial:false, position:"bottomleft", maxWidth:160}).addTo(map);
   const na = L.control({position:"topleft"});
@@ -2646,7 +2697,11 @@ function shareAfterMap({ctrl, hl}){
     return d; };
   na.addTo(map);
   // where to look: the highlighted areas, else the view the builder had
-  const fit = () => { if (hl.getLayers().length) map.fitBounds(hl.getBounds(), {padding:[24, 24], maxZoom:13});
+  // (plus the author's own elements)
+  const fit = () => { const b = L.latLngBounds([]);
+    if (hl.getLayers().length) b.extend(hl.getBounds());
+    for (const [, l] of adds) if (l.getLayers().length) b.extend(l.getBounds());
+    if (b.isValid()) map.fitBounds(b, {padding:[24, 24], maxZoom:13});
     else if (Array.isArray(S.v)) map.setView([S.v[0], S.v[1]], S.v[2]); };
   fit(); box._fit = fit;
   // the list of highlighted places, each one zooms to its area
@@ -2661,6 +2716,17 @@ function shareAfterMap({ctrl, hl}){
     const p = hl._items.get(b.dataset.shz); if (!p) return;
     map.fitBounds(p.getBounds(), {padding:[30, 30], maxZoom:14});
     const q = p instanceof L.GeoJSON ? p.getLayers()[0] : p; q?.openPopup(); });
+  // the author's own named elements, each one zooms to itself
+  const adl = box.querySelector("#shaddl"); let nAdd = 0;
+  adl.innerHTML = S.x.map((gr, gi) => { const named = adds[gi][1]._items.filter(([f]) => f.n); if (!named.length) return "";
+    const shown = named.slice(0, 40); nAdd += shown.length;
+    return `<div class="shgrp"><b>${esc(gr.n)}</b><div>${shown.map(([f], k) => `<button type="button" data-sha="${gi}|${adds[gi][1]._items.indexOf(named[k])}">${esc(f.n)}</button>`).join("")}${named.length > 40 ? ` <span class="sub">y ${named.length - 40} más</span>` : ""}</div></div>`; }).join("");
+  adl.closest(".shsec").hidden = !nAdd;
+  adl.addEventListener("click", e => { const b = e.target.closest("[data-sha]"); if (!b) return;
+    const [gi, k] = b.dataset.sha.split("|").map(Number), gl = adds[gi][1], l = gl._items[k]?.[1]; if (!l) return;
+    if (!map.hasLayer(gl)) gl.addTo(map);
+    if (l.getBounds) map.fitBounds(l.getBounds(), {padding:[30, 30], maxZoom:15}); else map.setView(l.getLatLng(), Math.max(map.getZoom(), 14));
+    l.openPopup(); });
   // legend of what is on the map now (it follows the layer switches)
   const lg = box.querySelector("#shlg");
   const sw = (fill, line, extra = "") => `<span class="shsw" style="background:${fill};border-color:${line};${extra}"></span>`;
@@ -2674,6 +2740,8 @@ function shareAfterMap({ctrl, hl}){
     eq:() => `<div class="shlg-eq"><b>Sismos M4+</b> <span class="sub">(número = magnitud; ${S.eq ? `${shDay(S.eq.f)} a ${shDay(S.eq.t)}` : "último año"})</span><br>`
       + [["#ffd21f", "24 h"], ["#ff8a3d", "semana"], ["#c77dff", "mes"], ["#b0b7c3", "más antiguo"]].map(([c, t]) => `<span><span class="shdot" style="background:${c}"></span>${t}</span>`).join("") + `</div>`,
   };
+  S.x.forEach((gr, i) => { items2["add" + i] = () => addLegend(gr);
+    SH_SRC["add" + i] = gr.drawn ? "Elementos dibujados y coordenadas: autor del mapa" : `Capa agregada por el autor del mapa: ${gr.n}`; });
   const ids = new Map(); for (const o of ctrl._layers) if (o.overlay) { const id = o.layer._shId; if (id) ids.set(id, o.layer); }
   function drawLegend(){
     const on = [...ids].filter(([, l]) => map.hasLayer(l)).map(([id]) => id);
@@ -2718,6 +2786,7 @@ function shareBuildPage(){
       <aside class="shside">
         ${S.n ? `<div class="shsec"><h3>Notas</h3><div class="shnotes" id="shnotes"></div></div>` : ""}
         <div class="shsec"><h3>Áreas resaltadas</h3><div id="shhl"></div></div>
+        <div class="shsec" hidden><h3>Elementos agregados</h3><div id="shaddl"></div></div>
         <div class="shsec"><h3>Convenciones</h3><div id="shlg"></div><div id="shlgmore"></div></div>
         <div class="shsec shhelp"><h3>Cómo usar</h3><div class="sub">Con el botón de capas (arriba a la derecha del mapa) puede encender o apagar cada capa incluida. Toque un área o un símbolo para ver su información.</div></div>
         <div class="shsec"><h3>Fuentes</h3><div class="sub" id="shsrc"></div>
@@ -2828,7 +2897,12 @@ function shareBuilder(){
   document.body.appendChild(dlg);
   const hl = new Map();   // municipio -> Set of vereda names ("*" = the whole municipio)
   let col = SH_COLORS[0][0];
+  // own elements: [{n, s:{c, w, o}, lb, drawn?, f:[features]}]; the drawn group holds drawn shapes and typed coordinates
+  const adds = []; let prev = null, drawing = null;
+  const drawnGroup = () => { let g = adds.find(x => x.drawn); if (!g) { g = {n:"Puntos y dibujos", s:{...ADD_DEF}, lb:true, drawn:true, f:[]}; adds.unshift(g); } return g; };
   btn.addEventListener("click", open);
+  const showPrev = () => { prev?.remove(); prev = L.featureGroup(adds.filter(g => g.f.length).map(addFeatureLayer)).addTo(map); };
+  dlg.addEventListener("close", () => { if (!drawing) { prev?.remove(); prev = null; } });
   function open(){
     if (!map) { alert("Espere a que cargue el mapa."); return; }
     // pre-ticked: the boundaries plus whatever the user switched on (not the layers the dashboard shows by default)
@@ -2849,6 +2923,16 @@ function shareBuilder(){
         <div id="mdl_sel" class="msel"></div>
         <div class="row"><span>Color:</span>${SH_COLORS.map(([c, n], i) => `<label class="mcol" title="${n}"><input type="radio" name="mdl_c" value="${c}" ${i ? "" : "checked"}><span style="background:${c}"></span></label>`).join("")}
           <label class="ch2"><input type="checkbox" id="mdl_lb" checked> Mostrar los nombres en el mapa</label></div>
+      </fieldset>
+      <fieldset><legend>Elementos propios</legend>
+        <p class="m" style="margin:0">Dibuje sobre el mapa, escriba coordenadas o importe un archivo (KML, KMZ, shapefile en .zip o GeoJSON). Cada archivo queda como una capa.</p>
+        <div class="row"><button type="button" class="btn" data-draw="p">📍 Punto</button><button type="button" class="btn" data-draw="l">〰️ Línea</button><button type="button" class="btn" data-draw="a">⬟ Polígono</button>
+          <button type="button" class="btn" id="mdl_cbtn" aria-expanded="false">🧭 Coordenadas</button>
+          <label class="btn mfile">📂 Importar archivo<input type="file" id="mdl_file" multiple accept=".kml,.kmz,.zip,.shp,.dbf,.prj,.cpg,.shx,.geojson,.json"></label></div>
+        <div id="mdl_cbox" hidden><label class="f">Coordenadas, una por línea, con su nombre <textarea id="mdl_ct" rows="4" placeholder="Albergue escuela; 3.7243, -75.4843&#10;Puente El Limón; 3°43'12&quot;N 75°29'05&quot;O&#10;(también se puede pegar desde Excel: nombre, latitud, longitud)"></textarea></label>
+          <div class="row"><button type="button" class="btn go" id="mdl_cadd">Agregar puntos</button><span class="m" id="mdl_cmsg"></span></div></div>
+        <div class="m" id="mdl_imsg"></div>
+        <div id="mdl_adds" class="madds"></div>
       </fieldset>
       <fieldset><legend>Capas incluidas</legend><p class="m" style="margin:0">Vienen marcados los límites y las capas que usted encendió en el tablero.</p>
         <div class="mlayers">${groups.map(([g, ls]) => `<div><div class="mg">${esc(g)}</div>${ls.map(([lab, id]) => `<label class="ch2"><input type="checkbox" value="${esc(id)}" ${active.has(id) ? "checked" : ""}> ${esc(lab)}</label>`).join("")}</div>`).join("")}</div>
@@ -2883,18 +2967,78 @@ function shareBuilder(){
     $("#mdl_sel").onclick = e => { const b = e.target.closest("[data-rm]"); if (!b) return; const [mn, n] = b.dataset.rm.split("|");
       const s = hl.get(mn); s?.delete(n); if (s && !s.size) hl.delete(mn); drawSel(); if ($("#mdl_mu").value === mn) listV(); };
     listV(); drawSel();
+    // ---- own elements
+    const COLS = [["#c8102e", "Rojo"], ["#1e88e5", "Azul"], ["#2e7d32", "Verde"], ["#f57c00", "Naranja"], ["#8e24aa", "Morado"], ["#fdd835", "Amarillo"], ["#6d4c41", "Café"], ["#17221f", "Negro"], ["#ffffff", "Blanco"]];
+    const WS = [1, 2, 3, 4, 6], OS = [[0, "sin relleno"], [0.15, "15 %"], [0.25, "25 %"], [0.4, "40 %"], [0.6, "60 %"]];
+    const opt = (list, v) => list.map(([x, n]) => `<option value="${x}" ${String(x) === String(v) ? "selected" : ""}>${n}</option>`).join("");
+    const colSel = (v, a) => `<select ${a} aria-label="Color">${COLS.some(([x]) => x === v) ? "" : `<option value="${esc(v)}" selected>Otro color</option>`}${opt(COLS, v)}</select>`;
+    const styleCtl = (st, kinds, a) => colSel(st.c, a + ' data-k="c"')
+      + (kinds.some(t => t !== "p") || kinds.includes("p") ? `<select ${a} data-k="w" aria-label="${kinds.every(t => t === "p") ? "Tamaño" : "Grosor de línea"}">${opt(WS.map(w => [w, (kinds.every(t => t === "p") ? "tamaño " : "línea ") + w]), st.w)}</select>` : "")
+      + (kinds.includes("a") ? `<select ${a} data-k="o" aria-label="Relleno">${opt(OS.map(([x, n]) => [x, "relleno " + n]), st.o)}</select>` : "");
+    const drawAdds = () => {
+      for (let i = adds.length - 1; i >= 0; i--) if (adds[i].drawn && !adds[i].f.length) adds.splice(i, 1);
+      $("#mdl_adds").innerHTML = adds.map((g, gi) => {
+        const kinds = [...new Set(g.f.map(f => f.t))], n = g.f.length;
+        const head = `<div class="row mah"><input type="text" data-ag="${gi}" data-k="n" value="${esc(g.n)}" maxlength="80" aria-label="Nombre de la capa">
+          <label class="ch2"><input type="checkbox" data-ag="${gi}" data-k="lb" ${g.lb ? "checked" : ""}> Nombres en el mapa</label>
+          <button type="button" class="btn mrm" data-rmg="${gi}">✕ Quitar capa</button></div>`;
+        if (g.drawn) return `<div class="mag">${head}${g.f.map((f, fi) => { const a = `data-ag="${gi}" data-f="${fi}"`, st = {c:f.c || g.s.c, w:f.w ?? g.s.w, o:f.o ?? g.s.o};
+          return `<div class="row maf"><span class="msym">${addSym(f.t, st.c, st.w, st.o)}</span><input type="text" ${a} data-k="n" value="${esc(f.n)}" maxlength="80" placeholder="Nombre (${ADD_T[f.t].toLowerCase()})" aria-label="Nombre">${styleCtl(st, [f.t], a)}<button type="button" class="mx2" ${a} data-rmf aria-label="Quitar">✕</button></div>`; }).join("")}</div>`;
+        const cnt = kinds.map(t => `${g.f.filter(f => f.t === t).length} ${{p:"punto", l:"línea", a:"polígono"}[t]}${g.f.filter(f => f.t === t).length === 1 ? "" : t === "l" ? "s" : "s"}`).join(", ");
+        return `<div class="mag">${head}<div class="row maf"><span class="msym">${kinds.map(t => addSym(t, g.s.c, g.s.w, g.s.o)).join("")}</span>${styleCtl(g.s, kinds, `data-ag="${gi}"`)}
+          ${g.fields?.length ? `<select data-ag="${gi}" data-k="nf" aria-label="Campo con el nombre"><option value="">Sin nombres</option>${g.fields.map(k => `<option ${k === g.nf ? "selected" : ""}>${esc(k)}</option>`).join("")}</select>` : ""}
+          <span class="m">${cnt}</span></div></div>`;
+      }).join("");
+      showPrev();
+    };
+    $("#mdl_adds").addEventListener("keydown", e => { if (e.key === "Enter" && e.target.type === "text") { e.preventDefault(); e.target.blur(); } });
+    $("#mdl_adds").addEventListener("input", e => { const i = e.target, g = adds[i.dataset.ag]; if (!g || i.type !== "text") return;
+      (i.dataset.f != null ? g.f[i.dataset.f] : g).n = i.value; });
+    $("#mdl_adds").addEventListener("change", e => { const i = e.target, g = adds[i.dataset.ag]; if (!g) return; const k = i.dataset.k;
+      if (i.type === "text") { showPrev(); return; }
+      if (k === "lb") g.lb = i.checked;
+      else if (k === "nf") { g.nf = i.value; MapAdd.setNames({features:g.f, props:g.props}, g.nf); g.f.forEach(f => { if (!g.nf) f.n = ""; }); }
+      else { const v = k === "c" ? i.value : +i.value; if (i.dataset.f != null) g.f[i.dataset.f][k] = v; else g.s[k] = v; }
+      drawAdds(); });
+    $("#mdl_adds").addEventListener("click", e => { const b = e.target.closest("[data-rmg],[data-rmf]"); if (!b) return;
+      if (b.dataset.rmg != null) adds.splice(+b.dataset.rmg, 1); else adds[b.dataset.ag].f.splice(+b.dataset.f, 1); drawAdds(); });
+    $("#mdl_cbtn").onclick = () => { const bx = $("#mdl_cbox"); bx.hidden = !bx.hidden; $("#mdl_cbtn").setAttribute("aria-expanded", !bx.hidden); if (!bx.hidden) $("#mdl_ct").focus(); };
+    $("#mdl_cadd").onclick = () => { const r = parseNamedCoords($("#mdl_ct").value), g = drawnGroup();
+      for (const {n, ll} of r.ok) g.f.push({t:"p", n, g:ll});
+      $("#mdl_cmsg").innerHTML = (r.ok.length ? `✓ ${r.ok.length} ${r.ok.length === 1 ? "punto agregado" : "puntos agregados"}.` : "")
+        + (r.bad.length ? ` <span class="bad">No se entendieron las líneas ${r.bad.join(", ")}.</span>` : "");
+      if (r.ok.length) { $("#mdl_ct").value = r.bad.length ? $("#mdl_ct").value.split(/\r?\n/).filter((_, i) => r.bad.includes(i + 1)).join("\n") : "";
+        drawAdds(); if (prev?.getLayers().length) map.fitBounds(prev.getBounds(), {padding:[30, 30], maxZoom:14}); } };
+    $("#mdl_file").onchange = async e => { const files = [...e.target.files]; e.target.value = ""; if (!files.length) return;
+      const im = $("#mdl_imsg"); im.textContent = "Leyendo el archivo…";
+      try { const r = await MapAdd.readFiles(files); if (!r.features.length) throw new Error("El archivo no tiene puntos, líneas ni polígonos.");
+        const used = new Set(adds.map(g => g.s.c)), c = ADD_PAL.find(x => !used.has(x)) || ADD_PAL[adds.length % ADD_PAL.length];
+        adds.push({n:r.name || "Capa importada", s:{c, w:2, o:0.25}, lb:false, f:r.features, fields:r.fields, props:r.props, nf:r.nameField || ""});
+        im.textContent = ""; drawAdds(); map.fitBounds(prev.getLayers().at(-1).getBounds(), {padding:[30, 30], maxZoom:14});
+      } catch (err) { im.innerHTML = `<span class="bad">${esc(err.message || "No se pudo leer el archivo.")}</span>`; } };
+    dlg.querySelectorAll("[data-draw]").forEach(b => b.onclick = () => startDraw(b.dataset.draw));
+    dlg._redraw = drawAdds;
+    drawAdds();
     const build = async () => {
       const t = $("#mdl_ti").value.trim(); if (!t) { $("#mdl_ti").focus(); throw new Error("Escriba un título para el mapa."); }
       const L_ = [...dlg.querySelectorAll(".mlayers input:checked")].map(i => i.value);
       const h = {}; for (const [mn, s] of hl) h[mn] = s.size === 1 && s.has("*") ? "*" : [...s];
-      if (!L_.length && !Object.keys(h).length) throw new Error("Elija al menos una capa o un área para resaltar.");
+      const xs = adds.filter(g => g.f.length);
+      if (!L_.length && !Object.keys(h).length && !xs.length) throw new Error("Elija al menos una capa, un área para resaltar o un elemento propio.");
       const c = map.getCenter();
       const o = {t, p:$("#mdl_pa").value.trim() || undefined, n:$("#mdl_no").value.trim() || undefined, a:IncStore.handle?.() || undefined,
         d:new Date().toISOString().slice(0, 16) + "Z", L:L_, h, c:col, lb:$("#mdl_lb").checked ? 1 : 0, b:$("#mdl_b").value,
         v:[+c.lat.toFixed(4), +c.lng.toFixed(4), map.getZoom()]};
       if (L_.includes("eq")) { const f = $("#mdl_ef").value, to = $("#mdl_et").value; if (f && to && f <= to) o.eq = {f, t:to}; }
-      return location.origin + location.pathname + "#mapa=" + await shareEncode(o);
+      // own elements: imported shapes are simplified only as much as the link needs (drawn ones never)
+      let enc, tol = 0;
+      for (;;) { if (xs.length) o.x = MapAdd.pack(xs, tol); enc = await shareEncode(o);
+        if (enc.length <= 60000 || !xs.some(g => !g.drawn) || tol >= 0.004) break; tol = tol ? tol * 2 : 0.00005; }
+      if (enc.length > 120000) throw new Error("Los archivos importados son demasiado grandes para un enlace. Quite alguno o use uno más sencillo.");
+      simp = tol > 0.00005 ? tol : 0;
+      return location.origin + location.pathname + "#mapa=" + enc;
     };
+    let simp = 0;
     const msg = t => $("#mdl_msg").innerHTML = t;
     $("#mdl_pv").onclick = async () => { try { msg(""); window.open(await build(), "_blank", "noopener"); } catch (e) { msg(`<span class="bad">${esc(e.message)}</span>`); } };
     $("#mdl_go").onclick = async () => { try { msg("");
@@ -2902,6 +3046,8 @@ function shareBuilder(){
       const wa = `🗺️ *${t}*\n${pa ? `Para: ${pa}\n` : ""}Mapa de Cruz Roja Tolima (se puede imprimir o guardar como PDF):\n${url}`;
       const out = $("#mdl_out"); out.hidden = false;
       out.innerHTML = `<label class="f">Enlace del mapa (${url.length} caracteres) <input type="text" readonly id="mdl_url"></label>
+        ${simp ? `<p class="m">Para que quepan en el enlace, las formas importadas se simplificaron (detalle de unos ${Math.round(simp * 111000)} m).</p>` : ""}
+        ${url.length > 8000 ? `<p class="m">Es un enlace largo: por WhatsApp o correo puede llegar cortado. Si pasa, use «Copiar enlace» y péguelo en el mensaje.</p>` : ""}
         <div class="row"><button type="button" class="btn go" id="mdl_cp">Copiar enlace</button>
           <a class="btn" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(wa)}">WhatsApp</a>
           <a class="btn" href="mailto:?subject=${encodeURIComponent(t)}&body=${encodeURIComponent(wa.replace(/\*/g, ""))}">Correo</a>
@@ -2911,7 +3057,40 @@ function shareBuilder(){
       $("#mdl_cp").onclick = async () => { try { await navigator.clipboard.writeText(url); $("#mdl_cp").textContent = "✓ Copiado"; } catch { $("#mdl_url").select(); document.execCommand("copy"); $("#mdl_cp").textContent = "✓ Copiado"; } };
       out.scrollIntoView({block:"nearest"});
     } catch (e) { msg(`<span class="bad">${esc(e.message)}</span>`); } };
-    dlg.showModal();
+    dlg.showModal(); showPrev();
+  }
+  // ---- drawing on the dashboard map: the dialog hides, a bar over the map guides the user
+  function startDraw(t){
+    const T = {p:"Toque el mapa donde va el punto.", l:"Toque cada punto de la línea y luego «Terminar».", a:"Toque cada vértice del polígono y luego «Terminar»."};
+    drawing = {t, pts:[]}; dlg.close(); map.closePopup();
+    const mc = map.getContainer(), tmp = L.featureGroup().addTo(map);
+    const bar = L.DomUtil.create("div", "mdraw", mc);
+    bar.innerHTML = `<b>${ADD_T[t]}</b> <span>${T[t]}</span><span class="mdb">${t === "p" ? "" : `<button type="button" class="btn" data-a="undo">Deshacer</button><button type="button" class="btn go" data-a="ok" disabled>Terminar</button>`}<button type="button" class="btn" data-a="x">Cancelar</button></span>`;
+    L.DomEvent.disableClickPropagation(bar);
+    mc.classList.add("measuring"); map.doubleClickZoom.disable();
+    mc.scrollIntoView({block:"center", behavior:"smooth"});
+    const need = t === "l" ? 2 : 3;
+    const redraw = () => { tmp.clearLayers(); const P = drawing.pts;
+      if (P.length > 1) (t === "a" ? L.polygon(P, {color:"#c8102e", weight:3, fillOpacity:0.15, dashArray:"6 4", interactive:false}) : L.polyline(P, {color:"#c8102e", weight:3, dashArray:"6 4", interactive:false})).addTo(tmp);
+      P.forEach((p, i) => L.circleMarker(p, {radius:5, color:"#fff", weight:2, fillColor:i ? "#c8102e" : "#0b2a5b", fillOpacity:1, interactive:false}).addTo(tmp));
+      const ok = bar.querySelector("[data-a=ok]"); if (ok) ok.disabled = P.length < need; };
+    const onClick = ev => {
+      if (ev.target.closest(".leaflet-control, .leaflet-popup, .mdraw")) return;
+      if (map.dragging && map.dragging.moved()) return;
+      ev.stopImmediatePropagation(); ev.preventDefault();
+      const ll = map.mouseEventToLatLng(ev); drawing.pts.push([+ll.lat.toFixed(6), +ll.lng.toFixed(6)]);
+      if (t === "p") end(true); else redraw(); };
+    mc.addEventListener("click", onClick, true);
+    function end(keep){
+      const P = drawing.pts;
+      if (keep && P.length >= (t === "p" ? 1 : need)) drawnGroup().f.push({t, n:"", g:t === "p" ? P[0] : t === "l" ? [P] : [[P]]});
+      mc.removeEventListener("click", onClick, true); mc.classList.remove("measuring"); map.doubleClickZoom.enable();
+      tmp.remove(); bar.remove(); drawing = null;
+      dlg.showModal(); dlg._redraw?.();
+      if (keep) { const ins = dlg.querySelectorAll('#mdl_adds .maf input[type=text]'); ins[ins.length - 1]?.focus(); ins[ins.length - 1]?.scrollIntoView({block:"center"}); }
+    }
+    bar.addEventListener("click", e => { const a = e.target.closest("[data-a]")?.dataset.a;
+      if (a === "undo") { drawing.pts.pop(); redraw(); } else if (a === "ok") end(true); else if (a === "x") end(false); });
   }
 }
 // ---- Official IDEAM alerts in CAP format (Common Alerting Protocol). A scheduled GitHub Action (tools/ideam_cap.py) reads
@@ -3009,6 +3188,35 @@ function parseCoord(t){
   const [d, m = 0, s2 = 0] = nums;
   if (m >= 60 || s2 >= 60) return NaN;
   return (neg ? -1 : 1) * (d + m / 60 + s2 / 3600);
+}
+// a coordinate pair in one piece ("4.4389, -75.4277", "4,4389 -75,4277", "4°26'20\"N 75°25'40\"O"); null when unreadable
+function parsePair(t){
+  t = String(t || "").trim();
+  const p = t.match(/^(.+?[NS])\s*[,;]?\s*(.+[EOW])$/i) || t.match(/^([-+]?\d+(?:[.,]\d+)?)\s*[;\s]\s*([-+]?\d+(?:[.,]\d+)?)$/) || t.match(/^([-+]?\d+\.\d+)\s*,\s*([-+]?\d+\.\d+)$/);
+  if (!p) return null;
+  let lat = parseCoord(p[1]), lng = parseCoord(p[2]);
+  if (isNaN(lat) || isNaN(lng)) return null;
+  if (Math.abs(lat) > 60 && Math.abs(lng) < 30) [lat, lng] = [lng, lat];   // typed in the other order
+  if (lng > 0 && !/[EOW]/i.test(p[2])) lng = -lng;                         // Colombia is west of Greenwich
+  if (Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
+  return [+lat.toFixed(6), +lng.toFixed(6)];
+}
+// several named points, one per line: "Nombre; lat, lon", "Nombre<tab>lat<tab>lon" (pasted from Excel), "lat, lon Nombre" or just "lat, lon"
+function parseNamedCoords(text){
+  const ok = [], bad = [];
+  String(text || "").split(/\r?\n/).forEach((line, i) => {
+    const t = line.trim(); if (!t) return;
+    const parts = t.split(/\t|;|\|/).map(x => x.trim()).filter(Boolean); let ll = null, name = "";
+    if (parts.length >= 3) { ll = parsePair(parts[1] + " " + parts[2]); name = parts[0];
+      if (!ll) { ll = parsePair(parts[0] + " " + parts[1]); name = parts.slice(2).join(" "); } }
+    else if (parts.length === 2) { ll = parsePair(parts[1]); name = parts[0]; if (!ll) { ll = parsePair(parts[0]); name = parts[1]; } }
+    if (!ll) { const w = t.split(/\s+/);   // name before or after the pair, separated by spaces only
+      for (let k = Math.min(w.length, 8); k >= 1 && !ll; k--) {
+        const tail = parsePair(w.slice(-k).join(" ")); if (tail) { ll = tail; name = w.slice(0, -k).join(" "); break; }
+        const head = parsePair(w.slice(0, k).join(" ")); if (head) { ll = head; name = w.slice(k).join(" "); } } }
+    if (ll) ok.push({n:name.replace(/^[,;:\-–\s]+|[,;:\-–\s]+$/g, ""), ll}); else bad.push(i + 1);
+  });
+  return {ok, bad};
 }
 function initCoordBox(map){
   const $c = id => document.getElementById(id), msg = $c("xmsg"); let mk = null;
@@ -3749,7 +3957,8 @@ function renderMap(){
     for (const [, ls] of LAYER_GROUPS) for (const [, l, id] of ls) l._shId = id;
     SHARE_LAYERS = LAYER_GROUPS.map(([g, ls]) => [g, ls.map(([lab, l, id]) => [plainLabel(lab), id, l])]);
     const shHl = SHARE ? shareHlLayer(SHARE) : null;
-    if (SHARE) shareFilterLayers(LAYER_GROUPS, shHl);
+    const shAdd = SHARE ? SHARE.x.map((gr, i) => [esc(gr.n), addFeatureLayer(gr), "add" + i]) : [];
+    if (SHARE) shareFilterLayers(LAYER_GROUPS, shHl, shAdd);
     const groupOf = new Map();
     const overlays = {};
     for (const [gname, ls] of LAYER_GROUPS) for (const [label, l] of ls) { overlays[label] = l; groupOf.set(L.stamp(l), gname); }
@@ -3781,7 +3990,7 @@ function renderMap(){
         + RBINS.map(b => `<div class="st"><span class="dr">${triSvg(b.color, b.size, b.max === 0 ? "#8a97a8" : "#0b2a5b", 1.2)}</span><b>${b.short}</b><span class="lg-l">${b.label}</span></div>`).join("") + `</div>`;
       L.DomEvent.disableClickPropagation(d); return d; };
     if (!SHARE || SHARE.L.includes("est")) lg.addTo(map);
-    if (SHARE) shareAfterMap({ctrl, hl:shHl});
+    if (SHARE) shareAfterMap({ctrl, hl:shHl, adds:shAdd});
     document.getElementById("legend").innerHTML = `<span>${triSvg("#fff", 14, "#9e9e9e", 1.5, "2 2")}Sin dato de lluvia hoy</span>`
       + `<span><span class="xmark">✕</span>Sin transmisión${infoBtn("offline")}</span><span>${triSvg("#fff", 14, css("--warn"), 3)}Datos dudosos o incompletos (borde naranja)${infoBtn("dudosos")}</span>`
       + `<span style="flex-basis:100%;height:0"></span><span>Nivel del río vs. umbral IDEAM${infoBtn("umbrales")}:</span>`
