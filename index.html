@@ -419,6 +419,7 @@ h2 button.info{vertical-align:2px}
   th,td{padding:6px 5px}
   td:first-child{max-width:130px;overflow:hidden;text-overflow:ellipsis}
   td:nth-child(2){max-width:90px;overflow:hidden;text-overflow:ellipsis}
+  td .badge[data-s]{font-size:0;padding:1px 5px;margin-right:4px} td .badge[data-s]::before{content:attr(data-s);font-size:11px}
   td .icons{gap:1px} td .ic{width:13px;height:13px}
   .tablewrap{max-height:70vh}
   .chart{height:200px}
@@ -1006,7 +1007,7 @@ const CATALOG = "hp9r-jxuu"; // IDEAM station catalog
 const OFF_H = 6;             // no data for this many hours before the newest reading = not transmitting
 const VARS = [["rain","Lluvia"],["temp","Temperatura"],["hum","Humedad"],["wind","Viento"],["level","Nivel del río"]];
 const icon = (v, on=true, title="") => `<svg class="ic ${on ? v : "off"}" role="img" aria-label="${title}"><title>${title}</title><use href="#i-${v}"/></svg>`;
-const STATUS = {off:["off","Sin transmisión"], incomplete:["warn","Datos incompletos"], odd:["warn","Valores dudosos"]};
+const STATUS = {off:["off","Sin transmisión","✕"], incomplete:["warn","Datos incompletos","!"], odd:["warn","Valores dudosos","?"]};
 let hours = 24, latest = null, cut = null, stations = [], sel = new URLSearchParams(location.search).get("estacion"), map, layer, alertLayer, sortK = "rain", sortDir = -1;
 const charts = {};
 let SHARE = null, ctrlRef = null;   // SHARE: the decoded #mapa=… link (shared-map mode), see shareDecode()
@@ -3831,7 +3832,7 @@ function renderTable(){
     const stale = !s.last || (s.davis ? new Date() : latest) - s.last > 3*3600e3;
     // name cell: status badge + name
     const tdN = document.createElement("td");
-    if (s.status !== "ok") { const b = document.createElement("span"); b.className = "badge " + STATUS[s.status][0]; b.textContent = STATUS[s.status][1]; tdN.appendChild(b); }
+    if (s.status !== "ok") { const b = document.createElement("span"); b.className = "badge " + STATUS[s.status][0]; b.textContent = STATUS[s.status][1]; b.title = STATUS[s.status][1]; b.dataset.s = STATUS[s.status][2]; tdN.appendChild(b); }
     tdN.appendChild(document.createTextNode(s.name)); tr.appendChild(tdN);
     const tdM = document.createElement("td"); tdM.textContent = s.mun; tdM.title = s.mun; tr.appendChild(tdM);
     const tdL = document.createElement("td"); tdL.textContent = s.last ? fmtLocal(s.last).slice(5) : "sin datos"; tdL.className = "num" + (stale ? " stale" : ""); tr.appendChild(tdL);
