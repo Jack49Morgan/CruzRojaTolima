@@ -113,6 +113,13 @@ const MapExport = (() => {
     const at = 33;   // signature (8) + IHDR chunk (25)
     const out = new Uint8Array(b.length + 21); out.set(b.subarray(0, at)); out.set(ch, at); out.set(b.subarray(at), at + 21); return out;
   }
+  // JPEG (high quality) with its resolution written in the JFIF header, so Word and printers know its size
+  async function jpgBytes(canvas, dpi, q = 0.93){
+    const b = new Uint8Array(await (await new Promise(r => canvas.toBlob(r, "image/jpeg", q))).arrayBuffer());
+    const app0 = new Uint8Array([0xFF, 0xE0, 0, 16, 0x4A, 0x46, 0x49, 0x46, 0, 1, 1, 1, dpi >> 8, dpi & 255, dpi >> 8, dpi & 255, 0, 0]);
+    if (b[2] === 0xFF && b[3] === 0xE0 && b[6] === 0x4A && b[7] === 0x46) { b[13] = 1; b[14] = dpi >> 8; b[15] = dpi & 255; b[16] = dpi >> 8; b[17] = dpi & 255; return b; }
+    const out = new Uint8Array(b.length + app0.length); out.set(b.subarray(0, 2)); out.set(app0, 2); out.set(b.subarray(2), 2 + app0.length); return out;
+  }
   // ---- .docx with the picture at its width and a caption under it (stored ZIP, no compression)
   function zip(files){
     const enc = new TextEncoder(), parts = [], dir = []; let off = 0;
@@ -148,5 +155,5 @@ const MapExport = (() => {
       ["word/media/mapa.png", png],
     ]);
   }
-  return {render, pngBytes, docx};
+  return {render, pngBytes, jpgBytes, docx};
 })();

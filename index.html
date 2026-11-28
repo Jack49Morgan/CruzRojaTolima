@@ -770,7 +770,7 @@ const fmtPeople = n => n == null ? "sin dato" : n < 10 ? "menos de 10" : "~" + (
 <script src="vendor/supabase-2.118.0.min.js"></script>
 <script src="incstore.js?v=33"></script>
 <script src="incexport.js?v=33"></script>
-<script src="mapexport.js?v=1"></script>
+<script src="mapexport.js?v=jpg1"></script>
 <script src="mapadd.js?v=1"></script>
 <script src="alertas.js?v=4" defer></script>
 <script src="enviar-alerta.js?v=1" defer></script>
@@ -2767,13 +2767,13 @@ function shareBuildPage(){
   const made = S.d ? new Date(S.d) : null;
   sec.innerHTML = `<div id="shbar" role="toolbar" aria-label="Vista de impresión"><b>Vista de impresión</b>
       <button type="button" class="btn" data-or="land">Horizontal</button><button type="button" class="btn" data-or="port">Vertical</button>
-      <button type="button" class="btn go" id="shgo" disabled>Cargando mapa…</button><button type="button" class="btn" id="shexit">✕ Salir</button></div>
+      <button type="button" class="btn go" id="shgo" disabled>Cargando mapa…</button><button type="button" class="btn" id="shjpg" disabled>⬇ Guardar como JPG</button><button type="button" class="btn" id="shexit">✕ Salir</button></div>
     <div id="shxbar" role="toolbar" aria-label="Imagen para informe"><b>Imagen para informe</b>
       <span class="shxg" role="group" aria-label="Forma"><button type="button" class="btn" data-xr="land">Horizontal</button><button type="button" class="btn" data-xr="sq">Cuadrada</button><button type="button" class="btn" data-xr="port">Vertical</button></span>
       <span class="shxg" role="group" aria-label="Ancho en Word"><button type="button" class="btn" data-xw="16">16 cm (página)</button><button type="button" class="btn" data-xw="8">8 cm (media)</button></span>
       <span class="shxg" role="group" aria-label="Convenciones"><button type="button" class="btn" data-xl="right">Convenciones al lado</button><button type="button" class="btn" data-xl="below">debajo</button><button type="button" class="btn" data-xl="none">sin</button></span>
       <label class="shxc"><input type="checkbox" id="shxt" checked> Título</label>
-      <span class="shxg"><button type="button" class="btn go" id="shxpng" disabled>⬇ PNG</button><button type="button" class="btn go" id="shxdoc" disabled>⬇ Word</button><button type="button" class="btn" id="shxcp" disabled>Copiar imagen</button><button type="button" class="btn" id="shxexit">✕ Salir</button></span>
+      <span class="shxg"><button type="button" class="btn go" id="shxpng" disabled>⬇ PNG</button><button type="button" class="btn go" id="shxjpg" disabled>⬇ JPG</button><button type="button" class="btn go" id="shxdoc" disabled>⬇ Word</button><button type="button" class="btn" id="shxcp" disabled>Copiar imagen</button><button type="button" class="btn" id="shxexit">✕ Salir</button></span>
       <span id="shxmsg" class="shxmsg"></span></div>
     <div class="shead">
       <img src="${emblem}" alt="Cruz Roja Colombiana, Seccional Tolima" class="shemb">
@@ -2821,18 +2821,22 @@ function shareBuildPage(){
     go.disabled = true; go.textContent = "Cargando mapa…";
     map.invalidateSize(); sec._legend?.(); sec._fit?.(); scrollTo(0, 0);
     await new Promise(r => setTimeout(r, 600)); await waitTiles();
-    if (my === seq) { go.disabled = false; go.textContent = "🖨️ Imprimir ahora"; } };
-  const unprep = () => { seq++; body.classList.remove("sprint", "sport"); map.invalidateSize(); };
+    if (my === seq) { go.disabled = false; go.textContent = "🖨️ Imprimir ahora"; jpgBtn.disabled = false; } };
+  const unprep = () => { seq++; jpgBtn.disabled = true; body.classList.remove("sprint", "sport"); map.invalidateSize(); };
   sec.querySelector("#shprint").onclick = prep;
   sec.querySelectorAll("[data-or]").forEach(b => b.onclick = () => { setOrient(b.dataset.or); prep(); });
   go.onclick = () => window.print();
+  const jpgBtn = sec.querySelector("#shjpg");
+  // the same sheet as a picture: the "Imagen para informe" layout in the chosen orientation, saved as a JPG
+  jpgBtn.onclick = async () => { X.r = orient; X.l = orient === "port" ? "below" : "right"; X.w = 16; xsync(); await xprep();
+    if (!xbtns[3].disabled) xbtns[3].click(); };
   sec.querySelector("#shexit").onclick = unprep;
   // printing from the browser menu or share sheet without the preview: switch to the paper layout on the spot
   addEventListener("beforeprint", () => { if (!body.classList.contains("sprint")) { tick(); body.classList.add("sprint"); setOrient(orient); map.invalidateSize(); sec._legend?.(); sec._fit?.(); go.disabled = false; go.textContent = "🖨️ Imprimir ahora"; } });
 
   // ---- "Imagen para informe": the map with title, legend, scale, north arrow and sources as a PNG sized for Word
   // (300 ppp, 16 or 8 cm wide; the PNG carries that size so Word inserts it at that width), or a .docx with it and a caption.
-  const X = {r:"land", w:16, l:"right", t:true}, xmsg = sec.querySelector("#shxmsg"), xbtns = ["#shxpng", "#shxdoc", "#shxcp"].map(q => sec.querySelector(q));
+  const X = {r:"land", w:16, l:"right", t:true}, xmsg = sec.querySelector("#shxmsg"), xbtns = ["#shxpng", "#shxdoc", "#shxcp", "#shxjpg"].map(q => sec.querySelector(q));
   const RATIO = {land:0.66, sq:1, port:1.15}, FRAME = {16:900, 8:560};   // map height / width; frame width in screen px
   let xseq = 0;
   const xsync = () => { sec.querySelectorAll("[data-xr]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.xr === X.r)));
@@ -2859,12 +2863,12 @@ function shareBuildPage(){
   const xexit = () => { xseq++; ["sexp", "sxnot", "sxl-right", "sxl-below", "sxl-none"].forEach(c => body.classList.remove(c));
     document.getElementById("map").style.removeProperty("height"); map.invalidateSize(); };
   const fileBase = () => (S.t || "mapa").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\w-]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 60) || "mapa";
-  async function xrender(){
+  async function xrender(jpg){
     const frame = sec.getBoundingClientRect().width, outW = Math.round(X.w / 2.54 * 300);
     const cv = await MapExport.render(sec, outW / frame, el => el.id === "shxbar" || el.id === "shbar");
-    const png = await MapExport.pngBytes(cv, 300);
+    const png = jpg ? null : await MapExport.pngBytes(cv, 300), jpgB = jpg ? await MapExport.jpgBytes(cv, 300) : null;
     xmsg.textContent = cv._stats.tilesMissing ? `Lista, pero ${cv._stats.tilesMissing} partes del mapa base no se pudieron incluir (el servidor de mapas no lo permite).` : `Lista: ${cv.width} × ${cv.height} px, ${X.w} cm de ancho en Word.`;
-    return {png, w:cv.width, h:cv.height};
+    return {png, jpg:jpgB, w:cv.width, h:cv.height};
   }
   const save = (blob, name) => { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60e3); };
@@ -2879,6 +2883,7 @@ function shareBuildPage(){
   xbtns[0].onclick = () => busy(xbtns[0], async () => { const r = await xrender(); save(new Blob([r.png], {type:"image/png"}), fileBase() + ".png"); });
   xbtns[1].onclick = () => busy(xbtns[1], async () => { const r = await xrender();
     save(MapExport.docx(r.png, r.w, r.h, X.w, S.t || "Mapa", xsrcLine()), fileBase() + ".docx"); });
+  xbtns[3].onclick = () => busy(xbtns[3], async () => { const r = await xrender(true); save(new Blob([r.jpg], {type:"image/jpeg"}), fileBase() + ".jpg"); });
   // the clipboard needs the picture promised inside the tap (Safari), so the item gets a promise
   xbtns[2].onclick = () => { const b = xbtns[2];
     if (!navigator.clipboard?.write || typeof ClipboardItem === "undefined") { xmsg.textContent = "Este navegador no permite copiar imágenes: use ⬇ PNG."; return; }
@@ -2911,7 +2916,7 @@ function shareBuilder(){
     const munOpts = [...VEREDAS.m].sort((a, b) => a.localeCompare(b, "es")).map(m => `<option>${esc(m)}</option>`).join("");
     const today = eqYmd(new Date());
     dlg.innerHTML = `<form method="dialog" id="mdl_f">
-      <div class="dlghd"><h3 id="mdl_t">🗺️ Mapa para compartir</h3><button class="dlgx" value="x" aria-label="Cerrar">✕ Cerrar</button></div>
+      <div class="dlghd"><h3 id="mdl_t">🗺️ Mapa para compartir</h3><button type="button" class="dlgx" id="mdl_x" aria-label="Cerrar">✕ Cerrar</button></div>
       <p class="m">Elija qué mostrar y cree un enlace. Quien lo abra verá solo este mapa, podrá encender y apagar las capas incluidas e imprimirlo o guardarlo como PDF. No se guarda nada en el sistema: todo va dentro del enlace.</p>
       <label class="f">Título del mapa <input type="text" id="mdl_ti" maxlength="120" required placeholder="Ej.: Veredas priorizadas en Chaparral"></label>
       <label class="f">Para (opcional) <input type="text" id="mdl_pa" maxlength="80" placeholder="Nombre o entidad que lo recibe"></label>
@@ -2943,6 +2948,7 @@ function shareBuilder(){
       <div id="mdl_out" hidden></div>
     </form>`;
     const $ = s => dlg.querySelector(s);
+    $("#mdl_x").onclick = () => dlg.close();
     // SEG_AT is newest first; keep the one-per-row checkbox list short when there is only one alert
     $("#mdl_ef").value = EQ_RANGE.from || eqYmd(new Date(Date.now() - 365 * 864e5)); $("#mdl_et").value = EQ_RANGE.to || today;
     const syncLayers = () => { const ch = new Set([...dlg.querySelectorAll(".mlayers input:checked")].map(i => i.value));
