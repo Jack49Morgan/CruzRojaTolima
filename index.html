@@ -85,7 +85,7 @@ header button:focus-visible{outline-color:#fff}
 .tablewrap{overflow:auto;max-height:560px}
 table{border-collapse:collapse;width:100%;font-size:13px}
 th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
-th:first-child,td:first-child,th:nth-child(2),td:nth-child(2),th:nth-child(3),td:nth-child(3){text-align:left}
+th:first-child,td:first-child,th:nth-child(2),td:nth-child(2),th:nth-child(4),td:nth-child(4),th:last-child,td:last-child{text-align:left}
 .badge{display:inline-block;font-size:11px;font-weight:600;padding:1px 6px;border-radius:4px;margin-right:6px;color:#fff;vertical-align:1px}
 .badge.bad{background:var(--bad)} .badge.warn{background:var(--warn)} .badge.off{background:var(--off)} .badge.ok{background:var(--ok)}
 .offtxt{color:var(--off)}
@@ -221,8 +221,7 @@ h2 button.info{vertical-align:2px}
 #infodlg p,#alertdlg p,#locdlg p,#vehdlg p{margin:6px 0}
 #vehdlg .dlghd{position:sticky;top:-16px;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:8px;margin:-16px -18px 6px;padding:12px 18px 8px;background:var(--panel);border-bottom:1px solid var(--line)}
 #vehdlg .dlghd h3{margin:0}
-#vehdlg .vdir{display:block;flex-basis:100%;font-size:13px;color:var(--muted);margin-left:44px}
-#vehdlg .vn{flex-wrap:wrap}
+#vehdlg .vdir{display:block;font-size:13px;color:var(--muted);line-height:1.35}
 #vehdlg .dlgb{display:flex;gap:6px;align-items:center}
 #vehdlg .dlgx[aria-pressed=true]{background:var(--red,#c8102e);color:#fff;border-color:transparent}
 #vehdlg .dlgx{font:inherit;font-weight:600;padding:8px 12px;min-height:40px;border:1px solid var(--line);border-radius:8px;background:var(--bg,#fff);color:var(--fg);cursor:pointer}
@@ -383,11 +382,18 @@ h2 button.info{vertical-align:2px}
 #vehdlg .vehadd{display:flex;gap:8px;margin:10px 0}
 #vehdlg .vehadd input{flex:1;min-width:0;font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg,#fff);color:var(--fg)}
 #vehdlg .vehlist{list-style:none;margin:8px 0;padding:0}
-#vehdlg .vehlist li{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line)}
-#vehdlg .vehlist li.off .vn{opacity:.6}
+/* one row per vehicle: icon | name and status | Código QR always on the right; edit controls on their own line below */
+#vehdlg .vehlist li{display:grid;grid-template-columns:40px minmax(0,1fr) auto;column-gap:10px;row-gap:6px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+#vehdlg .vehlist li:last-child{border-bottom:1px solid var(--line)}
+#vehdlg .vehlist .vi svg{width:40px;height:25px;display:block}
+#vehdlg .vehlist .vt{display:flex;flex-direction:column;min-width:0}
+#vehdlg .vehlist .vt b{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#vehdlg .vehlist .vq{justify-self:end}
+#vehdlg .vehlist .vq .btn{white-space:nowrap}
+#vehdlg .vehlist li.off .vi,#vehdlg .vehlist li.off .vt{opacity:.6}
 #vehdlg .vehlist .btn.del{color:#c8102e}
 #vehdlg .vs{font-size:13px;color:var(--muted)} #vehdlg .vs.on{color:var(--ok)} #vehdlg .vs.pa{color:#e68a00} #vehdlg .vs.off{color:var(--muted);font-weight:600}
-#vehdlg .vehlist .vb{display:flex;gap:6px}
+#vehdlg .vehlist .vb{grid-column:2/-1;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 #vehdlg .vehcard{text-align:center;border:1px solid var(--line);border-radius:10px;padding:12px;background:#fff;color:#1d2430}
 #vehdlg .vehcard>svg{width:min(260px,100%);height:auto}
 #vehdlg .vhd{display:flex;gap:10px;align-items:center;justify-content:center;text-align:left;margin-bottom:6px}
@@ -417,8 +423,9 @@ h2 button.info{vertical-align:2px}
   .kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   .kpi{padding:8px 10px}.kpi .l{font-size:10.5px}.kpi .v{font-size:19px;margin-top:2px}.kpi .d{font-size:11px}
   th,td{padding:6px 5px}
-  th:nth-child(2),td:nth-child(2){display:none}
-  td:first-child{max-width:140px;overflow:hidden;text-overflow:ellipsis}
+  td:first-child{max-width:130px;overflow:hidden;text-overflow:ellipsis}
+  td:nth-child(2){max-width:90px;overflow:hidden;text-overflow:ellipsis}
+  td .badge[data-s]{font-size:0;padding:1px 5px;margin-right:4px} td .badge[data-s]::before{content:attr(data-s);font-size:11px}
   td .icons{gap:1px} td .ic{width:13px;height:13px}
   .tablewrap{max-height:70vh}
   .chart{height:200px}
@@ -448,6 +455,14 @@ h2 button.info{vertical-align:2px}
 #mapdlg .mfoot{justify-content:flex-end;margin-top:6px} #mapdlg .mfoot .m{flex:1}
 #mapdlg .go,#share .go{background:#c8102e;border-color:#c8102e;color:#fff;font-weight:600} #mapdlg .bad{color:#b83a3a;font-weight:600}
 #mdl_out{border-top:1px solid var(--line);margin-top:10px;padding-top:6px}
+#mapdlg .mfile{position:relative;overflow:hidden;cursor:pointer} #mapdlg .mfile input{position:absolute;inset:0;opacity:0;cursor:pointer}
+#mapdlg .madds{display:grid;gap:8px} #mapdlg .madds:empty{display:none}
+#mapdlg .mag{border:1px solid var(--line);border-radius:6px;padding:6px 8px;display:grid;gap:5px}
+#mapdlg .mah input[type=text]{flex:1;min-width:150px;font-weight:600} #mapdlg .maf{gap:6px} #mapdlg .maf input[type=text]{flex:1;min-width:130px}
+#mapdlg .maf select{flex:none;min-width:0;padding:5px 6px;font-size:13px} #mapdlg .msym{display:inline-flex;gap:3px;align-items:center;min-width:22px}
+#mapdlg .mrm{font-size:12px;padding:3px 8px} #mapdlg .mx2{border:0;background:none;color:var(--muted);cursor:pointer;font-size:14px;padding:4px 6px}
+.mdraw{position:absolute;z-index:1000;top:10px;left:50%;transform:translateX(-50%);background:var(--panel,#fff);color:var(--fg,#17221f);border:1px solid var(--line,#ccc);border-radius:10px;box-shadow:0 4px 16px #0003;padding:8px 10px;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;max-width:calc(100% - 100px);font-size:13px;cursor:default}
+.mdraw .mdb{display:flex;gap:6px} .mdraw .go{background:#c8102e;border-color:#c8102e;color:#fff;font-weight:600}
 #share{display:grid;gap:10px}
 body.smode .wrap>:not(#share),body.smode>footer.copyright{display:none!important}
 body.smode .wrap{max-width:1600px;gap:10px}
@@ -488,7 +503,7 @@ body.sexp{--bg:#fff;--panel:#fff;--fg:#17221f;--muted:#4a5753;--line:#c9d1ce;--n
 body.sexp::before{display:none}
 body.sexp .wrap{width:auto;max-width:none;padding:8px;margin:0;display:block}
 body.sexp #share{width:var(--xw);gap:8px;background:#fff;padding:10px;margin-top:var(--xtop,150px)}
-body.sexp .shbtns,body.sexp .shhelp,body.sexp #shnotes,body.sexp .shsec:has(#shnotes),body.sexp .shsec:has(#shhl),body.sexp .shprinted,body.sexp .shfoot,
+body.sexp .shbtns,body.sexp .shhelp,body.sexp #shnotes,body.sexp .shsec:has(#shnotes),body.sexp .shsec:has(#shhl),body.sexp .shsec:has(#shaddl),body.sexp .shprinted,body.sexp .shfoot,
 body.sexp .coordbox,body.sexp .leaflet-control-zoom,body.sexp .leaflet-control-layers,body.sexp #map .maplegend,body.sexp .eqctl,body.sexp .eqlist,body.sexp .medir,body.sexp .animbar,body.sexp .shmap .legend:empty{display:none!important}
 body.sexp.sxnot .shead{display:none}
 body.sexp .shead{padding:6px 8px;border-top-width:3px;gap:8px} body.sexp .shemb{width:40px;height:40px} body.sexp .shtit h1{font-size:18px}
@@ -520,7 +535,7 @@ body.sprint #shbar{display:flex} #shbar b{margin-right:auto} #shbar .btn[aria-pr
   body{background:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact} body::before{display:none!important}
   body.smode .wrap{max-width:none;padding:0;margin:0;gap:4mm} #shbar{display:none!important}
   body.smode .shead{padding:2mm 3mm;border-radius:2mm} .shemb{width:14mm;height:14mm} .shtit h1{font-size:17pt}
-  .shprinted{display:inline!important} .shbtns,.shhelp,.leaflet-control-zoom,.leaflet-control-layers,#map .maplegend,.eqctl,.medir,.coordbox,.animbar,dialog{display:none!important}
+  .shprinted{display:inline!important} .shbtns,.shhelp,.leaflet-control-zoom,.leaflet-control-layers,#map .maplegend,.eqctl,.medir,.coordbox,.animbar,dialog,.shsec:has(#shaddl),.mdraw{display:none!important}
   .shgrid{gap:3mm} .shside .sub{font-size:inherit}
   #shlgmore{display:block!important} .eqlist button{display:none!important} .shside .shsec{padding:1.5mm 0} .shsec h3{font-size:7.5pt;margin-bottom:1mm}
   .shmap .panel{border:1px solid #999;padding:0} .shside{font-size:8pt;line-height:1.3;padding:0 3mm}
@@ -589,15 +604,16 @@ body.sprint #shbar{display:flex} #shbar b{margin-right:auto} #shbar .btn[aria-pr
       <div class="legend" id="hsinfo" hidden></div>
       <div class="legend" id="spiinfo" hidden></div>
       <div class="legend" id="climainfo" hidden></div>
+      <div class="legend" id="bosqueinfo" hidden></div>
     </div>
     <div class="panel">
       <h2>Estaciones</h2>
       <div class="tablewrap">
         <table id="tbl">
           <thead><tr>
-            <th data-k="name">Estación · fuente</th><th data-k="mun">Municipio</th><th data-k="nvars">Datos</th>
+            <th data-k="name">Estación</th><th data-k="mun">Municipio</th><th data-k="last">Último dato</th><th data-k="nvars">Datos</th>
             <th data-k="rain"><svg class="ic rain"><use href="#i-rain"/></svg>Lluvia (mm)</th><th data-k="temp"><svg class="ic temp"><use href="#i-temp"/></svg>Temp (°C)</th>
-            <th data-k="hum"><svg class="ic hum"><use href="#i-hum"/></svg>HR (%)</th><th data-k="wind"><svg class="ic wind"><use href="#i-wind"/></svg>Viento (m/s)</th><th data-k="level"><svg class="ic level"><use href="#i-level"/></svg>Nivel río (m)</th><th data-k="last">Último dato</th>
+            <th data-k="hum"><svg class="ic hum"><use href="#i-hum"/></svg>HR (%)</th><th data-k="wind"><svg class="ic wind"><use href="#i-wind"/></svg>Viento (m/s)</th><th data-k="level"><svg class="ic level"><use href="#i-level"/></svg>Nivel río (m)</th><th data-k="src">Proveedor</th>
           </tr></thead>
           <tbody></tbody>
         </table>
@@ -755,9 +771,10 @@ const fmtPeople = n => n == null ? "sin dato" : n < 10 ? "menos de 10" : "~" + (
 <script src="incstore.js?v=33"></script>
 <script src="incexport.js?v=33"></script>
 <script src="mapexport.js?v=1"></script>
+<script src="mapadd.js?v=1"></script>
 <script src="alertas.js?v=4" defer></script>
 <script src="enviar-alerta.js?v=1" defer></script>
-<script src="ubicaciones.js?v=20"></script>
+<script src="ubicaciones.js?v=21"></script>
 <script>
 
 // Incidents on the dashboard: a pane with one card per incident and a map layer with markers and boundaries.
@@ -1006,7 +1023,7 @@ const CATALOG = "hp9r-jxuu"; // IDEAM station catalog
 const OFF_H = 6;             // no data for this many hours before the newest reading = not transmitting
 const VARS = [["rain","Lluvia"],["temp","Temperatura"],["hum","Humedad"],["wind","Viento"],["level","Nivel del río"]];
 const icon = (v, on=true, title="") => `<svg class="ic ${on ? v : "off"}" role="img" aria-label="${title}"><title>${title}</title><use href="#i-${v}"/></svg>`;
-const STATUS = {off:["off","Sin transmisión"], incomplete:["warn","Datos incompletos"], odd:["warn","Valores dudosos"]};
+const STATUS = {off:["off","Sin transmisión","✕"], incomplete:["warn","Datos incompletos","!"], odd:["warn","Valores dudosos","?"]};
 let hours = 24, latest = null, cut = null, stations = [], sel = new URLSearchParams(location.search).get("estacion"), map, layer, alertLayer, sortK = "rain", sortDir = -1;
 const charts = {};
 let SHARE = null, ctrlRef = null;   // SHARE: the decoded #mapa=… link (shared-map mode), see shareDecode()
@@ -2344,7 +2361,7 @@ const SEG_ACT = { // armed groups named in the alerts, with the symbol the Defen
   F57:{n:"Frente 57 «Yair Bermúdez»", d:"Disidencia independiente de las extintas FARC-EP, separada del EMC a finales de 2023. Llega desde el Valle del Cauca por los pasos occidentales de Roncesvalles.", s:"star", c:"#5d4037"},
 };
 const SEG_AT = [{
-  id:"AT 031-26", n:"Alerta Temprana 031 de 2026", f:"2026-11-18", nivel:"Alto", pdf:"data/alertas/AT-031-2026.pdf",
+  id:"AT 031-26", lid:"seg031", lugares:"Ataco, Chaparral, Planadas y Rioblanco", n:"Alerta Temprana 031 de 2026", f:"2026-11-18", nivel:"Alto", pdf:"data/alertas/AT-031-2026.pdf",
   res:"Riesgo de violaciones a los DD. HH. e infracciones al DIH por la reconfiguración del conflicto armado en el sur del Tolima: la consolidación del EMC y la extracción ilícita de oro, con grupos armados que buscan controlar sus rentas.",
   cierra:"Cierra el seguimiento de la AT 016 de 2022 para estos cuatro municipios. Relacionada con la AT 029 de 2026 (Roncesvalles, Rovira, San Antonio) y la AT 016 de 2026 (Huila).",
   pob:"Niños, niñas, adolescentes y jóvenes; mujeres rurales y lideresas; población campesina; pueblos Pijao y Nasa; víctimas; firmantes del Acuerdo de Paz; personas OSIEGD; personas mayores y con discapacidad. Por su actividad: dignatarios de JAC y liderazgos, autoridades y guardias indígenas, docentes, comerciantes, transportadores, caficultores, propietarios de maquinaria, trabajadores y compradores de la cadena del oro, servidores públicos.",
@@ -2367,36 +2384,32 @@ const SEG_AT = [{
       res:"Resguardo Nasa We'sx de Gaitania (pueblo Nasa)."},
   },
   // DANE 2020 veredas (names as in that layer) drawn in the darker shade, per municipio
-  dv:{"Ataco":["Santiago Perez","Mesa de Pole","Polecito","Pueblo Nuevo","La Ensillada","Potrerito","El Condor","Z U Ataco"],
-      "Chaparral":["Tuluni","Guanabano","Hato Viejo","El Escobal","Amoya","La Marina","Santa Rosa","Mesa de Aguayo","Violetas Totumo","Brisas Totumo",
-        "San José de las Hermosas","La Holanda Hermosas","San Pablo Hermosas","La Aurora Hermosas","Argentina Hermosas","Rio Negro","La Virginia","La Virginia Alta"],
-      "Rioblanco":["Puerto Saldaña","Gaitan","Las Mercedes","La Mesa Palmichal","Alto Palmichal"],
-      "Planadas":["Bilbao","Esmeralda Alta","Esmeralda Baja","La Palemera"]},
+  // only the places listed in the alert's location map (pp. 5–6), matched by name to the DANE 2020 veredas; corregimientos
+  // (Santiago Pérez, Amoyá, La Marina, Bilbao, Puerto Saldaña) are drawn with the DANE vereda of the same name
+  dv:{"Ataco":["Santiago Perez","Mesa de Pole","Polecito","Pueblo Nuevo","La Ensillada","Potrerito","El Condor"],
+      "Chaparral":["Tuluni","Guanabano","Hato Viejo","El Escobal","Amoya","La Marina"],
+      "Rioblanco":["Puerto Saldaña","Gaitan"],
+      "Planadas":["Bilbao","Esmeralda Alta","La Palemera"]},
+  alias:{"Gaitan":"Núcleo de Gaitán","La Palemera":"La Palmera"},
   // cascos urbanos and centros poblados (OpenStreetMap points); c = cabecera municipal
   cp:[["Ataco",3.5912,-75.3819,"Ataco",1],["Chaparral",3.7246,-75.4852,"Chaparral",1],["Rioblanco",3.5311,-75.6452,"Rioblanco",1],["Planadas",3.1973,-75.6446,"Planadas",1],
       ["Santiago Pérez",3.3972,-75.6059,"Ataco"],["Gaitania",3.0906,-75.6723,"Planadas"],["Bilbao",3.2745,-75.7471,"Planadas"],["Herrera",3.2869,-75.8185,"Rioblanco"],
-      ["Puerto Saldaña",3.3833,-75.7107,"Rioblanco"],["Gaitán",3.5770,-75.7427,"Rioblanco"],["El Limón",3.6495,-75.5848,"Chaparral"],["La Marina",3.7279,-75.6404,"Chaparral"],
-      ["San José de Las Hermosas",3.9048,-75.6959,"Chaparral"]],
+      ["Puerto Saldaña",3.3833,-75.7107,"Rioblanco"],["El Limón",3.6495,-75.5848,"Chaparral"],["La Marina",3.7279,-75.6404,"Chaparral"]],
   // illegal gold extraction sectors named in the alert: [name, municipio, vereda to take the centre from | [lat, lon], note]
   min:[["Mesa de Pole","Ataco","Mesa de Pole","Quebrada Pole"],["Polecito","Ataco","Polecito","Operación de agosto de 2025: unos 6.000 g de oro al mes"],
-       ["Santiago Pérez","Ataco","Santiago Perez","Ríos Atá y Saldaña"],["La Ensillada – Puente Amarillo","Ataco",[3.4381,-75.6158],"Capturas de la comisión Gerónimo Galeano (29 may 2026)"],
+       ["Santiago Pérez","Ataco","Santiago Perez","Ríos Atá y Saldaña"],["La Ensillada","Ataco","La Ensillada","Capturas de la comisión Gerónimo Galeano (29 may 2026)"],
        ["Tuluní","Chaparral","Tuluni","Jul 2026: 15 excavadoras inutilizadas"],["Amoyá","Chaparral","Amoya","Operación Saldaña (24 ene 2026)"],["Santa Rosa","Chaparral","Santa Rosa","Operación Saldaña (24 ene 2026)"],
        ["El Totumo","Chaparral",[3.6097,-75.4936],""],["Mesa de Aguayo","Chaparral","Mesa de Aguayo",""],["Guanábano","Chaparral","Guanabano",""],["El Limón","Chaparral",[3.6495,-75.5848],""],
-       ["Herrera","Rioblanco",[3.2869,-75.8185],"Cerca del Páramo del Meridiano We'pe Wala"],["Palmichara","Rioblanco",[3.4877,-75.5882],""],["Las Mercedes (sector rural)","Rioblanco","Las Mercedes","No es el Resguardo Páez Las Mercedes"]],
-  // corridors described in the text, drawn as straight lines between the places they join (not the real road)
-  cor:[["Coyaima – Ataco – Santiago Pérez – Planadas",[[3.7994,-75.1946],[3.5912,-75.3819],[3.3972,-75.6059],[3.1973,-75.6446]]],
-       ["Carrusel – Rioblanco – Puerto Saldaña – Herrera",[[3.4563,-75.6691],[3.5311,-75.6452],[3.3833,-75.7107],[3.2869,-75.8185]]],
-       ["Chaparral – El Limón – Rioblanco",[[3.7246,-75.4852],[3.6495,-75.5848],[3.5311,-75.6452]]],
-       ["Chaparral – puente de Las Señoritas – Ataco y Planadas",[[3.7246,-75.4852],[3.4660,-75.5697],[3.3972,-75.6059]]],
-       ["Planadas – Gaitania",[[3.1973,-75.6446],[3.0906,-75.6723]]],["Planadas – Bilbao",[[3.1973,-75.6446],[3.2745,-75.7471]]]],
+       ["Herrera","Rioblanco",[3.2869,-75.8185],"Cerca del Páramo del Meridiano We'pe Wala"]],
+  // no corridors drawn: the alert's Mapa 1 (p. 35) traces them along the roads, so they are given in the text only
   // where the actor symbols go (inside each municipio, roughly as on the alert's Mapa 1)
   ap:{"Ataco":[3.48,-75.45],"Chaparral":[3.86,-75.58],"Rioblanco":[3.55,-75.88],"Planadas":[3.13,-75.78]},
   // what the alert says about each place, quoted word for word with its page: "municipio|DANE vereda" (a leading * matches part of
   // the name), "cp|centro poblado"; mq = one sentence on the whole municipio, for places the text does not name; loc = page of the location map
-  loc:"5–6", vq:{"Ataco|Mesa de Pole":[["Estas dinámicas se concentran en Mesa de Pole, Polecito, Santiago Pérez, Puente Amarillo, La Ensillada y sectores asociados a las cuencas de los ríos Atá y Saldaña.",31],["El 23 de agosto de 2026, hombres armados interceptaron e incendiaron un bus de servicio público en el sector La Hamaca, vereda Mesa de Pole, sobre la vía Ataco – Planadas.",41]],"Ataco|Polecito":[["Estas dinámicas se concentran en Mesa de Pole, Polecito, Santiago Pérez, Puente Amarillo, La Ensillada y sectores asociados a las cuencas de los ríos Atá y Saldaña.",31],["A manera de ilustración, a partir de la operación desarrollada en agosto de 2025, en el sector de Polecito, las autoridades informaron que la extracción ilícita de oro producía aproximadamente 6.000 gramos mensuales de oro y generaba una renta estimada cercana a $229,8 millones mensuales para la estructura Ismael Ruiz.",33]],"Ataco|Pueblo Nuevo":[["De este corredor se desprenden caminos hacia Puente Amarillo, Mesa de Pole, Polecito, Pueblo Nuevo y otros sectores próximos a los ríos Atá y Saldaña.",15]],"Ataco|Santiago Perez":[["Estas dinámicas se concentran en Mesa de Pole, Polecito, Santiago Pérez, Puente Amarillo, La Ensillada y sectores asociados a las cuencas de los ríos Atá y Saldaña.",31],["Entre los hechos que cobran mayor visibilidad se destacan el homicidio de dos integrantes de la Policía Nacional, ocurrido el 1 de agosto de 2026 en Santiago Pérez, Ataco, frente al cual el Ministerio de Defensa mencionó como posibles determinadores a alias “Chapolo” y alias “El Enfermero”, del EMC.",37],["Una posible expresión de esta dinámica corresponde a los hechos ocurridos el 6 de mayo de 2026 en el corregimiento de Santiago Pérez, municipio de Ataco. Durante un procedimiento de la Fuerza Pública dirigido a intervenir actividades de extracción ilícita, se habría presentado la oposición de integrantes de la población civil a la actuación institucional.",44]],"Ataco|La Ensillada":[["Estas dinámicas se concentran en Mesa de Pole, Polecito, Santiago Pérez, Puente Amarillo, La Ensillada y sectores asociados a las cuencas de los ríos Atá y Saldaña.",31],["Por su parte, en Ataco, el 29 de mayo de 2026, en el sector de La Ensillada–Puente Amarillo, fueron capturadas cuatro personas señaladas de integrar la comisión Gerónimo Galeano, entre ellas quien sería uno de sus responsables en la zona, y recuperada una adolescente.",39]],"Chaparral|Tuluni":[["Durante 2026, dicha dinámica adquiere manifestaciones propias en Chaparral, especialmente en las veredas de Tuluní, Apa, Guanábano y El Limón, y otros sectores rurales, mediante el establecimiento de unidades de producción minera y el uso de maquinaria pesada.",14],["Estos han sido identificados en los sectores de Amoyá, Santa Rosa, El Totumo, Tuluní y Mesa de Aguayo.",34]],"Chaparral|Guanabano":[["Durante 2026, dicha dinámica adquiere manifestaciones propias en Chaparral, especialmente en las veredas de Tuluní, Apa, Guanábano y El Limón, y otros sectores rurales, mediante el establecimiento de unidades de producción minera y el uso de maquinaria pesada.",14],["En junio, en la vereda Guanábano de Chaparral, fueron capturados tres presuntos integrantes de la misma comisión y recuperados dos menores de edad; las autoridades les atribuyeron extorsiones relacionadas con la extracción ilegal de yacimientos mineros, citaciones intimidatorias y amenazas contra población rural.",42]],"Chaparral|Amoya":[["Estos han sido identificados en los sectores de Amoyá, Santa Rosa, El Totumo, Tuluní y Mesa de Aguayo.",34],["El 24 de enero de 2026, en desarrollo de la denominada Operación Saldaña, fueron intervenidas unidades de producción minera localizadas en sectores de Amoyá y Santa Rosa, allí fueron inutilizadas siete excavadoras y otros elementos.",34]],"Chaparral|Santa Rosa":[["Estos han sido identificados en los sectores de Amoyá, Santa Rosa, El Totumo, Tuluní y Mesa de Aguayo.",34],["El 24 de enero de 2026, en desarrollo de la denominada Operación Saldaña, fueron intervenidas unidades de producción minera localizadas en sectores de Amoyá y Santa Rosa, allí fueron inutilizadas siete excavadoras y otros elementos.",34]],"Chaparral|Mesa de Aguayo":[["Estos han sido identificados en los sectores de Amoyá, Santa Rosa, El Totumo, Tuluní y Mesa de Aguayo.",34]],"Chaparral|Violetas Totumo":[["Estos han sido identificados en los sectores de Amoyá, Santa Rosa, El Totumo, Tuluní y Mesa de Aguayo.",34]],"Chaparral|Brisas Totumo":[["Estos han sido identificados en los sectores de Amoyá, Santa Rosa, El Totumo, Tuluní y Mesa de Aguayo.",34]],"Chaparral|*Hermosas":[["El municipio comprende, además, el Cañón de Las Hermosas, cuya continuidad geográfica hacia la cordillera Central y el Valle del Cauca ofrece pasos de montaña, caminos veredales y áreas de difícil acceso susceptibles de ser utilizadas para el ocultamiento y el repliegue.",14]],"Rioblanco|Puerto Saldaña":[["Dentro de esta configuración, el corredor Carrusel – Rioblanco – Puerto Saldaña – Herrera constituye el principal eje de acceso al occidente municipal.",14],["En Rioblanco, se registran restricciones de movilidad (como en el eje de Herrera y Puerto Saldaña, y las conexiones con Gaitán), amenazas y coacción en contra de autoridades y liderazgos comunales y hechos de reclutamiento, utilización y uso de NNA; a su vez, se registran hechos de coacción en contra de autoridades civiles.",33],["En febrero de 2026 fueron encontrados cilindros en el corredor Rioblanco–Herrera–Puerto Saldaña, uno de ellos contenía pentolita y había sido preparado para activarse al paso de tropas.",40]],"Rioblanco|Gaitan":[["A manera de ilustración, en Rioblanco las amenazas posteriores a las elecciones comunales de abril de 2026 y el desplazamiento de un liderazgo de la comunidad de Gaitán (Rioblanco) muestran la afectación a los procesos de renovación de la representación comunitaria.",19],["En Rioblanco, se registran restricciones de movilidad (como en el eje de Herrera y Puerto Saldaña, y las conexiones con Gaitán), amenazas y coacción en contra de autoridades y liderazgos comunales y hechos de reclutamiento, utilización y uso de NNA; a su vez, se registran hechos de coacción en contra de autoridades civiles.",33]],"Rioblanco|Las Mercedes":[["A ello se suma la identificación de actividades de extracción ilícita de oro en Herrera, Palmichara, la cuenca del río Mendarco y el sector rural de Las Mercedes (diferente del Resguardo Indígena Páez Las Mercedes).",15]],"Rioblanco|*Palmichal":[["Por su parte, de acuerdo con la información recabada en el monitoreo desarrollado por el Sistema de Alertas Tempranas, en el municipio de Rioblanco se registran actividades de extracción en sectores como Herrera, Palmichara y áreas de influencia del río Mendarco y sus afluentes.",34]],"Planadas|Esmeralda Alta":[["Las presiones al alcalde de Rioblanco en marzo de 2026 y la irrupción armada en Esmeralda Alta (Planadas) el 24 de agosto, ilustran riesgos para la autoridad civil y para la participación de las comunidades en actividades institucionales.",21]],"Planadas|Bilbao":[["La vía Ataco–Planadas constituye su principal acceso terrestre, mientras que los corredores hacia Gaitania, Bilbao y los diferentes núcleos veredales permiten la comunicación con áreas montañosas próximas al norte del Huila y al oriente del Cauca.",16]],"cp|Herrera":[["A ello se suma la identificación de actividades de extracción ilícita de oro en Herrera, Palmichara, la cuenca del río Mendarco y el sector rural de Las Mercedes (diferente del Resguardo Indígena Páez Las Mercedes).",15],["En febrero de 2026 fueron encontrados cilindros en el corredor Rioblanco–Herrera–Puerto Saldaña, uno de ellos contenía pentolita y había sido preparado para activarse al paso de tropas.",40],["El 21 de agosto, se registró un nuevo ataque con dron contra tropas en Herrera (Rioblanco) el cual dejó herido a un soldado y fue atribuido institucionalmente al Frente Ismael Ruiz.",41],["En Rioblanco ya se habían registrado desvinculaciones de adolescentes en Herrera y, de acuerdo con información territorial, dos niñas fueron obligadas a realizar labores para integrantes armados en el sector de San Mateo.",42]],"cp|Gaitania":[["La vía Ataco–Planadas constituye su principal acceso terrestre, mientras que los corredores hacia Gaitania, Bilbao y los diferentes núcleos veredales permiten la comunicación con áreas montañosas próximas al norte del Huila y al oriente del Cauca.",16],["Días antes había circulado un falso comunicado que prohibía el transporte de combustible hacia Ataco, Santiago Pérez, Planadas y Gaitania.",41]],"cp|El Limón":[["Desde su cabecera se establecen conexiones hacia el municipio de Rioblanco por el corredor de El Limón; hacia los municipios de Ataco y Planadas por el eje del puente de Las Señoritas; y, hacia los municipios de San Antonio, Rovira e Ibagué.",14],["Durante 2026, dicha dinámica adquiere manifestaciones propias en Chaparral, especialmente en las veredas de Tuluní, Apa, Guanábano y El Limón, y otros sectores rurales, mediante el establecimiento de unidades de producción minera y el uso de maquinaria pesada.",14]]},
+  loc:"5–6", vq:{"Ataco|Mesa de Pole":[["Estas dinámicas se concentran en Mesa de Pole, Polecito, Santiago Pérez, Puente Amarillo, La Ensillada y sectores asociados a las cuencas de los ríos Atá y Saldaña.",31],["El 23 de agosto de 2026, hombres armados interceptaron e incendiaron un bus de servicio público en el sector La Hamaca, vereda Mesa de Pole, sobre la vía Ataco – Planadas.",41]],"Ataco|Polecito":[["Estas dinámicas se concentran en Mesa de Pole, Polecito, Santiago Pérez, Puente Amarillo, La Ensillada y sectores asociados a las cuencas de los ríos Atá y Saldaña.",31],["A manera de ilustración, a partir de la operación desarrollada en agosto de 2025, en el sector de Polecito, las autoridades informaron que la extracción ilícita de oro producía aproximadamente 6.000 gramos mensuales de oro y generaba una renta estimada cercana a $229,8 millones mensuales para la estructura Ismael Ruiz.",33]],"Ataco|Pueblo Nuevo":[["De este corredor se desprenden caminos hacia Puente Amarillo, Mesa de Pole, Polecito, Pueblo Nuevo y otros sectores próximos a los ríos Atá y Saldaña.",15]],"Ataco|Santiago Perez":[["Estas dinámicas se concentran en Mesa de Pole, Polecito, Santiago Pérez, Puente Amarillo, La Ensillada y sectores asociados a las cuencas de los ríos Atá y Saldaña.",31],["Entre los hechos que cobran mayor visibilidad se destacan el homicidio de dos integrantes de la Policía Nacional, ocurrido el 1 de agosto de 2026 en Santiago Pérez, Ataco, frente al cual el Ministerio de Defensa mencionó como posibles determinadores a alias “Chapolo” y alias “El Enfermero”, del EMC.",37],["Una posible expresión de esta dinámica corresponde a los hechos ocurridos el 6 de mayo de 2026 en el corregimiento de Santiago Pérez, municipio de Ataco. Durante un procedimiento de la Fuerza Pública dirigido a intervenir actividades de extracción ilícita, se habría presentado la oposición de integrantes de la población civil a la actuación institucional.",44]],"Ataco|La Ensillada":[["Estas dinámicas se concentran en Mesa de Pole, Polecito, Santiago Pérez, Puente Amarillo, La Ensillada y sectores asociados a las cuencas de los ríos Atá y Saldaña.",31],["Por su parte, en Ataco, el 29 de mayo de 2026, en el sector de La Ensillada–Puente Amarillo, fueron capturadas cuatro personas señaladas de integrar la comisión Gerónimo Galeano, entre ellas quien sería uno de sus responsables en la zona, y recuperada una adolescente.",39]],"Chaparral|Tuluni":[["Durante 2026, dicha dinámica adquiere manifestaciones propias en Chaparral, especialmente en las veredas de Tuluní, Apa, Guanábano y El Limón, y otros sectores rurales, mediante el establecimiento de unidades de producción minera y el uso de maquinaria pesada.",14],["Estos han sido identificados en los sectores de Amoyá, Santa Rosa, El Totumo, Tuluní y Mesa de Aguayo.",34]],"Chaparral|Guanabano":[["Durante 2026, dicha dinámica adquiere manifestaciones propias en Chaparral, especialmente en las veredas de Tuluní, Apa, Guanábano y El Limón, y otros sectores rurales, mediante el establecimiento de unidades de producción minera y el uso de maquinaria pesada.",14],["En junio, en la vereda Guanábano de Chaparral, fueron capturados tres presuntos integrantes de la misma comisión y recuperados dos menores de edad; las autoridades les atribuyeron extorsiones relacionadas con la extracción ilegal de yacimientos mineros, citaciones intimidatorias y amenazas contra población rural.",42]],"Chaparral|Amoya":[["Estos han sido identificados en los sectores de Amoyá, Santa Rosa, El Totumo, Tuluní y Mesa de Aguayo.",34],["El 24 de enero de 2026, en desarrollo de la denominada Operación Saldaña, fueron intervenidas unidades de producción minera localizadas en sectores de Amoyá y Santa Rosa, allí fueron inutilizadas siete excavadoras y otros elementos.",34]],"Chaparral|Santa Rosa":[["Estos han sido identificados en los sectores de Amoyá, Santa Rosa, El Totumo, Tuluní y Mesa de Aguayo.",34],["El 24 de enero de 2026, en desarrollo de la denominada Operación Saldaña, fueron intervenidas unidades de producción minera localizadas en sectores de Amoyá y Santa Rosa, allí fueron inutilizadas siete excavadoras y otros elementos.",34]],"Chaparral|Mesa de Aguayo":[["Estos han sido identificados en los sectores de Amoyá, Santa Rosa, El Totumo, Tuluní y Mesa de Aguayo.",34]],"Rioblanco|Puerto Saldaña":[["Dentro de esta configuración, el corredor Carrusel – Rioblanco – Puerto Saldaña – Herrera constituye el principal eje de acceso al occidente municipal.",14],["En Rioblanco, se registran restricciones de movilidad (como en el eje de Herrera y Puerto Saldaña, y las conexiones con Gaitán), amenazas y coacción en contra de autoridades y liderazgos comunales y hechos de reclutamiento, utilización y uso de NNA; a su vez, se registran hechos de coacción en contra de autoridades civiles.",33],["En febrero de 2026 fueron encontrados cilindros en el corredor Rioblanco–Herrera–Puerto Saldaña, uno de ellos contenía pentolita y había sido preparado para activarse al paso de tropas.",40]],"Rioblanco|Gaitan":[["A manera de ilustración, en Rioblanco las amenazas posteriores a las elecciones comunales de abril de 2026 y el desplazamiento de un liderazgo de la comunidad de Gaitán (Rioblanco) muestran la afectación a los procesos de renovación de la representación comunitaria.",19],["En Rioblanco, se registran restricciones de movilidad (como en el eje de Herrera y Puerto Saldaña, y las conexiones con Gaitán), amenazas y coacción en contra de autoridades y liderazgos comunales y hechos de reclutamiento, utilización y uso de NNA; a su vez, se registran hechos de coacción en contra de autoridades civiles.",33]],"Planadas|Esmeralda Alta":[["Las presiones al alcalde de Rioblanco en marzo de 2026 y la irrupción armada en Esmeralda Alta (Planadas) el 24 de agosto, ilustran riesgos para la autoridad civil y para la participación de las comunidades en actividades institucionales.",21]],"Planadas|Bilbao":[["La vía Ataco–Planadas constituye su principal acceso terrestre, mientras que los corredores hacia Gaitania, Bilbao y los diferentes núcleos veredales permiten la comunicación con áreas montañosas próximas al norte del Huila y al oriente del Cauca.",16]],"cp|Herrera":[["A ello se suma la identificación de actividades de extracción ilícita de oro en Herrera, Palmichara, la cuenca del río Mendarco y el sector rural de Las Mercedes (diferente del Resguardo Indígena Páez Las Mercedes).",15],["En febrero de 2026 fueron encontrados cilindros en el corredor Rioblanco–Herrera–Puerto Saldaña, uno de ellos contenía pentolita y había sido preparado para activarse al paso de tropas.",40],["El 21 de agosto, se registró un nuevo ataque con dron contra tropas en Herrera (Rioblanco) el cual dejó herido a un soldado y fue atribuido institucionalmente al Frente Ismael Ruiz.",41],["En Rioblanco ya se habían registrado desvinculaciones de adolescentes en Herrera y, de acuerdo con información territorial, dos niñas fueron obligadas a realizar labores para integrantes armados en el sector de San Mateo.",42]],"cp|Gaitania":[["La vía Ataco–Planadas constituye su principal acceso terrestre, mientras que los corredores hacia Gaitania, Bilbao y los diferentes núcleos veredales permiten la comunicación con áreas montañosas próximas al norte del Huila y al oriente del Cauca.",16],["Días antes había circulado un falso comunicado que prohibía el transporte de combustible hacia Ataco, Santiago Pérez, Planadas y Gaitania.",41]],"cp|El Limón":[["Desde su cabecera se establecen conexiones hacia el municipio de Rioblanco por el corredor de El Limón; hacia los municipios de Ataco y Planadas por el eje del puente de Las Señoritas; y, hacia los municipios de San Antonio, Rovira e Ibagué.",14],["Durante 2026, dicha dinámica adquiere manifestaciones propias en Chaparral, especialmente en las veredas de Tuluní, Apa, Guanábano y El Limón, y otros sectores rurales, mediante el establecimiento de unidades de producción minera y el uso de maquinaria pesada.",14]],"Chaparral|El Totumo":[["Estos han sido identificados en los sectores de Amoyá, Santa Rosa, El Totumo, Tuluní y Mesa de Aguayo.",34]],"Chaparral|El Limón":[["Desde su cabecera se establecen conexiones hacia el municipio de Rioblanco por el corredor de El Limón; hacia los municipios de Ataco y Planadas por el eje del puente de Las Señoritas; y, hacia los municipios de San Antonio, Rovira e Ibagué.",14],["Durante 2026, dicha dinámica adquiere manifestaciones propias en Chaparral, especialmente en las veredas de Tuluní, Apa, Guanábano y El Limón, y otros sectores rurales, mediante el establecimiento de unidades de producción minera y el uso de maquinaria pesada.",14]],"Rioblanco|Herrera":[["A ello se suma la identificación de actividades de extracción ilícita de oro en Herrera, Palmichara, la cuenca del río Mendarco y el sector rural de Las Mercedes (diferente del Resguardo Indígena Páez Las Mercedes).",15],["En febrero de 2026 fueron encontrados cilindros en el corredor Rioblanco–Herrera–Puerto Saldaña, uno de ellos contenía pentolita y había sido preparado para activarse al paso de tropas.",40],["El 21 de agosto, se registró un nuevo ataque con dron contra tropas en Herrera (Rioblanco) el cual dejó herido a un soldado y fue atribuido institucionalmente al Frente Ismael Ruiz.",41],["En Rioblanco ya se habían registrado desvinculaciones de adolescentes en Herrera y, de acuerdo con información territorial, dos niñas fueron obligadas a realizar labores para integrantes armados en el sector de San Mateo.",42]]},
   mq:{"Ataco":["La relevancia estratégica del municipio de Ataco se incrementa por la extracción ilícita de oro en los ríos Atá y Saldaña y en la quebrada Pole.",15],"Chaparral":["De este modo, en Chaparral se presentan acciones armadas contra la fuerza pública, redes de apoyo, extorsiones, obtención de rentas criminales en áreas de extracción ilícita, reclutamiento y utilización de adolescentes.",33],"Rioblanco":["En Rioblanco, se registran restricciones de movilidad (como en el eje de Herrera y Puerto Saldaña, y las conexiones con Gaitán), amenazas y coacción en contra de autoridades y liderazgos comunales y hechos de reclutamiento, utilización y uso de NNA; a su vez, se registran hechos de coacción en contra de autoridades civiles.",33],"Planadas":["En Planadas se tienen ataques contra instalaciones militares, movilidad de comisiones y redes de apoyo que pueden respaldar las exigencias económicas y las presiones sobre comunidades campesinas, autoridades Nasa y personas firmantes del Acuerdo de Paz, así como hechos de coacción en contra de autoridades civiles.",33]},
 }, {
-  id:"AT 029-26", n:"Alerta Temprana 029 de 2026", f:"2026-11-03", nivel:"Alto", pdf:"https://alertasstg.blob.core.windows.net/alertas/029-26.pdf", resumen:"data/alertas/AT-029-2026-resumen.pdf",
+  id:"AT 029-26", lid:"seg029", lugares:"Rovira, San Antonio y Roncesvalles", n:"Alerta Temprana 029 de 2026", f:"2026-11-03", nivel:"Alto", pdf:"https://alertasstg.blob.core.windows.net/alertas/029-26.pdf", resumen:"data/alertas/AT-029-2026-resumen.pdf",
   res:"Riesgo de violaciones a los DD. HH. e infracciones al DIH por la consolidación y expansión de tres disidencias de las extintas FARC-EP en Rovira, San Antonio y Roncesvalles, que buscan control social (carnetización, reuniones obligatorias, extorsión, vigilancia de caminos) más que la confrontación armada.",
   cierra:"Antecedente: AT de Inminencia 003 de 2025 (Roncesvalles), cuyo riesgo el Informe de Seguimiento 020-26 (11 jun 2026) dio por mitigado; esta alerta analiza su paso a un riesgo alto y estructural de los tres municipios en conjunto. 19 recomendaciones en 7 ejes.",
   pob:"Comunidades campesinas y caficultores; pueblo Pijao (Resguardo San Antonio de Calarma y comunidades de San Antonio); dignatarios de JAC, lideresas, líderes y personas defensoras de DD. HH.; niñas, niños, adolescentes y jóvenes (reclutamiento y utilización); firmantes del Acuerdo de Paz en Santa Helena; mujeres rurales; comerciantes, transportadores, docentes, personal de salud y contratistas.",
@@ -2414,22 +2427,23 @@ const SEG_AT = [{
       resl:"Población con riesgo particular", res:"Personas firmantes del Acuerdo de Paz en proceso de reincorporación en el corregimiento de Santa Helena."},
   },
   zona:{"Rovira":"zona rural de Riomanso","San Antonio":"zona rural de Playarrica y Florida Baja","Roncesvalles":"zona rural de El Cedro y Santa Helena"},
-  dv:{"Rovira":["Río Manso","El Real","Tu Amo","La Esperanza","Hato Viejo","Agua Bonita","Alto Bonito","Calichosa","El Cedral","Corazón","El Pando","Guadualito","Hervidero","La Cabaña","La Cauchera","La Esmeralda","La Florida","La Islandia","La Luisa","La Osera","La Paz Guadualito","La Reforma","La Selva","Las Auras","Las Mangas los Andes","Las Mangas Sector la Primavera","La Bella los Andes","Pajuil","Palo Bajo","El Pando la Joya","Patio Bonito","Providencia","San Pedro","Vegas de Chili"],
-      "San Antonio":["Florida Baja","Tolda Blanca","Legia Alta","Los Guayabos","San Jeronimo","San Francisco","Las Pavas","El Triunfo","Mesetas","Recreo Alto","Recreo Bajo","Desierto_peña Lisa","Tetuancito","El Corazón","El Salado","El Silencio","El Cural","Las Juntas","Maetas - Lago Bajo","Lago - Alto","La Cristalina"],
+  dv:{"Rovira":["El Paraíso","El Real","Tu Amo","La Esperanza","Hato Viejo","Agua Bonita","Alto Bonito","Calichosa","El Cedral","Corazón","El Pando","Guadualito","Hervidero","La Cabaña","La Cauchera","La Esmeralda","La Florida","La Islandia","La Luisa","La Osera","La Paz Guadualito","La Reforma","La Selva","Las Auras","Las Mangas los Andes","Las Mangas Sector la Primavera","La Bella los Andes","Pajuil","Palo Bajo","El Pando la Joya","Patio Bonito","Providencia","San Pedro","Vegas de Chili"],
+      "San Antonio":["Tolda Blanca","Legia Alta","Los Guayabos","San Jeronimo","San Francisco","Las Pavas","El Triunfo","Mesetas","Recreo Alto","Recreo Bajo","Desierto_peña Lisa","Tetuancito","El Corazón","El Salado","El Silencio","El Cural","Las Juntas","Maetas - Lago Bajo","Lago - Alto","La Cristalina"],
       "Roncesvalles":["Santa Helena","El Cedro","Orquideas","Topacio","Tolda Vieja","Dinamarca","Las Perlas","El Paraiso","Yerbabuena","Orisol","El Oso","Diamante Chili","Agua de Dios"]},
-  // how the alert spells the DANE veredas whose name differs (Lugo Alto/Bajo matched to Lago - Alto and Maetas - Lago Bajo by position on the alert's map)
-  alias:{"Tu Amo":"El Tuamo","Río Manso":"Riomanso","Corazón":"El Corazón","Las Mangas los Andes":"Las Mangas–Andes","Las Mangas Sector la Primavera":"Las Mangas–Sector Primavera","La Bella los Andes":"Los Andes–La Bella","El Pando la Joya":"Pando La Joya",
+  // dv = the veredas hatched as "Veredas focalizadas en riesgo" on the alert's location map (p. 6), which uses the DANE names
+  // alias = how the alert's lists spell them (the map itself labels Lago Alto, Maetas Lago Bajo, Tu Amo, Mesetas, El Paraíso)
+  alias:{"Tu Amo":"El Tuamo","El Paraíso":"Paraíso Alto–Los Rusos","Corazón":"El Corazón","Las Mangas los Andes":"Las Mangas–Andes","Las Mangas Sector la Primavera":"Las Mangas–Sector Primavera","La Bella los Andes":"Los Andes–La Bella","El Pando la Joya":"Pando La Joya",
     "Legia Alta":"Legía Alta","San Jeronimo":"San Gerónimo","Mesetas":"Mesetas Ventillas","Desierto_peña Lisa":"Desierto Peñalisa","Maetas - Lago Bajo":"Lugo Bajo","Lago - Alto":"Lugo Alto",
     "Orquideas":"Las Orquídeas","Topacio":"El Topacio","El Paraiso":"El Paraíso","Diamante Chili":"Diamante Chilí"},
   cp:[["Rovira",4.2393,-75.2400,"Rovira",1],["San Antonio",3.9142,-75.4794,"San Antonio",1],["Roncesvalles",4.0111,-75.6052,"Roncesvalles",1],
-      ["Playarrica",4.0554,-75.4122,"San Antonio"],["Riomanso",4.2063,-75.4166,"Rovira"],["Santa Helena",4.1237,-75.4981,"Roncesvalles"],["El Cedro",4.0742,-75.4686,"Roncesvalles"]],
-  // the six corridors of section 2.1 (points: [lat, lon] or "municipio|DANE vereda" for its centre)
-  cor:[["Rovira – Playarrica – Roncesvalles",[[4.2393,-75.2400],[4.0554,-75.4122],[4.0111,-75.6052]]],
-       ["Santa Helena – Tolda Vieja – Playarrica",[[4.1237,-75.4981],"Roncesvalles|Tolda Vieja",[4.0554,-75.4122]]],
-       ["Roncesvalles – Los Guayabos – San Antonio – Chaparral",[[4.0111,-75.6052],"San Antonio|Los Guayabos",[3.9142,-75.4794],[3.7246,-75.4852]]],
-       ["Roncesvalles – vereda Portugal – San José de Las Hermosas (Chaparral)",[[4.0111,-75.6052],[3.9048,-75.6959]]],
-       ["Yerbabuena – La Línea – Barragán (Valle del Cauca)",["Roncesvalles|Yerbabuena",[4.0324,-75.8855]]],
-       ["Santa Helena – El Oso – Pijao (Quindío)",[[4.1237,-75.4981],"Roncesvalles|El Oso",[4.3337,-75.7047]]]],
+      ["Playarrica",4.0554,-75.4122,"San Antonio"],["Santa Helena",4.1237,-75.4981,"Roncesvalles"],["El Cedro",4.0742,-75.4686,"Roncesvalles"]],
+  // the six corridors exactly as the alert's Mapa 1 (p. 14) draws them: straight arrows between these places; [name, points, quote]
+  cor:[["1 · Rovira – Playarrica",[[4.2393,-75.2400],[4.0554,-75.4122]],["Cabecera municipal de Rovira – centro poblado de Playarrica, municipio de San Antonio – cabecera municipal de Roncesvalles. Esta conexión comunica el centro del Tolima con sectores rurales de la cordillera Central.",12]],
+       ["2 · Santa Helena y Tolda Vieja – Playarrica",[[4.1237,-75.4981],"Roncesvalles|Tolda Vieja",[4.0554,-75.4122]],["Centro poblado de Santa Helena y vereda Tolda Vieja, municipio de Roncesvalles – centro poblado de Playarrica, municipio de San Antonio. Esta trayectoria articula comunidades rurales donde se han conocido reuniones impuestas, exigencias económicas y presiones sobre organizaciones comunitarias.",13]],
+       ["3 · Roncesvalles – Los Guayabos – San Antonio – Chaparral",[[4.0111,-75.6052],"San Antonio|Los Guayabos",[3.9142,-75.4794],[3.7246,-75.4852]],["Cabecera municipal de Roncesvalles – vereda Los Guayabos, municipio de San Antonio – cabecera municipal de San Antonio – municipio de Chaparral. La conexión integral de zonas rurales de Roncesvalles y San Antonio con áreas de influencia del Frente “Gerónimo Galeano” en el sur del Tolima.",13]],
+       ["4 · Roncesvalles – San José de Las Hermosas (Chaparral)",[[4.0111,-75.6052],[3.9048,-75.6959]],["Municipio de Roncesvalles – vereda Portugal – corregimiento de San José de Las Hermosas, municipio de Chaparral. Los pasos montañosos relacionados con el cañón de Las Hermosas ofrecen conexiones de baja accesibilidad y limitada vigilancia permanente.",13]],
+       ["5 · Yerbabuena – Barragán (Valle del Cauca)",["Roncesvalles|Yerbabuena",[4.0324,-75.8855]],["Vereda Yerbabuena, municipio de Roncesvalles – sector de La Línea – área de Barragán, Valle del Cauca. Esta conexión occidental enlaza el Tolima con zonas próximas a la influencia del Frente 57 “Yair Bermúdez”.",13]],
+       ["6 · Santa Helena – El Oso – Pijao (Quindío)",[[4.1237,-75.4981],"Roncesvalles|El Oso",[4.3337,-75.7047]],["Centro poblado de Santa Helena – vereda El Oso, municipio de Roncesvalles – municipio de Pijao, Quindío. La conexión se desarrolla por caminos, trochas y pasos de montaña y no corresponde en toda su extensión a una vía vehicular continua. Su vigilancia o restricción puede afectar la movilidad cotidiana de las comunidades de Santa Helena, El Oso, Orisol y sectores aledaños.",13]]],
   ap:{"Rovira":[4.15,-75.33],"San Antonio":[3.97,-75.53],"Roncesvalles":[4.07,-75.66]},
   loc:"6", vq:{"Roncesvalles|Santa Helena":[["Centro poblado de Santa Helena y vereda Tolda Vieja, municipio de Roncesvalles – centro poblado de Playarrica, municipio de San Antonio. Esta trayectoria articula comunidades rurales donde se han conocido reuniones impuestas, exigencias económicas y presiones sobre organizaciones comunitarias.",13,"Corredor 2:"],["Centro poblado de Santa Helena – vereda El Oso, municipio de Roncesvalles – municipio de Pijao, Quindío. La conexión se desarrolla por caminos, trochas y pasos de montaña y no corresponde en toda su extensión a una vía vehicular continua. Su vigilancia o restricción puede afectar la movilidad cotidiana de las comunidades de Santa Helena, El Oso, Orisol y sectores aledaños.",13,"Corredor 6:"],["En el municipio de Roncesvalles, las personas firmantes del Acuerdo de Paz y en proceso de reincorporación ubicadas en el corregimiento de Santa Helena enfrentan un riesgo particular de afectación individual y colectiva.",16],["Este anuncio fue seguido por la convocatoria a una reunión en la vereda Las Orquídeas en el municipio de Roncesvalles, dirigida principalmente a comerciantes y residentes procedentes del municipio de Rovira, y por posteriores actuaciones en las veredas el Topacio, Tolda Vieja, Santa Helena, Dinamarca, Las Perlas, El Volga y El Paraíso.",19,"Frente «Joaquín González», tras anunciar su llegada en octubre de 2024:"],["Así, entre noviembre del año 2024 y los meses siguientes se conocieron convocatorias en Topacio, Tolda Vieja, Santa Helena, Orisol, Las Perlas, Vega, Las Orquídeas, Dinamarca, El Paraíso, Yerbabuena, Volga y el Cañón de La Linda.",21,"Según la AT 003 de 2025, retomada en esta alerta (presidentes de JAC obligados a citar a las comunidades):"]],"Roncesvalles|Tolda Vieja":[["Centro poblado de Santa Helena y vereda Tolda Vieja, municipio de Roncesvalles – centro poblado de Playarrica, municipio de San Antonio. Esta trayectoria articula comunidades rurales donde se han conocido reuniones impuestas, exigencias económicas y presiones sobre organizaciones comunitarias.",13,"Corredor 2:"],["Este anuncio fue seguido por la convocatoria a una reunión en la vereda Las Orquídeas en el municipio de Roncesvalles, dirigida principalmente a comerciantes y residentes procedentes del municipio de Rovira, y por posteriores actuaciones en las veredas el Topacio, Tolda Vieja, Santa Helena, Dinamarca, Las Perlas, El Volga y El Paraíso.",19,"Frente «Joaquín González», tras anunciar su llegada en octubre de 2024:"],["Así, entre noviembre del año 2024 y los meses siguientes se conocieron convocatorias en Topacio, Tolda Vieja, Santa Helena, Orisol, Las Perlas, Vega, Las Orquídeas, Dinamarca, El Paraíso, Yerbabuena, Volga y el Cañón de La Linda.",21,"Según la AT 003 de 2025, retomada en esta alerta (presidentes de JAC obligados a citar a las comunidades):"],["En octubre del 2025, en Tolda Vieja, Roncesvalles, fue capturado alias “Arley” o “El paisa”, señalado como responsable financiero del Frente “Joaquín González” y de exigir pagos a agricultores, ganaderos, piscicultores, transportadores y comerciantes en los municipios advertidos.",30]],"Roncesvalles|Orquideas":[["Este anuncio fue seguido por la convocatoria a una reunión en la vereda Las Orquídeas en el municipio de Roncesvalles, dirigida principalmente a comerciantes y residentes procedentes del municipio de Rovira, y por posteriores actuaciones en las veredas el Topacio, Tolda Vieja, Santa Helena, Dinamarca, Las Perlas, El Volga y El Paraíso.",19,"Frente «Joaquín González», tras anunciar su llegada en octubre de 2024:"],["Así, entre noviembre del año 2024 y los meses siguientes se conocieron convocatorias en Topacio, Tolda Vieja, Santa Helena, Orisol, Las Perlas, Vega, Las Orquídeas, Dinamarca, El Paraíso, Yerbabuena, Volga y el Cañón de La Linda.",21,"Según la AT 003 de 2025, retomada en esta alerta (presidentes de JAC obligados a citar a las comunidades):"]],"Roncesvalles|Topacio":[["Este anuncio fue seguido por la convocatoria a una reunión en la vereda Las Orquídeas en el municipio de Roncesvalles, dirigida principalmente a comerciantes y residentes procedentes del municipio de Rovira, y por posteriores actuaciones en las veredas el Topacio, Tolda Vieja, Santa Helena, Dinamarca, Las Perlas, El Volga y El Paraíso.",19,"Frente «Joaquín González», tras anunciar su llegada en octubre de 2024:"],["Así, entre noviembre del año 2024 y los meses siguientes se conocieron convocatorias en Topacio, Tolda Vieja, Santa Helena, Orisol, Las Perlas, Vega, Las Orquídeas, Dinamarca, El Paraíso, Yerbabuena, Volga y el Cañón de La Linda.",21,"Según la AT 003 de 2025, retomada en esta alerta (presidentes de JAC obligados a citar a las comunidades):"]],"Roncesvalles|Dinamarca":[["Este anuncio fue seguido por la convocatoria a una reunión en la vereda Las Orquídeas en el municipio de Roncesvalles, dirigida principalmente a comerciantes y residentes procedentes del municipio de Rovira, y por posteriores actuaciones en las veredas el Topacio, Tolda Vieja, Santa Helena, Dinamarca, Las Perlas, El Volga y El Paraíso.",19,"Frente «Joaquín González», tras anunciar su llegada en octubre de 2024:"],["Así, entre noviembre del año 2024 y los meses siguientes se conocieron convocatorias en Topacio, Tolda Vieja, Santa Helena, Orisol, Las Perlas, Vega, Las Orquídeas, Dinamarca, El Paraíso, Yerbabuena, Volga y el Cañón de La Linda.",21,"Según la AT 003 de 2025, retomada en esta alerta (presidentes de JAC obligados a citar a las comunidades):"]],"Roncesvalles|Las Perlas":[["Este anuncio fue seguido por la convocatoria a una reunión en la vereda Las Orquídeas en el municipio de Roncesvalles, dirigida principalmente a comerciantes y residentes procedentes del municipio de Rovira, y por posteriores actuaciones en las veredas el Topacio, Tolda Vieja, Santa Helena, Dinamarca, Las Perlas, El Volga y El Paraíso.",19,"Frente «Joaquín González», tras anunciar su llegada en octubre de 2024:"],["Así, entre noviembre del año 2024 y los meses siguientes se conocieron convocatorias en Topacio, Tolda Vieja, Santa Helena, Orisol, Las Perlas, Vega, Las Orquídeas, Dinamarca, El Paraíso, Yerbabuena, Volga y el Cañón de La Linda.",21,"Según la AT 003 de 2025, retomada en esta alerta (presidentes de JAC obligados a citar a las comunidades):"]],"Roncesvalles|El Paraiso":[["Este anuncio fue seguido por la convocatoria a una reunión en la vereda Las Orquídeas en el municipio de Roncesvalles, dirigida principalmente a comerciantes y residentes procedentes del municipio de Rovira, y por posteriores actuaciones en las veredas el Topacio, Tolda Vieja, Santa Helena, Dinamarca, Las Perlas, El Volga y El Paraíso.",19,"Frente «Joaquín González», tras anunciar su llegada en octubre de 2024:"],["Así, entre noviembre del año 2024 y los meses siguientes se conocieron convocatorias en Topacio, Tolda Vieja, Santa Helena, Orisol, Las Perlas, Vega, Las Orquídeas, Dinamarca, El Paraíso, Yerbabuena, Volga y el Cañón de La Linda.",21,"Según la AT 003 de 2025, retomada en esta alerta (presidentes de JAC obligados a citar a las comunidades):"]],"Roncesvalles|Yerbabuena":[["Vereda Yerbabuena, municipio de Roncesvalles – sector de La Línea – área de Barragán, Valle del Cauca. Esta conexión occidental enlaza el Tolima con zonas próximas a la influencia del Frente 57 “Yair Bermúdez”.",13,"Corredor 5:"],["Para finales del año 2024, se reportó su presencia en la vereda Yerbabuena del municipio de Roncesvalles, donde habría realizado reuniones, difundido mensajes intimidatorios e impartido pautas de comportamiento.",20,"Frente 57 «Yair Bermúdez»:"],["Así, entre noviembre del año 2024 y los meses siguientes se conocieron convocatorias en Topacio, Tolda Vieja, Santa Helena, Orisol, Las Perlas, Vega, Las Orquídeas, Dinamarca, El Paraíso, Yerbabuena, Volga y el Cañón de La Linda.",21,"Según la AT 003 de 2025, retomada en esta alerta (presidentes de JAC obligados a citar a las comunidades):"]],"Roncesvalles|Orisol":[["Centro poblado de Santa Helena – vereda El Oso, municipio de Roncesvalles – municipio de Pijao, Quindío. La conexión se desarrolla por caminos, trochas y pasos de montaña y no corresponde en toda su extensión a una vía vehicular continua. Su vigilancia o restricción puede afectar la movilidad cotidiana de las comunidades de Santa Helena, El Oso, Orisol y sectores aledaños.",13,"Corredor 6:"],["Así, entre noviembre del año 2024 y los meses siguientes se conocieron convocatorias en Topacio, Tolda Vieja, Santa Helena, Orisol, Las Perlas, Vega, Las Orquídeas, Dinamarca, El Paraíso, Yerbabuena, Volga y el Cañón de La Linda.",21,"Según la AT 003 de 2025, retomada en esta alerta (presidentes de JAC obligados a citar a las comunidades):"]],"Roncesvalles|El Oso":[["Centro poblado de Santa Helena – vereda El Oso, municipio de Roncesvalles – municipio de Pijao, Quindío. La conexión se desarrolla por caminos, trochas y pasos de montaña y no corresponde en toda su extensión a una vía vehicular continua. Su vigilancia o restricción puede afectar la movilidad cotidiana de las comunidades de Santa Helena, El Oso, Orisol y sectores aledaños.",13,"Corredor 6:"]],"San Antonio|Legia Alta":[["En el municipio de San Antonio, el 25 de diciembre de 2025 fueron capturados en la vereda Legía Alta tres presuntos integrantes del Frente “Gerónimo Galeano”, entre ellos alias “Libardo” o “Alexander”, señalado como responsable financiero y tercer mando de la estructura.",30]],"San Antonio|Tolda Blanca":[["En diciembre de 2025, en la vereda Tolda Blanca, corregimiento de Playarrica, jurisdicción de San Antonio, el Ejército Nacional informó la localización de aproximadamente 30 kilogramos de explosivos, panfletos y otros elementos atribuidos al Frente “Joaquín González”, que, según esa autoridad, serían empleados en una acción armada.",31]],"San Antonio|Los Guayabos":[["Cabecera municipal de Roncesvalles – vereda Los Guayabos, municipio de San Antonio – cabecera municipal de San Antonio – municipio de Chaparral. La conexión integral de zonas rurales de Roncesvalles y San Antonio con áreas de influencia del Frente “Gerónimo Galeano” en el sur del Tolima.",13,"Corredor 3:"]],"Rovira|El Real":[["El 26 de febrero de 2026, la misma institución reportó la destrucción controlada de 43 artefactos explosivos improvisados en la vereda El Real de Rovira, cerca de la vía rural que comunica con Roncesvalles.",31]],"Rovira|Tu Amo":[["El 27 de abril de 2026 el Ejército Nacional informó combates en la vereda El Tuamo, la recuperación de una persona menor de edad y la incautación de armas, municiones y equipos.",31],["La información pública sobre los combates del 27 de abril confirma la recuperación de una persona menor de edad en la vereda El Tuamo, aunque los datos que permiten relacionarla con el caso específico deben conservarse bajo reserva.",33]],"cp|Playarrica":[["Cabecera municipal de Rovira – centro poblado de Playarrica, municipio de San Antonio – cabecera municipal de Roncesvalles. Esta conexión comunica el centro del Tolima con sectores rurales de la cordillera Central.",12,"Corredor 1 de interés de los grupos armados:"],["Centro poblado de Santa Helena y vereda Tolda Vieja, municipio de Roncesvalles – centro poblado de Playarrica, municipio de San Antonio. Esta trayectoria articula comunidades rurales donde se han conocido reuniones impuestas, exigencias económicas y presiones sobre organizaciones comunitarias.",13,"Corredor 2:"],["En el mes de octubre de 2025, un bus de servicio público que transitaba por la vía Rovira–Playarrica fue retenido; sus pasajeros fueron obligados a descender y posteriormente el vehículo fue incinerado.",31],["En diciembre de 2025, en la vereda Tolda Blanca, corregimiento de Playarrica, jurisdicción de San Antonio, el Ejército Nacional informó la localización de aproximadamente 30 kilogramos de explosivos, panfletos y otros elementos atribuidos al Frente “Joaquín González”, que, según esa autoridad, serían empleados en una acción armada.",31]],"cp|Santa Helena":[["Centro poblado de Santa Helena y vereda Tolda Vieja, municipio de Roncesvalles – centro poblado de Playarrica, municipio de San Antonio. Esta trayectoria articula comunidades rurales donde se han conocido reuniones impuestas, exigencias económicas y presiones sobre organizaciones comunitarias.",13,"Corredor 2:"],["Centro poblado de Santa Helena – vereda El Oso, municipio de Roncesvalles – municipio de Pijao, Quindío. La conexión se desarrolla por caminos, trochas y pasos de montaña y no corresponde en toda su extensión a una vía vehicular continua. Su vigilancia o restricción puede afectar la movilidad cotidiana de las comunidades de Santa Helena, El Oso, Orisol y sectores aledaños.",13,"Corredor 6:"],["En el municipio de Roncesvalles, las personas firmantes del Acuerdo de Paz y en proceso de reincorporación ubicadas en el corregimiento de Santa Helena enfrentan un riesgo particular de afectación individual y colectiva.",16],["Este anuncio fue seguido por la convocatoria a una reunión en la vereda Las Orquídeas en el municipio de Roncesvalles, dirigida principalmente a comerciantes y residentes procedentes del municipio de Rovira, y por posteriores actuaciones en las veredas el Topacio, Tolda Vieja, Santa Helena, Dinamarca, Las Perlas, El Volga y El Paraíso.",19,"Frente «Joaquín González», tras anunciar su llegada en octubre de 2024:"]],"cp|Rovira":[["Cabecera municipal de Rovira – centro poblado de Playarrica, municipio de San Antonio – cabecera municipal de Roncesvalles. Esta conexión comunica el centro del Tolima con sectores rurales de la cordillera Central.",12,"Corredor 1 de interés de los grupos armados:"],["En el municipio de Rovira, el accionar del Frente “Joaquin González” se expresa a través de mensajes amenazantes y presencia de personas armadas en cafetales, caminos veredales y trayectos entre predios.",24],["El 26 de febrero de 2026, la misma institución reportó la destrucción controlada de 43 artefactos explosivos improvisados en la vereda El Real de Rovira, cerca de la vía rural que comunica con Roncesvalles.",31]],"cp|Roncesvalles":[["Cabecera municipal de Rovira – centro poblado de Playarrica, municipio de San Antonio – cabecera municipal de Roncesvalles. Esta conexión comunica el centro del Tolima con sectores rurales de la cordillera Central.",12,"Corredor 1 de interés de los grupos armados:"],["Cabecera municipal de Roncesvalles – vereda Los Guayabos, municipio de San Antonio – cabecera municipal de San Antonio – municipio de Chaparral. La conexión integral de zonas rurales de Roncesvalles y San Antonio con áreas de influencia del Frente “Gerónimo Galeano” en el sur del Tolima.",13,"Corredor 3:"],["En el municipio de Roncesvalles, luego de la mitigación del escenario de riesgo inminente advertido en 2025, se tiene registro de nuevas manifestaciones de interés e injerencia armada.",25]],"cp|San Antonio":[["Cabecera municipal de Roncesvalles – vereda Los Guayabos, municipio de San Antonio – cabecera municipal de San Antonio – municipio de Chaparral. La conexión integral de zonas rurales de Roncesvalles y San Antonio con áreas de influencia del Frente “Gerónimo Galeano” en el sur del Tolima.",13,"Corredor 3:"],["En el municipio de San Antonio, el accionar del Frente “Gerónimo Galeano” se da a través de redes y la utilización de las conexiones rurales hacia Chaparral, Roncesvalles y Rovira.",25]]},
   mq:{"Rovira":["En el municipio de Rovira, el accionar del Frente “Joaquin González” se expresa a través de mensajes amenazantes y presencia de personas armadas en cafetales, caminos veredales y trayectos entre predios.",24],"San Antonio":["En el municipio de San Antonio, el accionar del Frente “Gerónimo Galeano” se da a través de redes y la utilización de las conexiones rurales hacia Chaparral, Roncesvalles y Rovira.",25],"Roncesvalles":["En el municipio de Roncesvalles, luego de la mitigación del escenario de riesgo inminente advertido en 2025, se tiene registro de nuevas manifestaciones de interés e injerencia armada.",25]},
@@ -2463,15 +2477,34 @@ function segMunHtml(a, mn, head = ""){
 function segPlaceHtml(a, mn, kind, name, key, opts = {}){
   const alias = a.alias?.[name], qs = segQuotes(a, key === "cp" ? "cp" : mn, name);
   let body = qs.length ? `<div class="segqh">Lo que dice la alerta sobre este lugar</div>${qs.map(q => segQ(a, q)).join("")}`
-    : `<div class="segqh">La alerta no da hechos propios de este lugar</div><div class="sub">${opts.map ? `Es una vereda focalizada en riesgo en el mapa «Localización geográfica del riesgo» de la alerta${a.zona?.[mn] ? ` (${esc(a.zona[mn])})` : ""}, <a href="${esc(segPdf(a, String(a.loc).split("–")[0]))}" target="_blank" rel="noopener">p. ${esc(a.loc)}</a>.` : "Aparece entre los lugares nombrados por la alerta."} Sobre ${esc(mn)} en general, dice:</div>${a.mq?.[mn] ? segQ(a, a.mq[mn]) : ""}`;
-  if (qs.length && opts.map) body += `<div class="sub">También está entre las veredas focalizadas en riesgo del mapa de localización (p. ${esc(a.loc)}).</div>`;
+    : `<div class="segqh">La alerta no da hechos propios de este lugar</div><div class="sub">${opts.map ? `Figura en la «Localización geográfica del riesgo» de la alerta${a.zona?.[mn] ? ` (${esc(a.zona[mn])})` : ""}, <a href="${esc(segPdf(a, String(a.loc).split("–")[0]))}" target="_blank" rel="noopener">p. ${esc(a.loc)}</a>.` : "Aparece entre los lugares nombrados por la alerta."} Sobre ${esc(mn)} en general, dice:</div>${a.mq?.[mn] ? segQ(a, a.mq[mn]) : ""}`;
+  if (qs.length && opts.map) body += `<div class="sub">También figura en la «Localización geográfica del riesgo» (p. ${esc(a.loc)}).</div>`;
   return `<div class="segpop"><div class="segplace"><span class="sub">${esc(kind)}</span> <b>${esc(name)}</b>${alias ? ` <span class="sub">(«${esc(alias)}» en la alerta)</span>` : ""} · ${esc(mn)}</div>
     ${segHead(a)}<br><span class="vlvl" style="background:#ef6c00;color:#fff">Riesgo ${esc(a.nivel.toLowerCase())}</span> <span class="vlvl" style="background:${SEG_COL.ver};color:#fff">${esc(a.mun[mn].esc)}</span>
     ${body}
     <details style="margin-top:5px"><summary>Resumen de ${esc(mn)} en la alerta</summary>${segMunBody(a, mn)}</details>${segSrc(a)}</div>`;
 }
-function buildSegLayer(){
-  const g = L.featureGroup(); let built = false, legend = null;
+// One map layer per Alerta Temprana (its id in links is a.lid); the legend is shared and lists the alerts that are on.
+const SEG_ON = new Set(); let SEG_LEG = null;
+function segLegend(m){
+  SEG_LEG?.remove(); SEG_LEG = null;
+  const shown = SEG_AT.filter(a => SEG_ON.has(a.id)); if (!shown.length || !m) return;
+  const acts = [...new Set(shown.flatMap(a => Object.values(a.mun).flatMap(x => x.act)))];
+  SEG_LEG = L.control({position:"bottomright"});
+  SEG_LEG.onAdd = () => { const d = L.DomUtil.create("div", "maplegend seglg");
+    d.innerHTML = `<div class="hd">Seguridad <span>Alertas Tempranas</span></div>
+      <div class="sub">${shown.map(a => esc(a.id)).join(" · ")}</div>
+      <div><span class="sw" style="background:${SEG_COL.mun}22;border-color:${SEG_COL.ver}"></span>Municipio en alerta</div>
+      <div><span class="sw" style="background:${SEG_COL.ver}99;border-color:${SEG_COL.cas}"></span>Vereda o corregimiento de la alerta</div>
+      <div><span class="sw dot" style="background:${SEG_COL.cas}"></span>Casco urbano o centro poblado</div>
+      ${shown.some(a => a.min?.length) ? `<div>${segMinIcon(14)} Extracción ilícita de oro</div>` : ""}
+      ${acts.map(k => `<div>${segActIcon(k, 14)} ${esc(SEG_ACT[k].n.replace(/ \(.*\)$/, ""))}</div>`).join("")}
+      ${shown.some(a => a.cor?.length) ? `<div><span class="sw ln" style="border-color:${SEG_COL.cas}"></span>Corredor (Mapa 1 de la AT 029)</div>` : ""}`;
+    L.DomEvent.disableClickPropagation(d); return d; };
+  SEG_LEG.addTo(m);
+}
+function buildSegLayer(a){
+  const g = L.featureGroup(); let built = false;
   const popO = {maxWidth:Math.min(360, innerWidth - 60), maxHeight:Math.round(Math.min(420, innerHeight * 0.5)), autoPanPadding:[10,10]};
   const vCentre = vi => { const rings = VEREDAS.f[vi][2].map(rs => decPoly(rs[0])); let best = rings[0], bA = 0;
     for (const r of rings) { const b = L.latLngBounds(r), A = (b.getNorth() - b.getSouth()) * (b.getEast() - b.getWest()); if (A > bA) { bA = A; best = r; } }
@@ -2479,63 +2512,50 @@ function buildSegLayer(){
   const findV = (mn, name) => { const mi = VEREDAS.m.indexOf(mn), k = segNorm(name); return VEREDAS.f.findIndex(f => f[0] === mi && segNorm(f[1]) === k); };
   // a point given as [lat, lon] or as "municipio|vereda" (its centre)
   const pt = p => { if (Array.isArray(p)) return p; const [mn, v] = p.split("|"), vi = findV(mn, v); return vi < 0 ? null : vCentre(vi); };
+  const tag = a.id;
   function build(){
-    for (const a of SEG_AT.filter(a => !SHARE?.at?.length || SHARE.at.includes(a.id))) {
-      const tag = a.id;
-      // 1) municipios, faint
-      for (const mn of Object.keys(a.mun)) {
-        const f = TOLIMA_GEO.mun.features.find(x => x.properties.n === mn); if (!f) continue;
-        L.geoJSON(f, {style:{color:SEG_COL.ver, weight:2, opacity:0.9, fillColor:SEG_COL.mun, fillOpacity:0.13}})
-          .bindTooltip(`🛡️ ${esc(mn)} · ${esc(tag)} (${esc(a.mun[mn].esc.toLowerCase())})`, {sticky:true, direction:"top", className:"muntip"})
-          .bindPopup(() => segMunHtml(a, mn), popO).addTo(g);
-      }
-      // 2) veredas named in the alert, darker; each one opens what the alert says about it
-      for (const [mn, names] of Object.entries(a.dv)) for (const name of names) {
-        const vi = findV(mn, name); if (vi < 0) continue;
-        const vn = VEREDAS.f[vi][1], urb = /^Z U /.test(vn), nq = segQuotes(a, mn, vn).length;
-        L.polygon(VEREDAS.f[vi][2].map(rs => rs.map(decPoly)), {color:SEG_COL.cas, weight:1, opacity:0.9, fillColor:SEG_COL.ver, fillOpacity:urb ? 0.75 : 0.5})
-          .bindTooltip(`<b>${esc(urb ? "Casco urbano de " + mn : vn)}</b><br>${esc(mn)} · ${esc(tag)}${nq ? ` · ${nq} ${nq === 1 ? "cita" : "citas"}` : ""}`, {sticky:true, direction:"top", className:"muntip"})
-          .bindPopup(() => segPlaceHtml(a, mn, urb ? "Casco urbano" : "Vereda", urb ? mn : vn, null, {map:!urb}), popO).addTo(g);
-      }
-      // 3) corridors (approximate)
-      for (const [n, pts] of a.cor || []) { const ll = pts.map(pt).filter(Boolean); if (ll.length < 2) continue;
-        L.polyline(ll, {color:SEG_COL.cas, weight:2.5, opacity:0.85, dashArray:"6 5"})
-          .bindTooltip(`Corredor ${esc(n)} · ${esc(tag)}<br><span class="sub">Trazado aproximado (une los lugares, no sigue la vía)</span>`, {sticky:true}).addTo(g); }
-      // 4) cascos urbanos and centros poblados
-      for (const [n, la, lo, mn, cab] of a.cp || []) L.circleMarker([la, lo], {radius:cab ? 8 : 6, color:"#fff", weight:2, fillColor:SEG_COL.cas, fillOpacity:0.95})
-        .bindTooltip(`<b>${esc(n)}</b> · ${cab ? "cabecera municipal" : "centro poblado, " + esc(mn)}`, {direction:"top"})
-        .bindPopup(() => segPlaceHtml(a, mn, cab ? "Casco urbano" : "Centro poblado", n, "cp"), popO).addTo(g);
-      // 5) illegal mining
-      for (const [n, mn, where, note] of a.min || []) {
-        let ll = where; if (typeof where === "string") { const vi = findV(mn, where); if (vi < 0) continue; ll = vCentre(vi); }
-        L.marker(ll, {icon:L.divIcon({className:"", html:segMinIcon(16), iconSize:[16,15], iconAnchor:[8,10]}), zIndexOffset:300})
-          .bindTooltip(`⛏️ <b>Extracción ilícita de oro</b><br>${esc(n)} (${esc(mn)})${note ? "<br>" + esc(note) : ""}`, {direction:"top", offset:[0,-6]})
-          .bindPopup(() => segMunHtml(a, mn, `<div class="sub" style="margin-bottom:3px">⛏️ Extracción ilícita de oro: <b>${esc(n)}</b>${note ? " · " + esc(note) : ""}</div>`), popO).addTo(g);
-      }
-      // 6) armed groups present in each municipio (symbols placed inside the municipio, not at an exact spot)
-      for (const [mn, ll] of Object.entries(a.ap)) { const ks = a.mun[mn].act;
-        L.marker(ll, {icon:L.divIcon({className:"", html:`<span class="segactm">${ks.map(k => segActIcon(k, 20)).join("")}</span>`, iconSize:[22 * ks.length, 22], iconAnchor:[11 * ks.length, 11]}), zIndexOffset:400})
-          .bindTooltip(`${ks.map(k => esc(SEG_ACT[k].n)).join("<br>")}<br><span class="sub">Presencia en ${esc(mn)} (símbolo en el municipio, no un punto exacto)</span>`, {direction:"top", offset:[0,-10]})
-          .bindPopup(() => segMunHtml(a, mn), popO).addTo(g);
-      }
+    // 1) municipios, faint
+    for (const mn of Object.keys(a.mun)) {
+      const f = TOLIMA_GEO.mun.features.find(x => x.properties.n === mn); if (!f) continue;
+      L.geoJSON(f, {style:{color:SEG_COL.ver, weight:2, opacity:0.9, fillColor:SEG_COL.mun, fillOpacity:0.13}})
+        .bindTooltip(`🛡️ ${esc(mn)} · ${esc(tag)} (${esc(a.mun[mn].esc.toLowerCase())})`, {sticky:true, direction:"top", className:"muntip"})
+        .bindPopup(() => segMunHtml(a, mn), popO).addTo(g);
+    }
+    // 2) veredas of the alert's location map, darker; each one opens what the alert says about it
+    for (const [mn, names] of Object.entries(a.dv)) for (const name of names) {
+      const vi = findV(mn, name); if (vi < 0) continue;
+      const vn = VEREDAS.f[vi][1], nq = segQuotes(a, mn, vn).length;
+      L.polygon(VEREDAS.f[vi][2].map(rs => rs.map(decPoly)), {color:SEG_COL.cas, weight:1, opacity:0.9, fillColor:SEG_COL.ver, fillOpacity:0.5})
+        .bindTooltip(`<b>${esc(vn)}</b><br>${esc(mn)} · ${esc(tag)}${nq ? ` · ${nq} ${nq === 1 ? "cita" : "citas"}` : ""}`, {sticky:true, direction:"top", className:"muntip"})
+        .bindPopup(() => segPlaceHtml(a, mn, "Vereda", vn, null, {map:true}), popO).addTo(g);
+    }
+    // 3) corridors, only where the alert has a map of them (AT 029, Mapa 1: straight arrows between places)
+    for (const [n, pts, q] of a.cor || []) { const ll = pts.map(pt).filter(Boolean); if (ll.length < 2) continue;
+      L.polyline(ll, {color:SEG_COL.cas, weight:2.5, opacity:0.85, dashArray:"6 5"})
+        .bindTooltip(`Corredor ${esc(n)} · ${esc(tag)}`, {sticky:true})
+        .bindPopup(() => `<div class="segpop"><div class="segplace"><span class="sub">Corredor</span> <b>${esc(n)}</b></div>${segHead(a)}
+          <div class="segqh">Lo que dice la alerta</div>${q ? segQ(a, q) : ""}
+          <div class="sub">Dibujado como en el <a href="${esc(segPdf(a, 14))}" target="_blank" rel="noopener">Mapa 1 de la alerta (p. 14)</a>: línea recta entre los lugares que une, no el trazado de la vía.</div>${segSrc(a)}</div>`, popO).addTo(g); }
+    // 4) cascos urbanos and centros poblados
+    for (const [n, la, lo, mn, cab] of a.cp || []) L.circleMarker([la, lo], {radius:cab ? 8 : 6, color:"#fff", weight:2, fillColor:SEG_COL.cas, fillOpacity:0.95})
+      .bindTooltip(`<b>${esc(n)}</b> · ${cab ? "cabecera municipal" : "centro poblado, " + esc(mn)} · ${esc(tag)}`, {direction:"top"})
+      .bindPopup(() => segPlaceHtml(a, mn, cab ? "Casco urbano" : "Centro poblado", n, "cp"), popO).addTo(g);
+    // 5) illegal mining sectors named in the alert
+    for (const [n, mn, where, note] of a.min || []) {
+      let ll = where; if (typeof where === "string") { const vi = findV(mn, where); if (vi < 0) continue; ll = vCentre(vi); }
+      L.marker(ll, {icon:L.divIcon({className:"", html:segMinIcon(16), iconSize:[16,15], iconAnchor:[8,10]}), zIndexOffset:300})
+        .bindTooltip(`⛏️ <b>Extracción ilícita de oro</b><br>${esc(n)} (${esc(mn)})${note ? "<br>" + esc(note) : ""}`, {direction:"top", offset:[0,-6]})
+        .bindPopup(() => segPlaceHtml(a, mn, "⛏️ Extracción ilícita de oro", n, null), popO).addTo(g);
+    }
+    // 6) armed groups present in each municipio (symbols placed inside the municipio, not at an exact spot)
+    for (const [mn, ll] of Object.entries(a.ap)) { const ks = a.mun[mn].act;
+      L.marker(ll, {icon:L.divIcon({className:"", html:`<span class="segactm">${ks.map(k => segActIcon(k, 20)).join("")}</span>`, iconSize:[22 * ks.length, 22], iconAnchor:[11 * ks.length, 11]}), zIndexOffset:400})
+        .bindTooltip(`${ks.map(k => esc(SEG_ACT[k].n)).join("<br>")}<br><span class="sub">Presencia en ${esc(mn)} según la ${esc(tag)} (símbolo en el municipio, no un punto exacto)</span>`, {direction:"top", offset:[0,-10]})
+        .bindPopup(() => segMunHtml(a, mn), popO).addTo(g);
     }
   }
-  g.on("add", () => { if (!built) { built = true; build(); }
-    const shown = SEG_AT.filter(a => !SHARE?.at?.length || SHARE.at.includes(a.id));
-    const acts = [...new Set(shown.flatMap(a => Object.values(a.mun).flatMap(m => m.act)))];
-    legend = L.control({position:"bottomright"});
-    legend.onAdd = () => { const d = L.DomUtil.create("div", "maplegend seglg");
-      d.innerHTML = `<div class="hd">Seguridad <span>Alertas Tempranas</span></div>
-        <div class="sub">${shown.map(a => esc(a.id)).join(" · ")}</div>
-        <div><span class="sw" style="background:${SEG_COL.mun}22;border-color:${SEG_COL.ver}"></span>Municipio en alerta</div>
-        <div><span class="sw" style="background:${SEG_COL.ver}99;border-color:${SEG_COL.cas}"></span>Vereda / corregimiento nombrado</div>
-        <div><span class="sw dot" style="background:${SEG_COL.cas}"></span>Casco urbano o centro poblado</div>
-        ${shown.some(a => a.min?.length) ? `<div>${segMinIcon(14)} Extracción ilícita de oro</div>` : ""}
-        ${acts.map(k => `<div>${segActIcon(k, 14)} ${esc(SEG_ACT[k].n.replace(/ \(.*\)$/, ""))}</div>`).join("")}
-        <div><span class="sw ln" style="border-color:${SEG_COL.cas}"></span>Corredor (aprox.)</div>`;
-      L.DomEvent.disableClickPropagation(d); return d; };
-    legend.addTo(g._map); });
-  g.on("remove", () => { legend?.remove(); legend = null; });
+  g.on("add", () => { if (!built) { built = true; build(); } SEG_ON.add(a.id); segLegend(g._map); });
+  g.on("remove", () => { const m = SEG_LEG?._map; SEG_ON.delete(a.id); segLegend(m); });
   return g;
 }
 // ---- Mapa para compartir: a signed-in team member picks layers, highlights veredas or municipios and writes a title and notes;
@@ -2565,7 +2585,9 @@ async function shareDecode(){
     let bytes = b64u.dec(data);
     if (k === "1") bytes = await pipeBytes(bytes, new DecompressionStream("deflate-raw"));
     const o = JSON.parse(new TextDecoder().decode(bytes));
-    o.L = Array.isArray(o.L) ? o.L : []; o.h = o.h || {};
+    o.L = Array.isArray(o.L) ? o.L : []; o.h = o.h || {}; o.x = typeof MapAdd !== "undefined" ? MapAdd.unpack(o.x) : [];
+    // links made before each Alerta Temprana had its own layer: "seg" plus the chosen alerts in o.at
+    if (o.L.includes("seg")) o.L = o.L.flatMap(id => id !== "seg" ? [id] : SEG_AT.filter(a => !o.at?.length || o.at.includes(a.id)).map(a => a.lid));
     return o;
   } catch (e) { console.warn("mapa compartido ilegible", e); return {bad:true, L:[], h:{}}; }
 }
@@ -2577,6 +2599,46 @@ const shFindV = (mn, names) => { const vs = shVer(mn); return names.flatMap(n =>
   const ex = vs.filter(([f]) => f[1] === n); return (ex.length ? ex : vs.filter(([f]) => segNorm(f[1]) === segNorm(n))).map(([, vi]) => vi); }); };
 
 // the highlighted areas, as their own toggleable layer
+// ---- Own elements on a shared map: points, lines and polygons drawn in the builder, typed coordinates and imported files
+// (KML, KMZ, shapefile, GeoJSON; read by mapadd.js). Each group is one layer in the shared map's layer list.
+const ADD_DEF = {c:"#c8102e", w:3, o:0.25};
+const ADD_PAL = ["#1e88e5", "#8e24aa", "#2e7d32", "#f57c00", "#6d4c41", "#fdd835"];
+const ADD_T = {p:"Punto", l:"Línea", a:"Polígono"};
+const addKm = pts => pts.reduce((s, p, i) => i ? s + L.latLng(pts[i - 1]).distanceTo(p) : 0, 0) / 1000;
+const addKm2 = ring => { const la0 = ring[0][0] * Math.PI / 180, kx = 111.32 * Math.cos(la0), ky = 110.57; let s = 0;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) s += (ring[j][1] * kx) * (ring[i][0] * ky) - (ring[i][1] * kx) * (ring[j][0] * ky); return Math.abs(s / 2); };
+const fmtDMS = (v, pos, ng) => { const a = Math.abs(v), d = Math.floor(a), m = Math.floor((a - d) * 60), s = ((a - d) * 3600 - m * 60).toFixed(1); return `${d}°${m}'${s}"${v < 0 ? ng : pos}`; };
+function addFeatureLayer(gr){
+  if (!map.getPane("shadd")) map.createPane("shadd").style.zIndex = 450;
+  const g = L.featureGroup(); g._items = [];
+  for (const f of gr.f) {
+    const c = f.c || gr.s.c, w = f.w ?? gr.s.w, o = f.o ?? gr.s.o; let l, info;
+    if (f.t === "p") { l = L.circleMarker(f.g, {pane:"shadd", radius:4 + w, color:"#fff", weight:2, fillColor:c, fillOpacity:1});
+      info = `${f.g[0].toFixed(5)}, ${f.g[1].toFixed(5)}<br><span class="sub">${fmtDMS(f.g[0], "N", "S")} ${fmtDMS(f.g[1], "E", "O")}</span>`; }
+    else if (f.t === "l") { l = L.polyline(f.g, {pane:"shadd", color:c, weight:w, opacity:1, lineCap:"round", lineJoin:"round"});
+      info = `Longitud: ${fmtN(f.g.reduce((s, p) => s + addKm(p), 0), 2)} km`; }
+    else { l = L.polygon(f.g, {pane:"shadd", color:c, weight:w, opacity:1, fillColor:c, fillOpacity:o});
+      info = `Área aprox.: ${fmtN(f.g.reduce((s, p) => s + addKm2(p[0]) - p.slice(1).reduce((h, r) => h + addKm2(r), 0), 0), 2)} km²`; }
+    l.bindPopup(`<div class="flpop"><b>${esc(f.n || ADD_T[f.t])}</b><br><span class="sub">${esc(gr.n)}</span><br>${info}</div>`, {maxWidth:260});
+    if (gr.lb && f.n) l.bindTooltip(esc(f.n), {permanent:true, direction:f.t === "p" ? "right" : "center", offset:f.t === "p" ? [6 + w, 0] : [0, 0], className:"shlab"});
+    l.addTo(g); g._items.push([f, l]);
+  }
+  return g;
+}
+// the symbol of one element for legends and lists
+function addSym(t, c, w = 3, o = 0.25){
+  if (t === "p") return `<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5" fill="${c}" stroke="#fff" stroke-width="2"/><circle cx="8" cy="8" r="6.5" fill="none" stroke="#0003"/></svg>`;
+  if (t === "l") return `<svg width="22" height="12" viewBox="0 0 22 12" aria-hidden="true"><path d="M1 9 8 3 14 8 21 2" fill="none" stroke="${c}" stroke-width="${Math.min(4, w)}" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  return `<svg width="22" height="14" viewBox="0 0 22 14" aria-hidden="true"><path d="M2 12 4 2 15 1 20 8 12 13Z" fill="${c}" fill-opacity="${Math.max(o, 0.12)}" stroke="${c}" stroke-width="${Math.min(3, w)}" stroke-linejoin="round"/></svg>`;
+}
+// legend lines for one group: drawn elements one by one (up to 14), an imported file as one line per kind of element
+function addLegend(gr){
+  const st = f => [f.c || gr.s.c, f.w ?? gr.s.w, f.o ?? gr.s.o];
+  if (gr.drawn && gr.f.length <= 14) return gr.f.map(f => `<div>${addSym(f.t, ...st(f))}${esc(f.n || ADD_T[f.t])}</div>`).join("");
+  const kinds = [...new Set(gr.f.map(f => f.t))];
+  return kinds.map(t => `<div>${addSym(t, gr.s.c, gr.s.w, gr.s.o)}${esc(gr.n)}${kinds.length > 1 ? ` <span class="sub">(${ADD_T[t].toLowerCase()}s)</span>` : ""}</div>`).join("");
+}
+
 function shareHlLayer(s){
   const g = L.featureGroup(), col = s.c || SH_COLORS[0][0]; g._items = new Map();   // "municipio|name" -> polygon, for the zoom list
   map.createPane("shl").style.zIndex = 430;
@@ -2604,19 +2666,21 @@ function shareHlLayer(s){
 }
 
 // Called by renderMap() in shared mode, before the layer control is built: keep only the chosen layers (switched on)
-function shareFilterLayers(groups, hl){
+function shareFilterLayers(groups, hl, adds = []){
   const want = new Set(SHARE.L);
   for (const [, ls] of groups) for (let i = ls.length - 1; i >= 0; i--) {
     const [, l, id] = ls[i];
     if (want.has(id)) { if (!map.hasLayer(l)) l.addTo(map); } else { if (map.hasLayer(l)) map.removeLayer(l); ls.splice(i, 1); }
   }
   for (let i = groups.length - 1; i >= 0; i--) if (!groups[i][1].length) groups.splice(i, 1);
-  if (hl.getLayers().length) { groups.unshift(["Selección", [["Áreas resaltadas", hl, "hl"]]]); hl.addTo(map); }
+  const sel = [...(hl.getLayers().length ? [["Áreas resaltadas", hl, "hl"]] : []), ...adds];
+  for (const [, l, id] of sel) { l._shId = id; l.addTo(map); }
+  if (sel.length) groups.unshift(["Selección", sel]);
 }
 
 const SH_SRC = {dep:"Límites: shapefile del Tolima (MAGNA-SIRGAS), simplificado", mun:"Límites: shapefile del Tolima (MAGNA-SIRGAS), simplificado",
   ver:"Veredas: DANE 2020", eq:"Sismos: USGS (catálogo FDSN, M4+)", movmasa:"Movimientos en masa: SGC (SIMMA)",
-  volc:"Alerta volcánica: SGC", seg:"Seguridad: Defensoría del Pueblo, Sistema de Alertas Tempranas", est:"Estaciones: IDEAM (datos.gov.co)", alert:"Umbrales de nivel: IDEAM (FEWS)",
+  volc:"Alerta volcánica: SGC", ...Object.fromEntries(SEG_AT.map(a => [a.lid, `Seguridad: Defensoría del Pueblo, ${a.id}`])), est:"Estaciones: IDEAM (datos.gov.co)", alert:"Umbrales de nivel: IDEAM (FEWS)",
   davis:"Estaciones Davis: WeatherLink", emb:"Embalses: XM", focos:"Focos de calor: GWIS / NASA FIRMS", fwi:"Peligro de incendio: GWIS (Copernicus)",
   relieve:"Relieve: modelo digital de elevación (38 m)", spi:"SPI-3: lluvia CHIRPS (UCSB), cálculo propio", fc:"Pronóstico: Open-Meteo", suelo:"Humedad del suelo: Open-Meteo", slide:"Riesgo orientativo: Open-Meteo (cálculo propio)", glofas:"Caudales: GloFAS (Copernicus)",
   salud:"Prestadores de salud: REPS (MinSalud)", vias:"Vías: © colaboradores de OpenStreetMap (ODbL); rutas nacionales: INVÍAS", cierres:"Cierres viales: INVÍAS / Policía Nacional (Estado de las vías)", inc:"Eventos: registros de Cruz Roja Tolima", cam:"Cámaras: SGC"};
@@ -2624,7 +2688,7 @@ const shDate = d => d.toLocaleString("es-CO", {timeZone:"America/Bogota", day:"n
 const shDay = s => fmtFecha(s);
 
 // Called by renderMap() in shared mode once the map, the layer control and the default layers exist
-function shareAfterMap({ctrl, hl}){
+function shareAfterMap({ctrl, hl, adds = []}){
   const S = SHARE, box = document.getElementById("share");
   L.control.scale({imperial:false, position:"bottomleft", maxWidth:160}).addTo(map);
   const na = L.control({position:"topleft"});
@@ -2633,7 +2697,11 @@ function shareAfterMap({ctrl, hl}){
     return d; };
   na.addTo(map);
   // where to look: the highlighted areas, else the view the builder had
-  const fit = () => { if (hl.getLayers().length) map.fitBounds(hl.getBounds(), {padding:[24, 24], maxZoom:13});
+  // (plus the author's own elements)
+  const fit = () => { const b = L.latLngBounds([]);
+    if (hl.getLayers().length) b.extend(hl.getBounds());
+    for (const [, l] of adds) if (l.getLayers().length) b.extend(l.getBounds());
+    if (b.isValid()) map.fitBounds(b, {padding:[24, 24], maxZoom:13});
     else if (Array.isArray(S.v)) map.setView([S.v[0], S.v[1]], S.v[2]); };
   fit(); box._fit = fit;
   // the list of highlighted places, each one zooms to its area
@@ -2648,6 +2716,17 @@ function shareAfterMap({ctrl, hl}){
     const p = hl._items.get(b.dataset.shz); if (!p) return;
     map.fitBounds(p.getBounds(), {padding:[30, 30], maxZoom:14});
     const q = p instanceof L.GeoJSON ? p.getLayers()[0] : p; q?.openPopup(); });
+  // the author's own named elements, each one zooms to itself
+  const adl = box.querySelector("#shaddl"); let nAdd = 0;
+  adl.innerHTML = S.x.map((gr, gi) => { const named = adds[gi][1]._items.filter(([f]) => f.n); if (!named.length) return "";
+    const shown = named.slice(0, 40); nAdd += shown.length;
+    return `<div class="shgrp"><b>${esc(gr.n)}</b><div>${shown.map(([f], k) => `<button type="button" data-sha="${gi}|${adds[gi][1]._items.indexOf(named[k])}">${esc(f.n)}</button>`).join("")}${named.length > 40 ? ` <span class="sub">y ${named.length - 40} más</span>` : ""}</div></div>`; }).join("");
+  adl.closest(".shsec").hidden = !nAdd;
+  adl.addEventListener("click", e => { const b = e.target.closest("[data-sha]"); if (!b) return;
+    const [gi, k] = b.dataset.sha.split("|").map(Number), gl = adds[gi][1], l = gl._items[k]?.[1]; if (!l) return;
+    if (!map.hasLayer(gl)) gl.addTo(map);
+    if (l.getBounds) map.fitBounds(l.getBounds(), {padding:[30, 30], maxZoom:15}); else map.setView(l.getLatLng(), Math.max(map.getZoom(), 14));
+    l.openPopup(); });
   // legend of what is on the map now (it follows the layer switches)
   const lg = box.querySelector("#shlg");
   const sw = (fill, line, extra = "") => `<span class="shsw" style="background:${fill};border-color:${line};${extra}"></span>`;
@@ -2661,6 +2740,8 @@ function shareAfterMap({ctrl, hl}){
     eq:() => `<div class="shlg-eq"><b>Sismos M4+</b> <span class="sub">(número = magnitud; ${S.eq ? `${shDay(S.eq.f)} a ${shDay(S.eq.t)}` : "último año"})</span><br>`
       + [["#ffd21f", "24 h"], ["#ff8a3d", "semana"], ["#c77dff", "mes"], ["#b0b7c3", "más antiguo"]].map(([c, t]) => `<span><span class="shdot" style="background:${c}"></span>${t}</span>`).join("") + `</div>`,
   };
+  S.x.forEach((gr, i) => { items2["add" + i] = () => addLegend(gr);
+    SH_SRC["add" + i] = gr.drawn ? "Elementos dibujados y coordenadas: autor del mapa" : `Capa agregada por el autor del mapa: ${gr.n}`; });
   const ids = new Map(); for (const o of ctrl._layers) if (o.overlay) { const id = o.layer._shId; if (id) ids.set(id, o.layer); }
   function drawLegend(){
     const on = [...ids].filter(([, l]) => map.hasLayer(l)).map(([id]) => id);
@@ -2705,6 +2786,7 @@ function shareBuildPage(){
       <aside class="shside">
         ${S.n ? `<div class="shsec"><h3>Notas</h3><div class="shnotes" id="shnotes"></div></div>` : ""}
         <div class="shsec"><h3>Áreas resaltadas</h3><div id="shhl"></div></div>
+        <div class="shsec" hidden><h3>Elementos agregados</h3><div id="shaddl"></div></div>
         <div class="shsec"><h3>Convenciones</h3><div id="shlg"></div><div id="shlgmore"></div></div>
         <div class="shsec shhelp"><h3>Cómo usar</h3><div class="sub">Con el botón de capas (arriba a la derecha del mapa) puede encender o apagar cada capa incluida. Toque un área o un símbolo para ver su información.</div></div>
         <div class="shsec"><h3>Fuentes</h3><div class="sub" id="shsrc"></div>
@@ -2815,7 +2897,12 @@ function shareBuilder(){
   document.body.appendChild(dlg);
   const hl = new Map();   // municipio -> Set of vereda names ("*" = the whole municipio)
   let col = SH_COLORS[0][0];
+  // own elements: [{n, s:{c, w, o}, lb, drawn?, f:[features]}]; the drawn group holds drawn shapes and typed coordinates
+  const adds = []; let prev = null, drawing = null;
+  const drawnGroup = () => { let g = adds.find(x => x.drawn); if (!g) { g = {n:"Puntos y dibujos", s:{...ADD_DEF}, lb:true, drawn:true, f:[]}; adds.unshift(g); } return g; };
   btn.addEventListener("click", open);
+  const showPrev = () => { prev?.remove(); prev = L.featureGroup(adds.filter(g => g.f.length).map(addFeatureLayer)).addTo(map); };
+  dlg.addEventListener("close", () => { if (!drawing) { prev?.remove(); prev = null; } });
   function open(){
     if (!map) { alert("Espere a que cargue el mapa."); return; }
     // pre-ticked: the boundaries plus whatever the user switched on (not the layers the dashboard shows by default)
@@ -2837,10 +2924,19 @@ function shareBuilder(){
         <div class="row"><span>Color:</span>${SH_COLORS.map(([c, n], i) => `<label class="mcol" title="${n}"><input type="radio" name="mdl_c" value="${c}" ${i ? "" : "checked"}><span style="background:${c}"></span></label>`).join("")}
           <label class="ch2"><input type="checkbox" id="mdl_lb" checked> Mostrar los nombres en el mapa</label></div>
       </fieldset>
+      <fieldset><legend>Elementos propios</legend>
+        <p class="m" style="margin:0">Dibuje sobre el mapa, escriba coordenadas o importe un archivo (KML, KMZ, shapefile en .zip o GeoJSON). Cada archivo queda como una capa.</p>
+        <div class="row"><button type="button" class="btn" data-draw="p">📍 Punto</button><button type="button" class="btn" data-draw="l">〰️ Línea</button><button type="button" class="btn" data-draw="a">⬟ Polígono</button>
+          <button type="button" class="btn" id="mdl_cbtn" aria-expanded="false">🧭 Coordenadas</button>
+          <label class="btn mfile">📂 Importar archivo<input type="file" id="mdl_file" multiple accept=".kml,.kmz,.zip,.shp,.dbf,.prj,.cpg,.shx,.geojson,.json"></label></div>
+        <div id="mdl_cbox" hidden><label class="f">Coordenadas, una por línea, con su nombre <textarea id="mdl_ct" rows="4" placeholder="Albergue escuela; 3.7243, -75.4843&#10;Puente El Limón; 3°43'12&quot;N 75°29'05&quot;O&#10;(también se puede pegar desde Excel: nombre, latitud, longitud)"></textarea></label>
+          <div class="row"><button type="button" class="btn go" id="mdl_cadd">Agregar puntos</button><span class="m" id="mdl_cmsg"></span></div></div>
+        <div class="m" id="mdl_imsg"></div>
+        <div id="mdl_adds" class="madds"></div>
+      </fieldset>
       <fieldset><legend>Capas incluidas</legend><p class="m" style="margin:0">Vienen marcados los límites y las capas que usted encendió en el tablero.</p>
         <div class="mlayers">${groups.map(([g, ls]) => `<div><div class="mg">${esc(g)}</div>${ls.map(([lab, id]) => `<label class="ch2"><input type="checkbox" value="${esc(id)}" ${active.has(id) ? "checked" : ""}> ${esc(lab)}</label>`).join("")}</div>`).join("")}</div>
         <div id="mdl_eq" class="row" hidden><span>Sismos desde</span><input type="date" id="mdl_ef" max="${today}"><span>hasta</span><input type="date" id="mdl_et" max="${today}"></div>
-        <div id="mdl_at" hidden><span class="m">Alertas Tempranas a incluir:</span>${SEG_AT.map((a, i) => `<label class="ch2"><input type="checkbox" value="${esc(a.id)}" checked> ${esc(a.n)} (${esc(fmtFecha(a.f))})</label>`).join("")}</div>
       </fieldset>
       <div class="row"><label>Mapa base <select id="mdl_b">${BASEMAPS.map(b => `<option value="${b.id}" ${b.id === CUR_BASE ? "selected" : ""}>${esc(b.short)}</option>`).join("")}</select></label></div>
       <div class="row mfoot"><span class="m" id="mdl_msg"></span><button type="button" class="btn" id="mdl_pv">Vista previa</button><button type="button" class="btn go" id="mdl_go">Crear enlace</button></div>
@@ -2850,7 +2946,7 @@ function shareBuilder(){
     // SEG_AT is newest first; keep the one-per-row checkbox list short when there is only one alert
     $("#mdl_ef").value = EQ_RANGE.from || eqYmd(new Date(Date.now() - 365 * 864e5)); $("#mdl_et").value = EQ_RANGE.to || today;
     const syncLayers = () => { const ch = new Set([...dlg.querySelectorAll(".mlayers input:checked")].map(i => i.value));
-      $("#mdl_eq").hidden = !ch.has("eq"); $("#mdl_at").hidden = !ch.has("seg") || SEG_AT.length < 2; };
+      $("#mdl_eq").hidden = !ch.has("eq"); };
     dlg.querySelector(".mlayers").addEventListener("change", syncLayers); syncLayers();
     dlg.querySelectorAll("[name=mdl_c]").forEach(r => { r.checked = r.value === col; r.onchange = () => col = r.value; });
     const listV = () => {
@@ -2871,19 +2967,78 @@ function shareBuilder(){
     $("#mdl_sel").onclick = e => { const b = e.target.closest("[data-rm]"); if (!b) return; const [mn, n] = b.dataset.rm.split("|");
       const s = hl.get(mn); s?.delete(n); if (s && !s.size) hl.delete(mn); drawSel(); if ($("#mdl_mu").value === mn) listV(); };
     listV(); drawSel();
+    // ---- own elements
+    const COLS = [["#c8102e", "Rojo"], ["#1e88e5", "Azul"], ["#2e7d32", "Verde"], ["#f57c00", "Naranja"], ["#8e24aa", "Morado"], ["#fdd835", "Amarillo"], ["#6d4c41", "Café"], ["#17221f", "Negro"], ["#ffffff", "Blanco"]];
+    const WS = [1, 2, 3, 4, 6], OS = [[0, "sin relleno"], [0.15, "15 %"], [0.25, "25 %"], [0.4, "40 %"], [0.6, "60 %"]];
+    const opt = (list, v) => list.map(([x, n]) => `<option value="${x}" ${String(x) === String(v) ? "selected" : ""}>${n}</option>`).join("");
+    const colSel = (v, a) => `<select ${a} aria-label="Color">${COLS.some(([x]) => x === v) ? "" : `<option value="${esc(v)}" selected>Otro color</option>`}${opt(COLS, v)}</select>`;
+    const styleCtl = (st, kinds, a) => colSel(st.c, a + ' data-k="c"')
+      + (kinds.some(t => t !== "p") || kinds.includes("p") ? `<select ${a} data-k="w" aria-label="${kinds.every(t => t === "p") ? "Tamaño" : "Grosor de línea"}">${opt(WS.map(w => [w, (kinds.every(t => t === "p") ? "tamaño " : "línea ") + w]), st.w)}</select>` : "")
+      + (kinds.includes("a") ? `<select ${a} data-k="o" aria-label="Relleno">${opt(OS.map(([x, n]) => [x, "relleno " + n]), st.o)}</select>` : "");
+    const drawAdds = () => {
+      for (let i = adds.length - 1; i >= 0; i--) if (adds[i].drawn && !adds[i].f.length) adds.splice(i, 1);
+      $("#mdl_adds").innerHTML = adds.map((g, gi) => {
+        const kinds = [...new Set(g.f.map(f => f.t))], n = g.f.length;
+        const head = `<div class="row mah"><input type="text" data-ag="${gi}" data-k="n" value="${esc(g.n)}" maxlength="80" aria-label="Nombre de la capa">
+          <label class="ch2"><input type="checkbox" data-ag="${gi}" data-k="lb" ${g.lb ? "checked" : ""}> Nombres en el mapa</label>
+          <button type="button" class="btn mrm" data-rmg="${gi}">✕ Quitar capa</button></div>`;
+        if (g.drawn) return `<div class="mag">${head}${g.f.map((f, fi) => { const a = `data-ag="${gi}" data-f="${fi}"`, st = {c:f.c || g.s.c, w:f.w ?? g.s.w, o:f.o ?? g.s.o};
+          return `<div class="row maf"><span class="msym">${addSym(f.t, st.c, st.w, st.o)}</span><input type="text" ${a} data-k="n" value="${esc(f.n)}" maxlength="80" placeholder="Nombre (${ADD_T[f.t].toLowerCase()})" aria-label="Nombre">${styleCtl(st, [f.t], a)}<button type="button" class="mx2" ${a} data-rmf aria-label="Quitar">✕</button></div>`; }).join("")}</div>`;
+        const cnt = kinds.map(t => `${g.f.filter(f => f.t === t).length} ${{p:"punto", l:"línea", a:"polígono"}[t]}${g.f.filter(f => f.t === t).length === 1 ? "" : t === "l" ? "s" : "s"}`).join(", ");
+        return `<div class="mag">${head}<div class="row maf"><span class="msym">${kinds.map(t => addSym(t, g.s.c, g.s.w, g.s.o)).join("")}</span>${styleCtl(g.s, kinds, `data-ag="${gi}"`)}
+          ${g.fields?.length ? `<select data-ag="${gi}" data-k="nf" aria-label="Campo con el nombre"><option value="">Sin nombres</option>${g.fields.map(k => `<option ${k === g.nf ? "selected" : ""}>${esc(k)}</option>`).join("")}</select>` : ""}
+          <span class="m">${cnt}</span></div></div>`;
+      }).join("");
+      showPrev();
+    };
+    $("#mdl_adds").addEventListener("keydown", e => { if (e.key === "Enter" && e.target.type === "text") { e.preventDefault(); e.target.blur(); } });
+    $("#mdl_adds").addEventListener("input", e => { const i = e.target, g = adds[i.dataset.ag]; if (!g || i.type !== "text") return;
+      (i.dataset.f != null ? g.f[i.dataset.f] : g).n = i.value; });
+    $("#mdl_adds").addEventListener("change", e => { const i = e.target, g = adds[i.dataset.ag]; if (!g) return; const k = i.dataset.k;
+      if (i.type === "text") { showPrev(); return; }
+      if (k === "lb") g.lb = i.checked;
+      else if (k === "nf") { g.nf = i.value; MapAdd.setNames({features:g.f, props:g.props}, g.nf); g.f.forEach(f => { if (!g.nf) f.n = ""; }); }
+      else { const v = k === "c" ? i.value : +i.value; if (i.dataset.f != null) g.f[i.dataset.f][k] = v; else g.s[k] = v; }
+      drawAdds(); });
+    $("#mdl_adds").addEventListener("click", e => { const b = e.target.closest("[data-rmg],[data-rmf]"); if (!b) return;
+      if (b.dataset.rmg != null) adds.splice(+b.dataset.rmg, 1); else adds[b.dataset.ag].f.splice(+b.dataset.f, 1); drawAdds(); });
+    $("#mdl_cbtn").onclick = () => { const bx = $("#mdl_cbox"); bx.hidden = !bx.hidden; $("#mdl_cbtn").setAttribute("aria-expanded", !bx.hidden); if (!bx.hidden) $("#mdl_ct").focus(); };
+    $("#mdl_cadd").onclick = () => { const r = parseNamedCoords($("#mdl_ct").value), g = drawnGroup();
+      for (const {n, ll} of r.ok) g.f.push({t:"p", n, g:ll});
+      $("#mdl_cmsg").innerHTML = (r.ok.length ? `✓ ${r.ok.length} ${r.ok.length === 1 ? "punto agregado" : "puntos agregados"}.` : "")
+        + (r.bad.length ? ` <span class="bad">No se entendieron las líneas ${r.bad.join(", ")}.</span>` : "");
+      if (r.ok.length) { $("#mdl_ct").value = r.bad.length ? $("#mdl_ct").value.split(/\r?\n/).filter((_, i) => r.bad.includes(i + 1)).join("\n") : "";
+        drawAdds(); if (prev?.getLayers().length) map.fitBounds(prev.getBounds(), {padding:[30, 30], maxZoom:14}); } };
+    $("#mdl_file").onchange = async e => { const files = [...e.target.files]; e.target.value = ""; if (!files.length) return;
+      const im = $("#mdl_imsg"); im.textContent = "Leyendo el archivo…";
+      try { const r = await MapAdd.readFiles(files); if (!r.features.length) throw new Error("El archivo no tiene puntos, líneas ni polígonos.");
+        const used = new Set(adds.map(g => g.s.c)), c = ADD_PAL.find(x => !used.has(x)) || ADD_PAL[adds.length % ADD_PAL.length];
+        adds.push({n:r.name || "Capa importada", s:{c, w:2, o:0.25}, lb:false, f:r.features, fields:r.fields, props:r.props, nf:r.nameField || ""});
+        im.textContent = ""; drawAdds(); map.fitBounds(prev.getLayers().at(-1).getBounds(), {padding:[30, 30], maxZoom:14});
+      } catch (err) { im.innerHTML = `<span class="bad">${esc(err.message || "No se pudo leer el archivo.")}</span>`; } };
+    dlg.querySelectorAll("[data-draw]").forEach(b => b.onclick = () => startDraw(b.dataset.draw));
+    dlg._redraw = drawAdds;
+    drawAdds();
     const build = async () => {
       const t = $("#mdl_ti").value.trim(); if (!t) { $("#mdl_ti").focus(); throw new Error("Escriba un título para el mapa."); }
       const L_ = [...dlg.querySelectorAll(".mlayers input:checked")].map(i => i.value);
       const h = {}; for (const [mn, s] of hl) h[mn] = s.size === 1 && s.has("*") ? "*" : [...s];
-      if (!L_.length && !Object.keys(h).length) throw new Error("Elija al menos una capa o un área para resaltar.");
+      const xs = adds.filter(g => g.f.length);
+      if (!L_.length && !Object.keys(h).length && !xs.length) throw new Error("Elija al menos una capa, un área para resaltar o un elemento propio.");
       const c = map.getCenter();
       const o = {t, p:$("#mdl_pa").value.trim() || undefined, n:$("#mdl_no").value.trim() || undefined, a:IncStore.handle?.() || undefined,
         d:new Date().toISOString().slice(0, 16) + "Z", L:L_, h, c:col, lb:$("#mdl_lb").checked ? 1 : 0, b:$("#mdl_b").value,
         v:[+c.lat.toFixed(4), +c.lng.toFixed(4), map.getZoom()]};
       if (L_.includes("eq")) { const f = $("#mdl_ef").value, to = $("#mdl_et").value; if (f && to && f <= to) o.eq = {f, t:to}; }
-      if (L_.includes("seg")) o.at = [...dlg.querySelectorAll("#mdl_at input:checked")].map(i => i.value);
-      return location.origin + location.pathname + "#mapa=" + await shareEncode(o);
+      // own elements: imported shapes are simplified only as much as the link needs (drawn ones never)
+      let enc, tol = 0;
+      for (;;) { if (xs.length) o.x = MapAdd.pack(xs, tol); enc = await shareEncode(o);
+        if (enc.length <= 60000 || !xs.some(g => !g.drawn) || tol >= 0.004) break; tol = tol ? tol * 2 : 0.00005; }
+      if (enc.length > 120000) throw new Error("Los archivos importados son demasiado grandes para un enlace. Quite alguno o use uno más sencillo.");
+      simp = tol > 0.00005 ? tol : 0;
+      return location.origin + location.pathname + "#mapa=" + enc;
     };
+    let simp = 0;
     const msg = t => $("#mdl_msg").innerHTML = t;
     $("#mdl_pv").onclick = async () => { try { msg(""); window.open(await build(), "_blank", "noopener"); } catch (e) { msg(`<span class="bad">${esc(e.message)}</span>`); } };
     $("#mdl_go").onclick = async () => { try { msg("");
@@ -2891,6 +3046,8 @@ function shareBuilder(){
       const wa = `🗺️ *${t}*\n${pa ? `Para: ${pa}\n` : ""}Mapa de Cruz Roja Tolima (se puede imprimir o guardar como PDF):\n${url}`;
       const out = $("#mdl_out"); out.hidden = false;
       out.innerHTML = `<label class="f">Enlace del mapa (${url.length} caracteres) <input type="text" readonly id="mdl_url"></label>
+        ${simp ? `<p class="m">Para que quepan en el enlace, las formas importadas se simplificaron (detalle de unos ${Math.round(simp * 111000)} m).</p>` : ""}
+        ${url.length > 8000 ? `<p class="m">Es un enlace largo: por WhatsApp o correo puede llegar cortado. Si pasa, use «Copiar enlace» y péguelo en el mensaje.</p>` : ""}
         <div class="row"><button type="button" class="btn go" id="mdl_cp">Copiar enlace</button>
           <a class="btn" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(wa)}">WhatsApp</a>
           <a class="btn" href="mailto:?subject=${encodeURIComponent(t)}&body=${encodeURIComponent(wa.replace(/\*/g, ""))}">Correo</a>
@@ -2900,7 +3057,40 @@ function shareBuilder(){
       $("#mdl_cp").onclick = async () => { try { await navigator.clipboard.writeText(url); $("#mdl_cp").textContent = "✓ Copiado"; } catch { $("#mdl_url").select(); document.execCommand("copy"); $("#mdl_cp").textContent = "✓ Copiado"; } };
       out.scrollIntoView({block:"nearest"});
     } catch (e) { msg(`<span class="bad">${esc(e.message)}</span>`); } };
-    dlg.showModal();
+    dlg.showModal(); showPrev();
+  }
+  // ---- drawing on the dashboard map: the dialog hides, a bar over the map guides the user
+  function startDraw(t){
+    const T = {p:"Toque el mapa donde va el punto.", l:"Toque cada punto de la línea y luego «Terminar».", a:"Toque cada vértice del polígono y luego «Terminar»."};
+    drawing = {t, pts:[]}; dlg.close(); map.closePopup();
+    const mc = map.getContainer(), tmp = L.featureGroup().addTo(map);
+    const bar = L.DomUtil.create("div", "mdraw", mc);
+    bar.innerHTML = `<b>${ADD_T[t]}</b> <span>${T[t]}</span><span class="mdb">${t === "p" ? "" : `<button type="button" class="btn" data-a="undo">Deshacer</button><button type="button" class="btn go" data-a="ok" disabled>Terminar</button>`}<button type="button" class="btn" data-a="x">Cancelar</button></span>`;
+    L.DomEvent.disableClickPropagation(bar);
+    mc.classList.add("measuring"); map.doubleClickZoom.disable();
+    mc.scrollIntoView({block:"center", behavior:"smooth"});
+    const need = t === "l" ? 2 : 3;
+    const redraw = () => { tmp.clearLayers(); const P = drawing.pts;
+      if (P.length > 1) (t === "a" ? L.polygon(P, {color:"#c8102e", weight:3, fillOpacity:0.15, dashArray:"6 4", interactive:false}) : L.polyline(P, {color:"#c8102e", weight:3, dashArray:"6 4", interactive:false})).addTo(tmp);
+      P.forEach((p, i) => L.circleMarker(p, {radius:5, color:"#fff", weight:2, fillColor:i ? "#c8102e" : "#0b2a5b", fillOpacity:1, interactive:false}).addTo(tmp));
+      const ok = bar.querySelector("[data-a=ok]"); if (ok) ok.disabled = P.length < need; };
+    const onClick = ev => {
+      if (ev.target.closest(".leaflet-control, .leaflet-popup, .mdraw")) return;
+      if (map.dragging && map.dragging.moved()) return;
+      ev.stopImmediatePropagation(); ev.preventDefault();
+      const ll = map.mouseEventToLatLng(ev); drawing.pts.push([+ll.lat.toFixed(6), +ll.lng.toFixed(6)]);
+      if (t === "p") end(true); else redraw(); };
+    mc.addEventListener("click", onClick, true);
+    function end(keep){
+      const P = drawing.pts;
+      if (keep && P.length >= (t === "p" ? 1 : need)) drawnGroup().f.push({t, n:"", g:t === "p" ? P[0] : t === "l" ? [P] : [[P]]});
+      mc.removeEventListener("click", onClick, true); mc.classList.remove("measuring"); map.doubleClickZoom.enable();
+      tmp.remove(); bar.remove(); drawing = null;
+      dlg.showModal(); dlg._redraw?.();
+      if (keep) { const ins = dlg.querySelectorAll('#mdl_adds .maf input[type=text]'); ins[ins.length - 1]?.focus(); ins[ins.length - 1]?.scrollIntoView({block:"center"}); }
+    }
+    bar.addEventListener("click", e => { const a = e.target.closest("[data-a]")?.dataset.a;
+      if (a === "undo") { drawing.pts.pop(); redraw(); } else if (a === "ok") end(true); else if (a === "x") end(false); });
   }
 }
 // ---- Official IDEAM alerts in CAP format (Common Alerting Protocol). A scheduled GitHub Action (tools/ideam_cap.py) reads
@@ -2998,6 +3188,35 @@ function parseCoord(t){
   const [d, m = 0, s2 = 0] = nums;
   if (m >= 60 || s2 >= 60) return NaN;
   return (neg ? -1 : 1) * (d + m / 60 + s2 / 3600);
+}
+// a coordinate pair in one piece ("4.4389, -75.4277", "4,4389 -75,4277", "4°26'20\"N 75°25'40\"O"); null when unreadable
+function parsePair(t){
+  t = String(t || "").trim();
+  const p = t.match(/^(.+?[NS])\s*[,;]?\s*(.+[EOW])$/i) || t.match(/^([-+]?\d+(?:[.,]\d+)?)\s*[;\s]\s*([-+]?\d+(?:[.,]\d+)?)$/) || t.match(/^([-+]?\d+\.\d+)\s*,\s*([-+]?\d+\.\d+)$/);
+  if (!p) return null;
+  let lat = parseCoord(p[1]), lng = parseCoord(p[2]);
+  if (isNaN(lat) || isNaN(lng)) return null;
+  if (Math.abs(lat) > 60 && Math.abs(lng) < 30) [lat, lng] = [lng, lat];   // typed in the other order
+  if (lng > 0 && !/[EOW]/i.test(p[2])) lng = -lng;                         // Colombia is west of Greenwich
+  if (Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
+  return [+lat.toFixed(6), +lng.toFixed(6)];
+}
+// several named points, one per line: "Nombre; lat, lon", "Nombre<tab>lat<tab>lon" (pasted from Excel), "lat, lon Nombre" or just "lat, lon"
+function parseNamedCoords(text){
+  const ok = [], bad = [];
+  String(text || "").split(/\r?\n/).forEach((line, i) => {
+    const t = line.trim(); if (!t) return;
+    const parts = t.split(/\t|;|\|/).map(x => x.trim()).filter(Boolean); let ll = null, name = "";
+    if (parts.length >= 3) { ll = parsePair(parts[1] + " " + parts[2]); name = parts[0];
+      if (!ll) { ll = parsePair(parts[0] + " " + parts[1]); name = parts.slice(2).join(" "); } }
+    else if (parts.length === 2) { ll = parsePair(parts[1]); name = parts[0]; if (!ll) { ll = parsePair(parts[0]); name = parts[1]; } }
+    if (!ll) { const w = t.split(/\s+/);   // name before or after the pair, separated by spaces only
+      for (let k = Math.min(w.length, 8); k >= 1 && !ll; k--) {
+        const tail = parsePair(w.slice(-k).join(" ")); if (tail) { ll = tail; name = w.slice(0, -k).join(" "); break; }
+        const head = parsePair(w.slice(0, k).join(" ")); if (head) { ll = head; name = w.slice(k).join(" "); } } }
+    if (ll) ok.push({n:name.replace(/^[,;:\-–\s]+|[,;:\-–\s]+$/g, ""), ll}); else bad.push(i + 1);
+  });
+  return {ok, bad};
 }
 function initCoordBox(map){
   const $c = id => document.getElementById(id), msg = $c("xmsg"); let mk = null;
@@ -3554,10 +3773,10 @@ const INFO = {
      <span style="color:#8d5524">●</span> deslizamiento · <span style="color:#e0a100">●</span> caída (de roca, detritos o tierra) · <span style="color:#00897b">●</span> flujo (de lodo, detritos o tierra, avalanchas) · <span style="color:#7cb342">●</span> reptación · <span style="color:#616161">●</span> otros (volcamiento, deformaciones).</p>
      <p>Es un inventario histórico: muestra dónde ya ha habido movimientos, que suelen repetirse con lluvias fuertes, no alertas actuales. Toque un punto para ver tipo, subtipo, municipio y código SIMMA. El archivo del inventario no trae la fecha de cada evento; la fecha se puede consultar con el código en el SIMMA. Más información en <a href="https://simma.sgc.gov.co" target="_blank" rel="noopener">simma.sgc.gov.co</a>.</p>`],
   seguridad: ["Seguridad: Alertas Tempranas (Defensoría del Pueblo)",
-    `<p>Zonas advertidas por el <b>Sistema de Alertas Tempranas</b> de la Defensoría del Pueblo por riesgo de violaciones a los derechos humanos y al DIH relacionadas con el conflicto armado. Ahora muestra dos alertas vigentes: la <b>Alerta Temprana 031 de 2026</b> (18 nov 2026, riesgo <b>alto</b>) para Ataco, Chaparral, Rioblanco y Planadas, y la <b>Alerta Temprana 029 de 2026</b> (3 nov 2026, riesgo <b>alto</b>) para Rovira, San Antonio y Roncesvalles.</p>
-     <p>Los municipios de cada alerta van en azul tenue; los corregimientos, veredas y cascos urbanos que nombra la alerta, en un azul más oscuro. Los triángulos rojos son sectores con extracción ilícita de oro, y los símbolos de estrella y círculo indican los grupos armados presentes en cada municipio, como en los mapas de la Defensoría.</p>
-     <p><b>Toque una vereda</b> para ver lo que la alerta dice de ese lugar en concreto, citado textualmente y con la página del PDF (por ejemplo, capturas, explosivos, reuniones impuestas o corredores). Si la alerta solo la marca en su mapa de localización, se indica así y se cita lo que dice del municipio. El resumen del municipio queda debajo, plegado.</p>
-     <p><b>Ubicaciones aproximadas:</b> la alerta da los lugares por nombre. Se buscaron en la capa de veredas del DANE (2020) y, si no es una vereda, en OpenStreetMap. Algunos lugares no se encontraron y solo aparecen en el texto (AT 031: Aponte, La Hamaca, Apa, El Oso, río Mendarco; AT 029: Las Brisas, La Unión, Las Palmas, Paraíso Alto–Los Rusos, Portugal, El Volga, Vega, Cañón de La Linda). Los símbolos de grupos armados no marcan un punto exacto y los corredores son líneas rectas entre los lugares que unen.</p>`],
+    `<p>Zonas advertidas por el <b>Sistema de Alertas Tempranas</b> de la Defensoría del Pueblo por riesgo de violaciones a los derechos humanos y al DIH relacionadas con el conflicto armado. Cada alerta es una capa propia, para poder distinguirlas: la <b>AT 031-26</b> (18 nov 2026, riesgo <b>alto</b>) para Ataco, Chaparral, Rioblanco y Planadas, y la <b>AT 029-26</b> (3 nov 2026, riesgo <b>alto</b>) para Rovira, San Antonio y Roncesvalles.</p>
+     <p><b>Solo se dibuja lo que la alerta nombra o mapea.</b> Los municipios van en azul tenue. En azul oscuro van las veredas y los corregimientos de la «Localización geográfica del riesgo» de cada alerta, buscados por su nombre en la capa de veredas del DANE (2020); la AT 029 usa en su mapa esas mismas veredas del DANE. Los puntos son los centros poblados que nombra la alerta (OpenStreetMap). Los triángulos rojos son los sectores con extracción ilícita de oro que nombra la AT 031. Los símbolos de grupos armados marcan su presencia en el municipio, no un punto exacto.</p>
+     <p><b>Corredores:</b> solo los de la AT 029, que su Mapa 1 (p. 14) dibuja como flechas rectas entre lugares. Los de la AT 031 siguen las vías en su mapa, así que no se dibujan y aparecen solo en el texto.</p>
+     <p><b>Toque una vereda</b> para ver lo que la alerta dice de ese lugar, citado textualmente y con la página del PDF. Si la alerta no da hechos propios de esa vereda, se indica y se cita lo que dice del municipio. Lugares que la alerta nombra pero que no tienen una ubicación segura quedan solo en el texto (por ejemplo, Aponte, La Hamaca, Apa, Palmichara, río Mendarco, Riomanso, Florida Baja, Portugal, Las Brisas, La Unión y Las Palmas).</p>`],
   cap: ["Alertas oficiales del IDEAM (CAP)",
     `<p>Alertas que publica el <b>IDEAM</b> en el formato internacional <b>CAP</b> (Common Alerting Protocol) para deslizamientos, incendios forestales, crecientes súbitas y tiempo severo. Aquí solo se muestran las que tocan el Tolima y siguen vigentes.</p>
      <p><span class="vlvl" style="background:#fdd835;color:#222">Amarilla</span> probabilidad baja: esté atento · <span class="vlvl" style="background:#f57c00;color:#fff">Naranja</span> probabilidad moderada: prepárese · <span class="vlvl" style="background:#d32f2f;color:#fff">Roja</span> probabilidad alta: actúe.</p>
@@ -3719,7 +3938,7 @@ function renderMap(){
       ["Salud", [
         [`Hospitales y prestadores de salud (REPS) ${infoBtn("salud", "prestadores de salud")}`, buildSaludLayer(), "salud"]]],
       ["Seguridad", [
-        [`Alertas Tempranas (Defensoría) ${infoBtn("seguridad", "alertas tempranas")}`, buildSegLayer(), "seg"]]],
+        ...SEG_AT.map(a => [`Defensoría ${esc(a.id)} · ${esc(a.lugares)} ${infoBtn("seguridad", "alertas tempranas")}`, buildSegLayer(a), a.lid])]],
       ["Infraestructura", [
         [`Vías (OpenStreetMap) ${infoBtn("vias", "vías")}`, buildViasLayer(), "vias"],
         [`Cierres viales (INVÍAS) ${infoBtn("cierres", "cierres viales")}`, buildCierresLayer(), "cierres"]]],
@@ -3730,14 +3949,16 @@ function renderMap(){
         [`Movimientos en masa (SGC, ${MOVMASA.length}) ${infoBtn("movmasa", "movimientos en masa")}`, buildMovLayer(), "movmasa"],
         [`Alerta volcánica (SGC) ${infoBtn("volcanes", "alerta volcánica")}`, buildVolcLayer(), "volc"],
         [`Clima histórico por municipio (CHIRPS desde 1981) ${infoBtn("clima", "clima histórico")}`, buildClimaLayer(), "clima"],
-        [`Sequía o exceso de lluvia, SPI-3 (CHIRPS) ${infoBtn("spi", "SPI")}`, buildSpiLayer(TOLIMA_GEO.mun), "spi"]]],
+        [`Sequía o exceso de lluvia, SPI-3 (CHIRPS) ${infoBtn("spi", "SPI")}`, buildSpiLayer(TOLIMA_GEO.mun), "spi"],
+        [`Pérdida de bosque y biomasa por municipio (2001–2025) ${infoBtn("bosque", "pérdida de bosque")}`, buildBosqueLayer(TOLIMA_GEO.mun), "bosque"]]],
     ];
     const inGroup = new Set(LAYER_GROUPS.flatMap(([, ls]) => ls.map(([, l]) => l)));
     for (const o of Object.values(SAT)) if (!inGroup.has(o.layer)) LAYER_GROUPS.find(([g]) => g === "Clima actual")[1].push(satL(Object.keys(SAT).find(k => SAT[k] === o)));
     for (const [, ls] of LAYER_GROUPS) for (const [, l, id] of ls) l._shId = id;
     SHARE_LAYERS = LAYER_GROUPS.map(([g, ls]) => [g, ls.map(([lab, l, id]) => [plainLabel(lab), id, l])]);
     const shHl = SHARE ? shareHlLayer(SHARE) : null;
-    if (SHARE) shareFilterLayers(LAYER_GROUPS, shHl);
+    const shAdd = SHARE ? SHARE.x.map((gr, i) => [esc(gr.n), addFeatureLayer(gr), "add" + i]) : [];
+    if (SHARE) shareFilterLayers(LAYER_GROUPS, shHl, shAdd);
     const groupOf = new Map();
     const overlays = {};
     for (const [gname, ls] of LAYER_GROUPS) for (const [label, l] of ls) { overlays[label] = l; groupOf.set(L.stamp(l), gname); }
@@ -3769,7 +3990,7 @@ function renderMap(){
         + RBINS.map(b => `<div class="st"><span class="dr">${triSvg(b.color, b.size, b.max === 0 ? "#8a97a8" : "#0b2a5b", 1.2)}</span><b>${b.short}</b><span class="lg-l">${b.label}</span></div>`).join("") + `</div>`;
       L.DomEvent.disableClickPropagation(d); return d; };
     if (!SHARE || SHARE.L.includes("est")) lg.addTo(map);
-    if (SHARE) shareAfterMap({ctrl, hl:shHl});
+    if (SHARE) shareAfterMap({ctrl, hl:shHl, adds:shAdd});
     document.getElementById("legend").innerHTML = `<span>${triSvg("#fff", 14, "#9e9e9e", 1.5, "2 2")}Sin dato de lluvia hoy</span>`
       + `<span><span class="xmark">✕</span>Sin transmisión${infoBtn("offline")}</span><span>${triSvg("#fff", 14, css("--warn"), 3)}Datos dudosos o incompletos (borde naranja)${infoBtn("dudosos")}</span>`
       + `<span style="flex-basis:100%;height:0"></span><span>Nivel del río vs. umbral IDEAM${infoBtn("umbrales")}:</span>`
@@ -3815,9 +4036,10 @@ function renderMap(){
   document.getElementById("maptitle").textContent = `Lluvia acumulada hoy desde las 0:00 (hora Colombia) · ${fmtLocal(new Date()).slice(0,10)}`;
 }
 
+const sortVal = (s, k) => k === "src" ? (s.src || "IDEAM") : s[k];
 function renderTable(){
   const rows = [...stations, ...davisRows()].sort((a,b) => {
-    const x = a[sortK], y = b[sortK];
+    const x = sortVal(a, sortK), y = sortVal(b, sortK);
     if (x == null) return 1; if (y == null) return -1;
     return (x > y ? 1 : x < y ? -1 : 0) * sortDir;
   });
@@ -3830,23 +4052,24 @@ function renderTable(){
     const stale = !s.last || (s.davis ? new Date() : latest) - s.last > 3*3600e3;
     // name cell: status badge + name
     const tdN = document.createElement("td");
-    if (s.status !== "ok") { const b = document.createElement("span"); b.className = "badge " + STATUS[s.status][0]; b.textContent = STATUS[s.status][1]; tdN.appendChild(b); }
-    tdN.appendChild(document.createTextNode(s.name)); tdN.insertAdjacentHTML("beforeend", " " + srcTag(s.src || "IDEAM")); tr.appendChild(tdN);
-    const tdM = document.createElement("td"); tdM.textContent = s.mun; tr.appendChild(tdM);
+    if (s.status !== "ok") { const b = document.createElement("span"); b.className = "badge " + STATUS[s.status][0]; b.textContent = STATUS[s.status][1]; b.title = STATUS[s.status][1]; b.dataset.s = STATUS[s.status][2]; tdN.appendChild(b); }
+    tdN.appendChild(document.createTextNode(s.name)); tr.appendChild(tdN);
+    const tdM = document.createElement("td"); tdM.textContent = s.mun; tdM.title = s.mun; tr.appendChild(tdM);
+    const tdL = document.createElement("td"); tdL.textContent = s.last ? fmtLocal(s.last).slice(5) : "sin datos"; tdL.className = "num" + (stale ? " stale" : ""); tr.appendChild(tdL);
     const tdI = document.createElement("td"); tdI.innerHTML = `<span class="icons">${VARS.map(([v,l]) => icon(v, s.has[v], l + (s.has[v] ? "" : ": sin datos"))).join("")}</span>`; tr.appendChild(tdI);
-    const cells = [fmt(s.rain), fmt(s.temp), fmt(s.hum,0), fmt(s.wind), fmt(s.level,2), s.last ? fmtLocal(s.last).slice(5) : "sin datos"];
+    const cells = [fmt(s.rain), fmt(s.temp), fmt(s.hum,0), fmt(s.wind), fmt(s.level,2)];
     cells.forEach((c,i) => {
       const td = document.createElement("td"); td.textContent = c; td.className = "num";
-      if (i===5 && stale) td.className += " stale";
       if (i===4 && s.alert) { const d = document.createElement("span"); d.className = "al-dot al-" + s.alert; d.title = ALERTS[s.alert]; td.prepend(d); }
       tr.appendChild(td);
     });
+    const tdP = document.createElement("td"); tdP.innerHTML = srcTag(s.src || "IDEAM"); tr.appendChild(tdP);
     tr.addEventListener("click", () => s.davis ? openDavisPop(s.davis) : loadDetail(s.id));
     tb.appendChild(tr);
   }
 }
 document.querySelectorAll("#tbl th").forEach(th => th.addEventListener("click", () => {
-  const k = th.dataset.k; if (sortK === k) sortDir *= -1; else { sortK = k; sortDir = (k==="name"||k==="mun") ? 1 : -1; }
+  const k = th.dataset.k; if (sortK === k) sortDir *= -1; else { sortK = k; sortDir = (k==="name"||k==="mun"||k==="src") ? 1 : -1; }
   renderTable();
 }));
 
@@ -4350,15 +4573,56 @@ function clShow(mun, scroll){
   document.getElementById("cyear").addEventListener("change", e => { CL.cmp = +e.target.value; clClim(clStats(CL.mun)); });
   document.getElementById("ccsv").addEventListener("click", clCsv);
   // "Histórico climático" button in the municipio popups
-  document.addEventListener("click", e => { const b = e.target.closest?.("[data-climun]"); if (b && CL.on) { map?.closePopup(); clShow(b.dataset.climun, true); } });
+  document.addEventListener("click", e => { const b = e.target.closest?.("[data-climun]"); if (!b) return;
+    if (!CL.on && b.dataset.climon && CL.layer && map) map.addLayer(CL.layer);   // the forest layer's popup turns the panel on
+    if (CL.on) { map?.closePopup(); clShow(b.dataset.climun, true); if (b.dataset.climon) setTimeout(() => document.getElementById("cBosque")?.scrollIntoView({behavior:"smooth", block:"center"}), 600); } });
   // load when the panel comes near the screen
   let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => CL.rain && clRender(), 250); });
 }
 
 // ---- "Clima histórico" entry in the layer menu: while it is on, the panel shows and municipio popups offer
 // "📈 Histórico climático"; while it is off there is no histórico option anywhere. It draws nothing on the map.
+// ---- Map layer: municipios coloured by forest loss 2001-2025 (Hansen GFC) or by biomass in 2000 (WHRC), from
+// data/historico-bosque.json; the popup opens the Histórico panel at the forest chart.
+const BOSQUE_MODOS = {
+  pct: {n:"% del bosque de 2000 perdido", v:d => d.bosque2000_ha ? 100 * d.perdida_ha.reduce((a, b) => a + b, 0) / d.bosque2000_ha : null,
+    br:[3, 5, 7, 10, 13], f:v => v.toFixed(1).replace(".", ",") + " %", c:["#fff7bc", "#fee391", "#fec44f", "#fe9929", "#d95f0e", "#993404"]},
+  ha: {n:"hectáreas de bosque perdidas", v:d => d.perdida_ha.reduce((a, b) => a + b, 0),
+    br:[500, 1000, 2000, 3500, 5000], f:v => Math.round(v).toLocaleString("es-CO") + " ha", c:["#fff7bc", "#fee391", "#fec44f", "#fe9929", "#d95f0e", "#993404"]},
+  bio: {n:"biomasa aérea en 2000 (t por ha de bosque)", v:d => d.bosque2000_ha ? d.biomasa2000_Mg / d.bosque2000_ha : null,
+    br:[110, 130, 150, 170, 190], f:v => Math.round(v) + " t/ha", c:["#edf8e9", "#c7e9c0", "#a1d99b", "#74c476", "#31a354", "#006d2c"]}};
+function buildBosqueLayer(munFeatures){
+  const box = document.getElementById("bosqueinfo"); let modo = "pct";
+  const g = L.geoJSON(munFeatures, {style:{color:"#0b2a5b", weight:0.6, opacity:0.5, fillOpacity:0}, attribution:"Bosque: Hansen/UMD GFC; biomasa: WHRC"});
+  const col = (M, v) => { if (v == null) return null; let i = 0; while (i < M.br.length && v >= M.br[i]) i++; return M.c[i]; };
+  const pop = n => { const B = CL.bos, d = B?.mun?.[n]; if (!d) return "Cargando…";
+    const tl = d.perdida_ha.reduce((a, b) => a + b, 0), top = d.perdida_ha.map((v, i) => [B.desde + i, v]).sort((a, b) => b[1] - a[1])[0];
+    const n0 = x => Math.round(x).toLocaleString("es-CO");
+    return `<div class="flpop"><b>${esc(n)}</b><br><span class="sub">Bosque (copa ≥ ${B.umbral_cobertura} %) · ${B.desde}–${B.hasta}</span>
+      <div style="margin-top:4px">Bosque en 2000: <b>${n0(d.bosque2000_ha)} ha</b><br>Perdido ${B.desde}–${B.hasta}: <b>${n0(tl)} ha</b> (${BOSQUE_MODOS.pct.f(BOSQUE_MODOS.pct.v(d) || 0)})<br>
+      Año con más pérdida: ${top[0]} (${n0(top[1])} ha)<br>Biomasa aérea 2000: ${(d.biomasa2000_Mg / 1e6).toLocaleString("es-CO", {maximumFractionDigits:1})} millones de t</div>
+      <button type="button" class="btn sm" data-climun="${esc(n)}" data-climon="1" style="margin-top:6px">📈 Ver pérdida por año en el histórico</button></div>`; };
+  g.eachLayer(l => l.bindPopup(() => pop(l.feature.properties.n), {maxWidth:280}));
+  const paint = () => clLoad().then(() => {
+    if (!map.hasLayer(g)) return;
+    const B = CL.bos;
+    if (!B) { box.innerHTML = "<b>Pérdida de bosque</b>: datos no disponibles todavía."; box.hidden = false; return; }
+    const M = BOSQUE_MODOS[modo];
+    g.eachLayer(l => { const d = B.mun[l.feature.properties.n], c = d ? col(M, M.v(d)) : null; l.setStyle({fillColor:c || "#999", fillOpacity:c ? 0.7 : 0}); });
+    const ranked = Object.entries(B.mun).filter(([k]) => k !== "Tolima").map(([k, d]) => [k, M.v(d)]).filter(x => x[1] != null).sort((a, b) => b[1] - a[1]);
+    const T = B.mun.Tolima;
+    box.innerHTML = `<div style="flex-basis:100%"><b>Bosque por municipio</b>: <span class="seg" style="vertical-align:middle">${Object.entries(BOSQUE_MODOS).map(([k, m]) =>
+        `<button type="button" data-bmodo="${k}" aria-pressed="${k === modo}">${k === "pct" ? "% perdido" : k === "ha" ? "Hectáreas perdidas" : "Biomasa"}</button>`).join("")}</span> ${infoBtn("bosque", "pérdida de bosque")}</div>`
+      + `<div style="flex-basis:100%">${esc(M.n)}${modo === "bio" ? " (2000)" : `, ${B.desde}–${B.hasta}`}. Más alto: ${ranked.slice(0, 3).map(([k, v]) => `${esc(k)} ${M.f(v)}`).join(", ")}. `
+      + (modo === "bio" ? "" : `Todo el Tolima: ${Math.round(T.perdida_ha.reduce((a, b) => a + b, 0)).toLocaleString("es-CO")} ha de ${Math.round(T.bosque2000_ha).toLocaleString("es-CO")} ha.`) + `</div>`
+      + M.c.map((c, i) => `<span><span class="csw" style="--c:${c};margin-left:0"></span>${i === 0 ? "menos de " + M.f(M.br[0]) : i === M.c.length - 1 ? M.f(M.br[i - 1]) + " o más" : M.f(M.br[i - 1]) + " a " + M.f(M.br[i])}</span>`).join("");
+    box.querySelectorAll("[data-bmodo]").forEach(b => b.onclick = () => { modo = b.dataset.bmodo; paint(); });
+    box.hidden = false; });
+  g.on("add", paint); g.on("remove", () => { box.hidden = true; });
+  return g;
+}
 function buildClimaLayer(){
-  const g = L.layerGroup(), sec = document.getElementById("clima"), box = document.getElementById("climainfo");
+  const g = CL.layer = L.layerGroup(), sec = document.getElementById("clima"), box = document.getElementById("climainfo");
   g.on("add", () => { CL.on = true; sec.hidden = false; map?.closePopup();
     box.innerHTML = `<span><b>Clima histórico</b>: toque un municipio en el mapa y elija “📈 Histórico climático”, o escójalo en el panel <a href="#clima">Histórico climático</a> debajo del mapa. ${infoBtn("clima", "clima histórico")}</span>`;
     box.hidden = false; clShow(CL.mun); });

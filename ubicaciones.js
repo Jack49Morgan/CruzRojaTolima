@@ -404,9 +404,9 @@ const card = (v, svg) => `<div class="vehcard"><div class="vhd">${shape(v)}<div>
   Al terminar el día, vuelva a escanearlo y toque <b>Terminar recorrido</b>.</p></div>`;
 let vehs = [], vmsg = "", admin = false, editando = false;
 // status in the panel, from the live table: fuera de servicio (after Terminar recorrido), en pausa, or en servicio
-const servicio = v => { const r = rows["d:" + v.id]; if (!r) return ` · <span class="vs">sin datos hoy</span>`;
-  return r.estado === "fin" ? ` · <span class="vs off">Recorrido terminado ${esc(IncUtil.hora(r.fin_en || r.creado))}</span><span class="vdir" data-dir="${r.lat},${r.lon}">${esc(direccionGuardada(r.lat, r.lon) || "")}</span>`
-    : r.estado === "pausa" ? ` · <span class="vs pa">En pausa</span>` : ` · <span class="vs on">En servicio</span>`; };
+const servicio = v => { const r = rows["d:" + v.id]; if (!r) return `<span class="vs">Sin datos hoy</span>`;
+  return r.estado === "fin" ? `<span class="vs off">Recorrido terminado ${esc(IncUtil.hora(r.fin_en || r.creado))}</span><span class="vdir" data-dir="${r.lat},${r.lon}">${esc(direccionGuardada(r.lat, r.lon) || "")}</span>`
+    : r.estado === "pausa" ? `<span class="vs pa">● En pausa</span>` : `<span class="vs on">● En servicio</span>`; };
 // address where a trip ended: OpenStreetMap Nominatim reverse geocoding (free, no key). Its rules: at most one request a
 // second and keep the results, so each point is asked once and remembered in this browser.
 const DIR_KEY = "crt-direcciones";
@@ -446,11 +446,12 @@ async function renderVeh(){
       <select name="c" aria-label="Tipo">${CLASES.map(([k, e, n]) => `<option value="${k}">${e} ${n}</option>`).join("")}</select>
       <button class="btn new">＋ Agregar</button></form>` : ""}
     ${vmsg ? `<p>${vmsg}</p>` : ""}
-    <ul class="vehlist">${vehs.filter(v => ed || v.activo).map(v => `<li class="${v.activo ? "" : "off"}"><span class="vn"><span class="vi">${shape(v)}</span><b>${esc(v.nombre)}</b>${v.activo ? servicio(v) : " · desactivado"}</span>
-      <span class="vb">${v.activo ? `<button type="button" class="btn" data-vqr="${v.id}">Código QR</button>` : ""}
-      ${ed ? `<select data-vclase="${v.id}" aria-label="Tipo de ${esc(v.nombre)}">${CLASES.map(([k, e]) => `<option value="${k}"${v.clase === k ? " selected" : ""}>${e}</option>`).join("")}</select>
+    <ul class="vehlist">${vehs.filter(v => ed || v.activo).map(v => `<li class="${v.activo ? "" : "off"}"><span class="vi">${shape(v)}</span>
+      <span class="vt"><b>${esc(v.nombre)}</b>${v.activo ? servicio(v) : `<span class="vs">Desactivado</span>`}</span>
+      <span class="vq">${v.activo ? `<button type="button" class="btn" data-vqr="${v.id}">Código QR</button>` : ""}</span>
+      ${ed ? `<span class="vb"><select data-vclase="${v.id}" aria-label="Tipo de ${esc(v.nombre)}">${CLASES.map(([k, e]) => `<option value="${k}"${v.clase === k ? " selected" : ""}>${e}</option>`).join("")}</select>
       ${v.activo ? "" : `<button type="button" class="btn" data-von="${v.id}" data-a="1">Activar</button>`}
-      <button type="button" class="btn del" data-vdel="${v.id}">🗑 Eliminar</button>` : ""}</span></li>`).join("") || "<li>Aún no hay vehículos.</li>"}</ul>
+      <button type="button" class="btn del" data-vdel="${v.id}">🗑 Eliminar</button></span>` : ""}</li>`).join("") || "<li>Aún no hay vehículos.</li>"}</ul>
     ${ed ? "" : `<p class="sub">Cada vehículo tiene su código QR: el conductor lo escanea con su celular y desde ese momento el celular envía la ubicación como ese vehículo.</p>
     ${historialHtml()}
     ${informeHtml()}`}`;
