@@ -221,8 +221,7 @@ h2 button.info{vertical-align:2px}
 #infodlg p,#alertdlg p,#locdlg p,#vehdlg p{margin:6px 0}
 #vehdlg .dlghd{position:sticky;top:-16px;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:8px;margin:-16px -18px 6px;padding:12px 18px 8px;background:var(--panel);border-bottom:1px solid var(--line)}
 #vehdlg .dlghd h3{margin:0}
-#vehdlg .vdir{display:block;flex-basis:100%;font-size:13px;color:var(--muted);margin-left:44px}
-#vehdlg .vn{flex-wrap:wrap}
+#vehdlg .vdir{display:block;font-size:13px;color:var(--muted);line-height:1.35}
 #vehdlg .dlgb{display:flex;gap:6px;align-items:center}
 #vehdlg .dlgx[aria-pressed=true]{background:var(--red,#c8102e);color:#fff;border-color:transparent}
 #vehdlg .dlgx{font:inherit;font-weight:600;padding:8px 12px;min-height:40px;border:1px solid var(--line);border-radius:8px;background:var(--bg,#fff);color:var(--fg);cursor:pointer}
@@ -383,11 +382,18 @@ h2 button.info{vertical-align:2px}
 #vehdlg .vehadd{display:flex;gap:8px;margin:10px 0}
 #vehdlg .vehadd input{flex:1;min-width:0;font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg,#fff);color:var(--fg)}
 #vehdlg .vehlist{list-style:none;margin:8px 0;padding:0}
-#vehdlg .vehlist li{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line)}
-#vehdlg .vehlist li.off .vn{opacity:.6}
+/* one row per vehicle: icon | name and status | Código QR always on the right; edit controls on their own line below */
+#vehdlg .vehlist li{display:grid;grid-template-columns:40px minmax(0,1fr) auto;column-gap:10px;row-gap:6px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+#vehdlg .vehlist li:last-child{border-bottom:1px solid var(--line)}
+#vehdlg .vehlist .vi svg{width:40px;height:25px;display:block}
+#vehdlg .vehlist .vt{display:flex;flex-direction:column;min-width:0}
+#vehdlg .vehlist .vt b{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#vehdlg .vehlist .vq{justify-self:end}
+#vehdlg .vehlist .vq .btn{white-space:nowrap}
+#vehdlg .vehlist li.off .vi,#vehdlg .vehlist li.off .vt{opacity:.6}
 #vehdlg .vehlist .btn.del{color:#c8102e}
 #vehdlg .vs{font-size:13px;color:var(--muted)} #vehdlg .vs.on{color:var(--ok)} #vehdlg .vs.pa{color:#e68a00} #vehdlg .vs.off{color:var(--muted);font-weight:600}
-#vehdlg .vehlist .vb{display:flex;gap:6px}
+#vehdlg .vehlist .vb{grid-column:2/-1;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 #vehdlg .vehcard{text-align:center;border:1px solid var(--line);border-radius:10px;padding:12px;background:#fff;color:#1d2430}
 #vehdlg .vehcard>svg{width:min(260px,100%);height:auto}
 #vehdlg .vhd{display:flex;gap:10px;align-items:center;justify-content:center;text-align:left;margin-bottom:6px}
@@ -759,7 +765,7 @@ const fmtPeople = n => n == null ? "sin dato" : n < 10 ? "menos de 10" : "~" + (
 <script src="mapexport.js?v=1"></script>
 <script src="alertas.js?v=4" defer></script>
 <script src="enviar-alerta.js?v=1" defer></script>
-<script src="ubicaciones.js?v=20"></script>
+<script src="ubicaciones.js?v=21"></script>
 <script>
 
 // Incidents on the dashboard: a pane with one card per incident and a map layer with markers and boundaries.
