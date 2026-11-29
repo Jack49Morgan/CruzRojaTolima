@@ -48,6 +48,18 @@ const OpExport = (() => {
       ctx.lineJoin = "round"; ctx.lineWidth = size * .32; ctx.strokeStyle = "#fff"; ctx.strokeText(t, X, Y); ctx.fillStyle = color; ctx.fillText(t, X, Y); };
     const order = e => e.g.t === "pg" ? 0 : e.cat === "anillos" ? 1 : e.g.t === "ln" ? 2 : 3;
     const sorted = [...els].sort((a, b) => order(a) - order(b));
+    // capas importadas (KML/SHP), debajo de las zonas del plan
+    for (const v of plan.datos.vectores || []) { if (v.visible === false) continue;
+      ctx.strokeStyle = v.c; ctx.fillStyle = v.c; ctx.lineWidth = (v.w ?? 2.5) * k; ctx.lineCap = ctx.lineJoin = "round";
+      for (const f of v.f) {
+        if (f.t === "a") { ctx.beginPath(); f.g.forEach(pg => pg.forEach(r => r.forEach((p, i) => { const [a, b] = px(p); i ? ctx.lineTo(a, b) : ctx.moveTo(a, b); }))); 
+          ctx.globalAlpha = v.o ?? .2; ctx.fill("evenodd"); ctx.globalAlpha = 1; ctx.stroke(); }
+        else if (f.t === "l") f.g.forEach(l => { path(l); ctx.stroke(); });
+        else { const [a, b] = px(f.g); ctx.beginPath(); ctx.arc(a, b, 5 * k, 0, 2 * Math.PI); ctx.fill(); ctx.lineWidth = 2 * k; ctx.strokeStyle = "#fff"; ctx.stroke(); ctx.strokeStyle = v.c; ctx.lineWidth = (v.w ?? 2.5) * k; }
+      }
+      if (v.lb) for (const f of v.f) if (f.n) { const pt = f.t === "p" ? f.g : f.t === "l" ? f.g[0][Math.floor(f.g[0].length / 2)] : f.g[0][0].reduce((s, p, i, a) => [s[0] + p[0] / a.length, s[1] + p[1] / a.length], [0, 0]);
+        const [a, b] = px(pt); halo(f.n, a + (f.t === "p" ? 8 * k : 0), b, 10 * k, "#111", f.t === "p" ? "left" : "center"); }
+    }
     for (const e of sorted) { const c = cat(e);
       if (e.g.t === "pg") { path(e.g.c); ctx.closePath();
         if (c.f) { ctx.globalAlpha = c.f; ctx.fillStyle = c.c; ctx.fill(); ctx.globalAlpha = 1; }
