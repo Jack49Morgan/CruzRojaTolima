@@ -21,7 +21,7 @@
 <script src="https://unpkg.com/shpjs@4.0.4/dist/shp.min.js"></script>
 <script src="vendor/supabase-2.118.0.min.js"></script>
 <script src="incstore.js?v=35"></script>
-<script src="modelos3d.js?v=1"></script>
+<script src="modelos3d.js?v=3"></script>
 <script src="enviar-alerta.js?v=1" defer></script>
 <style>
 :root{
@@ -171,7 +171,7 @@ label.chk{display:flex;gap:8px;align-items:flex-start;font-size:14px}
           <label><span>Nombre</span><input name="nombre" maxlength="120" placeholder="Ej.: Edificio colapsado, vuelo de las 3 p. m."></label>
           <label><span>Archivo del modelo</span><input type="file" name="files" multiple accept=".glb,.gltf,.bin,.obj,.mtl,.jpg,.jpeg,.png,.ply,.las,.laz,.zip"></label>
           <div class="hint">GLB (recomendado), OBJ con sus texturas (elija todos los archivos o un ZIP), PLY, o nube de puntos LAS/LAZ. Máximo 50 MB por archivo en el plan gratis.</div>
-          <label class="chk"><input type="checkbox" name="opt" checked> Optimizar texturas de GLB (las deja de máximo 4096 px para que abra en celulares)</label>
+          <label class="chk"><input type="checkbox" name="opt" checked> Optimizar para celular y iPad (texturas de máximo 2048 px: carga más rápido y se mueve fluido)</label>
           <label><span>…o pegue un enlace</span><input name="enlace" type="url" inputmode="url" placeholder="https://… (Dropbox, Sketchfab o enlace directo al archivo)"></label>
           <div class="m3dbar" hidden><i></i></div>
           <div class="sel" style="align-items:center"><button type="submit" class="btn red">Subir modelo</button><span class="msg" id="m3dmsg" role="status"></span></div>

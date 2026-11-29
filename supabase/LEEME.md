@@ -221,7 +221,7 @@ en el evento y se ven en vivo en los demás celulares. Como las fotos, es solo p
 Para activarlo (una sola vez): **SQL Editor** > **New query**, pegue [`modelos3d.sql`](modelos3d.sql) y pulse **Run**.
 
 En el plan gratis cada archivo puede pesar hasta 50 MB. Los GLB (ODM, DJI Terra) se optimizan al subirlos
-(las texturas quedan de máximo 4096 px): el modelo de prueba de 51,6 MB quedó en 28 MB.
+(texturas de máximo 2048 px): el modelo de prueba de 51,6 MB quedó en 13 MB (texturas de máximo 2048 px).
 # Mapas para compartir con el logo de Cruz Roja
 
 Solo quien inició sesión puede crear un mapa con el logo y el nombre de Cruz Roja. El tablero registra la huella del enlace
@@ -229,3 +229,12 @@ y el mapa muestra el logo solo si la encuentra; un enlace hecho o modificado sin
 
 1. **Supabase** > **SQL Editor** > **New query**: pegue [`mapas.sql`](mapas.sql) y pulse **Run**.
 2. Cree un mapa nuevo con **🗺️ Mapa para compartir**. Los enlaces creados antes de este cambio se ven sin logo: créelos de nuevo.
+
+## Compartir un modelo 3D y medir volumen
+
+Corra también [`modelos3d-compartir.sql`](modelos3d-compartir.sql) (una vez). Con eso, en el visor:
+
+- **🔗** crea un enlace al modelo que se abre sin cuenta, en **solo lectura** (vence en 1, 7 o 30 días, o nunca; se puede quitar).
+  Quien lo abre ve el modelo y las marcas del equipo; puede medir, pero nada se guarda. Solo las cuentas del equipo editan.
+- **📦 Volumen** calcula, dentro de un polígono, el volumen por encima de la base (escombro, relleno) y por debajo
+  (hundimiento, excavación). La base es el plano que pasa por los bordes marcados o un plano horizontal en el punto más bajo.
