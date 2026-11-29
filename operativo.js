@@ -6,38 +6,60 @@ const OP_BUCKET = "operativos";
 
 // ---------- catálogo: qué se puede dibujar ----------
 // g: polygon | line | point | circle | rings | free ; c: color ; d: dash ; e: emoji del punto
+// Símbolos según el Sistema de Comando de Incidentes (SCI): las instalaciones van como en los formularios y mapas
+// del curso SCI (Puesto de Comando = bandera dividida en diagonal; demás instalaciones = círculo con su letra).
+// s: "pc" | "sci" (círculo con letra t) | omitido = círculo de color con emoji e
 const OP_CATS = [
-  {grupo:"Zonificación", items:[
+  {grupo:"Instalaciones SCI", items:[
+    {k:"pc",       n:"Puesto de Comando (PC)", g:"point", c:"#1b7f3b", s:"pc", t:"PC", desc:"Donde se ejerce el mando del incidente"},
+    {k:"acv",      n:"Área de Concentración de Víctimas (ACV)", g:"point", c:"#c8102e", s:"sci", t:"ACV"},
+    {k:"espera",   n:"Área de Espera (E)", g:"point", c:"#b07800", s:"sci", t:"E", desc:"Recursos disponibles listos para asignar"},
+    {k:"base",     n:"Base (B)", g:"point", c:"#1f6fb2", s:"sci", t:"B"},
+    {k:"campamento",n:"Campamento (C)", g:"point", c:"#2a7d4b", s:"sci", t:"C"},
+    {k:"helibase", n:"Helibase (H)", g:"point", c:"#0b2a5b", s:"sci", t:"H"},
+    {k:"helipunto",n:"Helipunto (H-1, H-2…)", g:"point", c:"#0b2a5b", s:"sci", t:"H-1", auto:"H-", num:true},
+    {k:"pmu",      n:"PMU (coordinación interinstitucional)", g:"point", c:"#0b2a5b", s:"sci", t:"PMU"},
+  ]},
+  {grupo:"Perímetros y zonas", items:[
+    {k:"perint",   n:"Perímetro interno (zona de impacto)", g:"polygon", c:"#d62828", f:.06, d:"10 6", w:3},
+    {k:"perimetro",n:"Perímetro externo (de seguridad)", g:"polygon", c:"#111111", f:0, d:"10 6", w:3},
     {k:"caliente", n:"Zona caliente (peligro)", g:"polygon", c:"#d62828", f:.32, desc:"Solo personal con EPP y autorización"},
     {k:"tibia",    n:"Zona tibia (soporte)", g:"polygon", c:"#f4a300", f:.28},
     {k:"fria",     n:"Zona fría (apoyo)", g:"polygon", c:"#2a9d4b", f:.22},
-    {k:"perimetro",n:"Perímetro de seguridad", g:"polygon", c:"#111111", f:0, d:"10 6", w:3},
     {k:"afectada", n:"Área afectada", g:"polygon", c:"#8d5524", f:.3},
-    {k:"sector",   n:"Sector de búsqueda", g:"polygon", c:"#1f6fb2", f:.12, d:"6 4", auto:"Sector"},
+    {k:"sector",   n:"Sector / división de trabajo", g:"polygon", c:"#1f6fb2", f:.12, d:"6 4", auto:"Sector "},
     {k:"anillos",  n:"Anillos de seguridad", g:"rings", c:"#d62828", desc:"Un clic en el centro: caliente, tibia y fría a la vez"},
     {k:"resaltar", n:"Resaltar a mano alzada", g:"free", c:"#ffd60a", w:16, o:.55},
   ]},
-  {grupo:"Puntos clave", items:[
-    {k:"pmu",      n:"PMU (Puesto de Mando Unificado)", g:"point", c:"#0b2a5b", e:"🏛️", t:"PMU"},
-    {k:"acv",      n:"ACV / triage", g:"point", c:"#c8102e", e:"➕", t:"ACV"},
-    {k:"espera",   n:"Área de espera (staging)", g:"point", c:"#6b5ca5", e:"🅴", t:"E"},
+  {grupo:"Rutas", items:[
+    {k:"acceso",   n:"Ruta de ingreso", g:"line", c:"#2a9d4b", w:5, arrow:true},
+    {k:"salida",   n:"Ruta de egreso", g:"line", c:"#1f6fb2", w:5, arrow:true},
+    {k:"evacuacion",n:"Ruta de evacuación", g:"line", c:"#d62828", w:5, arrow:true, d:"12 6"},
+    {k:"cordon",   n:"Línea de cordón / aislamiento", g:"line", c:"#111111", w:3, d:"4 6"},
+  ]},
+  {grupo:"Otros puntos", items:[
+    {k:"encuentro",n:"Punto de reunión / encuentro", g:"point", c:"#2a9d4b", e:"🧍"},
     {k:"ambulancia",n:"Ambulancias", g:"point", c:"#c8102e", e:"🚑"},
-    {k:"helipunto",n:"Helipunto", g:"point", c:"#0b2a5b", e:"🚁", t:"H"},
-    {k:"encuentro",n:"Punto de encuentro", g:"point", c:"#2a9d4b", e:"🧍"},
-    {k:"albergue", n:"Albergue", g:"point", c:"#1f6fb2", e:"🏠"},
+    {k:"albergue", n:"Alojamiento temporal", g:"point", c:"#1f6fb2", e:"🏠"},
     {k:"peligro",  n:"Peligro puntual", g:"point", c:"#f4a300", e:"⚠️"},
     {k:"hallazgo", n:"Víctima / hallazgo", g:"point", c:"#d62828", e:"🔎"},
     {k:"cierre",   n:"Cierre vial", g:"point", c:"#d62828", e:"⛔"},
     {k:"agua",     n:"Agua / hidrante", g:"point", c:"#1f6fb2", e:"💧"},
     {k:"texto",    n:"Texto en el mapa", g:"point", c:"#111111", e:"🏷️", label:true},
   ]},
-  {grupo:"Rutas y líneas", items:[
-    {k:"acceso",   n:"Ruta de acceso", g:"line", c:"#2a9d4b", w:5, arrow:true},
-    {k:"evacuacion",n:"Ruta de evacuación", g:"line", c:"#d62828", w:5, arrow:true, d:"12 6"},
-    {k:"salida",   n:"Ruta de salida de vehículos", g:"line", c:"#1f6fb2", w:4, arrow:true},
-    {k:"cordon",   n:"Línea de cordón / aislamiento", g:"line", c:"#111111", w:3, d:"4 6"},
-  ]},
 ];
+// a point symbol as SVG (the map, the legend and the GeoPDF all draw the same picture). txt: the helipunto number
+function opSymbol(cat, size = 30, txt){
+  const S = size, t = txt || cat.t || "", fs = t.length > 2 ? 9.5 : t.length > 1 ? 12 : 15;
+  let body;
+  if (cat.s === "pc") body = `<rect x="1.5" y="5.5" width="27" height="19" fill="#fff" stroke="#111" stroke-width="1.6"/>
+    <path d="M28.5 5.5 V24.5 H1.5 Z" fill="${cat.c}"/><rect x="1.5" y="5.5" width="27" height="19" fill="none" stroke="#111" stroke-width="1.6"/>
+    <text x="15" y="19.2" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="700" font-size="11" fill="#111" stroke="#fff" stroke-width="2.6" paint-order="stroke">PC</text>`;
+  else if (cat.s === "sci") body = `<circle cx="15" cy="15" r="12.6" fill="#fff" stroke="${cat.c}" stroke-width="3.2"/><circle cx="15" cy="15" r="14.4" fill="none" stroke="#0006" stroke-width=".8"/>
+    <text x="15" y="${15 + fs * .36}" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="700" font-size="${fs}" fill="${cat.c}">${t}</text>`;
+  else body = `<circle cx="15" cy="15" r="13" fill="${cat.c}" stroke="#fff" stroke-width="2"/><text x="15" y="20.2" text-anchor="middle" font-size="14">${cat.e || ""}</text>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${S}" height="${S}" viewBox="0 0 30 30">${body}</svg>`;
+}
 const OP_CAT = Object.fromEntries(OP_CATS.flatMap(g => g.items).map(i => [i.k, i]));
 const OP_RINGS = [[50, "caliente"], [150, "tibia"], [300, "fria"]];   // metros por defecto
 
