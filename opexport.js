@@ -87,6 +87,9 @@ const OpExport = (() => {
       const num = c.num && /^H-?\d+$/.test(e.nombre || "") ? e.nombre.replace("-", "") : c.t, S = 32 * k;
       try { ctx.drawImage(await svgImg(opSymbol(c, Math.round(S), num)), a - S / 2, b - S / 2, S, S); } catch {}
       if (e.nombre && e.nombre !== num) halo(e.nombre, a, b + S / 2 + 8 * k, 12 * k); }
+    // recorridos del equipo
+    for (const z of plan._trazas || []) { ctx.lineCap = ctx.lineJoin = "round"; path(z.pts); ctx.lineWidth = 6 * k; ctx.strokeStyle = "rgba(255,255,255,.7)"; ctx.stroke();
+      path(z.pts); ctx.lineWidth = 3.5 * k; ctx.strokeStyle = z.c; ctx.stroke(); }
     // aportes de campo (fotos, fallecidos, daños)
     for (const c of plan._campo || []) { const [a, b] = px([c.lat, c.lon]), S = 26 * k;
       try { ctx.drawImage(await svgImg(campoSymbol(c.tipo, Math.round(S))), a - S / 2, b - S / 2, S, S); } catch {} }
