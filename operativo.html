@@ -110,6 +110,8 @@ dl.info dd{margin:0;white-space:pre-wrap}
 #cola{position:absolute;left:50%;bottom:96px;transform:translateX(-50%);z-index:950;background:#1d2733;color:#fff;border-radius:10px;padding:5px 10px;font-size:12.5px}
 .pers{white-space:nowrap;font:700 11px/1 system-ui,sans-serif;color:#0b2a5b;text-shadow:0 0 3px #fff,0 0 3px #fff;margin:-4px 0 0 16px}
 .pers.old{color:#777}
+#cnombre{position:absolute;right:10px;bottom:98px;z-index:1001;font:inherit;font-size:12.5px;background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:14px;padding:4px 10px;box-shadow:0 1px 6px #0003;cursor:pointer;max-width:60vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:900px){#cnombre{bottom:100px}}
 .wpl{white-space:nowrap;font:700 10.5px/1 system-ui,sans-serif;color:#4a148c;text-shadow:0 0 3px #fff,0 0 3px #fff;margin:-2px 0 0 18px}
 .trk{display:flex;gap:6px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line);font-size:13px}.trk .nm{flex:1}.trk i{width:16px;height:4px;border-radius:2px;display:inline-block}
 #hint input[type=range]{width:min(60vw,320px)}
@@ -253,6 +255,7 @@ dl.info>div{display:contents}
   <div id="campo" hidden><button type="button" data-t="foto">📷<span>Foto</span></button><button type="button" data-t="fallecido"><i class="cs" data-s="fallecido"></i><span>Fallecido</span></button><button type="button" data-t="dano_parcial"><i class="cs" data-s="dano_parcial"></i><span>Daño parcial</span></button><button type="button" data-t="dano_total"><i class="cs" data-s="dano_total"></i><span>Daño total</span></button><button type="button" data-t="waypoint"><i class="cs" data-s="waypoint"></i><span>Waypoint</span></button><button type="button" data-t="ubicacion" id="cubic">📍<span>Mi ubicación</span></button>
     <input type="file" id="cfoto" accept="image/*" capture="environment" hidden></div>
   <div id="cola" hidden></div>
+  <button type="button" id="cnombre" hidden title="Cambiar su nombre"></button>
   <div id="quick" class="ed"></div></div>
   <aside id="side">
     <div class="tabs">
@@ -1121,7 +1124,8 @@ function campoStart(){
     $$("#campo .cs").forEach(i => i.innerHTML = campoSymbol(i.dataset.s, 26));
     $$("#campo [data-t]").forEach(b => b.onclick = () => b.dataset.t === "foto" ? $("#cfoto").click() : b.dataset.t === "ubicacion" ? compartirUbic() : campoMarcar(b.dataset.t));
     $("#cfoto").onchange = ev => { const f = ev.target.files[0]; ev.target.value = ""; if (f) campoFoto(f); };
-    addEventListener("online", () => { colaEnviar(); trazaEnviar(); }); colaMostrar(); }
+    addEventListener("online", () => { colaEnviar(); trazaEnviar(); }); colaMostrar();
+    nombreChip(); if (!LS.get("satTolima.op.nombre")) setTimeout(() => miNombre(), 600); }
   campoPoll();
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") campoPoll(); });
 }
@@ -1236,11 +1240,16 @@ function campoBind(p){
   p.querySelectorAll("[data-delap]").forEach(b => b.onclick = ev => { ev.stopPropagation(); const a = campo.get(b.dataset.delap); if (a) borrarAporte(a); });
 }
 // --- sending (from the shared link) ---
-async function miNombre(){
+// the name the team sees on this person's location, route, waypoints and marks (asked once, kept on the phone, can be changed)
+async function miNombre(cambiar){
   let n = LS.get("satTolima.op.nombre");
-  if (!n) { n = (await askText("Su nombre o cargo (así lo verá el equipo en el mapa)", "")) ?? null; if (n === null) return null; n = n.trim().slice(0, 60) || "Integrante"; LS.set("satTolima.op.nombre", n); }
-  return n;
+  if (!n || cambiar) { const v = await askText("Su nombre y cargo (así lo verá el equipo en el mapa). Ej.: Laura Gómez · Cruz Roja", n || "");
+    if (v === null) return cambiar ? n : null; n = v.trim().slice(0, 60) || n || "Integrante"; LS.set("satTolima.op.nombre", n);
+    if (ubic) ubic.autor = n; }
+  nombreChip(); return n;
 }
+function nombreChip(){ const b = $("#cnombre"), n = LS.get("satTolima.op.nombre"); if (!b || !(TOKEN && APORTES)) return;
+  b.hidden = false; b.textContent = n ? `👤 ${n} ✎` : "👤 Escriba su nombre"; b.onclick = () => miNombre(true); }
 const fix = () => new Promise((res, rej) => navigator.geolocation ? navigator.geolocation.getCurrentPosition(p => res(p.coords), rej, {enableHighAccuracy:true, timeout:20000, maximumAge:15000}) : rej(new Error("sin GPS")));
 // one step: the mark goes where the phone is (GPS); only without GPS does it ask for a tap on the map
 function dondeYNota(tipo, conFoto){
