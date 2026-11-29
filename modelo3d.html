@@ -116,6 +116,7 @@ header .btn{background:rgba(255,255,255,.15);border-color:rgba(255,255,255,.5);c
       <button class="btn" data-tool="distancia" title="Distancia entre dos puntos">📏 Distancia</button>
       <button class="btn" data-tool="altura" title="Diferencia de altura entre dos puntos">↕️ Altura</button>
       <button class="btn" data-tool="area" title="Área en planta de un polígono">⬠ Área</button>
+      <button class="btn" data-tool="ruta" title="Dibujar un recorrido (acceso, evacuación) y medir su largo">〰️ Ruta</button>
       <span class="sep"></span>
       <button class="btn" data-tool="corte" title="Cortar el modelo por altura para ver adentro">✂️ Corte</button>
       <button class="btn" data-tool="escala" title="Corregir la escala con una medida conocida">📐 Escala</button>
@@ -124,6 +125,7 @@ header .btn{background:rgba(255,255,255,.15);border-color:rgba(255,255,255,.5);c
       <button class="btn" id="vtop" title="Vista desde arriba">⬇️</button>
       <button class="btn" id="vhome" title="Volver a la vista inicial">🏠</button>
       <button class="btn" id="vfull" title="Pantalla completa">⛶</button>
+      <button class="btn" id="vshot" title="Guardar o compartir una imagen de esta vista con las marcas">📷</button>
     </div>
     <div id="clip" hidden><span>✂️ Cortar arriba de</span><input type="range" id="cliph" min="0" max="1000" value="1000"><span id="clipv" class="va" style="font-family:var(--mono)"></span><button class="btn sm" id="clipoff">Quitar</button></div>
     <div id="hint" hidden></div>
@@ -157,12 +159,13 @@ const nf = (v, d = 2) => (+v).toLocaleString("es-CO", {minimumFractionDigits:d, 
 const fmtM = v => v >= 1000 ? nf(v / 1000, 2) + " km" : nf(v, v < 10 ? 2 : 1) + " m";
 const fmtM2 = v => v >= 10000 ? nf(v / 10000, 2) + " ha" : nf(v, v < 100 ? 1 : 0) + " m²";
 const MOBILE = matchMedia("(max-width:760px)").matches || /iPhone|iPad|Android/i.test(navigator.userAgent);
-const ICON = {nota:"📍", distancia:"📏", altura:"↕️", area:"⬠"};
+const ICON = {nota:"📍", distancia:"📏", altura:"↕️", area:"⬠", ruta:"〰️"};
+const MULTI = {area:3, ruta:2};   // tools that take several taps, and how many before "Terminar"
 const COLORS = ["#c8102e", "#f39c12", "#2f8f6b", "#1f6fb2", "#ffffff"];
 const TIPS = {
   nav:"", nota:"Toque el punto del modelo donde va la nota.",
   distancia:"Toque el primer punto y luego el segundo.", altura:"Toque el punto de abajo y luego el de arriba (o al revés).",
-  area:"Toque las esquinas del área. Pulse Terminar cuando acabe.", escala:"Toque los dos extremos de algo cuya medida real conoce (una puerta, un carro, una cancha).",
+  area:"Toque las esquinas del área. Pulse Terminar cuando acabe.", ruta:"Toque los puntos del recorrido en orden (acceso, evacuación). Pulse Terminar cuando acabe.", escala:"Toque los dos extremos de algo cuya medida real conoce (una puerta, un carro, una cancha).",
 };
 
 let modelo = null, ajustes = {}, notas = [], canEdit = false, selId = null, showMarks = true;
@@ -295,12 +298,18 @@ function gltfLoader(mg){
 }
 async function parseAny(u8, fmt, name){
   const buf = u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLength);
-  if (fmt === "glb" || fmt === "gltf") return (await gltfLoader(manager()).parseAsync(fmt === "glb" ? buf : new TextDecoder().decode(u8), "")).scene;
+  if (fmt === "glb" || fmt === "gltf") return gltfScene(await gltfLoader(manager()).parseAsync(fmt === "glb" ? buf : new TextDecoder().decode(u8), ""));
   if (fmt === "ply") return plyObject(new PLYLoader().parse(buf));
   if (fmt === "las" || fmt === "laz") return await lasObject(u8, fmt === "laz");
   if (fmt === "obj") return fixObj(new OBJLoader().parse(new TextDecoder().decode(u8)));
   if (fmt === "zip") return await zipObject(u8);
   throw new Error("Formato no reconocido.");
+}
+// ODM / WebODM write the model's UTM position in CESIUM_RTC: the file's x, y are metres east and north of it, z is altitude
+function gltfScene(g){
+  const c = g.parser?.json?.extensions?.CESIUM_RTC?.center;
+  if (c && utmLike(c[0], c[1])) georef = {e:c[0], n:c[1], z:c[2] || 0};
+  return g.scene;
 }
 async function zipObject(u8){
   prog("Abriendo el ZIP…");
@@ -309,7 +318,7 @@ async function zipObject(u8){
   const map = blobMap(files), mg = manager(map);
   const glb = by(/\.glb$/i)[0], gltf = by(/\.gltf$/i)[0];
   if (glb || gltf) { const f = glb || gltf;
-    return (await gltfLoader(mg).parseAsync(glb ? files[f].buffer : new TextDecoder().decode(files[f]), f.includes("/") ? f.slice(0, f.lastIndexOf("/") + 1) : "")).scene; }
+    return gltfScene(await gltfLoader(mg).parseAsync(glb ? files[f].buffer : new TextDecoder().decode(files[f]), f.includes("/") ? f.slice(0, f.lastIndexOf("/") + 1) : "")); }
   const objs = by(/\.obj$/i);
   if (objs.length) {   // DJI Terra and others export the model in tiles: one .obj per tile folder
     const g = new THREE.Group(), mtl = new MTLLoader(mg);
@@ -389,9 +398,34 @@ async function lasObject(u8, laz){
   if (col) { const d = colMax > 255 ? 65535 : 255; for (let i = 0; i < k * 3; i++) col[i] /= d; }
   const o = pointsObject(k < n ? pos.subarray(0, k * 3) : pos, col ? (k < n ? col.subarray(0, k * 3) : col) : null);
   o.userData.count = count; o.userData.shown = k;
+  if (utmLike(cx, cy)) georef = {e:cx, n:cy, z:cz};
   ajustes.arriba ??= "z";
   return o;
 }
+
+// ---------- georeference: UTM zone 18 N (all of Tolima) -> latitude / longitude ----------
+let georef = null;
+const utmLike = (e, n) => e > 160000 && e < 840000 && n > 0 && n < 1500000;
+function utmToLatLon(E, N, zone = 18){
+  const a = 6378137, f = 1 / 298.257223563, k0 = 0.9996, e2 = f * (2 - f), ep2 = e2 / (1 - e2);
+  const x = E - 500000, M = N / k0, mu = M / (a * (1 - e2 / 4 - 3 * e2 * e2 / 64 - 5 * e2 ** 3 / 256));
+  const e1 = (1 - Math.sqrt(1 - e2)) / (1 + Math.sqrt(1 - e2));
+  const p1 = mu + (3 * e1 / 2 - 27 * e1 ** 3 / 32) * Math.sin(2 * mu) + (21 * e1 * e1 / 16 - 55 * e1 ** 4 / 32) * Math.sin(4 * mu)
+    + (151 * e1 ** 3 / 96) * Math.sin(6 * mu) + (1097 * e1 ** 4 / 512) * Math.sin(8 * mu);
+  const C1 = ep2 * Math.cos(p1) ** 2, T1 = Math.tan(p1) ** 2, N1 = a / Math.sqrt(1 - e2 * Math.sin(p1) ** 2);
+  const R1 = a * (1 - e2) / (1 - e2 * Math.sin(p1) ** 2) ** 1.5, D = x / (N1 * k0);
+  const lat = p1 - (N1 * Math.tan(p1) / R1) * (D * D / 2 - (5 + 3 * T1 + 10 * C1 - 4 * C1 * C1 - 9 * ep2) * D ** 4 / 24
+    + (61 + 90 * T1 + 298 * C1 + 45 * T1 * T1 - 252 * ep2 - 3 * C1 * C1) * D ** 6 / 720);
+  const lon = (D - (1 + 2 * T1 + C1) * D ** 3 / 6 + (5 - 2 * C1 + 28 * T1 - 3 * C1 * C1 + 8 * ep2 + 24 * T1 * T1) * D ** 5 / 120) / Math.cos(p1);
+  return [lat * 180 / Math.PI, (zone * 6 - 183) + lon * 180 / Math.PI];
+}
+// a point of the model (file coordinates, z up) -> {lat, lon, alt}; null if the model has no position
+function geoOf(p){
+  if (!georef || ajustes.arriba !== "z") return null;
+  const [lat, lon] = utmToLatLon(georef.e + p[0], georef.n + p[1]);
+  return {lat, lon, alt:georef.z + p[2]};
+}
+const geoLink = g => `<a href="https://www.google.com/maps/search/?api=1&query=${g.lat.toFixed(6)},${g.lon.toFixed(6)}" target="_blank" rel="noopener" title="Abrir en Google Maps">${g.lat.toFixed(6)}, ${g.lon.toFixed(6)}</a>`;
 
 // ---------- placing the model: up axis, centre on the ground, camera ----------
 function placeModel(obj){
@@ -453,7 +487,7 @@ function hint(){
   const h = $("#hint"), tip = TIPS[tool];
   if (!tip) { h.hidden = true; return; }
   h.hidden = false;
-  h.innerHTML = `<span>${tip}</span>${tool === "area" && picks.length >= 3 ? `<button class="btn red" id="hdone">Terminar</button>` : ""}${picks.length ? `<button class="btn" id="hundo">Deshacer</button>` : ""}<button class="btn" id="hcancel">Cancelar</button>`;
+  h.innerHTML = `<span>${tip}</span>${MULTI[tool] && picks.length >= MULTI[tool] ? `<button class="btn red" id="hdone">Terminar</button>` : ""}${picks.length ? `<button class="btn" id="hundo">Deshacer</button>` : ""}<button class="btn" id="hcancel">Cancelar</button>`;
   $("#hcancel").onclick = () => setTool("nav");
   if ($("#hundo")) $("#hundo").onclick = () => { picks.pop(); drawTemp(); hint(); };
   if ($("#hdone")) $("#hdone").onclick = finishArea;
@@ -497,6 +531,9 @@ function measure(n){
   const s = scale(), P = n.puntos.map(W);
   if (n.tipo === "distancia") { const [a, b] = P; return {v:a.distanceTo(b) * s, h:Math.hypot(a.x - b.x, a.z - b.z) * s, dz:Math.abs(a.y - b.y) * s}; }
   if (n.tipo === "altura") { const [a, b] = P; return {v:Math.abs(a.y - b.y) * s, h:Math.hypot(a.x - b.x, a.z - b.z) * s}; }
+  if (n.tipo === "ruta") { let d = 0, up = 0, dn = 0;
+    for (let i = 1; i < P.length; i++) { d += P[i].distanceTo(P[i - 1]); const dy = P[i].y - P[i - 1].y; if (dy > 0) up += dy; else dn -= dy; }
+    return {v:d * s, up:up * s, dn:dn * s}; }
   if (n.tipo === "area") { let A = 0, per = 0;
     for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; A += a.x * b.z - b.x * a.z; per += a.distanceTo(b); }
     return {v:Math.abs(A) / 2 * s * s, per:per * s}; }
@@ -506,20 +543,22 @@ const valueText = n => { const m = measure(n);
   if (n.tipo === "distancia") return fmtM(m.v);
   if (n.tipo === "altura") return "↕ " + fmtM(m.v);
   if (n.tipo === "area") return fmtM2(m.v);
+  if (n.tipo === "ruta") return "〰 " + fmtM(m.v);
   return ""; };
 const detailText = n => { const m = measure(n);
   if (n.tipo === "distancia") return `horizontal ${fmtM(m.h)} · desnivel ${fmtM(m.dz)}`;
   if (n.tipo === "altura") return `separación horizontal ${fmtM(m.h)}`;
   if (n.tipo === "area") return `área en planta · perímetro ${fmtM(m.per)}`;
+  if (n.tipo === "ruta") return `largo sobre el terreno · sube ${fmtM(m.up)} · baja ${fmtM(m.dn)}`;
   return ""; };
 async function saveMark(n){
-  n.modelo_id = id; n.valor = measure(n).v; n.color ??= n.tipo === "altura" ? "#f39c12" : n.tipo === "area" ? "#2f8f6b" : "#c8102e";
+  n.modelo_id = id; n.valor = measure(n).v; n.color ??= n.tipo === "altura" ? "#f39c12" : n.tipo === "area" ? "#2f8f6b" : n.tipo === "ruta" ? "#1f6fb2" : "#c8102e";
   const tmp = {...n, id:"tmp" + Date.now(), autor:IncStore.handle() || IncStore.user(), creado:new Date().toISOString()};
   notas.push(tmp); drawMarks();
   try { const row = await M3D.addNote(n); Object.assign(tmp, row); selId = row.id; drawMarks(); }
   catch (e) { notas = notas.filter(x => x !== tmp); drawMarks(); alert("No se guardó: " + e.message); }
 }
-function finishArea(){ if (picks.length < 3) return; const pts = picks; picks = []; saveMark({tipo:"area", puntos:pts}); drawTemp(); hint(); }
+function finishArea(){ if (!MULTI[tool] || picks.length < MULTI[tool]) return; const pts = picks; picks = []; saveMark({tipo:tool, puntos:pts}); drawTemp(); hint(); }
 
 // small in-page dialog
 function dialog(html, onOk){
@@ -588,6 +627,7 @@ function drawMarks(){
       marks.add(line([lol, corner], c), line([corner, hil], c, false, true), dots([lol, hil], c));
       at = lol.clone().lerp(corner, 0.5); text = (text ? text + ": " : "") + valueText(n);
     }
+    else if (n.tipo === "ruta") { marks.add(line(P, c), dots(P, c, 9), dots([P[P.length - 1]], c, 16)); at = P[Math.floor((P.length - 1) / 2)].clone().lerp(P[Math.ceil((P.length - 1) / 2)] , 0.5); text = (text ? text + ": " : "") + valueText(n); }
     else if (n.tipo === "area") { marks.add(line(P, c, true), dots(P, c, 10)); at = P.reduce((s, p) => s.add(p), new THREE.Vector3()).divideScalar(P.length); text = (text ? text + ": " : "") + valueText(n); }
     const el = document.createElement("div"); el.className = "lab" + (n.tipo !== "nota" ? " v" : "") + (sel ? " sel" : "");
     el.style.background = n.tipo === "nota" && n.color && n.color !== "#ffffff" ? n.color : ""; if (n.color === "#ffffff") el.style.color = "#000";
@@ -630,10 +670,10 @@ function renderList(){
   if (!notas.length) { ul.innerHTML = `<li class="empty" style="display:block;cursor:default">Todavía no hay marcas. Use 📍 Nota para señalar un punto (entrada, riesgo, posible víctima) o 📏 para medir. Todo queda guardado en el evento y lo ve el resto del equipo.</li>`; return; }
   ul.innerHTML = notas.map(n => `<li data-id="${esc(n.id)}" class="${n.id === selId ? "sel" : ""}">
     <span class="ic" style="color:${esc(n.color || "")}">${ICON[n.tipo] || "•"}</span>
-    <span><span class="tx">${esc(n.texto || {distancia:"Distancia", altura:"Altura", area:"Área"}[n.tipo] || "")}</span>${n.tipo !== "nota" ? `<br><span class="va">${valueText(n)}</span>` : ""}</span>
+    <span><span class="tx">${esc(n.texto || {distancia:"Distancia", altura:"Altura", area:"Área", ruta:"Ruta"}[n.tipo] || "")}</span>${n.tipo !== "nota" ? `<br><span class="va">${valueText(n)}</span>` : ""}</span>
     <span>${canEdit ? `<button class="rm" data-ed="${esc(n.id)}" title="Editar">✏️</button><button class="rm" data-rm="${esc(n.id)}" title="Borrar">✕</button>` : ""}</span>
-    <span class="meta">${n.tipo !== "nota" ? esc(detailText(n)) + "<br>" : ""}${esc(IncUtil.autor(n.autor))} · ${when(n.creado)}</span></li>`).join("");
-  ul.querySelectorAll("li[data-id]").forEach(li => li.onclick = e => { if (!e.target.closest("button")) select(li.dataset.id, true); });
+    <span class="meta">${n.tipo !== "nota" ? esc(detailText(n)) + "<br>" : ""}${n.tipo === "nota" && geoOf(n.puntos[0]) ? (g => `📌 ${geoLink(g)} · alt. ${nf(g.alt, 0)} m<br>`)(geoOf(n.puntos[0])) : ""}${esc(IncUtil.autor(n.autor))} · ${when(n.creado)}</span></li>`).join("");
+  ul.querySelectorAll("li[data-id]").forEach(li => li.onclick = e => { if (!e.target.closest("button,a")) select(li.dataset.id, true); });
   ul.querySelectorAll("[data-rm]").forEach(b => b.onclick = async () => {
     const n = notas.find(x => x.id === b.dataset.rm); if (!n || !confirm("¿Borrar esta marca para todo el equipo?")) return;
     notas = notas.filter(x => x !== n); drawMarks();
@@ -647,7 +687,8 @@ if (MOBILE && matchMedia("(max-width:760px)").matches) $("#side").classList.add(
 function infoBox(){
   const pts = modelObjs.find(m => m.userData.cloud);
   const s = bbox.getSize(new THREE.Vector3()).multiplyScalar(scale());
-  $("#info").innerHTML = `<div>Tamaño del modelo: <b>${fmtM(s.x)} × ${fmtM(s.z)}</b>, alto <b>${fmtM(s.y)}</b>${scale() !== 1 ? " (escala corregida)" : ""}</div>
+  const cg = georef && geoOf([0, 0, 0]);
+  $("#info").innerHTML = `${cg ? `<div>Ubicación: ${geoLink(cg)} <span title="Coordenadas UTM 18 N que trae el modelo de ODM">(UTM 18 N)</span></div>` : ""}<div>Tamaño del modelo: <b>${fmtM(s.x)} × ${fmtM(s.z)}</b>, alto <b>${fmtM(s.y)}</b>${scale() !== 1 ? " (escala corregida)" : ""}</div>
     ${pts ? `<div>${pts.userData.shown < pts.userData.count ? `Mostrando ${nf(pts.userData.shown / 1e6, 1)} de ${nf(pts.userData.count / 1e6, 1)} millones de puntos.` : `${nf((pts.userData.count || pts.geometry.attributes.position.count) / 1e6, 1)} millones de puntos.`}
       <label class="row" style="margin-top:4px">Tamaño de punto <input type="range" id="psize" min="1" max="8" step="0.5" value="${pointMat.size}"></label></div>` : ""}
     <div class="row"><button class="btn sm" id="flip" title="Si el modelo aparece acostado">🔄 Girar (eje vertical: ${ajustes.arriba.toUpperCase()})</button><button class="btn sm" id="savev" title="Esta vista será la que vean todos al abrir">📌 Guardar vista inicial</button></div>
@@ -659,7 +700,38 @@ function infoBox(){
     saveAjustes().then(() => { $("#savev").textContent = "✓ Vista guardada"; setTimeout(() => $("#savev") && ($("#savev").textContent = "📌 Guardar vista inicial"), 2500); }); };
 }
 
-window.addEventListener("keydown", e => { if (e.key === "Escape") setTool("nav"); if (e.key === "Enter" && tool === "area") finishArea(); });
+// ---------- 📷 picture of this view with the marks, for reports and WhatsApp ----------
+$("#vshot").onclick = async () => {
+  const b = $("#vshot"); b.disabled = true;
+  try {
+    const gl = renderer.domElement, W = gl.width, H = gl.height, k = W / view.clientWidth;
+    renderer.render(scene, camera); placeLabels();
+    const cv = document.createElement("canvas"); cv.width = W; cv.height = H + Math.round(54 * k); const g = cv.getContext("2d");
+    const sky = getComputedStyle(document.documentElement);
+    const grd = g.createLinearGradient(0, 0, 0, H); grd.addColorStop(0, sky.getPropertyValue("--sky").trim() || "#dfe7ea"); grd.addColorStop(1, sky.getPropertyValue("--bg").trim() || "#f4f6f5");
+    g.fillStyle = grd; g.fillRect(0, 0, W, H); g.drawImage(gl, 0, 0);   // same task as the render, so the picture is still there
+    g.font = `500 ${Math.round(12.5 * k)}px "IBM Plex Sans",system-ui,sans-serif`; g.textBaseline = "middle";
+    for (const {el} of labels) {
+      if (el.style.display === "none") continue;
+      const t = el.textContent, x = parseFloat(el.style.left) * k, y = parseFloat(el.style.top) * k;
+      const w = Math.min(g.measureText(t).width, 220 * k) + 14 * k, h = 21 * k, bx = x - w / 2, by = y - h * 1.3;
+      g.fillStyle = el.style.backgroundColor || "rgba(11,42,91,.92)"; g.beginPath(); g.roundRect(bx, by, w, h, 6 * k); g.fill();
+      g.fillStyle = el.style.color || "#fff"; g.fillText(t, bx + 7 * k, by + h / 2, w - 14 * k);
+    }
+    g.fillStyle = "#c8102e"; g.fillRect(0, H, W, cv.height - H); g.fillStyle = "#0b2a5b"; g.fillRect(0, H, W, 4 * k);
+    g.fillStyle = "#fff"; g.font = `600 ${Math.round(14 * k)}px "IBM Plex Sans",system-ui,sans-serif`;
+    g.fillText(`${modelo.nombre} · ${$("#sub").textContent}`, 10 * k, H + 20 * k, W - 20 * k);
+    g.font = `400 ${Math.round(11.5 * k)}px "IBM Plex Sans",system-ui,sans-serif`;
+    g.fillText(`Cruz Roja Colombiana · Seccional Tolima · Modelo 3D de dron · ${new Date().toLocaleString("es-CO", {dateStyle:"medium", timeStyle:"short"})}`, 10 * k, H + 40 * k, W - 20 * k);
+    const blob = await new Promise(r => cv.toBlob(r, "image/jpeg", 0.9));
+    const name = `${modelo.nombre}`.replace(/[\\/:*?"<>|]+/g, " ").trim() + ".jpg", file = new File([blob], name, {type:"image/jpeg"});
+    if (MOBILE && navigator.canShare?.({files:[file]})) { try { await navigator.share({files:[file], title:modelo.nombre}); return; } catch (e) { if (e.name === "AbortError") return; } }
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  } catch (e) { alert("No se pudo hacer la imagen: " + e.message); }
+  finally { b.disabled = false; dirty = true; }
+};
+
+window.addEventListener("keydown", e => { if (e.key === "Escape") setTool("nav"); if (e.key === "Enter" && MULTI[tool]) finishArea(); });
 start();
 </script>
 </body>
