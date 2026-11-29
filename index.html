@@ -2,6 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
+<script>if(navigator.standalone===true)document.documentElement.classList.add("ios-app")</script>
 <meta name="copyright" content="© 2026 Cruz Roja Colombiana, Seccional Tolima. Todos los derechos reservados.">
 <meta name="author" content="Cruz Roja Colombiana, Seccional Tolima">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -546,6 +547,8 @@ body.sprint #shbar{display:flex} #shbar b{margin-right:auto} #shbar .btn[aria-pr
   #shlgmore .maplegend{font-size:7pt;padding:3px 6px;line-height:1.15} #shlgmore .maplegend .hd{font-size:8pt;margin-bottom:2px}
   .leaflet-control-attribution{font-size:7pt}
 }
+/* iOS/iPadOS 26+ pinta una franja difuminada bajo la barra de estado en apps de pantalla de inicio: bajar los controles */
+.ios-app .wrap{padding-top:max(calc(env(safe-area-inset-top) + 22px),64px)}
 </style>
 </head>
 <body>
