@@ -17,8 +17,9 @@
 <script src="vendor/supabase-2.118.0.min.js" data-export="drop"></script>
 <script src="incstore.js?v=36" data-export="drop"></script>
 <script src="vendor/proj4-2.15.0/proj4.js" data-export="drop"></script>
-<script src="vendor/geotiff-2.1.3/geotiff.js" data-export="drop"></script>
-<script src="operativo.js?v=1" data-export="inline"></script>
+<script src="vendor/geotiff-2.1.3/geotiff.js" data-export="inline"></script>
+<script src="operativo.js?v=2" data-export="inline"></script>
+<script src="opexport.js?v=1" data-export="inline"></script>
 <style>
 :root{
   --bg:#f4f6f5; --panel:#fff; --fg:#17221f; --muted:#5c6b66; --line:#d6dcda;
@@ -111,6 +112,15 @@ dl.info dd{margin:0;white-space:pre-wrap}
 .lgd.min .r{display:none}
 .lgd .tg{cursor:pointer;float:right;margin-left:8px;color:var(--muted)}
 .north{background:var(--panel);border-radius:8px;padding:2px 7px;font:600 13px var(--sans);box-shadow:0 1px 5px #0003;text-align:center;line-height:1.05;color:var(--fg)}
+.gpsbtn{font-size:16px;line-height:30px!important;text-align:center;cursor:pointer}
+.gpsbtn.on{background:#1a73e8!important;filter:saturate(1.2)}
+.gpsbtn.half{background:#cfe0fb!important}
+.me{width:22px;height:22px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 0 0 2px #1a73e866,0 1px 4px #0007;position:relative}
+.me i{position:absolute;left:50%;top:-11px;margin-left:-6px;border-left:6px solid transparent;border-right:6px solid transparent;border-bottom:10px solid #1a73e8;transform-origin:50% 22px;transform:rotate(var(--h,0deg))}
+.me[style*="--h: none"] i,.me:not([style]) i{display:none}
+.sym svg{display:block;filter:drop-shadow(0 1px 2px #0008)}
+.sw.sy{border:0;width:22px;height:22px;background:none}
+.sw.sy svg{display:block}
 .pin{display:grid;place-items:center;border-radius:50%;border:2px solid #fff;box-shadow:0 1px 4px #0007;color:#fff;font:700 11px/1 var(--sans)}
 .pin.e{font-size:15px}
 .plbl{font:600 12px/1.15 var(--sans);color:#111;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 2px #fff;white-space:nowrap;transform:translate(-50%,0);position:absolute;left:50%;top:100%;margin-top:2px;pointer-events:none}
@@ -163,8 +173,24 @@ body:not(.ro) .roonly{display:none!important}
   .stage,#mapwrap{display:block}
   #map{height:170mm!important;width:100%!important}
   #printinfo{display:block!important;page-break-before:always;font-size:12.5px}
-  #printinfo dl.info{grid-template-columns:1fr 1fr;gap:8px 18px}
+  #printinfo dl.info{grid-template-columns:1fr 3fr;gap:4px 14px}
+  #printinfo .org3{grid-template-columns:repeat(4,1fr)}
 }
+.org{display:grid;gap:6px;font-size:12.5px}
+.org>div{display:grid;gap:6px}
+.org1{grid-template-columns:minmax(0,260px);justify-content:center}
+.org2{grid-template-columns:repeat(3,1fr)} .org3{grid-template-columns:repeat(2,1fr)}
+.ob{border:1.5px solid var(--navy);border-radius:6px;padding:4px 6px;text-align:center;background:var(--bg)}
+.ob span{display:block;font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.02em}
+.ob.empty{border-style:dashed;opacity:.7}
+.org1 .ob{border-color:var(--red)}
+table.rec{width:100%;border-collapse:collapse;font-size:12px}
+table.rec th,table.rec td{border:1px solid var(--line);padding:3px 5px;text-align:left;vertical-align:top}
+table.rec th{background:var(--bg)}
+.recrow{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:6px;border:1px solid var(--line);border-radius:8px;margin-bottom:6px}
+.recrow input,.recrow select{width:100%;font-size:13px;padding:5px 7px}
+dl.info>div{display:contents}
+#printinfo h3{font-size:13px;color:#c8102e;margin:12px 0 4px;text-transform:uppercase}
 #printinfo{display:none;padding:10px 4px}
 </style>
 </head>
@@ -175,7 +201,8 @@ body:not(.ro) .roonly{display:none!important}
   <div class="t"><h1 id="title">🧭 Planificación de operativo</h1><div class="sub" id="sub">Cruz Roja Colombiana · Seccional Tolima</div></div>
   <span class="chip hide-s" id="saved" hidden></span>
   <button class="btn ed" id="sharebtn" type="button" hidden title="Enlace o archivo para que otros vean este plan sin cuenta">🔗 Compartir</button>
-  <button class="btn" id="printbtn" type="button" hidden title="Imprimir el mapa y la información del operativo">🖨️</button>
+  <button class="btn" id="dlbtn" type="button" hidden title="GeoPDF, GeoTIFF y KML para usar en el terreno (QField, QGIS, Google Earth)">⬇ Mapa</button>
+  <button class="btn hide-s" id="printbtn" type="button" hidden title="Imprimir el mapa y la información del operativo">🖨️</button>
   <button class="btn" id="loginbtn" type="button" hidden>Entrar (equipo)</button>
 </header>
 <div id="authbox" hidden></div>
@@ -228,25 +255,33 @@ const D = () => plan.datos;
 const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/";
 const OSM_ATTR = '© colaboradores de <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>';
 const BASES = [
-  {id:"sat", n:"Imagen satelital (Esri)", make:() => L.layerGroup([
+  {id:"sat", n:"Imagen satelital (Esri)", tpl:ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}", max:19, attr:"Esri World Imagery (Maxar, Airbus y otros)", make:() => L.layerGroup([
     L.tileLayer(ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}", {maxNativeZoom:19, maxZoom:23, attribution:"Imágenes © Esri — Esri, Maxar, Earthstar Geographics, Airbus DS, USDA, USGS, IGN"}),
     L.tileLayer(ESRI + "Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", {maxNativeZoom:17, maxZoom:23})])},
-  {id:"topo", n:"Topográfico (Esri)", make:() => L.tileLayer(ESRI + "World_Topo_Map/MapServer/tile/{z}/{y}/{x}", {maxNativeZoom:17, maxZoom:23, attribution:"Tiles © Esri — Esri, HERE, Garmin, USGS, NGA, OpenStreetMap contributors"})},
-  {id:"osm", n:"OpenStreetMap", make:() => L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {maxNativeZoom:19, maxZoom:23, attribution:OSM_ATTR})},
-  {id:"otm", n:"Relieve (OpenTopoMap)", make:() => L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", {subdomains:"abc", maxNativeZoom:17, maxZoom:23, attribution:'Mapa © OpenTopoMap (CC-BY-SA) · datos ' + OSM_ATTR})},
+  {id:"topo", n:"Topográfico (Esri)", tpl:ESRI + "World_Topo_Map/MapServer/tile/{z}/{y}/{x}", max:17, attr:"Esri World Topo Map", make:() => L.tileLayer(ESRI + "World_Topo_Map/MapServer/tile/{z}/{y}/{x}", {maxNativeZoom:17, maxZoom:23, attribution:"Tiles © Esri — Esri, HERE, Garmin, USGS, NGA, OpenStreetMap contributors"})},
+  {id:"osm", n:"OpenStreetMap", tpl:"https://tile.openstreetmap.org/{z}/{x}/{y}.png", max:19, attr:"© colaboradores de OpenStreetMap", make:() => L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {maxNativeZoom:19, maxZoom:23, attribution:OSM_ATTR})},
+  {id:"otm", n:"Relieve (OpenTopoMap)", tpl:"https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", max:17, attr:"OpenTopoMap (CC-BY-SA), © OpenStreetMap", make:() => L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", {subdomains:"abc", maxNativeZoom:17, maxZoom:23, attribution:'Mapa © OpenTopoMap (CC-BY-SA) · datos ' + OSM_ATTR})},
   {id:"none", n:"Sin mapa base", make:() => L.layerGroup()},
 ];
 
 // ---------- start: embedded file, shared link, or the team's editor ----------
+let OFFLINE = false;
+// without signal: the same file addresses without their signature; the page's service worker answers them from its copy
+const offlineUrls = () => Object.fromEntries(OpStore.filesOf(plan).map(r => [r, `${INC_CONFIG.url}/storage/v1/object/sign/${OP_BUCKET}/${r}`]));
+if ("serviceWorker" in navigator && location.protocol === "https:" && !document.getElementById("plan-embed")) navigator.serviceWorker.register("sw.js").catch(() => {});
 async function start(){
   if (EMBED) { plan = EMBED.plan; urls = EMBED.urls || {}; canEdit = false; return openPlan(); }
   try { await IncStore.ready(); } catch {}
   if (TOKEN) {
-    if (!IncStore.remote) return fail("Este enlace necesita conexión a internet.");
-    let r; try { r = await OpStore.shared(TOKEN); } catch (e) { return fail("No se pudo abrir el enlace: " + e.message); }
-    if (!r) return fail("Este enlace ya venció o fue quitado. Pida uno nuevo a la Cruz Roja.");
-    plan = r.plan; canEdit = false; modo = "nube";
-    urls = await OpStore.urls(OpStore.filesOf(plan)).catch(() => ({}));
+    // the last copy is kept on this phone, so the link still opens without signal in the field
+    const KEY = "satTolima.op." + TOKEN, saved = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
+    let r = null, offline = false;
+    try { if (!IncStore.remote) throw new Error("sin conexión"); r = await OpStore.shared(TOKEN); }
+    catch (e) { r = saved(); offline = true; if (!r) return fail("No se pudo abrir el enlace (" + e.message + "). Ábralo una vez con señal para guardarlo en este celular."); }
+    if (!r) { try { localStorage.removeItem(KEY); } catch {} return fail("Este enlace ya venció o fue quitado. Pida uno nuevo a la Cruz Roja."); }
+    if (!offline) try { localStorage.setItem(KEY, JSON.stringify(r)); } catch {}
+    plan = r.plan; canEdit = false; modo = "nube"; OFFLINE = offline;
+    urls = offline ? offlineUrls() : await OpStore.urls(OpStore.filesOf(plan)).catch(() => offlineUrls());
     return openPlan();
   }
   if (!IncStore.user()) {
@@ -318,6 +353,9 @@ function openPlan(){
   orthoGroup = L.layerGroup().addTo(map); elemGroup = L.layerGroup().addTo(map); fotoGroup = L.layerGroup().addTo(map);
   setBase(d.base || "sat");
   L.control.scale({imperial:false, maxWidth:160}).addTo(map);
+  gpsControl();
+  $("#dlbtn").hidden = false;
+  if (OFFLINE) { $("#saved").hidden = false; setSaved("Sin señal · copia guardada en este celular"); }
   const north = L.control({position:"topright"}); north.onAdd = () => L.DomUtil.create("div", "north"); north.addTo(map);
   north.getContainer().innerHTML = "▲<br>N";
   lgd = L.control({position:"bottomleft"}); lgd.onAdd = () => { const c = L.DomUtil.create("div", "lgd" + (matchMedia("(max-width:900px)").matches ? " min" : "")); L.DomEvent.disableClickPropagation(c); L.DomEvent.disableScrollPropagation(c); return c; }; lgd.addTo(map);
@@ -420,11 +458,12 @@ function measure(e){
   return "";
 }
 function pinIcon(cat, e){
-  const sz = cat.label ? 0 : 28, lbl = e.nombre && !cat.label ? `<div class="plbl">${esc(e.nombre)}</div>` : "";
+  const sz = 32, num = symText(cat, e), lbl = e.nombre && !cat.label && e.nombre !== num ? `<div class="plbl">${esc(e.nombre)}</div>` : "";
   if (cat.label) return L.divIcon({className:"", html:`<div class="ptext">${esc(e.nombre || "Texto")}</div>`, iconSize:[0, 0]});
-  return L.divIcon({className:"", iconSize:[sz, sz], iconAnchor:[sz / 2, sz / 2],
-    html:`<div class="pin ${cat.t ? "" : "e"}" style="width:${sz}px;height:${sz}px;background:${cat.c}">${cat.t ? esc(cat.t) : cat.e}</div>${lbl}`});
+  return L.divIcon({className:"", iconSize:[sz, sz], iconAnchor:[sz / 2, sz / 2], html:`<div class="sym">${opSymbol(cat, sz, num)}</div>${lbl}`});
 }
+// the helipunto shows its own number (H-1, H-2…)
+const symText = (cat, e) => cat.num && /^H-\d+$/.test(e?.nombre || "") ? e.nombre : cat.t;
 function drawElems(){
   elemGroup.clearLayers();
   for (const e of D().elementos) {
@@ -509,12 +548,14 @@ function initDraw(){
     stopTool();
   });
   // quick bar: the tools used most in the first minutes of an operation
-  const quick = ["caliente", "tibia", "fria", "anillos", "resaltar", "pmu", "acv", "acceso", "evacuacion"];
-  $("#quick").innerHTML = quick.map(k => { const c = OP_CAT[k]; return `<button type="button" data-k="${k}" title="${esc(c.n)}">${swatch(c)}<span class="tx">${esc(c.n.replace(/ \(.*\)$/, ""))}</span></button>`; }).join("");
+  const quick = ["pc", "acv", "espera", "perint", "perimetro", "caliente", "tibia", "fria", "anillos", "resaltar", "acceso", "salida", "evacuacion"];
+  const QN = {pc:"PC", acv:"ACV", espera:"Espera", perint:"Perím. interno", perimetro:"Perím. externo", caliente:"Caliente", tibia:"Tibia", fria:"Fría", anillos:"Anillos", resaltar:"Resaltar", acceso:"Ingreso", salida:"Egreso", evacuacion:"Evacuación"};
+  $("#quick").innerHTML = quick.map(k => { const c = OP_CAT[k]; return `<button type="button" data-k="${k}" title="${esc(c.n)}">${swatch(c)}<span class="tx">${esc(QN[k] || c.n)}</span></button>`; }).join("");
   $$("#quick button").forEach(b => b.onclick = () => startTool(b.dataset.k));
 }
 function swatch(c){
-  if (c.g === "point" || c.g === "rings") return `<span class="sw pt" style="background:${c.g === "rings" ? "radial-gradient(#d62828 30%,#f4a300 31% 60%,#2a9d4b 61%)" : c.c}">${c.g === "rings" ? "" : c.e}</span>`;
+  if (c.g === "rings") return `<span class="sw pt" style="background:radial-gradient(#d62828 30%,#f4a300 31% 60%,#2a9d4b 61%)"></span>`;
+  if (c.g === "point") return `<span class="sw sy">${opSymbol(c, 22)}</span>`;
   if (c.g === "line" || c.g === "free") return `<span class="sw ln" style="background:${c.c};${c.d ? `background:repeating-linear-gradient(90deg,${c.c} 0 6px,transparent 6px 10px)` : ""}"></span>`;
   return `<span class="sw" style="background:${c.c}${Math.round((c.f || 0) * 255 + 40).toString(16).padStart(2, "0")};border-color:${c.c};${c.d ? "border-style:dashed;border-width:2px" : ""}"></span>`;
 }
@@ -555,8 +596,10 @@ function stopTool(){
 function onceClick(fn){ drawing.click = ev => { map.off("click", drawing.click); fn(ev); }; map.on("click", drawing.click); }
 function addElem(k, g, extra){
   const cat = OP_CAT[k], e = {id:OpUtil.uid(), cat:k, g, nombre:"", ...extra};
-  if (cat.auto) { const n = D().elementos.filter(x => x.cat === k).length; e.nombre = cat.auto + " " + String.fromCharCode(65 + n % 26); }
-  else if (cat.t && k === "pmu") e.nombre = "PMU";
+  const n = D().elementos.filter(x => x.cat === k).length;
+  if (cat.num) e.nombre = cat.auto + (n + 1);
+  else if (cat.auto) e.nombre = cat.auto + String.fromCharCode(65 + n % 26);
+  else if (cat.s) e.nombre = cat.t;
   D().elementos.push(e); save(); drawElems(); panes();
   if (cat.g !== "free") editElem(e, true);
 }
@@ -678,12 +721,34 @@ function paneZonas(){
     setTimeout(() => popup(e), 300); });
   $("#fitall").onclick = () => fitAll(); $("#miub").onclick = myPlace;
 }
-let meMark = null;
+// ---------- my location: live GPS dot that follows the phone (works without signal: GPS needs no data) ----------
+let gps = null;   // {watch, dot, acc, follow, first}
 function myPlace(){
+  const btn = document.querySelector(".gpsbtn");
+  if (gps) { navigator.geolocation.clearWatch(gps.watch); gps.dot.remove(); gps.acc.remove(); gps = null; btn?.classList.remove("on", "half"); return; }
   if (!navigator.geolocation) return alert("Este navegador no da la ubicación.");
-  navigator.geolocation.getCurrentPosition(p => { const ll = [p.coords.latitude, p.coords.longitude];
-    meMark?.remove(); meMark = L.circleMarker(ll, {radius:8, color:"#fff", weight:3, fillColor:"#1a73e8", fillOpacity:1}).addTo(map).bindTooltip("Usted está aquí");
-    map.setView(ll, Math.max(map.getZoom(), 17)); }, e => alert("No se pudo obtener la ubicación: " + e.message), {enableHighAccuracy:true, timeout:15000});
+  gps = {follow:true, first:true, dot:L.marker([0, 0], {interactive:false, zIndexOffset:2000, icon:L.divIcon({className:"", iconSize:[22, 22], iconAnchor:[11, 11], html:`<div class="me"><i></i></div>`})}),
+    acc:L.circle([0, 0], {radius:1, color:"#1a73e8", weight:1, fillOpacity:.12, interactive:false})};
+  btn?.classList.add("on");
+  gps.watch = navigator.geolocation.watchPosition(p => { if (!gps) return; const ll = [p.coords.latitude, p.coords.longitude];
+    gps.dot.setLatLng(ll).addTo(map); gps.acc.setLatLng(ll).setRadius(p.coords.accuracy).addTo(map);
+    const h = p.coords.heading; gps.dot.getElement()?.querySelector(".me")?.style.setProperty("--h", h == null || isNaN(h) ? "none" : h + "deg");
+    if (gps.first) { gps.first = false; map.setView(ll, Math.max(map.getZoom(), 18)); } else if (gps.follow) map.panTo(ll, {animate:true});
+    hintGps(p.coords.accuracy); },
+    e => { alert("No se pudo obtener la ubicación: " + (e.code === 1 ? "permita el acceso a la ubicación en el navegador." : e.message)); myPlace(); },
+    {enableHighAccuracy:true, maximumAge:3000, timeout:30000});
+}
+function hintGps(acc){ const b = document.querySelector(".gpsbtn"); if (b) b.title = `Mi ubicación (precisión ±${Math.round(acc)} m). Toque para apagar.`; }
+function gpsControl(){
+  const c = L.control({position:"topleft"});
+  c.onAdd = () => { const d = L.DomUtil.create("div", "leaflet-bar"), a = L.DomUtil.create("a", "gpsbtn", d);
+    a.href = "#"; a.title = "Mi ubicación en vivo (GPS)"; a.setAttribute("role", "button"); a.textContent = "📍";
+    L.DomEvent.on(a, "click", ev => { L.DomEvent.stop(ev);
+      if (gps && !gps.follow) { gps.follow = true; a.classList.remove("half"); map.panTo(gps.dot.getLatLng()); return; }
+      myPlace(); });
+    L.DomEvent.disableClickPropagation(d); return d; };
+  c.addTo(map);
+  map.on("dragstart", () => { if (gps) { gps.follow = false; document.querySelector(".gpsbtn")?.classList.add("half"); } });
 }
 function paneCapas(){
   const p = $("#p-capas"), d = D();
@@ -720,36 +785,100 @@ function paneFotos(){
     if (f.lat == null) { if (canEdit) placeFoto(f); else lightbox(i); return; }
     map.setView([f.lat, f.lon], Math.max(map.getZoom(), 18)); setTimeout(() => fotoPopup(f, i), 250); });
 }
-const INFO = [
-  ["tipo", "Tipo de evento / operativo", "input", "Colapso estructural, búsqueda y rescate, inundación…"],
-  ["lugar", "Lugar", "input", "Barrio, vereda, municipio"],
-  ["inicio", "Fecha y hora de inicio", "datetime-local"],
-  ["periodo", "Periodo operacional", "input", "Ej.: 07:00 a 19:00"],
-  ["ci", "Comandante del incidente (CI)", "input"],
-  ["objetivos", "Objetivos", "textarea", "1. Asegurar el área…\n2. Búsqueda en el sector A…"],
-  ["estrategia", "Estrategias y tácticas", "textarea"],
-  ["organizacion", "Organización y responsables", "textarea", "Seguridad: …  Operaciones: …  Logística: …"],
-  ["recursos", "Recursos asignados", "textarea", "Móvil 20, Ambulancia, 2 equipos USAR…"],
-  ["comunicaciones", "Comunicaciones", "textarea", "Canal de radio, frecuencias, grupo de WhatsApp"],
-  ["seguridad", "Seguridad y riesgos", "textarea", "EPP obligatorio, réplicas, cables eléctricos…"],
-  ["clima", "Clima", "textarea"],
-  ["contactos", "Contactos", "textarea"],
-  ["notas", "Notas", "textarea"],
+// ---------- Formulario SCI 201 (Resumen del incidente) ----------
+const SCI201 = [
+  {t:"Incidente y evaluación inicial", f:[
+    ["tipo", "Naturaleza del incidente", "input", "Colapso estructural, inundación, incendio…"],
+    ["lugar", "Lugar", "input", "Barrio, vereda, municipio"],
+    ["inicio", "Fecha y hora de inicio", "datetime-local"],
+    ["amenazas", "Amenazas", "textarea", "Réplicas, fachadas inestables, gas, cables eléctricos…"],
+    ["area", "Área afectada", "textarea", "Se completa con las zonas dibujadas si lo deja vacío"],
+    ["aislamiento", "Aislamiento", "textarea", "Perímetros, cierres viales, control de acceso"]]},
+  {t:"Objetivos, estrategias y tácticas", f:[
+    ["objetivos", "Objetivos", "textarea", "1. Asegurar el área…\n2. Búsqueda en el sector A…"],
+    ["estrategia", "Estrategias", "textarea"],
+    ["tacticas", "Tácticas", "textarea"]]},
+  {t:"Periodo, comunicaciones y seguridad", f:[
+    ["periodo", "Periodo operacional", "input", "Ej.: 07:00 a 19:00"],
+    ["comunicaciones", "Comunicaciones", "textarea", "Canal de radio, frecuencias, grupo de WhatsApp"],
+    ["seguridad", "Mensaje de seguridad", "textarea", "EPP obligatorio, qué hacer ante réplicas…"],
+    ["clima", "Clima", "textarea"]]},
+  {t:"Otros", f:[
+    ["recursos", "Notas de recursos", "textarea"],
+    ["contactos", "Contactos", "textarea"],
+    ["notas", "Notas", "textarea"],
+    ["preparado", "Preparado por", "input", "Nombre y cargo"]]},
 ];
+const SCI_ORG = [["ci", "Comandante del Incidente"], ["of_seguridad", "Oficial de Seguridad"], ["of_info", "Oficial de Información Pública"], ["of_enlace", "Oficial de Enlace"],
+  ["operaciones", "Sección de Operaciones"], ["planificacion", "Sección de Planificación"], ["logistica", "Sección de Logística"], ["admin", "Sección de Administración y Finanzas"]];
+const SCI_EST = ["Solicitado", "En ruta", "En escena", "Asignado", "Disponible", "Fuera de servicio", "Desmovilizado"];
+const INST = ["pc", "pmu", "espera", "acv", "base", "campamento", "helibase", "helipunto"];
+const llTxt = c => `${c[0].toFixed(5)}, ${c[1].toFixed(5)}`;
+// the parts of the SCI 201 that come from the map: installations, routes, perimeters
+function sci201Mapa(){
+  const els = D().elementos, by = k => els.filter(e => e.cat === k);
+  const inst = INST.flatMap(k => by(k).map(e => [OP_CAT[k].n, `${e.nombre && e.nombre !== OP_CAT[k].t ? e.nombre + " · " : ""}${llTxt(e.g.c)}`, e]));
+  const rutas = ["acceso", "salida", "evacuacion"].flatMap(k => by(k).map(e => [OP_CAT[k].n, `${e.nombre || ""}${e.nombre ? " · " : ""}${OpUtil.fmtM(OpUtil.length(e.g.c))}`]));
+  const zonas = ["perint", "perimetro", "caliente", "tibia", "fria", "afectada", "sector"].flatMap(k => by(k).map(e => [OP_CAT[k].n, `${e.nombre && !OP_CAT[k].n.toLowerCase().startsWith(e.nombre.toLowerCase()) ? e.nombre + ": " : ""}${OpUtil.fmtA(OpUtil.area(e.g.c))}`]));
+  return {inst, rutas, zonas};
+}
+// everything of the SCI 201 as [section, [[label, text]]] (for the read-only panel, the printout and the GeoPDF)
+function sci201Data(){
+  const i = D().info, m = sci201Mapa(), val = (k, t) => t === "datetime-local" ? fmtWhen(i[k]) : i[k];
+  const secs = SCI201.map(s => ({t:s.t, rows:s.f.filter(([k]) => i[k] || (k === "area" && m.zonas.length)).map(([k, n, t]) => [n, k === "area" && !i[k] ? m.zonas.map(z => z.join(": ")).join("\n") : val(k, t)])}));
+  secs.splice(2, 0, {t:"Instalaciones y rutas (del mapa)", rows:[...m.inst.map(([a, b]) => [a, b]), ...m.rutas]});
+  const org = Object.fromEntries(SCI_ORG.map(([k]) => [k, i[k] || ""]));
+  return {secs:secs.filter(s => s.rows.length), org, recursos:(i.recursosT || []).filter(r => r.r)};
+}
+function orgHtml(org){
+  const box = (k, n) => `<div class="ob${org[k] ? "" : " empty"}"><span>${esc(n)}</span><b>${esc(org[k] || "—")}</b></div>`;
+  return `<div class="org"><div class="org1">${box("ci", "Comandante del Incidente")}</div>
+    <div class="org2">${box("of_seguridad", "Seguridad")}${box("of_info", "Información pública")}${box("of_enlace", "Enlace")}</div>
+    <div class="org3">${box("operaciones", "Operaciones")}${box("planificacion", "Planificación")}${box("logistica", "Logística")}${box("admin", "Admin. y Finanzas")}</div></div>`;
+}
+function recHtml(rs){
+  return rs.length ? `<table class="rec"><thead><tr><th>Recurso</th><th>Institución</th><th>Solicitado</th><th>Llegada</th><th>Asignación</th><th>Estado</th></tr></thead>
+    <tbody>${rs.map(r => `<tr><td>${esc(r.r)}</td><td>${esc(r.inst || "")}</td><td>${esc(r.sol || "")}</td><td>${esc(r.arr || "")}</td><td>${esc(r.asig || "")}</td><td>${esc(r.est || "")}</td></tr>`).join("")}</tbody></table>` : "";
+}
+function sci201Html(){
+  const d = sci201Data();
+  return d.secs.map(s => `<h3>${esc(s.t)}</h3><dl class="info">${s.rows.map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join("")}</dl>`).join("")
+    + (Object.values(d.org).some(Boolean) ? `<h3>Organización</h3>${orgHtml(d.org)}` : "")
+    + (d.recursos.length ? `<h3>Recursos</h3>${recHtml(d.recursos)}` : "");
+}
 function paneInfo(){
   const p = $("#p-info"), i = D().info;
   if (!canEdit) {
-    const rows = INFO.filter(([k]) => i[k]).map(([k, n, t]) => `<dt>${esc(n)}</dt><dd>${esc(t === "datetime-local" ? fmtWhen(i[k]) : i[k])}</dd>`);
-    const pmu = D().elementos.find(e => e.cat === "pmu");
-    if (pmu) rows.splice(5, 0, `<dt>Ubicación del PMU</dt><dd><a href="https://www.google.com/maps/dir/?api=1&destination=${pmu.g.c[0]},${pmu.g.c[1]}" target="_blank" rel="noopener">${pmu.g.c[0].toFixed(5)}, ${pmu.g.c[1].toFixed(5)} · cómo llegar</a></dd>`);
-    p.innerHTML = rows.length ? `<dl class="info">${rows.join("")}</dl>` : `<div class="muted small">Sin información del operativo.</div>`;
+    const pc = D().elementos.find(e => e.cat === "pc") || D().elementos.find(e => e.cat === "pmu");
+    p.innerHTML = `<div class="muted small" style="margin-bottom:6px">Formulario SCI 201 · Resumen del incidente</div>`
+      + (pc ? `<a class="btn sm" style="margin-bottom:6px" href="https://www.google.com/maps/dir/?api=1&destination=${pc.g.c[0]},${pc.g.c[1]}" target="_blank" rel="noopener">🧭 Cómo llegar al ${esc(OP_CAT[pc.cat].t)}</a>` : "")
+      + (sci201Html() || `<div class="muted small">Sin información del operativo.</div>`);
     return;
   }
-  p.innerHTML = `<label class="f"><span>Nombre del plan</span><input data-k="__titulo" value="${esc(plan.titulo)}"></label>`
-    + INFO.map(([k, n, t, ph]) => `<label class="f"><span>${esc(n)}</span>${t === "textarea" ? `<textarea data-k="${k}" rows="3" placeholder="${esc(ph || "")}">${esc(i[k] || "")}</textarea>`
-      : `<input data-k="${k}" type="${t === "input" ? "text" : t}" value="${esc(i[k] || "")}" placeholder="${esc(ph || "")}">`}</label>`).join("")
-    + `<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm" type="button" id="clima">🌦️ Traer pronóstico</button><button class="btn sm" type="button" id="lugarb">📍 Lugar desde el mapa</button></div>`;
+  const inp = ([k, n, t, ph]) => `<label class="f"><span>${esc(n)}</span>${t === "textarea" ? `<textarea data-k="${k}" rows="3" placeholder="${esc(ph || "")}">${esc(i[k] || "")}</textarea>`
+      : `<input data-k="${k}" type="${t === "input" ? "text" : t}" value="${esc(i[k] || "")}" placeholder="${esc(ph || "")}">`}</label>`;
+  const m = sci201Mapa();
+  i.recursosT ||= [];
+  p.innerHTML = `<div class="muted small" style="margin-bottom:8px">Formulario <b>SCI 201</b> · Resumen del incidente. Las instalaciones y rutas se toman del mapa.</div>
+    <label class="f"><span>Nombre del incidente</span><input data-k="__titulo" value="${esc(plan.titulo)}"></label>`
+    + SCI201.map((s, n) => `<h3>${esc(s.t)}</h3>` + s.f.map(inp).join("")
+      + (n === 0 ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px"><button class="btn sm" type="button" id="lugarb">📍 Lugar desde el mapa</button></div>` : "")
+      + (n === 0 ? `<h3>Instalaciones y rutas (del mapa)</h3>${m.inst.length || m.rutas.length ? `<dl class="info small">${[...m.inst, ...m.rutas].map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join("")}</dl>` : `<div class="muted small">Dibuje el PC, el Área de espera y las rutas de ingreso y egreso en la pestaña Mapa.</div>`}` : "")
+      + (n === 2 ? `<button class="btn sm" type="button" id="clima">🌦️ Traer pronóstico</button>` : "")
+      + (n === 2 ? `<h3>Organización</h3>${SCI_ORG.map(([k, nm]) => inp([k, nm, "input"])).join("")}
+        <h3>Recursos</h3><div id="recs"></div><button class="btn sm" type="button" id="recadd">＋ Recurso</button>` : "")).join("");
   p.querySelectorAll("[data-k]").forEach(el => el.oninput = () => { if (el.dataset.k === "__titulo") plan.titulo = el.value.trim() || "Plan de operativo"; else i[el.dataset.k] = el.value; setTitle(); save(); printInfo(); });
+  const recs = () => { const box = $("#recs");
+    box.innerHTML = i.recursosT.map((r, n) => `<div class="recrow" data-n="${n}">
+      <input data-f="r" placeholder="Recurso (Móvil 20, equipo USAR…)" value="${esc(r.r || "")}" style="grid-column:1/3">
+      <input data-f="inst" placeholder="Institución" value="${esc(r.inst || "")}"><input data-f="asig" placeholder="Asignación / ubicación" value="${esc(r.asig || "")}">
+      <input data-f="sol" type="time" title="Hora solicitado" value="${esc(r.sol || "")}"><input data-f="arr" type="time" title="Hora de llegada" value="${esc(r.arr || "")}">
+      <select data-f="est">${SCI_EST.map(x => `<option ${x === r.est ? "selected" : ""}>${x}</option>`).join("")}</select><button class="btn sm" type="button" data-rm title="Quitar">🗑️</button></div>`).join("");
+    box.querySelectorAll(".recrow").forEach(row => { const r = i.recursosT[+row.dataset.n];
+      row.querySelectorAll("[data-f]").forEach(el => el.oninput = el.onchange = () => { r[el.dataset.f] = el.value; save(); printInfo(); });
+      row.querySelector("[data-rm]").onclick = () => { i.recursosT.splice(+row.dataset.n, 1); save(); recs(); }; }); };
+  recs();
+  $("#recadd").onclick = () => { i.recursosT.push({r:"", est:"Solicitado", sol:new Date().toTimeString().slice(0, 5)}); recs(); $("#recs .recrow:last-child input").focus(); };
   $("#clima").onclick = async () => { const c = map.getCenter();
     try { const r = await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${c.lat.toFixed(4)}&longitude=${c.lng.toFixed(4)}&hourly=precipitation,precipitation_probability,wind_speed_10m,temperature_2m&forecast_hours=12&timezone=America%2FBogota`)).json();
       const h = r.hourly, sum = h.precipitation.reduce((a, b) => a + b, 0), pmax = Math.max(...h.precipitation_probability), wmax = Math.max(...h.wind_speed_10m);
@@ -761,9 +890,7 @@ function paneInfo(){
     i.lugar = v ? `Vereda ${v.name}, ${v.mun}` : `${c.lat.toFixed(5)}, ${c.lng.toFixed(5)} (casco urbano o fuera de las veredas)`; setTitle(); save(); paneInfo(); };
 }
 function printInfo(){
-  const i = D().info, rows = INFO.filter(([k]) => i[k]).map(([k, n, t]) => `<div><dt>${esc(n)}</dt><dd>${esc(t === "datetime-local" ? fmtWhen(i[k]) : i[k])}</dd></div>`);
-  const els = D().elementos.filter(e => e.nombre || e.nota || e.resp).map(e => `<div><dt>${esc(catOf(e).n)}</dt><dd><b>${esc(elemLabel(e))}</b>${e.resp ? " · " + esc(e.resp) : ""}${e.nota ? "\n" + esc(e.nota) : ""}</dd></div>`);
-  $("#printinfo").innerHTML = `<h2 style="margin:0 0 8px">${esc(plan.titulo)}</h2><dl class="info">${rows.join("")}${els.join("")}</dl>`;
+  $("#printinfo").innerHTML = `<h2 style="margin:0 0 2px">SCI 201 · Resumen del incidente</h2><div style="margin:0 0 8px;font-size:15px"><b>${esc(plan.titulo)}</b></div>${sci201Html()}`;
 }
 $("#printbtn").onclick = () => { map.invalidateSize(); setTimeout(() => print(), 300); };
 
@@ -836,6 +963,52 @@ $("#sharebtn").onclick = async () => {
     box.querySelectorAll("[data-r]").forEach(b => b.onclick = async () => { await OpStore.removeLink(b.dataset.r).catch(e => alert(e.message)); list(); }); };
   $("#lnew").onclick = async () => { try { save(true); await OpStore.addLink(plan.id, +$("#ldias").value); list(); } catch (e) { alert("No se pudo crear: " + e.message); } };
   list();
+};
+
+// ---------- downloads for the field: GeoPDF, GeoTIFF, KML ----------
+function legendItems(){
+  const used = [...new Set(D().elementos.map(e => e.cat))].map(k => OP_CAT[k]).filter(Boolean);
+  const rings = `<svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" viewBox="0 0 30 30"><circle cx="15" cy="15" r="13" fill="#2a9d4b33" stroke="#2a9d4b" stroke-width="2"/><circle cx="15" cy="15" r="8.5" fill="#f4a30044" stroke="#f4a300" stroke-width="2"/><circle cx="15" cy="15" r="4" fill="#d6282855" stroke="#d62828" stroke-width="2"/></svg>`;
+  const cam = `<svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" viewBox="0 0 30 30"><circle cx="15" cy="15" r="11" fill="#111" stroke="#fff" stroke-width="3"/></svg>`;
+  return [...D().capas.filter(c => c.visible !== false).map(c => ({c:"#8a9a6a", f:.8, n:`Ortomosaico: ${c.nombre} (${(c.gsd * 100).toFixed(0)} cm/px)`})),
+    ...used.map(c => c.g === "point" ? {sym:opSymbol(c, 30), n:c.n} : c.g === "rings" ? {sym:rings, n:c.n} : c.g === "line" || c.g === "free" ? {line:true, c:c.c, w:c.w, d:c.d, n:c.n} : {c:c.c, f:c.f, d:c.d, n:c.n}),
+    ...(D().fotos.some(f => f.lat != null) ? [{sym:cam, n:"Foto (el cono indica hacia dónde mira)"}] : [])];
+}
+function sciForPdf(){
+  const i = D().info, d = sci201Data(), pc = D().elementos.find(e => e.cat === "pc") || D().elementos.find(e => e.cat === "pmu");
+  const key = [["Comandante del Incidente", i.ci], [pc ? OP_CAT[pc.cat].n : "", pc && llTxt(pc.g.c)], ["Periodo operacional", i.periodo], ["Objetivos", i.objetivos], ["Comunicaciones", i.comunicaciones], ["Mensaje de seguridad", i.seguridad]].filter(([a, b]) => a && b);
+  return {...d, key, subt:[i.tipo, i.lugar, i.inicio && fmtWhen(i.inicio)].filter(Boolean).join(" · ") || "Planificación de operativo"};
+}
+$("#dlbtn").onclick = () => {
+  dialog("⬇ Mapa para el terreno", `
+    <div class="small muted" style="margin-bottom:10px">Se exporta lo que se ve ahora en el mapa (acerque o aleje antes). Para ver su ubicación GPS sin señal, ábralo en <b>QField</b> (gratis, iPhone y Android) o en QGIS.</div>
+    <h4 style="margin:0 0 4px">GeoPDF</h4>
+    <div class="small muted">Página 1: mapa situacional georreferenciado con convenciones SCI. Página 2: Formulario SCI 201.</div>
+    <div style="display:flex;gap:6px;align-items:center;margin:8px 0 14px;flex-wrap:wrap"><select id="xsize"><option value="A4">A4 horizontal</option><option value="carta">Carta horizontal</option><option value="A3">A3 horizontal</option></select><button class="btn red" type="button" id="xpdf">⬇ GeoPDF</button></div>
+    <h4 style="margin:0 0 4px">GeoTIFF</h4>
+    <div class="small muted">Imagen georreferenciada del mapa con todo lo dibujado. La abren QField, QGIS, ArcGIS y Global Mapper.</div>
+    <div style="margin:8px 0 14px"><button class="btn" type="button" id="xtif">⬇ GeoTIFF</button></div>
+    <h4 style="margin:0 0 4px">Zonas y puntos</h4>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button class="btn sm" type="button" id="xkml2">⬇ KML (Google Earth)</button><button class="btn sm" type="button" id="xgeo2">⬇ GeoJSON</button></div>
+    ${!EMBED && !canEdit ? `<h4 style="margin:14px 0 4px">Este enlace sin señal</h4><div class="small muted">Guarda en este celular el ortomosaico, las fotos y el plan, para abrir este mismo enlace en el terreno sin datos (el mapa base solo donde ya lo haya visto).</div>
+      <div style="margin-top:8px"><button class="btn" type="button" id="xoff">💾 Guardar para usar sin señal</button></div>` : ""}
+    <div id="xst" class="small" style="margin-top:10px"></div>`, [["Cerrar"]]);
+  const st = m => $("#xst").textContent = m, base = BASES.find(b => b.id === D().base);
+  const run = async (btn, fn) => { btn.disabled = true; try { await fn(); } catch (e) { st("⚠️ " + e.message); console.error(e); } btn.disabled = false; };
+  $("#xpdf").onclick = ev => run(ev.target, async () => {
+    const r = await OpExport.geopdf({map, plan, urls, base, size:$("#xsize").value, legend:legendItems(), sci:sciForPdf(), onStep:st});
+    download(r.blob, fname("pdf").replace(/\.pdf$/, "-geopdf.pdf"));
+    st(`Listo: ${OpUtil.fmtMB(r.blob.size)}.${r.base.baseFail && base?.tpl ? ` ${r.base.baseFail} partes del mapa base no se pudieron bajar.` : ""}`); });
+  $("#xtif").onclick = ev => run(ev.target, async () => {
+    const r = await OpExport.geotiff({map, plan, urls, base, onStep:st});
+    download(r.blob, fname("tif")); st(`Listo: ${OpUtil.fmtMB(r.blob.size)}.`); });
+  $("#xkml2").onclick = () => download(new Blob([kml()], {type:"application/vnd.google-earth.kml+xml"}), fname("kml"));
+  $("#xgeo2").onclick = () => download(new Blob([JSON.stringify(geojson(), null, 1)], {type:"application/geo+json"}), fname("geojson"));
+  $("#xoff")?.addEventListener("click", ev => run(ev.target, async () => {
+    if (!navigator.serviceWorker?.controller) { await navigator.serviceWorker?.register("sw.js"); st("Preparando… vuelva a tocar el botón en unos segundos."); return; }
+    const list = [location.href, ...Object.values(urls)]; let n = 0;
+    for (const u of list) { try { await fetch(u, {cache:"reload"}); } catch {} st(`Guardando ${++n} de ${list.length}…`); }
+    st(`Listo: guardado en este celular. Sin señal, abra este mismo enlace y toque 📍.`); }));
 };
 
 // ---------- small dialog helper ----------
