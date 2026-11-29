@@ -461,6 +461,52 @@ function geoOf(p){
   const [lat, lon] = utmToLatLon(georef.e + p[0], georef.n + p[1]);
   return {lat, lon, alt:georef.z + p[2]};
 }
+function latLonToUtm(lat, lon, zone = 18){
+  const a = 6378137, f = 1 / 298.257223563, k0 = 0.9996, e2 = f * (2 - f), ep2 = e2 / (1 - e2);
+  const φ = lat * Math.PI / 180, λ = (lon - (zone * 6 - 183)) * Math.PI / 180;
+  const N = a / Math.sqrt(1 - e2 * Math.sin(φ) ** 2), T = Math.tan(φ) ** 2, C = ep2 * Math.cos(φ) ** 2, A = Math.cos(φ) * λ;
+  const M = a * ((1 - e2 / 4 - 3 * e2 * e2 / 64 - 5 * e2 ** 3 / 256) * φ - (3 * e2 / 8 + 3 * e2 * e2 / 32 + 45 * e2 ** 3 / 1024) * Math.sin(2 * φ)
+    + (15 * e2 * e2 / 256 + 45 * e2 ** 3 / 1024) * Math.sin(4 * φ) - (35 * e2 ** 3 / 3072) * Math.sin(6 * φ));
+  const E = 500000 + k0 * N * (A + (1 - T + C) * A ** 3 / 6 + (5 - 18 * T + T * T + 72 * C - 58 * ep2) * A ** 5 / 120);
+  const Nn = k0 * (M + N * Math.tan(φ) * (A * A / 2 + (5 - T + 9 * C + 4 * C * C) * A ** 4 / 24 + (61 - 58 * T + T * T + 600 * C - 330 * ep2) * A ** 6 / 720));
+  return [E, Nn];
+}
+// a latitude/longitude -> the point of the model surface right below it (file coordinates), or null if outside the model
+function surfaceAt(lat, lon){
+  if (!georef || ajustes.arriba !== "z") return null;
+  const [E, N] = latLonToUtm(lat, lon), w = content.localToWorld(new THREE.Vector3(E - georef.e, N - georef.n, 0));
+  const rc = new THREE.Raycaster(new THREE.Vector3(w.x, bbox.max.y + 10, w.z), new THREE.Vector3(0, -1, 0));
+  rc.params.Points.threshold = diag / 300;
+  const h = rc.intersectObjects(modelObjs, false)[0];
+  return h ? content.worldToLocal(h.point.clone()).toArray().map(v => +v.toFixed(3)) : null;
+}
+// 🔎 ADIAT (Automated Drone Image Analysis Tool, desktop): its KML export has one marker per photo with areas of interest.
+// Each marker becomes an orange pin on the model, saved with the event.
+async function importAdiat(file){
+  let text;
+  if (/\.kmz$/i.test(file.name)) { const z = unzipSync(new Uint8Array(await file.arrayBuffer())); const k = Object.keys(z).find(n => /\.kml$/i.test(n)); if (!k) throw new Error("El KMZ no trae un KML."); text = new TextDecoder().decode(z[k]); }
+  else text = await file.text();
+  const doc = new DOMParser().parseFromString(text, "application/xml");
+  if (doc.querySelector("parsererror")) throw new Error("El archivo no es un KML válido.");
+  const marks = [...doc.getElementsByTagName("Placemark")].map(pm => {
+    const c = (pm.getElementsByTagName("coordinates")[0]?.textContent || "").trim().split(/\s+/)[0].split(",").map(Number);
+    const name = (pm.getElementsByTagName("name")[0]?.textContent || "").trim();
+    return {name, lon:c[0], lat:c[1]};
+  }).filter(m => Number.isFinite(m.lat) && Number.isFinite(m.lon));
+  if (!marks.length) throw new Error("El KML no tiene puntos.");
+  if (!georef || ajustes.arriba !== "z") throw new Error("Este modelo no trae coordenadas (los de ODM sí), así que no se pueden ubicar los hallazgos.");
+  let ok = 0, out = 0, dup = 0;
+  const have = new Set(notas.map(n => n.texto));
+  for (const m of marks) {
+    const p = surfaceAt(m.lat, m.lon);
+    if (!p) { out++; continue; }
+    const texto = "🔎 ADIAT: " + (m.name || `${m.lat.toFixed(6)}, ${m.lon.toFixed(6)}`);
+    if (have.has(texto)) { dup++; continue; }
+    have.add(texto); ok++;
+    await saveMark({tipo:"nota", puntos:[p], texto, color:"#f39c12"});
+  }
+  return {total:marks.length, ok, out, dup};
+}
 const geoLink = g => `<a href="https://www.google.com/maps/search/?api=1&query=${g.lat.toFixed(6)},${g.lon.toFixed(6)}" target="_blank" rel="noopener" title="Abrir en Google Maps">${g.lat.toFixed(6)}, ${g.lon.toFixed(6)}</a>`;
 
 // big photo textures are what make a tablet stutter (and crash): scale them to what this device handles well
@@ -831,8 +877,15 @@ function infoBox(){
       <label class="row" style="margin-top:4px">Tamaño de punto <input type="range" id="psize" min="1" max="8" step="0.5" value="${pointMat.size}"></label></div>` : ""}
     <div class="row"><button class="btn sm" id="flip" title="Si el modelo aparece acostado">🔄 Girar (eje vertical: ${ajustes.arriba.toUpperCase()})</button>${canEdit ? `<button class="btn sm" id="savev" title="Esta vista será la que vean todos al abrir">📌 Guardar vista inicial</button>` : ""}</div>
     ${canEdit ? "" : `<div><b>Solo lectura.</b> Puede medir y marcar, pero no se guarda. Solo el equipo de la Cruz Roja edita este modelo.</div>`}
+    ${georef && ajustes.arriba === "z" ? `<div><label class="btn sm" title="KML que exporta ADIAT (Automated Drone Image Analysis Tool) con las fotos donde encontró algo">🔎 Importar hallazgos de ADIAT (KML)<input type="file" id="adiat" accept=".kml,.kmz,application/vnd.google-earth.kml+xml" hidden></label> <span id="adiatmsg"></span></div>` : ""}
     <div>Uso: un dedo gira, dos dedos acercan y mueven. Doble toque centra en ese punto.</div>
     <div>${modelo.autor ? esc(IncUtil.autor(modelo.autor)) + " · " : ""}subido ${when(modelo.creado)}${modelo.tamano ? " · " + (modelo.tamano / 1048576).toFixed(1) + " MB" : ""}</div>`;
+  if ($("#adiat")) $("#adiat").onchange = async e => {
+    const f = e.target.files[0], msg = $("#adiatmsg"); if (!f) return; msg.textContent = "Ubicando…";
+    try { const r = await importAdiat(f);
+      msg.textContent = `${r.ok} hallazgo${r.ok === 1 ? "" : "s"} puesto${r.ok === 1 ? "" : "s"} en el modelo` + (r.out ? ` · ${r.out} fuera del modelo` : "") + (r.dup ? ` · ${r.dup} ya estaban` : "") + (canEdit ? "" : " (no se guardan en un enlace de solo lectura)"); }
+    catch (err) { msg.textContent = err.message; msg.className = "bad"; }
+    e.target.value = ""; };
   if ($("#psize")) $("#psize").oninput = e => { pointMat.size = +e.target.value; dirty = true; };
   $("#flip").onclick = () => { ajustes.arriba = ajustes.arriba === "z" ? "y" : "z"; delete ajustes.vista; orient(); homeView(); saveAjustes(); };
   if ($("#savev")) $("#savev").onclick = () => { ajustes.vista = {pos:camera.position.toArray().map(v => +v.toFixed(3)), target:controls.target.toArray().map(v => +v.toFixed(3))};
