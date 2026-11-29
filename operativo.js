@@ -63,6 +63,23 @@ function opSymbol(cat, size = 30, txt){
   else body = `<circle cx="15" cy="15" r="13" fill="${cat.c}" stroke="#fff" stroke-width="2"/><text x="15" y="20.2" text-anchor="middle" font-size="14">${cat.e || ""}</text>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${S}" height="${S}" viewBox="0 0 30 30">${body}</svg>`;
 }
+// aportes de campo (desde el enlace compartido): fotos, persona fallecida, daño de edificación y ubicación del equipo
+const OP_CAMPO = {
+  fallecido:   {n:"Persona fallecida", c:"#111111"},
+  dano_parcial:{n:"Daño parcial de edificación", c:"#f4a300"},
+  dano_total:  {n:"Daño total de edificación", c:"#d62828"},
+  foto:        {n:"Foto de campo", c:"#0e7c86"},
+  ubicacion:   {n:"Ubicación de integrante", c:"#1a73e8"},
+};
+function campoSymbol(tipo, size = 30){
+  const house = (fill, extra) => `<path d="M15 4.5 L26 13.5 H23 V25.5 H7 V13.5 H4 Z" fill="${fill}" stroke="#000" stroke-width="1.4" stroke-linejoin="round"/>${extra}`;
+  const b = tipo === "fallecido" ? `<circle cx="15" cy="15" r="13.4" fill="#111" stroke="#fff" stroke-width="1.6"/><path d="M13.4 6.5h3.2v5h5v3.2h-5v9.8h-3.2v-9.8h-5v-3.2h5z" fill="#fff"/>`
+    : tipo === "dano_parcial" ? house("#f4a300", `<path d="M15.5 13 L13 17 L16 19 L13.5 24" fill="none" stroke="#000" stroke-width="1.6" stroke-linejoin="round"/>`)
+    : tipo === "dano_total" ? house("#d62828", `<path d="M10.5 14.5 L19.5 23.5 M19.5 14.5 L10.5 23.5" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>`)
+    : tipo === "foto" ? `<circle cx="15" cy="15" r="13" fill="#0e7c86" stroke="#fff" stroke-width="2"/><rect x="7.5" y="10.5" width="15" height="10.5" rx="2" fill="#fff"/><rect x="11.5" y="8.5" width="7" height="3" rx="1" fill="#fff"/><circle cx="15" cy="15.8" r="3.2" fill="#0e7c86"/><circle cx="15" cy="15.8" r="1.6" fill="#fff"/>`
+    : `<circle cx="15" cy="15" r="9" fill="#1a73e8" stroke="#fff" stroke-width="3"/>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 30 30">${b}</svg>`;
+}
 // resaltador: color, grosor, transparencia y trazo propios de cada trazo (e.st); el resto usa los de su tipo
 const OP_RES = {colores:["#ffd60a", "#ff7f27", "#d62828", "#e83e8c", "#9b5de5", "#1f6fb2", "#2a9d4b", "#ffffff", "#111111"],
   trazos:[["solid", "Continuo"], ["dash", "Guiones"], ["dot", "Puntos"]]};
@@ -381,10 +398,22 @@ const OpStore = (() => {
     // links that open a plan without an account (read-only)
     shared: async token => { modo = "nube"; return ok(await sb().rpc("operativo_compartido", {t:token})); },
     links: async id => ok(await sb().from("operativo_enlaces").select("*").eq("operativo_id", id).order("creado", {ascending:false})),
-    addLink: async (id, dias) => {
+    addLink: async (id, dias, aportes) => {
       const b = crypto.getRandomValues(new Uint8Array(18)), token = btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_");
       const row = {token, operativo_id:id, autor:who(), vence:dias ? new Date(Date.now() + dias * 864e5).toISOString() : null};
+      if (aportes) row.aportes = true;
       ok(await sb().from("operativo_enlaces").insert(row)); return row; },
+    setAportes: async (token, on) => ok(await sb().from("operativo_enlaces").update({aportes:!!on}).eq("token", token)),
+    // aportes de campo (supabase/operativos-campo.sql): con el enlace, o el equipo directo en la tabla
+    aportar: async (token, a) => ok(await sb().rpc("operativo_aportar", {t:token, p_tipo:a.tipo, p_lat:a.lat, p_lon:a.lon, p_precision:a.precision_m ?? null,
+      p_rumbo:a.rumbo ?? null, p_nota:a.nota || null, p_autor:a.autor || null, p_foto:a.foto || null, p_dispositivo:a.dispositivo})),
+    aportes: async (planId, token, desde) => {
+      if (token) return ok(await sb().rpc("operativo_aportes_de", {t:token, desde:desde || null})) || [];
+      let q = sb().from("operativo_aportes").select("id,operativo_id,tipo,lat,lon,precision_m,rumbo,nota,autor,foto,creado,actualizado").eq("operativo_id", planId).order("actualizado");
+      if (desde) q = q.gt("actualizado", desde);
+      return (ok(await q) || []).filter(a => a.tipo !== "ubicacion" || Date.now() - new Date(a.actualizado) < 3600e3); },
+    subirCampo: async (ruta, blob) => ok(await sb().storage.from(OP_BUCKET).upload(ruta, blob, {contentType:"image/jpeg", upsert:false})),
+    borrarAporte: async a => { ok(await sb().from("operativo_aportes").delete().eq("id", a.id)); if (a.foto) await sb().storage.from(OP_BUCKET).remove([a.foto]).catch(() => {}); },
     removeLink: async token => ok(await sb().from("operativo_enlaces").delete().eq("token", token)),
     shareUrl: token => new URL("operativo.html?c=" + encodeURIComponent(token), location.href).href,
     who,
