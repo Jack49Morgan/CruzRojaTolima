@@ -50,6 +50,7 @@ const IncExport = (() => {
   const num = v => v == null || v === "" ? "" : +v;
   const COLS = [
     ["Título", 34, i => i.titulo],
+    ["Práctica (simulacro)", 10, i => i.practica ? "Sí" : "No"],
     ["Tipo", 22, i => (INC_TIPOS[i.tipo] || INC_TIPOS.otro)[0]],
     ["Municipio", 16, i => i.municipio],
     ["Lugar / vereda", 22, i => i.lugar],

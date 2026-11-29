@@ -275,6 +275,8 @@ h2 button.info{vertical-align:2px}
   border:0;border-top:6px solid var(--e);border-left:4px solid var(--c);border-radius:3px;box-shadow:0 2px 6px #0003,0 0 0 1px #0001;padding:9px 11px 10px;gap:5px;color:#1d2733}
 .inccard.idx:hover{box-shadow:0 4px 12px #0004,0 0 0 1px #0001}
 .inccard.idx.open{grid-column:1/-1}
+.inccard.idx.prac{--e:#7b1fa2;outline:2px dashed #7b1fa2;outline-offset:-2px}
+.pracbar{background:repeating-linear-gradient(135deg,#7b1fa2 0 10px,#8e24aa 10px 20px);color:#fff;font:700 11px var(--sans);letter-spacing:.4px;text-align:center;padding:2px 6px;border-radius:3px}
 .inccard.idx h3{font-size:14.5px;line-height:1.25;color:#14243a}
 .inccard.idx .sub{color:#55606e;font-size:12px}
 .inccard.idx .inctype{color:var(--c);font-weight:600}
@@ -769,8 +771,8 @@ const fmtPeople = n => n == null ? "sin dato" : n < 10 ? "menos de 10" : "~" + (
   </form>
 </dialog>
 <script src="vendor/supabase-2.118.0.min.js"></script>
-<script src="incstore.js?v=35"></script>
-<script src="incexport.js?v=35"></script>
+<script src="incstore.js?v=36"></script>
+<script src="incexport.js?v=36"></script>
 <script src="mapexport.js?v=jpg1"></script>
 <script src="mapadd.js?v=1"></script>
 <script src="alertas.js?v=4" defer></script>
@@ -795,13 +797,14 @@ function initIncidents(map, ctrl){
   let byId = {}, gallery = [];
   const fmt = f => f ? f.replace("T", " ") : "";
   const PIN = {activo:"#c8102e", controlado:"#f39c12", cerrado:"#8a8f8d"};   // pin colour = estado (the type colour stays on the card)
-  const pinSvg = (color, mark = "#fff", w = 26, h = 32) => `<svg viewBox="0 0 26 32" width="${w}" height="${h}" aria-hidden="true"><path d="M13 31C13 31 2 19 2 12a11 11 0 0 1 22 0c0 7-11 19-11 19z" fill="${color}" stroke="#fff" stroke-width="2"/><path d="M11.5 6h3v8h-3zM11.5 16h3v3h-3z" fill="${mark}"/></svg>`;
+  const pinSvg = (color, mark = "#fff", w = 26, h = 32) => `<svg viewBox="0 0 26 32" width="${w}" height="${h}" aria-hidden="true"><path d="M13 31C13 31 2 19 2 12a11 11 0 0 1 22 0c0 7-11 19-11 19z" fill="${color}" stroke="#fff" stroke-width="2"/>${mark === "P" ? `<text x="13" y="17.5" text-anchor="middle" font-family="sans-serif" font-size="13" font-weight="800" fill="#fff">P</text>` : `<path d="M11.5 6h3v8h-3zM11.5 16h3v3h-3z" fill="${mark}"/>`}</svg>`;
+  const PRAC = "#7b1fa2";   // practice events (simulacros): purple "P" pin, team only
   // afectaciones (emoji + count) in the popup and the legend key; the list is INC_AFECT_ICONOS in incstore.js
   const affChips = inc => IncUtil.afectIconos(inc).length ? `<div class="incaffs">${IncUtil.afectIconos(inc).map(a => `<span><i>${a.e}</i>${a.n != null ? a.n + " " : ""}${escI(a.t)}</span>`).join("")}</div>` : "";
   const pin = (color, mark) => L.divIcon({className:"incpin", iconSize:[26,32], iconAnchor:[13,31], popupAnchor:[0,-28],
     html:pinSvg(color, mark)});
   // legend of the estados, in the Eventos panel and under the map while the layer is on
-  const legHtml = `<span class="inclegend"><b>Eventos:</b> ${Object.entries(PIN).map(([k, c]) => `<span>${pinSvg(c, "#fff", 18, 22)} ${INC_ESTADOS[k]}</span>`).join("")}</span><span class="inclegend"><b>Afectaciones:</b> ${INC_AFECT_ICONOS.map(x => `<span>${x.e} ${x.t}</span>`).join("")}</span>`;
+  const legHtml = `<span class="inclegend"><b>Eventos:</b> ${Object.entries(PIN).map(([k, c]) => `<span>${pinSvg(c, "#fff", 18, 22)} ${INC_ESTADOS[k]}</span>`).join("")}<span class="pracleg" hidden>${pinSvg(PRAC, "P", 18, 22)} Práctica (solo equipo)</span></span><span class="inclegend"><b>Afectaciones:</b> ${INC_AFECT_ICONOS.map(x => `<span>${x.e} ${x.t}</span>`).join("")}</span>`;
   const leg1 = document.createElement("div"); leg1.className = "legend"; leg1.innerHTML = legHtml; list.before(leg1);
   const leg2 = document.getElementById("incinfo"); leg2.innerHTML = legHtml;
   layer.on("add", () => leg2.hidden = false); layer.on("remove", () => leg2.hidden = true); leg2.hidden = !map.hasLayer(layer);
@@ -817,6 +820,7 @@ function initIncidents(map, ctrl){
     let incs = [], ups = [];
     try { await IncStore.ready(); } catch {}
     who.hidden = !IncStore.user();
+    document.querySelectorAll(".pracleg").forEach(e => e.hidden = !IncStore.user());
     // only signed-in team members get "Registrar evento" (and the update box / edit buttons, which need a login to work)
     const canEdit = !IncStore.remote || !!IncStore.user();
     document.querySelectorAll("[data-newinc]").forEach(b => b.hidden = !canEdit);
@@ -868,8 +872,8 @@ function initIncidents(map, ctrl){
         gl.bindTooltip(escI(inc.titulo), {sticky:true}); gl.on("click", () => focusCard(inc.id));
         if (!ll) { const c = gl.getBounds().getCenter(); ll = [c.lat, c.lng]; } }
       if (ll) { const first = items.find(x => !x.video);
-        L.marker(ll, {icon:pin(PIN[inc.estado] || PIN.activo), pane:"inc", title:inc.titulo}).addTo(layer)
-          .bindPopup(`<div class="incpop"><b>${escI(inc.titulo)}</b><div class="sub">${escI(tname)} · ${escI(inc.municipio)}<br>${escI(fmt(inc.fecha))} · ${escI(INC_ESTADOS[inc.estado] || "")}${IncUtil.registra(inc) ? `<br>Registrado por ${escI(IncUtil.registra(inc))}` : ""}</div>
+        L.marker(ll, {icon:inc.practica ? pin(PRAC, "P") : pin(PIN[inc.estado] || PIN.activo), pane:"inc", title:inc.titulo}).addTo(layer)
+          .bindPopup(`<div class="incpop">${inc.practica ? `<div class="pracbar">🧪 PRÁCTICA · solo equipo</div>` : ""}<b>${escI(inc.titulo)}</b><div class="sub">${escI(tname)} · ${escI(inc.municipio)}<br>${escI(fmt(inc.fecha))} · ${escI(INC_ESTADOS[inc.estado] || "")}${IncUtil.registra(inc) ? `<br>Registrado por ${escI(IncUtil.registra(inc))}` : ""}</div>
             ${first ? `<img src="${first.u}" alt="">` : ""}${affChips(inc)}${IncUtil.respCR(inc) ? `<div>${escI(IncUtil.respCR(inc))}</div>` : ""}
             <button type="button" class="btn" data-card="${escI(inc.id)}">Ver detalles</button></div>`, {maxWidth:Math.min(280, innerWidth - 90)}); }
       // photos of the event itself (not of an update) go in the strip under the description
@@ -878,8 +882,8 @@ function initIncidents(map, ctrl){
         + (own.length > 4 ? `<button type="button" class="incth more" data-g="${escI(inc.id)}" data-i="${own[4][1]}">+${own.length - 4}</button>` : "");
       // index card (corkboard style): the front shows the essentials; "Más" turns it over to updates, photos and the update box
       const open = openCards.has(inc.id), aff = IncUtil.afectIconos(inc);
-      cards.push(`<article class="inccard idx${open ? " open" : ""}" id="inc-${escI(inc.id)}" style="--c:${color};--e:${PIN[inc.estado] || PIN.activo}">
-        <div class="inchead"><h3>${escI(inc.titulo)}</h3><span class="incst st-${escI(inc.estado)}">${escI(INC_ESTADOS[inc.estado] || inc.estado)}</span></div>
+      cards.push(`<article class="inccard idx${open ? " open" : ""}${inc.practica ? " prac" : ""}" id="inc-${escI(inc.id)}" style="--c:${color};--e:${PIN[inc.estado] || PIN.activo}">
+        ${inc.practica ? `<div class="pracbar">🧪 PRÁCTICA · solo equipo</div>` : ""}<div class="inchead"><h3>${escI(inc.titulo)}</h3><span class="incst st-${escI(inc.estado)}">${escI(INC_ESTADOS[inc.estado] || inc.estado)}</span></div>
         <div class="sub"><b class="inctype">${escI(tname)}</b> · ${escI(inc.municipio)}${inc.lugar ? " · " + escI(inc.lugar) : ""}<br>${escI(fmt(inc.fecha))}${IncUtil.registra(inc) ? ` · ${escI(IncUtil.registra(inc))}` : ""}</div>
         ${aff.length ? `<div class="incemo">${aff.map(a => `<span title="${escI(a.t)}${a.n != null ? ": " + a.n : ""}">${a.e}${a.n != null ? `<b>${a.n}</b>` : ""}</span>`).join("")}</div>` : ""}
         ${inc.descripcion ? `<p class="incdesc">${escI(inc.descripcion)}</p>` : ""}
@@ -893,7 +897,7 @@ function initIncidents(map, ctrl){
             <label class="btn" title="Agregar fotos o videos">📷 Foto/Video<input type="file" name="f" multiple hidden accept="image/*,video/*"></label>
             <span class="qm" role="status"></span></div>
         </form>` : ""}
-          ${IncStore.remote && IncStore.user() && window.SATAlert ? `<button type="button" class="btn" data-alert="${escI(inc.id)}" title="Avisar a todos los celulares suscritos">📣 Enviar como alerta</button>` : ""}
+          ${IncStore.remote && IncStore.user() && window.SATAlert && !inc.practica ? `<button type="button" class="btn" data-alert="${escI(inc.id)}" title="Avisar a todos los celulares suscritos">📣 Enviar como alerta</button>` : ""}
         </div>
         <div class="incbtns"><button type="button" class="btn sm redbtn" data-edit="${escI(inc.id)}" title="${canEdit ? "Seguimiento, actualizaciones y datos del evento" : "Seguimiento del evento (solo lectura)"}">Abrir</button>
           ${IncStore.remote && IncStore.user() ? `<button type="button" class="btn sm" data-m3d="${escI(inc.id)}" title="Modelos 3D del dron: subir, ver, medir y marcar">🧊 3D</button>` : ""}
@@ -946,7 +950,7 @@ function initIncidents(map, ctrl){
   document.addEventListener("click", e => {
     const b = e.target.closest("[data-g],[data-zoom],[data-edit],[data-card],[data-alert],[data-more],[data-m3d]"); if (!b) return;
     if (b.dataset.more) { toggleCard(b.dataset.more); return; }
-    if (b.dataset.alert) { const inc = byId[b.dataset.alert]?.inc; if (!inc) return;
+    if (b.dataset.alert) { const inc = byId[b.dataset.alert]?.inc; if (!inc || inc.practica) return;
       // event as a push alert: type, title, place, status, victims and the latest update, linked to its follow-up page
       const [tname] = INC_TIPOS[inc.tipo] || INC_TIPOS.otro, last = (byId[b.dataset.alert].ups || [])[0];
       window.SATAlert.compose({title:`🚨 ${tname} – ${inc.titulo}`.slice(0, 120),
