@@ -81,7 +81,7 @@ end $$;
 revoke all on function public.operativo_aportar(text, text, double precision, double precision, real, real, text, text, text, text) from public;
 grant execute on function public.operativo_aportar(text, text, double precision, double precision, real, real, text, text, text, text) to anon, authenticated;
 
--- leer los aportes con el enlace (cada pocos segundos); las ubicaciones solo de la última hora
+-- leer los aportes con el enlace (cada pocos segundos)
 create or replace function public.operativo_aportes_de(t text, desde timestamptz default null) returns setof jsonb
 language sql stable security definer set search_path = public as $$
   select to_jsonb(a) - 'token' - 'dispositivo'
