@@ -2,6 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
+<script>if(navigator.standalone===true)document.documentElement.classList.add("ios-app")</script>
 <meta name="copyright" content="© 2026 Cruz Roja Colombiana, Seccional Tolima. Todos los derechos reservados.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Modelo 3D del evento</title>
@@ -101,6 +102,8 @@ header .btn{background:rgba(255,255,255,.15);border-color:rgba(255,255,255,.5);c
   header .sub{display:none}
 }
 @media print{#tools,#viewbtns,#hint{display:none!important}}
+/* iOS/iPadOS 26+ pinta una franja difuminada bajo la barra de estado en apps de pantalla de inicio: bajar los controles */
+.ios-app header{padding-top:max(calc(env(safe-area-inset-top) + 22px),64px)}
 </style>
 </head>
 <body>

@@ -69,6 +69,7 @@ const OP_CAMPO = {
   dano_parcial:{n:"Daño parcial de edificación", c:"#f4a300"},
   dano_total:  {n:"Daño total de edificación", c:"#d62828"},
   foto:        {n:"Foto de campo", c:"#0e7c86"},
+  waypoint:    {n:"Waypoint (dónde estaba a esa hora)", c:"#7b2cbf"},
   ubicacion:   {n:"Ubicación de integrante", c:"#1a73e8"},
 };
 function campoSymbol(tipo, size = 30){
@@ -77,6 +78,7 @@ function campoSymbol(tipo, size = 30){
     : tipo === "dano_parcial" ? house("#f4a300", `<path d="M15.5 13 L13 17 L16 19 L13.5 24" fill="none" stroke="#000" stroke-width="1.6" stroke-linejoin="round"/>`)
     : tipo === "dano_total" ? house("#d62828", `<path d="M10.5 14.5 L19.5 23.5 M19.5 14.5 L10.5 23.5" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>`)
     : tipo === "foto" ? `<circle cx="15" cy="15" r="13" fill="#0e7c86" stroke="#fff" stroke-width="2"/><rect x="7.5" y="10.5" width="15" height="10.5" rx="2" fill="#fff"/><rect x="11.5" y="8.5" width="7" height="3" rx="1" fill="#fff"/><circle cx="15" cy="15.8" r="3.2" fill="#0e7c86"/><circle cx="15" cy="15.8" r="1.6" fill="#fff"/>`
+    : tipo === "waypoint" ? `<path d="M9 27 V4.5" stroke="#000" stroke-width="2" stroke-linecap="round"/><path d="M9.6 4.6 H24.5 L21 9.2 L24.5 13.8 H9.6 Z" fill="#7b2cbf" stroke="#000" stroke-width="1.1" stroke-linejoin="round"/><circle cx="9" cy="27" r="2.2" fill="#7b2cbf" stroke="#fff" stroke-width="1"/>`
     : `<circle cx="15" cy="15" r="9" fill="#1a73e8" stroke="#fff" stroke-width="3"/>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 30 30">${b}</svg>`;
 }
@@ -411,7 +413,14 @@ const OpStore = (() => {
       if (token) return ok(await sb().rpc("operativo_aportes_de", {t:token, desde:desde || null})) || [];
       let q = sb().from("operativo_aportes").select("id,operativo_id,tipo,lat,lon,precision_m,rumbo,nota,autor,foto,creado,actualizado").eq("operativo_id", planId).order("actualizado");
       if (desde) q = q.gt("actualizado", desde);
-      return (ok(await q) || []).filter(a => a.tipo !== "ubicacion" || Date.now() - new Date(a.actualizado) < 3600e3); },
+      return ok(await q) || []; },
+    // recorridos: puntos [[lat, lon, precisión, epoch ms], …] que el celular guardó (con o sin señal)
+    trazar: async (token, dispositivo, autor, puntos) => ok(await sb().rpc("operativo_trazar", {t:token, p_dispositivo:dispositivo, p_autor:autor || null, p_puntos:puntos})),
+    trazas: async (planId, token, desde) => {
+      if (token) return ok(await sb().rpc("operativo_trazas_de", {t:token, desde:desde || null})) || [];
+      let q = sb().from("operativo_trazas").select("id,persona,lat,lon,precision_m,momento,recibido").eq("operativo_id", planId).order("recibido").limit(20000);
+      if (desde) q = q.gt("recibido", desde);
+      return ok(await q) || []; },
     subirCampo: async (ruta, blob) => ok(await sb().storage.from(OP_BUCKET).upload(ruta, blob, {contentType:"image/jpeg", upsert:false})),
     borrarAporte: async a => { ok(await sb().from("operativo_aportes").delete().eq("id", a.id)); if (a.foto) await sb().storage.from(OP_BUCKET).remove([a.foto]).catch(() => {}); },
     removeLink: async token => ok(await sb().from("operativo_enlaces").delete().eq("token", token)),
