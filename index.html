@@ -769,8 +769,8 @@ const fmtPeople = n => n == null ? "sin dato" : n < 10 ? "menos de 10" : "~" + (
   </form>
 </dialog>
 <script src="vendor/supabase-2.118.0.min.js"></script>
-<script src="incstore.js?v=34"></script>
-<script src="incexport.js?v=34"></script>
+<script src="incstore.js?v=35"></script>
+<script src="incexport.js?v=35"></script>
 <script src="mapexport.js?v=jpg1"></script>
 <script src="mapadd.js?v=1"></script>
 <script src="alertas.js?v=4" defer></script>
@@ -783,7 +783,7 @@ const fmtPeople = n => n == null ? "sin dato" : n < 10 ? "menos de 10" : "~" + (
 function initIncidents(map, ctrl){
   const escI = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
   const FORM = "incidente.html";
-  const openForm = id => { const u = FORM + "?v=" + INC_VERSION + (id ? "&id=" + encodeURIComponent(id) : "");
+  const openForm = (id, hash = "") => { const u = FORM + "?v=" + INC_VERSION + (id ? "&id=" + encodeURIComponent(id) : "") + hash;
     const w = window.open(u, "incidente", "width=820,height=920");
     if (!w) location.href = u; else w.focus(); };
   const pane = document.getElementById("incidents"), list = document.getElementById("inclist"), cnt = document.getElementById("inccount");
@@ -896,6 +896,7 @@ function initIncidents(map, ctrl){
           ${IncStore.remote && IncStore.user() && window.SATAlert ? `<button type="button" class="btn" data-alert="${escI(inc.id)}" title="Avisar a todos los celulares suscritos">📣 Enviar como alerta</button>` : ""}
         </div>
         <div class="incbtns"><button type="button" class="btn sm redbtn" data-edit="${escI(inc.id)}" title="${canEdit ? "Seguimiento, actualizaciones y datos del evento" : "Seguimiento del evento (solo lectura)"}">Abrir</button>
+          ${IncStore.remote && IncStore.user() ? `<button type="button" class="btn sm" data-m3d="${escI(inc.id)}" title="Modelos 3D del dron: subir, ver, medir y marcar">🧊 3D</button>` : ""}
           ${ll ? `<button type="button" class="btn sm" data-zoom="${escI(inc.id)}">Mapa</button>` : `<span class="sub">Sin ubicación</span>`}
           <button type="button" class="btn sm more" data-more="${escI(inc.id)}" aria-expanded="${open}">${open ? "Menos ▴" : `Más ▾${iu.length ? ` <span class="sub">${iu.length}</span>` : ""}`}</button></div>
       </article>`);
@@ -943,7 +944,7 @@ function initIncidents(map, ctrl){
   document.getElementById("mnext").onclick = () => { gi = (gi + 1) % gallery.length; showMedia(); };
   dlg.addEventListener("close", () => box.innerHTML = "");
   document.addEventListener("click", e => {
-    const b = e.target.closest("[data-g],[data-zoom],[data-edit],[data-card],[data-alert],[data-more]"); if (!b) return;
+    const b = e.target.closest("[data-g],[data-zoom],[data-edit],[data-card],[data-alert],[data-more],[data-m3d]"); if (!b) return;
     if (b.dataset.more) { toggleCard(b.dataset.more); return; }
     if (b.dataset.alert) { const inc = byId[b.dataset.alert]?.inc; if (!inc) return;
       // event as a push alert: type, title, place, status, victims and the latest update, linked to its follow-up page
@@ -956,6 +957,7 @@ function initIncidents(map, ctrl){
     if (b.dataset.g) { gallery = byId[b.dataset.g].items; gi = +b.dataset.i; showMedia(); dlg.showModal(); }
     else if (b.dataset.zoom) zoomTo(b.dataset.zoom);
     else if (b.dataset.edit) openForm(b.dataset.edit);
+    else if (b.dataset.m3d) openForm(b.dataset.m3d, "#m3d");
     else if (b.dataset.card) { map.closePopup(); focusCard(b.dataset.card); }
   });
   let busy = null, again = false;
