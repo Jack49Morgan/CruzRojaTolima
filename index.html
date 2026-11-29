@@ -490,6 +490,7 @@ body.smode #map{height:max(420px,calc(100vh - 150px));border-radius:6px}
 #shlgmore{display:none} body.sprint #shlgmore{display:block} #shlgmore .maplegend{float:none;clear:none;margin:6px 0 0}
 #shlgmore .maplegend{box-shadow:none;border:1px solid var(--line);border-left:4px solid var(--red);margin-top:6px;display:block}
 .shfoot{font-size:11.5px;color:var(--muted);text-align:center}
+body.snobrand .shbrand{display:none!important}
 .snorth{background:#ffffffe6;border-radius:6px;padding:3px 4px 1px;box-shadow:0 1px 4px #0004;line-height:0}
 .shlab{background:#ffffffd9;border:0;box-shadow:none;font:600 11px/1.15 var(--sans);color:#17221f;padding:1px 4px;border-radius:3px;white-space:nowrap}
 .shlab::before{display:none}
@@ -768,8 +769,8 @@ const fmtPeople = n => n == null ? "sin dato" : n < 10 ? "menos de 10" : "~" + (
   </form>
 </dialog>
 <script src="vendor/supabase-2.118.0.min.js"></script>
-<script src="incstore.js?v=33"></script>
-<script src="incexport.js?v=33"></script>
+<script src="incstore.js?v=34"></script>
+<script src="incexport.js?v=34"></script>
 <script src="mapexport.js?v=jpg1"></script>
 <script src="mapadd.js?v=1"></script>
 <script src="alertas.js?v=4" defer></script>
@@ -2584,12 +2585,24 @@ async function shareDecode(){
     const [k, data] = decodeURIComponent(m[1]).split(".");
     let bytes = b64u.dec(data);
     if (k === "1") bytes = await pipeBytes(bytes, new DecompressionStream("deflate-raw"));
-    const o = JSON.parse(new TextDecoder().decode(bytes));
+    const o = JSON.parse(new TextDecoder().decode(bytes)); o._raw = decodeURIComponent(m[1]);
     o.L = Array.isArray(o.L) ? o.L : []; o.h = o.h || {}; o.x = typeof MapAdd !== "undefined" ? MapAdd.unpack(o.x) : [];
     // links made before each Alerta Temprana had its own layer: "seg" plus the chosen alerts in o.at
     if (o.L.includes("seg")) o.L = o.L.flatMap(id => id !== "seg" ? [id] : SEG_AT.filter(a => !o.at?.length || o.at.includes(a.id)).map(a => a.lid));
     return o;
   } catch (e) { console.warn("mapa compartido ilegible", e); return {bad:true, L:[], h:{}}; }
+}
+// the Cruz Roja logo and name only appear on maps whose link a signed-in member registered (supabase/mapas.sql):
+// the table keeps the SHA-256 of the link, so a link made or edited without signing in shows no logo
+const shHash = async s => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))].map(b => b.toString(16).padStart(2, "0")).join("");
+let SH_BRAND = false;
+const shTitle = () => (SHARE.t || "Mapa") + (SH_BRAND ? " · Cruz Roja Tolima" : "");
+async function shareVerifyBrand(){
+  if (!SHARE.g || SHARE.bad || typeof IncStore === "undefined" || !IncStore.client) return;
+  try { const {data, error} = await IncStore.client.from("mapas_compartidos").select("huella").eq("huella", await shHash(SHARE._raw)).limit(1);
+    if (error) throw error;
+    if (data?.length) { SH_BRAND = true; document.body.classList.remove("snobrand"); document.title = shTitle(); document.getElementById("share")?._legend?.(); }
+  } catch (e) { console.warn("no se pudo verificar el logo del mapa", e); }
 }
 const plainLabel = html => { const d = document.createElement("div"); d.innerHTML = html; d.querySelectorAll("button").forEach(b => b.remove()); return d.textContent.trim(); };
 const shVer = mn => VEREDAS.f.map((f, vi) => [f, vi]).filter(([f]) => VEREDAS.m[f[0]] === mn);
@@ -2755,13 +2768,13 @@ function shareAfterMap({ctrl, hl, adds = []}){
   }
   map.on("overlayadd overlayremove baselayerchange", () => setTimeout(drawLegend, 50));
   box._legend = drawLegend; setTimeout(drawLegend, 300);
-  document.title = (S.t || "Mapa") + " · Cruz Roja Tolima";
+  document.title = shTitle();
 }
 
 // Builds the page around the map in shared mode (before the map exists)
 function shareBuildPage(){
   const S = SHARE, wrap = document.querySelector(".wrap");
-  document.body.classList.add("smode");
+  document.body.classList.add("smode", "snobrand"); shareVerifyBrand();
   const emblem = document.querySelector("header .emblem")?.src || "icon-192.png";
   const sec = document.createElement("section"); sec.id = "share";
   const made = S.d ? new Date(S.d) : null;
@@ -2776,9 +2789,9 @@ function shareBuildPage(){
       <span class="shxg"><button type="button" class="btn go" id="shxpng" disabled>⬇ PNG</button><button type="button" class="btn go" id="shxjpg" disabled>⬇ JPG</button><button type="button" class="btn go" id="shxdoc" disabled>⬇ Word</button><button type="button" class="btn" id="shxcp" disabled>Copiar imagen</button><button type="button" class="btn" id="shxexit">✕ Salir</button></span>
       <span id="shxmsg" class="shxmsg"></span></div>
     <div class="shead">
-      <img src="${emblem}" alt="Cruz Roja Colombiana, Seccional Tolima" class="shemb">
+      <img src="${emblem}" alt="Cruz Roja Colombiana, Seccional Tolima" class="shemb shbrand">
       <div class="shtit"><h1 id="shtitle"></h1>
-        <div class="shmeta">${S.p ? `<span>Para: <b>${esc(S.p)}</b></span>` : ""}<span>Cruz Roja Colombiana · Seccional Tolima${S.a ? ` · ${esc(S.a)}` : ""}</span>
+        <div class="shmeta">${S.p ? `<span>Para: <b>${esc(S.p)}</b></span>` : ""}<span><span class="shbrand">Cruz Roja Colombiana · Seccional Tolima${S.a ? " · " : ""}</span>${S.a ? esc(S.a) : ""}</span>
           ${made ? `<span>Elaborado: ${esc(shDate(made))}</span>` : ""}<span class="shprinted">Impreso: <span id="shnow"></span></span></div></div>
       <div class="shbtns"><button type="button" class="btn go" id="shprint">🖨️ Imprimir o guardar PDF</button><button type="button" class="btn" id="shimg">🖼️ Imagen para informe (Word)</button><button type="button" class="btn" id="shfit">⤢ Volver al encuadre</button></div>
     </div>
@@ -2793,7 +2806,7 @@ function shareBuildPage(){
           <div class="sub" style="margin-top:6px">Los datos de cada capa se consultan en vivo al abrir el mapa; ubicaciones y límites aproximados.</div></div>
       </aside></div>
     <div class="shxsrc" id="shxsrc"></div>
-    <div class="shfoot">© ${new Date().getFullYear()} Cruz Roja Colombiana, Seccional Tolima · Sistema de Monitoreo (SAT Tolima)</div>`;
+    <div class="shfoot shbrand">© ${new Date().getFullYear()} Cruz Roja Colombiana, Seccional Tolima · Sistema de Monitoreo (SAT Tolima)</div>`;
   wrap.prepend(sec);
   sec.querySelector("#shtitle").textContent = S.bad ? "Enlace de mapa dañado o incompleto" : (S.t || "Mapa compartido");
   if (S.n) sec.querySelector("#shnotes").textContent = S.n;
@@ -2844,7 +2857,8 @@ function shareBuildPage(){
     sec.querySelectorAll("[data-xl]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.xl === X.l))); };
   const xsrcLine = () => { const d = document.createElement("div"); d.innerHTML = sec.querySelector("#shsrc").innerHTML.replace(/<br\s*\/?>/gi, "\n");
     const src = d.textContent.split("\n").map(t => t.trim()).filter(Boolean).join("; ");
-    return `Fuente: ${src}. Elaboración: Cruz Roja Colombiana, Seccional Tolima, ${shDate(new Date()).replace(/\.$/, "")}.`; };
+    const who = SH_BRAND ? "Cruz Roja Colombiana, Seccional Tolima" : S.a;
+    return `Fuente: ${src}. ${who ? `Elaboración: ${who}, ` : "Elaborado el "}${shDate(new Date()).replace(/\.$/, "")}.`; };
   async function xprep(){
     const my = ++xseq; if (body.classList.contains("sprint")) unprep();
     map.closePopup(); tick(); xbtns.forEach(b => b.disabled = true); xmsg.textContent = "Preparando el mapa…";
@@ -2943,6 +2957,7 @@ function shareBuilder(){
         <div class="mlayers">${groups.map(([g, ls]) => `<div><div class="mg">${esc(g)}</div>${ls.map(([lab, id]) => `<label class="ch2"><input type="checkbox" value="${esc(id)}" ${active.has(id) ? "checked" : ""}> ${esc(lab)}</label>`).join("")}</div>`).join("")}</div>
         <div id="mdl_eq" class="row" hidden><span>Sismos desde</span><input type="date" id="mdl_ef" max="${today}"><span>hasta</span><input type="date" id="mdl_et" max="${today}"></div>
       </fieldset>
+      <label class="ch2"><input type="checkbox" id="mdl_logo" checked> <span><b>Incluir logo y nombre de Cruz Roja</b> <span class="m">(quítelo si el mapa es para otra tarea)</span></span></label>
       <div class="row"><label>Mapa base <select id="mdl_b">${BASEMAPS.map(b => `<option value="${b.id}" ${b.id === CUR_BASE ? "selected" : ""}>${esc(b.short)}</option>`).join("")}</select></label></div>
       <div class="row mfoot"><span class="m" id="mdl_msg"></span><button type="button" class="btn" id="mdl_pv">Vista previa</button><button type="button" class="btn go" id="mdl_go">Crear enlace</button></div>
       <div id="mdl_out" hidden></div>
@@ -3036,12 +3051,17 @@ function shareBuilder(){
         d:new Date().toISOString().slice(0, 16) + "Z", L:L_, h, c:col, lb:$("#mdl_lb").checked ? 1 : 0, b:$("#mdl_b").value,
         v:[+c.lat.toFixed(4), +c.lng.toFixed(4), map.getZoom()]};
       if (L_.includes("eq")) { const f = $("#mdl_ef").value, to = $("#mdl_et").value; if (f && to && f <= to) o.eq = {f, t:to}; }
+      if ($("#mdl_logo").checked) o.g = 1;
       // own elements: imported shapes are simplified only as much as the link needs (drawn ones never)
       let enc, tol = 0;
       for (;;) { if (xs.length) o.x = MapAdd.pack(xs, tol); enc = await shareEncode(o);
         if (enc.length <= 60000 || !xs.some(g => !g.drawn) || tol >= 0.004) break; tol = tol ? tol * 2 : 0.00005; }
       if (enc.length > 120000) throw new Error("Los archivos importados son demasiado grandes para un enlace. Quite alguno o use uno más sencillo.");
       simp = tol > 0.00005 ? tol : 0;
+      if (o.g) {   // register the link, so the shared map may show the logo
+        const ins = IncStore.client ? await IncStore.client.from("mapas_compartidos").insert({huella:await shHash(enc), titulo:t}) : {error:{message:"sin conexión al sistema"}};
+        if (ins.error && ins.error.code !== "23505") throw new Error(`No se pudo registrar el mapa con el logo (${ins.error.message}). Quite «Incluir logo» o pida activar supabase/mapas.sql.`);
+      }
       return location.origin + location.pathname + "#mapa=" + enc;
     };
     let simp = 0;
@@ -3049,7 +3069,7 @@ function shareBuilder(){
     $("#mdl_pv").onclick = async () => { try { msg(""); window.open(await build(), "_blank", "noopener"); } catch (e) { msg(`<span class="bad">${esc(e.message)}</span>`); } };
     $("#mdl_go").onclick = async () => { try { msg("");
       const url = await build(), t = $("#mdl_ti").value.trim(), pa = $("#mdl_pa").value.trim();
-      const wa = `🗺️ *${t}*\n${pa ? `Para: ${pa}\n` : ""}Mapa de Cruz Roja Tolima (se puede imprimir o guardar como PDF):\n${url}`;
+      const wa = `🗺️ *${t}*\n${pa ? `Para: ${pa}\n` : ""}${$("#mdl_logo").checked ? "Mapa de Cruz Roja Tolima" : "Mapa"} (se puede imprimir o guardar como PDF):\n${url}`;
       const out = $("#mdl_out"); out.hidden = false;
       out.innerHTML = `<label class="f">Enlace del mapa (${url.length} caracteres) <input type="text" readonly id="mdl_url"></label>
         ${simp ? `<p class="m">Para que quepan en el enlace, las formas importadas se simplificaron (detalle de unos ${Math.round(simp * 111000)} m).</p>` : ""}

@@ -1,0 +1,738 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="copyright" content="© 2026 Cruz Roja Colombiana, Seccional Tolima. Todos los derechos reservados.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Modelo 3D del evento</title>
+<meta name="theme-color" content="#c8102e">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<script src="vendor/supabase-2.118.0.min.js"></script>
+<script src="incstore.js?v=34"></script>
+<script src="modelos3d.js?v=1"></script>
+<script type="importmap">{"imports":{"three":"./vendor/three-0.170.0/three.module.min.js","three/addons/":"./vendor/three-0.170.0/addons/"}}</script>
+<style>
+:root{
+  --bg:#f4f6f5; --panel:#fff; --fg:#17221f; --muted:#5c6b66; --line:#d6dcda;
+  --red:#c8102e; --navy:#0b2a5b; --ok:#2f8f6b; --bad:#b83a3a; --sky:#dfe7ea;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif; --mono:"IBM Plex Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root{--bg:#101615; --panel:#18201e; --fg:#e6ece9; --muted:#9aaaa4; --line:#2f3b38; --navy:#8fb0e8; --ok:#4fbf92; --bad:#ef7b7b; --sky:#1b2426; color-scheme:dark}
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.4 var(--sans);display:flex;flex-direction:column;overflow:hidden}
+header{background:var(--red);color:#fff;padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left));border-bottom:4px solid #0b2a5b;display:flex;gap:10px;align-items:center;flex:none}
+header .t{min-width:0;flex:1}
+header h1{margin:0;font-size:17px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header .sub{font-size:12.5px;opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.btn{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--panel);color:var(--fg);border-radius:8px;padding:7px 11px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn:disabled{opacity:.5;cursor:default}
+.btn.red{background:var(--red);border-color:var(--red);color:#fff}
+.btn.sm{font-size:13px;padding:4px 8px}
+header .btn{background:rgba(255,255,255,.15);border-color:rgba(255,255,255,.5);color:#fff}
+.stage{position:relative;flex:1;min-height:0;display:flex}
+#view{position:relative;flex:1;min-width:0;background:linear-gradient(var(--sky),var(--bg));touch-action:none;overflow:hidden}
+#view canvas{display:block;width:100%;height:100%;outline:none}
+#labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.lab{position:absolute;transform:translate(-50%,-130%);background:rgba(11,42,91,.92);color:#fff;font:500 12.5px/1.25 var(--sans);padding:3px 7px;border-radius:6px;white-space:nowrap;max-width:220px;overflow:hidden;text-overflow:ellipsis;pointer-events:auto;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.35)}
+.lab.v{font-family:var(--mono)}
+.lab.sel{outline:2px solid #ffd54a}
+/* toolbar */
+#tools{position:absolute;left:10px;top:10px;display:flex;flex-direction:column;gap:6px;z-index:3}
+#tools .btn{justify-content:flex-start;box-shadow:0 1px 4px rgba(0,0,0,.18)}
+#tools .btn.on{background:var(--navy);border-color:var(--navy);color:#fff}
+@media (prefers-color-scheme: dark){ #tools .btn.on{color:#0b1a33} }
+#tools .sep{height:4px}
+#viewbtns{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px;z-index:3}
+#viewbtns .btn{box-shadow:0 1px 4px rgba(0,0,0,.18);justify-content:center}
+#hint{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);background:rgba(23,34,31,.88);color:#fff;padding:8px 12px;border-radius:10px;font-size:14px;max-width:min(92%,520px);text-align:center;z-index:3;display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center}
+#hint .btn{font-size:13px;padding:4px 9px}
+#clip{position:absolute;left:50%;top:10px;white-space:nowrap;transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 10px;z-index:3;display:flex;gap:8px;align-items:center;font-size:13.5px;box-shadow:0 1px 4px rgba(0,0,0,.18)}
+#clip input{width:min(46vw,260px)}
+/* side panel */
+#side{width:320px;flex:none;border-left:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0}
+#side h2{font-size:15px;margin:0;padding:10px 12px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px}
+#side h2 .sp{flex:1}
+#list{list-style:none;margin:0;padding:6px;overflow:auto;flex:1}
+#list li{padding:8px;border-radius:8px;display:grid;grid-template-columns:auto 1fr auto;gap:2px 8px;align-items:start;cursor:pointer}
+#list li:hover,#list li.sel{background:color-mix(in srgb,var(--navy) 10%,transparent)}
+#list .ic{font-size:18px;line-height:1.2}
+#list .tx{font-weight:500;word-break:break-word}
+#list .va{font-family:var(--mono);font-size:13px}
+#list .meta{grid-column:2/4;color:var(--muted);font-size:12px}
+#list .rm{border:0;background:none;color:var(--bad);font-size:16px;cursor:pointer;padding:0 4px}
+.empty{color:var(--muted);font-size:13.5px;padding:10px 12px}
+.info{padding:10px 12px;border-top:1px solid var(--line);font-size:12.5px;color:var(--muted);display:grid;gap:6px}
+.info b{color:var(--fg);font-weight:500}
+/* dialogs, loading */
+#over{position:absolute;inset:0;display:grid;place-items:center;z-index:5;background:color-mix(in srgb,var(--bg) 70%,transparent)}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;width:min(92vw,400px);display:grid;gap:10px;box-shadow:0 6px 24px rgba(0,0,0,.25)}
+.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--red);transition:width .2s}
+.box textarea,.box input[type=text],.box input[type=number]{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);width:100%}
+.box textarea{min-height:70px;resize:vertical}
+.colors{display:flex;gap:8px}.colors button{width:28px;height:28px;border-radius:50%;border:2px solid transparent;cursor:pointer}.colors button.on{border-color:var(--fg)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.muted{color:var(--muted);font-size:13px}
+.bad{color:var(--bad)}
+#embed{flex:1;border:0;width:100%}
+#authbox{margin:20px auto;max-width:420px;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+/* phones: tools along the bottom, marks list as a sheet */
+@media (max-width:760px){
+  .stage{flex-direction:column}
+  #side{width:auto;border-left:0;border-top:1px solid var(--line);max-height:38vh}
+  #side.min{max-height:none}
+  #side.min #list,#side.min .info{display:none}
+  #tools{left:6px;right:6px;top:auto;bottom:6px;flex-direction:row;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+  #tools .sep{width:4px;height:auto;flex:none}
+  #tools .btn{flex:none}
+  #hint{bottom:58px}
+  #viewbtns{right:6px;top:6px}
+  #clip{left:6px;right:56px;transform:none;font-size:12.5px;padding:5px 8px;gap:6px}
+  #clip input{width:auto;flex:1;min-width:60px}
+  #clip span:first-child{display:none}
+  header .sub{display:none}
+}
+@media print{#tools,#viewbtns,#hint{display:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <a class="btn" id="back" href="incidente.html">←</a>
+  <div class="t"><h1 id="title">Modelo 3D</h1><div class="sub" id="sub">Cruz Roja Colombiana · Seccional Tolima</div></div>
+  <button class="btn" id="namebtn" type="button" hidden>Mi nombre</button>
+</header>
+<div id="authbox" hidden></div>
+<div class="stage" id="stage" hidden>
+  <div id="view">
+    <div id="labels"></div>
+    <div id="tools">
+      <button class="btn on" data-tool="nav" title="Girar, mover y acercar">🖐️ Navegar</button>
+      <button class="btn" data-tool="nota" title="Poner una nota en un punto">📍 Nota</button>
+      <button class="btn" data-tool="distancia" title="Distancia entre dos puntos">📏 Distancia</button>
+      <button class="btn" data-tool="altura" title="Diferencia de altura entre dos puntos">↕️ Altura</button>
+      <button class="btn" data-tool="area" title="Área en planta de un polígono">⬠ Área</button>
+      <button class="btn" data-tool="ruta" title="Dibujar un recorrido (acceso, evacuación) y medir su largo">〰️ Ruta</button>
+      <span class="sep"></span>
+      <button class="btn" data-tool="corte" title="Cortar el modelo por altura para ver adentro">✂️ Corte</button>
+      <button class="btn" data-tool="escala" title="Corregir la escala con una medida conocida">📐 Escala</button>
+    </div>
+    <div id="viewbtns">
+      <button class="btn" id="vtop" title="Vista desde arriba">⬇️</button>
+      <button class="btn" id="vhome" title="Volver a la vista inicial">🏠</button>
+      <button class="btn" id="vfull" title="Pantalla completa">⛶</button>
+      <button class="btn" id="vshot" title="Guardar o compartir una imagen de esta vista con las marcas">📷</button>
+    </div>
+    <div id="clip" hidden><span>✂️ Cortar arriba de</span><input type="range" id="cliph" min="0" max="1000" value="1000"><span id="clipv" class="va" style="font-family:var(--mono)"></span><button class="btn sm" id="clipoff">Quitar</button></div>
+    <div id="hint" hidden></div>
+    <div id="over"><div class="box"><b id="ldt">Cargando modelo…</b><div class="bar"><i id="ldb"></i></div><div class="muted" id="ldm"></div></div></div>
+  </div>
+  <aside id="side">
+    <h2><span>Marcas y medidas</span><span class="sp"></span><button class="btn sm" id="showmarks" title="Mostrar u ocultar">👁️</button><button class="btn sm" id="sidemin" title="Mostrar u ocultar la lista">☰</button></h2>
+    <ul id="list"></ul>
+    <div class="info" id="info"></div>
+  </aside>
+</div>
+<iframe id="embed" hidden allow="autoplay; fullscreen; xr-spatial-tracking" allowfullscreen></iframe>
+
+<script type="module">
+import * as THREE from "three";
+import {OrbitControls} from "three/addons/controls/OrbitControls.js";
+import {GLTFLoader} from "three/addons/loaders/GLTFLoader.js";
+import {DRACOLoader} from "three/addons/loaders/DRACOLoader.js";
+import {OBJLoader} from "three/addons/loaders/OBJLoader.js";
+import {MTLLoader} from "three/addons/loaders/MTLLoader.js";
+import {PLYLoader} from "three/addons/loaders/PLYLoader.js";
+import {MeshoptDecoder} from "three/addons/libs/meshopt_decoder.module.js";
+import {unzipSync} from "three/addons/libs/fflate.module.js";
+import {Line2} from "three/addons/lines/Line2.js";
+import {LineGeometry} from "three/addons/lines/LineGeometry.js";
+import {LineMaterial} from "three/addons/lines/LineMaterial.js";
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"}[c]));
+const nf = (v, d = 2) => (+v).toLocaleString("es-CO", {minimumFractionDigits:d, maximumFractionDigits:d});
+const fmtM = v => v >= 1000 ? nf(v / 1000, 2) + " km" : nf(v, v < 10 ? 2 : 1) + " m";
+const fmtM2 = v => v >= 10000 ? nf(v / 10000, 2) + " ha" : nf(v, v < 100 ? 1 : 0) + " m²";
+const MOBILE = matchMedia("(max-width:760px)").matches || /iPhone|iPad|Android/i.test(navigator.userAgent);
+const ICON = {nota:"📍", distancia:"📏", altura:"↕️", area:"⬠", ruta:"〰️"};
+const MULTI = {area:3, ruta:2};   // tools that take several taps, and how many before "Terminar"
+const COLORS = ["#c8102e", "#f39c12", "#2f8f6b", "#1f6fb2", "#ffffff"];
+const TIPS = {
+  nav:"", nota:"Toque el punto del modelo donde va la nota.",
+  distancia:"Toque el primer punto y luego el segundo.", altura:"Toque el punto de abajo y luego el de arriba (o al revés).",
+  area:"Toque las esquinas del área. Pulse Terminar cuando acabe.", ruta:"Toque los puntos del recorrido en orden (acceso, evacuación). Pulse Terminar cuando acabe.", escala:"Toque los dos extremos de algo cuya medida real conoce (una puerta, un carro, una cancha).",
+};
+
+let modelo = null, ajustes = {}, notas = [], canEdit = false, selId = null, showMarks = true;
+let tool = "nav", picks = [];
+
+// ---------- page start: sign-in, model row ----------
+const id = new URLSearchParams(location.search).get("id");
+async function start(){
+  try { await IncStore.ready(); } catch {}
+  if (!IncStore.remote) return fail("Los modelos 3D necesitan la conexión con Supabase.");
+  if (!IncStore.user()) {
+    $("#stage").hidden = true; $("#authbox").hidden = false;
+    return incLoginBox($("#authbox"), () => location.reload(), "Los modelos 3D son solo del equipo. Inicie sesión para verlos.");
+  }
+  $("#authbox").hidden = true; $("#stage").hidden = false;
+  canEdit = true;
+  $("#namebtn").hidden = false; $("#namebtn").textContent = IncStore.handle() ? "👤 " + IncStore.handle() : "Mi nombre";
+  if (!id) return fail("Falta el modelo en el enlace.");
+  try { modelo = await M3D.get(id); } catch (e) { return fail("No se pudo leer el modelo: " + e.message); }
+  if (!modelo) return fail("Este modelo ya no existe (pudo haber sido borrado).");
+  ajustes = modelo.ajustes || {};
+  document.title = modelo.nombre + " · Modelo 3D";
+  $("#title").textContent = "🧊 " + modelo.nombre;
+  $("#back").href = "incidente.html?id=" + encodeURIComponent(modelo.incidente_id) + "&v=" + INC_VERSION;
+  IncStore.get(modelo.incidente_id).then(e => { if (e) $("#sub").textContent = e.titulo + (e.municipio ? " · " + e.municipio : ""); }).catch(() => {});
+  if (modelo.formato === "sketchfab") return embedSketchfab(modelo.enlace);
+  initScene();
+  await loadModel();
+  notas = await M3D.notes(id).catch(() => []);
+  drawMarks();
+  M3D.onNotes(id, async () => { notas = await M3D.notes(id).catch(() => notas); drawMarks(); });
+}
+$("#namebtn").onclick = () => incAskHandle(() => { $("#namebtn").textContent = "👤 " + IncStore.handle(); });
+function fail(msg){
+  $("#over").hidden = false; $("#ldt").textContent = "No se pudo abrir";
+  $("#ldm").innerHTML = esc(msg) + (modelo?.enlace ? `<br><br><a class="btn" href="${esc(modelo.enlace)}" target="_blank" rel="noopener">Abrir el enlace original</a>` : "");
+  $("#ldm").classList.add("bad"); document.querySelector(".bar").hidden = true;
+}
+function embedSketchfab(url){
+  const uid = (url.match(/([0-9a-f]{32})/i) || [])[1];
+  if (!uid) return fail("No se reconoce el enlace de Sketchfab.");
+  $("#stage").hidden = true; const f = $("#embed"); f.hidden = false;
+  f.src = `https://sketchfab.com/models/${uid}/embed?ui_infos=0&ui_watermark=0`;
+}
+
+// ---------- three.js scene ----------
+let renderer, scene, camera, controls, content, marks, modelObjs = [], bbox, diag = 10, clipPlane, dirty = true;
+const view = $("#view");
+function initScene(){
+  renderer = new THREE.WebGLRenderer({antialias:!MOBILE || devicePixelRatio < 2, logarithmicDepthBuffer:false, preserveDrawingBuffer:false});
+  renderer.setPixelRatio(Math.min(devicePixelRatio, MOBILE ? 2 : 2));
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.localClippingEnabled = true;
+  renderer.setClearAlpha(0);
+  view.prepend(renderer.domElement);
+  scene = new THREE.Scene();
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x666666, 2.2));
+  const sun = new THREE.DirectionalLight(0xffffff, 1.4); sun.position.set(1, 2, 1.5); scene.add(sun);
+  camera = new THREE.PerspectiveCamera(50, 1, 0.05, 1e6);
+  controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true; controls.dampingFactor = 0.12; controls.screenSpacePanning = true;
+  controls.maxPolarAngle = Math.PI * 0.98;
+  controls.addEventListener("change", () => dirty = true);
+  content = new THREE.Group(); scene.add(content);
+  marks = new THREE.Group(); marks.renderOrder = 10;
+  clipPlane = new THREE.Plane(new THREE.Vector3(0, -1, 0), 1e9);
+  new ResizeObserver(resize).observe(view); resize();
+  renderer.setAnimationLoop(() => { if (controls.update() || dirty) { renderer.render(scene, camera); placeLabels(); dirty = false; } });
+}
+function resize(){
+  const w = view.clientWidth, h = view.clientHeight; if (!w || !h) return;
+  renderer.setSize(w, h, false); lineMats?.forEach(m => m.resolution.set(w, h)); camera.aspect = w / h; camera.updateProjectionMatrix(); dirty = true;
+}
+
+// ---------- loading ----------
+const prog = (t, f, m) => { if (t) $("#ldt").textContent = t; if (f != null) $("#ldb").style.width = Math.round(f * 100) + "%"; if (m != null) $("#ldm").textContent = m; };
+async function download(url){
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(r.status === 400 || r.status === 404 ? "El archivo no está en el servidor." : "El servidor respondió " + r.status);
+  const total = +r.headers.get("content-length") || modelo.tamano || 0;
+  if (!r.body || !total) return new Uint8Array(await r.arrayBuffer());
+  const out = new Uint8Array(total); let got = 0; const rd = r.body.getReader(), parts = [];
+  for (;;) { const {done, value} = await rd.read(); if (done) break;
+    if (got + value.length <= total) out.set(value, got); else parts.push(value);
+    got += value.length; prog(null, Math.min(1, got / total), `${(got / 1048576).toFixed(1)} de ${(total / 1048576).toFixed(1)} MB`); }
+  if (got === total) return out;
+  const all = new Uint8Array(got); all.set(out.subarray(0, Math.min(got, total))); let o = total; for (const p of parts) { all.set(p, o); o += p.length; }
+  return all.subarray(0, got);
+}
+// what the bytes are, whatever the name says
+function sniff(u8, name){
+  const h = String.fromCharCode(...u8.subarray(0, 4));
+  if (h === "glTF") return "glb";
+  if (h === "LASF") return (u8[104] & 0xC0) ? "laz" : "las";
+  if (h.startsWith("PK")) return "zip";
+  if (h.startsWith("ply")) return "ply";
+  const e = M3D.ext(name || "");
+  if (e === "gltf" || h.trimStart().startsWith("{")) return "gltf";
+  return e === "laz" || e === "las" ? e : "obj";
+}
+async function loadModel(){
+  try {
+    prog("Descargando el modelo…", 0, "");
+    const url = await M3D.fileUrl(modelo);
+    let bytes;
+    try { bytes = await download(url); }
+    catch (e) { throw new Error(modelo.enlace ? "El sitio del enlace no deja abrir el archivo desde otra página (" + e.message + "). Súbalo aquí o use un enlace de Dropbox." : e.message); }
+    prog("Preparando el modelo…", 1, "Puede tardar unos segundos en un celular.");
+    await new Promise(r => setTimeout(r, 30));
+    const name = modelo.ruta || modelo.enlace || modelo.nombre;
+    const obj = await parseAny(bytes, sniff(bytes, name), name);
+    placeModel(obj);
+    $("#over").hidden = true;
+    infoBox();
+  } catch (e) { console.error(e); fail(e.message || String(e)); }
+}
+const blobMap = files => { const m = {}; for (const [k, v] of Object.entries(files)) {
+  const u = URL.createObjectURL(new Blob([v])); m[k.toLowerCase()] = u; m[k.split("/").pop().toLowerCase()] = u; } return m; };
+function manager(map){
+  const mg = new THREE.LoadingManager();
+  if (map) mg.setURLModifier(u => { if (/^(blob|data):/.test(u)) return u;
+    const k = decodeURIComponent(u).replace(/\\/g, "/").split("?")[0], b = k.split("/").pop().toLowerCase();
+    return map[k.toLowerCase()] || map[b] || u; });
+  return mg;
+}
+function gltfLoader(mg){
+  const l = new GLTFLoader(mg);
+  const d = new DRACOLoader(); d.setDecoderPath("vendor/three-0.170.0/addons/libs/draco/"); d.setDecoderConfig({type:"wasm"});
+  l.setDRACOLoader(d); l.setMeshoptDecoder(MeshoptDecoder); return l;
+}
+async function parseAny(u8, fmt, name){
+  const buf = u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLength);
+  if (fmt === "glb" || fmt === "gltf") return gltfScene(await gltfLoader(manager()).parseAsync(fmt === "glb" ? buf : new TextDecoder().decode(u8), ""));
+  if (fmt === "ply") return plyObject(new PLYLoader().parse(buf));
+  if (fmt === "las" || fmt === "laz") return await lasObject(u8, fmt === "laz");
+  if (fmt === "obj") return fixObj(new OBJLoader().parse(new TextDecoder().decode(u8)));
+  if (fmt === "zip") return await zipObject(u8);
+  throw new Error("Formato no reconocido.");
+}
+// ODM / WebODM write the model's UTM position in CESIUM_RTC: the file's x, y are metres east and north of it, z is altitude
+function gltfScene(g){
+  const c = g.parser?.json?.extensions?.CESIUM_RTC?.center;
+  if (c && utmLike(c[0], c[1])) georef = {e:c[0], n:c[1], z:c[2] || 0};
+  return g.scene;
+}
+async function zipObject(u8){
+  prog("Abriendo el ZIP…");
+  const files = unzipSync(u8), names = Object.keys(files).filter(n => !/^__MACOSX\//.test(n) && files[n].length);
+  const by = re => names.filter(n => re.test(n));
+  const map = blobMap(files), mg = manager(map);
+  const glb = by(/\.glb$/i)[0], gltf = by(/\.gltf$/i)[0];
+  if (glb || gltf) { const f = glb || gltf;
+    return gltfScene(await gltfLoader(mg).parseAsync(glb ? files[f].buffer : new TextDecoder().decode(files[f]), f.includes("/") ? f.slice(0, f.lastIndexOf("/") + 1) : "")); }
+  const objs = by(/\.obj$/i);
+  if (objs.length) {   // DJI Terra and others export the model in tiles: one .obj per tile folder
+    const g = new THREE.Group(), mtl = new MTLLoader(mg);
+    for (let i = 0; i < objs.length; i++) {
+      prog(`Armando el modelo (${i + 1} de ${objs.length})…`, (i + 1) / objs.length);
+      const text = new TextDecoder().decode(files[objs[i]]), dir = objs[i].includes("/") ? objs[i].slice(0, objs[i].lastIndexOf("/") + 1) : "";
+      const ol = new OBJLoader(mg), lib = (text.match(/^mtllib\s+(.+)$/m) || [])[1]?.trim();
+      const mf = lib && (files[dir + lib] || files[lib] || files[names.find(n => n.toLowerCase().endsWith("/" + lib.toLowerCase())) || ""]);
+      if (mf) { const mats = mtl.parse(new TextDecoder().decode(mf), ""); mats.preload(); ol.setMaterials(mats); }
+      g.add(fixObj(ol.parse(text)));
+      await new Promise(r => setTimeout(r));
+    }
+    return g;
+  }
+  const ply = by(/\.ply$/i)[0]; if (ply) return plyObject(new PLYLoader().parse(files[ply].buffer));
+  const las = by(/\.la[sz]$/i)[0]; if (las) return await lasObject(files[las], /z$/i.test(las));
+  throw new Error("El ZIP no tiene un modelo (.glb, .gltf, .obj, .ply, .las o .laz).");
+}
+// photogrammetry textures already carry the light: show them unlit, like the drone app does
+function fixObj(o){
+  o.traverse(m => { if (!m.isMesh) return;
+    const conv = mt => mt.map ? new THREE.MeshBasicMaterial({map:mt.map, side:THREE.DoubleSide}) : new THREE.MeshStandardMaterial({color:mt.color || 0xcccccc, vertexColors:!!m.geometry.attributes.color, side:THREE.DoubleSide, roughness:1});
+    m.material = Array.isArray(m.material) ? m.material.map(conv) : conv(m.material);
+    if (!m.geometry.attributes.normal) m.geometry.computeVertexNormals(); });
+  return o;
+}
+function plyObject(geo){
+  const hasCol = !!geo.attributes.color;
+  if (geo.index) { if (!geo.attributes.normal) geo.computeVertexNormals();
+    return new THREE.Mesh(geo, hasCol ? new THREE.MeshBasicMaterial({vertexColors:true, side:THREE.DoubleSide}) : new THREE.MeshStandardMaterial({color:0xcccccc, side:THREE.DoubleSide, roughness:1})); }
+  return pointsObject(geo.attributes.position.array, hasCol ? geo.attributes.color.array : null);
+}
+let pointMat = null;
+function pointsObject(pos, col){
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  if (!col) {   // no colour in the file: colour by height
+    g.computeBoundingBox(); const {min, max} = g.boundingBox, n = pos.length / 3; col = new Float32Array(pos.length);
+    const zi = (max.z - min.z) < (max.y - min.y) ? 2 : 1, lo = min.getComponent(zi), span = (max.getComponent(zi) - lo) || 1, c = new THREE.Color();
+    for (let i = 0; i < n; i++) { c.setHSL(0.66 - 0.66 * (pos[i * 3 + zi] - lo) / span, 0.8, 0.5); col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
+  }
+  g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+  pointMat = new THREE.PointsMaterial({size:2, vertexColors:true, sizeAttenuation:false});
+  const p = new THREE.Points(g, pointMat); p.userData.cloud = true; return p;
+}
+// LAS / LAZ point clouds (LAZ decoded with laz-perf). Large clouds are thinned to what a phone can draw.
+async function lasObject(u8, laz){
+  const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+  const vmin = u8[25], fmt = u8[104] & 0x3f, len = dv.getUint16(105, true), offData = dv.getUint32(96, true);
+  let count = dv.getUint32(107, true); if (vmin >= 4 && !count) count = Number(dv.getBigUint64(247, true));
+  const sc = [dv.getFloat64(131, true), dv.getFloat64(139, true), dv.getFloat64(147, true)];
+  const of = [dv.getFloat64(155, true), dv.getFloat64(163, true), dv.getFloat64(171, true)];
+  const cx = (dv.getFloat64(179, true) + dv.getFloat64(187, true)) / 2, cy = (dv.getFloat64(195, true) + dv.getFloat64(203, true)) / 2, cz = dv.getFloat64(219, true);
+  const rgbAt = {2:20, 3:28, 5:28, 7:30, 8:30, 10:30}[fmt];
+  const max = MOBILE ? 2.5e6 : 6e6, step = Math.max(1, Math.ceil(count / max)), n = Math.ceil(count / step);
+  const pos = new Float32Array(n * 3), col = rgbAt != null ? new Float32Array(n * 3) : null;
+  let k = 0, colMax = 0;
+  const take = (p, o) => {   // p: DataView over one point record at byte o
+    pos[k * 3] = p.getInt32(o, true) * sc[0] + of[0] - cx; pos[k * 3 + 1] = p.getInt32(o + 4, true) * sc[1] + of[1] - cy; pos[k * 3 + 2] = p.getInt32(o + 8, true) * sc[2] + of[2] - cz;
+    if (col) for (let j = 0; j < 3; j++) { const v = p.getUint16(o + rgbAt + j * 2, true); col[k * 3 + j] = v; if (v > colMax) colMax = v; }
+    k++;
+  };
+  if (!laz) { for (let i = 0; i < count && k < n; i += step) take(dv, offData + i * len); }
+  else {
+    prog("Descomprimiendo la nube de puntos…", 0);
+    if (!window.createLazPerf) await new Promise((res, rej) => { const s = document.createElement("script"); s.src = "vendor/laz-perf-0.0.7/laz-perf.js"; s.onload = res; s.onerror = () => rej(new Error("No cargó el lector LAZ.")); document.head.append(s); });
+    const L = await createLazPerf({locateFile:f => "vendor/laz-perf-0.0.7/" + f});
+    const fp = L._malloc(u8.length); L.HEAPU8.set(u8, fp);
+    const z = new L.LASZip(); z.open(fp, u8.length);
+    const plen = z.getPointLength(), pp = L._malloc(plen);
+    for (let i = 0; i < count; i++) {
+      z.getPoint(pp);
+      if (i % step === 0 && k < n) take(new DataView(L.HEAPU8.buffer, pp, plen), 0);
+      if (i % 500000 === 0) { prog(null, i / count, `${(i / 1e6).toFixed(1)} de ${(count / 1e6).toFixed(1)} millones de puntos`); await new Promise(r => setTimeout(r)); }
+    }
+    z.delete(); L._free(pp); L._free(fp);
+  }
+  if (col) { const d = colMax > 255 ? 65535 : 255; for (let i = 0; i < k * 3; i++) col[i] /= d; }
+  const o = pointsObject(k < n ? pos.subarray(0, k * 3) : pos, col ? (k < n ? col.subarray(0, k * 3) : col) : null);
+  o.userData.count = count; o.userData.shown = k;
+  if (utmLike(cx, cy)) georef = {e:cx, n:cy, z:cz};
+  ajustes.arriba ??= "z";
+  return o;
+}
+
+// ---------- georeference: UTM zone 18 N (all of Tolima) -> latitude / longitude ----------
+let georef = null;
+const utmLike = (e, n) => e > 160000 && e < 840000 && n > 0 && n < 1500000;
+function utmToLatLon(E, N, zone = 18){
+  const a = 6378137, f = 1 / 298.257223563, k0 = 0.9996, e2 = f * (2 - f), ep2 = e2 / (1 - e2);
+  const x = E - 500000, M = N / k0, mu = M / (a * (1 - e2 / 4 - 3 * e2 * e2 / 64 - 5 * e2 ** 3 / 256));
+  const e1 = (1 - Math.sqrt(1 - e2)) / (1 + Math.sqrt(1 - e2));
+  const p1 = mu + (3 * e1 / 2 - 27 * e1 ** 3 / 32) * Math.sin(2 * mu) + (21 * e1 * e1 / 16 - 55 * e1 ** 4 / 32) * Math.sin(4 * mu)
+    + (151 * e1 ** 3 / 96) * Math.sin(6 * mu) + (1097 * e1 ** 4 / 512) * Math.sin(8 * mu);
+  const C1 = ep2 * Math.cos(p1) ** 2, T1 = Math.tan(p1) ** 2, N1 = a / Math.sqrt(1 - e2 * Math.sin(p1) ** 2);
+  const R1 = a * (1 - e2) / (1 - e2 * Math.sin(p1) ** 2) ** 1.5, D = x / (N1 * k0);
+  const lat = p1 - (N1 * Math.tan(p1) / R1) * (D * D / 2 - (5 + 3 * T1 + 10 * C1 - 4 * C1 * C1 - 9 * ep2) * D ** 4 / 24
+    + (61 + 90 * T1 + 298 * C1 + 45 * T1 * T1 - 252 * ep2 - 3 * C1 * C1) * D ** 6 / 720);
+  const lon = (D - (1 + 2 * T1 + C1) * D ** 3 / 6 + (5 - 2 * C1 + 28 * T1 - 3 * C1 * C1 + 8 * ep2 + 24 * T1 * T1) * D ** 5 / 120) / Math.cos(p1);
+  return [lat * 180 / Math.PI, (zone * 6 - 183) + lon * 180 / Math.PI];
+}
+// a point of the model (file coordinates, z up) -> {lat, lon, alt}; null if the model has no position
+function geoOf(p){
+  if (!georef || ajustes.arriba !== "z") return null;
+  const [lat, lon] = utmToLatLon(georef.e + p[0], georef.n + p[1]);
+  return {lat, lon, alt:georef.z + p[2]};
+}
+const geoLink = g => `<a href="https://www.google.com/maps/search/?api=1&query=${g.lat.toFixed(6)},${g.lon.toFixed(6)}" target="_blank" rel="noopener" title="Abrir en Google Maps">${g.lat.toFixed(6)}, ${g.lon.toFixed(6)}</a>`;
+
+// ---------- placing the model: up axis, centre on the ground, camera ----------
+function placeModel(obj){
+  content.add(obj);
+  obj.traverse(m => { if (m.isMesh || m.isPoints) { modelObjs.push(m); (Array.isArray(m.material) ? m.material : [m.material]).forEach(mt => mt.clippingPlanes = [clipPlane]); } });
+  if (!ajustes.arriba) {   // drone models: the shortest side is the vertical one (glTF says Y, DJI Terra writes Z)
+    const b = new THREE.Box3().setFromObject(obj), s = b.getSize(new THREE.Vector3());
+    ajustes.arriba = s.z < s.y * 0.7 ? "z" : "y";
+  }
+  orient();
+  const pts = modelObjs.find(m => m.isPoints); if (pts) pointMat.size = MOBILE ? 2 : 2.5;
+  content.add(marks);
+  homeView();
+}
+function orient(){
+  content.rotation.set(ajustes.arriba === "z" ? -Math.PI / 2 : 0, 0, 0); content.position.set(0, 0, 0); content.updateMatrixWorld(true);
+  const b = new THREE.Box3(); for (const m of modelObjs) b.expandByObject(m);
+  const c = b.getCenter(new THREE.Vector3());
+  content.position.set(-c.x, -b.min.y, -c.z); content.updateMatrixWorld(true);
+  bbox = new THREE.Box3(); for (const m of modelObjs) bbox.expandByObject(m);
+  diag = bbox.getSize(new THREE.Vector3()).length() || 10;
+  camera.near = diag / 2000; camera.far = diag * 20; camera.updateProjectionMatrix();
+  controls.maxDistance = diag * 4;
+  setupClip(); dirty = true;
+}
+function homeView(){
+  const v = ajustes.vista;
+  if (v) { camera.position.fromArray(v.pos); controls.target.fromArray(v.target); }
+  else { const c = bbox.getCenter(new THREE.Vector3()); controls.target.copy(c);   // far enough that the whole model fits, also on a narrow phone screen
+    const d = diag * 0.5 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / Math.min(1, camera.aspect);
+    camera.position.copy(c).add(new THREE.Vector3(0.45, 0.6, 0.65).setLength(d)); }
+  controls.update(); dirty = true;
+}
+$("#vhome").onclick = homeView;
+$("#vtop").onclick = () => { const c = controls.target.clone(); const d = Math.max(camera.position.distanceTo(c), diag * 0.4);
+  camera.position.set(c.x, c.y + d, c.z + d * 0.001); controls.update(); dirty = true; };
+$("#vfull").onclick = () => { const el = document.documentElement;
+  if (document.fullscreenElement) document.exitFullscreen(); else (el.requestFullscreen || el.webkitRequestFullscreen)?.call(el); };
+
+// ---------- clip (section by height) ----------
+function setupClip(){ const r = $("#cliph"); r.value = 1000; clipPlane.constant = 1e9; $("#clipv").textContent = ""; }
+$("#cliph").oninput = e => {
+  const f = +e.target.value / 1000, y = bbox.min.y + (bbox.max.y - bbox.min.y) * f;
+  clipPlane.constant = f >= 1 ? 1e9 : y; $("#clipv").textContent = f >= 1 ? "todo" : fmtM((y - bbox.min.y) * scale()); dirty = true;
+};
+$("#clipoff").onclick = () => { setupClip(); setTool("nav"); dirty = true; };
+
+// ---------- tools ----------
+const scale = () => +ajustes.escala || 1;
+document.querySelectorAll("#tools [data-tool]").forEach(b => b.onclick = () => setTool(b.dataset.tool === tool && tool !== "nav" ? "nav" : b.dataset.tool));
+function setTool(t){
+  tool = t; picks = []; drawTemp();
+  document.querySelectorAll("#tools [data-tool]").forEach(b => b.classList.toggle("on", b.dataset.tool === t));
+  $("#clip").hidden = t !== "corte" && clipPlane.constant > 1e8;
+  if (t === "corte") $("#clip").hidden = false;
+  hint();
+}
+function hint(){
+  const h = $("#hint"), tip = TIPS[tool];
+  if (!tip) { h.hidden = true; return; }
+  h.hidden = false;
+  h.innerHTML = `<span>${tip}</span>${MULTI[tool] && picks.length >= MULTI[tool] ? `<button class="btn red" id="hdone">Terminar</button>` : ""}${picks.length ? `<button class="btn" id="hundo">Deshacer</button>` : ""}<button class="btn" id="hcancel">Cancelar</button>`;
+  $("#hcancel").onclick = () => setTool("nav");
+  if ($("#hundo")) $("#hundo").onclick = () => { picks.pop(); drawTemp(); hint(); };
+  if ($("#hdone")) $("#hdone").onclick = finishArea;
+}
+// a tap (not a drag) on the model
+let down = null;
+view.addEventListener("pointerdown", e => { if (e.target === renderer?.domElement) down = {x:e.clientX, y:e.clientY, t:performance.now(), n:e.isPrimary}; });
+view.addEventListener("pointerup", e => {
+  if (!down || e.target !== renderer.domElement) return; const d = down; down = null;
+  if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 8 || performance.now() - d.t > 700) return;
+  const p = pick(e.clientX, e.clientY);
+  if (tool === "nav") { if (p && e.detail >= 2) flyTo(content.localToWorld(p.clone())); return; }   // double-tap: orbit around that spot
+  if (!p) return;
+  picks.push(p.toArray().map(v => +v.toFixed(3)));
+  if (tool === "nota") return askNote(picks[0]);
+  if ((tool === "distancia" || tool === "altura" || tool === "escala") && picks.length === 2) {
+    const [a, b] = picks;
+    if (tool === "escala") return askScale(a, b);
+    saveMark({tipo:tool, puntos:[a, b]});
+    picks = [];
+  }
+  drawTemp(); hint();
+});
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+function pick(cx, cy){
+  const r = renderer.domElement.getBoundingClientRect();
+  ndc.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+  ray.params.Points.threshold = camera.position.distanceTo(controls.target) / 300;
+  const hits = ray.intersectObjects(modelObjs, false).filter(h => !h.point || clipPlane.distanceToPoint(h.point) >= -1e-6);
+  return hits.length ? content.worldToLocal(hits[0].point.clone()) : null;
+}
+function flyTo(w){
+  const off = camera.position.clone().sub(controls.target), d = Math.min(off.length(), diag * 0.35);
+  controls.target.copy(w); camera.position.copy(w).add(off.setLength(d)); controls.update(); dirty = true;
+}
+
+// ---------- measurements ----------
+const W = a => content.localToWorld(new THREE.Vector3(...a));
+function measure(n){
+  const s = scale(), P = n.puntos.map(W);
+  if (n.tipo === "distancia") { const [a, b] = P; return {v:a.distanceTo(b) * s, h:Math.hypot(a.x - b.x, a.z - b.z) * s, dz:Math.abs(a.y - b.y) * s}; }
+  if (n.tipo === "altura") { const [a, b] = P; return {v:Math.abs(a.y - b.y) * s, h:Math.hypot(a.x - b.x, a.z - b.z) * s}; }
+  if (n.tipo === "ruta") { let d = 0, up = 0, dn = 0;
+    for (let i = 1; i < P.length; i++) { d += P[i].distanceTo(P[i - 1]); const dy = P[i].y - P[i - 1].y; if (dy > 0) up += dy; else dn -= dy; }
+    return {v:d * s, up:up * s, dn:dn * s}; }
+  if (n.tipo === "area") { let A = 0, per = 0;
+    for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; A += a.x * b.z - b.x * a.z; per += a.distanceTo(b); }
+    return {v:Math.abs(A) / 2 * s * s, per:per * s}; }
+  return {v:null};
+}
+const valueText = n => { const m = measure(n);
+  if (n.tipo === "distancia") return fmtM(m.v);
+  if (n.tipo === "altura") return "↕ " + fmtM(m.v);
+  if (n.tipo === "area") return fmtM2(m.v);
+  if (n.tipo === "ruta") return "〰 " + fmtM(m.v);
+  return ""; };
+const detailText = n => { const m = measure(n);
+  if (n.tipo === "distancia") return `horizontal ${fmtM(m.h)} · desnivel ${fmtM(m.dz)}`;
+  if (n.tipo === "altura") return `separación horizontal ${fmtM(m.h)}`;
+  if (n.tipo === "area") return `área en planta · perímetro ${fmtM(m.per)}`;
+  if (n.tipo === "ruta") return `largo sobre el terreno · sube ${fmtM(m.up)} · baja ${fmtM(m.dn)}`;
+  return ""; };
+async function saveMark(n){
+  n.modelo_id = id; n.valor = measure(n).v; n.color ??= n.tipo === "altura" ? "#f39c12" : n.tipo === "area" ? "#2f8f6b" : n.tipo === "ruta" ? "#1f6fb2" : "#c8102e";
+  const tmp = {...n, id:"tmp" + Date.now(), autor:IncStore.handle() || IncStore.user(), creado:new Date().toISOString()};
+  notas.push(tmp); drawMarks();
+  try { const row = await M3D.addNote(n); Object.assign(tmp, row); selId = row.id; drawMarks(); }
+  catch (e) { notas = notas.filter(x => x !== tmp); drawMarks(); alert("No se guardó: " + e.message); }
+}
+function finishArea(){ if (!MULTI[tool] || picks.length < MULTI[tool]) return; const pts = picks; picks = []; saveMark({tipo:tool, puntos:pts}); drawTemp(); hint(); }
+
+// small in-page dialog
+function dialog(html, onOk){
+  const o = document.createElement("div"); o.id = "dlg"; o.style.cssText = "position:absolute;inset:0;display:grid;place-items:center;z-index:6;background:rgba(0,0,0,.25)";
+  o.innerHTML = `<form class="box">${html}<div class="row"><button class="btn red" type="submit">Guardar</button><button class="btn" type="button" data-x>Cancelar</button></div></form>`;
+  view.append(o); const f = o.querySelector("form"), close = () => { o.remove(); setTool(tool === "nota" || tool === "escala" ? "nav" : tool); };
+  f.querySelector("[data-x]").onclick = close;
+  f.onsubmit = e => { e.preventDefault(); if (onOk(f) !== false) close(); };
+  setTimeout(() => f.querySelector("textarea,input")?.focus(), 50);
+  return f;
+}
+function askNote(p, n){
+  let color = n?.color || COLORS[0];
+  const f = dialog(`<b>${n ? "Editar nota" : "📍 Nueva nota"}</b>
+    <textarea name="t" maxlength="500" placeholder="Ej.: Posible persona atrapada. Losa colapsada, no pisar. Punto de entrada.">${esc(n?.texto || "")}</textarea>
+    <div class="colors">${COLORS.map(c => `<button type="button" data-c="${c}" style="background:${c}" class="${c === color ? "on" : ""}" title="Color"></button>`).join("")}</div>`,
+    fm => { const t = fm.t.value.trim(); if (!t) return false;
+      if (n) { Object.assign(n, {texto:t, color}); drawMarks(); M3D.updateNote(n.id, {texto:t, color}).catch(e => alert("No se guardó: " + e.message)); }
+      else saveMark({tipo:"nota", puntos:[p], texto:t, color}); });
+  f.querySelectorAll("[data-c]").forEach(b => b.onclick = () => { color = b.dataset.c; f.querySelectorAll("[data-c]").forEach(x => x.classList.toggle("on", x === b)); });
+}
+function askLabel(n){
+  dialog(`<b>Nombre de la medida</b><input type="text" name="t" maxlength="120" value="${esc(n.texto || "")}" placeholder="Ej.: Ancho de la vía de acceso">`,
+    fm => { n.texto = fm.t.value.trim(); drawMarks(); M3D.updateNote(n.id, {texto:n.texto}).catch(e => alert("No se guardó: " + e.message)); });
+}
+function askScale(a, b){
+  const d = W(a).distanceTo(W(b));
+  dialog(`<b>📐 Corregir la escala</b><div class="muted">El modelo dice <b>${fmtM(d * scale())}</b> entre esos dos puntos. ¿Cuánto mide en la realidad?</div>
+    <label class="row">Medida real <input type="number" name="m" step="0.01" min="0.01" inputmode="decimal" style="width:120px"> m</label>
+    <div class="muted">Los modelos de DJI Terra, Pix4D o WebODM ya vienen en metros; use esto solo si las medidas no cuadran.</div>
+    ${ajustes.escala && ajustes.escala !== 1 ? `<button type="button" class="btn sm" data-reset>Volver a la escala original</button>` : ""}`,
+    fm => { const m = +String(fm.m.value).replace(",", "."); if (!(m > 0)) return false; ajustes.escala = m / d; saveAjustes(); });
+  const r = document.querySelector("[data-reset]"); if (r) r.onclick = () => { ajustes.escala = 1; saveAjustes(); document.querySelector("#dlg").remove(); setTool("nav"); };
+  picks = []; drawTemp();
+}
+async function saveAjustes(){ drawMarks(); infoBox(); try { await M3D.saveAjustes(id, ajustes); } catch (e) { alert("No se guardó: " + e.message); } }
+
+// ---------- drawing marks ----------
+const dotTex = (() => { const c = document.createElement("canvas"); c.width = c.height = 64; const g = c.getContext("2d");
+  g.beginPath(); g.arc(32, 32, 26, 0, 7); g.fillStyle = "#fff"; g.fill(); g.lineWidth = 8; g.strokeStyle = "rgba(0,0,0,.55)"; g.stroke();
+  return new THREE.CanvasTexture(c); })();
+const dots = (pts, color, size = 14) => { const g = new THREE.BufferGeometry().setFromPoints(pts);
+  const p = new THREE.Points(g, new THREE.PointsMaterial({size, sizeAttenuation:false, map:dotTex, color, transparent:true, depthTest:false, alphaTest:0.3}));
+  p.renderOrder = 20; return p; };
+const lineMats = new Set();
+const line = (pts, color, loop = false, dashed = false) => {   // thick lines (WebGL ignores linewidth on plain lines)
+  if (loop) pts = [...pts, pts[0]];
+  const g = new LineGeometry(); g.setPositions(pts.flatMap(p => [p.x, p.y, p.z]));
+  const m = new LineMaterial({color, linewidth:3, depthTest:false, transparent:true, dashed, dashSize:diag / 150, gapSize:diag / 250});
+  m.resolution.set(view.clientWidth, view.clientHeight); lineMats.add(m); m.addEventListener("dispose", () => lineMats.delete(m));
+  const l = new Line2(g, m); if (dashed) l.computeLineDistances(); l.renderOrder = 19; return l; };
+let labels = [];   // {el, local Vector3}
+function clearGroup(g){ for (const o of [...g.children]) { g.remove(o); o.geometry?.dispose(); o.material?.dispose(); } }
+const L = a => new THREE.Vector3(...a);
+function drawMarks(){
+  if (!marks) return renderList();
+  clearGroup(marks); $("#labels").innerHTML = ""; labels = [];
+  if (showMarks) for (const n of notas) {
+    const P = n.puntos.map(L), c = new THREE.Color(n.color || "#c8102e"), sel = n.id === selId;
+    let at = P[0], text = n.texto || "";
+    if (n.tipo === "nota") marks.add(dots(P, c, sel ? 20 : 16));
+    else if (n.tipo === "distancia") { marks.add(line(P, c), dots(P, c)); at = P[0].clone().lerp(P[1], 0.5); text = (text ? text + ": " : "") + valueText(n); }
+    else if (n.tipo === "altura") {   // vertical leg from the lower point, then horizontal to the other
+      const [a, b] = n.puntos.map(W), lo = a.y < b.y ? a : b, hi = lo === a ? b : a, corner = content.worldToLocal(new THREE.Vector3(lo.x, hi.y, lo.z));
+      const lol = content.worldToLocal(lo.clone()), hil = content.worldToLocal(hi.clone());
+      marks.add(line([lol, corner], c), line([corner, hil], c, false, true), dots([lol, hil], c));
+      at = lol.clone().lerp(corner, 0.5); text = (text ? text + ": " : "") + valueText(n);
+    }
+    else if (n.tipo === "ruta") { marks.add(line(P, c), dots(P, c, 9), dots([P[P.length - 1]], c, 16)); at = P[Math.floor((P.length - 1) / 2)].clone().lerp(P[Math.ceil((P.length - 1) / 2)] , 0.5); text = (text ? text + ": " : "") + valueText(n); }
+    else if (n.tipo === "area") { marks.add(line(P, c, true), dots(P, c, 10)); at = P.reduce((s, p) => s.add(p), new THREE.Vector3()).divideScalar(P.length); text = (text ? text + ": " : "") + valueText(n); }
+    const el = document.createElement("div"); el.className = "lab" + (n.tipo !== "nota" ? " v" : "") + (sel ? " sel" : "");
+    el.style.background = n.tipo === "nota" && n.color && n.color !== "#ffffff" ? n.color : ""; if (n.color === "#ffffff") el.style.color = "#000";
+    if (n.color === "#ffffff") el.style.background = "#fff";
+    el.textContent = (n.tipo === "nota" ? "📍 " : "") + text; el.title = text;
+    el.onclick = () => select(n.id, true);
+    $("#labels").append(el); labels.push({el, p:at});
+  }
+  drawTemp(); renderList(); dirty = true;
+}
+let temp = null;
+function drawTemp(){
+  if (!marks) return;
+  if (temp) { clearGroup(temp); marks.remove(temp); }
+  temp = new THREE.Group(); marks.add(temp);
+  if (picks.length) { const P = picks.map(L), c = new THREE.Color("#ffd54a"); temp.add(dots(P, c, 16)); if (P.length > 1) temp.add(line(P, c, tool === "area" && P.length > 2)); }
+  dirty = true;
+}
+const v3 = new THREE.Vector3();
+function placeLabels(){
+  const w = view.clientWidth, h = view.clientHeight;
+  for (const {el, p} of labels) {
+    v3.copy(p); content.localToWorld(v3);
+    const hidden = clipPlane.distanceToPoint(v3) < -1e-6; v3.project(camera);
+    if (hidden || v3.z > 1 || Math.abs(v3.x) > 1.2 || Math.abs(v3.y) > 1.2) { el.style.display = "none"; continue; }
+    el.style.display = ""; el.style.left = ((v3.x + 1) / 2 * w) + "px"; el.style.top = ((1 - v3.y) / 2 * h) + "px";
+  }
+}
+function select(nid, fly){
+  selId = nid; const n = notas.find(x => x.id === nid);
+  if (n && fly) { const P = n.puntos.map(W); flyTo(P.reduce((s, p) => s.add(p), new THREE.Vector3()).divideScalar(P.length)); }
+  drawMarks();
+  document.querySelector(`#list li[data-id="${nid}"]`)?.scrollIntoView({block:"nearest"});
+}
+
+// ---------- list panel ----------
+const when = t => new Date(t).toLocaleString("es-CO", {day:"numeric", month:"short", hour:"numeric", minute:"2-digit"});
+function renderList(){
+  const ul = $("#list");
+  if (!notas.length) { ul.innerHTML = `<li class="empty" style="display:block;cursor:default">Todavía no hay marcas. Use 📍 Nota para señalar un punto (entrada, riesgo, posible víctima) o 📏 para medir. Todo queda guardado en el evento y lo ve el resto del equipo.</li>`; return; }
+  ul.innerHTML = notas.map(n => `<li data-id="${esc(n.id)}" class="${n.id === selId ? "sel" : ""}">
+    <span class="ic" style="color:${esc(n.color || "")}">${ICON[n.tipo] || "•"}</span>
+    <span><span class="tx">${esc(n.texto || {distancia:"Distancia", altura:"Altura", area:"Área", ruta:"Ruta"}[n.tipo] || "")}</span>${n.tipo !== "nota" ? `<br><span class="va">${valueText(n)}</span>` : ""}</span>
+    <span>${canEdit ? `<button class="rm" data-ed="${esc(n.id)}" title="Editar">✏️</button><button class="rm" data-rm="${esc(n.id)}" title="Borrar">✕</button>` : ""}</span>
+    <span class="meta">${n.tipo !== "nota" ? esc(detailText(n)) + "<br>" : ""}${n.tipo === "nota" && geoOf(n.puntos[0]) ? (g => `📌 ${geoLink(g)} · alt. ${nf(g.alt, 0)} m<br>`)(geoOf(n.puntos[0])) : ""}${esc(IncUtil.autor(n.autor))} · ${when(n.creado)}</span></li>`).join("");
+  ul.querySelectorAll("li[data-id]").forEach(li => li.onclick = e => { if (!e.target.closest("button,a")) select(li.dataset.id, true); });
+  ul.querySelectorAll("[data-rm]").forEach(b => b.onclick = async () => {
+    const n = notas.find(x => x.id === b.dataset.rm); if (!n || !confirm("¿Borrar esta marca para todo el equipo?")) return;
+    notas = notas.filter(x => x !== n); drawMarks();
+    try { await M3D.removeNote(n.id); } catch (e) { notas.push(n); drawMarks(); alert("No se pudo borrar: " + e.message); } });
+  ul.querySelectorAll("[data-ed]").forEach(b => b.onclick = () => { const n = notas.find(x => x.id === b.dataset.ed); if (n) n.tipo === "nota" ? askNote(null, n) : askLabel(n); });
+}
+$("#showmarks").onclick = () => { showMarks = !showMarks; $("#showmarks").style.opacity = showMarks ? 1 : .5; drawMarks(); };
+$("#sidemin").onclick = () => { $("#side").classList.toggle("min"); setTimeout(resize, 50); };
+if (MOBILE && matchMedia("(max-width:760px)").matches) $("#side").classList.add("min");
+
+function infoBox(){
+  const pts = modelObjs.find(m => m.userData.cloud);
+  const s = bbox.getSize(new THREE.Vector3()).multiplyScalar(scale());
+  const cg = georef && geoOf([0, 0, 0]);
+  $("#info").innerHTML = `${cg ? `<div>Ubicación: ${geoLink(cg)} <span title="Coordenadas UTM 18 N que trae el modelo de ODM">(UTM 18 N)</span></div>` : ""}<div>Tamaño del modelo: <b>${fmtM(s.x)} × ${fmtM(s.z)}</b>, alto <b>${fmtM(s.y)}</b>${scale() !== 1 ? " (escala corregida)" : ""}</div>
+    ${pts ? `<div>${pts.userData.shown < pts.userData.count ? `Mostrando ${nf(pts.userData.shown / 1e6, 1)} de ${nf(pts.userData.count / 1e6, 1)} millones de puntos.` : `${nf((pts.userData.count || pts.geometry.attributes.position.count) / 1e6, 1)} millones de puntos.`}
+      <label class="row" style="margin-top:4px">Tamaño de punto <input type="range" id="psize" min="1" max="8" step="0.5" value="${pointMat.size}"></label></div>` : ""}
+    <div class="row"><button class="btn sm" id="flip" title="Si el modelo aparece acostado">🔄 Girar (eje vertical: ${ajustes.arriba.toUpperCase()})</button><button class="btn sm" id="savev" title="Esta vista será la que vean todos al abrir">📌 Guardar vista inicial</button></div>
+    <div>Uso: un dedo gira, dos dedos acercan y mueven. Doble toque centra en ese punto.</div>
+    <div>${esc(IncUtil.autor(modelo.autor))} · subido ${when(modelo.creado)}${modelo.tamano ? " · " + (modelo.tamano / 1048576).toFixed(1) + " MB" : ""}</div>`;
+  if ($("#psize")) $("#psize").oninput = e => { pointMat.size = +e.target.value; dirty = true; };
+  $("#flip").onclick = () => { ajustes.arriba = ajustes.arriba === "z" ? "y" : "z"; delete ajustes.vista; orient(); homeView(); saveAjustes(); };
+  $("#savev").onclick = () => { ajustes.vista = {pos:camera.position.toArray().map(v => +v.toFixed(3)), target:controls.target.toArray().map(v => +v.toFixed(3))};
+    saveAjustes().then(() => { $("#savev").textContent = "✓ Vista guardada"; setTimeout(() => $("#savev") && ($("#savev").textContent = "📌 Guardar vista inicial"), 2500); }); };
+}
+
+// ---------- 📷 picture of this view with the marks, for reports and WhatsApp ----------
+$("#vshot").onclick = async () => {
+  const b = $("#vshot"); b.disabled = true;
+  try {
+    const gl = renderer.domElement, W = gl.width, H = gl.height, k = W / view.clientWidth;
+    renderer.render(scene, camera); placeLabels();
+    const cv = document.createElement("canvas"); cv.width = W; cv.height = H + Math.round(54 * k); const g = cv.getContext("2d");
+    const sky = getComputedStyle(document.documentElement);
+    const grd = g.createLinearGradient(0, 0, 0, H); grd.addColorStop(0, sky.getPropertyValue("--sky").trim() || "#dfe7ea"); grd.addColorStop(1, sky.getPropertyValue("--bg").trim() || "#f4f6f5");
+    g.fillStyle = grd; g.fillRect(0, 0, W, H); g.drawImage(gl, 0, 0);   // same task as the render, so the picture is still there
+    g.font = `500 ${Math.round(12.5 * k)}px "IBM Plex Sans",system-ui,sans-serif`; g.textBaseline = "middle";
+    for (const {el} of labels) {
+      if (el.style.display === "none") continue;
+      const t = el.textContent, x = parseFloat(el.style.left) * k, y = parseFloat(el.style.top) * k;
+      const w = Math.min(g.measureText(t).width, 220 * k) + 14 * k, h = 21 * k, bx = x - w / 2, by = y - h * 1.3;
+      g.fillStyle = el.style.backgroundColor || "rgba(11,42,91,.92)"; g.beginPath(); g.roundRect(bx, by, w, h, 6 * k); g.fill();
+      g.fillStyle = el.style.color || "#fff"; g.fillText(t, bx + 7 * k, by + h / 2, w - 14 * k);
+    }
+    g.fillStyle = "#c8102e"; g.fillRect(0, H, W, cv.height - H); g.fillStyle = "#0b2a5b"; g.fillRect(0, H, W, 4 * k);
+    g.fillStyle = "#fff"; g.font = `600 ${Math.round(14 * k)}px "IBM Plex Sans",system-ui,sans-serif`;
+    g.fillText(`${modelo.nombre} · ${$("#sub").textContent}`, 10 * k, H + 20 * k, W - 20 * k);
+    g.font = `400 ${Math.round(11.5 * k)}px "IBM Plex Sans",system-ui,sans-serif`;
+    g.fillText(`Cruz Roja Colombiana · Seccional Tolima · Modelo 3D de dron · ${new Date().toLocaleString("es-CO", {dateStyle:"medium", timeStyle:"short"})}`, 10 * k, H + 40 * k, W - 20 * k);
+    const blob = await new Promise(r => cv.toBlob(r, "image/jpeg", 0.9));
+    const name = `${modelo.nombre}`.replace(/[\\/:*?"<>|]+/g, " ").trim() + ".jpg", file = new File([blob], name, {type:"image/jpeg"});
+    if (MOBILE && navigator.canShare?.({files:[file]})) { try { await navigator.share({files:[file], title:modelo.nombre}); return; } catch (e) { if (e.name === "AbortError") return; } }
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  } catch (e) { alert("No se pudo hacer la imagen: " + e.message); }
+  finally { b.disabled = false; dirty = true; }
+};
+
+window.addEventListener("keydown", e => { if (e.key === "Escape") setTool("nav"); if (e.key === "Enter" && MULTI[tool]) finishArea(); });
+start();
+</script>
+</body>
+</html>

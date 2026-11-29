@@ -210,3 +210,22 @@ y se dan de baja en la misma página. En la ventana **📣 Enviar alerta** el eq
 
 Inalambria no recibe respuestas (no hay palabra SALIR): la baja se hace en sms.html. El estado de cada envío
 se ve con "Ver estado de entrega" y, número por número, en Inalambria > Historial de envíos.
+
+# Modelos 3D de dron en los eventos
+
+En la página de cada evento, la sección **🧊 Modelos 3D del dron** deja subir el modelo del vuelo
+(GLB, OBJ con texturas, PLY, LAS/LAZ o un ZIP) y abrirlo en el visor `modelo3d.html`, donde el equipo
+lo gira, mide distancias, alturas y áreas, pone notas y corta por altura. Las marcas quedan guardadas
+en el evento y se ven en vivo en los demás celulares. Como las fotos, es solo para cuentas del equipo.
+
+Para activarlo (una sola vez): **SQL Editor** > **New query**, pegue [`modelos3d.sql`](modelos3d.sql) y pulse **Run**.
+
+En el plan gratis cada archivo puede pesar hasta 50 MB. Los GLB (ODM, DJI Terra) se optimizan al subirlos
+(las texturas quedan de máximo 4096 px): el modelo de prueba de 51,6 MB quedó en 28 MB.
+# Mapas para compartir con el logo de Cruz Roja
+
+Solo quien inició sesión puede crear un mapa con el logo y el nombre de Cruz Roja. El tablero registra la huella del enlace
+y el mapa muestra el logo solo si la encuentra; un enlace hecho o modificado sin sesión sale sin logo.
+
+1. **Supabase** > **SQL Editor** > **New query**: pegue [`mapas.sql`](mapas.sql) y pulse **Run**.
+2. Cree un mapa nuevo con **🗺️ Mapa para compartir**. Los enlaces creados antes de este cambio se ven sin logo: créelos de nuevo.

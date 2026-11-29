@@ -20,7 +20,8 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://unpkg.com/shpjs@4.0.4/dist/shp.min.js"></script>
 <script src="vendor/supabase-2.118.0.min.js"></script>
-<script src="incstore.js?v=33"></script>
+<script src="incstore.js?v=34"></script>
+<script src="modelos3d.js?v=1"></script>
 <script src="enviar-alerta.js?v=1" defer></script>
 <style>
 :root{
@@ -108,6 +109,14 @@ details.edit.nosum>summary{display:none}
 .alchk input{width:18px;height:18px;accent-color:var(--red)}
 .printnote{display:none}
 .btn.wa{background:#25d366;border-color:#25d366;color:#fff;font-weight:600;display:inline-flex;gap:6px;align-items:center}
+/* modelos 3D */
+.m3dlist{display:grid;gap:8px}
+.m3d{display:flex;gap:10px;align-items:center;flex-wrap:wrap;border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.m3d .n{flex:1;min-width:160px}.m3d .n small{display:block;color:var(--muted)}
+.m3dbar{height:8px;border-radius:4px;background:var(--line);overflow:hidden}.m3dbar i{display:block;height:100%;width:0;background:var(--red);transition:width .2s}
+#m3dadd summary::-webkit-details-marker{display:none}
+label.chk{display:flex;gap:8px;align-items:flex-start;font-size:14px}
+@media print{#m3d{display:none!important}}
 @media print{
   :root{--bg:#fff; --panel:#fff; --fg:#000; --muted:#444; --line:#bbb; --navy:#0b2a5b; color-scheme:light}
   @page{margin:14mm}
@@ -139,7 +148,7 @@ details.edit.nosum>summary{display:none}
     <div><h1>Registrar evento</h1><div class="sub">Cruz Roja Colombiana · Seccional Tolima</div></div>
     <span class="sp"></span>
     <span class="who" id="who" hidden><span id="whoe"></span><button type="button" class="btn sm" id="namebtn" hidden>Mi nombre</button><button type="button" class="btn sm" id="logout">Salir</button></span>
-    <a class="btn" href="index.html?v=33" id="back">← Ver tablero</a>
+    <a class="btn" href="index.html?v=34" id="back">← Ver tablero</a>
   </header>
 
   <div class="card" id="auth" hidden></div>
@@ -154,6 +163,22 @@ details.edit.nosum>summary{display:none}
 
   <section id="seg" hidden style="display:grid;gap:14px">
     <div class="card sum" id="sum"></div>
+    <div class="card" id="m3d" hidden>
+      <b>🧊 Modelos 3D del dron</b>
+      <div id="m3dlist" class="m3dlist"></div>
+      <details id="m3dadd"><summary class="btn navy" style="color:#fff;list-style:none;width:max-content">＋ Agregar modelo 3D</summary>
+        <form id="m3df" novalidate style="display:grid;gap:10px;margin-top:10px">
+          <label><span>Nombre</span><input name="nombre" maxlength="120" placeholder="Ej.: Edificio colapsado, vuelo de las 3 p. m."></label>
+          <label><span>Archivo del modelo</span><input type="file" name="files" multiple accept=".glb,.gltf,.bin,.obj,.mtl,.jpg,.jpeg,.png,.ply,.las,.laz,.zip"></label>
+          <div class="hint">GLB (recomendado), OBJ con sus texturas (elija todos los archivos o un ZIP), PLY, o nube de puntos LAS/LAZ. Máximo 50 MB por archivo en el plan gratis.</div>
+          <label class="chk"><input type="checkbox" name="opt" checked> Optimizar texturas de GLB (las deja de máximo 4096 px para que abra en celulares)</label>
+          <label><span>…o pegue un enlace</span><input name="enlace" type="url" inputmode="url" placeholder="https://… (Dropbox, Sketchfab o enlace directo al archivo)"></label>
+          <div class="m3dbar" hidden><i></i></div>
+          <div class="sel" style="align-items:center"><button type="submit" class="btn red">Subir modelo</button><span class="msg" id="m3dmsg" role="status"></span></div>
+          <div class="hint" id="m3duse"></div>
+        </form>
+      </details>
+    </div>
     <form class="card" id="uf" novalidate>
       <b>Nueva actualización</b>
       <label><span>¿Qué hay de nuevo?</span><textarea name="texto" maxlength="4000" placeholder="Ej.: El río bajó 40 cm. 12 familias evacuadas al coliseo. Llegaron 2 vehículos de la Defensa Civil."></textarea></label>
@@ -607,6 +632,45 @@ function fitCur(){
   else if (punto) map.setView(punto, 13); else map.fitBounds(home);
 }
 $("#edit").addEventListener("toggle", () => { if ($("#edit").open) setTimeout(fitCur, 0); });
+// ---- modelos 3D (solo equipo; los archivos son privados como las fotos) ----
+let m3dSub = null;
+async function drawModels(){
+  const box = $("#m3d"), team = IncStore.remote && !!IncStore.user() && typeof M3D !== "undefined";
+  box.hidden = !cur || !team; if (box.hidden) return;
+  const evId = cur.id, list = $("#m3dlist");
+  if (m3dSub?.ev !== evId) { m3dSub?.ch && IncStore.client.removeChannel(m3dSub.ch); m3dSub = {ev:evId, ch:M3D.onModels(evId, () => cur?.id === evId && drawModels())}; }
+  let rows = [];
+  try { rows = await M3D.list(evId); }
+  catch (e) { list.innerHTML = `<div class="hint">${/relation|does not exist|schema cache/i.test(e.message) ? "Falta activar los modelos 3D: corra supabase/modelos3d.sql en Supabase." : "No se pudieron leer los modelos: " + IncUtil.esc(e.message)}</div>`; return; }
+  if (cur?.id !== evId) return;
+  const fm = {glb:"GLB", gltf:"glTF", obj:"OBJ", ply:"PLY", las:"LAS", laz:"LAZ", zip:"ZIP", enlace:"enlace", sketchfab:"Sketchfab"};
+  list.innerHTML = rows.length ? rows.map(m => `<div class="m3d"><span class="n">🧊 <b>${IncUtil.esc(m.nombre)}</b>
+      <small>${fm[m.formato] || m.formato}${m.tamano ? " · " + (m.tamano / 1048576).toFixed(1) + " MB" : ""} · ${IncUtil.esc(IncUtil.autor(m.autor))} · ${new Date(m.creado).toLocaleString("es-CO", {day:"numeric", month:"short", hour:"numeric", minute:"2-digit"})}</small></span>
+      <a class="btn red" href="modelo3d.html?id=${encodeURIComponent(m.id)}&v=${INC_VERSION}" target="_blank" rel="noopener">Abrir en 3D</a>
+      <button type="button" class="btn danger" data-m3drm="${IncUtil.esc(m.id)}">Borrar</button></div>`).join("")
+    : `<div class="hint">Suba el modelo 3D del vuelo del dron para que el equipo lo gire, mida y marque puntos (entradas, riesgos, posibles víctimas) desde el celular o el computador.</div>`;
+  list.querySelectorAll("[data-m3drm]").forEach(b => b.onclick = async () => {
+    const m = rows.find(x => x.id === b.dataset.m3drm);
+    if (!m || !confirm(`¿Borrar el modelo "${m.nombre}" y sus marcas para todo el equipo?`)) return;
+    b.disabled = true; try { await M3D.remove(m); } catch (e) { alert("No se pudo borrar: " + e.message); } drawModels(); });
+  M3D.usage().then(u => { $("#m3duse").textContent = `Espacio usado por modelos 3D: ${(u / 1048576).toFixed(0)} MB (el plan gratis tiene 1 GB para fotos, videos y modelos).`; }).catch(() => {});
+}
+$("#m3df").onsubmit = async e => {
+  e.preventDefault();
+  const fm = e.target, files = [...fm.files.files], enlace = fm.enlace.value.trim(), msg = $("#m3dmsg"), bar = fm.querySelector(".m3dbar");
+  if (!files.length && !enlace) return setMsg(msg, "Elija el archivo o pegue un enlace.", "bad");
+  const btn = fm.querySelector("button[type=submit]"); btn.disabled = true; bar.hidden = !files.length; bar.firstElementChild.style.width = "0";
+  setMsg(msg, files.length ? "Preparando…" : "Guardando…");
+  try {
+    await M3D.add(cur.id, {nombre:fm.nombre.value.trim(), files, enlace:files.length ? "" : enlace, optimizar:fm.opt.checked},
+      f => { bar.firstElementChild.style.width = Math.round(f * 100) + "%"; setMsg(msg, `Subiendo… ${Math.round(f * 100)} %`); },
+      t => setMsg(msg, t));
+    fm.reset(); $("#m3dadd").open = false; setMsg(msg, "");
+    drawModels();
+  } catch (err) { setMsg(msg, err.message, "bad"); }
+  btn.disabled = false; bar.hidden = true;
+};
+
 async function load(id, pre){
   media.forEach(m => m.isNew && URL.revokeObjectURL(m.url)); media = []; drop = [];
   umedia.forEach(m => URL.revokeObjectURL(m.url)); umedia = []; drawUThumbs();
@@ -633,6 +697,7 @@ async function load(id, pre){
       media = med.filter(m => !m.updId).map(m => ({...m, isNew:false})); drawThumbs(); }).catch(() => {});
   } else { if (drawing) stopDraw(); f.fecha.value = nowLocal(); f.estado.value = "activo"; fillLugar(""); setPoint(null); setGeo(null, "", false); }
   $("#seg").hidden = !cur;
+  drawModels();
   $("#edit").open = !cur; $("#edit").classList.toggle("nosum", !cur);
   document.querySelector("h1").textContent = cur ? "Seguimiento del evento" : "Registrar evento";
   document.title = cur ? "🚨 " + cur.titulo : "Registrar evento";
