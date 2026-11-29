@@ -2063,12 +2063,12 @@ function buildCierresLayer(){
   g.on("remove", () => leg.remove());
   return g;
 }
-// Earthquakes M4+ in and around Tolima over the last year, from the USGS FDSN service.
+// Earthquakes M3.5+ in and around Tolima over the last year, from the USGS FDSN service.
 // (The SGC feed at archive.sgc.gov.co only answers its own website, so a browser page elsewhere cannot read it.)
 // Date range chosen under the map (local dates, YYYY-MM-DD); defaults to the last 365 days
 const eqYmd = d => fmtLocal(d).slice(0, 10);
 const EQ_RANGE = {from: null, to: null};
-const EQ_URL = () => "https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&minmagnitude=4&orderby=time&limit=2000"
+const EQ_URL = () => "https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&minmagnitude=3.5&orderby=time&limit=2000"
   + "&minlatitude=2&maxlatitude=6.5&minlongitude=-77&maxlongitude=-73"
   + "&starttime=" + EQ_RANGE.from + "T05:00:00&endtime=" + new Date(Date.parse(EQ_RANGE.to + "T05:00:00Z") + 864e5).toISOString().slice(0, 19);
 const eqAge = t => { const h = (Date.now() - t) / 36e5; return h < 24 ? ["#ffd21f", "últimas 24 h"] : h < 24*7 ? ["#ff8a3d", "última semana"] : h < 24*30 ? ["#c77dff", "último mes"] : ["#b0b7c3", "último año"]; };
@@ -2079,7 +2079,7 @@ function buildEqLayer(){
   EQ_RANGE.to = eqYmd(new Date()); EQ_RANGE.from = eqYmd(new Date(Date.now() - 365*864e5));
   if (SHARE?.eq) { EQ_RANGE.from = SHARE.eq.f; EQ_RANGE.to = SHARE.eq.t; }
   const PRE = [[30, "30 días"], [90, "3 meses"], [365, "1 año"], [365*5, "5 años"], [365*20, "20 años"]];
-  box.innerHTML = `<div class="eqctl"><b>Sismos M4+ · fechas:</b>
+  box.innerHTML = `<div class="eqctl"><b>Sismos M3.5+ · fechas:</b>
     <label>desde <input type="date" id="eqfrom"></label><label>hasta <input type="date" id="eqto"></label>
     ${PRE.map(([d, t]) => `<button type="button" class="eqbtn" data-eqd="${d}" aria-pressed="${d === 365}">${t}</button>`).join("")}</div><span class="eqlist"></span>`;
   const fIn = box.querySelector("#eqfrom"), tIn = box.querySelector("#eqto"), list = box.querySelector(".eqlist");
@@ -2110,7 +2110,7 @@ function buildEqLayer(){
           .addTo(g);
         marks.unshift([m, p, lat, lon]);
       }
-      list.innerHTML = `<span>${j.features.length} ${j.features.length === 1 ? "sismo" : "sismos"} M4+ entre el ${fmtD(EQ_RANGE.from)} y el ${fmtD(EQ_RANGE.to)}${j.features.length >= 2000 ? " (se muestran los 2000 más recientes)" : ""}.${j.features.length ? " Más recientes:" : ""}</span>`
+      list.innerHTML = `<span>${j.features.length} ${j.features.length === 1 ? "sismo" : "sismos"} M3.5+ entre el ${fmtD(EQ_RANGE.from)} y el ${fmtD(EQ_RANGE.to)}${j.features.length >= 2000 ? " (se muestran los 2000 más recientes)" : ""}.${j.features.length ? " Más recientes:" : ""}</span>`
         + marks.slice(0, 6).map(([m, p], k) => `<button type="button" class="eqbtn" data-eq="${k}">M ${p.mag.toFixed(1)} · ${fmtLocal(new Date(p.time)).slice(5)} · ${esc((p.place || "").replace(/, Colombia$/, ""))}</button>`).join("");
       box.hidden = false;
     } catch (e) { list.textContent = "No se pudieron cargar los sismos del USGS."; box.hidden = false; }
@@ -2694,7 +2694,7 @@ function shareFilterLayers(groups, hl, adds = []){
 }
 
 const SH_SRC = {dep:"Límites: shapefile del Tolima (MAGNA-SIRGAS), simplificado", mun:"Límites: shapefile del Tolima (MAGNA-SIRGAS), simplificado",
-  ver:"Veredas: DANE 2020", eq:"Sismos: USGS (catálogo FDSN, M4+)", movmasa:"Movimientos en masa: SGC (SIMMA)",
+  ver:"Veredas: DANE 2020", eq:"Sismos: USGS (catálogo FDSN, M3.5+)", movmasa:"Movimientos en masa: SGC (SIMMA)",
   volc:"Alerta volcánica: SGC", ...Object.fromEntries(SEG_AT.map(a => [a.lid, `Seguridad: Defensoría del Pueblo, ${a.id}`])), est:"Estaciones: IDEAM (datos.gov.co)", alert:"Umbrales de nivel: IDEAM (FEWS)",
   davis:"Estaciones Davis: WeatherLink", emb:"Embalses: XM", focos:"Focos de calor: GWIS / NASA FIRMS", fwi:"Peligro de incendio: GWIS (Copernicus)",
   relieve:"Relieve: modelo digital de elevación (38 m)", spi:"SPI-3: lluvia CHIRPS (UCSB), cálculo propio", fc:"Pronóstico: Open-Meteo", suelo:"Humedad del suelo: Open-Meteo", slide:"Riesgo orientativo: Open-Meteo (cálculo propio)", glofas:"Caudales: GloFAS (Copernicus)",
@@ -2752,7 +2752,7 @@ function shareAfterMap({ctrl, hl, adds = []}){
     ver:() => `<div>${sw("transparent", "#9a7b4f", "border-width:0 0 1px;border-radius:0;height:8px")}Veredas (DANE 2020)</div>`,
     cierres:() => `<div><span class="shdot" style="background:#b71c1c"></span>Cierre total</div><div><span class="shdot" style="background:#ef6c00"></span>Cierre parcial u obras (INVÍAS)</div>`,
     vias:() => VIA_CLS.map(k => `<div><svg width="22" height="10" viewBox="0 0 22 10" aria-hidden="true"><path d="M1 5H21" stroke="${k.c}" stroke-width="${Math.max(1.5, k.w[1])}"${k.dash ? ` stroke-dasharray="${k.dash}"` : ""}/></svg>${k.n}</div>`).join(""),
-    eq:() => `<div class="shlg-eq"><b>Sismos M4+</b> <span class="sub">(número = magnitud; ${S.eq ? `${shDay(S.eq.f)} a ${shDay(S.eq.t)}` : "último año"})</span><br>`
+    eq:() => `<div class="shlg-eq"><b>Sismos M3.5+</b> <span class="sub">(número = magnitud; ${S.eq ? `${shDay(S.eq.f)} a ${shDay(S.eq.t)}` : "último año"})</span><br>`
       + [["#ffd21f", "24 h"], ["#ff8a3d", "semana"], ["#c77dff", "mes"], ["#b0b7c3", "más antiguo"]].map(([c, t]) => `<span><span class="shdot" style="background:${c}"></span>${t}</span>`).join("") + `</div>`,
   };
   S.x.forEach((gr, i) => { items2["add" + i] = () => addLegend(gr);
@@ -3767,11 +3767,11 @@ const INFO = {
      <p><b>Cómo la construye el JRC:</b> toma la población de los censos por unidad administrativa (para Colombia, del DANE, proyectada al año pedido) y la reparte dentro de cada unidad en proporción al área y volumen construido que se detecta en imágenes de satélite (Landsat y Sentinel-2). Por eso la gente queda donde hay construcciones.</p>
      <p><b>Cómo se calcula aquí:</b> se descargó la malla de 100 m del Tolima y se sumaron, una sola vez, las celdas cuyo centro cae dentro de cada municipio (límites del shapefile del Tolima) y de cada vereda (DANE 2020, simplificadas). Los totales van guardados en la página, así que no hay que descargar la malla.</p>
      <p><b>Límites:</b> las casas aisladas que el satélite no detecta pueden quedar sin población, así que algunas veredas muy dispersas salen con cifras bajas o “menos de 10”, y su gente aparece en la vereda vecina más construida. Las veredas no incluyen los cascos urbanos, por eso su suma es menor que la del municipio. Las cifras se redondean para no dar una falsa precisión; para decisiones finas, contraste con el DANE o con el conocimiento local.</p>`],
-  sismos: ["Sismos de magnitud 4 o más",
-    `<p>Sismos de magnitud 4.0 o mayor en el Tolima y alrededores (unos 150 km a la redonda), según el catálogo del <b>Servicio Geológico de Estados Unidos (USGS)</b>, que se actualiza minutos después de cada sismo. La capa se revisa cada 10 minutos.</p>
+  sismos: ["Sismos de magnitud 3.5 o más",
+    `<p>Sismos de magnitud 3.5 o mayor en el Tolima y alrededores (unos 150 km a la redonda), según el catálogo del <b>Servicio Geológico de Estados Unidos (USGS)</b>, que se actualiza minutos después de cada sismo. La capa se revisa cada 10 minutos.</p>
      <p><b>Fechas:</b> bajo el mapa puede elegir el periodo (desde / hasta) o usar los atajos de 30 días a 20 años. Por defecto muestra el último año.</p>
      <p>Cada círculo lleva escrita su magnitud y crece con ella. Bajo el mapa aparece la lista de los sismos más recientes; tóquelos para ir a cada uno. El color indica cuándo ocurrió: <span style="color:#e0b000">●</span> últimas 24 horas · <span style="color:#ff8a3d">●</span> última semana · <span style="color:#c77dff">●</span> último mes · <span style="color:#8a93a3">●</span> último año.</p>
-     <p>La red oficial de Colombia es la del <b>Servicio Geológico Colombiano</b>. Su visor no permite que otras páginas lean sus datos, así que aquí se usa el USGS; la magnitud puede diferir unas décimas de la del SGC. Cada sismo tiene un enlace al <a href="https://www.sgc.gov.co/sismos" target="_blank" rel="noopener">visor de sismos del SGC</a>.</p>`],
+     <p>La red oficial de Colombia es la del <b>Servicio Geológico Colombiano</b>. Su visor no permite que otras páginas lean sus datos, así que aquí se usa el USGS; la magnitud puede diferir unas décimas de la del SGC, y el USGS casi no registra sismos colombianos de menos de magnitud 4, que sí aparecen en el visor del SGC. Cada sismo tiene un enlace al <a href="https://www.sgc.gov.co/sismos" target="_blank" rel="noopener">visor de sismos del SGC</a>.</p>`],
   cierres: ["Cierres viales (INVÍAS)",
     `<p>Cierres de vías nacionales en el Tolima declarados por el <b>INVÍAS</b> mediante resolución, tal como los publica la Policía Nacional en <a href="https://www.policia.gov.co/estado-de-las-vias" target="_blank" rel="noopener">Estado de las vías</a>: vía, PR (punto de referencia, el kilómetro de la vía), tipo de cierre, motivo, vía alterna, fechas y resolución.</p>
      <p>El sitio revisa esa lista cada hora y muestra solo los cierres vigentes (sin fecha de fin, con fecha de fin futura o indefinidos). La lista no trae coordenadas: cada cierre se ubica en la Red Vial Nacional del INVÍAS según su PR, así que el punto es aproximado (unos cientos de metros). Los que no se pueden ubicar aparecen en la leyenda, sin punto en el mapa.</p>
@@ -3973,7 +3973,7 @@ function renderMap(){
       ["Terreno", [
         [`Relieve (sombreado) ${infoBtn("altitud", "relieve y altitud")}`, buildReliefLayer(), "relieve"]]],
       ["Investigación", [
-        [`Sismos M4+ (elija las fechas) ${infoBtn("sismos", "sismos")}`, buildEqLayer(), "eq"],
+        [`Sismos M3.5+ (elija las fechas) ${infoBtn("sismos", "sismos")}`, buildEqLayer(), "eq"],
         [`Movimientos en masa (SGC, ${MOVMASA.length}) ${infoBtn("movmasa", "movimientos en masa")}`, buildMovLayer(), "movmasa"],
         [`Alerta volcánica (SGC) ${infoBtn("volcanes", "alerta volcánica")}`, buildVolcLayer(), "volc"],
         [`Clima histórico por municipio (CHIRPS desde 1981) ${infoBtn("clima", "clima histórico")}`, buildClimaLayer(), "clima"],
