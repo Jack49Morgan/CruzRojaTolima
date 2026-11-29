@@ -179,7 +179,7 @@ const TIPS = {
   nav:"", corte:"Mueva la barra de arriba para cortar el modelo por altura.", nota:"Toque el punto del modelo donde va la nota.",
   distancia:"Toque el primer punto y luego el segundo.", altura:"Toque el punto de abajo y luego el de arriba (o al revés).",
   area:"Toque las esquinas del área. Pulse Terminar cuando acabe.", ruta:"Toque los puntos del recorrido en orden (acceso, evacuación). Pulse Terminar cuando acabe.",
-  volumen:"Toque el borde del montón de escombro (o del hueco) sobre el terreno que lo rodea. Pulse Terminar cuando acabe.", escala:"Toque los dos extremos de algo cuya medida real conoce (una puerta, un carro, una cancha).",
+  volumen:"Toque alrededor del edificio, montón de escombro o hueco, sobre el suelo o el techo. La base se toma del suelo de afuera. Pulse Terminar cuando acabe.", escala:"Toque los dos extremos de algo cuya medida real conoce (una puerta, un carro, una cancha).",
 };
 
 let modelo = null, ajustes = {}, notas = [], canEdit = false, selId = null, showMarks = true;
@@ -647,7 +647,7 @@ function measure(n){
     for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; A += a.x * b.z - b.x * a.z; per += a.distanceTo(b); }
     return {v:Math.abs(A) / 2 * s * s, per:per * s}; }
   if (n.tipo === "volumen") { const d = n.datos || {}, s3 = s * s * s;
-    return {v:(d.rel || 0) * s3, cor:(d.cor || 0) * s3, area:(d.area || 0) * s * s, cob:d.cob ?? 1, base:d.base || "bordes"}; }
+    return {v:(d.rel || 0) * s3, cor:(d.cor || 0) * s3, area:(d.area || 0) * s * s, cob:d.cob ?? 1, base:d.base || "bordes", baseY:d.baseY, alto:d.alto == null ? null : d.alto * s}; }
   return {v:null};
 }
 const valueText = n => { const m = measure(n);
@@ -662,7 +662,7 @@ const detailText = n => { const m = measure(n);
   if (n.tipo === "altura") return `separación horizontal ${fmtM(m.h)}`;
   if (n.tipo === "area") return `área en planta · perímetro ${fmtM(m.per)}`;
   if (n.tipo === "ruta") return `largo sobre el terreno · sube ${fmtM(m.up)} · baja ${fmtM(m.dn)}`;
-  if (n.tipo === "volumen") return `sobre la base ${fmtM3(m.v)} · bajo la base ${fmtM3(m.cor)} · área ${fmtM2(m.area)} · base: ${BASES[m.base]}`
+  if (n.tipo === "volumen") return `sobre la base ${fmtM3(m.v)}` + (m.alto != null ? ` · altura máx. ${fmtM(m.alto)}` : "") + ` · bajo la base ${fmtM3(m.cor)} · área ${fmtM2(m.area)} · base: ${BASES[m.base]}${m.base === "manual" ? " (" + fmtM(+m.baseY || 0) + " sobre el punto más bajo)" : ""}`
     + (m.cob < 0.9 ? ` · ⚠ el modelo cubre solo el ${nf(m.cob * 100, 0)} % del área (huecos)` : "");
   return ""; };
 async function saveMark(n){
@@ -676,18 +676,27 @@ async function saveMark(n){
 function finishArea(){
   if (!MULTI[tool] || picks.length < MULTI[tool]) return; const pts = picks; picks = [];
   if (tool === "volumen") { $("#hint").innerHTML = "<span>Calculando el volumen…</span>";
-    setTimeout(() => { try { saveMark({tipo:"volumen", puntos:pts, datos:volumeOf(pts, "bordes")}); } catch (e) { alert("No se pudo calcular: " + e.message); } drawTemp(); hint(); }, 30); return; }
+    setTimeout(() => { try { saveMark({tipo:"volumen", puntos:pts, datos:volumeOf(pts, "suelo")}); } catch (e) { alert("No se pudo calcular: " + e.message); } drawTemp(); hint(); }, 30); return; }
   saveMark({tipo:tool, puntos:pts}); drawTemp(); hint(); }
 
 // ---------- 📦 volume: the model seen from straight above as a height map (drawn on the GPU), compared with a base ----------
-const BASES = {bordes:"plano que pasa por los bordes", bajo:"horizontal en el punto más bajo del borde"};
+const BASES = {suelo:"suelo alrededor (automático)", bordes:"plano por los puntos marcados", bajo:"horizontal en el punto marcado más bajo", manual:"altura escrita a mano"};
+const BASE_HELP = {suelo:"<span><b>Suelo alrededor</b> (recomendado para edificios y montones): toma el terreno justo afuera del borde</span>",
+  bordes:"<span><b>Plano por los puntos marcados</b>: sigue la pendiente; sirve si marcó sobre el suelo</span>",
+  bajo:"<span><b>Horizontal</b>, en el punto marcado más bajo</span>",
+  manual:"<span><b>Altura a mano</b>: escriba abajo cuántos metros sobre el punto más bajo</span>"};
 let hmat = null;
-function volumeOf(pts, base){
+// pts: border clicked by the person (file coordinates). base: suelo | bordes | bajo | manual (with baseY = metres above the lowest clicked point)
+function volumeOf(pts, base = "suelo", baseY = 0){
   const P = pts.map(W);
   let xmin = Infinity, xmax = -Infinity, zmin = Infinity, zmax = -Infinity;
   for (const p of P) { xmin = Math.min(xmin, p.x); xmax = Math.max(xmax, p.x); zmin = Math.min(zmin, p.z); zmax = Math.max(zmax, p.z); }
-  const w = xmax - xmin, h = zmax - zmin; if (!(w > 0 && h > 0)) throw new Error("El polígono no tiene área.");
-  const M = MOBILE ? 384 : 640, nx = w >= h ? M : Math.max(16, Math.round(M * w / h)), nz = h >= w ? M : Math.max(16, Math.round(M * h / w));
+  if (!(xmax - xmin > 0 && zmax - zmin > 0)) throw new Error("El polígono no tiene área.");
+  // look a little beyond the border too, to find the ground around a building or a pile
+  const buf = Math.max(2, 0.15 * Math.max(xmax - xmin, zmax - zmin));
+  xmin -= buf; xmax += buf; zmin -= buf; zmax += buf;
+  const w = xmax - xmin, h = zmax - zmin;
+  const M = MOBILE ? 448 : 720, nx = w >= h ? M : Math.max(16, Math.round(M * w / h)), nz = h >= w ? M : Math.max(16, Math.round(M * h / w));
   const y0 = bbox.min.y - 1, y1 = bbox.max.y + 1;
   hmat ??= new THREE.ShaderMaterial({side:THREE.DoubleSide, uniforms:{y0:{value:0}, y1:{value:1}, ps:{value:3}},
     vertexShader:`uniform float ps; varying float vy; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vy = w.y; gl_Position = projectionMatrix * viewMatrix * w; gl_PointSize = ps; }`,
@@ -702,12 +711,27 @@ function volumeOf(pts, base){
   renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(scene, cam);
   const px = new Uint8Array(nx * nz * 4); renderer.readRenderTargetPixels(rt, 0, 0, nx, nz, px);
   renderer.setRenderTarget(null); renderer.setClearColor(prevCol, prevA); scene.overrideMaterial = null; marks.visible = true; clipPlane.constant = prevClip; rt.dispose(); dirty = true;
-  // where each pixel is on the ground (read from the camera, whatever its orientation)
   const at = (i, j) => new THREE.Vector3((i + 0.5) / nx * 2 - 1, (j + 0.5) / nz * 2 - 1, 0).unproject(cam);
-  const o = at(0, 0), di = at(1, 0).sub(o), dj = at(0, 1).sub(o);
-  // base surface
-  let bx = 0, bz = 0, bc = Math.min(...P.map(p => p.y));
-  if (base === "bordes") {   // least-squares plane y = bx·x + bz·z + bc through the clicked border points
+  const o = at(0, 0), di = at(1, 0).sub(o), dj = at(0, 1).sub(o), cell = Math.abs(di.x * dj.z - di.z * dj.x);
+  const inside = (x, z) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
+    const a = P[i], b = P[j]; if ((a.z > z) !== (b.z > z) && x < (b.x - a.x) * (z - a.z) / (b.z - a.z) + a.x) c = !c; } return c; };
+  const edgeDist = (x, z) => { let d = Infinity; for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
+    const a = P[j], b = P[i], ex = b.x - a.x, ez = b.z - a.z, L = ex * ex + ez * ez || 1, t = Math.max(0, Math.min(1, ((x - a.x) * ex + (z - a.z) * ez) / L));
+    d = Math.min(d, Math.hypot(a.x + t * ex - x, a.z + t * ez - z)); } return d; };
+  // read the height map once: cells inside the polygon, and a ring of ground just outside it
+  const ins = [], ring = [];
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+    const x = o.x + di.x * i + dj.x * j, z = o.z + di.z * i + dj.z * j, k = (j * nx + i) * 4;
+    const y = px[k + 3] ? y0 + (px[k] / 255 + px[k + 1] / 65025 + px[k + 2] / 16581375) * (y1 - y0) : null;
+    if (inside(x, z)) ins.push(x, z, y ?? NaN);
+    else if (y != null && (i + j) % 2 === 0 && edgeDist(x, z) <= buf) ring.push(y);
+  }
+  const lowY = Math.min(...P.map(p => p.y));
+  let bx = 0, bz = 0, bc = lowY, groundOk = true;
+  if (base === "suelo") {   // ground = a low percentile of the ring around the border (ignores walls, trees and roofs of the neighbours)
+    if (ring.length < 20) { groundOk = false; } else { ring.sort((a, b) => a - b); bc = ring[Math.floor(ring.length * 0.1)]; }
+  } else if (base === "manual") bc = lowY + (+baseY || 0) / scale();
+  else if (base === "bordes") {   // least-squares plane y = bx·x + bz·z + bc through the clicked border points
     const cx = P.reduce((a, p) => a + p.x, 0) / P.length, cz = P.reduce((a, p) => a + p.z, 0) / P.length, cy = P.reduce((a, p) => a + p.y, 0) / P.length;
     let sxx = 0, sxz = 0, szz = 0, sxy = 0, szy = 0;
     for (const p of P) { const x = p.x - cx, z = p.z - cz, y = p.y - cy; sxx += x * x; sxz += x * z; szz += z * z; sxy += x * y; szy += z * y; }
@@ -715,20 +739,16 @@ function volumeOf(pts, base){
     if (Math.abs(det) > 1e-9) { bx = (sxy * szz - szy * sxz) / det; bz = (szy * sxx - sxy * sxz) / det; }
     bc = cy - bx * cx - bz * cz;
   }
-  const inside = (x, z) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
-    const a = P[i], b = P[j]; if ((a.z > z) !== (b.z > z) && x < (b.x - a.x) * (z - a.z) / (b.z - a.z) + a.x) c = !c; } return c; };
-  const cell = Math.abs(di.x * dj.z - di.z * dj.x);
-  let rel = 0, cor = 0, n = 0, hit = 0;
-  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
-    const x = o.x + di.x * i + dj.x * j, z = o.z + di.z * i + dj.z * j;
-    if (!inside(x, z)) continue; n++;
-    const k = (j * nx + i) * 4; if (!px[k + 3]) continue; hit++;
-    const y = y0 + (px[k] / 255 + px[k + 1] / 65025 + px[k + 2] / 16581375) * (y1 - y0);
-    const d = y - (bx * x + bz * z + bc); if (d > 0) rel += d * cell; else cor -= d * cell;
+  let rel = 0, cor = 0, n = 0, hit = 0, top = -Infinity;
+  for (let q = 0; q < ins.length; q += 3) {
+    n++; const y = ins[q + 2]; if (Number.isNaN(y)) continue; hit++;
+    const d = y - (bx * ins[q] + bz * ins[q + 1] + bc); if (d > 0) rel += d * cell; else cor -= d * cell; top = Math.max(top, d);
   }
   if (!n) throw new Error("El polígono es muy pequeño.");
   const r = v => +v.toFixed(4);
-  return {base, rel:r(rel), cor:r(cor), area:r(n * cell), cob:+(hit / n).toFixed(3)};
+  // the base under each clicked corner (file coordinates), to draw it
+  const basePts = P.map(p => content.worldToLocal(new THREE.Vector3(p.x, bx * p.x + bz * p.z + bc, p.z)).toArray().map(v => +v.toFixed(3)));
+  return {base:groundOk ? base : "bajo", baseY:base === "manual" ? +baseY : undefined, rel:r(rel), cor:r(cor), area:r(n * cell), cob:+(hit / n).toFixed(3), alto:r(Math.max(0, top)), basePts};
 }
 
 // small in-page dialog
@@ -756,13 +776,14 @@ function askLabel(n){
     fm => { n.texto = fm.t.value.trim(); drawMarks(); !n.local && M3D.updateNote(n.id, {texto:n.texto}).catch(e => alert("No se guardó: " + e.message)); });
 }
 function askVolume(n){
-  const b = n.datos?.base || "bordes";
+  const b = n.datos?.base || "bordes", by = n.datos?.baseY ?? 0;
   dialog(`<b>📦 Volumen</b><input type="text" name="t" maxlength="120" value="${esc(n.texto || "")}" placeholder="Nombre, ej.: Escombro del bloque B">
     <div class="muted">¿Desde qué base se mide?</div>
-    ${Object.entries(BASES).map(([k, t]) => `<label class="row"><input type="radio" name="b" value="${k}" ${k === b ? "checked" : ""}> ${k === "bordes" ? "Plano por los bordes (recomendado: sigue la pendiente del terreno)" : "Horizontal, en el punto más bajo del borde"}</label>`).join("")}
+    ${Object.entries(BASES).map(([k, t]) => `<label style="display:flex;gap:8px;align-items:flex-start;margin:6px 0;line-height:1.35"><input type="radio" name="b" value="${k}" ${k === b ? "checked" : ""} style="margin-top:3px"> ${BASE_HELP[k]}</label>`).join("")}
+    <label style="display:flex;gap:6px;align-items:center;margin:0 0 8px 26px;flex-wrap:wrap">Altura de la base <input type="number" name="y" step="0.1" inputmode="decimal" value="${by}" style="width:80px"> m</label>
     <div class="muted">Lo que está por encima de la base cuenta como escombro o relleno; lo que está por debajo, como hundimiento o excavación.</div>`,
-    fm => { n.texto = fm.t.value.trim(); const nb = fm.b.value;
-      if (nb !== b) { n.datos = volumeOf(n.puntos, nb); n.valor = measure(n).v; }
+    fm => { n.texto = fm.t.value.trim(); const nb = fm.b.value, ny = +String(fm.y.value || 0).replace(",", ".") || 0;
+      if (nb !== b || (nb === "manual" && ny !== by) || n.datos?.alto == null) { n.datos = volumeOf(n.puntos, nb, ny); n.valor = measure(n).v; }
       drawMarks(); if (!n.local) M3D.updateNote(n.id, {texto:n.texto, datos:n.datos, valor:n.valor}).catch(e => alert("No se guardó: " + e.message)); });
 }
 function askScale(a, b){
@@ -809,7 +830,9 @@ function drawMarks(){
       at = lol.clone().lerp(corner, 0.5); text = (text ? text + ": " : "") + valueText(n);
     }
     else if (n.tipo === "ruta") { marks.add(line(P, c), dots(P, c, 9), dots([P[P.length - 1]], c, 16)); at = P[Math.floor((P.length - 1) / 2)].clone().lerp(P[Math.ceil((P.length - 1) / 2)] , 0.5); text = (text ? text + ": " : "") + valueText(n); }
-    else if (n.tipo === "volumen") { marks.add(line(P, c, true), dots(P, c, 10)); at = P.reduce((s, p) => s.add(p), new THREE.Vector3()).divideScalar(P.length); text = (text ? text + ": " : "") + valueText(n); }
+    else if (n.tipo === "volumen") { marks.add(line(P, c, true), dots(P, c, 10));
+      const B = n.datos?.basePts?.length === P.length ? n.datos.basePts.map(L) : null;   // the base, dashed, with posts up to the border
+      if (B) { marks.add(line(B, c, true, true)); P.forEach((p, i) => p.distanceTo(B[i]) > 0.05 && marks.add(line([B[i], p], c, false, true))); } at = P.reduce((s, p) => s.add(p), new THREE.Vector3()).divideScalar(P.length); text = (text ? text + ": " : "") + valueText(n); }
     else if (n.tipo === "area") { marks.add(line(P, c, true), dots(P, c, 10)); at = P.reduce((s, p) => s.add(p), new THREE.Vector3()).divideScalar(P.length); text = (text ? text + ": " : "") + valueText(n); }
     const el = document.createElement("div"); el.className = "lab" + (n.tipo !== "nota" ? " v" : "") + (sel ? " sel" : "");
     el.style.background = n.tipo === "nota" && n.color && n.color !== "#ffffff" ? n.color : ""; if (n.color === "#ffffff") el.style.color = "#000";
