@@ -97,6 +97,11 @@ details.edit.nosum>summary{display:none}
 .checks{display:flex;gap:18px;flex-wrap:wrap;margin-top:10px}
 .chk{display:inline-flex!important;gap:8px;align-items:center;font-weight:600;cursor:pointer}
 .chk input{width:20px;height:20px;accent-color:var(--red);margin:0}
+.practbox{background:#f3e5f5;border:1px dashed #7b1fa2;border-radius:8px;padding:8px 10px;color:#4a148c}
+.practbox input{accent-color:#7b1fa2}
+.practbox[hidden]{display:none!important}
+.chip.prac{background:#7b1fa2}
+.pracbar{background:repeating-linear-gradient(135deg,#7b1fa2 0 12px,#8e24aa 12px 24px);color:#fff;font-weight:700;text-align:center;padding:6px 10px;border-radius:8px;letter-spacing:.3px}
 .chip.imp{background:#e65100}
 .incaffs{display:flex;flex-wrap:wrap;gap:4px 6px;margin:6px 0}.incaffs span{display:inline-flex;align-items:center;gap:5px;background:#fff3e0;color:#8a3b00;border:1px solid #ffcc80;border-radius:999px;padding:2px 9px 2px 4px;font-weight:600;font-size:13px}.incaffs i{font-style:normal;font-size:19px;line-height:1}
 .chip.cr{background:var(--red)}
@@ -148,7 +153,7 @@ label.chk{display:flex;gap:8px;align-items:flex-start;font-size:14px}
     <div><h1>Registrar evento</h1><div class="sub">Cruz Roja Colombiana · Seccional Tolima</div></div>
     <span class="sp"></span>
     <span class="who" id="who" hidden><span id="whoe"></span><button type="button" class="btn sm" id="namebtn" hidden>Mi nombre</button><button type="button" class="btn sm" id="logout">Salir</button></span>
-    <a class="btn" href="index.html?v=35" id="back">← Ver tablero</a>
+    <a class="btn" href="index.html?v=36" id="back">← Ver tablero</a>
   </header>
 
   <div class="card" id="auth" hidden></div>
@@ -208,6 +213,7 @@ label.chk{display:flex;gap:8px;align-items:flex-start;font-size:14px}
     <div style="display:grid;gap:14px">
     <fieldset>
       <legend>Datos del evento</legend>
+      <label class="chk practbox" id="practbox" hidden><input type="checkbox" name="practica"> <span>🧪 <b>Evento de práctica (simulacro)</b><br><span class="hint">Solo lo ve el equipo con sesión iniciada: no aparece en la vista pública y no envía alertas. Solo administradores.</span></span></label>
       <div class="row">
         <label class="req"><span>Tipo de evento</span><select name="tipo" required></select></label>
         <label class="req"><span>Estado</span><select name="estado" required></select></label>
@@ -509,7 +515,7 @@ let cur = null;
 const draftKey = () => "sat-tolima-borrador-" + cur?.id;
 function drawSummary(){
   const [tname] = INC_TIPOS[cur.tipo] || INC_TIPOS.otro;
-  $("#sum").innerHTML = `<a class="btn sm backtop" href="${esc($("#back").getAttribute("href"))}">← Volver al tablero</a><h2>${esc(cur.titulo)}</h2>
+  $("#sum").innerHTML = `<a class="btn sm backtop" href="${esc($("#back").getAttribute("href"))}">← Volver al tablero</a>${cur.practica ? `<div class="pracbar">🧪 PRÁCTICA / SIMULACRO · solo visible para el equipo</div>` : ""}<h2>${esc(cur.titulo)}</h2>
     <div><span class="chip st-${esc(cur.estado)}">${esc(INC_ESTADOS[cur.estado] || cur.estado)}</span></div>${IncUtil.afectIconos(cur).length ? `<div class="incaffs">${IncUtil.afectIconos(cur).map(a => `<span><i>${a.e}</i>${a.n != null ? a.n + " " : ""}${esc(a.t)}</span>`).join("")}</div>` : ""}
     <div class="sub">${esc(tname)} · ${esc(cur.municipio)}${cur.lugar ? " · " + esc(cur.lugar) : ""}<br>
     Inicio: ${esc((cur.fecha || "").replace("T", " "))}${IncUtil.registra(cur) ? ` · Registrado por ${esc(IncUtil.registra(cur))}` : ""}${cur.actualizado ? ` · Última actualización ${esc(IncUtil.ago(cur.actualizado))}` : ""}</div>
@@ -519,7 +525,7 @@ function drawSummary(){
     ${navigator.share ? `<button type="button" class="btn" id="sharebtn">Compartir</button>` : `<button type="button" class="btn" id="copybtn">Copiar enlace</button>`}
     <button type="button" class="btn" id="pdfbtn">Guardar en PDF</button>
     ${IncStore.remote && IncStore.user() ? `<button type="button" class="btn" id="m3dbtn">🧊 Modelos 3D</button>` : ""}
-    ${IncStore.remote && IncStore.user() ? `<button type="button" class="btn red" id="alertsum">📣 Enviar como alerta</button>` : ""}
+    ${IncStore.remote && IncStore.user() && !cur.practica ? `<button type="button" class="btn red" id="alertsum">📣 Enviar como alerta</button>` : ""}
     ${!IncStore.remote || IncStore.user() ? `<span class="delrow"><button type="button" class="btn danger" id="delsum">Eliminar evento</button> <span class="msg" id="dmsg" role="status"></span></span>` : ""}</div>
     <div class="printnote"></div>`;
   if ($("#alertsum")) $("#alertsum").onclick = () => openAlertBox();
@@ -532,7 +538,13 @@ function drawSummary(){
 }
 // "📣 Enviar como alerta" checkboxes on the event and update forms: after saving, the alert box opens
 // prefilled (title, place, status, the new update) so the message can be checked and sent
-const syncAlertChk = () => document.querySelectorAll(".alchk").forEach(l => l.hidden = !(IncStore.remote && IncStore.user()));
+// practice events never send alerts to the public
+const syncAlertChk = () => document.querySelectorAll(".alchk").forEach(l => l.hidden = !(IncStore.remote && IncStore.user()) || !!cur?.practica || f.practica.checked);
+// the "práctica" box: administrators only (others see it, locked, on a practice event so they know what it is)
+async function syncPractica(){ const admin = IncStore.remote ? await IncStore.esAdmin() : true;
+  $("#practbox").hidden = !admin && !cur?.practica; f.practica.disabled = !admin; syncAlertChk(); }
+f.practica.addEventListener("change", syncAlertChk);
+IncStore.ready().then(syncPractica); IncStore.onAuth(syncPractica);
 IncStore.ready().then(syncAlertChk); IncStore.onAuth(syncAlertChk);
 function alertAfterSave(chk, on = chk.checked){
   if (!on || !cur) return;
@@ -541,7 +553,7 @@ function alertAfterSave(chk, on = chk.checked){
 // "📣 Enviar alerta": push this event to every phone subscribed on the dashboard (signed-in team only).
 // Title and text are prefilled from the event and its latest update, and can be edited before sending.
 function openAlertBox(note = ""){
-  if (!window.SATAlert) return;
+  if (!window.SATAlert || cur?.practica) return;
   const [tname] = INC_TIPOS[cur.tipo] || INC_TIPOS.otro, last = lastUps?.length ? lastUps[lastUps.length - 1] : null;
   SATAlert.compose({title:`🚨 ${tname} – ${cur.titulo}`.slice(0, 120),
     body:[`${cur.municipio}${cur.lugar ? " · " + cur.lugar : ""} · ${INC_ESTADOS[cur.estado] || cur.estado}`,
@@ -552,7 +564,7 @@ function openAlertBox(note = ""){
 const pubLink = () => location.origin + location.pathname + "?id=" + encodeURIComponent(cur.id);
 function shareText(){
   const [tname] = INC_TIPOS[cur.tipo] || INC_TIPOS.otro;
-  return `🚨 *Alerta Nuevo Evento*\n*${cur.titulo}*\n${tname} · ${cur.municipio}${cur.lugar ? " · " + cur.lugar : ""}\nEstado: ${INC_ESTADOS[cur.estado] || cur.estado}${IncUtil.afectLineas(cur).length ? "\n" + IncUtil.afectLineas(cur).join("\n") : ""}${IncUtil.registra(cur) ? "\nRegistrado por: " + IncUtil.registra(cur) : ""}\nSeguimiento en línea:`;
+  return `${cur.practica ? "🧪 *PRÁCTICA / SIMULACRO (no es real)*\n" : ""}🚨 *Alerta Nuevo Evento*\n*${cur.titulo}*\n${tname} · ${cur.municipio}${cur.lugar ? " · " + cur.lugar : ""}\nEstado: ${INC_ESTADOS[cur.estado] || cur.estado}${IncUtil.afectLineas(cur).length ? "\n" + IncUtil.afectLineas(cur).join("\n") : ""}${IncUtil.registra(cur) ? "\nRegistrado por: " + IncUtil.registra(cur) : ""}\nSeguimiento en línea:`;
 }
 const waLink = () => "https://wa.me/?text=" + encodeURIComponent(shareText() + " " + pubLink());
 // "Guardar en PDF": the browser's print dialog, where "Guardar como PDF" is a destination (on iPhone: Compartir > Imprimir > Compartir > Guardar en Archivos)
@@ -687,7 +699,7 @@ async function load(id, pre){
   for (const el of ["#smsg", "#mmsg", "#bmsg", "#umsg", "#ummsg"]) setMsg($(el), "");
   if (cur) {
     for (const k of ["tipo", "estado", "titulo", "fecha", "municipio", "descripcion", "acciones"]) f[k].value = cur[k] ?? "";
-    f.via.checked = !!cur.via; f.puente.checked = !!cur.puente;
+    f.via.checked = !!cur.via; f.puente.checked = !!cur.puente; f.practica.checked = !!cur.practica;
     for (const r of f.respcr) r.checked = r.value === cur.respcr; f.respcrdesc.value = cur.respcrdesc || ""; showRespCR();
     fillLugar(cur.lugar || "");
     f.estado.value = INC_ESTADO_OPT(cur.estado);
@@ -712,6 +724,7 @@ async function load(id, pre){
   $("#save").textContent = cur ? "Guardar cambios" : "Guardar evento";
   history.replaceState(null, "", cur ? "?v=" + INC_VERSION + "&id=" + encodeURIComponent(cur.id) : location.pathname + "?v=" + INC_VERSION);
   fillPick().catch(() => {});
+  syncPractica();
 }
 $("#pick").onchange = e => load(e.target.value);
 $("#newbtn").onclick = () => load("");
@@ -724,7 +737,7 @@ f.addEventListener("submit", async e => {
   const inc = {...(cur || {id:IncStore.uid()}),
     tipo:f.tipo.value, estado:f.estado.value, titulo:f.titulo.value.trim(), fecha:f.fecha.value, municipio:f.municipio.value,
     lugar:f.lugar.value.trim(), descripcion:f.descripcion.value.trim(), acciones:f.acciones.value.trim(),
-    via:f.via.checked, puente:f.puente.checked, respcr:f.respcr.value || null, respcrdesc:f.respcr.value === "si" ? f.respcrdesc.value.trim() : "",
+    practica:f.practica.checked, via:f.via.checked, puente:f.puente.checked, respcr:f.respcr.value || null, respcrdesc:f.respcr.value === "si" ? f.respcrdesc.value.trim() : "",
     afectados:Object.fromEntries(INC_AFECT_KEYS.map(k => [k, n(k)])),
     punto, geo, geoName};
   $("#save").disabled = true; setMsg($("#smsg"), media.some(m => m.isNew) ? "Subiendo fotos y guardando…" : "Guardando…");
@@ -734,7 +747,7 @@ f.addEventListener("submit", async e => {
     if (isNew) { await load(saved.id, saved); window.scrollTo({top:0, behavior:"smooth"});
       setMsg($("#umsg"), "Evento guardado. Agregue aquí las actualizaciones a medida que avance.", "ok"); alertAfterSave($("#salert")); }
     else { cur = saved; media = (await IncStore.media(cur.id)).filter(m => !m.updId).map(m => ({...m, isNew:false})); drop = []; drawThumbs();
-      drawSummary(); await drawTimeline(); await fillPick(); alertAfterSave($("#salert"));
+      drawSummary(); syncPractica(); await drawTimeline(); await fillPick(); alertAfterSave($("#salert"));
       setMsg($("#smsg"), `Guardado (${new Date().toLocaleTimeString("es-CO", {hour:"2-digit", minute:"2-digit"})}). El tablero ya lo muestra.`, "ok"); }
   } catch (err) { setMsg($("#smsg"), "No se pudo guardar: " + err.message + (err.name === "QuotaExceededError" ? " (no hay espacio; quite videos grandes)" : ""), "bad"); }
   $("#save").disabled = false;

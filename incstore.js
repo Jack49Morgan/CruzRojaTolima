@@ -122,7 +122,7 @@ function incLocalStore(){
     return {id:m.id, name:m.name, type:m.type, updId:m.updId || null, url:urls.get(m.id), blob:m.blob}; };
   const S = {
     remote:false,
-    ready: async () => null, user: () => null, handle: () => null, setHandle: async () => {}, onAuth: () => {}, signIn: async () => {}, signOut: async () => {},
+    ready: async () => null, user: () => null, esAdmin: async () => true, handle: () => null, setHandle: async () => {}, onAuth: () => {}, signIn: async () => {}, signOut: async () => {},
     sendAlert: async () => { throw new Error("Las alertas necesitan la conexión a Supabase"); },
     smsInfo: async () => { throw new Error("Los SMS necesitan la conexión a Supabase"); }, sendSms: async () => {}, smsStatus: async () => {},
     list: () => tx(["inc"], "readonly", t => req(t.objectStore("inc").getAll()))
@@ -196,7 +196,7 @@ function incSupabaseStore(cfg){
     if (s) listen(); else if (channel) { sb.removeChannel(channel); channel = null; }
     if (was !== !!s) authFns.forEach(f => f(s));
   });
-  const signedCache = {};
+  const signedCache = {}; let adminOf = {};
   // signed out = public read-only view: only these columns are readable (no team e-mails), no photos
   const PUB = {incidentes:"id,datos,estado,afectados,fecha,creado,actualizado", actualizaciones:"id,incidente_id,creado,texto,estado,afectados"};
   const cols = t => session ? "*" : PUB[t];
@@ -248,8 +248,14 @@ function incSupabaseStore(cfg){
     smsInfo: () => fn("enviar-sms", {accion:"info"}),
     sendSms: ({texto, prueba}) => fn("enviar-sms", {accion:"enviar", texto, prueba}),
     smsStatus: jobId => fn("enviar-sms", {accion:"estado", jobId}),
-    list: async () => ok(await sb.from("incidentes").select(cols("incidentes")).order("fecha", {ascending:false})).map(fromRow),
-    get: async id => { const r = ok(await sb.from("incidentes").select(cols("incidentes")).eq("id", id).maybeSingle()); return r ? fromRow(r) : null; },
+    // practice events (datos.practica) are for the team only: the database hides them from the public (supabase/practica.sql),
+    // and the public view drops them here too
+    list: async () => ok(await sb.from("incidentes").select(cols("incidentes")).order("fecha", {ascending:false})).map(fromRow).filter(i => session || !i.practica),
+    get: async id => { const r = ok(await sb.from("incidentes").select(cols("incidentes")).eq("id", id).maybeSingle()); const i = r ? fromRow(r) : null; return i && (session || !i.practica) ? i : null; },
+    // administrators (public.admins, see ubicaciones.sql) may create practice events
+    esAdmin: async () => { if (!session) return false; const u = session.user.id;
+      if (!adminOf.p || adminOf.u !== u) adminOf = {u, p:sb.rpc("es_admin").then(({data, error}) => !error && !!data, () => false)};
+      return adminOf.p; },
     save: async (inc, add = [], drop = []) => {
       const {id, estado, afectados, fecha, creado, actualizado, autor, ...datos} = inc;
       const isNew = !creado;
