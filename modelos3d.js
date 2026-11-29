@@ -132,6 +132,16 @@ const M3D = (() => {
     saveAjustes: async (id, ajustes) => ok(await sb().from("modelos3d").update({ajustes}).eq("id", id)),
     // where the viewer downloads the model from: a signed link for our files (private, 2 h), the link otherwise
     fileUrl: async m => m.ruta ? ok(await sb().storage.from(M3D_BUCKET).createSignedUrl(m.ruta, 2 * 3600)).signedUrl : directUrl(m.enlace),
+    // links to open one model without an account (read-only); see supabase/modelos3d-compartir.sql
+    shared: async token => ok(await sb().rpc("modelo3d_compartido", {t:token})),
+    links: async modeloId => ok(await sb().from("modelo3d_enlaces").select("*").eq("modelo_id", modeloId).order("creado", {ascending:false})),
+    addLink: async (modeloId, dias) => {
+      const b = crypto.getRandomValues(new Uint8Array(18)), token = btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_");
+      const row = {token, modelo_id:modeloId, autor:who(), vence:dias ? new Date(Date.now() + dias * 864e5).toISOString() : null};
+      ok(await sb().from("modelo3d_enlaces").insert(row)); return row;
+    },
+    removeLink: async token => ok(await sb().from("modelo3d_enlaces").delete().eq("token", token)),
+    shareUrl: token => new URL("modelo3d.html?c=" + encodeURIComponent(token), location.href).href,
     notes: async modeloId => ok(await sb().from("modelo3d_notas").select("*").eq("modelo_id", modeloId).order("creado")),
     addNote: async n => { const row = {id:IncStore.uid(), autor:who(), ...n}; ok(await sb().from("modelo3d_notas").insert(row)); return row; },
     updateNote: async (id, patch) => ok(await sb().from("modelo3d_notas").update(patch).eq("id", id)),

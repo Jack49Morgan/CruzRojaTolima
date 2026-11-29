@@ -229,3 +229,12 @@ y el mapa muestra el logo solo si la encuentra; un enlace hecho o modificado sin
 
 1. **Supabase** > **SQL Editor** > **New query**: pegue [`mapas.sql`](mapas.sql) y pulse **Run**.
 2. Cree un mapa nuevo con **🗺️ Mapa para compartir**. Los enlaces creados antes de este cambio se ven sin logo: créelos de nuevo.
+
+## Compartir un modelo 3D y medir volumen
+
+Corra también [`modelos3d-compartir.sql`](modelos3d-compartir.sql) (una vez). Con eso, en el visor:
+
+- **🔗** crea un enlace al modelo que se abre sin cuenta, en **solo lectura** (vence en 1, 7 o 30 días, o nunca; se puede quitar).
+  Quien lo abre ve el modelo y las marcas del equipo; puede medir, pero nada se guarda. Solo las cuentas del equipo editan.
+- **📦 Volumen** calcula, dentro de un polígono, el volumen por encima de la base (escombro, relleno) y por debajo
+  (hundimiento, excavación). La base es el plano que pasa por los bordes marcados o un plano horizontal en el punto más bajo.

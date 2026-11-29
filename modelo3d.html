@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <script src="vendor/supabase-2.118.0.min.js"></script>
 <script src="incstore.js?v=34"></script>
-<script src="modelos3d.js?v=1"></script>
+<script src="modelos3d.js?v=2"></script>
 <script type="importmap">{"imports":{"three":"./vendor/three-0.170.0/three.module.min.js","three/addons/":"./vendor/three-0.170.0/addons/"}}</script>
 <style>
 :root{
@@ -71,7 +71,7 @@ header .btn{background:rgba(255,255,255,.15);border-color:rgba(255,255,255,.5);c
 .info b{color:var(--fg);font-weight:500}
 /* dialogs, loading */
 #over{position:absolute;inset:0;display:grid;place-items:center;z-index:5;background:color-mix(in srgb,var(--bg) 70%,transparent)}
-.box{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;width:min(92vw,400px);display:grid;gap:10px;box-shadow:0 6px 24px rgba(0,0,0,.25)}
+.box{max-height:92%;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;width:min(92vw,400px);display:grid;gap:10px;box-shadow:0 6px 24px rgba(0,0,0,.25)}
 .bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--red);transition:width .2s}
 .box textarea,.box input[type=text],.box input[type=number]{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);width:100%}
 .box textarea{min-height:70px;resize:vertical}
@@ -105,6 +105,7 @@ header .btn{background:rgba(255,255,255,.15);border-color:rgba(255,255,255,.5);c
   <a class="btn" id="back" href="incidente.html">←</a>
   <div class="t"><h1 id="title">Modelo 3D</h1><div class="sub" id="sub">Cruz Roja Colombiana · Seccional Tolima</div></div>
   <button class="btn" id="namebtn" type="button" hidden>Mi nombre</button>
+  <button class="btn" id="loginbtn" type="button" hidden title="Solo el equipo puede editar">Entrar (equipo)</button>
 </header>
 <div id="authbox" hidden></div>
 <div class="stage" id="stage" hidden>
@@ -117,6 +118,7 @@ header .btn{background:rgba(255,255,255,.15);border-color:rgba(255,255,255,.5);c
       <button class="btn" data-tool="altura" title="Diferencia de altura entre dos puntos">↕️ Altura</button>
       <button class="btn" data-tool="area" title="Área en planta de un polígono">⬠ Área</button>
       <button class="btn" data-tool="ruta" title="Dibujar un recorrido (acceso, evacuación) y medir su largo">〰️ Ruta</button>
+      <button class="btn" data-tool="volumen" title="Volumen de escombro o de hundimiento dentro de un polígono">📦 Volumen</button>
       <span class="sep"></span>
       <button class="btn" data-tool="corte" title="Cortar el modelo por altura para ver adentro">✂️ Corte</button>
       <button class="btn" data-tool="escala" title="Corregir la escala con una medida conocida">📐 Escala</button>
@@ -126,6 +128,7 @@ header .btn{background:rgba(255,255,255,.15);border-color:rgba(255,255,255,.5);c
       <button class="btn" id="vhome" title="Volver a la vista inicial">🏠</button>
       <button class="btn" id="vfull" title="Pantalla completa">⛶</button>
       <button class="btn" id="vshot" title="Guardar o compartir una imagen de esta vista con las marcas">📷</button>
+      <button class="btn" id="vshare" title="Enlace para que otros vean este modelo sin cuenta (solo lectura)">🔗</button>
     </div>
     <div id="clip" hidden><span>✂️ Cortar arriba de</span><input type="range" id="cliph" min="0" max="1000" value="1000"><span id="clipv" class="va" style="font-family:var(--mono)"></span><button class="btn sm" id="clipoff">Quitar</button></div>
     <div id="hint" hidden></div>
@@ -157,47 +160,62 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"}[c]));
 const nf = (v, d = 2) => (+v).toLocaleString("es-CO", {minimumFractionDigits:d, maximumFractionDigits:d});
 const fmtM = v => v >= 1000 ? nf(v / 1000, 2) + " km" : nf(v, v < 10 ? 2 : 1) + " m";
+const fmtM3 = v => nf(v, v < 10 ? 2 : v < 1000 ? 1 : 0) + " m³";
 const fmtM2 = v => v >= 10000 ? nf(v / 10000, 2) + " ha" : nf(v, v < 100 ? 1 : 0) + " m²";
 const MOBILE = matchMedia("(max-width:760px)").matches || /iPhone|iPad|Android/i.test(navigator.userAgent);
-const ICON = {nota:"📍", distancia:"📏", altura:"↕️", area:"⬠", ruta:"〰️"};
-const MULTI = {area:3, ruta:2};   // tools that take several taps, and how many before "Terminar"
+const ICON = {nota:"📍", distancia:"📏", altura:"↕️", area:"⬠", ruta:"〰️", volumen:"📦"};
+const MULTI = {area:3, ruta:2, volumen:3};   // tools that take several taps, and how many before "Terminar"
 const COLORS = ["#c8102e", "#f39c12", "#2f8f6b", "#1f6fb2", "#ffffff"];
 const TIPS = {
   nav:"", nota:"Toque el punto del modelo donde va la nota.",
   distancia:"Toque el primer punto y luego el segundo.", altura:"Toque el punto de abajo y luego el de arriba (o al revés).",
-  area:"Toque las esquinas del área. Pulse Terminar cuando acabe.", ruta:"Toque los puntos del recorrido en orden (acceso, evacuación). Pulse Terminar cuando acabe.", escala:"Toque los dos extremos de algo cuya medida real conoce (una puerta, un carro, una cancha).",
+  area:"Toque las esquinas del área. Pulse Terminar cuando acabe.", ruta:"Toque los puntos del recorrido en orden (acceso, evacuación). Pulse Terminar cuando acabe.",
+  volumen:"Toque el borde del montón de escombro (o del hueco) sobre el terreno que lo rodea. Pulse Terminar cuando acabe.", escala:"Toque los dos extremos de algo cuya medida real conoce (una puerta, un carro, una cancha).",
 };
 
 let modelo = null, ajustes = {}, notas = [], canEdit = false, selId = null, showMarks = true;
 let tool = "nav", picks = [];
 
 // ---------- page start: sign-in, model row ----------
-const id = new URLSearchParams(location.search).get("id");
+const QS = new URLSearchParams(location.search), token = QS.get("c");
+let id = QS.get("id"), shared = null;   // shared: what a link without an account can see (read-only)
 async function start(){
   try { await IncStore.ready(); } catch {}
   if (!IncStore.remote) return fail("Los modelos 3D necesitan la conexión con Supabase.");
-  if (!IncStore.user()) {
+  if (token) {   // shared link: anyone can look; only the team can change anything
+    try { shared = await M3D.shared(token); } catch (e) { return fail("No se pudo abrir el enlace: " + e.message); }
+    if (!shared) return fail("Este enlace ya venció o fue quitado. Pida uno nuevo a la Cruz Roja.");
+    id = shared.modelo.id;
+  }
+  if (!IncStore.user() && !shared) {
     $("#stage").hidden = true; $("#authbox").hidden = false;
     return incLoginBox($("#authbox"), () => location.reload(), "Los modelos 3D son solo del equipo. Inicie sesión para verlos.");
   }
   $("#authbox").hidden = true; $("#stage").hidden = false;
-  canEdit = true;
-  $("#namebtn").hidden = false; $("#namebtn").textContent = IncStore.handle() ? "👤 " + IncStore.handle() : "Mi nombre";
+  canEdit = !!IncStore.user();
+  document.body.classList.toggle("ro", !canEdit);
+  if (canEdit) { $("#namebtn").hidden = false; $("#namebtn").textContent = IncStore.handle() ? "👤 " + IncStore.handle() : "Mi nombre"; }
+  else { $("#loginbtn").hidden = false; $("#back").hidden = true; $("#vshare").hidden = true; }
   if (!id) return fail("Falta el modelo en el enlace.");
-  try { modelo = await M3D.get(id); } catch (e) { return fail("No se pudo leer el modelo: " + e.message); }
+  if (canEdit) { try { modelo = await M3D.get(id); } catch (e) { return fail("No se pudo leer el modelo: " + e.message); } }
+  else modelo = shared.modelo;
   if (!modelo) return fail("Este modelo ya no existe (pudo haber sido borrado).");
   ajustes = modelo.ajustes || {};
   document.title = modelo.nombre + " · Modelo 3D";
   $("#title").textContent = "🧊 " + modelo.nombre;
   $("#back").href = "incidente.html?id=" + encodeURIComponent(modelo.incidente_id) + "&v=" + INC_VERSION;
-  IncStore.get(modelo.incidente_id).then(e => { if (e) $("#sub").textContent = e.titulo + (e.municipio ? " · " + e.municipio : ""); }).catch(() => {});
+  if (shared) $("#sub").textContent = shared.evento.titulo + (shared.evento.municipio ? " · " + shared.evento.municipio : "");
+  else IncStore.get(modelo.incidente_id).then(e => { if (e) $("#sub").textContent = e.titulo + (e.municipio ? " · " + e.municipio : ""); }).catch(() => {});
   if (modelo.formato === "sketchfab") return embedSketchfab(modelo.enlace);
   initScene();
   await loadModel();
+  if (!canEdit) { notas = shared.notas || []; drawMarks(); return; }
   notas = await M3D.notes(id).catch(() => []);
   drawMarks();
-  M3D.onNotes(id, async () => { notas = await M3D.notes(id).catch(() => notas); drawMarks(); });
+  M3D.onNotes(id, async () => { const keep = notas.filter(n => n.local); notas = [...await M3D.notes(id).catch(() => notas.filter(n => !n.local)), ...keep]; drawMarks(); });
 }
+$("#loginbtn").onclick = () => { $("#stage").hidden = true; $("#authbox").hidden = false;
+  incLoginBox($("#authbox"), () => location.reload(), "Entre con su cuenta del equipo para agregar notas y medidas a este modelo."); };
 $("#namebtn").onclick = () => incAskHandle(() => { $("#namebtn").textContent = "👤 " + IncStore.handle(); });
 function fail(msg){
   $("#over").hidden = false; $("#ldt").textContent = "No se pudo abrir";
@@ -537,6 +555,8 @@ function measure(n){
   if (n.tipo === "area") { let A = 0, per = 0;
     for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; A += a.x * b.z - b.x * a.z; per += a.distanceTo(b); }
     return {v:Math.abs(A) / 2 * s * s, per:per * s}; }
+  if (n.tipo === "volumen") { const d = n.datos || {}, s3 = s * s * s;
+    return {v:(d.rel || 0) * s3, cor:(d.cor || 0) * s3, area:(d.area || 0) * s * s, cob:d.cob ?? 1, base:d.base || "bordes"}; }
   return {v:null};
 }
 const valueText = n => { const m = measure(n);
@@ -544,21 +564,81 @@ const valueText = n => { const m = measure(n);
   if (n.tipo === "altura") return "↕ " + fmtM(m.v);
   if (n.tipo === "area") return fmtM2(m.v);
   if (n.tipo === "ruta") return "〰 " + fmtM(m.v);
+  if (n.tipo === "volumen") return "📦 " + fmtM3(m.v);
   return ""; };
 const detailText = n => { const m = measure(n);
   if (n.tipo === "distancia") return `horizontal ${fmtM(m.h)} · desnivel ${fmtM(m.dz)}`;
   if (n.tipo === "altura") return `separación horizontal ${fmtM(m.h)}`;
   if (n.tipo === "area") return `área en planta · perímetro ${fmtM(m.per)}`;
   if (n.tipo === "ruta") return `largo sobre el terreno · sube ${fmtM(m.up)} · baja ${fmtM(m.dn)}`;
+  if (n.tipo === "volumen") return `sobre la base ${fmtM3(m.v)} · bajo la base ${fmtM3(m.cor)} · área ${fmtM2(m.area)} · base: ${BASES[m.base]}`
+    + (m.cob < 0.9 ? ` · ⚠ el modelo cubre solo el ${nf(m.cob * 100, 0)} % del área (huecos)` : "");
   return ""; };
 async function saveMark(n){
-  n.modelo_id = id; n.valor = measure(n).v; n.color ??= n.tipo === "altura" ? "#f39c12" : n.tipo === "area" ? "#2f8f6b" : n.tipo === "ruta" ? "#1f6fb2" : "#c8102e";
+  n.modelo_id = id; n.valor = measure(n).v; n.color ??= n.tipo === "altura" ? "#f39c12" : n.tipo === "area" ? "#2f8f6b" : n.tipo === "ruta" ? "#1f6fb2" : n.tipo === "volumen" ? "#8d5524" : "#c8102e";
   const tmp = {...n, id:"tmp" + Date.now(), autor:IncStore.handle() || IncStore.user(), creado:new Date().toISOString()};
   notas.push(tmp); drawMarks();
+  if (!canEdit) { tmp.local = true; selId = tmp.id; drawMarks(); return; }   // read-only link: measured here, not saved
   try { const row = await M3D.addNote(n); Object.assign(tmp, row); selId = row.id; drawMarks(); }
   catch (e) { notas = notas.filter(x => x !== tmp); drawMarks(); alert("No se guardó: " + e.message); }
 }
-function finishArea(){ if (!MULTI[tool] || picks.length < MULTI[tool]) return; const pts = picks; picks = []; saveMark({tipo:tool, puntos:pts}); drawTemp(); hint(); }
+function finishArea(){
+  if (!MULTI[tool] || picks.length < MULTI[tool]) return; const pts = picks; picks = [];
+  if (tool === "volumen") { $("#hint").innerHTML = "<span>Calculando el volumen…</span>";
+    setTimeout(() => { try { saveMark({tipo:"volumen", puntos:pts, datos:volumeOf(pts, "bordes")}); } catch (e) { alert("No se pudo calcular: " + e.message); } drawTemp(); hint(); }, 30); return; }
+  saveMark({tipo:tool, puntos:pts}); drawTemp(); hint(); }
+
+// ---------- 📦 volume: the model seen from straight above as a height map (drawn on the GPU), compared with a base ----------
+const BASES = {bordes:"plano que pasa por los bordes", bajo:"horizontal en el punto más bajo del borde"};
+let hmat = null;
+function volumeOf(pts, base){
+  const P = pts.map(W);
+  let xmin = Infinity, xmax = -Infinity, zmin = Infinity, zmax = -Infinity;
+  for (const p of P) { xmin = Math.min(xmin, p.x); xmax = Math.max(xmax, p.x); zmin = Math.min(zmin, p.z); zmax = Math.max(zmax, p.z); }
+  const w = xmax - xmin, h = zmax - zmin; if (!(w > 0 && h > 0)) throw new Error("El polígono no tiene área.");
+  const M = MOBILE ? 384 : 640, nx = w >= h ? M : Math.max(16, Math.round(M * w / h)), nz = h >= w ? M : Math.max(16, Math.round(M * h / w));
+  const y0 = bbox.min.y - 1, y1 = bbox.max.y + 1;
+  hmat ??= new THREE.ShaderMaterial({side:THREE.DoubleSide, uniforms:{y0:{value:0}, y1:{value:1}, ps:{value:3}},
+    vertexShader:`uniform float ps; varying float vy; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vy = w.y; gl_Position = projectionMatrix * viewMatrix * w; gl_PointSize = ps; }`,
+    fragmentShader:`uniform float y0, y1; varying float vy; void main(){ float v = clamp((vy - y0) / (y1 - y0), 0.0, 0.99999);
+      vec3 e = fract(v * vec3(1.0, 255.0, 65025.0)); e -= e.yzz * vec3(1.0 / 255.0, 1.0 / 255.0, 0.0); gl_FragColor = vec4(e, 1.0); }`});
+  hmat.uniforms.y0.value = y0; hmat.uniforms.y1.value = y1; hmat.uniforms.ps.value = 3;
+  const cam = new THREE.OrthographicCamera(-w / 2, w / 2, h / 2, -h / 2, 0.01, y1 - y0 + 2);
+  cam.position.set((xmin + xmax) / 2, y1 + 1, (zmin + zmax) / 2); cam.up.set(0, 0, -1); cam.lookAt((xmin + xmax) / 2, y0, (zmin + zmax) / 2); cam.updateMatrixWorld(); cam.updateProjectionMatrix();
+  const rt = new THREE.WebGLRenderTarget(nx, nz, {type:THREE.UnsignedByteType, depthBuffer:true});
+  const prevCol = renderer.getClearColor(new THREE.Color()), prevA = renderer.getClearAlpha(), prevClip = clipPlane.constant;
+  marks.visible = false; scene.overrideMaterial = hmat; clipPlane.constant = 1e9;
+  renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(scene, cam);
+  const px = new Uint8Array(nx * nz * 4); renderer.readRenderTargetPixels(rt, 0, 0, nx, nz, px);
+  renderer.setRenderTarget(null); renderer.setClearColor(prevCol, prevA); scene.overrideMaterial = null; marks.visible = true; clipPlane.constant = prevClip; rt.dispose(); dirty = true;
+  // where each pixel is on the ground (read from the camera, whatever its orientation)
+  const at = (i, j) => new THREE.Vector3((i + 0.5) / nx * 2 - 1, (j + 0.5) / nz * 2 - 1, 0).unproject(cam);
+  const o = at(0, 0), di = at(1, 0).sub(o), dj = at(0, 1).sub(o);
+  // base surface
+  let bx = 0, bz = 0, bc = Math.min(...P.map(p => p.y));
+  if (base === "bordes") {   // least-squares plane y = bx·x + bz·z + bc through the clicked border points
+    const cx = P.reduce((a, p) => a + p.x, 0) / P.length, cz = P.reduce((a, p) => a + p.z, 0) / P.length, cy = P.reduce((a, p) => a + p.y, 0) / P.length;
+    let sxx = 0, sxz = 0, szz = 0, sxy = 0, szy = 0;
+    for (const p of P) { const x = p.x - cx, z = p.z - cz, y = p.y - cy; sxx += x * x; sxz += x * z; szz += z * z; sxy += x * y; szy += z * y; }
+    const det = sxx * szz - sxz * sxz;
+    if (Math.abs(det) > 1e-9) { bx = (sxy * szz - szy * sxz) / det; bz = (szy * sxx - sxy * sxz) / det; }
+    bc = cy - bx * cx - bz * cz;
+  }
+  const inside = (x, z) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
+    const a = P[i], b = P[j]; if ((a.z > z) !== (b.z > z) && x < (b.x - a.x) * (z - a.z) / (b.z - a.z) + a.x) c = !c; } return c; };
+  const cell = Math.abs(di.x * dj.z - di.z * dj.x);
+  let rel = 0, cor = 0, n = 0, hit = 0;
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+    const x = o.x + di.x * i + dj.x * j, z = o.z + di.z * i + dj.z * j;
+    if (!inside(x, z)) continue; n++;
+    const k = (j * nx + i) * 4; if (!px[k + 3]) continue; hit++;
+    const y = y0 + (px[k] / 255 + px[k + 1] / 65025 + px[k + 2] / 16581375) * (y1 - y0);
+    const d = y - (bx * x + bz * z + bc); if (d > 0) rel += d * cell; else cor -= d * cell;
+  }
+  if (!n) throw new Error("El polígono es muy pequeño.");
+  const r = v => +v.toFixed(4);
+  return {base, rel:r(rel), cor:r(cor), area:r(n * cell), cob:+(hit / n).toFixed(3)};
+}
 
 // small in-page dialog
 function dialog(html, onOk){
@@ -576,13 +656,23 @@ function askNote(p, n){
     <textarea name="t" maxlength="500" placeholder="Ej.: Posible persona atrapada. Losa colapsada, no pisar. Punto de entrada.">${esc(n?.texto || "")}</textarea>
     <div class="colors">${COLORS.map(c => `<button type="button" data-c="${c}" style="background:${c}" class="${c === color ? "on" : ""}" title="Color"></button>`).join("")}</div>`,
     fm => { const t = fm.t.value.trim(); if (!t) return false;
-      if (n) { Object.assign(n, {texto:t, color}); drawMarks(); M3D.updateNote(n.id, {texto:t, color}).catch(e => alert("No se guardó: " + e.message)); }
+      if (n) { Object.assign(n, {texto:t, color}); drawMarks(); !n.local && M3D.updateNote(n.id, {texto:t, color}).catch(e => alert("No se guardó: " + e.message)); }
       else saveMark({tipo:"nota", puntos:[p], texto:t, color}); });
   f.querySelectorAll("[data-c]").forEach(b => b.onclick = () => { color = b.dataset.c; f.querySelectorAll("[data-c]").forEach(x => x.classList.toggle("on", x === b)); });
 }
 function askLabel(n){
   dialog(`<b>Nombre de la medida</b><input type="text" name="t" maxlength="120" value="${esc(n.texto || "")}" placeholder="Ej.: Ancho de la vía de acceso">`,
-    fm => { n.texto = fm.t.value.trim(); drawMarks(); M3D.updateNote(n.id, {texto:n.texto}).catch(e => alert("No se guardó: " + e.message)); });
+    fm => { n.texto = fm.t.value.trim(); drawMarks(); !n.local && M3D.updateNote(n.id, {texto:n.texto}).catch(e => alert("No se guardó: " + e.message)); });
+}
+function askVolume(n){
+  const b = n.datos?.base || "bordes";
+  dialog(`<b>📦 Volumen</b><input type="text" name="t" maxlength="120" value="${esc(n.texto || "")}" placeholder="Nombre, ej.: Escombro del bloque B">
+    <div class="muted">¿Desde qué base se mide?</div>
+    ${Object.entries(BASES).map(([k, t]) => `<label class="row"><input type="radio" name="b" value="${k}" ${k === b ? "checked" : ""}> ${k === "bordes" ? "Plano por los bordes (recomendado: sigue la pendiente del terreno)" : "Horizontal, en el punto más bajo del borde"}</label>`).join("")}
+    <div class="muted">Lo que está por encima de la base cuenta como escombro o relleno; lo que está por debajo, como hundimiento o excavación.</div>`,
+    fm => { n.texto = fm.t.value.trim(); const nb = fm.b.value;
+      if (nb !== b) { n.datos = volumeOf(n.puntos, nb); n.valor = measure(n).v; }
+      drawMarks(); if (!n.local) M3D.updateNote(n.id, {texto:n.texto, datos:n.datos, valor:n.valor}).catch(e => alert("No se guardó: " + e.message)); });
 }
 function askScale(a, b){
   const d = W(a).distanceTo(W(b));
@@ -594,7 +684,7 @@ function askScale(a, b){
   const r = document.querySelector("[data-reset]"); if (r) r.onclick = () => { ajustes.escala = 1; saveAjustes(); document.querySelector("#dlg").remove(); setTool("nav"); };
   picks = []; drawTemp();
 }
-async function saveAjustes(){ drawMarks(); infoBox(); try { await M3D.saveAjustes(id, ajustes); } catch (e) { alert("No se guardó: " + e.message); } }
+async function saveAjustes(){ drawMarks(); infoBox(); if (!canEdit) return; try { await M3D.saveAjustes(id, ajustes); } catch (e) { alert("No se guardó: " + e.message); } }
 
 // ---------- drawing marks ----------
 const dotTex = (() => { const c = document.createElement("canvas"); c.width = c.height = 64; const g = c.getContext("2d");
@@ -628,6 +718,7 @@ function drawMarks(){
       at = lol.clone().lerp(corner, 0.5); text = (text ? text + ": " : "") + valueText(n);
     }
     else if (n.tipo === "ruta") { marks.add(line(P, c), dots(P, c, 9), dots([P[P.length - 1]], c, 16)); at = P[Math.floor((P.length - 1) / 2)].clone().lerp(P[Math.ceil((P.length - 1) / 2)] , 0.5); text = (text ? text + ": " : "") + valueText(n); }
+    else if (n.tipo === "volumen") { marks.add(line(P, c, true), dots(P, c, 10)); at = P.reduce((s, p) => s.add(p), new THREE.Vector3()).divideScalar(P.length); text = (text ? text + ": " : "") + valueText(n); }
     else if (n.tipo === "area") { marks.add(line(P, c, true), dots(P, c, 10)); at = P.reduce((s, p) => s.add(p), new THREE.Vector3()).divideScalar(P.length); text = (text ? text + ": " : "") + valueText(n); }
     const el = document.createElement("div"); el.className = "lab" + (n.tipo !== "nota" ? " v" : "") + (sel ? " sel" : "");
     el.style.background = n.tipo === "nota" && n.color && n.color !== "#ffffff" ? n.color : ""; if (n.color === "#ffffff") el.style.color = "#000";
@@ -643,7 +734,7 @@ function drawTemp(){
   if (!marks) return;
   if (temp) { clearGroup(temp); marks.remove(temp); }
   temp = new THREE.Group(); marks.add(temp);
-  if (picks.length) { const P = picks.map(L), c = new THREE.Color("#ffd54a"); temp.add(dots(P, c, 16)); if (P.length > 1) temp.add(line(P, c, tool === "area" && P.length > 2)); }
+  if (picks.length) { const P = picks.map(L), c = new THREE.Color("#ffd54a"); temp.add(dots(P, c, 16)); if (P.length > 1) temp.add(line(P, c, (tool === "area" || tool === "volumen") && P.length > 2)); }
   dirty = true;
 }
 const v3 = new THREE.Vector3();
@@ -670,15 +761,17 @@ function renderList(){
   if (!notas.length) { ul.innerHTML = `<li class="empty" style="display:block;cursor:default">Todavía no hay marcas. Use 📍 Nota para señalar un punto (entrada, riesgo, posible víctima) o 📏 para medir. Todo queda guardado en el evento y lo ve el resto del equipo.</li>`; return; }
   ul.innerHTML = notas.map(n => `<li data-id="${esc(n.id)}" class="${n.id === selId ? "sel" : ""}">
     <span class="ic" style="color:${esc(n.color || "")}">${ICON[n.tipo] || "•"}</span>
-    <span><span class="tx">${esc(n.texto || {distancia:"Distancia", altura:"Altura", area:"Área", ruta:"Ruta"}[n.tipo] || "")}</span>${n.tipo !== "nota" ? `<br><span class="va">${valueText(n)}</span>` : ""}</span>
-    <span>${canEdit ? `<button class="rm" data-ed="${esc(n.id)}" title="Editar">✏️</button><button class="rm" data-rm="${esc(n.id)}" title="Borrar">✕</button>` : ""}</span>
-    <span class="meta">${n.tipo !== "nota" ? esc(detailText(n)) + "<br>" : ""}${n.tipo === "nota" && geoOf(n.puntos[0]) ? (g => `📌 ${geoLink(g)} · alt. ${nf(g.alt, 0)} m<br>`)(geoOf(n.puntos[0])) : ""}${esc(IncUtil.autor(n.autor))} · ${when(n.creado)}</span></li>`).join("");
+    <span><span class="tx">${esc(n.texto || {distancia:"Distancia", altura:"Altura", area:"Área", ruta:"Ruta", volumen:"Volumen"}[n.tipo] || "")}</span>${n.tipo !== "nota" ? `<br><span class="va">${valueText(n)}</span>` : ""}</span>
+    <span>${canEdit || n.local ? `<button class="rm" data-ed="${esc(n.id)}" title="Editar">✏️</button><button class="rm" data-rm="${esc(n.id)}" title="Borrar">✕</button>` : ""}</span>
+    <span class="meta">${n.tipo !== "nota" ? esc(detailText(n)) + "<br>" : ""}${n.tipo === "nota" && geoOf(n.puntos[0]) ? (g => `📌 ${geoLink(g)} · alt. ${nf(g.alt, 0)} m<br>`)(geoOf(n.puntos[0])) : ""}${n.local ? "Solo en esta pantalla (no se guarda)" : (n.autor ? esc(IncUtil.autor(n.autor)) + " · " : "") + when(n.creado)}</span></li>`).join("");
   ul.querySelectorAll("li[data-id]").forEach(li => li.onclick = e => { if (!e.target.closest("button,a")) select(li.dataset.id, true); });
   ul.querySelectorAll("[data-rm]").forEach(b => b.onclick = async () => {
-    const n = notas.find(x => x.id === b.dataset.rm); if (!n || !confirm("¿Borrar esta marca para todo el equipo?")) return;
+    const n = notas.find(x => x.id === b.dataset.rm); if (!n) return;
+    if (n.local) { notas = notas.filter(x => x !== n); return drawMarks(); }
+    if (!confirm("¿Borrar esta marca para todo el equipo?")) return;
     notas = notas.filter(x => x !== n); drawMarks();
     try { await M3D.removeNote(n.id); } catch (e) { notas.push(n); drawMarks(); alert("No se pudo borrar: " + e.message); } });
-  ul.querySelectorAll("[data-ed]").forEach(b => b.onclick = () => { const n = notas.find(x => x.id === b.dataset.ed); if (n) n.tipo === "nota" ? askNote(null, n) : askLabel(n); });
+  ul.querySelectorAll("[data-ed]").forEach(b => b.onclick = () => { const n = notas.find(x => x.id === b.dataset.ed); if (n) n.tipo === "nota" ? askNote(null, n) : n.tipo === "volumen" ? askVolume(n) : askLabel(n); });
 }
 $("#showmarks").onclick = () => { showMarks = !showMarks; $("#showmarks").style.opacity = showMarks ? 1 : .5; drawMarks(); };
 $("#sidemin").onclick = () => { $("#side").classList.toggle("min"); setTimeout(resize, 50); };
@@ -691,13 +784,46 @@ function infoBox(){
   $("#info").innerHTML = `${cg ? `<div>Ubicación: ${geoLink(cg)} <span title="Coordenadas UTM 18 N que trae el modelo de ODM">(UTM 18 N)</span></div>` : ""}<div>Tamaño del modelo: <b>${fmtM(s.x)} × ${fmtM(s.z)}</b>, alto <b>${fmtM(s.y)}</b>${scale() !== 1 ? " (escala corregida)" : ""}</div>
     ${pts ? `<div>${pts.userData.shown < pts.userData.count ? `Mostrando ${nf(pts.userData.shown / 1e6, 1)} de ${nf(pts.userData.count / 1e6, 1)} millones de puntos.` : `${nf((pts.userData.count || pts.geometry.attributes.position.count) / 1e6, 1)} millones de puntos.`}
       <label class="row" style="margin-top:4px">Tamaño de punto <input type="range" id="psize" min="1" max="8" step="0.5" value="${pointMat.size}"></label></div>` : ""}
-    <div class="row"><button class="btn sm" id="flip" title="Si el modelo aparece acostado">🔄 Girar (eje vertical: ${ajustes.arriba.toUpperCase()})</button><button class="btn sm" id="savev" title="Esta vista será la que vean todos al abrir">📌 Guardar vista inicial</button></div>
+    <div class="row"><button class="btn sm" id="flip" title="Si el modelo aparece acostado">🔄 Girar (eje vertical: ${ajustes.arriba.toUpperCase()})</button>${canEdit ? `<button class="btn sm" id="savev" title="Esta vista será la que vean todos al abrir">📌 Guardar vista inicial</button>` : ""}</div>
+    ${canEdit ? "" : `<div><b>Solo lectura.</b> Puede medir y marcar, pero no se guarda. Solo el equipo de la Cruz Roja edita este modelo.</div>`}
     <div>Uso: un dedo gira, dos dedos acercan y mueven. Doble toque centra en ese punto.</div>
-    <div>${esc(IncUtil.autor(modelo.autor))} · subido ${when(modelo.creado)}${modelo.tamano ? " · " + (modelo.tamano / 1048576).toFixed(1) + " MB" : ""}</div>`;
+    <div>${modelo.autor ? esc(IncUtil.autor(modelo.autor)) + " · " : ""}subido ${when(modelo.creado)}${modelo.tamano ? " · " + (modelo.tamano / 1048576).toFixed(1) + " MB" : ""}</div>`;
   if ($("#psize")) $("#psize").oninput = e => { pointMat.size = +e.target.value; dirty = true; };
   $("#flip").onclick = () => { ajustes.arriba = ajustes.arriba === "z" ? "y" : "z"; delete ajustes.vista; orient(); homeView(); saveAjustes(); };
-  $("#savev").onclick = () => { ajustes.vista = {pos:camera.position.toArray().map(v => +v.toFixed(3)), target:controls.target.toArray().map(v => +v.toFixed(3))};
+  if ($("#savev")) $("#savev").onclick = () => { ajustes.vista = {pos:camera.position.toArray().map(v => +v.toFixed(3)), target:controls.target.toArray().map(v => +v.toFixed(3))};
     saveAjustes().then(() => { $("#savev").textContent = "✓ Vista guardada"; setTimeout(() => $("#savev") && ($("#savev").textContent = "📌 Guardar vista inicial"), 2500); }); };
+}
+
+// ---------- 🔗 links to share this model, read-only, with people who have no account ----------
+$("#vshare").onclick = async () => {
+  const f = dialog(`<b>🔗 Compartir este modelo</b>
+    <div class="muted">Quien tenga el enlace ve el modelo y sus marcas, sin cuenta y sin poder cambiar nada. Puede quitarlo cuando quiera.</div>
+    <label class="row">Vence en <select name="d" style="font:inherit;padding:6px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--fg)">
+      <option value="1">1 día</option><option value="7" selected>7 días</option><option value="30">30 días</option><option value="0">No vence</option></select></label>
+    <div id="lnks" class="muted">Cargando enlaces…</div>`, fm => { makeLink(+fm.d.value); return false; });
+  f.querySelector("button[type=submit]").textContent = "Crear enlace"; f.querySelector("[data-x]").textContent = "Cerrar";
+  drawLinks();
+};
+async function drawLinks(fresh){
+  const box = document.querySelector("#lnks"); if (!box) return;
+  let rows = [];
+  try { rows = await M3D.links(id); }
+  catch (e) { box.innerHTML = /relation|does not exist|schema cache/i.test(e.message) ? `<span class="bad">Falta activar los enlaces: corra supabase/modelos3d-compartir.sql en Supabase.</span>` : `<span class="bad">${esc(e.message)}</span>`; return; }
+  const live = rows.filter(r => !r.vence || new Date(r.vence) > new Date());
+  box.innerHTML = live.length ? live.map(r => { const u = M3D.shareUrl(r.token);
+    return `<div style="border:1px solid var(--line);border-radius:8px;padding:8px;margin-top:6px;display:grid;gap:6px${r.token === fresh ? ";outline:2px solid var(--ok)" : ""}">
+      <input type="text" readonly value="${esc(u)}" style="font-family:var(--mono);font-size:12px" onclick="this.select()">
+      <div class="row"><button type="button" class="btn sm" data-copy="${esc(u)}">Copiar</button>
+        <a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(`🧊 Modelo 3D: ${modelo.nombre}\n${$("#sub").textContent}\n${u}`)}">WhatsApp</a>
+        <button type="button" class="btn sm" data-unlink="${esc(r.token)}" style="color:var(--bad)">Quitar</button>
+        <span class="muted">${r.vence ? "vence " + when(r.vence) : "no vence"}</span></div></div>`; }).join("")
+    : "Todavía no hay enlaces.";
+  box.querySelectorAll("[data-copy]").forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = "✓ Copiado"; } catch { b.previousElementSibling?.select?.(); } });
+  box.querySelectorAll("[data-unlink]").forEach(b => b.onclick = async () => { b.disabled = true; try { await M3D.removeLink(b.dataset.unlink); } catch (e) { alert(e.message); } drawLinks(); });
+}
+async function makeLink(dias){
+  try { const r = await M3D.addLink(id, dias); drawLinks(r.token); }
+  catch (e) { const box = document.querySelector("#lnks"); if (box) box.innerHTML = `<span class="bad">${/relation|does not exist|schema cache/i.test(e.message) ? "Falta activar los enlaces: corra supabase/modelos3d-compartir.sql en Supabase." : esc(e.message)}</span>`; }
 }
 
 // ---------- 📷 picture of this view with the marks, for reports and WhatsApp ----------
