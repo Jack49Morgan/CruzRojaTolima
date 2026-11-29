@@ -229,3 +229,24 @@ y el mapa muestra el logo solo si la encuentra; un enlace hecho o modificado sin
 
 1. **Supabase** > **SQL Editor** > **New query**: pegue [`mapas.sql`](mapas.sql) y pulse **Run**.
 2. Cree un mapa nuevo con **🗺️ Mapa para compartir**. Los enlaces creados antes de este cambio se ven sin logo: créelos de nuevo.
+
+# Sismos del Servicio Geológico Colombiano (SGC)
+
+La capa **Sismos M3.5+** muestra los sismos del SGC de magnitud 3.5 o más en el Tolima y alrededores. El SGC no deja que
+otras páginas lean su feed, así que la función `sismos-sgc` lo lee cada 10 minutos y guarda los sismos en la tabla
+`sismos_sgc`, que el tablero lee. El feed del SGC solo trae los últimos días, así que el registro del SGC empieza cuando
+se activa esto (con unos 5 días hacia atrás); para fechas anteriores el mapa usa el catálogo del USGS e indica la fuente.
+
+Para activarlo (una sola vez):
+
+1. **Edge Functions** > **Deploy a new function** > **Via Editor**. Nombre: `sismos-sgc`. Borre el ejemplo, pegue todo
+   [`functions/sismos-sgc/index.ts`](functions/sismos-sgc/index.ts) y pulse **Deploy**.
+2. Abra la función `sismos-sgc` > **Details** (o **Settings**) y **desactive "Enforce JWT verification"** (*Verify JWT*):
+   la tarea programada la llama sin sesión. La función solo lee datos públicos del SGC.
+3. **SQL Editor** > **New query**: pegue [`sismos-sgc.sql`](sismos-sgc.sql) y pulse **Run**. Crea las tablas y la tarea cada 10 minutos.
+4. Después de unos 10 minutos, en **SQL Editor**: `select * from sismos_sgc_estado;`
+   - `ok = true`: funciona; el mapa ya muestra los sismos del SGC.
+   - `ok = false` con `HTTP 403` en `mensaje`: el SGC no deja entrar a los servidores de Supabase. Entonces hay que
+     pedir acceso a datos@sgc.gov.co (o usar otra ruta). El mapa sigue mostrando el USGS mientras tanto.
+
+Para probarla sin esperar: abra la función > **Test** (o **Invoke**) con método POST; la respuesta dice cuántos sismos guardó y los errores.
