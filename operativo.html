@@ -17,9 +17,10 @@
 <script src="vendor/supabase-2.118.0.min.js" data-export="drop"></script>
 <script src="incstore.js?v=36" data-export="drop"></script>
 <script src="vendor/proj4-2.15.0/proj4.js" data-export="drop"></script>
+<script src="mapadd.js?v=2" data-export="drop"></script>
 <script src="vendor/geotiff-2.1.3/geotiff.js" data-export="inline"></script>
-<script src="operativo.js?v=2" data-export="inline"></script>
-<script src="opexport.js?v=1" data-export="inline"></script>
+<script src="operativo.js?v=4" data-export="inline"></script>
+<script src="opexport.js?v=3" data-export="inline"></script>
 <style>
 :root{
   --bg:#f4f6f5; --panel:#fff; --fg:#17221f; --muted:#5c6b66; --line:#d6dcda;
@@ -106,6 +107,21 @@ dl.info dd{margin:0;white-space:pre-wrap}
 #quick button{font:inherit;font-size:12.5px;border:1px solid #0003;border-radius:8px;background:var(--panel);color:var(--fg);padding:5px 8px;cursor:pointer;box-shadow:0 1px 4px #0002;display:flex;gap:5px;align-items:center}
 #quick button.on{outline:3px solid var(--navy)}
 #hint:not([hidden])~#quick{display:none}
+#hint{flex-wrap:wrap}
+#toast{position:absolute;left:50%;bottom:28px;transform:translateX(-50%);z-index:1001;background:#1d2733;color:#fff;border-radius:10px;padding:7px 10px;display:flex;gap:10px;align-items:center;font-size:13.5px;box-shadow:0 2px 10px #0005}
+#ask{border:0;border-radius:12px;padding:16px;max-width:min(420px,92vw)}#ask .ft{display:flex;flex-direction:row-reverse;gap:8px;justify-content:flex-start}
+#toast .btn{background:#fff;color:#1d2733}
+#quick button:disabled{opacity:.45;cursor:default}
+.items .it .del{border:0;background:none;cursor:pointer;font-size:15px;padding:0 2px;opacity:.7}
+.items .it .del:hover{opacity:1}
+.erasable{cursor:not-allowed!important}
+.resc{display:flex;flex-direction:column;gap:6px;width:100%;margin:4px 0}
+.resc .cols{display:flex;gap:5px;flex-wrap:wrap;align-items:center}
+.resc .cols button{width:24px;height:24px;border-radius:50%;border:1px solid #0005;cursor:pointer;padding:0}
+.resc .cols button.on{outline:3px solid var(--navy);outline-offset:1px}
+.resc .cols input[type=color]{width:30px;height:26px;padding:0;border:0;background:none}
+.resc label{display:flex;gap:8px;align-items:center}.resc label input{flex:1}
+.resc .trz{display:flex;gap:5px}.resc .trz .on{outline:2px solid var(--navy)}
 .lgd{background:var(--panel);color:var(--fg);border-radius:10px;padding:8px 10px;box-shadow:0 1px 6px #0003;font:12.5px/1.35 var(--sans);max-width:250px;max-height:45vh;overflow:auto}
 .lgd b{display:block;margin-bottom:4px}
 .lgd .r{display:flex;gap:6px;align-items:center;margin:2px 0}
@@ -218,6 +234,7 @@ dl.info>div{display:contents}
 <div class="stage" id="stage" hidden>
   <div id="mapwrap"><div id="map"></div>
   <div id="hint" hidden></div>
+  <div id="toast" hidden></div>
   <div id="quick" class="ed"></div></div>
   <aside id="side">
     <div class="tabs">
@@ -235,6 +252,10 @@ dl.info>div{display:contents}
 </div>
 <div id="printinfo"></div>
 
+<dialog id="ask"><form method="dialog">
+  <div class="bd"><p id="askt" style="margin:0 0 10px;white-space:pre-wrap"></p><input id="aski" hidden style="width:100%"></div>
+  <div class="ft"><button class="btn red" value="si" id="asksi">Aceptar</button><button class="btn" value="no" id="askno" formnovalidate>Cancelar</button></div>
+</form></dialog>
 <dialog id="dlg"><form method="dialog">
   <div class="hd"><h3 id="dlgt"></h3><button class="btn sm" value="cancel" formnovalidate>✕</button></div>
   <div class="bd" id="dlgb"></div>
@@ -322,35 +343,36 @@ async function showHome(){
       <div class="muted small">Actualizado ${esc(new Date(p.actualizado).toLocaleString("es-CO", {timeZone:"America/Bogota", day:"numeric", month:"short", hour:"2-digit", minute:"2-digit"}))}${capas.length ? " · 🛰️ " + capas.length + " ortomosaico" + (capas.length > 1 ? "s" : "") : ""}</div>
       <div class="row"><a class="btn sm red" href="?id=${encodeURIComponent(p.id)}">Abrir</a><button class="btn sm" type="button">🗑️ Borrar</button></div>`;
     el.querySelector("button").onclick = async () => {
-      if (!confirm(`¿Borrar el plan "${p.titulo}" con sus ortomosaicos y fotos? No se puede deshacer.`)) return;
-      try { await OpStore.remove(await OpStore.get(p.id)); showHome(); } catch (e) { alert("No se pudo borrar: " + e.message); } };
+      if (!await ask(`¿Borrar el plan "${p.titulo}" con sus ortomosaicos y fotos? No se puede deshacer.`)) return;
+      try { await OpStore.remove(await OpStore.get(p.id)); showHome(); } catch (e) { aviso("No se pudo borrar: " + e.message); } };
     box.append(el);
   }
 }
 $("#newplan").onclick = async () => {
-  const titulo = prompt("Nombre del plan (por ejemplo: Colapso estructural Calle 77A)", "");
+  const titulo = await askText("Nombre del plan (por ejemplo: Colapso estructural Calle 77A)", "");
   if (titulo === null) return;
   const p = {id:OpUtil.uid(), titulo:titulo.trim() || "Plan de operativo", autor:OpStore.who(), creado:new Date().toISOString(),
     datos:{base:"sat", info:{inicio:new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 16)}, capas:[], fotos:[], elementos:[], vista:null}};
-  try { await OpStore.save(p); location.href = "?id=" + encodeURIComponent(p.id); } catch (e) { alert("No se pudo crear: " + e.message); }
+  try { await OpStore.save(p); location.href = "?id=" + encodeURIComponent(p.id); } catch (e) { aviso("No se pudo crear: " + e.message); }
 };
 
 // ---------- the plan ----------
-let baseLayer = null, orthoGroup, elemGroup, fotoGroup, lgd;
-const lyrOrtho = {}, lyrElem = {}, lyrFoto = {};
+let baseLayer = null, orthoGroup, elemGroup, fotoGroup, vecGroup, lgd;
+const lyrOrtho = {}, lyrElem = {}, lyrFoto = {}, lyrVec = {};
 function openPlan(){
   document.body.classList.toggle("ro", !canEdit);
   $("#stage").hidden = false; $("#printbtn").hidden = false;
   if (canEdit) { $("#sharebtn").hidden = false; $("#saved").hidden = false; setSaved("Guardado" + (modo === "local" ? " en este navegador" : "")); }
   else { $("#back")?.remove(); $("#logo").hidden = false; }
-  const d = D(); d.info ||= {}; d.capas ||= []; d.fotos ||= []; d.elementos ||= [];
+  const d = D(); d.info ||= {}; d.capas ||= []; d.fotos ||= []; d.elementos ||= []; d.vectores ||= [];
   document.title = plan.titulo + " · Planificación de operativo";
   setTitle();
   map = L.map("map", {zoomControl:true, maxZoom:23, zoomSnap:.5, preferCanvas:false});
   map.createPane("orto").style.zIndex = 250;
+  map.createPane("vector").style.zIndex = 395;
   map.createPane("zonas").style.zIndex = 405;
   map.createPane("lineas").style.zIndex = 420;
-  orthoGroup = L.layerGroup().addTo(map); elemGroup = L.layerGroup().addTo(map); fotoGroup = L.layerGroup().addTo(map);
+  orthoGroup = L.layerGroup().addTo(map); vecGroup = L.layerGroup().addTo(map); elemGroup = L.layerGroup().addTo(map); fotoGroup = L.layerGroup().addTo(map);
   setBase(d.base || "sat");
   L.control.scale({imperial:false, maxWidth:160}).addTo(map);
   gpsControl();
@@ -361,7 +383,7 @@ function openPlan(){
   lgd = L.control({position:"bottomleft"}); lgd.onAdd = () => { const c = L.DomUtil.create("div", "lgd" + (matchMedia("(max-width:900px)").matches ? " min" : "")); L.DomEvent.disableClickPropagation(c); L.DomEvent.disableScrollPropagation(c); return c; }; lgd.addTo(map);
   if (d.vista) map.setView(d.vista.c, d.vista.z); else fitAll(true);
   if (canEdit) { map.on("moveend", () => { d.vista = {c:[+map.getCenter().lat.toFixed(6), +map.getCenter().lng.toFixed(6)], z:map.getZoom()}; save(); }); initDraw(); }
-  drawOrthos(); drawElems(); drawFotos(); panes();
+  drawOrthos(); drawVectors(); drawElems(); drawFotos(); panes();
   $$(".tabs [data-tab]").forEach(b => b.onclick = () => { $$(".tabs [data-tab]").forEach(x => x.classList.toggle("on", x === b));
     $$(".pane").forEach(p => p.hidden = p.id !== "p-" + b.dataset.tab); $("#side").classList.remove("min"); setTimeout(() => map.invalidateSize(), 50); });
   $("#sidetg").onclick = () => { const s = $("#side"); s.classList.toggle("min"); $("#sidetg").textContent = s.classList.contains("min") ? "▴" : "▾"; setTimeout(() => map.invalidateSize(), 50); };
@@ -381,6 +403,7 @@ function fitAll(first){
   const b = L.latLngBounds([]);
   D().capas.forEach(c => c.visible !== false && b.extend(c.bounds));
   D().elementos.forEach(e => b.extend(geomPts(e)));
+  D().vectores.forEach(v => v.visible !== false && vecBounds(v) && b.extend(vecBounds(v)));
   D().fotos.forEach(f => f.lat != null && b.extend([f.lat, f.lon]));
   if (b.isValid()) map.fitBounds(b.pad(.08), {maxZoom:20});
   else if (first) map.setView([4.4389, -75.2322], 13);   // Ibagué
@@ -462,8 +485,8 @@ function pinIcon(cat, e){
   if (cat.label) return L.divIcon({className:"", html:`<div class="ptext">${esc(e.nombre || "Texto")}</div>`, iconSize:[0, 0]});
   return L.divIcon({className:"", iconSize:[sz, sz], iconAnchor:[sz / 2, sz / 2], html:`<div class="sym">${opSymbol(cat, sz, num)}</div>${lbl}`});
 }
-// the helipunto shows its own number (H-1, H-2…)
-const symText = (cat, e) => cat.num && /^H-\d+$/.test(e?.nombre || "") ? e.nombre : cat.t;
+// the helipunto shows its own number (H1, H2…; old plans used H-1)
+const symText = (cat, e) => cat.num && /^H-?\d+$/.test(e?.nombre || "") ? e.nombre.replace("-", "") : cat.t;
 function drawElems(){
   elemGroup.clearLayers();
   for (const e of D().elementos) {
@@ -481,12 +504,16 @@ function drawElems(){
       if (e.nombre) lyr.bindTooltip(esc(e.nombre), {permanent:true, direction:"center", className:"zlbl"});
     } else {
       const free = e.cat === "resaltar";
-      lyr = L.featureGroup([L.polyline(e.g.c, {pane:"lineas", color:cat.c, weight:cat.w || 4, opacity:cat.o ?? .95, dashArray:cat.d || null, lineCap:"round", lineJoin:"round"})]);
+      const y = opStyle(e);
+      lyr = L.featureGroup([L.polyline(e.g.c, {pane:"lineas", color:y.c, weight:y.w, opacity:y.o, dashArray:y.d || null, lineCap:"round", lineJoin:"round"})]);
       if (!free) { L.polyline(e.g.c, {pane:"lineas", color:"#fff", weight:(cat.w || 4) + 4, opacity:.6, interactive:false}).addTo(lyr).bringToBack(); }
       if (cat.arrow) arrows(e.g.c, cat.c).forEach(a => a.addTo(lyr));
     }
-    lyr.on("click", ev => { if (drawing) return; L.DomEvent.stop(ev); popup(e, ev.latlng); });   // while drawing, the click goes on to the map
+    lyr.on("click", ev => { if (drawing?.erase) { L.DomEvent.stop(ev); removeElem(e); return; }
+      if (drawing) return; L.DomEvent.stop(ev); popup(e, ev.latlng); });   // while drawing, the click goes on to the map
+    if (e.g.t === "pt" && canEdit) lyr.on("dragstart", () => snap());   // while drawing, the click goes on to the map
     lyrElem[e.id] = lyr; lyr.addTo(elemGroup);
+    if (drawing?.erase) lyr.getElement?.()?.classList.add("erasable");
   }
   legend();
 }
@@ -514,24 +541,68 @@ function popup(e, at){
   el.querySelector("[data-a=sh]")?.addEventListener("click", () => { map.closePopup(); editShape(e); });
   el.querySelector("[data-a=rm]")?.addEventListener("click", () => { map.closePopup(); removeElem(e); });
 }
-function removeElem(e){ if (!confirm(`¿Quitar "${elemLabel(e)}" del plan?`)) return;
-  D().elementos = D().elementos.filter(x => x !== e); save(); drawElems(); panes(); }
+// borrar sin preguntar: todo cambio del mapa se puede deshacer (↶ o Ctrl+Z)
+function removeElem(e){ snap(); D().elementos = D().elementos.filter(x => x.id !== e.id); save(); drawElems(); panes();
+  toast(`Borrado: ${esc(elemLabel(e))}`, true); }
+const undoStack = [];
+function snap(){ undoStack.push(JSON.stringify(D().elementos)); if (undoStack.length > 60) undoStack.shift(); undoBtn(); }
+function undo(){ if (!undoStack.length) return; D().elementos = JSON.parse(undoStack.pop()); save(); drawElems(); panes(); undoBtn(); toast("Cambio deshecho"); }
+function undoBtn(){ const b = $("#undob"); if (b) b.disabled = !undoStack.length; }
+let toastT;
+function toast(html, withUndo){ const t = $("#toast"); t.innerHTML = `<span>${html}</span>` + (withUndo ? `<button class="btn sm" type="button">↶ Deshacer</button>` : "");
+  t.hidden = false; t.querySelector("button")?.addEventListener("click", () => { undo(); t.hidden = true; });
+  clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, withUndo ? 7000 : 2500); }
+// borrar con el dedo: cada toque sobre un elemento lo quita
+function eraseTool(){
+  stopTool(); drawing = {erase:true}; $("#eraseb")?.classList.add("on"); map.closePopup(); drawElems();
+  hint(`<b>Borrar</b>: toque cada punto, zona, ruta o resaltado que quiera quitar.`, [["Listo", "red", "x"]]);
+  $("#hint [data-h=x]").onclick = stopTool;
+}
 function editElem(e, isNew){
   const kind = c => ({polygon:"pg", line:"ln", free:"ln", point:"pt", rings:"rings"})[c.g];
   const cat = catOf(e), same = Object.values(OP_CAT).filter(c => kind(c) === kind(cat));
   dialog(isNew ? "Nuevo: " + cat.n : "Editar", `
     <label class="f"><span>Nombre${cat.label ? " (texto que se ve en el mapa)" : ""}</span><input id="enom" value="${esc(e.nombre || "")}" placeholder="${esc(cat.n)}"></label>
     ${same.length > 1 ? `<label class="f"><span>Tipo</span><select id="ecat">${same.map(c => `<option value="${c.k}" ${c.k === e.cat ? "selected" : ""}>${esc(c.n)}</option>`).join("")}</select></label>` : ""}
+    ${e.cat === "resaltar" ? resControls(e.st || resPref()) : ""}
     ${e.cat === "anillos" ? `<label class="f"><span>Radios en metros (caliente, tibia, fría)</span><input id="erad" inputmode="numeric" value="${esc((e.radios || []).join(", "))}"></label>` : ""}
     <label class="f"><span>Responsable / a cargo</span><input id="eresp" value="${esc(e.resp || "")}"></label>
     <label class="f"><span>Información para el operativo</span><textarea id="enota" rows="4" placeholder="Qué hay aquí, quién entra, recursos, horarios…">${esc(e.nota || "")}</textarea></label>
     ${measure(e) ? `<div class="muted small">${esc(measure(e))}</div>` : ""}`, [["Cancelar"], ["Guardar", "red", "ok"]]);
   setTimeout(() => $("#enom").focus(), 50);
-  $("#dlgf [data-v=ok]").onclick = ev => { ev.preventDefault();
+  if (e.cat === "resaltar") resBind($("#dlgf"), st => { e.st = st; drawElems(); });
+  const before = JSON.stringify(D().elementos);
+  $("#dlg").addEventListener("close", () => { if (!saved && JSON.stringify(D().elementos) !== before) { D().elementos = JSON.parse(before); drawElems(); } }, {once:true});
+  let saved = false;
+  $("#dlgf [data-v=ok]").onclick = ev => { ev.preventDefault(); saved = true;
+    undoStack.push(before); undoBtn();
     e.nombre = $("#enom").value.trim(); e.resp = $("#eresp").value.trim(); e.nota = $("#enota").value.trim();
     if ($("#ecat")) e.cat = $("#ecat").value;
     if ($("#erad")) { const r = $("#erad").value.split(/[,; ]+/).map(Number).filter(x => x > 0).slice(0, 5); if (r.length) e.radios = r; }
+    if (e.cat === "resaltar") resPref(e.st);
     $("#dlg").close(); save(); drawElems(); panes(); };
+  $("#dlgf [data-v=ok]").insertAdjacentHTML("beforebegin", `<button class="btn" type="button" id="edel">🗑️ Borrar</button>`);
+  $("#edel").onclick = () => { saved = true; $("#dlg").close(); removeElem(e); };
+}
+// resaltador: color, grosor, transparencia y trazo (se recuerdan para el próximo trazo)
+function resPref(v){ const k = "satTolima.op.resaltador";
+  if (v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} return v; }
+  try { return JSON.parse(localStorage.getItem(k)) || {}; } catch { return {}; } }
+function resControls(st){ const d = OP_CAT.resaltar, c = st.c || d.c, w = st.w || d.w, o = st.o ?? d.o, ds = st.ds || "solid";
+  return `<div class="resc"><div class="cols">${OP_RES.colores.map(x => `<button type="button" data-c="${x}" class="${x === c ? "on" : ""}" style="background:${x}" title="${x}"></button>`).join("")}
+      <input type="color" data-cc value="${c}" title="Otro color"></div>
+    <label class="small">Grosor <input type="range" data-w min="3" max="48" step="1" value="${w}"><b data-wv>${w}</b></label>
+    <label class="small">Opacidad <input type="range" data-o min="0.15" max="1" step="0.05" value="${o}"><b data-ov>${Math.round(o * 100)} %</b></label>
+    <div class="trz">${OP_RES.trazos.map(([k, n]) => `<button type="button" class="btn sm${k === ds ? " on" : ""}" data-ds="${k}">${n}</button>`).join("")}</div></div>`; }
+function resBind(root, onChange){
+  const box = root.querySelector(".resc"), cur = () => ({c:box.querySelector("[data-cc]").value, w:+box.querySelector("[data-w]").value,
+    o:+box.querySelector("[data-o]").value, ds:box.querySelector("[data-ds].on")?.dataset.ds || "solid"});
+  const fire = () => { box.querySelector("[data-wv]").textContent = box.querySelector("[data-w]").value;
+    box.querySelector("[data-ov]").textContent = Math.round(box.querySelector("[data-o]").value * 100) + " %"; onChange(cur()); };
+  box.querySelectorAll("[data-c]").forEach(b => b.onclick = () => { box.querySelectorAll("[data-c]").forEach(x => x.classList.toggle("on", x === b)); box.querySelector("[data-cc]").value = b.dataset.c; fire(); });
+  box.querySelector("[data-cc]").oninput = () => { box.querySelectorAll("[data-c]").forEach(x => x.classList.remove("on")); fire(); };
+  box.querySelectorAll("[data-ds]").forEach(b => b.onclick = () => { box.querySelectorAll("[data-ds]").forEach(x => x.classList.toggle("on", x === b)); fire(); });
+  box.querySelector("[data-w]").oninput = box.querySelector("[data-o]").oninput = fire;
 }
 
 // ---------- drawing tools ----------
@@ -551,7 +622,10 @@ function initDraw(){
   const quick = ["pc", "acv", "espera", "perint", "perimetro", "caliente", "tibia", "fria", "anillos", "resaltar", "acceso", "salida", "evacuacion"];
   const QN = {pc:"PC", acv:"ACV", espera:"Espera", perint:"Perím. interno", perimetro:"Perím. externo", caliente:"Caliente", tibia:"Tibia", fria:"Fría", anillos:"Anillos", resaltar:"Resaltar", acceso:"Ingreso", salida:"Egreso", evacuacion:"Evacuación"};
   $("#quick").innerHTML = quick.map(k => { const c = OP_CAT[k]; return `<button type="button" data-k="${k}" title="${esc(c.n)}">${swatch(c)}<span class="tx">${esc(QN[k] || c.n)}</span></button>`; }).join("");
-  $$("#quick button").forEach(b => b.onclick = () => startTool(b.dataset.k));
+  $("#quick").insertAdjacentHTML("beforeend", `<button type="button" id="eraseb" title="Borrar: toque los elementos que quiere quitar">🗑️<span class="tx">Borrar</span></button>
+    <button type="button" id="undob" title="Deshacer el último cambio (Ctrl+Z)" disabled>↶<span class="tx">Deshacer</span></button>`);
+  $$("#quick button[data-k]").forEach(b => b.onclick = () => startTool(b.dataset.k));
+  $("#eraseb").onclick = () => drawing?.erase ? stopTool() : eraseTool(); $("#undob").onclick = undo;
 }
 function swatch(c){
   if (c.g === "rings") return `<span class="sw pt" style="background:radial-gradient(#d62828 30%,#f4a300 31% 60%,#2a9d4b 61%)"></span>`;
@@ -590,7 +664,8 @@ function stopTool(){
   if (map?.pm) map.pm.disableDraw();
   if (drawing?.click) map.off("click", drawing.click);
   if (drawing?.free) drawing.free();
-  drawing = null; map.getContainer().style.cursor = ""; hint(null);
+  const wasErase = drawing?.erase; $("#eraseb")?.classList.remove("on");
+  drawing = null; map.getContainer().style.cursor = ""; hint(null); if (wasErase) drawElems();
   $$(`#quick button, .pal button`).forEach(b => b.classList.remove("on"));
 }
 function onceClick(fn){ drawing.click = ev => { map.off("click", drawing.click); fn(ev); }; map.on("click", drawing.click); }
@@ -600,24 +675,27 @@ function addElem(k, g, extra){
   if (cat.num) e.nombre = cat.auto + (n + 1);
   else if (cat.auto) e.nombre = cat.auto + String.fromCharCode(65 + n % 26);
   else if (cat.s) e.nombre = cat.t;
-  D().elementos.push(e); save(); drawElems(); panes();
+  snap(); D().elementos.push(e); save(); drawElems(); panes();
   if (cat.g !== "free") editElem(e, true);
 }
 // freehand highlight: drag on the map (finger or mouse) to paint over an area
 function freehand(cat){
   const cont = map.getContainer(); cont.classList.add("free-draw"); map.dragging.disable();
-  let pts = null, line = null;
+  let pts = null, line = null, st = {...resPref()};
   const down = ev => { if (ev.button > 0) return; ev.preventDefault(); cont.setPointerCapture?.(ev.pointerId);
-    pts = [map.mouseEventToLatLng(ev)]; line = L.polyline(pts, {pane:"lineas", color:cat.c, weight:cat.w, opacity:cat.o, lineCap:"round", interactive:false}).addTo(map); };
+    const y = opStyle({cat:"resaltar", st}); pts = [map.mouseEventToLatLng(ev)];
+    line = L.polyline(pts, {pane:"lineas", color:y.c, weight:y.w, opacity:y.o, dashArray:y.d, lineCap:"round", interactive:false}).addTo(map); };
   const move = ev => { if (!pts) return; ev.preventDefault(); pts.push(map.mouseEventToLatLng(ev)); line.setLatLngs(pts); };
   const up = () => { if (!pts) return; const P = pts.map(p => map.latLngToLayerPoint(p)).map(p => [p.x, p.y]);
     const keep = OpUtil.simplify(P, 2).map(([x, y]) => map.layerPointToLatLng([x, y]));
     map.removeLayer(line); pts = null;
-    if (keep.length > 1) addElem("resaltar", {t:"ln", c:keep.map(p => [+p.lat.toFixed(7), +p.lng.toFixed(7)])}); };
+    if (keep.length > 1) addElem("resaltar", {t:"ln", c:keep.map(p => [+p.lat.toFixed(7), +p.lng.toFixed(7)])}, {st:{...st}}); };
   cont.addEventListener("pointerdown", down); cont.addEventListener("pointermove", move); cont.addEventListener("pointerup", up); cont.addEventListener("pointercancel", up);
   drawing.free = () => { cont.classList.remove("free-draw"); map.dragging.enable();
     cont.removeEventListener("pointerdown", down); cont.removeEventListener("pointermove", move); cont.removeEventListener("pointerup", up); cont.removeEventListener("pointercancel", up); };
-  hint(`<b>Resaltar</b>: arrastre el dedo o el ratón sobre el mapa. Puede pintar varias veces.`, [["Listo", "red", "x"]]);
+  const h = hint(`<b>Resaltar</b>: arrastre sobre el mapa. <button class="btn sm" type="button" data-h="st">🎨 Color y grosor</button>`, [["Listo", "red", "x"]]);
+  h.querySelector("[data-h=st]").onclick = () => { if (h.querySelector(".resc")) { h.querySelector(".resc").remove(); return; }
+    h.insertAdjacentHTML("beforeend", resControls(st)); resBind(h, v => { st = v; resPref(v); }); };
 }
 // change the shape of a zone or route: move its corners, or drag it whole
 function editShape(e){
@@ -626,7 +704,7 @@ function editShape(e){
   map.removeLayer(lyrElem[e.id]); tmp.addTo(map); tmp.pm.enable({allowSelfIntersection:true, draggable:true});
   drawing = {cat:e.cat, free:() => {}};
   hint(`Mueva los puntos blancos; toque un punto para borrarlo. Arrastre el centro de una línea para agregar uno.`, [["Listo", "red", "ok"], ["Cancelar", "", "x"]]);
-  const end = keep => { tmp.pm.disable(); if (keep) { let ll = tmp.getLatLngs(); if (e.g.t === "pg") ll = ll[0];
+  const end = keep => { tmp.pm.disable(); if (keep) { snap(); let ll = tmp.getLatLngs(); if (e.g.t === "pg") ll = ll[0];
       e.g.c = ll.map(p => [+p.lat.toFixed(7), +p.lng.toFixed(7)]); save(); }
     map.removeLayer(tmp); drawing = null; hint(null); drawElems(); panes(); };
   $("#hint [data-h=ok]").onclick = () => end(true); $("#hint [data-h=x]").onclick = () => end(false);
@@ -654,11 +732,11 @@ function fotoPopup(f, i){
     ${canEdit ? `<div class="pb"><button class="btn sm" data-a="ed">✏️ Nota</button><button class="btn sm" data-a="rm">🗑️</button></div>` : ""}`).openOn(map);
   const el = pp.getElement();
   el.querySelector("img")?.addEventListener("click", () => lightbox(i));
-  el.querySelector("[data-a=ed]")?.addEventListener("click", () => { const t = prompt("Nota de la foto", f.nota || ""); if (t === null) return; f.nota = t.trim(); save(); map.closePopup(); panes(); });
+  el.querySelector("[data-a=ed]")?.addEventListener("click", async () => { const t = await askText("Nota de la foto", f.nota || ""); if (t === null) return; f.nota = t.trim(); save(); map.closePopup(); panes(); });
   el.querySelector("[data-a=rm]")?.addEventListener("click", () => removeFoto(f));
 }
 const rumbo = d => ["norte", "nororiente", "oriente", "suroriente", "sur", "suroccidente", "occidente", "noroccidente"][Math.round(d / 45) % 8];
-async function removeFoto(f){ if (!confirm("¿Quitar esta foto del plan?")) return;
+async function removeFoto(f){ if (!await ask("¿Quitar esta foto del plan?")) return;
   D().fotos = D().fotos.filter(x => x !== f); map.closePopup(); save(); drawFotos(); panes();
   OpStore.del([f.ruta, f.mini]).catch(() => {}); }
 async function addFotos(files){
@@ -674,7 +752,7 @@ async function addFotos(files){
         dir:ex.dir ?? null, alt:ex.alt ?? null, rel:ex.rel ?? null, nota:""};
       if (f.lat == null) sinGps++;
       D().fotos.push(f);
-    } catch (e) { alert(`No se pudo agregar ${file.name}: ${e.message}`); }
+    } catch (e) { aviso(`No se pudo agregar ${file.name}: ${e.message}`); }
   }
   box.textContent = sinGps ? `${sinGps} foto${sinGps > 1 ? "s" : ""} sin posición GPS: tóquela${sinGps > 1 ? "s" : ""} abajo para ubicarla${sinGps > 1 ? "s" : ""} en el mapa.` : "";
   box.hidden = !sinGps;
@@ -699,6 +777,7 @@ function legend(){
   if (!lgd) return; const c = lgd.getContainer(); if (!c) return;
   const used = [...new Set(D().elementos.map(e => e.cat))].map(k => OP_CAT[k]).filter(Boolean);
   const rows = [...D().capas.filter(x => x.visible !== false).map(x => `<div class="r"><span class="sw" style="background:linear-gradient(135deg,#6a8b5a,#b9a77c)"></span>${esc(x.nombre)} <span class="muted">(${(x.gsd * 100).toFixed(0)} cm/px)</span></div>`),
+    ...D().vectores.filter(v => v.visible !== false).map(v => `<div class="r"><span class="sw" style="background:${v.c}${Math.round((v.o ?? .2) * 255).toString(16).padStart(2, "0")};border-color:${v.c}"></span>${esc(v.n)}</div>`),
     ...used.map(k => `<div class="r">${swatch(k)}${esc(k.n)}</div>`),
     ...(D().fotos.some(f => f.lat != null) ? [`<div class="r"><span class="sw pt" style="background:#111">📷</span>Foto (el cono indica hacia dónde mira)</div>`] : [])];
   c.hidden = !rows.length;
@@ -712,10 +791,13 @@ function panes(){ paneZonas(); paneCapas(); paneFotos(); paneInfo(); legend(); p
 function paneZonas(){
   const p = $("#p-zonas"), els = D().elementos;
   p.innerHTML = (canEdit ? OP_CATS.map(g => `<h3>${esc(g.grupo)}</h3><div class="pal">${g.items.map(c => `<button type="button" data-k="${c.k}" title="${esc(c.desc || c.n)}">${swatch(c)}<span>${esc(c.n)}</span></button>`).join("")}</div>`).join("") : "")
-    + `<h3>En este plan (${els.length})</h3>` + (els.length ? `<div class="items">${els.map(e => `<div class="it" data-id="${e.id}">${swatch(catOf(e))}<span class="nm">${esc(elemLabel(e))}</span><span class="ms">${esc(measure(e).split(" · ")[0])}</span></div>`).join("")}</div>`
+    + `<h3>En este plan (${els.length})</h3>` + (els.length ? `<div class="items">${els.map(e => `<div class="it" data-id="${e.id}">${swatch(catOf(e))}<span class="nm">${esc(elemLabel(e))}</span><span class="ms">${esc(measure(e).split(" · ")[0])}</span>${canEdit ? `<button type="button" class="del" data-del="${e.id}" title="Borrar">🗑️</button>` : ""}</div>`).join("")}</div>`
+      + (canEdit && els.filter(e => e.cat === "resaltar").length > 1 ? `<button class="btn sm" type="button" id="delres" style="margin-top:6px">🗑️ Borrar todo lo resaltado (${els.filter(e => e.cat === "resaltar").length})</button>` : "")
       : `<div class="muted small">${canEdit ? "Escoja una herramienta y dibuje en el mapa." : "Este plan no tiene zonas ni puntos."}</div>`)
     + `<div style="margin-top:10px"><button class="btn sm" type="button" id="fitall">🔍 Ver todo</button> <button class="btn sm" type="button" id="miub">📍 Mi ubicación</button></div>`;
   p.querySelectorAll(".pal button").forEach(b => b.onclick = () => { startTool(b.dataset.k); if (matchMedia("(max-width:900px)").matches) $("#side").classList.add("min"); setTimeout(() => map.invalidateSize(), 50); });
+  p.querySelectorAll("[data-del]").forEach(b => b.onclick = ev => { ev.stopPropagation(); removeElem(els.find(x => x.id === b.dataset.del)); });
+  $("#delres")?.addEventListener("click", () => { snap(); D().elementos = D().elementos.filter(e => e.cat !== "resaltar"); save(); drawElems(); panes(); toast("Se borró todo lo resaltado", true); });
   p.querySelectorAll(".it").forEach(r => r.onclick = () => { const e = els.find(x => x.id === r.dataset.id);
     if (e.g.t === "pt") map.setView(e.g.c, Math.max(map.getZoom(), 18)); else map.fitBounds(L.latLngBounds(geomPts(e)).pad(.3), {maxZoom:20});
     setTimeout(() => popup(e), 300); });
@@ -726,7 +808,7 @@ let gps = null;   // {watch, dot, acc, follow, first}
 function myPlace(){
   const btn = document.querySelector(".gpsbtn");
   if (gps) { navigator.geolocation.clearWatch(gps.watch); gps.dot.remove(); gps.acc.remove(); gps = null; btn?.classList.remove("on", "half"); return; }
-  if (!navigator.geolocation) return alert("Este navegador no da la ubicación.");
+  if (!navigator.geolocation) return aviso("Este navegador no da la ubicación.");
   gps = {follow:true, first:true, dot:L.marker([0, 0], {interactive:false, zIndexOffset:2000, icon:L.divIcon({className:"", iconSize:[22, 22], iconAnchor:[11, 11], html:`<div class="me"><i></i></div>`})}),
     acc:L.circle([0, 0], {radius:1, color:"#1a73e8", weight:1, fillOpacity:.12, interactive:false})};
   btn?.classList.add("on");
@@ -735,7 +817,7 @@ function myPlace(){
     const h = p.coords.heading; gps.dot.getElement()?.querySelector(".me")?.style.setProperty("--h", h == null || isNaN(h) ? "none" : h + "deg");
     if (gps.first) { gps.first = false; map.setView(ll, Math.max(map.getZoom(), 18)); } else if (gps.follow) map.panTo(ll, {animate:true});
     hintGps(p.coords.accuracy); },
-    e => { alert("No se pudo obtener la ubicación: " + (e.code === 1 ? "permita el acceso a la ubicación en el navegador." : e.message)); myPlace(); },
+    e => { aviso("No se pudo obtener la ubicación: " + (e.code === 1 ? "permita el acceso a la ubicación en el navegador." : e.message)); myPlace(); },
     {enableHighAccuracy:true, maximumAge:3000, timeout:30000});
 }
 function hintGps(acc){ const b = document.querySelector(".gpsbtn"); if (b) b.title = `Mi ubicación (precisión ±${Math.round(acc)} m). Toque para apagar.`; }
@@ -757,21 +839,113 @@ function paneCapas(){
       <div class="muted small">${(c.gsd * 100).toFixed(1).replace(".", ",")} cm/px · ${c.ancho}×${c.alto} px${c.tam ? " · " + OpUtil.fmtMB(c.tam) : ""}${c.proj ? " · origen " + esc(c.proj) : ""}</div>
       <label class="small" style="display:flex;gap:6px;align-items:center">Transparencia <input type="range" min="0.2" max="1" step="0.05" value="${c.opacidad ?? 1}"></label></div>`).join("") || `<div class="muted small">Sin ortomosaicos.</div>`}
     ${canEdit ? `<button class="btn ed" type="button" id="addorto" style="margin-top:6px">＋ Ortomosaico (GeoTIFF)</button>` : ""}
+    <h3>Capas importadas (KML, SHP)</h3>${d.vectores.map(v => `<div class="lay vec" data-id="${v.id}"><div class="hd"><input type="checkbox" ${v.visible !== false ? "checked" : ""} title="Mostrar"><span class="sw" style="background:${v.c}55;border-color:${v.c}"></span><b>${esc(v.n)}</b><button class="btn sm" data-a="z" type="button" title="Acercar">🔍</button>${canEdit ? `<button class="btn sm ed" data-a="st" type="button" title="Color y etiquetas">🎨</button><button class="btn sm ed" data-a="rm" type="button" title="Quitar">🗑️</button>` : ""}</div>
+      <div class="muted small">${vecResumen(v)}${v.origen ? " · " + esc(v.origen) : ""}</div></div>`).join("") || `<div class="muted small">Sin capas importadas.</div>`}
+    ${canEdit ? `<label class="btn ed mfile" style="margin-top:6px">📂 Importar KML, KMZ, SHP o GeoJSON<input type="file" id="vecfile" multiple hidden accept=".kml,.kmz,.zip,.shp,.dbf,.prj,.cpg,.shx,.geojson,.json"></label>
+      <div class="muted small ed">Shapefile: el .zip completo, o el .shp junto con el .dbf y el .prj.</div>` : ""}
     <h3>Mostrar</h3><label class="small" style="display:block"><input type="checkbox" id="vz" ${map.hasLayer(elemGroup) ? "checked" : ""}> Zonas, puntos y rutas</label>
     <label class="small" style="display:block"><input type="checkbox" id="vf" ${map.hasLayer(fotoGroup) ? "checked" : ""}> Fotos</label>
-    ${!EMBED ? `<h3 class="ed">Exportar</h3><div class="ed" style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm" type="button" id="xgeo">⬇ GeoJSON (zonas)</button><button class="btn sm" type="button" id="xkml">⬇ KML (Google Earth)</button></div>` : ""}`;
+    ${!EMBED ? `<h3 class="ed">Exportar</h3><div class="ed" style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm" type="button" id="xgeo">⬇ GeoJSON</button><button class="btn sm" type="button" id="xkml">⬇ KML (Google Earth)</button></div>` : ""}`;
   p.querySelectorAll("[name=base]").forEach(r => r.onchange = () => { setBase(r.value); save(); });
-  p.querySelectorAll(".lay").forEach(el => { const c = d.capas.find(x => x.id === el.dataset.id);
+  p.querySelectorAll(".lay:not(.vec)").forEach(el => { const c = d.capas.find(x => x.id === el.dataset.id);
     el.querySelector("[type=checkbox]").onchange = ev => { c.visible = ev.target.checked; ev.target.checked ? lyrOrtho[c.id].addTo(orthoGroup) : orthoGroup.removeLayer(lyrOrtho[c.id]); legend(); save(); };
     el.querySelector("[type=range]").oninput = ev => { c.opacidad = +ev.target.value; lyrOrtho[c.id].eachLayer(l => l.setOpacity(c.opacidad)); save(); };
     el.querySelector("[data-a=z]").onclick = () => map.fitBounds(c.bounds, {maxZoom:21});
-    el.querySelector("[data-a=rm]")?.addEventListener("click", () => { if (!confirm(`¿Quitar el ortomosaico "${c.nombre}"?`)) return;
+    el.querySelector("[data-a=rm]")?.addEventListener("click", async () => { if (!await ask(`¿Quitar el ortomosaico "${c.nombre}"?`)) return;
       d.capas = d.capas.filter(x => x !== c); save(true); drawOrthos(); panes(); OpStore.del(c.tiles.map(t => t.ruta)).catch(() => {}); }); });
   $("#addorto")?.addEventListener("click", addOrtho);
+  p.querySelectorAll(".vec").forEach(el => { const v = d.vectores.find(x => x.id === el.dataset.id);
+    el.querySelector("[type=checkbox]").onchange = ev => { v.visible = ev.target.checked; drawVectors(); legend(); save(); };
+    el.querySelector("[data-a=z]").onclick = () => vecBounds(v) && map.fitBounds(vecBounds(v).pad(.05), {maxZoom:19});
+    el.querySelector("[data-a=st]")?.addEventListener("click", () => vecDialog(v));
+    el.querySelector("[data-a=rm]")?.addEventListener("click", async () => { if (!await ask(`¿Quitar la capa "${v.n}"?`)) return;
+      d.vectores = d.vectores.filter(x => x !== v); save(); drawVectors(); panes(); }); });
+  $("#vecfile")?.addEventListener("change", ev => { const fs = [...ev.target.files]; ev.target.value = ""; if (fs.length) importVec(fs); });
   $("#vz").onchange = ev => ev.target.checked ? elemGroup.addTo(map) : map.removeLayer(elemGroup);
   $("#vf").onchange = ev => ev.target.checked ? fotoGroup.addTo(map) : map.removeLayer(fotoGroup);
   $("#xgeo")?.addEventListener("click", () => download(new Blob([JSON.stringify(geojson(), null, 1)], {type:"application/geo+json"}), fname("geojson")));
   $("#xkml")?.addEventListener("click", () => download(new Blob([kml()], {type:"application/vnd.google-earth.kml+xml"}), fname("kml")));
+}
+// ---------- capas importadas: KML / KMZ / shapefile / GeoJSON (lector de Crear mapa, mapadd.js) ----------
+// una capa: {id, n, c, w, o, lb, visible, origen, campos, f:[{t:"p"|"l"|"a", n, g, a?:{atributos}}]} con coordenadas [lat, lon]
+const VEC_COLS = ["#7b2cbf", "#0077b6", "#e85d04", "#2b9348", "#d00000", "#ff006e", "#111111", "#ffd60a"];
+function vecBounds(v){ const b = L.latLngBounds([]);
+  for (const f of v.f) f.t === "p" ? b.extend(f.g) : f.t === "l" ? f.g.forEach(l => b.extend(l)) : f.g.forEach(pg => b.extend(pg[0]));
+  return b.isValid() ? b : null; }
+function vecResumen(v){ const n = t => v.f.filter(f => f.t === t).length, a = n("a"), l = n("l"), p = n("p");
+  return [a && `${a} polígono${a > 1 ? "s" : ""}`, l && `${l} línea${l > 1 ? "s" : ""}`, p && `${p} punto${p > 1 ? "s" : ""}`].filter(Boolean).join(", ") || "vacía"; }
+function drawVectors(){
+  vecGroup.clearLayers();
+  for (const v of D().vectores) { if (v.visible === false) continue;
+    const g = L.featureGroup(), sty = {pane:"vector", color:v.c, weight:v.w ?? 2.5, fillColor:v.c, fillOpacity:v.o ?? .2};
+    for (const f of v.f) {
+      const l = f.t === "p" ? L.circleMarker(f.g, {...sty, radius:6, weight:2, fillOpacity:.85, color:"#fff", fillColor:v.c})
+        : f.t === "l" ? L.polyline(f.g, sty) : L.polygon(f.g, sty);
+      if (v.lb && f.n) l.bindTooltip(esc(f.n), {permanent:true, direction:f.t === "p" ? "right" : "center", className:"zlbl"});
+      l.on("click", ev => { if (drawing?.erase || drawing) return; L.DomEvent.stop(ev);
+        const at = f.a ? Object.entries(f.a).slice(0, 12).map(([k, x]) => `<div><dt>${esc(k)}</dt><dd>${esc(x)}</dd></div>`).join("") : "";
+        L.popup({maxWidth:300}).setLatLng(ev.latlng).setContent(`<div class="pt">${esc(f.n || v.n)}</div><div class="muted small">Capa: ${esc(v.n)}</div>${at ? `<dl class="info small">${at}</dl>` : ""}`).openOn(map); });
+      l.addTo(g); }
+    lyrVec[v.id] = g; g.addTo(vecGroup); }
+}
+async function importVec(files){
+  let r; try { r = await MapAdd.readFiles(files); } catch (e) { aviso("No se pudo leer el archivo: " + e.message); return; }
+  if (!r.features.length) { aviso("El archivo no tiene puntos, líneas ni polígonos."); return; }
+  // simplificar como en Crear mapa (≈0,5 m) para que el plan no pese de más
+  const simp = MapAdd.unpack(MapAdd.pack([{n:"", s:{c:"", w:0, o:0}, f:r.features}], 0.000005))[0].f;
+  const keep = r.features.map((f, i) => [f, i]).filter(([f]) => f.t === "p" || f.g.length), props = r.props || [];
+  const feats = simp.map((f, i) => { const pr = props[keep[i]?.[1]]; const a = pr && Object.fromEntries(Object.entries(pr).filter(([, x]) => x !== null && x !== "" && typeof x !== "object").slice(0, 15).map(([k, x]) => [k, String(x).slice(0, 120)]));
+    return a && Object.keys(a).length ? {...f, a} : f; });
+  const v = {id:OpUtil.uid(), n:r.name || "Capa importada", c:VEC_COLS[D().vectores.length % VEC_COLS.length], w:2.5, o:.2, lb:feats.length <= 60, visible:true,
+    origen:files.map(f => f.name.split(".").pop().toUpperCase()).filter((x, i, a) => a.indexOf(x) === i).join("+"), campos:r.fields || null, nameField:r.nameField || null, f:feats};
+  const kb = JSON.stringify(v).length / 1024;
+  if (kb > 4096) { aviso(`La capa es muy grande (${Math.round(kb / 1024)} MB) para guardarla en el plan. Recorte el archivo a la zona del operativo y vuelva a intentarlo.`); return; }
+  vecDialog(v, true);
+}
+// color, etiquetas y uso de la capa; al importar también se puede convertir en elementos editables del plan
+function vecDialog(v, isNew){
+  const kinds = new Set(v.f.map(f => f.t)), few = v.f.length <= 300;
+  const opts = g => Object.values(OP_CAT).filter(c => c.g === g).map(c => `<option value="${c.k}">${esc(c.n)}</option>`).join("");
+  dialog(isNew ? "Importar capa" : "Capa importada", `
+    <label class="f"><span>Nombre de la capa</span><input id="vn" value="${esc(v.n)}"></label>
+    <div class="muted small" style="margin-bottom:6px">${vecResumen(v)}</div>
+    ${v.campos?.length ? `<label class="f"><span>Nombre de cada elemento desde el campo</span><select id="vfield"><option value="">(ninguno)</option>${v.campos.map(k => `<option ${k === v.nameField ? "selected" : ""}>${esc(k)}</option>`).join("")}</select></label>` : ""}
+    <div class="f"><span>Color</span><div class="resc"><div class="cols">${VEC_COLS.map(x => `<button type="button" data-c="${x}" class="${x === v.c ? "on" : ""}" style="background:${x}"></button>`).join("")}<input type="color" id="vc" value="${v.c}"></div>
+      <label class="small">Relleno <input type="range" id="vo" min="0" max="0.8" step="0.05" value="${v.o ?? .2}"></label>
+      <label class="small">Grosor de línea <input type="range" id="vw" min="1" max="8" step="0.5" value="${v.w ?? 2.5}"></label></div></div>
+    <label class="small" style="display:block;margin:4px 0"><input type="checkbox" id="vlb" ${v.lb ? "checked" : ""}> Mostrar los nombres en el mapa</label>
+    ${isNew && few ? `<h3>¿Cómo usarla?</h3>
+      <label class="small" style="display:block"><input type="radio" name="vmode" value="capa" checked> Capa de referencia (no se edita, se puede ocultar)</label>
+      <label class="small" style="display:block"><input type="radio" name="vmode" value="elem"> Convertir en zonas, rutas y puntos del plan (se pueden editar)</label>
+      <div id="vconv" hidden>${kinds.has("a") ? `<label class="f"><span>Los polígonos serán</span><select id="vca">${opts("polygon")}</select></label>` : ""}
+        ${kinds.has("l") ? `<label class="f"><span>Las líneas serán</span><select id="vcl">${opts("line")}</select></label>` : ""}
+        ${kinds.has("p") ? `<label class="f"><span>Los puntos serán</span><select id="vcp">${opts("point")}</select></label>` : ""}</div>` : ""}`,
+    [["Cancelar"], [isNew ? "Importar" : "Guardar", "red", "ok"]]);
+  const box = $("#dlgb"); let col = v.c;
+  box.querySelectorAll("[data-c]").forEach(b => b.onclick = () => { col = b.dataset.c; $("#vc").value = col; box.querySelectorAll("[data-c]").forEach(x => x.classList.toggle("on", x === b)); });
+  $("#vc").oninput = () => { col = $("#vc").value; box.querySelectorAll("[data-c]").forEach(x => x.classList.remove("on")); };
+  box.querySelectorAll("[name=vmode]").forEach(r => r.onchange = () => $("#vconv").hidden = r.value !== "elem" || !r.checked);
+  if ($("#vca")) $("#vca").value = "afectada"; if ($("#vcl")) $("#vcl").value = "cordon"; if ($("#vcp")) $("#vcp").value = "texto";
+  $("#dlgf [data-v=ok]").onclick = () => {
+    v.n = $("#vn").value.trim() || v.n; v.c = col; v.o = +$("#vo").value; v.w = +$("#vw").value; v.lb = $("#vlb").checked;
+    if ($("#vfield")) { v.nameField = $("#vfield").value || null; v.f.forEach(f => { const x = v.nameField && f.a?.[v.nameField]; if (v.nameField) f.n = x ? String(x).trim() : ""; }); }
+    const d = D();
+    if (isNew && box.querySelector("[name=vmode]:checked")?.value === "elem") {
+      snap(); const r7 = p => [+p[0].toFixed(7), +p[1].toFixed(7)];
+      for (const f of v.f) {
+        const base = {id:OpUtil.uid(), nombre:f.n || "", nota:f.a ? Object.entries(f.a).slice(0, 6).map(([k, x]) => `${k}: ${x}`).join("\n") : ""};
+        const open = r => r.length > 3 && r[0][0] === r.at(-1)[0] && r[0][1] === r.at(-1)[1] ? r.slice(0, -1) : r;
+        if (f.t === "a") f.g.forEach(pg => d.elementos.push({...base, id:OpUtil.uid(), cat:$("#vca").value, g:{t:"pg", c:open(pg[0]).map(r7)}}));
+        else if (f.t === "l") f.g.forEach(l => d.elementos.push({...base, id:OpUtil.uid(), cat:$("#vcl").value, g:{t:"ln", c:l.map(r7)}}));
+        else d.elementos.push({...base, cat:$("#vcp").value, nombre:f.n || (OP_CAT[$("#vcp").value].t || ""), g:{t:"pt", c:r7(f.g)}});
+      }
+      $("#dlg").close(); save(); drawElems(); panes(); toast(`Se agregaron ${v.f.length} elementos de «${esc(v.n)}»`, true);
+    } else {
+      if (isNew) d.vectores.push(v);
+      $("#dlg").close(); save(); drawVectors(); panes();
+    }
+    if (isNew && vecBounds(v)) map.fitBounds(vecBounds(v).pad(.05), {maxZoom:19});
+  };
 }
 function paneFotos(){
   const p = $("#p-fotos"), fs = D().fotos;
@@ -788,18 +962,20 @@ function paneFotos(){
 // ---------- Formulario SCI 201 (Resumen del incidente) ----------
 const SCI201 = [
   {t:"Incidente y evaluación inicial", f:[
-    ["tipo", "Naturaleza del incidente", "input", "Colapso estructural, inundación, incendio…"],
+    ["tipo", "Naturaleza del incidente (¿qué sucedió?)", "input", "Colapso estructural, inundación, incendio…"],
     ["lugar", "Lugar", "input", "Barrio, vereda, municipio"],
     ["inicio", "Fecha y hora de inicio", "datetime-local"],
-    ["amenazas", "Amenazas", "textarea", "Réplicas, fachadas inestables, gas, cables eléctricos…"],
-    ["area", "Área afectada", "textarea", "Se completa con las zonas dibujadas si lo deja vacío"],
-    ["aislamiento", "Aislamiento", "textarea", "Perímetros, cierres viales, control de acceso"]]},
-  {t:"Objetivos, estrategias y tácticas", f:[
+    ["amenazas", "¿Qué amenazas están presentes?", "textarea", "Réplicas, fachadas inestables, gas, cables eléctricos…"],
+    ["area", "¿De qué tamaño es el área afectada?", "textarea", "Se completa con las zonas dibujadas si lo deja vacío"],
+    ["evolucion", "¿Cómo podría evolucionar?", "textarea"],
+    ["aislamiento", "¿Cómo se podría aislar el área?", "textarea", "Perímetro de seguridad, cierres viales, control de acceso"],
+    ["capacidades", "Capacidades presentes y futuras (recursos y organización)", "textarea"]]},
+  {t:"Objetivos, estrategias y tácticas (PAI)", f:[
     ["objetivos", "Objetivos", "textarea", "1. Asegurar el área…\n2. Búsqueda en el sector A…"],
     ["estrategia", "Estrategias", "textarea"],
     ["tacticas", "Tácticas", "textarea"]]},
   {t:"Periodo, comunicaciones y seguridad", f:[
-    ["periodo", "Periodo operacional", "input", "Ej.: 07:00 a 19:00"],
+    ["periodo", "Período operacional", "input", "Ej.: 07:00 a 19:00"],
     ["comunicaciones", "Comunicaciones", "textarea", "Canal de radio, frecuencias, grupo de WhatsApp"],
     ["seguridad", "Mensaje de seguridad", "textarea", "EPP obligatorio, qué hacer ante réplicas…"],
     ["clima", "Clima", "textarea"]]},
@@ -811,8 +987,10 @@ const SCI201 = [
 ];
 const SCI_ORG = [["ci", "Comandante del Incidente"], ["of_seguridad", "Oficial de Seguridad"], ["of_info", "Oficial de Información Pública"], ["of_enlace", "Oficial de Enlace"],
   ["operaciones", "Sección de Operaciones"], ["planificacion", "Sección de Planificación"], ["logistica", "Sección de Logística"], ["admin", "Sección de Administración y Finanzas"]];
-const SCI_EST = ["Solicitado", "En ruta", "En escena", "Asignado", "Disponible", "Fuera de servicio", "Desmovilizado"];
-const INST = ["pc", "pmu", "espera", "acv", "base", "campamento", "helibase", "helipunto"];
+// estados de los recursos según el manual SCI (se registran en el Formulario SCI 211)
+const SCI_EST = ["Asignado", "Disponible", "No disponible"];
+const SCI_RCAT = ["Recurso simple", "Fuerza de tarea", "Equipo de intervención"];
+const INST = ["pc", "espera", "acv", "base", "campamento", "helibase", "helipunto"];
 const llTxt = c => `${c[0].toFixed(5)}, ${c[1].toFixed(5)}`;
 // the parts of the SCI 201 that come from the map: installations, routes, perimeters
 function sci201Mapa(){
@@ -833,23 +1011,23 @@ function sci201Data(){
 function orgHtml(org){
   const box = (k, n) => `<div class="ob${org[k] ? "" : " empty"}"><span>${esc(n)}</span><b>${esc(org[k] || "—")}</b></div>`;
   return `<div class="org"><div class="org1">${box("ci", "Comandante del Incidente")}</div>
-    <div class="org2">${box("of_seguridad", "Seguridad")}${box("of_info", "Información pública")}${box("of_enlace", "Enlace")}</div>
-    <div class="org3">${box("operaciones", "Operaciones")}${box("planificacion", "Planificación")}${box("logistica", "Logística")}${box("admin", "Admin. y Finanzas")}</div></div>`;
+    <div class="org2">${box("of_seguridad", "Oficial de Seguridad")}${box("of_info", "Oficial de Información Pública")}${box("of_enlace", "Oficial de Enlace")}</div>
+    <div class="org3">${box("operaciones", "Sección de Operaciones")}${box("planificacion", "Sección de Planificación")}${box("logistica", "Sección de Logística")}${box("admin", "Sección de Administración y Finanzas")}</div></div>`;
 }
 function recHtml(rs){
-  return rs.length ? `<table class="rec"><thead><tr><th>Recurso</th><th>Institución</th><th>Solicitado</th><th>Llegada</th><th>Asignación</th><th>Estado</th></tr></thead>
-    <tbody>${rs.map(r => `<tr><td>${esc(r.r)}</td><td>${esc(r.inst || "")}</td><td>${esc(r.sol || "")}</td><td>${esc(r.arr || "")}</td><td>${esc(r.asig || "")}</td><td>${esc(r.est || "")}</td></tr>`).join("")}</tbody></table>` : "";
+  return rs.length ? `<table class="rec"><thead><tr><th>Recurso</th><th>Categoría</th><th>Institución</th><th>Solicitado</th><th>Llegada</th><th>Asignación</th><th>Estado</th></tr></thead>
+    <tbody>${rs.map(r => `<tr><td>${esc(r.r)}</td><td>${esc(r.cat || "")}</td><td>${esc(r.inst || "")}</td><td>${esc(r.sol || "")}</td><td>${esc(r.arr || "")}</td><td>${esc(r.asig || "")}</td><td>${esc(r.est || "")}</td></tr>`).join("")}</tbody></table>` : "";
 }
 function sci201Html(){
   const d = sci201Data();
   return d.secs.map(s => `<h3>${esc(s.t)}</h3><dl class="info">${s.rows.map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join("")}</dl>`).join("")
     + (Object.values(d.org).some(Boolean) ? `<h3>Organización</h3>${orgHtml(d.org)}` : "")
-    + (d.recursos.length ? `<h3>Recursos</h3>${recHtml(d.recursos)}` : "");
+    + (d.recursos.length ? `<h3>Recursos (registro SCI 211)</h3>${recHtml(d.recursos)}` : "");
 }
 function paneInfo(){
   const p = $("#p-info"), i = D().info;
   if (!canEdit) {
-    const pc = D().elementos.find(e => e.cat === "pc") || D().elementos.find(e => e.cat === "pmu");
+    const pc = D().elementos.find(e => e.cat === "pc");
     p.innerHTML = `<div class="muted small" style="margin-bottom:6px">Formulario SCI 201 · Resumen del incidente</div>`
       + (pc ? `<a class="btn sm" style="margin-bottom:6px" href="https://www.google.com/maps/dir/?api=1&destination=${pc.g.c[0]},${pc.g.c[1]}" target="_blank" rel="noopener">🧭 Cómo llegar al ${esc(OP_CAT[pc.cat].t)}</a>` : "")
       + (sci201Html() || `<div class="muted small">Sin información del operativo.</div>`);
@@ -866,24 +1044,25 @@ function paneInfo(){
       + (n === 0 ? `<h3>Instalaciones y rutas (del mapa)</h3>${m.inst.length || m.rutas.length ? `<dl class="info small">${[...m.inst, ...m.rutas].map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join("")}</dl>` : `<div class="muted small">Dibuje el PC, el Área de espera y las rutas de ingreso y egreso en la pestaña Mapa.</div>`}` : "")
       + (n === 2 ? `<button class="btn sm" type="button" id="clima">🌦️ Traer pronóstico</button>` : "")
       + (n === 2 ? `<h3>Organización</h3>${SCI_ORG.map(([k, nm]) => inp([k, nm, "input"])).join("")}
-        <h3>Recursos</h3><div id="recs"></div><button class="btn sm" type="button" id="recadd">＋ Recurso</button>` : "")).join("");
+        <h3>Recursos (registro SCI 211)</h3><div id="recs"></div><button class="btn sm" type="button" id="recadd">＋ Recurso</button>` : "")).join("");
   p.querySelectorAll("[data-k]").forEach(el => el.oninput = () => { if (el.dataset.k === "__titulo") plan.titulo = el.value.trim() || "Plan de operativo"; else i[el.dataset.k] = el.value; setTitle(); save(); printInfo(); });
   const recs = () => { const box = $("#recs");
     box.innerHTML = i.recursosT.map((r, n) => `<div class="recrow" data-n="${n}">
       <input data-f="r" placeholder="Recurso (Móvil 20, equipo USAR…)" value="${esc(r.r || "")}" style="grid-column:1/3">
       <input data-f="inst" placeholder="Institución" value="${esc(r.inst || "")}"><input data-f="asig" placeholder="Asignación / ubicación" value="${esc(r.asig || "")}">
       <input data-f="sol" type="time" title="Hora solicitado" value="${esc(r.sol || "")}"><input data-f="arr" type="time" title="Hora de llegada" value="${esc(r.arr || "")}">
-      <select data-f="est">${SCI_EST.map(x => `<option ${x === r.est ? "selected" : ""}>${x}</option>`).join("")}</select><button class="btn sm" type="button" data-rm title="Quitar">🗑️</button></div>`).join("");
+      <select data-f="cat" title="Categoría del recurso"><option value="">Categoría…</option>${SCI_RCAT.map(x => `<option ${x === r.cat ? "selected" : ""}>${x}</option>`).join("")}</select>
+      <select data-f="est">${[...SCI_EST, ...(r.est && !SCI_EST.includes(r.est) ? [r.est] : [])].map(x => `<option ${x === r.est ? "selected" : ""}>${x}</option>`).join("")}</select><button class="btn sm" type="button" data-rm title="Quitar">🗑️</button></div>`).join("");
     box.querySelectorAll(".recrow").forEach(row => { const r = i.recursosT[+row.dataset.n];
       row.querySelectorAll("[data-f]").forEach(el => el.oninput = el.onchange = () => { r[el.dataset.f] = el.value; save(); printInfo(); });
       row.querySelector("[data-rm]").onclick = () => { i.recursosT.splice(+row.dataset.n, 1); save(); recs(); }; }); };
   recs();
-  $("#recadd").onclick = () => { i.recursosT.push({r:"", est:"Solicitado", sol:new Date().toTimeString().slice(0, 5)}); recs(); $("#recs .recrow:last-child input").focus(); };
+  $("#recadd").onclick = () => { i.recursosT.push({r:"", est:"Disponible", sol:new Date().toTimeString().slice(0, 5)}); recs(); $("#recs .recrow:last-child input").focus(); };
   $("#clima").onclick = async () => { const c = map.getCenter();
     try { const r = await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${c.lat.toFixed(4)}&longitude=${c.lng.toFixed(4)}&hourly=precipitation,precipitation_probability,wind_speed_10m,temperature_2m&forecast_hours=12&timezone=America%2FBogota`)).json();
       const h = r.hourly, sum = h.precipitation.reduce((a, b) => a + b, 0), pmax = Math.max(...h.precipitation_probability), wmax = Math.max(...h.wind_speed_10m);
       const t = `Próximas 12 h (Open-Meteo, ${new Date().toLocaleString("es-CO", {hour:"2-digit", minute:"2-digit"})}): lluvia ${sum.toFixed(1).replace(".", ",")} mm, probabilidad máx. ${pmax} %, viento hasta ${Math.round(wmax)} km/h, ${Math.round(Math.min(...h.temperature_2m))}–${Math.round(Math.max(...h.temperature_2m))} °C.`;
-      i.clima = (i.clima ? i.clima + "\n" : "") + t; save(); paneInfo(); } catch (e) { alert("No se pudo traer el pronóstico: " + e.message); } };
+      i.clima = (i.clima ? i.clima + "\n" : "") + t; save(); paneInfo(); } catch (e) { aviso("No se pudo traer el pronóstico: " + e.message); } };
   $("#lugarb").onclick = async () => { const c = map.getCenter();
     if (!window.incVeredaAt) await new Promise(r => { const s = document.createElement("script"); s.src = "veredas.js"; s.onload = r; s.onerror = r; document.head.append(s); });
     const v = window.incVeredaAt?.(c.lat, c.lng);
@@ -900,19 +1079,27 @@ function download(blob, name){ const a = document.createElement("a"); a.href = U
 function geojson(){
   const feat = e => { const ll = p => [p[1], p[0]];
     const geometry = e.g.t === "pt" ? {type:"Point", coordinates:ll(e.g.c)} : e.g.t === "ln" ? {type:"LineString", coordinates:e.g.c.map(ll)} : {type:"Polygon", coordinates:[[...e.g.c, e.g.c[0]].map(ll)]};
-    return {type:"Feature", geometry, properties:{tipo:catOf(e).n, nombre:e.nombre || "", responsable:e.resp || "", nota:e.nota || "", color:catOf(e).c, ...(e.radios ? {radios_m:e.radios} : {})}}; };
+    return {type:"Feature", geometry, properties:{tipo:catOf(e).n, nombre:e.nombre || "", responsable:e.resp || "", nota:e.nota || "", color:opStyle(e).c, ...(e.radios ? {radios_m:e.radios} : {})}}; };
   return {type:"FeatureCollection", name:plan.titulo, features:[...D().elementos.map(feat),
+    ...D().vectores.flatMap(v => v.f.map(f => { const ll = p => [p[1], p[0]];
+      const geometry = f.t === "p" ? {type:"Point", coordinates:ll(f.g)} : f.t === "l" ? {type:"MultiLineString", coordinates:f.g.map(l => l.map(ll))} : {type:"MultiPolygon", coordinates:f.g.map(pg => pg.map(r => r.map(ll)))};
+      return {type:"Feature", geometry, properties:{capa:v.n, nombre:f.n || "", color:v.c, ...(f.a || {})}}; })),
     ...D().fotos.filter(f => f.lat != null).map(f => ({type:"Feature", geometry:{type:"Point", coordinates:[f.lon, f.lat]}, properties:{tipo:"Foto", nombre:f.nombre, nota:f.nota || "", fecha:f.fecha}}))]};
 }
 function kml(){
   const x = s => esc(s).replace(/'/g, "&apos;"), col = (c, a) => { const h = c.replace("#", ""); return Math.round(a * 255).toString(16).padStart(2, "0") + h.slice(4, 6) + h.slice(2, 4) + h.slice(0, 2); };
   const cs = pts => pts.map(p => `${p[1]},${p[0]},0`).join(" ");
   const pm = e => { const c = catOf(e), d = `<description>${x([c.n, e.resp && "Responsable: " + e.resp, e.nota, measure(e)].filter(Boolean).join("\n"))}</description>`;
-    const st = `<Style><LineStyle><color>${col(c.c, 1)}</color><width>${c.w || 3}</width></LineStyle><PolyStyle><color>${col(c.c, c.f ?? .3)}</color></PolyStyle></Style>`;
+    const y = opStyle(e), st = `<Style><LineStyle><color>${col(y.c, e.st ? y.o : 1)}</color><width>${Math.min(y.w, 20)}</width></LineStyle><PolyStyle><color>${col(c.c, c.f ?? .3)}</color></PolyStyle></Style>`;
     const g = e.g.t === "pt" ? `<Point><coordinates>${cs([e.g.c])}</coordinates></Point>` : e.g.t === "ln" ? `<LineString><tessellate>1</tessellate><coordinates>${cs(e.g.c)}</coordinates></LineString>`
       : `<Polygon><outerBoundaryIs><LinearRing><coordinates>${cs([...e.g.c, e.g.c[0]])}</coordinates></LinearRing></outerBoundaryIs></Polygon>`;
     return `<Placemark><name>${x(elemLabel(e))}</name>${d}${st}${g}</Placemark>`; };
-  return `<?xml version="1.0" encoding="UTF-8"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>${x(plan.titulo)}</name>${D().elementos.map(pm).join("")}</Document></kml>`;
+  return `<?xml version="1.0" encoding="UTF-8"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>${x(plan.titulo)}</name>${D().elementos.map(pm).join("")}${D().vectores.map(v => `<Folder><name>${x(v.n)}</name>${v.f.map(f => {
+      const st = `<Style><LineStyle><color>${col(v.c, 1)}</color><width>${v.w ?? 2.5}</width></LineStyle><PolyStyle><color>${col(v.c, v.o ?? .2)}</color></PolyStyle></Style>`;
+      const ring = r => `<LinearRing><coordinates>${cs(r)}</coordinates></LinearRing>`;
+      const g = f.t === "p" ? `<Point><coordinates>${cs([f.g])}</coordinates></Point>` : f.t === "l" ? `<MultiGeometry>${f.g.map(l => `<LineString><tessellate>1</tessellate><coordinates>${cs(l)}</coordinates></LineString>`).join("")}</MultiGeometry>`
+        : `<MultiGeometry>${f.g.map(pg => `<Polygon><outerBoundaryIs>${ring(pg[0])}</outerBoundaryIs>${pg.slice(1).map(h => `<innerBoundaryIs>${ring(h)}</innerBoundaryIs>`).join("")}</Polygon>`).join("")}</MultiGeometry>`;
+      return `<Placemark><name>${x(f.n || "")}</name>${st}${g}</Placemark>`; }).join("")}</Folder>`).join("")}</Document></kml>`;
 }
 // one .html file with everything inside (map code, orthomosaics, photos): opens without an account or internet
 // (the base map needs internet; the orthomosaic, zones and photos do not)
@@ -960,8 +1147,8 @@ $("#sharebtn").onclick = async () => {
       return `<div class="l"><code>${esc(u)}</code><span class="muted">${l.vence ? "vence " + esc(fmtWhen(l.vence)) : "no vence"}</span>
         <button class="btn sm" type="button" data-c="${esc(u)}">Copiar</button><a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent("🧭 " + plan.titulo + "\n" + u)}">WhatsApp</a><button class="btn sm" type="button" data-r="${esc(l.token)}">Quitar</button></div>`; }).join("");
     box.querySelectorAll("[data-c]").forEach(b => b.onclick = () => navigator.clipboard.writeText(b.dataset.c).then(() => b.textContent = "Copiado ✓"));
-    box.querySelectorAll("[data-r]").forEach(b => b.onclick = async () => { await OpStore.removeLink(b.dataset.r).catch(e => alert(e.message)); list(); }); };
-  $("#lnew").onclick = async () => { try { save(true); await OpStore.addLink(plan.id, +$("#ldias").value); list(); } catch (e) { alert("No se pudo crear: " + e.message); } };
+    box.querySelectorAll("[data-r]").forEach(b => b.onclick = async () => { await OpStore.removeLink(b.dataset.r).catch(e => aviso(e.message)); list(); }); };
+  $("#lnew").onclick = async () => { try { save(true); await OpStore.addLink(plan.id, +$("#ldias").value); list(); } catch (e) { aviso("No se pudo crear: " + e.message); } };
   list();
 };
 
@@ -971,11 +1158,12 @@ function legendItems(){
   const rings = `<svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" viewBox="0 0 30 30"><circle cx="15" cy="15" r="13" fill="#2a9d4b33" stroke="#2a9d4b" stroke-width="2"/><circle cx="15" cy="15" r="8.5" fill="#f4a30044" stroke="#f4a300" stroke-width="2"/><circle cx="15" cy="15" r="4" fill="#d6282855" stroke="#d62828" stroke-width="2"/></svg>`;
   const cam = `<svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" viewBox="0 0 30 30"><circle cx="15" cy="15" r="11" fill="#111" stroke="#fff" stroke-width="3"/></svg>`;
   return [...D().capas.filter(c => c.visible !== false).map(c => ({c:"#8a9a6a", f:.8, n:`Ortomosaico: ${c.nombre} (${(c.gsd * 100).toFixed(0)} cm/px)`})),
+    ...D().vectores.filter(v => v.visible !== false).map(v => v.f.every(f => f.t === "l") ? {line:true, c:v.c, w:v.w, n:v.n} : {c:v.c, f:v.o ?? .2, n:v.n}),
     ...used.map(c => c.g === "point" ? {sym:opSymbol(c, 30), n:c.n} : c.g === "rings" ? {sym:rings, n:c.n} : c.g === "line" || c.g === "free" ? {line:true, c:c.c, w:c.w, d:c.d, n:c.n} : {c:c.c, f:c.f, d:c.d, n:c.n}),
     ...(D().fotos.some(f => f.lat != null) ? [{sym:cam, n:"Foto (el cono indica hacia dónde mira)"}] : [])];
 }
 function sciForPdf(){
-  const i = D().info, d = sci201Data(), pc = D().elementos.find(e => e.cat === "pc") || D().elementos.find(e => e.cat === "pmu");
+  const i = D().info, d = sci201Data(), pc = D().elementos.find(e => e.cat === "pc");
   const key = [["Comandante del Incidente", i.ci], [pc ? OP_CAT[pc.cat].n : "", pc && llTxt(pc.g.c)], ["Periodo operacional", i.periodo], ["Objetivos", i.objetivos], ["Comunicaciones", i.comunicaciones], ["Mensaje de seguridad", i.seguridad]].filter(([a, b]) => a && b);
   return {...d, key, subt:[i.tipo, i.lugar, i.inicio && fmtWhen(i.inicio)].filter(Boolean).join(" · ") || "Planificación de operativo"};
 }
@@ -1012,12 +1200,23 @@ $("#dlbtn").onclick = () => {
 };
 
 // ---------- small dialog helper ----------
+// avisos y preguntas dentro de la página (no usan alert/confirm/prompt del navegador, que se pueden bloquear)
+function askBox(msg, {input, value = "", ok = "Aceptar", cancel = true} = {}){
+  const d = $("#ask"), i = $("#aski"); $("#askt").textContent = msg; i.hidden = !input; i.value = value; i.placeholder = input || "";
+  $("#asksi").textContent = ok; $("#askno").hidden = !cancel; d.returnValue = "";
+  return new Promise(res => { d.addEventListener("close", () => res(d.returnValue === "si" ? (input ? i.value : true) : (input ? null : false)), {once:true});
+    d.showModal(); setTimeout(() => (input ? i : $("#asksi")).focus(), 30); });
+}
+const ask = msg => askBox(msg, {ok:"Sí, borrar"});
+const askText = (msg, value) => askBox(msg, {input:" ", value});
+const aviso = msg => askBox(msg, {cancel:false});
 function dialog(title, body, btns){
   $("#dlgt").textContent = title; $("#dlgb").innerHTML = body;
   $("#dlgf").innerHTML = btns.map(([t, cls, v]) => `<button class="btn ${cls || ""}" ${v ? `data-v="${v}" type="button"` : `value="cancel" formnovalidate`}>${esc(t)}</button>`).join("");
   const d = $("#dlg"); if (!d.open) d.showModal();
 }
-document.addEventListener("keydown", e => { if (e.key === "Escape" && drawing) stopTool(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && drawing) stopTool();
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && canEdit && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) { e.preventDefault(); undo(); } });
 start();
 </script>
 </body>

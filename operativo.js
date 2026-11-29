@@ -7,18 +7,17 @@ const OP_BUCKET = "operativos";
 // ---------- catálogo: qué se puede dibujar ----------
 // g: polygon | line | point | circle | rings | free ; c: color ; d: dash ; e: emoji del punto
 // Símbolos según el Sistema de Comando de Incidentes (SCI): las instalaciones van como en los formularios y mapas
-// del curso SCI (Puesto de Comando = bandera dividida en diagonal; demás instalaciones = círculo con su letra).
+// del curso SCI (manual SCI: Puesto de Comando = cuadro naranja; demás instalaciones = círculo amarillo con su letra).
 // s: "pc" | "sci" (círculo con letra t) | omitido = círculo de color con emoji e
 const OP_CATS = [
   {grupo:"Instalaciones SCI", items:[
-    {k:"pc",       n:"Puesto de Comando (PC)", g:"point", c:"#1b7f3b", s:"pc", t:"PC", desc:"Donde se ejerce el mando del incidente"},
-    {k:"acv",      n:"Área de Concentración de Víctimas (ACV)", g:"point", c:"#c8102e", s:"sci", t:"ACV"},
-    {k:"espera",   n:"Área de Espera (E)", g:"point", c:"#b07800", s:"sci", t:"E", desc:"Recursos disponibles listos para asignar"},
-    {k:"base",     n:"Base (B)", g:"point", c:"#1f6fb2", s:"sci", t:"B"},
-    {k:"campamento",n:"Campamento (C)", g:"point", c:"#2a7d4b", s:"sci", t:"C"},
-    {k:"helibase", n:"Helibase (H)", g:"point", c:"#0b2a5b", s:"sci", t:"H"},
-    {k:"helipunto",n:"Helipunto (H-1, H-2…)", g:"point", c:"#0b2a5b", s:"sci", t:"H-1", auto:"H-", num:true},
-    {k:"pmu",      n:"PMU (coordinación interinstitucional)", g:"point", c:"#0b2a5b", s:"sci", t:"PMU"},
+    {k:"pc",       n:"Puesto de Comando (PC)", g:"point", c:"#ff7f27", s:"pc", t:"PC", desc:"Lugar desde donde se ejerce la función de mando"},
+    {k:"acv",      n:"Área de Concentración de Víctimas (ACV)", g:"point", c:"#fff200", s:"sci", t:"ACV", desc:"Donde se reúne a las víctimas para estabilizarlas, clasificarlas y transportarlas"},
+    {k:"espera",   n:"Área de Espera (E)", g:"point", c:"#fff200", s:"sci", t:"E", desc:"Donde se concentran los recursos disponibles mientras esperan asignación"},
+    {k:"base",     n:"Base (B)", g:"point", c:"#fff200", s:"sci", t:"B", desc:"Donde se coordinan y administran las funciones logísticas"},
+    {k:"campamento",n:"Campamento (C)", g:"point", c:"#fff200", s:"sci", t:"C", desc:"Donde el personal descansa, se alimenta y tiene servicios sanitarios"},
+    {k:"helibase", n:"Helibase (H)", g:"point", c:"#fff200", s:"sci", t:"H", desc:"Donde se estacionan, abastecen y mantienen los helicópteros"},
+    {k:"helipunto",n:"Helipunto (H1, H2…)", g:"point", c:"#fff200", s:"sci", t:"H1", auto:"H", num:true, desc:"Donde los helicópteros aterrizan, despegan, cargan y descargan"},
   ]},
   {grupo:"Perímetros y zonas", items:[
     {k:"perint",   n:"Perímetro interno (zona de impacto)", g:"polygon", c:"#d62828", f:.06, d:"10 6", w:3},
@@ -40,7 +39,7 @@ const OP_CATS = [
   {grupo:"Otros puntos", items:[
     {k:"encuentro",n:"Punto de reunión / encuentro", g:"point", c:"#2a9d4b", e:"🧍"},
     {k:"ambulancia",n:"Ambulancias", g:"point", c:"#c8102e", e:"🚑"},
-    {k:"albergue", n:"Alojamiento temporal", g:"point", c:"#1f6fb2", e:"🏠"},
+    {k:"albergue", n:"Refugio / alojamiento temporal", g:"point", c:"#e4002b", s:"tent", desc:"Carpa o refugio para personas evacuadas"},
     {k:"peligro",  n:"Peligro puntual", g:"point", c:"#f4a300", e:"⚠️"},
     {k:"hallazgo", n:"Víctima / hallazgo", g:"point", c:"#d62828", e:"🔎"},
     {k:"cierre",   n:"Cierre vial", g:"point", c:"#d62828", e:"⛔"},
@@ -50,15 +49,27 @@ const OP_CATS = [
 ];
 // a point symbol as SVG (the map, the legend and the GeoPDF all draw the same picture). txt: the helipunto number
 function opSymbol(cat, size = 30, txt){
-  const S = size, t = txt || cat.t || "", fs = t.length > 2 ? 9.5 : t.length > 1 ? 12 : 15;
+  const S = size, t = txt || cat.t || "", fs = t.length > 2 ? 9.6 : t.length > 1 ? 12.5 : 15.5;
+  const T = (y, f, col = "#000") => `<text x="15" y="${y}" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="700" font-size="${f}" fill="${col}">${t}</text>`;
   let body;
-  if (cat.s === "pc") body = `<rect x="1.5" y="5.5" width="27" height="19" fill="#fff" stroke="#111" stroke-width="1.6"/>
-    <path d="M28.5 5.5 V24.5 H1.5 Z" fill="${cat.c}"/><rect x="1.5" y="5.5" width="27" height="19" fill="none" stroke="#111" stroke-width="1.6"/>
-    <text x="15" y="19.2" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="700" font-size="11" fill="#111" stroke="#fff" stroke-width="2.6" paint-order="stroke">PC</text>`;
-  else if (cat.s === "sci") body = `<circle cx="15" cy="15" r="12.6" fill="#fff" stroke="${cat.c}" stroke-width="3.2"/><circle cx="15" cy="15" r="14.4" fill="none" stroke="#0006" stroke-width=".8"/>
-    <text x="15" y="${15 + fs * .36}" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="700" font-size="${fs}" fill="${cat.c}">${t}</text>`;
+  // colores y formas tomados del manual SCI: PC = rectángulo naranja #FF7F27 con borde negro grueso;
+  // E, B, C, H, H1, ACV = círculo amarillo #FFF200 con borde negro delgado y letra negra
+  if (cat.s === "pc") body = `<rect x="1.8" y="6.3" width="26.4" height="17.4" fill="#ff7f27" stroke="#000" stroke-width="1.9"/>${T(19, 10.5)}`;
+  else if (cat.s === "sci") body = `<circle cx="15" cy="15" r="13.6" fill="#fff200" stroke="#000" stroke-width="1.1"/>${T(15 + fs * .36, fs)}`;
+  else if (cat.s === "tent") body = `<circle cx="15" cy="15" r="13.6" fill="#fff" stroke="#333" stroke-width="1.1"/>
+    <path d="M15 5.4 L24.4 22.4 H5.6 Z" fill="#f4efe4" stroke="#333" stroke-width="1.3" stroke-linejoin="round"/>
+    <path d="M15 18.4 L12.9 22.4 H17.1 Z" fill="#333"/>
+    <path d="M13.7 10.4h2.6v2.5h2.5v2.6h-2.5v2.5h-2.6v-2.5h-2.5v-2.6h2.5z" fill="#e4002b"/>`;
   else body = `<circle cx="15" cy="15" r="13" fill="${cat.c}" stroke="#fff" stroke-width="2"/><text x="15" y="20.2" text-anchor="middle" font-size="14">${cat.e || ""}</text>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${S}" height="${S}" viewBox="0 0 30 30">${body}</svg>`;
+}
+// resaltador: color, grosor, transparencia y trazo propios de cada trazo (e.st); el resto usa los de su tipo
+const OP_RES = {colores:["#ffd60a", "#ff7f27", "#d62828", "#e83e8c", "#9b5de5", "#1f6fb2", "#2a9d4b", "#ffffff", "#111111"],
+  trazos:[["solid", "Continuo"], ["dash", "Guiones"], ["dot", "Puntos"]]};
+function opStyle(e){
+  const c = OP_CAT[e.cat] || {}, s = e.st || {}, w = s.w || c.w || 4;
+  const d = !s.ds ? c.d : s.ds === "dash" ? `${w * 1.2} ${w * 2}` : s.ds === "dot" ? `0.1 ${w * 1.8}` : null;
+  return {c:s.c || c.c, w, o:s.o ?? c.o ?? .95, d, f:c.f};
 }
 const OP_CAT = Object.fromEntries(OP_CATS.flatMap(g => g.items).map(i => [i.k, i]));
 const OP_RINGS = [[50, "caliente"], [150, "tibia"], [300, "fria"]];   // metros por defecto

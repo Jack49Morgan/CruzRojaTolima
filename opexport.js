@@ -48,6 +48,18 @@ const OpExport = (() => {
       ctx.lineJoin = "round"; ctx.lineWidth = size * .32; ctx.strokeStyle = "#fff"; ctx.strokeText(t, X, Y); ctx.fillStyle = color; ctx.fillText(t, X, Y); };
     const order = e => e.g.t === "pg" ? 0 : e.cat === "anillos" ? 1 : e.g.t === "ln" ? 2 : 3;
     const sorted = [...els].sort((a, b) => order(a) - order(b));
+    // capas importadas (KML/SHP), debajo de las zonas del plan
+    for (const v of plan.datos.vectores || []) { if (v.visible === false) continue;
+      ctx.strokeStyle = v.c; ctx.fillStyle = v.c; ctx.lineWidth = (v.w ?? 2.5) * k; ctx.lineCap = ctx.lineJoin = "round";
+      for (const f of v.f) {
+        if (f.t === "a") { ctx.beginPath(); f.g.forEach(pg => pg.forEach(r => r.forEach((p, i) => { const [a, b] = px(p); i ? ctx.lineTo(a, b) : ctx.moveTo(a, b); }))); 
+          ctx.globalAlpha = v.o ?? .2; ctx.fill("evenodd"); ctx.globalAlpha = 1; ctx.stroke(); }
+        else if (f.t === "l") f.g.forEach(l => { path(l); ctx.stroke(); });
+        else { const [a, b] = px(f.g); ctx.beginPath(); ctx.arc(a, b, 5 * k, 0, 2 * Math.PI); ctx.fill(); ctx.lineWidth = 2 * k; ctx.strokeStyle = "#fff"; ctx.stroke(); ctx.strokeStyle = v.c; ctx.lineWidth = (v.w ?? 2.5) * k; }
+      }
+      if (v.lb) for (const f of v.f) if (f.n) { const pt = f.t === "p" ? f.g : f.t === "l" ? f.g[0][Math.floor(f.g[0].length / 2)] : f.g[0][0].reduce((s, p, i, a) => [s[0] + p[0] / a.length, s[1] + p[1] / a.length], [0, 0]);
+        const [a, b] = px(pt); halo(f.n, a + (f.t === "p" ? 8 * k : 0), b, 10 * k, "#111", f.t === "p" ? "left" : "center"); }
+    }
     for (const e of sorted) { const c = cat(e);
       if (e.g.t === "pg") { path(e.g.c); ctx.closePath();
         if (c.f) { ctx.globalAlpha = c.f; ctx.fillStyle = c.c; ctx.fill(); ctx.globalAlpha = 1; }
@@ -60,7 +72,7 @@ const OpExport = (() => {
       else if (e.g.t === "ln") { const free = e.cat === "resaltar";
         ctx.lineCap = ctx.lineJoin = "round";
         if (!free) { path(e.g.c); ctx.lineWidth = ((c.w || 4) + 4) * k; ctx.strokeStyle = "rgba(255,255,255,.6)"; ctx.stroke(); }
-        path(e.g.c); ctx.lineWidth = (c.w || 4) * k; ctx.strokeStyle = c.c; ctx.globalAlpha = c.o ?? .95; dash(c.d); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
+        const y = opStyle(e); path(e.g.c); ctx.lineWidth = y.w * k; ctx.strokeStyle = y.c; ctx.globalAlpha = y.o; dash(y.d); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
         if (c.arrow) arrows(ctx, e.g.c.map(px), c.c, k); }
     }
     // zone names
@@ -72,7 +84,7 @@ const OpExport = (() => {
     // point symbols on top
     for (const e of els) { if (e.g.t !== "pt" || e.cat === "anillos") continue; const c = cat(e), [a, b] = px(e.g.c);
       if (c.label) { halo(e.nombre || "Texto", a, b, 14 * k); continue; }
-      const num = c.num && /^H-\d+$/.test(e.nombre || "") ? e.nombre : c.t, S = 32 * k;
+      const num = c.num && /^H-?\d+$/.test(e.nombre || "") ? e.nombre.replace("-", "") : c.t, S = 32 * k;
       try { ctx.drawImage(await svgImg(opSymbol(c, Math.round(S), num)), a - S / 2, b - S / 2, S, S); } catch {}
       if (e.nombre && e.nombre !== num) halo(e.nombre, a, b + S / 2 + 8 * k, 12 * k); }
     ctx.restore();
@@ -238,17 +250,17 @@ const OpExport = (() => {
         ctx.font = `700 ${8.5 * s}px Arial`; ctx.fillStyle = "#111"; ctx.fillText(v || "—", x + w / 2, y + 20 * s, w - 4 * s); ctx.textAlign = "left"; };
       const W = colW * s, x0 = X();
       box(x0 + W * .3, W * .4, "Comandante del Incidente", org.ci, true); y += 32 * s;
-      [["Seguridad", org.of_seguridad], ["Información pública", org.of_info], ["Enlace", org.of_enlace]].forEach(([t, v], i) => box(x0 + i * W / 3 + 2 * s, W / 3 - 4 * s, t, v)); y += 32 * s;
-      [["Operaciones", org.operaciones], ["Planificación", org.planificacion], ["Logística", org.logistica], ["Admin. y Finanzas", org.admin]].forEach(([t, v], i) => box(x0 + i * W / 4 + 2 * s, W / 4 - 4 * s, t, v)); y += 40 * s;
+      [["Oficial de Seguridad", org.of_seguridad], ["Oficial de Información Pública", org.of_info], ["Oficial de Enlace", org.of_enlace]].forEach(([t, v], i) => box(x0 + i * W / 3 + 2 * s, W / 3 - 4 * s, t, v)); y += 32 * s;
+      [["Sección de Operaciones", org.operaciones], ["Sección de Planificación", org.planificacion], ["Sección de Logística", org.logistica], ["Sección de Adm. y Finanzas", org.admin]].forEach(([t, v], i) => box(x0 + i * W / 4 + 2 * s, W / 4 - 4 * s, t, v)); y += 40 * s;
     }
     if (sci.recursos.length) {
       if (!room(40 * s)) { await flush(); newPage(); col = 0; }
-      ctx.font = `700 ${9.5 * s}px Arial`; ctx.fillStyle = "#c8102e"; ctx.fillText("RECURSOS", X(), y); y += 12 * s;
+      ctx.font = `700 ${9.5 * s}px Arial`; ctx.fillStyle = "#c8102e"; ctx.fillText("RECURSOS (SCI 211)", X(), y); y += 12 * s;
       const W = colW * s, cw = [.3, .2, .12, .12, .26].map(f => f * W), hd = ["Recurso", "Institución", "Solic.", "Llegada", "Estado / asignación"];
       const row = (cells, bold) => { let x = X(); ctx.font = `${bold ? 700 : 400} ${8 * s}px Arial`; ctx.fillStyle = "#111";
         cells.forEach((c, i) => { ctx.fillText(String(c || ""), x + 2 * s, y, cw[i] - 4 * s); x += cw[i]; }); y += 4 * s; ctx.strokeStyle = "#ccc"; ctx.lineWidth = .6 * s; ctx.beginPath(); ctx.moveTo(X(), y); ctx.lineTo(X() + W, y); ctx.stroke(); y += 9 * s; };
       row(hd, true);
-      for (const r of sci.recursos) { if (!room(14 * s)) { await flush(); newPage(); col = 0; row(hd, true); } row([r.r, r.inst, r.sol, r.arr, [r.est, r.asig].filter(Boolean).join(" · ")]); }
+      for (const r of sci.recursos) { if (!room(14 * s)) { await flush(); newPage(); col = 0; row(hd, true); } row([r.cat ? `${r.r} (${r.cat})` : r.r, r.inst, r.sol, r.arr, [r.est, r.asig].filter(Boolean).join(" · ")]); }
     }
     await flush();
     return out;
