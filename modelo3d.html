@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <script src="vendor/supabase-2.118.0.min.js"></script>
 <script src="incstore.js?v=34"></script>
-<script src="modelos3d.js?v=2"></script>
+<script src="modelos3d.js?v=3"></script>
 <script type="importmap">{"imports":{"three":"./vendor/three-0.170.0/three.module.min.js","three/addons/":"./vendor/three-0.170.0/addons/"}}</script>
 <style>
 :root{
@@ -82,7 +82,7 @@ header .btn{background:rgba(255,255,255,.15);border-color:rgba(255,255,255,.5);c
 #embed{flex:1;border:0;width:100%}
 #authbox{margin:20px auto;max-width:420px;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
 /* phones: tools along the bottom, marks list as a sheet */
-@media (max-width:760px){
+@media (max-width:900px){
   .stage{flex-direction:column}
   #side{width:auto;border-left:0;border-top:1px solid var(--line);max-height:38vh}
   #side.min{max-height:none}
@@ -162,7 +162,13 @@ const nf = (v, d = 2) => (+v).toLocaleString("es-CO", {minimumFractionDigits:d, 
 const fmtM = v => v >= 1000 ? nf(v / 1000, 2) + " km" : nf(v, v < 10 ? 2 : 1) + " m";
 const fmtM3 = v => nf(v, v < 10 ? 2 : v < 1000 ? 1 : 0) + " m³";
 const fmtM2 = v => v >= 10000 ? nf(v / 10000, 2) + " ha" : nf(v, v < 100 ? 1 : 0) + " m²";
-const MOBILE = matchMedia("(max-width:760px)").matches || /iPhone|iPad|Android/i.test(navigator.userAgent);
+// iPads say "Macintosh" in their user agent; a touch screen gives them away
+const TOUCH = navigator.maxTouchPoints > 1 || /iPhone|iPad|Android/i.test(navigator.userAgent);
+const MOBILE = matchMedia("(max-width:760px)").matches || TOUCH;
+// how sharp the picture is: full on a computer; on tablets and phones less while moving, so it stays smooth
+const PR_STILL = Math.min(devicePixelRatio, TOUCH ? 1.5 : 2), PR_MOVING = Math.min(devicePixelRatio, TOUCH ? 1 : 1.5);
+// textures: total pixels the GPU gets (a drone model can bring 500 million; an iPad struggles beyond ~40 million)
+const TEX_BUDGET = TOUCH ? 36e6 : 160e6, TEX_MAX = TOUCH ? 2048 : 4096;
 const ICON = {nota:"📍", distancia:"📏", altura:"↕️", area:"⬠", ruta:"〰️", volumen:"📦"};
 const MULTI = {area:3, ruta:2, volumen:3};   // tools that take several taps, and how many before "Terminar"
 const COLORS = ["#c8102e", "#f39c12", "#2f8f6b", "#1f6fb2", "#ffffff"];
@@ -233,8 +239,8 @@ function embedSketchfab(url){
 let renderer, scene, camera, controls, content, marks, modelObjs = [], bbox, diag = 10, clipPlane, dirty = true;
 const view = $("#view");
 function initScene(){
-  renderer = new THREE.WebGLRenderer({antialias:!MOBILE || devicePixelRatio < 2, logarithmicDepthBuffer:false, preserveDrawingBuffer:false});
-  renderer.setPixelRatio(Math.min(devicePixelRatio, MOBILE ? 2 : 2));
+  renderer = new THREE.WebGLRenderer({antialias:!TOUCH, powerPreference:"high-performance", logarithmicDepthBuffer:false, preserveDrawingBuffer:false});
+  renderer.setPixelRatio(PR_STILL);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.localClippingEnabled = true;
   renderer.setClearAlpha(0);
@@ -247,6 +253,11 @@ function initScene(){
   controls.enableDamping = true; controls.dampingFactor = 0.12; controls.screenSpacePanning = true;
   controls.maxPolarAngle = Math.PI * 0.98;
   controls.addEventListener("change", () => dirty = true);
+  let sharpT = 0;   // render lighter while a finger or the mouse is moving the model, sharp again when it stops
+  const sharp = on => { const pr = on ? PR_STILL : PR_MOVING; if (renderer.getPixelRatio() !== pr) { renderer.setPixelRatio(pr); resize(); } };
+  controls.addEventListener("start", () => { clearTimeout(sharpT); sharp(false); });
+  controls.addEventListener("end", () => { clearTimeout(sharpT); sharpT = setTimeout(() => sharp(true), 350); });
+  if (TOUCH) { controls.rotateSpeed = 0.8; controls.zoomSpeed = 1.2; controls.panSpeed = 1; }
   content = new THREE.Group(); scene.add(content);
   marks = new THREE.Group(); marks.renderOrder = 10;
   clipPlane = new THREE.Plane(new THREE.Vector3(0, -1, 0), 1e9);
@@ -295,6 +306,8 @@ async function loadModel(){
     await new Promise(r => setTimeout(r, 30));
     const name = modelo.ruta || modelo.enlace || modelo.nombre;
     const obj = await parseAny(bytes, sniff(bytes, name), name);
+    bytes = null;
+    await shrinkTextures(obj);
     placeModel(obj);
     $("#over").hidden = true;
     infoBox();
@@ -445,6 +458,28 @@ function geoOf(p){
 }
 const geoLink = g => `<a href="https://www.google.com/maps/search/?api=1&query=${g.lat.toFixed(6)},${g.lon.toFixed(6)}" target="_blank" rel="noopener" title="Abrir en Google Maps">${g.lat.toFixed(6)}, ${g.lon.toFixed(6)}</a>`;
 
+// big photo textures are what make a tablet stutter (and crash): scale them to what this device handles well
+async function shrinkTextures(obj){
+  const texs = new Set();
+  obj.traverse(m => { if (m.isMesh) (Array.isArray(m.material) ? m.material : [m.material]).forEach(mt => mt.map?.image && texs.add(mt.map)); });
+  const px = t => (t.image.width || 0) * (t.image.height || 0), total = [...texs].reduce((a, t) => a + px(t), 0);
+  if (!total) return;
+  const k = Math.min(1, Math.sqrt(TEX_BUDGET / total));
+  const list = [...texs].filter(t => Math.max(t.image.width, t.image.height) * k > TEX_MAX || k < 0.999);
+  let i = 0;
+  for (const t of list) {
+    const im = t.image, f = Math.min(k, TEX_MAX / Math.max(im.width, im.height));
+    if (f >= 0.999) continue;
+    prog("Preparando texturas…", ++i / list.length, `${i} de ${list.length}`);
+    const cv = document.createElement("canvas"); cv.width = Math.max(1, Math.round(im.width * f)); cv.height = Math.max(1, Math.round(im.height * f));
+    cv.getContext("2d").drawImage(im, 0, 0, cv.width, cv.height);
+    im.close?.(); t.image = cv; t.anisotropy = 1; t.needsUpdate = true;
+    await new Promise(r => setTimeout(r));
+  }
+  texInfo = {total, k};
+}
+let texInfo = null;
+
 // ---------- placing the model: up axis, centre on the ground, camera ----------
 function placeModel(obj){
   content.add(obj);
@@ -511,13 +546,18 @@ function hint(){
   if ($("#hdone")) $("#hdone").onclick = finishArea;
 }
 // a tap (not a drag) on the model
-let down = null;
+let down = null, lastTap = null;
 view.addEventListener("pointerdown", e => { if (e.target === renderer?.domElement) down = {x:e.clientX, y:e.clientY, t:performance.now(), n:e.isPrimary}; });
 view.addEventListener("pointerup", e => {
   if (!down || e.target !== renderer.domElement) return; const d = down; down = null;
   if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 8 || performance.now() - d.t > 700) return;
+  if (tool === "nav") {   // double-tap (or double-click): orbit around that spot
+    const now = performance.now(), dbl = lastTap && now - lastTap.t < 350 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 30;
+    lastTap = dbl ? null : {t:now, x:e.clientX, y:e.clientY};
+    if (dbl) { const p = pick(e.clientX, e.clientY); if (p) flyTo(content.localToWorld(p.clone())); }
+    return;
+  }
   const p = pick(e.clientX, e.clientY);
-  if (tool === "nav") { if (p && e.detail >= 2) flyTo(content.localToWorld(p.clone())); return; }   // double-tap: orbit around that spot
   if (!p) return;
   picks.push(p.toArray().map(v => +v.toFixed(3)));
   if (tool === "nota") return askNote(picks[0]);
@@ -775,7 +815,7 @@ function renderList(){
 }
 $("#showmarks").onclick = () => { showMarks = !showMarks; $("#showmarks").style.opacity = showMarks ? 1 : .5; drawMarks(); };
 $("#sidemin").onclick = () => { $("#side").classList.toggle("min"); setTimeout(resize, 50); };
-if (MOBILE && matchMedia("(max-width:760px)").matches) $("#side").classList.add("min");
+if (MOBILE && matchMedia("(max-width:900px)").matches) $("#side").classList.add("min");
 
 function infoBox(){
   const pts = modelObjs.find(m => m.userData.cloud);

@@ -221,7 +221,7 @@ en el evento y se ven en vivo en los demás celulares. Como las fotos, es solo p
 Para activarlo (una sola vez): **SQL Editor** > **New query**, pegue [`modelos3d.sql`](modelos3d.sql) y pulse **Run**.
 
 En el plan gratis cada archivo puede pesar hasta 50 MB. Los GLB (ODM, DJI Terra) se optimizan al subirlos
-(las texturas quedan de máximo 4096 px): el modelo de prueba de 51,6 MB quedó en 28 MB.
+(texturas de máximo 2048 px): el modelo de prueba de 51,6 MB quedó en 13 MB (texturas de máximo 2048 px).
 # Mapas para compartir con el logo de Cruz Roja
 
 Solo quien inició sesión puede crear un mapa con el logo y el nombre de Cruz Roja. El tablero registra la huella del enlace

@@ -33,7 +33,7 @@ const M3D = (() => {
   // GLB from the drone app (DJI Terra, WebODM…): the geometry is usually already compressed (Draco) and the weight is in
   // the photo textures, often one of 12 000 px that phones cannot open. This re-saves every texture at most `max` px as JPEG,
   // keeps the geometry untouched and returns a new, lighter GLB (or the same file if nothing changed).
-  const optimizeGlb = async (file, {max = 4096, quality = 0.82, onStep} = {}) => {
+  const optimizeGlb = async (file, {max = 2048, quality = 0.82, onStep} = {}) => {
     const buf = await file.arrayBuffer(), dv = new DataView(buf);
     if (dv.getUint32(0, true) !== 0x46546C67) return file;   // not binary glTF
     const jlen = dv.getUint32(12, true), json = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, jlen)));
@@ -111,7 +111,7 @@ const M3D = (() => {
         if (optimizar && ext(file.name) === "glb") {
           const lim = M3D_MAX_MB * 1048576 * 0.95;
           let o = await optimizeGlb(file, {onStep});
-          if (o.size > lim) o = await optimizeGlb(file, {max:2048, onStep});
+          if (o.size > lim) o = await optimizeGlb(file, {max:1024, onStep});
           if (o.size < file.size) { onStep?.(`Optimizado: ${(file.size / 1048576).toFixed(1)} MB → ${(o.size / 1048576).toFixed(1)} MB`); file = o; }
         }
         const fmt = M3D_FORMATOS[ext(file.name)];
