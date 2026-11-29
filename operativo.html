@@ -1,0 +1,851 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="copyright" content="© 2026 Cruz Roja Colombiana, Seccional Tolima. Todos los derechos reservados.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Planificación de operativo</title>
+<meta name="theme-color" content="#c8102e">
+<meta name="robots" content="noindex">
+<link rel="icon" href="icon-192.png" type="image/png" data-export="drop">
+<link rel="apple-touch-icon" href="apple-touch-icon.png" data-export="drop">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" data-export="inline">
+<link rel="stylesheet" href="vendor/leaflet-geoman-2.17.0/leaflet-geoman.css" data-export="drop">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" data-export="inline"></script>
+<script src="vendor/leaflet-geoman-2.17.0/leaflet-geoman.min.js" data-export="drop"></script>
+<script src="vendor/supabase-2.118.0.min.js" data-export="drop"></script>
+<script src="incstore.js?v=36" data-export="drop"></script>
+<script src="vendor/proj4-2.15.0/proj4.js" data-export="drop"></script>
+<script src="vendor/geotiff-2.1.3/geotiff.js" data-export="drop"></script>
+<script src="operativo.js?v=1" data-export="inline"></script>
+<style>
+:root{
+  --bg:#f4f6f5; --panel:#fff; --fg:#17221f; --muted:#5c6b66; --line:#d6dcda;
+  --red:#c8102e; --navy:#0b2a5b; --ok:#2f8f6b; --bad:#b83a3a; --warn:#9a6400;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif; --mono:"IBM Plex Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root{--bg:#101615; --panel:#18201e; --fg:#e6ece9; --muted:#9aaaa4; --line:#2f3b38; --navy:#8fb0e8; --ok:#4fbf92; --bad:#ef7b7b; --warn:#e0b050; color-scheme:dark}
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.4 var(--sans);display:flex;flex-direction:column;overflow:hidden}
+header{background:var(--red);color:#fff;padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left));border-bottom:4px solid #0b2a5b;display:flex;gap:8px;align-items:center;flex:none}
+header .t{min-width:0;flex:1}
+header h1{margin:0;font-size:17px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header .sub{font-size:12.5px;opacity:.92;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header .logo{width:30px;height:30px;border-radius:6px;background:#fff;flex:none}
+.btn{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--panel);color:var(--fg);border-radius:8px;padding:7px 11px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn:disabled{opacity:.5;cursor:default}
+.btn.red{background:var(--red);border-color:var(--red);color:#fff}
+.btn.sm{font-size:13px;padding:4px 8px}
+.btn.on{background:var(--navy);border-color:var(--navy);color:#fff}
+@media (prefers-color-scheme: dark){ .btn.on{color:#0b1a33} }
+header .btn{background:rgba(255,255,255,.15);border-color:rgba(255,255,255,.5);color:#fff}
+.chip{font-size:12px;padding:3px 8px;border-radius:99px;background:rgba(255,255,255,.18);white-space:nowrap}
+.muted{color:var(--muted)} .bad{color:var(--bad)} .small{font-size:13px}
+input,textarea,select{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:7px 9px;max-width:100%}
+textarea{width:100%;min-height:60px;resize:vertical}
+label.f{display:block;margin:0 0 9px}
+label.f>span{display:block;font-size:12.5px;font-weight:600;color:var(--muted);margin-bottom:3px}
+label.f input,label.f select{width:100%}
+
+/* page parts */
+#authbox,#home{padding:16px;overflow:auto;flex:1}
+#home .wrap{max-width:820px;margin:0 auto}
+#home h2{font-size:18px;margin:4px 0 12px}
+.plans{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
+.plan{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:6px}
+.plan b{font-size:15.5px}
+.plan .row{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto}
+.note{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--warn);border-radius:8px;padding:9px 12px;font-size:13.5px;margin:0 0 12px}
+.stage{position:relative;flex:1;min-height:0;display:flex}
+#mapwrap{position:relative;flex:1;min-width:0;min-height:0;display:flex}
+#map{flex:1;min-width:0;background:#dfe5e3}
+@media (prefers-color-scheme: dark){ #map{background:#222b29} }
+#side{width:360px;flex:none;border-left:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0}
+.tabs{display:flex;border-bottom:1px solid var(--line);flex:none}
+.tabs button{flex:1;font:inherit;font-size:13.5px;font-weight:600;padding:10px 4px;border:0;background:none;color:var(--muted);cursor:pointer;border-bottom:3px solid transparent}
+.tabs button.on{color:var(--fg);border-bottom-color:var(--red)}
+.pane{overflow:auto;padding:12px;flex:1;-webkit-overflow-scrolling:touch}
+.pane h3{font-size:12.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--red);margin:14px 0 6px}
+.pane h3:first-child{margin-top:0}
+.pal{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.pal button{font:inherit;font-size:12.5px;text-align:left;display:flex;align-items:center;gap:6px;padding:6px 7px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);cursor:pointer;line-height:1.15}
+.pal button.on{outline:3px solid var(--navy);outline-offset:-1px}
+.sw{width:18px;height:18px;border-radius:4px;flex:none;display:inline-grid;place-items:center;font-size:12px;border:1px solid #0003}
+.sw.pt{border-radius:50%;color:#fff;font-size:10px}
+.sw.ln{height:5px;border:0;border-radius:2px}
+.items{display:grid;gap:4px;margin-top:6px}
+.it{display:flex;align-items:center;gap:7px;padding:6px 7px;border-radius:8px;background:var(--bg);cursor:pointer;font-size:13.5px}
+.it .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.it .ms{font-size:12px;color:var(--muted);white-space:nowrap}
+.lay{border:1px solid var(--line);border-radius:10px;padding:8px 9px;margin-bottom:6px;font-size:13.5px}
+.lay .hd{display:flex;align-items:center;gap:7px}
+.lay .hd b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lay input[type=range]{width:100%}
+.bases{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.bases label{display:flex;gap:6px;align-items:center;font-size:13px;padding:5px 7px;border:1px solid var(--line);border-radius:8px;cursor:pointer}
+.photos{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+.photos figure{margin:0;position:relative;cursor:pointer}
+.photos img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:6px;display:block;background:var(--bg)}
+.photos figcaption{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.photos .nogps{position:absolute;top:3px;left:3px;background:#b83a3acc;color:#fff;font-size:10.5px;padding:1px 5px;border-radius:5px}
+dl.info{margin:0;display:grid;gap:8px}
+dl.info dt{font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
+dl.info dd{margin:0;white-space:pre-wrap}
+.bar{height:6px;background:var(--line);border-radius:4px;overflow:hidden;margin:8px 0}
+.bar i{display:block;height:100%;width:0;background:var(--red);transition:width .2s}
+
+/* map overlays */
+#hint{position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:1000;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:7px 10px;box-shadow:0 2px 10px #0003;display:flex;gap:8px;align-items:center;font-size:13.5px;max-width:calc(100% - 120px)}
+#quick{position:absolute;left:54px;top:10px;z-index:900;display:flex;gap:4px;flex-wrap:wrap;max-width:calc(100% - 120px)}
+#quick button{font:inherit;font-size:12.5px;border:1px solid #0003;border-radius:8px;background:var(--panel);color:var(--fg);padding:5px 8px;cursor:pointer;box-shadow:0 1px 4px #0002;display:flex;gap:5px;align-items:center}
+#quick button.on{outline:3px solid var(--navy)}
+#hint:not([hidden])~#quick{display:none}
+.lgd{background:var(--panel);color:var(--fg);border-radius:10px;padding:8px 10px;box-shadow:0 1px 6px #0003;font:12.5px/1.35 var(--sans);max-width:250px;max-height:45vh;overflow:auto}
+.lgd b{display:block;margin-bottom:4px}
+.lgd .r{display:flex;gap:6px;align-items:center;margin:2px 0}
+.lgd.min .r{display:none}
+.lgd .tg{cursor:pointer;float:right;margin-left:8px;color:var(--muted)}
+.north{background:var(--panel);border-radius:8px;padding:2px 7px;font:600 13px var(--sans);box-shadow:0 1px 5px #0003;text-align:center;line-height:1.05;color:var(--fg)}
+.pin{display:grid;place-items:center;border-radius:50%;border:2px solid #fff;box-shadow:0 1px 4px #0007;color:#fff;font:700 11px/1 var(--sans)}
+.pin.e{font-size:15px}
+.plbl{font:600 12px/1.15 var(--sans);color:#111;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 2px #fff;white-space:nowrap;transform:translate(-50%,0);position:absolute;left:50%;top:100%;margin-top:2px;pointer-events:none}
+.ptext{font:700 14px/1.15 var(--sans);color:#111;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff;white-space:nowrap;transform:translate(-50%,-50%);position:absolute;pointer-events:auto}
+.arrow{width:0;height:0;border-left:8px solid transparent;border-right:8px solid transparent;border-bottom:16px solid currentColor;transform-origin:50% 60%}
+.cam{position:relative}
+.cam .cone{position:absolute;left:50%;top:50%;width:0;height:0;border-left:11px solid transparent;border-right:11px solid transparent;border-bottom:22px solid #ffffffb0;transform-origin:50% 100%;margin-left:-11px;margin-top:-22px}
+.cam .dot{position:absolute;inset:4px;border-radius:50%;background:#111;border:2px solid #fff;display:grid;place-items:center;font-size:10px;box-shadow:0 1px 4px #0008}
+.zlbl{font:700 12px/1.1 var(--sans);color:#111;text-shadow:0 0 3px #fff,0 0 3px #fff;white-space:nowrap;background:none;border:0}
+.leaflet-popup-content{font:13.5px/1.4 var(--sans);margin:10px 12px}
+.leaflet-popup-content .pt{font-weight:600;font-size:14.5px}
+.leaflet-popup-content .pb{display:flex;gap:5px;flex-wrap:wrap;margin-top:7px}
+.leaflet-popup-content img{max-width:240px;max-height:200px;border-radius:6px;display:block;margin-top:6px;cursor:zoom-in}
+.free-draw,.free-draw .leaflet-interactive{cursor:crosshair!important}
+.free-draw{touch-action:none}
+
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--fg);padding:0;max-width:min(520px,calc(100vw - 24px));width:100%}
+dialog::backdrop{background:#0007}
+dialog .hd{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line)}
+dialog .hd h3{margin:0;font-size:16px;flex:1}
+dialog .bd{padding:12px 14px;max-height:70vh;overflow:auto}
+dialog .ft{display:flex;gap:8px;justify-content:flex-end;padding:10px 14px;border-top:1px solid var(--line);flex-wrap:wrap}
+#lightbox{max-width:calc(100vw - 16px);width:auto;background:#000;color:#fff;border:0}
+#lightbox img{max-width:calc(100vw - 16px);max-height:calc(100vh - 110px);display:block}
+#lightbox .cap{padding:8px 12px;font-size:13.5px;display:flex;gap:8px;align-items:center}
+#lightbox .cap span{flex:1}
+.links{display:grid;gap:6px;margin-top:10px}
+.links .l{border:1px solid var(--line);border-radius:8px;padding:7px 9px;font-size:13px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.links .l code{font:12px var(--mono);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+body.ro .ed{display:none!important}
+body:not(.ro) .roonly{display:none!important}
+#sidetg{display:none}
+@media (max-width:900px){
+  .stage{flex-direction:column}
+  #side{width:auto;border-left:0;border-top:1px solid var(--line);height:44vh;flex:none}
+  #side.min{height:auto} #side.min .pane{display:none}
+  #sidetg{display:block}
+  header .sub{display:none}
+  header .hide-s{display:none}
+  #quick{left:50px;max-width:calc(100% - 60px)}
+  #quick button .tx{display:none}
+  #hint{max-width:calc(100% - 20px);flex-wrap:wrap;top:auto;bottom:10px}
+}
+@media print{
+  @page{size:A4 landscape;margin:8mm}
+  body{display:block;height:auto;overflow:visible}
+  header{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  header .btn,header .chip,#side,#quick,#hint,.leaflet-control-zoom,.ed{display:none!important}
+  .stage,#mapwrap{display:block}
+  #map{height:170mm!important;width:100%!important}
+  #printinfo{display:block!important;page-break-before:always;font-size:12.5px}
+  #printinfo dl.info{grid-template-columns:1fr 1fr;gap:8px 18px}
+}
+#printinfo{display:none;padding:10px 4px}
+</style>
+</head>
+<body>
+<header>
+  <a class="btn" id="back" href="index.html" title="Volver al tablero" data-export="drop">←</a>
+  <img class="logo" id="logo" src="icon-192.png" alt="" hidden>
+  <div class="t"><h1 id="title">🧭 Planificación de operativo</h1><div class="sub" id="sub">Cruz Roja Colombiana · Seccional Tolima</div></div>
+  <span class="chip hide-s" id="saved" hidden></span>
+  <button class="btn ed" id="sharebtn" type="button" hidden title="Enlace o archivo para que otros vean este plan sin cuenta">🔗 Compartir</button>
+  <button class="btn" id="printbtn" type="button" hidden title="Imprimir el mapa y la información del operativo">🖨️</button>
+  <button class="btn" id="loginbtn" type="button" hidden>Entrar (equipo)</button>
+</header>
+<div id="authbox" hidden></div>
+<div id="home" hidden><div class="wrap">
+  <div class="note" id="localnote" hidden></div>
+  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px">
+    <h2 style="flex:1;margin:0">Planes de operativo</h2>
+    <button class="btn red" id="newplan" type="button">＋ Nuevo plan</button>
+  </div>
+  <p class="muted small" style="margin-top:0">Mapa de trabajo para un operativo: ortomosaicos del dron (GeoTIFF), fotos con GPS, zonas caliente/tibia/fría, PMU, rutas de acceso y evacuación, y la información del operativo. Se comparte como enlace de solo lectura o como un archivo web que funciona solo.</p>
+  <div class="plans" id="plans"></div>
+</div></div>
+<div class="stage" id="stage" hidden>
+  <div id="mapwrap"><div id="map"></div>
+  <div id="hint" hidden></div>
+  <div id="quick" class="ed"></div></div>
+  <aside id="side">
+    <div class="tabs">
+      <button type="button" data-tab="zonas" class="on">Mapa</button>
+      <button type="button" data-tab="capas">Capas</button>
+      <button type="button" data-tab="fotos">Fotos</button>
+      <button type="button" data-tab="info">Información</button>
+      <button type="button" id="sidetg" title="Mostrar u ocultar el panel">▾</button>
+    </div>
+    <div class="pane" id="p-zonas"></div>
+    <div class="pane" id="p-capas" hidden></div>
+    <div class="pane" id="p-fotos" hidden></div>
+    <div class="pane" id="p-info" hidden></div>
+  </aside>
+</div>
+<div id="printinfo"></div>
+
+<dialog id="dlg"><form method="dialog">
+  <div class="hd"><h3 id="dlgt"></h3><button class="btn sm" value="cancel" formnovalidate>✕</button></div>
+  <div class="bd" id="dlgb"></div>
+  <div class="ft" id="dlgf"></div>
+</form></dialog>
+<dialog id="lightbox"><img id="lbimg" alt=""><div class="cap"><button class="btn sm" id="lbprev" type="button">◀</button><span id="lbcap"></span><button class="btn sm" id="lbnext" type="button">▶</button><button class="btn sm" id="lbx" type="button">✕</button></div></dialog>
+
+<script id="app">
+"use strict";
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const esc = OpUtil.esc;
+const EMBED = (() => { const el = document.getElementById("plan-embed"); return el ? JSON.parse(el.textContent) : null; })();
+const QS = new URLSearchParams(location.search), TOKEN = QS.get("c");
+let plan = null, canEdit = false, urls = {}, map = null, modo = "local";
+const D = () => plan.datos;
+
+// ---------- base maps (the same ones as the dashboard) ----------
+const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/";
+const OSM_ATTR = '© colaboradores de <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>';
+const BASES = [
+  {id:"sat", n:"Imagen satelital (Esri)", make:() => L.layerGroup([
+    L.tileLayer(ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}", {maxNativeZoom:19, maxZoom:23, attribution:"Imágenes © Esri — Esri, Maxar, Earthstar Geographics, Airbus DS, USDA, USGS, IGN"}),
+    L.tileLayer(ESRI + "Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", {maxNativeZoom:17, maxZoom:23})])},
+  {id:"topo", n:"Topográfico (Esri)", make:() => L.tileLayer(ESRI + "World_Topo_Map/MapServer/tile/{z}/{y}/{x}", {maxNativeZoom:17, maxZoom:23, attribution:"Tiles © Esri — Esri, HERE, Garmin, USGS, NGA, OpenStreetMap contributors"})},
+  {id:"osm", n:"OpenStreetMap", make:() => L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {maxNativeZoom:19, maxZoom:23, attribution:OSM_ATTR})},
+  {id:"otm", n:"Relieve (OpenTopoMap)", make:() => L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", {subdomains:"abc", maxNativeZoom:17, maxZoom:23, attribution:'Mapa © OpenTopoMap (CC-BY-SA) · datos ' + OSM_ATTR})},
+  {id:"none", n:"Sin mapa base", make:() => L.layerGroup()},
+];
+
+// ---------- start: embedded file, shared link, or the team's editor ----------
+async function start(){
+  if (EMBED) { plan = EMBED.plan; urls = EMBED.urls || {}; canEdit = false; return openPlan(); }
+  try { await IncStore.ready(); } catch {}
+  if (TOKEN) {
+    if (!IncStore.remote) return fail("Este enlace necesita conexión a internet.");
+    let r; try { r = await OpStore.shared(TOKEN); } catch (e) { return fail("No se pudo abrir el enlace: " + e.message); }
+    if (!r) return fail("Este enlace ya venció o fue quitado. Pida uno nuevo a la Cruz Roja.");
+    plan = r.plan; canEdit = false; modo = "nube";
+    urls = await OpStore.urls(OpStore.filesOf(plan)).catch(() => ({}));
+    return openPlan();
+  }
+  if (!IncStore.user()) {
+    $("#authbox").hidden = false;
+    return incLoginBox($("#authbox"), () => location.reload(), "La Planificación de operativo es del equipo. Inicie sesión.");
+  }
+  if (!(await OpStore.puede())) {
+    $("#authbox").hidden = false;
+    $("#authbox").innerHTML = `<div class="note" style="max-width:560px">La <b>Planificación de operativo</b> está en prueba y por ahora solo la puede abrir el administrador.</div><a class="btn" href="index.html">← Volver al tablero</a>`;
+    return;
+  }
+  modo = await OpStore.modo();
+  if (modo === "local") { const n = $("#localnote"); n.hidden = false;
+    n.innerHTML = "Los planes se guardan <b>solo en este navegador</b> hasta correr <code>supabase/operativos.sql</code> en Supabase. Mientras tanto puede crear y probar planes y compartirlos como <b>archivo web</b>; el enlace de solo lectura necesita la nube."; }
+  const id = QS.get("id");
+  if (!id) return showHome();
+  try { plan = await OpStore.get(id); } catch (e) { return fail("No se pudo leer el plan: " + e.message); }
+  if (!plan) return fail("Este plan ya no existe (pudo haber sido borrado).");
+  canEdit = true;
+  urls = await OpStore.urls(OpStore.filesOf(plan)).catch(() => ({}));
+  openPlan();
+}
+function fail(msg){ $("#home").hidden = true; $("#stage").hidden = true; $("#authbox").hidden = false;
+  $("#authbox").innerHTML = `<div class="note" style="max-width:560px;border-left-color:var(--bad)">${esc(msg)}</div>`; }
+$("#loginbtn").onclick = () => { $("#stage").hidden = true; $("#authbox").hidden = false;
+  incLoginBox($("#authbox"), () => location.reload(), "Entre con su cuenta del equipo."); };
+
+// ---------- list of plans ----------
+async function showHome(){
+  $("#home").hidden = false;
+  const box = $("#plans"); box.innerHTML = `<div class="muted">Cargando…</div>`;
+  let list = []; try { list = await OpStore.list(); } catch (e) { box.innerHTML = `<div class="bad">No se pudo leer la lista: ${esc(e.message)}</div>`; return; }
+  box.innerHTML = list.length ? "" : `<div class="muted">Todavía no hay planes. Pulse <b>＋ Nuevo plan</b>.</div>`;
+  for (const p of list) {
+    const info = p.info || p.datos?.info || {}, capas = p.capas || p.datos?.capas || [];
+    const el = document.createElement("div"); el.className = "plan";
+    el.innerHTML = `<b>${esc(p.titulo)}</b><div class="muted small">${esc([info.tipo, info.lugar].filter(Boolean).join(" · ") || "Sin descripción")}</div>
+      <div class="muted small">Actualizado ${esc(new Date(p.actualizado).toLocaleString("es-CO", {timeZone:"America/Bogota", day:"numeric", month:"short", hour:"2-digit", minute:"2-digit"}))}${capas.length ? " · 🛰️ " + capas.length + " ortomosaico" + (capas.length > 1 ? "s" : "") : ""}</div>
+      <div class="row"><a class="btn sm red" href="?id=${encodeURIComponent(p.id)}">Abrir</a><button class="btn sm" type="button">🗑️ Borrar</button></div>`;
+    el.querySelector("button").onclick = async () => {
+      if (!confirm(`¿Borrar el plan "${p.titulo}" con sus ortomosaicos y fotos? No se puede deshacer.`)) return;
+      try { await OpStore.remove(await OpStore.get(p.id)); showHome(); } catch (e) { alert("No se pudo borrar: " + e.message); } };
+    box.append(el);
+  }
+}
+$("#newplan").onclick = async () => {
+  const titulo = prompt("Nombre del plan (por ejemplo: Colapso estructural Calle 77A)", "");
+  if (titulo === null) return;
+  const p = {id:OpUtil.uid(), titulo:titulo.trim() || "Plan de operativo", autor:OpStore.who(), creado:new Date().toISOString(),
+    datos:{base:"sat", info:{inicio:new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 16)}, capas:[], fotos:[], elementos:[], vista:null}};
+  try { await OpStore.save(p); location.href = "?id=" + encodeURIComponent(p.id); } catch (e) { alert("No se pudo crear: " + e.message); }
+};
+
+// ---------- the plan ----------
+let baseLayer = null, orthoGroup, elemGroup, fotoGroup, lgd;
+const lyrOrtho = {}, lyrElem = {}, lyrFoto = {};
+function openPlan(){
+  document.body.classList.toggle("ro", !canEdit);
+  $("#stage").hidden = false; $("#printbtn").hidden = false;
+  if (canEdit) { $("#sharebtn").hidden = false; $("#saved").hidden = false; setSaved("Guardado" + (modo === "local" ? " en este navegador" : "")); }
+  else { $("#back")?.remove(); $("#logo").hidden = false; }
+  const d = D(); d.info ||= {}; d.capas ||= []; d.fotos ||= []; d.elementos ||= [];
+  document.title = plan.titulo + " · Planificación de operativo";
+  setTitle();
+  map = L.map("map", {zoomControl:true, maxZoom:23, zoomSnap:.5, preferCanvas:false});
+  map.createPane("orto").style.zIndex = 250;
+  map.createPane("zonas").style.zIndex = 405;
+  map.createPane("lineas").style.zIndex = 420;
+  orthoGroup = L.layerGroup().addTo(map); elemGroup = L.layerGroup().addTo(map); fotoGroup = L.layerGroup().addTo(map);
+  setBase(d.base || "sat");
+  L.control.scale({imperial:false, maxWidth:160}).addTo(map);
+  const north = L.control({position:"topright"}); north.onAdd = () => L.DomUtil.create("div", "north"); north.addTo(map);
+  north.getContainer().innerHTML = "▲<br>N";
+  lgd = L.control({position:"bottomleft"}); lgd.onAdd = () => { const c = L.DomUtil.create("div", "lgd" + (matchMedia("(max-width:900px)").matches ? " min" : "")); L.DomEvent.disableClickPropagation(c); L.DomEvent.disableScrollPropagation(c); return c; }; lgd.addTo(map);
+  if (d.vista) map.setView(d.vista.c, d.vista.z); else fitAll(true);
+  if (canEdit) { map.on("moveend", () => { d.vista = {c:[+map.getCenter().lat.toFixed(6), +map.getCenter().lng.toFixed(6)], z:map.getZoom()}; save(); }); initDraw(); }
+  drawOrthos(); drawElems(); drawFotos(); panes();
+  $$(".tabs [data-tab]").forEach(b => b.onclick = () => { $$(".tabs [data-tab]").forEach(x => x.classList.toggle("on", x === b));
+    $$(".pane").forEach(p => p.hidden = p.id !== "p-" + b.dataset.tab); $("#side").classList.remove("min"); setTimeout(() => map.invalidateSize(), 50); });
+  $("#sidetg").onclick = () => { const s = $("#side"); s.classList.toggle("min"); $("#sidetg").textContent = s.classList.contains("min") ? "▴" : "▾"; setTimeout(() => map.invalidateSize(), 50); };
+}
+function setTitle(){
+  $("#title").textContent = "🧭 " + plan.titulo;
+  const i = D().info;
+  $("#sub").textContent = [i.tipo, i.lugar, i.inicio && fmtWhen(i.inicio)].filter(Boolean).join(" · ") || "Planificación de operativo · Cruz Roja Colombiana, Seccional Tolima";
+}
+const fmtWhen = s => { const d = new Date(s); return isNaN(d) ? s : d.toLocaleString("es-CO", {day:"numeric", month:"short", year:"numeric", hour:"2-digit", minute:"2-digit"}); };
+function setBase(id){
+  const b = BASES.find(x => x.id === id) || BASES[0];
+  if (baseLayer) map.removeLayer(baseLayer);
+  baseLayer = b.make().addTo(map); D().base = b.id;
+}
+function fitAll(first){
+  const b = L.latLngBounds([]);
+  D().capas.forEach(c => c.visible !== false && b.extend(c.bounds));
+  D().elementos.forEach(e => b.extend(geomPts(e)));
+  D().fotos.forEach(f => f.lat != null && b.extend([f.lat, f.lon]));
+  if (b.isValid()) map.fitBounds(b.pad(.08), {maxZoom:20});
+  else if (first) map.setView([4.4389, -75.2322], 13);   // Ibagué
+}
+// ---------- saving ----------
+let saveT = null;
+function setSaved(t, bad){ const s = $("#saved"); s.textContent = t; s.style.background = bad ? "#b83a3a" : ""; }
+function save(now){
+  if (!canEdit) return;
+  clearTimeout(saveT); setSaved("Guardando…");
+  saveT = setTimeout(async () => { try { await OpStore.save(plan); setSaved("Guardado ✓" + (modo === "local" ? " (este navegador)" : "")); }
+    catch (e) { setSaved("No se guardó", true); console.error(e); } }, now ? 0 : 900);
+}
+
+// ---------- orthomosaics ----------
+function drawOrthos(){
+  orthoGroup.clearLayers();
+  for (const c of D().capas) {
+    const g = L.layerGroup(c.tiles.map(t => L.imageOverlay(urls[t.ruta] || t.url || "", t.b, {pane:"orto", opacity:c.opacidad ?? 1, interactive:false, className:"orto"})));
+    lyrOrtho[c.id] = g; if (c.visible !== false) g.addTo(orthoGroup);
+  }
+  legend();
+}
+function addOrtho(){
+  const body = `<p class="small" style="margin-top:0">GeoTIFF del ortomosaico (ODM/WebODM <i>odm_orthophoto.tif</i>, DJI Terra, Pix4D…). Se lee en este equipo y se guarda una copia liviana ya lista para el mapa: el archivo original no se sube.</p>
+    <input type="file" id="tiff" accept=".tif,.tiff,image/tiff">
+    <div id="tinfo" class="small" style="margin-top:10px"></div>`;
+  dialog("🛰️ Agregar ortomosaico", body, [["Cancelar"], ["Agregar al plan", "red", "go"]]);
+  const go = $("#dlgf [data-v=go]"); go.disabled = true;
+  let info = null;
+  $("#tiff").onchange = async e => { const f = e.target.files[0]; if (!f) return; info = null; go.disabled = true;
+    const ti = $("#tinfo"); ti.innerHTML = "Leyendo el archivo…";
+    try { info = await OpUtil.tiffInfo(f); }
+    catch (err) { ti.innerHTML = `<span class="bad">${esc(err.message)}</span>`; return; }
+    const lim = Math.max(info.W, info.H);
+    const opts = [[2048, "Liviana"], [4096, "Normal"], [8192, "Alta"]].filter(([p], i) => i === 0 || p / 2 < lim);
+    const cm = p => (info.gsd * Math.max(1, lim / p) * 100).toFixed(1).replace(".", ",");
+    ti.innerHTML = `<div><b>${esc(f.name)}</b> · ${OpUtil.fmtMB(f.size)}</div>
+      <div>${info.W.toLocaleString("es-CO")} × ${info.H.toLocaleString("es-CO")} px · ${(info.gsd * 100).toFixed(1).replace(".", ",")} cm/px · ${esc(info.proj)}${info.ovs.length > 1 ? " · con vistas reducidas" : ""}</div>
+      <div class="muted">Cubre ${OpUtil.fmtA(OpUtil.area([[info.ll[0], info.ll[1]], [info.ll[0], info.ll[3]], [info.ll[2], info.ll[3]], [info.ll[2], info.ll[1]]]))}</div>
+      <label class="f" style="margin-top:10px"><span>Nombre</span><input id="tnom" value="${esc(f.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " "))}"></label>
+      <label class="f"><span>Calidad en el mapa</span><select id="tcal">${opts.map(([p, n]) => `<option value="${p}" ${p === 4096 ? "selected" : ""}>${n}: ${cm(p)} cm/px${p >= lim ? " (la original)" : ""}</option>`).join("")}</select></label>
+      <div class="muted">Normal pesa unos 2 a 6 MB. Alta se ve mejor de cerca pero tarda más en abrir en celulares y gasta más del plan gratis (1 GB de espacio y 5 GB de descarga al mes).</div>
+      <div id="tprog" hidden><div class="bar"><i id="tbar"></i></div><div id="tmsg" class="muted"></div></div>`;
+    go.disabled = false; };
+  go.onclick = async ev => { ev.preventDefault(); if (!info) return;
+    go.disabled = true; $("#tprog").hidden = false;
+    const step = (m, f) => { $("#tmsg").textContent = m; if (f != null) $("#tbar").style.width = (f * 100).toFixed(0) + "%"; };
+    try {
+      const r = await OpUtil.prepareOrtho(info, {maxPx:+$("#tcal").value, onStep:step});
+      if (!r.tiles.length) throw new Error("El ortomosaico quedó vacío (¿todo es transparente o sin datos?).");
+      const id = OpUtil.uid(), tiles = [];
+      let tam = 0;
+      for (let i = 0; i < r.tiles.length; i++) { const t = r.tiles[i], ext = t.blob.type.split("/")[1].replace("jpeg", "jpg");
+        const ruta = `${plan.id}/orto/${id}/${i}.${ext}`;
+        step(`Guardando parte ${i + 1} de ${r.tiles.length}…`, (i + 1) / r.tiles.length);
+        await OpStore.put(ruta, t.blob); tam += t.blob.size;
+        tiles.push({ruta, b:t.bounds.map(p => p.map(v => +v.toFixed(8)))});
+        urls[ruta] = URL.createObjectURL(t.blob); }
+      D().capas.push({id, tipo:"orto", nombre:$("#tnom").value.trim() || "Ortomosaico", tiles, bounds:r.bounds, gsd:r.gsd, ancho:r.ancho, alto:r.alto, tam, proj:info.proj, opacidad:1, visible:true, creado:new Date().toISOString()});
+      save(true); drawOrthos(); panes(); $("#dlg").close();
+      map.fitBounds(r.bounds, {maxZoom:21});
+    } catch (err) { step("⚠️ " + err.message); go.disabled = false; console.error(err); }
+  };
+}
+
+// ---------- drawn elements ----------
+const geomPts = e => e.g.t === "pt" ? [e.g.c] : e.g.c;
+const catOf = e => OP_CAT[e.cat] || OP_CAT.texto;
+function elemLabel(e){ return e.nombre || catOf(e).n; }
+function measure(e){
+  if (e.g.t === "pg") return OpUtil.fmtA(OpUtil.area(e.g.c)) + " · perímetro " + OpUtil.fmtM(OpUtil.length([...e.g.c, e.g.c[0]]));
+  if (e.g.t === "ln") return OpUtil.fmtM(OpUtil.length(e.g.c));
+  if (e.cat === "anillos") return (e.radios || []).map(r => r + " m").join(" · ");
+  return "";
+}
+function pinIcon(cat, e){
+  const sz = cat.label ? 0 : 28, lbl = e.nombre && !cat.label ? `<div class="plbl">${esc(e.nombre)}</div>` : "";
+  if (cat.label) return L.divIcon({className:"", html:`<div class="ptext">${esc(e.nombre || "Texto")}</div>`, iconSize:[0, 0]});
+  return L.divIcon({className:"", iconSize:[sz, sz], iconAnchor:[sz / 2, sz / 2],
+    html:`<div class="pin ${cat.t ? "" : "e"}" style="width:${sz}px;height:${sz}px;background:${cat.c}">${cat.t ? esc(cat.t) : cat.e}</div>${lbl}`});
+}
+function drawElems(){
+  elemGroup.clearLayers();
+  for (const e of D().elementos) {
+    const cat = catOf(e); let lyr;
+    if (e.g.t === "pt" && e.cat === "anillos") {
+      const rs = [...(e.radios || OP_RINGS.map(r => r[0]))].sort((a, b) => b - a), cols = ["fria", "tibia", "caliente"].map(k => OP_CAT[k].c);
+      lyr = L.featureGroup(rs.map((r, i) => L.circle(e.g.c, {radius:r, pane:"zonas", color:cols[(i + 3 - rs.length) % 3] || cols[0], weight:2.5, fillOpacity:.1})));
+      rs.forEach(r => L.marker(L.latLng(e.g.c[0] + r / 111320, e.g.c[1]), {icon:L.divIcon({className:"zlbl", html:r + " m", iconSize:[50, 14], iconAnchor:[25, 16]}), interactive:false}).addTo(lyr));
+      L.marker(e.g.c, {icon:L.divIcon({className:"", iconSize:[12, 12], iconAnchor:[6, 6], html:`<div class="pin" style="width:12px;height:12px;background:#d62828"></div>`})}).addTo(lyr);
+    } else if (e.g.t === "pt") {
+      lyr = L.marker(e.g.c, {icon:pinIcon(cat, e), draggable:canEdit, autoPan:true});
+      if (canEdit) lyr.on("dragend", () => { const p = lyr.getLatLng(); e.g.c = [+p.lat.toFixed(7), +p.lng.toFixed(7)]; save(); panes(); });
+    } else if (e.g.t === "pg") {
+      lyr = L.polygon(e.g.c, {pane:"zonas", color:cat.c, weight:cat.w || 2.5, dashArray:cat.d || null, fillColor:cat.c, fillOpacity:cat.f ?? .25});
+      if (e.nombre) lyr.bindTooltip(esc(e.nombre), {permanent:true, direction:"center", className:"zlbl"});
+    } else {
+      const free = e.cat === "resaltar";
+      lyr = L.featureGroup([L.polyline(e.g.c, {pane:"lineas", color:cat.c, weight:cat.w || 4, opacity:cat.o ?? .95, dashArray:cat.d || null, lineCap:"round", lineJoin:"round"})]);
+      if (!free) { L.polyline(e.g.c, {pane:"lineas", color:"#fff", weight:(cat.w || 4) + 4, opacity:.6, interactive:false}).addTo(lyr).bringToBack(); }
+      if (cat.arrow) arrows(e.g.c, cat.c).forEach(a => a.addTo(lyr));
+    }
+    lyr.on("click", ev => { if (drawing) return; L.DomEvent.stop(ev); popup(e, ev.latlng); });   // while drawing, the click goes on to the map
+    lyrElem[e.id] = lyr; lyr.addTo(elemGroup);
+  }
+  legend();
+}
+// arrowheads: at the end and halfway along each route
+function arrows(pts, color){
+  if (pts.length < 2) return [];
+  const P = pts.map(p => map.project(p, 18)), out = [];
+  const seg = [[P.length - 2, P.length - 1, 1]];
+  const total = OpUtil.length(pts); if (total > 60) { let acc = 0;
+    for (let i = 1; i < pts.length; i++) { const d = OpUtil.dist(pts[i - 1], pts[i]); if (acc + d >= total / 2) { seg.push([i - 1, i, (total / 2 - acc) / d]); break; } acc += d; } }
+  for (const [a, b, t] of seg) { const ang = Math.atan2(P[b].x - P[a].x, -(P[b].y - P[a].y)) * 180 / Math.PI;
+    const at = map.unproject(P[a].add(P[b].subtract(P[a]).multiplyBy(t)), 18);
+    out.push(L.marker(at, {interactive:false, icon:L.divIcon({className:"", iconSize:[16, 16], iconAnchor:[8, 8], html:`<div class="arrow" style="color:${color};transform:rotate(${ang}deg)"></div>`})})); }
+  return out;
+}
+function popup(e, at){
+  const cat = catOf(e), m = measure(e);
+  const html = `<div class="pt">${cat.e || ""} ${esc(elemLabel(e))}</div><div class="muted small">${esc(cat.n)}${m ? " · " + esc(m) : ""}</div>
+    ${e.resp ? `<div class="small"><b>Responsable:</b> ${esc(e.resp)}</div>` : ""}${e.nota ? `<div style="white-space:pre-wrap;margin-top:4px">${esc(e.nota)}</div>` : ""}
+    ${e.g.t === "pt" ? `<div class="muted small" style="font-family:var(--mono)">${e.g.c[0].toFixed(6)}, ${e.g.c[1].toFixed(6)}</div>` : ""}
+    ${canEdit ? `<div class="pb"><button class="btn sm" data-a="ed">✏️ Datos</button>${e.g.t !== "pt" ? `<button class="btn sm" data-a="sh">⬠ Forma</button>` : ""}<button class="btn sm" data-a="rm">🗑️</button></div>` : ""}`;
+  const pp = L.popup({maxWidth:290}).setLatLng(at || (e.g.t === "pt" ? e.g.c : L.latLngBounds(geomPts(e)).getCenter())).setContent(html).openOn(map);
+  const el = pp.getElement();
+  el.querySelector("[data-a=ed]")?.addEventListener("click", () => { map.closePopup(); editElem(e); });
+  el.querySelector("[data-a=sh]")?.addEventListener("click", () => { map.closePopup(); editShape(e); });
+  el.querySelector("[data-a=rm]")?.addEventListener("click", () => { map.closePopup(); removeElem(e); });
+}
+function removeElem(e){ if (!confirm(`¿Quitar "${elemLabel(e)}" del plan?`)) return;
+  D().elementos = D().elementos.filter(x => x !== e); save(); drawElems(); panes(); }
+function editElem(e, isNew){
+  const kind = c => ({polygon:"pg", line:"ln", free:"ln", point:"pt", rings:"rings"})[c.g];
+  const cat = catOf(e), same = Object.values(OP_CAT).filter(c => kind(c) === kind(cat));
+  dialog(isNew ? "Nuevo: " + cat.n : "Editar", `
+    <label class="f"><span>Nombre${cat.label ? " (texto que se ve en el mapa)" : ""}</span><input id="enom" value="${esc(e.nombre || "")}" placeholder="${esc(cat.n)}"></label>
+    ${same.length > 1 ? `<label class="f"><span>Tipo</span><select id="ecat">${same.map(c => `<option value="${c.k}" ${c.k === e.cat ? "selected" : ""}>${esc(c.n)}</option>`).join("")}</select></label>` : ""}
+    ${e.cat === "anillos" ? `<label class="f"><span>Radios en metros (caliente, tibia, fría)</span><input id="erad" inputmode="numeric" value="${esc((e.radios || []).join(", "))}"></label>` : ""}
+    <label class="f"><span>Responsable / a cargo</span><input id="eresp" value="${esc(e.resp || "")}"></label>
+    <label class="f"><span>Información para el operativo</span><textarea id="enota" rows="4" placeholder="Qué hay aquí, quién entra, recursos, horarios…">${esc(e.nota || "")}</textarea></label>
+    ${measure(e) ? `<div class="muted small">${esc(measure(e))}</div>` : ""}`, [["Cancelar"], ["Guardar", "red", "ok"]]);
+  setTimeout(() => $("#enom").focus(), 50);
+  $("#dlgf [data-v=ok]").onclick = ev => { ev.preventDefault();
+    e.nombre = $("#enom").value.trim(); e.resp = $("#eresp").value.trim(); e.nota = $("#enota").value.trim();
+    if ($("#ecat")) e.cat = $("#ecat").value;
+    if ($("#erad")) { const r = $("#erad").value.split(/[,; ]+/).map(Number).filter(x => x > 0).slice(0, 5); if (r.length) e.radios = r; }
+    $("#dlg").close(); save(); drawElems(); panes(); };
+}
+
+// ---------- drawing tools ----------
+let drawing = null;   // {cat, ...} while a tool is active
+function initDraw(){
+  if (map.pm) { map.pm.setLang?.("es"); map.pm.setGlobalOptions({snappable:false, allowSelfIntersection:true, finishOn:null, tooltips:true}); }
+  map.on("pm:create", ({layer, shape}) => {
+    if (!drawing) { map.removeLayer(layer); return; }
+    const cat = drawing.cat; let g;
+    if (shape === "Polygon" || shape === "Rectangle") g = {t:"pg", c:layer.getLatLngs()[0].map(p => [+p.lat.toFixed(7), +p.lng.toFixed(7)])};
+    else if (shape === "Line") g = {t:"ln", c:layer.getLatLngs().map(p => [+p.lat.toFixed(7), +p.lng.toFixed(7)])};
+    map.removeLayer(layer);
+    if (g) addElem(cat, g);
+    stopTool();
+  });
+  // quick bar: the tools used most in the first minutes of an operation
+  const quick = ["caliente", "tibia", "fria", "anillos", "resaltar", "pmu", "acv", "acceso", "evacuacion"];
+  $("#quick").innerHTML = quick.map(k => { const c = OP_CAT[k]; return `<button type="button" data-k="${k}" title="${esc(c.n)}">${swatch(c)}<span class="tx">${esc(c.n.replace(/ \(.*\)$/, ""))}</span></button>`; }).join("");
+  $$("#quick button").forEach(b => b.onclick = () => startTool(b.dataset.k));
+}
+function swatch(c){
+  if (c.g === "point" || c.g === "rings") return `<span class="sw pt" style="background:${c.g === "rings" ? "radial-gradient(#d62828 30%,#f4a300 31% 60%,#2a9d4b 61%)" : c.c}">${c.g === "rings" ? "" : c.e}</span>`;
+  if (c.g === "line" || c.g === "free") return `<span class="sw ln" style="background:${c.c};${c.d ? `background:repeating-linear-gradient(90deg,${c.c} 0 6px,transparent 6px 10px)` : ""}"></span>`;
+  return `<span class="sw" style="background:${c.c}${Math.round((c.f || 0) * 255 + 40).toString(16).padStart(2, "0")};border-color:${c.c};${c.d ? "border-style:dashed;border-width:2px" : ""}"></span>`;
+}
+function hint(html, btns = []){
+  const h = $("#hint"); h.hidden = !html; if (!html) return;
+  h.innerHTML = `<span>${html}</span>` + btns.map(([t, cls, id]) => `<button class="btn sm ${cls || ""}" type="button" data-h="${id}">${t}</button>`).join("");
+  return h;
+}
+function startTool(k){
+  stopTool(); const cat = OP_CAT[k]; drawing = {cat:k};
+  $$(`#quick button, .pal button`).forEach(b => b.classList.toggle("on", b.dataset.k === k));
+  map.closePopup();
+  const cancel = ["Cancelar", "", "x"];
+  if (cat.g === "polygon") {
+    map.pm.enableDraw("Polygon", {pathOptions:{color:cat.c, fillColor:cat.c, fillOpacity:cat.f ?? .25, dashArray:cat.d}, templineStyle:{color:cat.c}, hintlineStyle:{color:cat.c, dashArray:"5 5"}});
+    hint(`<b>${esc(cat.n)}</b>: toque las esquinas; toque la primera para cerrar.`, [["Terminar", "red", "ok"], cancel]);
+  } else if (cat.g === "line") {
+    map.pm.enableDraw("Line", {pathOptions:{color:cat.c, weight:cat.w || 4}, templineStyle:{color:cat.c}, hintlineStyle:{color:cat.c, dashArray:"5 5"}});
+    hint(`<b>${esc(cat.n)}</b>: toque el recorrido punto por punto, desde el origen.`, [["Terminar", "red", "ok"], cancel]);
+  } else if (cat.g === "point" || cat.g === "rings") {
+    map.getContainer().style.cursor = "crosshair";
+    onceClick(ev => { const c = [+ev.latlng.lat.toFixed(7), +ev.latlng.lng.toFixed(7)]; stopTool();
+      addElem(k, {t:"pt", c}, cat.g === "rings" ? {radios:OP_RINGS.map(r => r[0])} : null); });
+    hint(`<b>${esc(cat.n)}</b>: toque el mapa donde va${cat.g === "rings" ? " el centro (el foco del peligro)" : ""}.`, [cancel]);
+  } else if (cat.g === "free") freehand(cat);
+  const h = $("#hint");
+  h.querySelector("[data-h=x]")?.addEventListener("click", stopTool);
+  h.querySelector("[data-h=ok]")?.addEventListener("click", () => { const s = cat.g === "polygon" ? "Polygon" : "Line"; const dr = map.pm.Draw[s];
+    if (dr?._layer?.getLatLngs?.().length >= (s === "Polygon" ? 3 : 2)) dr._finishShape(); else stopTool(); });
+}
+function stopTool(){
+  if (map?.pm) map.pm.disableDraw();
+  if (drawing?.click) map.off("click", drawing.click);
+  if (drawing?.free) drawing.free();
+  drawing = null; map.getContainer().style.cursor = ""; hint(null);
+  $$(`#quick button, .pal button`).forEach(b => b.classList.remove("on"));
+}
+function onceClick(fn){ drawing.click = ev => { map.off("click", drawing.click); fn(ev); }; map.on("click", drawing.click); }
+function addElem(k, g, extra){
+  const cat = OP_CAT[k], e = {id:OpUtil.uid(), cat:k, g, nombre:"", ...extra};
+  if (cat.auto) { const n = D().elementos.filter(x => x.cat === k).length; e.nombre = cat.auto + " " + String.fromCharCode(65 + n % 26); }
+  else if (cat.t && k === "pmu") e.nombre = "PMU";
+  D().elementos.push(e); save(); drawElems(); panes();
+  if (cat.g !== "free") editElem(e, true);
+}
+// freehand highlight: drag on the map (finger or mouse) to paint over an area
+function freehand(cat){
+  const cont = map.getContainer(); cont.classList.add("free-draw"); map.dragging.disable();
+  let pts = null, line = null;
+  const down = ev => { if (ev.button > 0) return; ev.preventDefault(); cont.setPointerCapture?.(ev.pointerId);
+    pts = [map.mouseEventToLatLng(ev)]; line = L.polyline(pts, {pane:"lineas", color:cat.c, weight:cat.w, opacity:cat.o, lineCap:"round", interactive:false}).addTo(map); };
+  const move = ev => { if (!pts) return; ev.preventDefault(); pts.push(map.mouseEventToLatLng(ev)); line.setLatLngs(pts); };
+  const up = () => { if (!pts) return; const P = pts.map(p => map.latLngToLayerPoint(p)).map(p => [p.x, p.y]);
+    const keep = OpUtil.simplify(P, 2).map(([x, y]) => map.layerPointToLatLng([x, y]));
+    map.removeLayer(line); pts = null;
+    if (keep.length > 1) addElem("resaltar", {t:"ln", c:keep.map(p => [+p.lat.toFixed(7), +p.lng.toFixed(7)])}); };
+  cont.addEventListener("pointerdown", down); cont.addEventListener("pointermove", move); cont.addEventListener("pointerup", up); cont.addEventListener("pointercancel", up);
+  drawing.free = () => { cont.classList.remove("free-draw"); map.dragging.enable();
+    cont.removeEventListener("pointerdown", down); cont.removeEventListener("pointermove", move); cont.removeEventListener("pointerup", up); cont.removeEventListener("pointercancel", up); };
+  hint(`<b>Resaltar</b>: arrastre el dedo o el ratón sobre el mapa. Puede pintar varias veces.`, [["Listo", "red", "x"]]);
+}
+// change the shape of a zone or route: move its corners, or drag it whole
+function editShape(e){
+  stopTool();
+  const tmp = e.g.t === "pg" ? L.polygon(e.g.c, {color:catOf(e).c, fillOpacity:.15}) : L.polyline(e.g.c, {color:catOf(e).c, weight:4});
+  map.removeLayer(lyrElem[e.id]); tmp.addTo(map); tmp.pm.enable({allowSelfIntersection:true, draggable:true});
+  drawing = {cat:e.cat, free:() => {}};
+  hint(`Mueva los puntos blancos; toque un punto para borrarlo. Arrastre el centro de una línea para agregar uno.`, [["Listo", "red", "ok"], ["Cancelar", "", "x"]]);
+  const end = keep => { tmp.pm.disable(); if (keep) { let ll = tmp.getLatLngs(); if (e.g.t === "pg") ll = ll[0];
+      e.g.c = ll.map(p => [+p.lat.toFixed(7), +p.lng.toFixed(7)]); save(); }
+    map.removeLayer(tmp); drawing = null; hint(null); drawElems(); panes(); };
+  $("#hint [data-h=ok]").onclick = () => end(true); $("#hint [data-h=x]").onclick = () => end(false);
+}
+
+// ---------- photos ----------
+function camIcon(f){
+  return L.divIcon({className:"", iconSize:[26, 26], iconAnchor:[13, 13],
+    html:`<div class="cam" style="width:26px;height:26px">${f.dir != null ? `<div class="cone" style="transform:rotate(${f.dir}deg)"></div>` : ""}<div class="dot">📷</div></div>`});
+}
+function drawFotos(){
+  fotoGroup.clearLayers();
+  D().fotos.forEach((f, i) => { if (f.lat == null) return;
+    const m = L.marker([f.lat, f.lon], {icon:camIcon(f), draggable:canEdit});
+    m.on("click", () => fotoPopup(f, i));
+    if (canEdit) m.on("dragend", () => { const p = m.getLatLng(); f.lat = +p.lat.toFixed(7); f.lon = +p.lng.toFixed(7); f.manual = true; save(); });
+    lyrFoto[f.id] = m; m.addTo(fotoGroup); });
+  legend();
+}
+function fotoPopup(f, i){
+  const src = urls[f.mini] || urls[f.ruta] || "";
+  const pp = L.popup({maxWidth:270}).setLatLng([f.lat, f.lon]).setContent(`<div class="pt">📷 ${esc(f.nombre || "Foto")}</div>
+    <div class="muted small">${[f.fecha && fmtWhen(f.fecha), f.rel != null && `dron a ${Math.round(f.rel)} m`, f.dir != null && `mirando ${rumbo(f.dir)}`].filter(Boolean).map(esc).join(" · ")}</div>
+    ${src ? `<img src="${src}" alt="">` : ""}${f.nota ? `<div style="white-space:pre-wrap;margin-top:4px">${esc(f.nota)}</div>` : ""}
+    ${canEdit ? `<div class="pb"><button class="btn sm" data-a="ed">✏️ Nota</button><button class="btn sm" data-a="rm">🗑️</button></div>` : ""}`).openOn(map);
+  const el = pp.getElement();
+  el.querySelector("img")?.addEventListener("click", () => lightbox(i));
+  el.querySelector("[data-a=ed]")?.addEventListener("click", () => { const t = prompt("Nota de la foto", f.nota || ""); if (t === null) return; f.nota = t.trim(); save(); map.closePopup(); panes(); });
+  el.querySelector("[data-a=rm]")?.addEventListener("click", () => removeFoto(f));
+}
+const rumbo = d => ["norte", "nororiente", "oriente", "suroriente", "sur", "suroccidente", "occidente", "noroccidente"][Math.round(d / 45) % 8];
+async function removeFoto(f){ if (!confirm("¿Quitar esta foto del plan?")) return;
+  D().fotos = D().fotos.filter(x => x !== f); map.closePopup(); save(); drawFotos(); panes();
+  OpStore.del([f.ruta, f.mini]).catch(() => {}); }
+async function addFotos(files){
+  const box = $("#fprog"); box.hidden = false; let sinGps = 0;
+  for (let i = 0; i < files.length; i++) { const file = files[i];
+    box.textContent = `Preparando foto ${i + 1} de ${files.length}…`;
+    try {
+      const ex = await OpUtil.exif(file), big = await OpUtil.shrink(file, 1600), mini = await OpUtil.shrink(file, 360, .75);
+      const id = OpUtil.uid(), ruta = `${plan.id}/fotos/${id}.jpg`, mr = `${plan.id}/fotos/${id}-m.jpg`;
+      await OpStore.put(ruta, big.blob); await OpStore.put(mr, mini.blob);
+      urls[ruta] = URL.createObjectURL(big.blob); urls[mr] = URL.createObjectURL(mini.blob);
+      const f = {id, ruta, mini:mr, nombre:file.name.replace(/\.[^.]+$/, ""), fecha:ex.fecha || null, lat:ex.lat ?? null, lon:ex.lon ?? null,
+        dir:ex.dir ?? null, alt:ex.alt ?? null, rel:ex.rel ?? null, nota:""};
+      if (f.lat == null) sinGps++;
+      D().fotos.push(f);
+    } catch (e) { alert(`No se pudo agregar ${file.name}: ${e.message}`); }
+  }
+  box.textContent = sinGps ? `${sinGps} foto${sinGps > 1 ? "s" : ""} sin posición GPS: tóquela${sinGps > 1 ? "s" : ""} abajo para ubicarla${sinGps > 1 ? "s" : ""} en el mapa.` : "";
+  box.hidden = !sinGps;
+  save(true); drawFotos(); panes();
+  const pts = D().fotos.filter(f => f.lat != null).map(f => [f.lat, f.lon]); if (pts.length && !D().capas.length) map.fitBounds(L.latLngBounds(pts).pad(.2), {maxZoom:19});
+}
+function placeFoto(f){
+  stopTool(); drawing = {cat:"foto"};
+  map.getContainer().style.cursor = "crosshair";
+  hint(`Toque el mapa donde se tomó <b>${esc(f.nombre)}</b>.`, [["Cancelar", "", "x"]]);
+  $("#hint [data-h=x]").onclick = stopTool;
+  onceClick(ev => { f.lat = +ev.latlng.lat.toFixed(7); f.lon = +ev.latlng.lng.toFixed(7); f.manual = true; stopTool(); save(); drawFotos(); panes(); });
+}
+let lbI = 0;
+function lightbox(i){ const fs = D().fotos; if (!fs.length) return; lbI = (i + fs.length) % fs.length; const f = fs[lbI];
+  $("#lbimg").src = urls[f.ruta] || urls[f.mini] || ""; $("#lbcap").textContent = [f.nombre, f.fecha && fmtWhen(f.fecha), f.nota].filter(Boolean).join(" · ");
+  const d = $("#lightbox"); if (!d.open) d.showModal(); }
+$("#lbprev").onclick = () => lightbox(lbI - 1); $("#lbnext").onclick = () => lightbox(lbI + 1); $("#lbx").onclick = () => $("#lightbox").close();
+
+// ---------- legend ----------
+function legend(){
+  if (!lgd) return; const c = lgd.getContainer(); if (!c) return;
+  const used = [...new Set(D().elementos.map(e => e.cat))].map(k => OP_CAT[k]).filter(Boolean);
+  const rows = [...D().capas.filter(x => x.visible !== false).map(x => `<div class="r"><span class="sw" style="background:linear-gradient(135deg,#6a8b5a,#b9a77c)"></span>${esc(x.nombre)} <span class="muted">(${(x.gsd * 100).toFixed(0)} cm/px)</span></div>`),
+    ...used.map(k => `<div class="r">${swatch(k)}${esc(k.n)}</div>`),
+    ...(D().fotos.some(f => f.lat != null) ? [`<div class="r"><span class="sw pt" style="background:#111">📷</span>Foto (el cono indica hacia dónde mira)</div>`] : [])];
+  c.hidden = !rows.length;
+  const min = c.classList.contains("min");
+  c.innerHTML = `<span class="tg" title="Mostrar u ocultar">${min ? "▸" : "▾"}</span><b>Convenciones</b>${rows.join("")}`;
+  c.querySelector(".tg").onclick = () => { c.classList.toggle("min"); legend(); };
+}
+
+// ---------- side panels ----------
+function panes(){ paneZonas(); paneCapas(); paneFotos(); paneInfo(); legend(); printInfo(); }
+function paneZonas(){
+  const p = $("#p-zonas"), els = D().elementos;
+  p.innerHTML = (canEdit ? OP_CATS.map(g => `<h3>${esc(g.grupo)}</h3><div class="pal">${g.items.map(c => `<button type="button" data-k="${c.k}" title="${esc(c.desc || c.n)}">${swatch(c)}<span>${esc(c.n)}</span></button>`).join("")}</div>`).join("") : "")
+    + `<h3>En este plan (${els.length})</h3>` + (els.length ? `<div class="items">${els.map(e => `<div class="it" data-id="${e.id}">${swatch(catOf(e))}<span class="nm">${esc(elemLabel(e))}</span><span class="ms">${esc(measure(e).split(" · ")[0])}</span></div>`).join("")}</div>`
+      : `<div class="muted small">${canEdit ? "Escoja una herramienta y dibuje en el mapa." : "Este plan no tiene zonas ni puntos."}</div>`)
+    + `<div style="margin-top:10px"><button class="btn sm" type="button" id="fitall">🔍 Ver todo</button> <button class="btn sm" type="button" id="miub">📍 Mi ubicación</button></div>`;
+  p.querySelectorAll(".pal button").forEach(b => b.onclick = () => { startTool(b.dataset.k); if (matchMedia("(max-width:900px)").matches) $("#side").classList.add("min"); setTimeout(() => map.invalidateSize(), 50); });
+  p.querySelectorAll(".it").forEach(r => r.onclick = () => { const e = els.find(x => x.id === r.dataset.id);
+    if (e.g.t === "pt") map.setView(e.g.c, Math.max(map.getZoom(), 18)); else map.fitBounds(L.latLngBounds(geomPts(e)).pad(.3), {maxZoom:20});
+    setTimeout(() => popup(e), 300); });
+  $("#fitall").onclick = () => fitAll(); $("#miub").onclick = myPlace;
+}
+let meMark = null;
+function myPlace(){
+  if (!navigator.geolocation) return alert("Este navegador no da la ubicación.");
+  navigator.geolocation.getCurrentPosition(p => { const ll = [p.coords.latitude, p.coords.longitude];
+    meMark?.remove(); meMark = L.circleMarker(ll, {radius:8, color:"#fff", weight:3, fillColor:"#1a73e8", fillOpacity:1}).addTo(map).bindTooltip("Usted está aquí");
+    map.setView(ll, Math.max(map.getZoom(), 17)); }, e => alert("No se pudo obtener la ubicación: " + e.message), {enableHighAccuracy:true, timeout:15000});
+}
+function paneCapas(){
+  const p = $("#p-capas"), d = D();
+  p.innerHTML = `<h3>Mapa base</h3><div class="bases">${BASES.map(b => `<label><input type="radio" name="base" value="${b.id}" ${b.id === d.base ? "checked" : ""}>${esc(b.n)}</label>`).join("")}</div>
+    <h3>Ortomosaicos del dron</h3>${d.capas.map(c => `<div class="lay" data-id="${c.id}"><div class="hd"><input type="checkbox" ${c.visible !== false ? "checked" : ""} title="Mostrar"><b>🛰️ ${esc(c.nombre)}</b><button class="btn sm" data-a="z" type="button" title="Acercar">🔍</button>${canEdit ? `<button class="btn sm ed" data-a="rm" type="button" title="Quitar">🗑️</button>` : ""}</div>
+      <div class="muted small">${(c.gsd * 100).toFixed(1).replace(".", ",")} cm/px · ${c.ancho}×${c.alto} px${c.tam ? " · " + OpUtil.fmtMB(c.tam) : ""}${c.proj ? " · origen " + esc(c.proj) : ""}</div>
+      <label class="small" style="display:flex;gap:6px;align-items:center">Transparencia <input type="range" min="0.2" max="1" step="0.05" value="${c.opacidad ?? 1}"></label></div>`).join("") || `<div class="muted small">Sin ortomosaicos.</div>`}
+    ${canEdit ? `<button class="btn ed" type="button" id="addorto" style="margin-top:6px">＋ Ortomosaico (GeoTIFF)</button>` : ""}
+    <h3>Mostrar</h3><label class="small" style="display:block"><input type="checkbox" id="vz" ${map.hasLayer(elemGroup) ? "checked" : ""}> Zonas, puntos y rutas</label>
+    <label class="small" style="display:block"><input type="checkbox" id="vf" ${map.hasLayer(fotoGroup) ? "checked" : ""}> Fotos</label>
+    ${!EMBED ? `<h3 class="ed">Exportar</h3><div class="ed" style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm" type="button" id="xgeo">⬇ GeoJSON (zonas)</button><button class="btn sm" type="button" id="xkml">⬇ KML (Google Earth)</button></div>` : ""}`;
+  p.querySelectorAll("[name=base]").forEach(r => r.onchange = () => { setBase(r.value); save(); });
+  p.querySelectorAll(".lay").forEach(el => { const c = d.capas.find(x => x.id === el.dataset.id);
+    el.querySelector("[type=checkbox]").onchange = ev => { c.visible = ev.target.checked; ev.target.checked ? lyrOrtho[c.id].addTo(orthoGroup) : orthoGroup.removeLayer(lyrOrtho[c.id]); legend(); save(); };
+    el.querySelector("[type=range]").oninput = ev => { c.opacidad = +ev.target.value; lyrOrtho[c.id].eachLayer(l => l.setOpacity(c.opacidad)); save(); };
+    el.querySelector("[data-a=z]").onclick = () => map.fitBounds(c.bounds, {maxZoom:21});
+    el.querySelector("[data-a=rm]")?.addEventListener("click", () => { if (!confirm(`¿Quitar el ortomosaico "${c.nombre}"?`)) return;
+      d.capas = d.capas.filter(x => x !== c); save(true); drawOrthos(); panes(); OpStore.del(c.tiles.map(t => t.ruta)).catch(() => {}); }); });
+  $("#addorto")?.addEventListener("click", addOrtho);
+  $("#vz").onchange = ev => ev.target.checked ? elemGroup.addTo(map) : map.removeLayer(elemGroup);
+  $("#vf").onchange = ev => ev.target.checked ? fotoGroup.addTo(map) : map.removeLayer(fotoGroup);
+  $("#xgeo")?.addEventListener("click", () => download(new Blob([JSON.stringify(geojson(), null, 1)], {type:"application/geo+json"}), fname("geojson")));
+  $("#xkml")?.addEventListener("click", () => download(new Blob([kml()], {type:"application/vnd.google-earth.kml+xml"}), fname("kml")));
+}
+function paneFotos(){
+  const p = $("#p-fotos"), fs = D().fotos;
+  p.innerHTML = (canEdit ? `<label class="btn red ed" style="margin-bottom:8px">＋ Fotos<input type="file" id="fadd" accept="image/jpeg,image/png,image/*" multiple hidden></label>
+    <div class="muted small ed" style="margin-bottom:8px">Las fotos del dron y del celular traen la posición GPS y se ubican solas (en iPhone, al escoger la foto active “Incluir ubicación”). Se guardan reducidas a 1 600 px.</div>
+    <div class="note ed" id="fprog" hidden></div>` : "")
+    + (fs.length ? `<div class="photos">${fs.map((f, i) => `<figure data-i="${i}"><img src="${urls[f.mini] || ""}" alt="" loading="lazy">${f.lat == null ? `<span class="nogps">sin GPS</span>` : ""}<figcaption>${esc(f.nota || f.nombre)}</figcaption></figure>`).join("")}</div>`
+      : `<div class="muted small">Sin fotos.</div>`);
+  $("#fadd")?.addEventListener("change", ev => { const f = [...ev.target.files]; ev.target.value = ""; if (f.length) addFotos(f); });
+  p.querySelectorAll("figure").forEach(el => el.onclick = () => { const i = +el.dataset.i, f = fs[i];
+    if (f.lat == null) { if (canEdit) placeFoto(f); else lightbox(i); return; }
+    map.setView([f.lat, f.lon], Math.max(map.getZoom(), 18)); setTimeout(() => fotoPopup(f, i), 250); });
+}
+const INFO = [
+  ["tipo", "Tipo de evento / operativo", "input", "Colapso estructural, búsqueda y rescate, inundación…"],
+  ["lugar", "Lugar", "input", "Barrio, vereda, municipio"],
+  ["inicio", "Fecha y hora de inicio", "datetime-local"],
+  ["periodo", "Periodo operacional", "input", "Ej.: 07:00 a 19:00"],
+  ["ci", "Comandante del incidente (CI)", "input"],
+  ["objetivos", "Objetivos", "textarea", "1. Asegurar el área…\n2. Búsqueda en el sector A…"],
+  ["estrategia", "Estrategias y tácticas", "textarea"],
+  ["organizacion", "Organización y responsables", "textarea", "Seguridad: …  Operaciones: …  Logística: …"],
+  ["recursos", "Recursos asignados", "textarea", "Móvil 20, Ambulancia, 2 equipos USAR…"],
+  ["comunicaciones", "Comunicaciones", "textarea", "Canal de radio, frecuencias, grupo de WhatsApp"],
+  ["seguridad", "Seguridad y riesgos", "textarea", "EPP obligatorio, réplicas, cables eléctricos…"],
+  ["clima", "Clima", "textarea"],
+  ["contactos", "Contactos", "textarea"],
+  ["notas", "Notas", "textarea"],
+];
+function paneInfo(){
+  const p = $("#p-info"), i = D().info;
+  if (!canEdit) {
+    const rows = INFO.filter(([k]) => i[k]).map(([k, n, t]) => `<dt>${esc(n)}</dt><dd>${esc(t === "datetime-local" ? fmtWhen(i[k]) : i[k])}</dd>`);
+    const pmu = D().elementos.find(e => e.cat === "pmu");
+    if (pmu) rows.splice(5, 0, `<dt>Ubicación del PMU</dt><dd><a href="https://www.google.com/maps/dir/?api=1&destination=${pmu.g.c[0]},${pmu.g.c[1]}" target="_blank" rel="noopener">${pmu.g.c[0].toFixed(5)}, ${pmu.g.c[1].toFixed(5)} · cómo llegar</a></dd>`);
+    p.innerHTML = rows.length ? `<dl class="info">${rows.join("")}</dl>` : `<div class="muted small">Sin información del operativo.</div>`;
+    return;
+  }
+  p.innerHTML = `<label class="f"><span>Nombre del plan</span><input data-k="__titulo" value="${esc(plan.titulo)}"></label>`
+    + INFO.map(([k, n, t, ph]) => `<label class="f"><span>${esc(n)}</span>${t === "textarea" ? `<textarea data-k="${k}" rows="3" placeholder="${esc(ph || "")}">${esc(i[k] || "")}</textarea>`
+      : `<input data-k="${k}" type="${t === "input" ? "text" : t}" value="${esc(i[k] || "")}" placeholder="${esc(ph || "")}">`}</label>`).join("")
+    + `<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm" type="button" id="clima">🌦️ Traer pronóstico</button><button class="btn sm" type="button" id="lugarb">📍 Lugar desde el mapa</button></div>`;
+  p.querySelectorAll("[data-k]").forEach(el => el.oninput = () => { if (el.dataset.k === "__titulo") plan.titulo = el.value.trim() || "Plan de operativo"; else i[el.dataset.k] = el.value; setTitle(); save(); printInfo(); });
+  $("#clima").onclick = async () => { const c = map.getCenter();
+    try { const r = await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${c.lat.toFixed(4)}&longitude=${c.lng.toFixed(4)}&hourly=precipitation,precipitation_probability,wind_speed_10m,temperature_2m&forecast_hours=12&timezone=America%2FBogota`)).json();
+      const h = r.hourly, sum = h.precipitation.reduce((a, b) => a + b, 0), pmax = Math.max(...h.precipitation_probability), wmax = Math.max(...h.wind_speed_10m);
+      const t = `Próximas 12 h (Open-Meteo, ${new Date().toLocaleString("es-CO", {hour:"2-digit", minute:"2-digit"})}): lluvia ${sum.toFixed(1).replace(".", ",")} mm, probabilidad máx. ${pmax} %, viento hasta ${Math.round(wmax)} km/h, ${Math.round(Math.min(...h.temperature_2m))}–${Math.round(Math.max(...h.temperature_2m))} °C.`;
+      i.clima = (i.clima ? i.clima + "\n" : "") + t; save(); paneInfo(); } catch (e) { alert("No se pudo traer el pronóstico: " + e.message); } };
+  $("#lugarb").onclick = async () => { const c = map.getCenter();
+    if (!window.incVeredaAt) await new Promise(r => { const s = document.createElement("script"); s.src = "veredas.js"; s.onload = r; s.onerror = r; document.head.append(s); });
+    const v = window.incVeredaAt?.(c.lat, c.lng);
+    i.lugar = v ? `Vereda ${v.name}, ${v.mun}` : `${c.lat.toFixed(5)}, ${c.lng.toFixed(5)} (casco urbano o fuera de las veredas)`; setTitle(); save(); paneInfo(); };
+}
+function printInfo(){
+  const i = D().info, rows = INFO.filter(([k]) => i[k]).map(([k, n, t]) => `<div><dt>${esc(n)}</dt><dd>${esc(t === "datetime-local" ? fmtWhen(i[k]) : i[k])}</dd></div>`);
+  const els = D().elementos.filter(e => e.nombre || e.nota || e.resp).map(e => `<div><dt>${esc(catOf(e).n)}</dt><dd><b>${esc(elemLabel(e))}</b>${e.resp ? " · " + esc(e.resp) : ""}${e.nota ? "\n" + esc(e.nota) : ""}</dd></div>`);
+  $("#printinfo").innerHTML = `<h2 style="margin:0 0 8px">${esc(plan.titulo)}</h2><dl class="info">${rows.join("")}${els.join("")}</dl>`;
+}
+$("#printbtn").onclick = () => { map.invalidateSize(); setTimeout(() => print(), 300); };
+
+// ---------- exports ----------
+const fname = ext => (plan.titulo || "plan").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^\w]+/g, "-").replace(/^-|-$/g, "").toLowerCase().slice(0, 60) + "." + ext;
+function download(blob, name){ const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4e4); }
+function geojson(){
+  const feat = e => { const ll = p => [p[1], p[0]];
+    const geometry = e.g.t === "pt" ? {type:"Point", coordinates:ll(e.g.c)} : e.g.t === "ln" ? {type:"LineString", coordinates:e.g.c.map(ll)} : {type:"Polygon", coordinates:[[...e.g.c, e.g.c[0]].map(ll)]};
+    return {type:"Feature", geometry, properties:{tipo:catOf(e).n, nombre:e.nombre || "", responsable:e.resp || "", nota:e.nota || "", color:catOf(e).c, ...(e.radios ? {radios_m:e.radios} : {})}}; };
+  return {type:"FeatureCollection", name:plan.titulo, features:[...D().elementos.map(feat),
+    ...D().fotos.filter(f => f.lat != null).map(f => ({type:"Feature", geometry:{type:"Point", coordinates:[f.lon, f.lat]}, properties:{tipo:"Foto", nombre:f.nombre, nota:f.nota || "", fecha:f.fecha}}))]};
+}
+function kml(){
+  const x = s => esc(s).replace(/'/g, "&apos;"), col = (c, a) => { const h = c.replace("#", ""); return Math.round(a * 255).toString(16).padStart(2, "0") + h.slice(4, 6) + h.slice(2, 4) + h.slice(0, 2); };
+  const cs = pts => pts.map(p => `${p[1]},${p[0]},0`).join(" ");
+  const pm = e => { const c = catOf(e), d = `<description>${x([c.n, e.resp && "Responsable: " + e.resp, e.nota, measure(e)].filter(Boolean).join("\n"))}</description>`;
+    const st = `<Style><LineStyle><color>${col(c.c, 1)}</color><width>${c.w || 3}</width></LineStyle><PolyStyle><color>${col(c.c, c.f ?? .3)}</color></PolyStyle></Style>`;
+    const g = e.g.t === "pt" ? `<Point><coordinates>${cs([e.g.c])}</coordinates></Point>` : e.g.t === "ln" ? `<LineString><tessellate>1</tessellate><coordinates>${cs(e.g.c)}</coordinates></LineString>`
+      : `<Polygon><outerBoundaryIs><LinearRing><coordinates>${cs([...e.g.c, e.g.c[0]])}</coordinates></LinearRing></outerBoundaryIs></Polygon>`;
+    return `<Placemark><name>${x(elemLabel(e))}</name>${d}${st}${g}</Placemark>`; };
+  return `<?xml version="1.0" encoding="UTF-8"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>${x(plan.titulo)}</name>${D().elementos.map(pm).join("")}</Document></kml>`;
+}
+// one .html file with everything inside (map code, orthomosaics, photos): opens without an account or internet
+// (the base map needs internet; the orthomosaic, zones and photos do not)
+async function exportHtml(step){
+  const src = await (await fetch(location.pathname)).text();
+  const doc = new DOMParser().parseFromString(src, "text/html");
+  doc.querySelectorAll("[data-export=drop]").forEach(el => el.remove());
+  for (const el of doc.querySelectorAll("[data-export=inline]")) {
+    const u = el.getAttribute("src") || el.getAttribute("href");
+    let t = ""; try { t = await (await fetch(u)).text(); } catch { continue; }
+    t = t.replace(/<\/(script|style)/gi, "<\\/$1");
+    const n = doc.createElement(el.tagName === "LINK" ? "style" : "script"); n.textContent = t; el.replaceWith(n);
+  }
+  const files = OpStore.filesOf(plan), data = {};
+  for (let i = 0; i < files.length; i++) { step?.(`Empacando ${i + 1} de ${files.length}…`, (i + 1) / files.length);
+    const b = await OpStore.blob(files[i], urls[files[i]]); if (!b) continue;
+    data[files[i]] = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(b); }); }
+  const p = JSON.parse(JSON.stringify(plan)); delete p.autor;
+  const emb = doc.createElement("script"); emb.id = "plan-embed"; emb.type = "application/json";
+  emb.textContent = JSON.stringify({plan:p, urls:data, creado:new Date().toISOString()}).replace(/</g, "\\u003c");
+  doc.getElementById("app").before(emb);
+  doc.querySelector("#logo")?.setAttribute("src", await (async () => { try { const b = await (await fetch("icon-192.png")).blob(); return await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(b); }); } catch { return ""; } })());
+  return new Blob(["<!doctype html>\n" + doc.documentElement.outerHTML], {type:"text/html"});
+}
+
+// ---------- share ----------
+$("#sharebtn").onclick = async () => {
+  const nube = modo === "nube";
+  dialog("🔗 Compartir el plan", `
+    <h4 style="margin:0 0 4px">Archivo web (recomendado para enviar)</h4>
+    <div class="small muted">Un solo archivo .html con el mapa, los ortomosaicos y las fotos. Se abre en cualquier celular o computador sin cuenta, y sin internet (salvo el mapa base). Envíelo por WhatsApp, correo o USB.</div>
+    <div style="margin:8px 0 14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="btn red" type="button" id="xhtml">⬇ Descargar archivo</button><span id="xmsg" class="small muted"></span></div>
+    <h4 style="margin:0 0 4px">Enlace de solo lectura</h4>
+    ${nube ? `<div class="small muted">Quien tenga el enlace ve el plan actualizado, sin poder cambiarlo. Puede quitarlo cuando quiera.</div>
+      <div style="display:flex;gap:6px;align-items:center;margin-top:8px;flex-wrap:wrap"><select id="ldias"><option value="1">Vence en 1 día</option><option value="7" selected>Vence en 7 días</option><option value="30">Vence en 30 días</option><option value="0">No vence</option></select><button class="btn" type="button" id="lnew">Crear enlace</button></div>
+      <div class="links" id="llist"></div>`
+      : `<div class="small muted">Necesita guardar el plan en la nube: corra <code>supabase/operativos.sql</code> en Supabase una vez. Mientras tanto use el archivo web.</div>`}`, [["Cerrar"]]);
+  $("#xhtml").onclick = async () => { const b = $("#xhtml"); b.disabled = true;
+    try { const blob = await exportHtml((m) => $("#xmsg").textContent = m); download(blob, fname("html")); $("#xmsg").textContent = `Listo: ${OpUtil.fmtMB(blob.size)}.`; }
+    catch (e) { $("#xmsg").textContent = "⚠️ " + e.message; console.error(e); } b.disabled = false; };
+  if (!nube) return;
+  const list = async () => { const box = $("#llist"); let ls = [];
+    try { ls = await OpStore.links(plan.id); } catch (e) { box.innerHTML = `<span class="bad small">${esc(e.message)}</span>`; return; }
+    box.innerHTML = ls.map(l => { const u = OpStore.shareUrl(l.token);
+      return `<div class="l"><code>${esc(u)}</code><span class="muted">${l.vence ? "vence " + esc(fmtWhen(l.vence)) : "no vence"}</span>
+        <button class="btn sm" type="button" data-c="${esc(u)}">Copiar</button><a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent("🧭 " + plan.titulo + "\n" + u)}">WhatsApp</a><button class="btn sm" type="button" data-r="${esc(l.token)}">Quitar</button></div>`; }).join("");
+    box.querySelectorAll("[data-c]").forEach(b => b.onclick = () => navigator.clipboard.writeText(b.dataset.c).then(() => b.textContent = "Copiado ✓"));
+    box.querySelectorAll("[data-r]").forEach(b => b.onclick = async () => { await OpStore.removeLink(b.dataset.r).catch(e => alert(e.message)); list(); }); };
+  $("#lnew").onclick = async () => { try { save(true); await OpStore.addLink(plan.id, +$("#ldias").value); list(); } catch (e) { alert("No se pudo crear: " + e.message); } };
+  list();
+};
+
+// ---------- small dialog helper ----------
+function dialog(title, body, btns){
+  $("#dlgt").textContent = title; $("#dlgb").innerHTML = body;
+  $("#dlgf").innerHTML = btns.map(([t, cls, v]) => `<button class="btn ${cls || ""}" ${v ? `data-v="${v}" type="button"` : `value="cancel" formnovalidate`}>${esc(t)}</button>`).join("");
+  const d = $("#dlg"); if (!d.open) d.showModal();
+}
+document.addEventListener("keydown", e => { if (e.key === "Escape" && drawing) stopTool(); });
+start();
+</script>
+</body>
+</html>

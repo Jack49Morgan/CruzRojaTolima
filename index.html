@@ -576,6 +576,7 @@ body.sprint #shbar{display:flex} #shbar b{margin-right:auto} #shbar .btn[aria-pr
       <a class="btn" id="mivehbtn" href="owntracks.html" hidden>🚑 Mi vehículo</a>
       <button class="btn new" type="button" data-newinc hidden>＋ Evento</button>
       <button class="btn" id="sharebtn" type="button" aria-haspopup="dialog" hidden>🗺️ Mapa para compartir</button>
+      <a class="btn" id="planbtn" href="operativo.html" hidden title="En prueba: solo administradores">🧭 Planificación</a>
     </div>
   </header>
 
@@ -2067,37 +2068,14 @@ function buildCierresLayer(){
   g.on("remove", () => leg.remove());
   return g;
 }
-// Earthquakes M3.5+ in and around Tolima. Source: Servicio Geológico Colombiano (SGC), through the Supabase
-// table sismos_sgc that the sismos-sgc function fills every 10 minutes (SGC's own feed only answers its website).
-// The SGC history starts when that relay started (sismos_sgc_estado.desde); dates before that, or the whole range
-// if the relay isn't running, come from the USGS FDSN catalogue, which has almost nothing below M4 in Colombia.
+// Earthquakes M3.5+ in and around Tolima over the last year, from the USGS FDSN service.
+// (The SGC feed at archive.sgc.gov.co only answers its own website, so a browser page elsewhere cannot read it.)
 // Date range chosen under the map (local dates, YYYY-MM-DD); defaults to the last 365 days
 const eqYmd = d => fmtLocal(d).slice(0, 10);
 const EQ_RANGE = {from: null, to: null};
-const EQ_MIN = 3.5;
-const eqEnd = () => new Date(Date.parse(EQ_RANGE.to + "T05:00:00Z") + 864e5).toISOString().slice(0, 19);
-const EQ_URL = (from, to) => "https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&minmagnitude=" + EQ_MIN + "&orderby=time&limit=2000"
-  + "&minlatitude=2&maxlatitude=6.5&minlongitude=-77&maxlongitude=-73&starttime=" + from + "&endtime=" + to;
-// SGC quakes from the Supabase relay; null when the relay isn't set up or hasn't worked yet
-async function eqSgc(from, to){
-  if (typeof INC_CONFIG === "undefined" || !INC_CONFIG.url) return null;
-  const H = {headers: {apikey: INC_CONFIG.key}}, R = INC_CONFIG.url + "/rest/v1/";
-  try {
-    const est = (await (await fetch(R + "sismos_sgc_estado?select=desde,ultimo_ok&id=eq.1", H)).json())[0];
-    if (!est?.desde) return null;
-    const desde = new Date(Math.max(Date.parse(est.desde), Date.parse(from + "Z"))).toISOString().slice(0, 19);
-    const rows = desde >= to ? [] : await (await fetch(R + `sismos_sgc?select=*&t=gte.${desde}Z&t=lt.${to}Z&mag=gte.${EQ_MIN}&order=t.desc&limit=2000`, H)).json();
-    if (!Array.isArray(rows)) return null;
-    return {desde: est.desde, ultimo: est.ultimo_ok, ev: rows.map(r => ({lat: r.lat, lon: r.lon, dep: r.dep, mag: +r.mag, mt: r.mt,
-      place: r.place, cerca: r.cerca, sentido: r.sentido, time: Date.parse(r.t), src: "SGC",
-      url: "https://www.sgc.gov.co/detallesismo/" + encodeURIComponent(r.id) + "/resumen"}))};
-  } catch (e) { return null; }
-}
-async function eqUsgs(from, to){
-  const j = await (await fetch(EQ_URL(from, to))).json();
-  return j.features.map(f => { const p = f.properties, [lon, lat, dep] = f.geometry.coordinates;
-    return {lat, lon, dep, mag: p.mag, mt: p.magType, place: p.place, time: p.time, url: p.url, src: "USGS"}; });
-}
+const EQ_URL = () => "https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&minmagnitude=3.5&orderby=time&limit=2000"
+  + "&minlatitude=2&maxlatitude=6.5&minlongitude=-77&maxlongitude=-73"
+  + "&starttime=" + EQ_RANGE.from + "T05:00:00&endtime=" + new Date(Date.parse(EQ_RANGE.to + "T05:00:00Z") + 864e5).toISOString().slice(0, 19);
 const eqAge = t => { const h = (Date.now() - t) / 36e5; return h < 24 ? ["#ffd21f", "últimas 24 h"] : h < 24*7 ? ["#ff8a3d", "última semana"] : h < 24*30 ? ["#c77dff", "último mes"] : ["#b0b7c3", "último año"]; };
 function buildEqLayer(){
   // each quake is a circle labelled with its magnitude (so close or stacked quakes can still be told apart),
@@ -2122,34 +2100,25 @@ function buildEqLayer(){
   async function load(){
     list.innerHTML = "<span>Cargando sismos…</span>";
     try {
-      const from = EQ_RANGE.from + "T05:00:00", to = eqEnd();
-      const sgc = await eqSgc(from, to);
-      // USGS fills the dates before the SGC history starts (or everything, without the relay)
-      const uTo = sgc ? new Date(Date.parse(sgc.desde)).toISOString().slice(0, 19) : to;
-      const usgs = uTo > from ? await eqUsgs(from, uTo < to ? uTo : to) : [];
-      const evs = [...(sgc ? sgc.ev : []), ...usgs].sort((a, b) => b.time - a.time);
-      const j = {features: evs};
+      const j = await (await fetch(EQ_URL())).json();
       g.clearLayers(); marks = [];
-      for (const p of evs.slice().reverse()) {      // oldest first, so recent quakes sit on top
-        const {lat, lon} = p, dep = p.dep ?? 0, [col, age] = eqAge(p.time);
+      for (const f of j.features.slice().reverse()) {      // oldest first, so recent quakes sit on top
+        const p = f.properties, [lon, lat, dep] = f.geometry.coordinates, [col, age] = eqAge(p.time);
         const d = Math.round(20 + (p.mag - 4) * 9), dark = col === "#b0b7c3" || col === "#c77dff";
         const m = L.marker([lat, lon], {zIndexOffset:Math.round(p.time / 6e4) - 2.9e7, keyboard:false,
             icon:L.divIcon({className:"eqm", iconSize:[d, d], iconAnchor:[d/2, d/2],
               html:`<span style="width:${d}px;height:${d}px;background:${col}">${p.mag.toFixed(1)}</span>`})})
           .bindTooltip(`M ${p.mag.toFixed(1)} · ${fmtLocal(new Date(p.time))} · ${esc(p.place || "")}`, {direction:"top"})
-          .bindPopup(`<b>Sismo M ${p.mag.toFixed(1)}</b> <span class="sub">(${esc(p.mt || "")} · ${p.src})</span><br>${esc(p.place || "")}<br>
-            ${p.cerca ? `<span class="sub">${esc(p.cerca)}</span><br>` : ""}
+          .bindPopup(`<b>Sismo M ${p.mag.toFixed(1)}</b> <span class="sub">(${esc(p.magType)})</span><br>${esc(p.place || "")}<br>
             ${fmtLocal(new Date(p.time))} hora Colombia (${age})<br>Profundidad: ${dep.toFixed(0)} km${dep <= 30 ? " (superficial)" : ""}<br>
-            ${p.sentido ? `Reportes de personas que lo sintieron: ${p.sentido}<br>` : ""}
-            <a href="${esc(p.url)}" target="_blank" rel="noopener">Detalle en ${p.src}</a>${p.src === "SGC" ? "" : ` · <a href="https://www.sgc.gov.co/sismos" target="_blank" rel="noopener">Visor de sismos del SGC</a>`}`)
+            <a href="${esc(p.url)}" target="_blank" rel="noopener">Detalle en USGS</a> · <a href="https://www.sgc.gov.co/sismos" target="_blank" rel="noopener">Visor de sismos del SGC</a>`)
           .addTo(g);
         marks.unshift([m, p, lat, lon]);
       }
-      list.innerHTML = `<span>${j.features.length} ${j.features.length === 1 ? "sismo" : "sismos"} M3.5+ entre el ${fmtD(EQ_RANGE.from)} y el ${fmtD(EQ_RANGE.to)}${j.features.length >= 2000 ? " (se muestran los 2000 más recientes)" : ""}.
-          ${sgc ? (usgs.length || uTo > from ? `Fuente: SGC desde el ${fmtLocal(new Date(sgc.desde)).slice(0, 10).split("-").reverse().join("/")}, USGS antes.` : "Fuente: SGC.") : "Fuente: USGS."}${j.features.length ? " Más recientes:" : ""}</span>`
+      list.innerHTML = `<span>${j.features.length} ${j.features.length === 1 ? "sismo" : "sismos"} M3.5+ entre el ${fmtD(EQ_RANGE.from)} y el ${fmtD(EQ_RANGE.to)}${j.features.length >= 2000 ? " (se muestran los 2000 más recientes)" : ""}.${j.features.length ? " Más recientes:" : ""}</span>`
         + marks.slice(0, 6).map(([m, p], k) => `<button type="button" class="eqbtn" data-eq="${k}">M ${p.mag.toFixed(1)} · ${fmtLocal(new Date(p.time)).slice(5)} · ${esc((p.place || "").replace(/, Colombia$/, ""))}</button>`).join("");
       box.hidden = false;
-    } catch (e) { list.textContent = "No se pudieron cargar los sismos."; box.hidden = false; }
+    } catch (e) { list.textContent = "No se pudieron cargar los sismos del USGS."; box.hidden = false; }
   }
   box.addEventListener("click", e => { const b = e.target.closest("[data-eq]"); if (!b || !g._map) return;
     const [m, , lat, lon] = marks[+b.dataset.eq]; g._map.setView([lat, lon], Math.max(g._map.getZoom(), 10)); m.openPopup(); });
@@ -2730,7 +2699,7 @@ function shareFilterLayers(groups, hl, adds = []){
 }
 
 const SH_SRC = {dep:"Límites: shapefile del Tolima (MAGNA-SIRGAS), simplificado", mun:"Límites: shapefile del Tolima (MAGNA-SIRGAS), simplificado",
-  ver:"Veredas: DANE 2020", eq:"Sismos: Servicio Geológico Colombiano (M3.5+; USGS para fechas anteriores al registro del SGC)", movmasa:"Movimientos en masa: SGC (SIMMA)",
+  ver:"Veredas: DANE 2020", eq:"Sismos: USGS (catálogo FDSN, M3.5+)", movmasa:"Movimientos en masa: SGC (SIMMA)",
   volc:"Alerta volcánica: SGC", ...Object.fromEntries(SEG_AT.map(a => [a.lid, `Seguridad: Defensoría del Pueblo, ${a.id}`])), est:"Estaciones: IDEAM (datos.gov.co)", alert:"Umbrales de nivel: IDEAM (FEWS)",
   davis:"Estaciones Davis: WeatherLink", emb:"Embalses: XM", focos:"Focos de calor: GWIS / NASA FIRMS", fwi:"Peligro de incendio: GWIS (Copernicus)",
   relieve:"Relieve: modelo digital de elevación (38 m)", spi:"SPI-3: lluvia CHIRPS (UCSB), cálculo propio", fc:"Pronóstico: Open-Meteo", suelo:"Humedad del suelo: Open-Meteo", slide:"Riesgo orientativo: Open-Meteo (cálculo propio)", glofas:"Caudales: GloFAS (Copernicus)",
@@ -2950,6 +2919,9 @@ function shareBuilder(){
   const btn = document.getElementById("sharebtn"); if (!btn || typeof IncStore === "undefined") return;
   const show = () => { btn.hidden = !IncStore.user(); };
   IncStore.ready().then(show, () => {}); IncStore.onAuth(show);
+  // Planificación de operativo: in trial, administrators only (operativo.html checks again)
+  const pb = document.getElementById("planbtn"), showPlan = () => IncStore.esAdmin().then(a => { pb.hidden = !a; }, () => {});
+  if (pb) { IncStore.ready().then(showPlan, () => {}); IncStore.onAuth(showPlan); }
   const dlg = document.createElement("dialog"); dlg.id = "mapdlg"; dlg.setAttribute("aria-labelledby", "mdl_t");
   document.body.appendChild(dlg);
   const hl = new Map();   // municipio -> Set of vereda names ("*" = the whole municipio)
@@ -3804,10 +3776,10 @@ const INFO = {
      <p><b>Cómo se calcula aquí:</b> se descargó la malla de 100 m del Tolima y se sumaron, una sola vez, las celdas cuyo centro cae dentro de cada municipio (límites del shapefile del Tolima) y de cada vereda (DANE 2020, simplificadas). Los totales van guardados en la página, así que no hay que descargar la malla.</p>
      <p><b>Límites:</b> las casas aisladas que el satélite no detecta pueden quedar sin población, así que algunas veredas muy dispersas salen con cifras bajas o “menos de 10”, y su gente aparece en la vereda vecina más construida. Las veredas no incluyen los cascos urbanos, por eso su suma es menor que la del municipio. Las cifras se redondean para no dar una falsa precisión; para decisiones finas, contraste con el DANE o con el conocimiento local.</p>`],
   sismos: ["Sismos de magnitud 3.5 o más",
-    `<p>Sismos de magnitud 3.5 o mayor en el Tolima y alrededores (unos 150 km a la redonda), según la <b>Red Sismológica Nacional del Servicio Geológico Colombiano (SGC)</b>. La capa se revisa cada 10 minutos.</p>
+    `<p>Sismos de magnitud 3.5 o mayor en el Tolima y alrededores (unos 150 km a la redonda), según el catálogo del <b>Servicio Geológico de Estados Unidos (USGS)</b>, que se actualiza minutos después de cada sismo. La capa se revisa cada 10 minutos.</p>
      <p><b>Fechas:</b> bajo el mapa puede elegir el periodo (desde / hasta) o usar los atajos de 30 días a 20 años. Por defecto muestra el último año.</p>
      <p>Cada círculo lleva escrita su magnitud y crece con ella. Bajo el mapa aparece la lista de los sismos más recientes; tóquelos para ir a cada uno. El color indica cuándo ocurrió: <span style="color:#e0b000">●</span> últimas 24 horas · <span style="color:#ff8a3d">●</span> última semana · <span style="color:#c77dff">●</span> último mes · <span style="color:#8a93a3">●</span> último año.</p>
-     <p>El SGC no deja que otras páginas lean sus datos directamente, así que un servicio del tablero los copia cada 10 minutos y guarda los sismos desde que empezó a funcionar. Para fechas anteriores a ese registro (la lista bajo el mapa lo indica) se usa el catálogo del <b>Servicio Geológico de Estados Unidos (USGS)</b>, que casi no incluye sismos colombianos de menos de magnitud 4 y cuya magnitud puede diferir unas décimas. Cada sismo dice su fuente y tiene un enlace a su detalle; vea también el <a href="https://www.sgc.gov.co/sismos" target="_blank" rel="noopener">visor de sismos del SGC</a>.</p>`],
+     <p>La red oficial de Colombia es la del <b>Servicio Geológico Colombiano</b>. Su visor no permite que otras páginas lean sus datos, así que aquí se usa el USGS; la magnitud puede diferir unas décimas de la del SGC, y el USGS casi no registra sismos colombianos de menos de magnitud 4, que sí aparecen en el visor del SGC. Cada sismo tiene un enlace al <a href="https://www.sgc.gov.co/sismos" target="_blank" rel="noopener">visor de sismos del SGC</a>.</p>`],
   cierres: ["Cierres viales (INVÍAS)",
     `<p>Cierres de vías nacionales en el Tolima declarados por el <b>INVÍAS</b> mediante resolución, tal como los publica la Policía Nacional en <a href="https://www.policia.gov.co/estado-de-las-vias" target="_blank" rel="noopener">Estado de las vías</a>: vía, PR (punto de referencia, el kilómetro de la vía), tipo de cierre, motivo, vía alterna, fechas y resolución.</p>
      <p>El sitio revisa esa lista cada hora y muestra solo los cierres vigentes (sin fecha de fin, con fecha de fin futura o indefinidos). La lista no trae coordenadas: cada cierre se ubica en la Red Vial Nacional del INVÍAS según su PR, así que el punto es aproximado (unos cientos de metros). Los que no se pueden ubicar aparecen en la leyenda, sin punto en el mapa.</p>
