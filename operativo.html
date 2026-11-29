@@ -19,8 +19,8 @@
 <script src="vendor/proj4-2.15.0/proj4.js" data-export="drop"></script>
 <script src="mapadd.js?v=2" data-export="drop"></script>
 <script src="vendor/geotiff-2.1.3/geotiff.js" data-export="inline"></script>
-<script src="operativo.js?v=4" data-export="inline"></script>
-<script src="opexport.js?v=3" data-export="inline"></script>
+<script src="operativo.js?v=5" data-export="inline"></script>
+<script src="opexport.js?v=4" data-export="inline"></script>
 <style>
 :root{
   --bg:#f4f6f5; --panel:#fff; --fg:#17221f; --muted:#5c6b66; --line:#d6dcda;
@@ -103,6 +103,18 @@ dl.info dd{margin:0;white-space:pre-wrap}
 
 /* map overlays */
 #hint{position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:1000;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:7px 10px;box-shadow:0 2px 10px #0003;display:flex;gap:8px;align-items:center;font-size:13.5px;max-width:calc(100% - 120px)}
+#campo{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);z-index:1001;display:flex;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:5px;box-shadow:0 2px 12px #0004;max-width:calc(100% - 16px)}
+#campo button{font:inherit;font-size:12px;display:flex;flex-direction:column;align-items:center;gap:2px;border:0;background:none;color:var(--fg);padding:5px 7px;border-radius:10px;cursor:pointer;min-width:58px;line-height:1.1}
+#campo button:active,#campo button.on{background:#1a73e822}#campo button.on span{color:#1a73e8;font-weight:700}
+#campo button{font-size:22px}#campo button span{font-size:11.5px}#campo .cs{display:block;width:26px;height:26px}
+#cola{position:absolute;left:50%;bottom:96px;transform:translateX(-50%);z-index:950;background:#1d2733;color:#fff;border-radius:10px;padding:5px 10px;font-size:12.5px}
+.pers{white-space:nowrap;font:700 11px/1 system-ui,sans-serif;color:#0b2a5b;text-shadow:0 0 3px #fff,0 0 3px #fff;margin:-4px 0 0 16px}
+.pers.old{color:#777}
+.campo-foto{max-width:260px;max-height:200px;border-radius:6px;display:block;margin-top:4px}
+body.campo #toast{bottom:96px}
+body.campo #hint{top:10px;bottom:auto}
+body.campo .leaflet-bottom.leaflet-left{bottom:96px}
+@media (max-width:900px){#campo{bottom:36px;padding:3px;gap:1px}#campo button{min-width:60px;padding:4px 2px}#campo button span{white-space:nowrap;font-size:11px}#cola{bottom:108px}body.campo #toast{bottom:108px}}
 #quick{position:absolute;left:54px;top:10px;z-index:900;display:flex;gap:4px;flex-wrap:wrap;max-width:calc(100% - 120px)}
 #quick button{font:inherit;font-size:12.5px;border:1px solid #0003;border-radius:8px;background:var(--panel);color:var(--fg);padding:5px 8px;cursor:pointer;box-shadow:0 1px 4px #0002;display:flex;gap:5px;align-items:center}
 #quick button.on{outline:3px solid var(--navy)}
@@ -235,6 +247,9 @@ dl.info>div{display:contents}
   <div id="mapwrap"><div id="map"></div>
   <div id="hint" hidden></div>
   <div id="toast" hidden></div>
+  <div id="campo" hidden><button type="button" data-t="foto">📷<span>Foto</span></button><button type="button" data-t="fallecido"><i class="cs" data-s="fallecido"></i><span>Fallecido</span></button><button type="button" data-t="dano_parcial"><i class="cs" data-s="dano_parcial"></i><span>Daño parcial</span></button><button type="button" data-t="dano_total"><i class="cs" data-s="dano_total"></i><span>Daño total</span></button><button type="button" data-t="ubicacion" id="cubic">📍<span>Mi ubicación</span></button>
+    <input type="file" id="cfoto" accept="image/*" capture="environment" hidden></div>
+  <div id="cola" hidden></div>
   <div id="quick" class="ed"></div></div>
   <aside id="side">
     <div class="tabs">
@@ -269,7 +284,7 @@ const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAl
 const esc = OpUtil.esc;
 const EMBED = (() => { const el = document.getElementById("plan-embed"); return el ? JSON.parse(el.textContent) : null; })();
 const QS = new URLSearchParams(location.search), TOKEN = QS.get("c");
-let plan = null, canEdit = false, urls = {}, map = null, modo = "local";
+let plan = null, canEdit = false, urls = {}, map = null, modo = "local", APORTES = false;
 const D = () => plan.datos;
 
 // ---------- base maps (the same ones as the dashboard) ----------
@@ -301,7 +316,7 @@ async function start(){
     catch (e) { r = saved(); offline = true; if (!r) return fail("No se pudo abrir el enlace (" + e.message + "). Ábralo una vez con señal para guardarlo en este celular."); }
     if (!r) { try { localStorage.removeItem(KEY); } catch {} return fail("Este enlace ya venció o fue quitado. Pida uno nuevo a la Cruz Roja."); }
     if (!offline) try { localStorage.setItem(KEY, JSON.stringify(r)); } catch {}
-    plan = r.plan; canEdit = false; modo = "nube"; OFFLINE = offline;
+    plan = r.plan; canEdit = false; modo = "nube"; OFFLINE = offline; APORTES = !!r.aportes;
     urls = offline ? offlineUrls() : await OpStore.urls(OpStore.filesOf(plan)).catch(() => offlineUrls());
     return openPlan();
   }
@@ -357,7 +372,7 @@ $("#newplan").onclick = async () => {
 };
 
 // ---------- the plan ----------
-let baseLayer = null, orthoGroup, elemGroup, fotoGroup, vecGroup, lgd;
+let campoGroup, baseLayer = null, orthoGroup, elemGroup, fotoGroup, vecGroup, lgd;
 const lyrOrtho = {}, lyrElem = {}, lyrFoto = {}, lyrVec = {};
 function openPlan(){
   document.body.classList.toggle("ro", !canEdit);
@@ -373,6 +388,7 @@ function openPlan(){
   map.createPane("zonas").style.zIndex = 405;
   map.createPane("lineas").style.zIndex = 420;
   orthoGroup = L.layerGroup().addTo(map); vecGroup = L.layerGroup().addTo(map); elemGroup = L.layerGroup().addTo(map); fotoGroup = L.layerGroup().addTo(map);
+  campoGroup = L.layerGroup().addTo(map);
   setBase(d.base || "sat");
   L.control.scale({imperial:false, maxWidth:160}).addTo(map);
   gpsControl();
@@ -383,7 +399,7 @@ function openPlan(){
   lgd = L.control({position:"bottomleft"}); lgd.onAdd = () => { const c = L.DomUtil.create("div", "lgd" + (matchMedia("(max-width:900px)").matches ? " min" : "")); L.DomEvent.disableClickPropagation(c); L.DomEvent.disableScrollPropagation(c); return c; }; lgd.addTo(map);
   if (d.vista) map.setView(d.vista.c, d.vista.z); else fitAll(true);
   if (canEdit) { map.on("moveend", () => { d.vista = {c:[+map.getCenter().lat.toFixed(6), +map.getCenter().lng.toFixed(6)], z:map.getZoom()}; save(); }); initDraw(); }
-  drawOrthos(); drawVectors(); drawElems(); drawFotos(); panes();
+  drawOrthos(); drawVectors(); drawElems(); drawFotos(); panes(); campoStart();
   $$(".tabs [data-tab]").forEach(b => b.onclick = () => { $$(".tabs [data-tab]").forEach(x => x.classList.toggle("on", x === b));
     $$(".pane").forEach(p => p.hidden = p.id !== "p-" + b.dataset.tab); $("#side").classList.remove("min"); setTimeout(() => map.invalidateSize(), 50); });
   $("#sidetg").onclick = () => { const s = $("#side"); s.classList.toggle("min"); $("#sidetg").textContent = s.classList.contains("min") ? "▴" : "▾"; setTimeout(() => map.invalidateSize(), 50); };
@@ -779,7 +795,8 @@ function legend(){
   const rows = [...D().capas.filter(x => x.visible !== false).map(x => `<div class="r"><span class="sw" style="background:linear-gradient(135deg,#6a8b5a,#b9a77c)"></span>${esc(x.nombre)} <span class="muted">(${(x.gsd * 100).toFixed(0)} cm/px)</span></div>`),
     ...D().vectores.filter(v => v.visible !== false).map(v => `<div class="r"><span class="sw" style="background:${v.c}${Math.round((v.o ?? .2) * 255).toString(16).padStart(2, "0")};border-color:${v.c}"></span>${esc(v.n)}</div>`),
     ...used.map(k => `<div class="r">${swatch(k)}${esc(k.n)}</div>`),
-    ...(D().fotos.some(f => f.lat != null) ? [`<div class="r"><span class="sw pt" style="background:#111">📷</span>Foto (el cono indica hacia dónde mira)</div>`] : [])];
+    ...(D().fotos.some(f => f.lat != null) ? [`<div class="r"><span class="sw pt" style="background:#111">📷</span>Foto (el cono indica hacia dónde mira)</div>`] : []),
+    ...campoTipos().map(t => `<div class="r"><span class="sw sy">${campoSymbol(t, 20)}</span>${esc(OP_CAMPO[t].n)}</div>`)];
   c.hidden = !rows.length;
   const min = c.classList.contains("min");
   c.innerHTML = `<span class="tg" title="Mostrar u ocultar">${min ? "▸" : "▾"}</span><b>Convenciones</b>${rows.join("")}`;
@@ -794,11 +811,13 @@ function paneZonas(){
     + `<h3>En este plan (${els.length})</h3>` + (els.length ? `<div class="items">${els.map(e => `<div class="it" data-id="${e.id}">${swatch(catOf(e))}<span class="nm">${esc(elemLabel(e))}</span><span class="ms">${esc(measure(e).split(" · ")[0])}</span>${canEdit ? `<button type="button" class="del" data-del="${e.id}" title="Borrar">🗑️</button>` : ""}</div>`).join("")}</div>`
       + (canEdit && els.filter(e => e.cat === "resaltar").length > 1 ? `<button class="btn sm" type="button" id="delres" style="margin-top:6px">🗑️ Borrar todo lo resaltado (${els.filter(e => e.cat === "resaltar").length})</button>` : "")
       : `<div class="muted small">${canEdit ? "Escoja una herramienta y dibuje en el mapa." : "Este plan no tiene zonas ni puntos."}</div>`)
+    + campoPane()
     + `<div style="margin-top:10px"><button class="btn sm" type="button" id="fitall">🔍 Ver todo</button> <button class="btn sm" type="button" id="miub">📍 Mi ubicación</button></div>`;
+  campoBind(p);
   p.querySelectorAll(".pal button").forEach(b => b.onclick = () => { startTool(b.dataset.k); if (matchMedia("(max-width:900px)").matches) $("#side").classList.add("min"); setTimeout(() => map.invalidateSize(), 50); });
   p.querySelectorAll("[data-del]").forEach(b => b.onclick = ev => { ev.stopPropagation(); removeElem(els.find(x => x.id === b.dataset.del)); });
   $("#delres")?.addEventListener("click", () => { snap(); D().elementos = D().elementos.filter(e => e.cat !== "resaltar"); save(); drawElems(); panes(); toast("Se borró todo lo resaltado", true); });
-  p.querySelectorAll(".it").forEach(r => r.onclick = () => { const e = els.find(x => x.id === r.dataset.id);
+  p.querySelectorAll(".it[data-id]").forEach(r => r.onclick = () => { const e = els.find(x => x.id === r.dataset.id);
     if (e.g.t === "pt") map.setView(e.g.c, Math.max(map.getZoom(), 18)); else map.fitBounds(L.latLngBounds(geomPts(e)).pad(.3), {maxZoom:20});
     setTimeout(() => popup(e), 300); });
   $("#fitall").onclick = () => fitAll(); $("#miub").onclick = myPlace;
@@ -845,6 +864,7 @@ function paneCapas(){
       <div class="muted small ed">Shapefile: el .zip completo, o el .shp junto con el .dbf y el .prj.</div>` : ""}
     <h3>Mostrar</h3><label class="small" style="display:block"><input type="checkbox" id="vz" ${map.hasLayer(elemGroup) ? "checked" : ""}> Zonas, puntos y rutas</label>
     <label class="small" style="display:block"><input type="checkbox" id="vf" ${map.hasLayer(fotoGroup) ? "checked" : ""}> Fotos</label>
+    ${campoOn() ? `<label class="small" style="display:block"><input type="checkbox" id="vc2" ${map.hasLayer(campoGroup) ? "checked" : ""}> Aportes de campo</label>` : ""}
     ${!EMBED ? `<h3 class="ed">Exportar</h3><div class="ed" style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm" type="button" id="xgeo">⬇ GeoJSON</button><button class="btn sm" type="button" id="xkml">⬇ KML (Google Earth)</button></div>` : ""}`;
   p.querySelectorAll("[name=base]").forEach(r => r.onchange = () => { setBase(r.value); save(); });
   p.querySelectorAll(".lay:not(.vec)").forEach(el => { const c = d.capas.find(x => x.id === el.dataset.id);
@@ -863,6 +883,7 @@ function paneCapas(){
   $("#vecfile")?.addEventListener("change", ev => { const fs = [...ev.target.files]; ev.target.value = ""; if (fs.length) importVec(fs); });
   $("#vz").onchange = ev => ev.target.checked ? elemGroup.addTo(map) : map.removeLayer(elemGroup);
   $("#vf").onchange = ev => ev.target.checked ? fotoGroup.addTo(map) : map.removeLayer(fotoGroup);
+  $("#vc2")?.addEventListener("change", ev => ev.target.checked ? campoGroup.addTo(map) : map.removeLayer(campoGroup));
   $("#xgeo")?.addEventListener("click", () => download(new Blob([JSON.stringify(geojson(), null, 1)], {type:"application/geo+json"}), fname("geojson")));
   $("#xkml")?.addEventListener("click", () => download(new Blob([kml()], {type:"application/vnd.google-earth.kml+xml"}), fname("kml")));
 }
@@ -1073,6 +1094,174 @@ function printInfo(){
 }
 $("#printbtn").onclick = () => { map.invalidateSize(); setTimeout(() => print(), 300); };
 
+// ---------- aportes de campo: con un enlace que los permita, el equipo en terreno toma fotos y marca
+// persona fallecida, daño parcial o total de edificación y su ubicación; todo aparece en vivo en el mapa de todos ----------
+const campo = new Map();   // id -> aporte
+let campoDesde = null, campoT = null, campoN = 0, campoErr = false, ubic = null;
+const campoOn = () => !EMBED && (canEdit ? modo === "nube" : TOKEN && (APORTES || campo.size));
+const campoList = () => [...campo.values()];
+const campoTipos = () => Object.keys(OP_CAMPO).filter(t => campoList().some(a => a.tipo === t));
+const LS = {get:k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set:(k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } }};
+const devId = () => { let d = LS.get("satTolima.op.dispositivo"); if (!d) { d = OpUtil.uid() + OpUtil.uid(); LS.set("satTolima.op.dispositivo", d); } return d; };
+const colaKey = () => "satTolima.op.cola." + TOKEN;
+function campoStart(){
+  if (EMBED || (!canEdit && !TOKEN)) return;
+  if (TOKEN && APORTES) { document.body.classList.add("campo"); $("#campo").hidden = false;
+    // on a phone the map gets the whole screen; the panel opens with ▴
+    if (matchMedia("(max-width:900px)").matches) { $("#side").classList.add("min"); $("#sidetg").textContent = "▴"; setTimeout(() => map.invalidateSize(), 50); }
+    $$("#campo .cs").forEach(i => i.innerHTML = campoSymbol(i.dataset.s, 26));
+    $$("#campo [data-t]").forEach(b => b.onclick = () => b.dataset.t === "foto" ? $("#cfoto").click() : b.dataset.t === "ubicacion" ? compartirUbic() : campoMarcar(b.dataset.t));
+    $("#cfoto").onchange = ev => { const f = ev.target.files[0]; ev.target.value = ""; if (f) campoFoto(f); };
+    addEventListener("online", colaEnviar); colaMostrar(); }
+  campoPoll();
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") campoPoll(); });
+}
+// every 12 s (and when the page comes back to the front); a full reload every 10th time picks up what the team deleted
+async function campoPoll(){
+  clearTimeout(campoT);
+  if (document.visibilityState === "visible" && navigator.onLine !== false) {
+    const full = campoN++ % 10 === 0;
+    try { const rows = await OpStore.aportes(plan.id, TOKEN, full ? null : campoDesde);
+      if (full) campo.clear();
+      for (const a of rows) { campo.set(a.id, a); if (!campoDesde || a.actualizado > campoDesde) campoDesde = a.actualizado; }
+      const fotos = rows.filter(a => a.foto && !urls[a.foto]).map(a => a.foto);
+      if (fotos.length) Object.assign(urls, await OpStore.urls(fotos).catch(() => ({})));
+      if (rows.length || full) { drawCampo(); const sc = [$("#side"), $("#p-zonas")].map(e => e.scrollTop);
+        if (canEdit || campo.size) paneZonas(); [$("#side"), $("#p-zonas")].forEach((e, i) => e.scrollTop = sc[i]); legend(); }
+      campoErr = false;
+      if (TOKEN && APORTES && (LS.get(colaKey()) || []).length) colaEnviar();
+    } catch (e) { if (!campoErr) console.warn("aportes de campo:", e.message); campoErr = true; if (canEdit && /operativo_aportes/.test(e.message)) return; }
+  }
+  campoT = setTimeout(campoPoll, 12000);
+}
+function drawCampo(){
+  campoGroup.clearLayers();
+  // the GeoPDF / GeoTIFF also draw the field marks (not kept in the saved plan)
+  Object.defineProperty(plan, "_campo", {value:campoList().filter(a => a.tipo !== "ubicacion"), configurable:true, writable:true, enumerable:false});
+  for (const a of campoList()) {
+    if (a.tipo === "ubicacion") { const old = Date.now() - new Date(a.actualizado) > 10 * 60e3;
+      L.marker([a.lat, a.lon], {zIndexOffset:1500, icon:L.divIcon({className:"", iconSize:[18, 18], iconAnchor:[9, 9],
+        html:`<div style="opacity:${old ? .5 : 1}">${campoSymbol("ubicacion", 18)}</div><div class="pers${old ? " old" : ""}">${esc(a.autor || "Integrante")}</div>`})})
+        .on("click", () => campoPopup(a)).addTo(campoGroup); continue; }
+    L.marker([a.lat, a.lon], {zIndexOffset:1000, icon:L.divIcon({className:"", iconSize:[28, 28], iconAnchor:[14, 14], html:campoSymbol(a.tipo, 28)})})
+      .on("click", () => campoPopup(a)).addTo(campoGroup);
+  }
+}
+function campoPopup(a){
+  const hace = m => m < 1 ? "hace un momento" : m < 60 ? `hace ${m} min` : fmtWhen(a.creado);
+  const html = `<div class="pt">${esc(OP_CAMPO[a.tipo].n)}</div>
+    <div class="muted small">${esc(a.autor || "Sin nombre")} · ${esc(hace(Math.round((Date.now() - new Date(a.tipo === "ubicacion" ? a.actualizado : a.creado)) / 60e3)))}${a.precision_m ? ` · ±${Math.round(a.precision_m)} m` : ""}</div>
+    ${a.nota ? `<div style="white-space:pre-wrap;margin-top:4px">${esc(a.nota)}</div>` : ""}
+    ${a.foto && urls[a.foto] ? `<a href="${esc(urls[a.foto])}" target="_blank" rel="noopener"><img class="campo-foto" src="${esc(urls[a.foto])}" alt=""></a>` : a.foto ? `<div class="muted small">Foto cargando…</div>` : ""}
+    <div class="muted small" style="font-family:var(--mono)">${a.lat.toFixed(6)}, ${a.lon.toFixed(6)}</div>
+    ${canEdit ? `<div class="pb"><button class="btn sm" data-a="rm">🗑️ Borrar aporte</button></div>` : ""}`;
+  const pp = L.popup({maxWidth:290}).setLatLng([a.lat, a.lon]).setContent(html).openOn(map);
+  pp.getElement().querySelector("[data-a=rm]")?.addEventListener("click", () => { map.closePopup(); borrarAporte(a); });
+}
+async function borrarAporte(a){
+  if (!await ask(`¿Borrar este aporte (${OP_CAMPO[a.tipo].n}${a.autor ? ", de " + a.autor : ""})?`)) return;
+  try { await OpStore.borrarAporte(a); campo.delete(a.id); drawCampo(); paneZonas(); legend(); toast("Aporte borrado"); } catch (e) { aviso("No se pudo borrar: " + e.message); }
+}
+// the list in the Mapa pane
+function campoPane(){
+  if (!campoOn()) return "";
+  const xs = campoList().sort((a, b) => (b.creado || "").localeCompare(a.creado || ""));
+  const cnt = t => xs.filter(a => a.tipo === t).length;
+  return `<h3>Aportes de campo (${xs.length})</h3>`
+    + (xs.length ? `<div class="muted small" style="margin-bottom:4px">${["fallecido", "dano_total", "dano_parcial", "foto", "ubicacion"].filter(cnt).map(t => `${OP_CAMPO[t].n}: <b>${cnt(t)}</b>`).join(" · ")}</div>
+      <div class="items">${xs.slice(0, 200).map(a => `<div class="it" data-ap="${a.id}"><span class="sw sy">${campoSymbol(a.tipo, 20)}</span><span class="nm">${esc(OP_CAMPO[a.tipo].n)}${a.autor ? ` · ${esc(a.autor)}` : ""}</span><span class="ms">${esc(new Date(a.tipo === "ubicacion" ? a.actualizado : a.creado).toLocaleTimeString("es-CO", {hour:"2-digit", minute:"2-digit"}))}</span>${canEdit ? `<button type="button" class="del" data-delap="${a.id}" title="Borrar">🗑️</button>` : ""}</div>`).join("")}</div>`
+      : `<div class="muted small">${canEdit ? "Cree un enlace con <b>Permitir aportes de campo</b> (🔗 Compartir) para que el equipo en terreno envíe fotos y marcas." : "Todavía no hay aportes."}</div>`);
+}
+function campoBind(p){
+  p.querySelectorAll("[data-ap]").forEach(r => r.onclick = () => { const a = campo.get(r.dataset.ap); if (!a) return; map.setView([a.lat, a.lon], Math.max(map.getZoom(), 18)); setTimeout(() => campoPopup(a), 300); });
+  p.querySelectorAll("[data-delap]").forEach(b => b.onclick = ev => { ev.stopPropagation(); const a = campo.get(b.dataset.delap); if (a) borrarAporte(a); });
+}
+// --- sending (from the shared link) ---
+async function miNombre(){
+  let n = LS.get("satTolima.op.nombre");
+  if (!n) { n = (await askText("Su nombre o cargo (así lo verá el equipo en el mapa)", "")) ?? null; if (n === null) return null; n = n.trim().slice(0, 60) || "Integrante"; LS.set("satTolima.op.nombre", n); }
+  return n;
+}
+const fix = () => new Promise((res, rej) => navigator.geolocation ? navigator.geolocation.getCurrentPosition(p => res(p.coords), rej, {enableHighAccuracy:true, timeout:20000, maximumAge:15000}) : rej(new Error("sin GPS")));
+// where the mark goes: the phone's GPS, or a tap on the map
+function dondeYNota(tipo, conFoto){
+  return new Promise(async res => {
+    dialog(OP_CAMPO[tipo].n, `<div style="display:flex;gap:10px;align-items:center">${conFoto ? `<img src="${conFoto}" style="width:84px;height:84px;object-fit:cover;border-radius:8px">` : campoSymbol(tipo, 40)}
+        <div class="small" id="cpos">Buscando su ubicación (GPS)…</div></div>
+      <label class="f" style="margin-top:8px"><span>Nota (opcional)</span><textarea id="cnota" rows="3" maxlength="300" placeholder="${tipo === "fallecido" ? "Ej.: adulto, bajo escombros, ya notificado a Policía" : tipo.startsWith("dano") ? "Ej.: casa de 2 pisos, fachada caída, familia evacuada" : "Qué se ve en la foto"}"></textarea></label>`,
+      [["Cancelar"], ["Marcar en el mapa", "", "map"], ["Enviar", "red", "ok"]]);
+    let pos = null, done = false;
+    const fin = v => { if (done) return; done = true; res(v); };
+    $("#dlg").addEventListener("close", () => fin(null), {once:true});
+    const ok = $("#dlgf [data-v=ok]"); ok.disabled = true;
+    fix().then(c => { pos = {lat:c.latitude, lon:c.longitude, precision_m:Math.round(c.accuracy)}; if (done) return;
+        $("#cpos").innerHTML = `📍 Aquí, según su GPS (±${pos.precision_m} m).<br><span class="muted">Si no es aquí, use “Marcar en el mapa”.</span>`; ok.disabled = false; })
+      .catch(() => { if (!done) $("#cpos").innerHTML = `No se pudo obtener el GPS. Use <b>Marcar en el mapa</b>.`; });
+    ok.onclick = () => { const nota = $("#cnota").value.trim(); done = true; $("#dlg").close(); res({...pos, nota}); };
+    $("#dlgf [data-v=map]").onclick = () => { const nota = $("#cnota").value.trim(); done = true; $("#dlg").close();
+      map.getContainer().style.cursor = "crosshair"; drawing = {campo:true}; const h = hint(`Toque en el mapa dónde está: <b>${esc(OP_CAMPO[tipo].n)}</b>`, [["Cancelar", "", "x"]]);
+      const click = ev => { map.off("click", click); map.getContainer().style.cursor = ""; hint(null); drawing = null; res({lat:ev.latlng.lat, lon:ev.latlng.lng, precision_m:null, nota}); };
+      map.on("click", click); h.querySelector("[data-h=x]").onclick = () => { map.off("click", click); map.getContainer().style.cursor = ""; hint(null); drawing = null; res(null); }; };
+  });
+}
+async function campoMarcar(tipo){
+  const autor = await miNombre(); if (autor === null) return;
+  const d = await dondeYNota(tipo); if (!d) return;
+  enviar({tipo, lat:+d.lat.toFixed(7), lon:+d.lon.toFixed(7), precision_m:d.precision_m, nota:d.nota, autor});
+}
+async function campoFoto(file){
+  const autor = await miNombre(); if (autor === null) return;
+  let big; try { big = await OpUtil.shrink(file, 1280, .72); } catch (e) { return aviso("No se pudo leer la foto: " + e.message); }
+  const ex = await OpUtil.exif(file).catch(() => ({}));
+  const data = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(big.blob); });
+  const d = await dondeYNota("foto", data); if (!d) return;
+  const lat = d.lat ?? ex.lat, lon = d.lon ?? ex.lon; if (lat == null) return aviso("La foto necesita una ubicación.");
+  enviar({tipo:"foto", lat:+lat.toFixed(7), lon:+lon.toFixed(7), precision_m:d.precision_m, rumbo:ex.dir ?? null, nota:d.nota, autor, fotoData:data});
+}
+// everything goes through a queue kept on the phone, so it is not lost without signal
+function enviar(a){
+  const q = LS.get(colaKey()) || []; a.local = OpUtil.uid(); a.creado = new Date().toISOString(); q.push(a);
+  if (!LS.set(colaKey(), q)) { q.pop(); if (a.fotoData) { delete a.fotoData; aviso("El celular no tiene espacio para guardar la foto sin señal. Se enviará solo la marca."); } q.push(a); LS.set(colaKey(), q); }
+  // shown right away on this phone
+  campo.set("local-" + a.local, {...a, id:"local-" + a.local, actualizado:a.creado, foto:null}); drawCampo(); paneZonas(); legend();
+  toast(navigator.onLine === false ? "Sin señal: se enviará apenas haya conexión" : "Enviando…"); colaEnviar();
+}
+let enviando = false;
+async function colaEnviar(){
+  if (enviando || navigator.onLine === false) return colaMostrar(); enviando = true;
+  try {
+    let q = LS.get(colaKey()) || [], sent = 0;
+    while (q.length) { const a = q[0];
+      if (a.fotoData && !a.foto) { const ruta = `${plan.id}/campo/${a.local}.jpg`;
+        const blob = await (await fetch(a.fotoData)).blob();
+        try { await OpStore.subirCampo(ruta, blob); } catch (e) { if (!/exists|Duplicate/i.test(e.message)) throw e; }
+        a.foto = ruta; urls[ruta] = a.fotoData; LS.set(colaKey(), q); }
+      await OpStore.aportar(TOKEN, {...a, dispositivo:devId()});
+      q.shift(); LS.set(colaKey(), q); campo.delete("local-" + a.local);
+      toast(`${OP_CAMPO[a.tipo].n}: enviado ✓`); sent++; }
+    colaMostrar(); if (sent) setTimeout(campoPoll, 300);
+  } catch (e) { colaMostrar(e.message); if (/aportes|límite|Demasiados/.test(e.message)) aviso(e.message); }
+  finally { enviando = false; }
+}
+function colaMostrar(err){ const n = (LS.get(colaKey()) || []).length, c = $("#cola"); c.hidden = !n;
+  if (n) c.textContent = `${n} aporte${n > 1 ? "s" : ""} por enviar${navigator.onLine === false ? " (sin señal)" : err ? " (reintentando)" : "…"}`;
+  if (n && !enviando) setTimeout(colaEnviar, 20000); }
+// share my position: one point per phone, updated while the page is open
+async function compartirUbic(){
+  const b = $("#cubic");
+  if (ubic) { navigator.geolocation.clearWatch(ubic.w); ubic = null; b.classList.remove("on"); b.querySelector("span").textContent = "Mi ubicación"; toast("Dejó de compartir su ubicación"); return; }
+  const autor = await miNombre(); if (autor === null) return;
+  if (!navigator.geolocation) return aviso("Este navegador no da la ubicación.");
+  ubic = {last:null, t:0}; b.classList.add("on"); b.querySelector("span").textContent = "Compartiendo";
+  ubic.w = navigator.geolocation.watchPosition(async p => { if (!ubic) return; const c = p.coords, now = Date.now();
+      const moved = !ubic.last || OpUtil.dist(ubic.last, [c.latitude, c.longitude]) > 15;
+      if (now - ubic.t < (moved ? 15e3 : 60e3)) return; ubic.t = now; ubic.last = [c.latitude, c.longitude];
+      try { await OpStore.aportar(TOKEN, {tipo:"ubicacion", lat:+c.latitude.toFixed(7), lon:+c.longitude.toFixed(7), precision_m:Math.round(c.accuracy), autor, dispositivo:devId()}); campoPoll(); } catch {} },
+    e => { aviso("No se pudo obtener la ubicación: " + (e.code === 1 ? "permita el acceso a la ubicación en el navegador." : e.message)); if (ubic) compartirUbic(); },
+    {enableHighAccuracy:true, maximumAge:5000, timeout:30000});
+  toast("Compartiendo su ubicación con el equipo mientras esta página esté abierta");
+}
+
 // ---------- exports ----------
 const fname = ext => (plan.titulo || "plan").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^\w]+/g, "-").replace(/^-|-$/g, "").toLowerCase().slice(0, 60) + "." + ext;
 function download(blob, name){ const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4e4); }
@@ -1084,6 +1273,8 @@ function geojson(){
     ...D().vectores.flatMap(v => v.f.map(f => { const ll = p => [p[1], p[0]];
       const geometry = f.t === "p" ? {type:"Point", coordinates:ll(f.g)} : f.t === "l" ? {type:"MultiLineString", coordinates:f.g.map(l => l.map(ll))} : {type:"MultiPolygon", coordinates:f.g.map(pg => pg.map(r => r.map(ll)))};
       return {type:"Feature", geometry, properties:{capa:v.n, nombre:f.n || "", color:v.c, ...(f.a || {})}}; })),
+    ...campoList().filter(a => a.tipo !== "ubicacion").map(a => ({type:"Feature", geometry:{type:"Point", coordinates:[a.lon, a.lat]},
+      properties:{tipo:OP_CAMPO[a.tipo].n, aporte_de_campo:true, autor:a.autor || "", nota:a.nota || "", fecha:a.creado, precision_m:a.precision_m}})),
     ...D().fotos.filter(f => f.lat != null).map(f => ({type:"Feature", geometry:{type:"Point", coordinates:[f.lon, f.lat]}, properties:{tipo:"Foto", nombre:f.nombre, nota:f.nota || "", fecha:f.fecha}}))]};
 }
 function kml(){
@@ -1134,7 +1325,8 @@ $("#sharebtn").onclick = async () => {
     <div style="margin:8px 0 14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="btn red" type="button" id="xhtml">⬇ Descargar archivo</button><span id="xmsg" class="small muted"></span></div>
     <h4 style="margin:0 0 4px">Enlace de solo lectura</h4>
     ${nube ? `<div class="small muted">Quien tenga el enlace ve el plan actualizado, sin poder cambiarlo. Puede quitarlo cuando quiera.</div>
-      <div style="display:flex;gap:6px;align-items:center;margin-top:8px;flex-wrap:wrap"><select id="ldias"><option value="1">Vence en 1 día</option><option value="7" selected>Vence en 7 días</option><option value="30">Vence en 30 días</option><option value="0">No vence</option></select><button class="btn" type="button" id="lnew">Crear enlace</button></div>
+      <div style="display:flex;gap:6px;align-items:center;margin-top:8px;flex-wrap:wrap"><select id="ldias"><option value="1">Vence en 1 día</option><option value="7" selected>Vence en 7 días</option><option value="30">Vence en 30 días</option><option value="0">No vence</option></select><label class="small"><input type="checkbox" id="lap"> Permitir aportes de campo</label><button class="btn" type="button" id="lnew">Crear enlace</button></div>
+      <div class="small muted" style="margin-top:4px">Con <b>aportes de campo</b>, quien tenga el enlace puede tomar fotos y marcar persona fallecida, daño parcial o total de edificación y su ubicación; todo aparece en vivo en el mapa. Solo el equipo con cuenta puede borrar aportes.</div>
       <div class="links" id="llist"></div>`
       : `<div class="small muted">Necesita guardar el plan en la nube: corra <code>supabase/operativos.sql</code> en Supabase una vez. Mientras tanto use el archivo web.</div>`}`, [["Cerrar"]]);
   $("#xhtml").onclick = async () => { const b = $("#xhtml"); b.disabled = true;
@@ -1145,10 +1337,14 @@ $("#sharebtn").onclick = async () => {
     try { ls = await OpStore.links(plan.id); } catch (e) { box.innerHTML = `<span class="bad small">${esc(e.message)}</span>`; return; }
     box.innerHTML = ls.map(l => { const u = OpStore.shareUrl(l.token);
       return `<div class="l"><code>${esc(u)}</code><span class="muted">${l.vence ? "vence " + esc(fmtWhen(l.vence)) : "no vence"}</span>
+        <label class="small"><input type="checkbox" data-ap="${esc(l.token)}" ${l.aportes ? "checked" : ""}> Aportes de campo</label>
         <button class="btn sm" type="button" data-c="${esc(u)}">Copiar</button><a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent("🧭 " + plan.titulo + "\n" + u)}">WhatsApp</a><button class="btn sm" type="button" data-r="${esc(l.token)}">Quitar</button></div>`; }).join("");
     box.querySelectorAll("[data-c]").forEach(b => b.onclick = () => navigator.clipboard.writeText(b.dataset.c).then(() => b.textContent = "Copiado ✓"));
+    box.querySelectorAll("[data-ap]").forEach(b => b.onchange = async () => { try { await OpStore.setAportes(b.dataset.ap, b.checked); }
+      catch (e) { b.checked = !b.checked; aviso(/aportes/.test(e.message) ? "Falta correr supabase/operativos-campo.sql en Supabase." : e.message); } });
     box.querySelectorAll("[data-r]").forEach(b => b.onclick = async () => { await OpStore.removeLink(b.dataset.r).catch(e => aviso(e.message)); list(); }); };
-  $("#lnew").onclick = async () => { try { save(true); await OpStore.addLink(plan.id, +$("#ldias").value); list(); } catch (e) { aviso("No se pudo crear: " + e.message); } };
+  $("#lnew").onclick = async () => { try { save(true); await OpStore.addLink(plan.id, +$("#ldias").value, $("#lap").checked); list(); }
+    catch (e) { aviso("No se pudo crear: " + (/aportes/.test(e.message) ? "falta correr supabase/operativos-campo.sql en Supabase." : e.message)); } };
   list();
 };
 
@@ -1160,7 +1356,8 @@ function legendItems(){
   return [...D().capas.filter(c => c.visible !== false).map(c => ({c:"#8a9a6a", f:.8, n:`Ortomosaico: ${c.nombre} (${(c.gsd * 100).toFixed(0)} cm/px)`})),
     ...D().vectores.filter(v => v.visible !== false).map(v => v.f.every(f => f.t === "l") ? {line:true, c:v.c, w:v.w, n:v.n} : {c:v.c, f:v.o ?? .2, n:v.n}),
     ...used.map(c => c.g === "point" ? {sym:opSymbol(c, 30), n:c.n} : c.g === "rings" ? {sym:rings, n:c.n} : c.g === "line" || c.g === "free" ? {line:true, c:c.c, w:c.w, d:c.d, n:c.n} : {c:c.c, f:c.f, d:c.d, n:c.n}),
-    ...(D().fotos.some(f => f.lat != null) ? [{sym:cam, n:"Foto (el cono indica hacia dónde mira)"}] : [])];
+    ...(D().fotos.some(f => f.lat != null) ? [{sym:cam, n:"Foto (el cono indica hacia dónde mira)"}] : []),
+    ...campoTipos().filter(t => t !== "ubicacion").map(t => ({sym:campoSymbol(t, 30), n:OP_CAMPO[t].n + " (aporte de campo)"}))];
 }
 function sciForPdf(){
   const i = D().info, d = sci201Data(), pc = D().elementos.find(e => e.cat === "pc");
