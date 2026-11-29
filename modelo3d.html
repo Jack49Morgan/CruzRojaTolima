@@ -38,6 +38,9 @@ header .btn{background:rgba(255,255,255,.15);border-color:rgba(255,255,255,.5);c
 .stage{position:relative;flex:1;min-height:0;display:flex}
 #view{position:relative;flex:1;min-width:0;background:linear-gradient(var(--sky),var(--bg));touch-action:none;overflow:hidden}
 #view canvas{display:block;width:100%;height:100%;outline:none}
+/* iPad/iPhone: a long press on the 3D view must not lift a "ghost" copy of the picture (drag and drop), select text or open the callout */
+.stage,#view,#view canvas{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-user-drag:none;-webkit-tap-highlight-color:transparent}
+#side,.box{-webkit-user-select:text;user-select:text}
 #labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .lab{position:absolute;transform:translate(-50%,-130%);background:rgba(11,42,91,.92);color:#fff;font:500 12.5px/1.25 var(--sans);padding:3px 7px;border-radius:6px;white-space:nowrap;max-width:220px;overflow:hidden;text-overflow:ellipsis;pointer-events:auto;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.35)}
 .lab.v{font-family:var(--mono)}
@@ -173,7 +176,7 @@ const ICON = {nota:"📍", distancia:"📏", altura:"↕️", area:"⬠", ruta:"
 const MULTI = {area:3, ruta:2, volumen:3};   // tools that take several taps, and how many before "Terminar"
 const COLORS = ["#c8102e", "#f39c12", "#2f8f6b", "#1f6fb2", "#ffffff"];
 const TIPS = {
-  nav:"", nota:"Toque el punto del modelo donde va la nota.",
+  nav:"", corte:"Mueva la barra de arriba para cortar el modelo por altura.", nota:"Toque el punto del modelo donde va la nota.",
   distancia:"Toque el primer punto y luego el segundo.", altura:"Toque el punto de abajo y luego el de arriba (o al revés).",
   area:"Toque las esquinas del área. Pulse Terminar cuando acabe.", ruta:"Toque los puntos del recorrido en orden (acceso, evacuación). Pulse Terminar cuando acabe.",
   volumen:"Toque el borde del montón de escombro (o del hueco) sobre el terreno que lo rodea. Pulse Terminar cuando acabe.", escala:"Toque los dos extremos de algo cuya medida real conoce (una puerta, un carro, una cancha).",
@@ -245,6 +248,8 @@ function initScene(){
   renderer.localClippingEnabled = true;
   renderer.setClearAlpha(0);
   view.prepend(renderer.domElement);
+  const c = renderer.domElement; c.draggable = false;
+  for (const ev of ["contextmenu", "dragstart", "selectstart", "gesturestart"]) c.addEventListener(ev, e => e.preventDefault());
   scene = new THREE.Scene();
   scene.add(new THREE.HemisphereLight(0xffffff, 0x666666, 2.2));
   const sun = new THREE.DirectionalLight(0xffffff, 1.4); sun.position.set(1, 2, 1.5); scene.add(sun);
@@ -540,8 +545,8 @@ function hint(){
   const h = $("#hint"), tip = TIPS[tool];
   if (!tip) { h.hidden = true; return; }
   h.hidden = false;
-  h.innerHTML = `<span>${tip}</span>${MULTI[tool] && picks.length >= MULTI[tool] ? `<button class="btn red" id="hdone">Terminar</button>` : ""}${picks.length ? `<button class="btn" id="hundo">Deshacer</button>` : ""}<button class="btn" id="hcancel">Cancelar</button>`;
-  $("#hcancel").onclick = () => setTool("nav");
+  h.innerHTML = `<span>${tip}</span>${MULTI[tool] && picks.length >= MULTI[tool] ? `<button class="btn red" id="hdone">Terminar</button>` : ""}${picks.length ? `<button class="btn" id="hundo">Deshacer</button>` : ""}<button class="btn" id="hcancel">✕ Salir</button>`;
+  $("#hcancel").onclick = () => { if (tool === "corte") setupClip(); setTool("nav"); dirty = true; };
   if ($("#hundo")) $("#hundo").onclick = () => { picks.pop(); drawTemp(); hint(); };
   if ($("#hdone")) $("#hdone").onclick = finishArea;
 }
