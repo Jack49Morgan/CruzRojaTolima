@@ -868,6 +868,11 @@ function initIncidents(map, ctrl){
     const slow = (pr, what) => Promise.race([pr, new Promise((_, rej) => setTimeout(() => rej(new Error(what + " tardó más de 25 s; revise la conexión y recargue")), 25000))]);
     try { [incs, ups] = await slow(Promise.all([IncStore.list(), IncStore.allUpdates()]), "El servidor"); }
     catch (e) { list.innerHTML = `<p class="sub">No se pudo abrir el registro de eventos (${escI(e.message)}).</p>`; return; }
+    // events that have a drone 3D model (team only): only those get the 🧊 3D button on their card
+    let con3d = new Set();
+    if (IncStore.remote && IncStore.user()) try {
+      const {data} = await slow(IncStore.client.from("modelos3d").select("incidente_id"), "Los modelos 3D");
+      con3d = new Set((data || []).map(r => r.incidente_id)); } catch {}
     byId = {}; layer.clearLayers();
     const upsBy = {}; for (const u of ups) (upsBy[u.incId] ??= []).push(u);   // newest first
     const show = filt.value === "todos" ? incs : incs.filter(i => i.estado !== "cerrado");
@@ -922,7 +927,7 @@ function initIncidents(map, ctrl){
           ${IncStore.remote && IncStore.user() && window.SATAlert && !inc.practica ? `<button type="button" class="btn" data-alert="${escI(inc.id)}" title="Avisar a todos los celulares suscritos">📣 Enviar como alerta</button>` : ""}
         </div>
         <div class="incbtns"><button type="button" class="btn sm redbtn" data-edit="${escI(inc.id)}" title="${canEdit ? "Seguimiento, actualizaciones y datos del evento" : "Seguimiento del evento (solo lectura)"}">Abrir</button>
-          ${IncStore.remote && IncStore.user() ? `<button type="button" class="btn sm" data-m3d="${escI(inc.id)}" title="Modelos 3D del dron: subir, ver, medir y marcar">🧊 3D</button>` : ""}
+          ${con3d.has(inc.id) ? `<button type="button" class="btn sm" data-m3d="${escI(inc.id)}" title="Ver el modelo 3D del dron: medir y marcar">🧊 3D</button>` : ""}
           ${ll ? `<button type="button" class="btn sm" data-zoom="${escI(inc.id)}">Mapa</button>` : `<span class="sub">Sin ubicación</span>`}
           <button type="button" class="btn sm more" data-more="${escI(inc.id)}" aria-expanded="${open}">${open ? "Menos ▴" : `Más ▾${iu.length ? ` <span class="sub">${iu.length}</span>` : ""}`}</button></div>
       </article>`);
