@@ -17,6 +17,7 @@ create table if not exists public.mapas (
 );
 alter table public.mapas enable row level security;
 grant select, insert, update, delete on public.mapas to authenticated;
+grant select on public.mapas to service_role;   -- the site's publishing job reads titles and pictures for link previews
 
 drop policy if exists "equipo ve" on public.mapas;
 drop policy if exists "equipo guarda" on public.mapas;
