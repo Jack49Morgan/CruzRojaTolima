@@ -447,7 +447,11 @@ h2 button.info{vertical-align:2px}
 #mapdlg .ch2{display:flex;gap:6px;align-items:flex-start;font-size:13px;line-height:1.35} #mapdlg .ch2 input{margin-top:2px;accent-color:#c8102e;flex:none}
 #mapdlg .mvl{max-height:210px;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:3px 12px;border:1px solid var(--line);border-radius:6px;padding:6px 8px}
 #mapdlg .mvl .mall{grid-column:1/-1;border-bottom:1px solid var(--line);padding-bottom:4px}
-#mapdlg .msel{font-size:13px;display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+#mapdlg .msel{font-size:13px;display:grid;gap:6px} #mapdlg .mselg{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+#mapdlg .mgts{gap:6px} #mapdlg .mgt{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--panel);color:var(--fg);border-radius:999px;padding:4px 12px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+#mapdlg .mgt[aria-pressed=true]{border-color:var(--navy);box-shadow:0 0 0 2px var(--navy);font-weight:600} #mapdlg #mdl_gn{flex:1;min-width:180px}
+.mdot{display:inline-block;width:12px;height:12px;border-radius:50%;border:1px solid #0004;vertical-align:-1px;margin-right:2px;flex:none}
+.mpick select{font:inherit;font-size:13px;padding:3px 6px;border-radius:6px}
 #mapdlg .mchip{display:inline-flex;align-items:center;gap:4px;background:var(--navy-soft);border-radius:999px;padding:1px 4px 1px 10px}
 #mapdlg .mchip button{border:0;background:none;color:var(--muted);cursor:pointer;font-size:12px;padding:2px 4px}
 #mapdlg .mcol{position:relative} #mapdlg .mcol input{position:absolute;opacity:0}
@@ -492,6 +496,7 @@ body.smode #map{height:max(420px,calc(100vh - 150px));border-radius:6px}
 .shdot{display:inline-block;width:11px;height:11px;border-radius:50%;border:1px solid #1b1b1b}
 #shlgmore{display:none} body.sprint #shlgmore{display:block} #shlgmore .maplegend{float:none;clear:none;margin:6px 0 0}
 #shlgmore .maplegend{box-shadow:none;border:1px solid var(--line);border-left:4px solid var(--red);margin-top:6px;display:block}
+.shgh{display:flex;align-items:center;gap:6px;font-weight:600;margin:6px 0 2px}
 .shfoot{font-size:11.5px;color:var(--muted);text-align:center}
 body.snobrand .shbrand{display:none!important}
 .snorth{background:#ffffffe6;border-radius:6px;padding:3px 4px 1px;box-shadow:0 1px 4px #0004;line-height:0}
@@ -2566,7 +2571,7 @@ function buildSegLayer(a){
 // everything is packed into the link itself (#mapa=…), so nothing is stored anywhere and the link keeps working on its own.
 // Whoever opens the link sees only that map (no dashboard), can switch the included layers on and off, inspect them and print
 // it or save it as PDF with title, legend, scale, north arrow and date. The data of each layer is read live when the map opens.
-const SH_COLORS = [["#ffd400", "Amarillo"], ["#e53935", "Rojo"], ["#1e88e5", "Azul"], ["#00c853", "Verde"], ["#ff6d00", "Naranja"]];
+const SH_COLORS = [["#ffd400", "Amarillo"], ["#e53935", "Rojo"], ["#1e88e5", "Azul"], ["#00c853", "Verde"], ["#ff6d00", "Naranja"], ["#8e24aa", "Morado"]];
 let SHARE_LAYERS = [];            // [group, [[plain label, id], …]] of the full dashboard, for the builder
 const b64u = {
   enc: bytes => { let s = ""; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
@@ -2589,7 +2594,9 @@ async function shareDecode(){
     let bytes = b64u.dec(data);
     if (k === "1") bytes = await pipeBytes(bytes, new DecompressionStream("deflate-raw"));
     const o = JSON.parse(new TextDecoder().decode(bytes)); o._raw = decodeURIComponent(m[1]);
-    o.L = Array.isArray(o.L) ? o.L : []; o.h = o.h || {}; o.x = typeof MapAdd !== "undefined" ? MapAdd.unpack(o.x) : [];
+    o.L = Array.isArray(o.L) ? o.L : []; o.h = o.h || {};
+    if (!Array.isArray(o.hg)) o.hg = Object.keys(o.h).length ? [{c:o.c, h:o.h}] : [];
+    o.hg = o.hg.filter(g => g && g.h && Object.keys(g.h).length); o.x = typeof MapAdd !== "undefined" ? MapAdd.unpack(o.x) : [];
     // links made before each Alerta Temprana had its own layer: "seg" plus the chosen alerts in o.at
     if (o.L.includes("seg")) o.L = o.L.flatMap(id => id !== "seg" ? [id] : SEG_AT.filter(a => !o.at?.length || o.at.includes(a.id)).map(a => a.lid));
     return o;
@@ -2655,9 +2662,12 @@ function addLegend(gr){
   return kinds.map(t => `<div>${addSym(t, gr.s.c, gr.s.w, gr.s.o)}${esc(gr.n)}${kinds.length > 1 ? ` <span class="sub">(${ADD_T[t].toLowerCase()}s)</span>` : ""}</div>`).join("");
 }
 
+// one layer per highlight group (each with its colour and name): [label, layer, id]
+const shGName = (S, i) => S.hg[i].n || (S.hg.length > 1 ? `Grupo ${i + 1}` : "Áreas resaltadas");
+const shareHlLayers = S => S.hg.map((g, i) => [esc(shGName(S, i)), shareHlLayer({h:g.h, c:g.c, lb:S.lb}), i ? "hl" + i : "hl"]);
 function shareHlLayer(s){
   const g = L.featureGroup(), col = s.c || SH_COLORS[0][0]; g._items = new Map();   // "municipio|name" -> polygon, for the zoom list
-  map.createPane("shl").style.zIndex = 430;
+  if (!map.getPane("shl")) map.createPane("shl").style.zIndex = 430;
   const sty = {pane:"shl", color:col, weight:3.2, opacity:1, fillColor:col, fillOpacity:0.38};
   const halo = {pane:"shl", color:"#1b1b1b", weight:5.5, opacity:0.55, fill:false, interactive:false};
   const lab = (p, t) => { if (s.lb) p.bindTooltip(esc(t), {permanent:true, direction:"center", className:"shlab"}); };
@@ -2689,7 +2699,7 @@ function shareFilterLayers(groups, hl, adds = []){
     if (want.has(id)) { if (!map.hasLayer(l)) l.addTo(map); } else { if (map.hasLayer(l)) map.removeLayer(l); ls.splice(i, 1); }
   }
   for (let i = groups.length - 1; i >= 0; i--) if (!groups[i][1].length) groups.splice(i, 1);
-  const sel = [...(hl.getLayers().length ? [["Áreas resaltadas", hl, "hl"]] : []), ...adds];
+  const sel = [...hl.filter(([, l]) => l.getLayers().length), ...adds];
   for (const [, l, id] of sel) { l._shId = id; l.addTo(map); }
   if (sel.length) groups.unshift(["Selección", sel]);
 }
@@ -2715,21 +2725,22 @@ function shareAfterMap({ctrl, hl, adds = []}){
   // where to look: the highlighted areas, else the view the builder had
   // (plus the author's own elements)
   const fit = () => { const b = L.latLngBounds([]);
-    if (hl.getLayers().length) b.extend(hl.getBounds());
+    for (const [, l] of hl) if (l.getLayers().length) b.extend(l.getBounds());
     for (const [, l] of adds) if (l.getLayers().length) b.extend(l.getBounds());
     if (b.isValid()) map.fitBounds(b, {padding:[24, 24], maxZoom:13});
     else if (Array.isArray(S.v)) map.setView([S.v[0], S.v[1]], S.v[2]); };
   fit(); box._fit = fit;
   // the list of highlighted places, each one zooms to its area
   const hlList = box.querySelector("#shhl");
-  const groups = Object.entries(S.h).map(([mn, v]) => {
+  const groups = S.hg.flatMap((g, gi) => [...(S.hg.length > 1 ? [`<div class="shgh"><span class="shsw" style="background:${g.c}61;border-color:${g.c}"></span>${esc(shGName(S, gi))}</div>`] : []),
+    ...Object.entries(g.h).map(([mn, v]) => {
     const names = v === "*" ? ["Todo el municipio"] : v.map(x => x === "*" ? "Todo el municipio" : shVName(x));
-    return `<div class="shgrp"><b>${esc(mn)}</b> <span class="sub">(${v === "*" ? "municipio" : names.length + (names.length === 1 ? " área" : " áreas")})</span><div>${names.map(n => `<button type="button" data-shz="${esc(mn)}|${esc(n)}">${esc(n)}</button>`).join("")}</div></div>`;
-  });
+    return `<div class="shgrp"><b>${esc(mn)}</b> <span class="sub">(${v === "*" ? "municipio" : names.length + (names.length === 1 ? " área" : " áreas")})</span><div>${names.map(n => `<button type="button" data-shz="${gi}|${esc(mn)}|${esc(n)}">${esc(n)}</button>`).join("")}</div></div>`; })]);
   hlList.innerHTML = groups.length ? groups.join("") : `<span class="sub">Ninguna.</span>`;
   hlList.closest(".shsec").hidden = !groups.length;
   hlList.addEventListener("click", e => { const b = e.target.closest("[data-shz]"); if (!b) return;
-    const p = hl._items.get(b.dataset.shz); if (!p) return;
+    const [gi, ...k] = b.dataset.shz.split("|"), gl = hl[gi]?.[1], p = gl?._items.get(k.join("|")); if (!p) return;
+    if (!map.hasLayer(gl)) gl.addTo(map);
     map.fitBounds(p.getBounds(), {padding:[30, 30], maxZoom:14});
     const q = p instanceof L.GeoJSON ? p.getLayers()[0] : p; q?.openPopup(); });
   // the author's own named elements, each one zooms to itself
@@ -2747,7 +2758,6 @@ function shareAfterMap({ctrl, hl, adds = []}){
   const lg = box.querySelector("#shlg");
   const sw = (fill, line, extra = "") => `<span class="shsw" style="background:${fill};border-color:${line};${extra}"></span>`;
   const items2 = {
-    hl:() => `<div>${sw((S.c || SH_COLORS[0][0]) + "61", S.c || SH_COLORS[0][0], "border-width:2.5px")}Áreas resaltadas</div>`,
     dep:() => `<div>${sw("transparent", "#17221f", "border-width:0 0 3px;border-radius:0;height:8px")}Límite departamental</div>`,
     mun:() => `<div>${sw("transparent", "#3d4a46", "border-width:0 0 1.5px;border-radius:0;height:8px")}Límite municipal</div>`,
     ver:() => `<div>${sw("transparent", "#9a7b4f", "border-width:0 0 1px;border-radius:0;height:8px")}Veredas (DANE 2020)</div>`,
@@ -2756,6 +2766,7 @@ function shareAfterMap({ctrl, hl, adds = []}){
     eq:() => `<div class="shlg-eq"><b>Sismos M3.5+</b> <span class="sub">(número = magnitud; ${S.eq ? `${shDay(S.eq.f)} a ${shDay(S.eq.t)}` : "último año"})</span><br>`
       + [["#ffd21f", "24 h"], ["#ff8a3d", "semana"], ["#c77dff", "mes"], ["#b0b7c3", "más antiguo"]].map(([c, t]) => `<span><span class="shdot" style="background:${c}"></span>${t}</span>`).join("") + `</div>`,
   };
+  S.hg.forEach((g, i) => { const c = g.c || SH_COLORS[0][0]; items2[i ? "hl" + i : "hl"] = () => `<div>${sw(c + "61", c, "border-width:2.5px")}${esc(shGName(S, i))}</div>`; });
   S.x.forEach((gr, i) => { items2["add" + i] = () => addLegend(gr);
     SH_SRC["add" + i] = gr.drawn ? "Elementos dibujados y coordenadas: autor del mapa" : `Capa agregada por el autor del mapa: ${gr.n}`; });
   const ids = new Map(); for (const o of ctrl._layers) if (o.overlay) { const id = o.layer._shId; if (id) ids.set(id, o.layer); }
@@ -2920,14 +2931,21 @@ function shareBuilder(){
   if (pb) { IncStore.ready().then(showPlan, () => {}); IncStore.onAuth(showPlan); }
   const dlg = document.createElement("dialog"); dlg.id = "mapdlg"; dlg.setAttribute("aria-labelledby", "mdl_t");
   document.body.appendChild(dlg);
-  const hl = new Map();   // municipio -> Set of vereda names ("*" = the whole municipio)
-  let col = SH_COLORS[0][0];
+  // highlight groups, each with its colour and an optional name; sel: municipio -> Set of vereda names ("*" = the whole municipio)
+  const grp = [{c:SH_COLORS[0][0], n:"", sel:new Map()}]; let cur = 0, picking = false;
+  const H = () => grp[cur].sel;
+  const gCount = g => [...g.sel.values()].reduce((a, x) => a + x.size, 0);
+  const gName = i => grp[i].n.trim() || `Grupo ${i + 1}`;
+  // a place belongs to one group only: adding it to the current group takes it out of the others
+  const hlSet = (mn, n, on) => { grp.forEach((g, i) => { if (i !== cur && on) { const x = g.sel.get(mn); x?.delete(n); if (x && !x.size) g.sel.delete(mn); } });
+    const x = H().get(mn) || new Set(); on ? x.add(n) : x.delete(n); x.size ? H().set(mn, x) : H().delete(mn); };
+  const hlOwner = (mn, n) => grp.findIndex(g => g.sel.get(mn)?.has(n));
   // own elements: [{n, s:{c, w, o}, lb, drawn?, f:[features]}]; the drawn group holds drawn shapes and typed coordinates
   const adds = []; let prev = null, drawing = null;
   const drawnGroup = () => { let g = adds.find(x => x.drawn); if (!g) { g = {n:"Puntos y dibujos", s:{...ADD_DEF}, lb:true, drawn:true, f:[]}; adds.unshift(g); } return g; };
   btn.addEventListener("click", open);
   const showPrev = () => { prev?.remove(); prev = L.featureGroup(adds.filter(g => g.f.length).map(addFeatureLayer)).addTo(map); };
-  dlg.addEventListener("close", () => { if (!drawing) { prev?.remove(); prev = null; } });
+  dlg.addEventListener("close", () => { if (!drawing && !picking) { prev?.remove(); prev = null; } });
   function open(){
     if (!map) { alert("Espere a que cargue el mapa."); return; }
     // pre-ticked: the boundaries plus whatever the user switched on (not the layers the dashboard shows by default)
@@ -2942,12 +2960,16 @@ function shareBuilder(){
       <label class="f">Para (opcional) <input type="text" id="mdl_pa" maxlength="80" placeholder="Nombre o entidad que lo recibe"></label>
       <label class="f">Notas (opcional) <textarea id="mdl_no" rows="3" maxlength="1500" placeholder="Contexto, instrucciones o fuentes"></textarea></label>
       <fieldset><legend>Resaltar veredas o municipios</legend>
+        <p class="m" style="margin:0">Puede hacer varios grupos, cada uno con su color (por ejemplo, unas veredas en rojo y otras en azul).</p>
+        <div class="row mgts" id="mdl_gt" role="group" aria-label="Grupos"></div>
+        <div class="row"><span>Color:</span>${SH_COLORS.map(([c, n]) => `<label class="mcol" title="${n}"><input type="radio" name="mdl_c" value="${c}"><span style="background:${c}"></span></label>`).join("")}
+          <input type="text" id="mdl_gn" maxlength="60" placeholder="Nombre del grupo (sale en las convenciones)" aria-label="Nombre del grupo"></div>
         <div class="row"><select id="mdl_mu" aria-label="Municipio"><option value="">Elija un municipio…</option>${munOpts}</select>
           <input type="search" id="mdl_fi" placeholder="Buscar vereda…" aria-label="Buscar vereda" disabled></div>
+        <div class="row"><button type="button" class="btn" id="mdl_pick">🖱️ Seleccionar en el mapa</button><span class="m">Toque las veredas en el mapa, o encierre varias con un área.</span></div>
         <div id="mdl_vl" class="mvl"><span class="m">Elija un municipio para ver sus veredas.</span></div>
         <div id="mdl_sel" class="msel"></div>
-        <div class="row"><span>Color:</span>${SH_COLORS.map(([c, n], i) => `<label class="mcol" title="${n}"><input type="radio" name="mdl_c" value="${c}" ${i ? "" : "checked"}><span style="background:${c}"></span></label>`).join("")}
-          <label class="ch2"><input type="checkbox" id="mdl_lb" checked> Mostrar los nombres en el mapa</label></div>
+        <label class="ch2"><input type="checkbox" id="mdl_lb" checked> Mostrar los nombres en el mapa</label>
       </fieldset>
       <fieldset><legend>Elementos propios</legend>
         <p class="m" style="margin:0">Dibuje sobre el mapa, escriba coordenadas o importe un archivo (KML, KMZ, shapefile en .zip o GeoJSON). Cada archivo queda como una capa.</p>
@@ -2975,25 +2997,43 @@ function shareBuilder(){
     const syncLayers = () => { const ch = new Set([...dlg.querySelectorAll(".mlayers input:checked")].map(i => i.value));
       $("#mdl_eq").hidden = !ch.has("eq"); };
     dlg.querySelector(".mlayers").addEventListener("change", syncLayers); syncLayers();
-    dlg.querySelectorAll("[name=mdl_c]").forEach(r => { r.checked = r.value === col; r.onchange = () => col = r.value; });
+    const drawGroups = () => {
+      $("#mdl_gt").innerHTML = grp.map((g, i) => `<button type="button" class="mgt" data-gi="${i}" aria-pressed="${i === cur}"><span class="mdot" style="background:${g.c}"></span>${esc(gName(i))} <span class="m">(${gCount(g)})</span></button>`).join("")
+        + `<button type="button" class="mgt" data-gadd>＋ Otro grupo</button>` + (grp.length > 1 ? `<button type="button" class="mgt mrm" data-gdel>Quitar ${esc(gName(cur))}</button>` : "");
+      dlg.querySelectorAll("[name=mdl_c]").forEach(r => r.checked = r.value === grp[cur].c);
+      $("#mdl_gn").value = grp[cur].n; };
+    dlg.querySelectorAll("[name=mdl_c]").forEach(r => r.onchange = () => { grp[cur].c = r.value; drawGroups(); drawSel(); });
+    $("#mdl_gn").oninput = () => { grp[cur].n = $("#mdl_gn").value; };
+    $("#mdl_gn").onchange = () => { drawGroups(); drawSel(); };
+    $("#mdl_gn").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); e.target.blur(); } };
+    $("#mdl_gt").onclick = e => { const b = e.target.closest("button"); if (!b) return;
+      if (b.dataset.gi != null) cur = +b.dataset.gi;
+      else if (b.dataset.gadd != null) { const used = new Set(grp.map(g => g.c)); grp.push({c:(SH_COLORS.find(([c]) => !used.has(c)) || SH_COLORS[grp.length % SH_COLORS.length])[0], n:"", sel:new Map()}); cur = grp.length - 1; }
+      else if (b.dataset.gdel != null && grp.length > 1) { if (gCount(grp[cur]) && !confirm(`¿Quitar ${gName(cur)} y sus ${gCount(grp[cur])} áreas?`)) return; grp.splice(cur, 1); cur = Math.max(0, cur - 1); }
+      drawGroups(); listV(); drawSel(); };
+    $("#mdl_pick").onclick = () => startPick($("#mdl_mu").value);
     const listV = () => {
       const mn = $("#mdl_mu").value, box = $("#mdl_vl"); $("#mdl_fi").disabled = !mn;
       if (!mn) { box.innerHTML = `<span class="m">Elija un municipio para ver sus veredas.</span>`; return; }
-      const q = segNorm($("#mdl_fi").value), set = hl.get(mn) || new Set();
+      const q = segNorm($("#mdl_fi").value), set = H().get(mn) || new Set();
+      const other = n => { const k = hlOwner(mn, n); return k >= 0 && k !== cur ? ` <span class="mdot" style="background:${grp[k].c}" title="En ${esc(gName(k))}"></span>` : ""; };
       const vs = shVer(mn).map(([f]) => f[1]).filter((n, i, a) => a.indexOf(n) === i).sort((a, b) => a.localeCompare(b, "es"));
-      box.innerHTML = `<label class="ch2 mall"><input type="checkbox" value="*" ${set.has("*") ? "checked" : ""}> <b>Todo el municipio de ${esc(mn)}</b></label>`
-        + vs.filter(n => !q || segNorm(n).includes(q)).map(n => `<label class="ch2"><input type="checkbox" value="${esc(n)}" ${set.has(n) ? "checked" : ""}> ${esc(shVName(n))}</label>`).join("");
+      box.innerHTML = `<label class="ch2 mall"><input type="checkbox" value="*" ${set.has("*") ? "checked" : ""}> <b>Todo el municipio de ${esc(mn)}</b>${other("*")}</label>`
+        + vs.filter(n => !q || segNorm(n).includes(q)).map(n => `<label class="ch2"><input type="checkbox" value="${esc(n)}" ${set.has(n) ? "checked" : ""}> ${esc(shVName(n))}${other(n)}</label>`).join("");
     };
-    const drawSel = () => { const tot = [...hl.values()].reduce((a, s) => a + s.size, 0);
-      $("#mdl_sel").innerHTML = tot ? `<b>Resaltadas (${tot}):</b> ` + [...hl].map(([mn, s]) => [...s].map(n =>
-        `<span class="mchip">${esc(n === "*" ? "Municipio " + mn : shVName(n) + " · " + mn)}<button type="button" data-rm="${esc(mn)}|${esc(n)}" aria-label="Quitar">✕</button></span>`).join("")).join("") : ""; };
+    function drawSel(){
+      $("#mdl_sel").innerHTML = grp.map((g, gi) => { const tot = gCount(g); if (!tot) return "";
+        return `<div class="mselg"><b><span class="mdot" style="background:${g.c}"></span>${esc(gName(gi))} (${tot}):</b> ` + [...g.sel].map(([mn, s]) => [...s].map(n =>
+          `<span class="mchip">${esc(n === "*" ? "Municipio " + mn : shVName(n) + " · " + mn)}<button type="button" data-rm="${gi}|${esc(mn)}|${esc(n)}" aria-label="Quitar">✕</button></span>`).join("")).join("") + `</div>`; }).join("");
+      $("#mdl_gt").querySelectorAll("[data-gi]").forEach(b => b.querySelector(".m").textContent = `(${gCount(grp[+b.dataset.gi])})`); }
     $("#mdl_mu").onchange = () => { $("#mdl_fi").value = ""; listV(); };
     $("#mdl_fi").oninput = listV;
     $("#mdl_vl").onchange = e => { const i = e.target; if (!i.matches("input")) return; const mn = $("#mdl_mu").value;
-      const s = hl.get(mn) || new Set(); i.checked ? s.add(i.value) : s.delete(i.value); s.size ? hl.set(mn, s) : hl.delete(mn); drawSel(); };
-    $("#mdl_sel").onclick = e => { const b = e.target.closest("[data-rm]"); if (!b) return; const [mn, n] = b.dataset.rm.split("|");
-      const s = hl.get(mn); s?.delete(n); if (s && !s.size) hl.delete(mn); drawSel(); if ($("#mdl_mu").value === mn) listV(); };
-    listV(); drawSel();
+      hlSet(mn, i.value, i.checked); drawSel(); listV(); };
+    $("#mdl_sel").onclick = e => { const b = e.target.closest("[data-rm]"); if (!b) return; const [gi, mn, ...r] = b.dataset.rm.split("|"), n = r.join("|");
+      const s = grp[gi]?.sel.get(mn); s?.delete(n); if (s && !s.size) grp[gi].sel.delete(mn); drawSel(); if ($("#mdl_mu").value === mn) listV(); };
+    drawGroups(); listV(); drawSel();
+    dlg._hlRedraw = () => { drawGroups(); listV(); drawSel(); };
     // ---- own elements
     const COLS = [["#c8102e", "Rojo"], ["#1e88e5", "Azul"], ["#2e7d32", "Verde"], ["#f57c00", "Naranja"], ["#8e24aa", "Morado"], ["#fdd835", "Amarillo"], ["#6d4c41", "Café"], ["#17221f", "Negro"], ["#ffffff", "Blanco"]];
     const WS = [1, 2, 3, 4, 6], OS = [[0, "sin relleno"], [0.15, "15 %"], [0.25, "25 %"], [0.4, "40 %"], [0.6, "60 %"]];
@@ -3049,12 +3089,13 @@ function shareBuilder(){
     const build = async () => {
       const t = $("#mdl_ti").value.trim(); if (!t) { $("#mdl_ti").focus(); throw new Error("Escriba un título para el mapa."); }
       const L_ = [...dlg.querySelectorAll(".mlayers input:checked")].map(i => i.value);
-      const h = {}; for (const [mn, s] of hl) h[mn] = s.size === 1 && s.has("*") ? "*" : [...s];
+      const hg = grp.filter(g => g.sel.size).map(g => { const h = {}; for (const [mn, s] of g.sel) h[mn] = s.size === 1 && s.has("*") ? "*" : [...s];
+        return {c:g.c, n:g.n.trim() || undefined, h}; });
       const xs = adds.filter(g => g.f.length);
-      if (!L_.length && !Object.keys(h).length && !xs.length) throw new Error("Elija al menos una capa, un área para resaltar o un elemento propio.");
+      if (!L_.length && !hg.length && !xs.length) throw new Error("Elija al menos una capa, un área para resaltar o un elemento propio.");
       const c = map.getCenter();
       const o = {t, p:$("#mdl_pa").value.trim() || undefined, n:$("#mdl_no").value.trim() || undefined, a:IncStore.handle?.() || undefined,
-        d:new Date().toISOString().slice(0, 16) + "Z", L:L_, h, c:col, lb:$("#mdl_lb").checked ? 1 : 0, b:$("#mdl_b").value,
+        d:new Date().toISOString().slice(0, 16) + "Z", L:L_, hg, lb:$("#mdl_lb").checked ? 1 : 0, b:$("#mdl_b").value,
         v:[+c.lat.toFixed(4), +c.lng.toFixed(4), map.getZoom()]};
       if (L_.includes("eq")) { const f = $("#mdl_ef").value, to = $("#mdl_et").value; if (f && to && f <= to) o.eq = {f, t:to}; }
       if ($("#mdl_logo").checked) o.g = 1;
@@ -3090,6 +3131,54 @@ function shareBuilder(){
       out.scrollIntoView({block:"nearest"});
     } catch (e) { msg(`<span class="bad">${esc(e.message)}</span>`); } };
     dlg.showModal(); showPrev();
+  }
+  // ---- choosing veredas on the dashboard map: tap one to add it to the current group (tap again to take it out),
+  // or enclose several with an area; the dialog hides meanwhile and a bar over the map guides the user
+  function startPick(mn0){
+    picking = true; dlg.close(); map.closePopup();
+    if (!map.getPane("shpick")) map.createPane("shpick").style.zIndex = 640;   // over the dashboard's layers, under popups
+    const mc = map.getContainer(), ren = L.canvas({padding:0.4, pane:"shpick"}), lay = L.featureGroup().addTo(map), tmp = L.featureGroup().addTo(map), polys = [];
+    const sty = (mn, n) => { const k = hlOwner(mn, n);
+      return k < 0 ? {renderer:ren, color:"#3d4a46", weight:0.7, opacity:0.8, fillColor:"#ffffff", fillOpacity:0.05}
+        : {renderer:ren, color:grp[k].c, weight:2.2, opacity:1, fillColor:grp[k].c, fillOpacity:0.5}; };
+    const bar = L.DomUtil.create("div", "mdraw mpick", mc); L.DomEvent.disableClickPropagation(bar); L.DomEvent.disableScrollPropagation(bar);
+    let area = null;   // vertices while enclosing ([lat, lng])
+    const drawBar = () => {
+      const opts = grp.map((g, i) => `<option value="${i}" ${i === cur ? "selected" : ""}>${esc(gName(i))}</option>`).join("") + `<option value="new">＋ Otro grupo</option>`;
+      bar.innerHTML = area ? `<b>Encerrar varias</b> <span>Toque los vértices del área; se agregan las veredas cuyo centro quede dentro.</span><span class="mdb"><button type="button" class="btn" data-a="undo">Deshacer</button><button type="button" class="btn go" data-a="apply" ${area.length < 3 ? "disabled" : ""}>Agregar</button><button type="button" class="btn" data-a="noarea">Cancelar</button></span>`
+        : `<b>Seleccionar veredas</b> <span class="mdot" style="background:${grp[cur].c}"></span><select data-a="grp" aria-label="Grupo">${opts}</select> <span>${gCount(grp[cur])} en este grupo. Toque una vereda para agregarla o quitarla.</span>`
+          + `<span class="mdb"><button type="button" class="btn" data-a="area">⬟ Encerrar varias</button><button type="button" class="btn go" data-a="ok">Listo</button></span>`; };
+    VEREDAS.f.forEach(f => { const mn = VEREDAS.m[f[0]], n = f[1];
+      const p = L.polygon(f[2].map(rs => rs.map(decPoly)), sty(mn, n)); p._v = [mn, n];
+      p.bindTooltip(`<b>${esc(shVName(n))}</b><br>${esc(mn)}`, {sticky:true, direction:"top", className:"muntip"});
+      p.on("click", ev => { L.DomEvent.stop(ev); if (area) return; hlSet(mn, n, hlOwner(mn, n) !== cur); restyle(mn, n); drawBar(); });
+      p.addTo(lay); polys.push(p); });
+    const restyle = (mn, n) => polys.forEach(p => { if (p._v[0] === mn && p._v[1] === n) p.setStyle(sty(mn, n)); });
+    const fitTo = mn0 ? polys.filter(p => p._v[0] === mn0) : [];
+    if (fitTo.length) map.fitBounds(L.featureGroup(fitTo).getBounds(), {padding:[20, 20]});
+    mc.classList.add("measuring"); map.doubleClickZoom.disable(); drawBar();
+    mc.scrollIntoView({block:"center", behavior:"smooth"});
+    const redrawArea = () => { tmp.clearLayers(); if (!area) return;
+      if (area.length > 1) L.polygon(area, {color:"#0b2a5b", weight:2.5, dashArray:"6 4", fillOpacity:0.08, interactive:false}).addTo(tmp);
+      area.forEach(p => L.circleMarker(p, {radius:5, color:"#fff", weight:2, fillColor:"#0b2a5b", fillOpacity:1, interactive:false}).addTo(tmp)); };
+    const onClick = ev => { if (!area || ev.target.closest(".leaflet-control, .leaflet-popup, .mdraw")) return;
+      if (map.dragging && map.dragging.moved()) return;
+      ev.stopImmediatePropagation(); ev.preventDefault();
+      const ll = map.mouseEventToLatLng(ev); area.push([ll.lat, ll.lng]); redrawArea(); drawBar(); };
+    mc.addEventListener("click", onClick, true);
+    bar.addEventListener("change", e => { if (e.target.dataset.a !== "grp") return; const v = e.target.value;
+      if (v === "new") { const used = new Set(grp.map(g => g.c)); grp.push({c:(SH_COLORS.find(([c]) => !used.has(c)) || SH_COLORS[grp.length % SH_COLORS.length])[0], n:"", sel:new Map()}); cur = grp.length - 1; }
+      else cur = +v; drawBar(); });
+    bar.addEventListener("click", e => { const a = e.target.closest("button[data-a]")?.dataset.a; if (!a) return;
+      if (a === "area") { area = []; map.closePopup(); }
+      else if (a === "undo") area.pop();
+      else if (a === "noarea") area = null;
+      else if (a === "apply") { const ring = area.map(([la, lo]) => [lo, la]);
+        for (const p of polys) { const c = p.getCenter(); if (inRingP(c.lng, c.lat, ring)) { hlSet(p._v[0], p._v[1], true); p.setStyle(sty(...p._v)); } }
+        area = null; }
+      else if (a === "ok") { mc.removeEventListener("click", onClick, true); mc.classList.remove("measuring"); map.doubleClickZoom.enable();
+        lay.remove(); tmp.remove(); bar.remove(); picking = false; dlg.showModal(); showPrev(); dlg._hlRedraw?.(); return; }
+      redrawArea(); drawBar(); });
   }
   // ---- drawing on the dashboard map: the dialog hides, a bar over the map guides the user
   function startDraw(t){
@@ -3988,7 +4077,7 @@ function renderMap(){
     for (const o of Object.values(SAT)) if (!inGroup.has(o.layer)) LAYER_GROUPS.find(([g]) => g === "Clima actual")[1].push(satL(Object.keys(SAT).find(k => SAT[k] === o)));
     for (const [, ls] of LAYER_GROUPS) for (const [, l, id] of ls) l._shId = id;
     SHARE_LAYERS = LAYER_GROUPS.map(([g, ls]) => [g, ls.map(([lab, l, id]) => [plainLabel(lab), id, l])]);
-    const shHl = SHARE ? shareHlLayer(SHARE) : null;
+    const shHl = SHARE ? shareHlLayers(SHARE) : null;
     const shAdd = SHARE ? SHARE.x.map((gr, i) => [esc(gr.n), addFeatureLayer(gr), "add" + i]) : [];
     if (SHARE) shareFilterLayers(LAYER_GROUPS, shHl, shAdd);
     const groupOf = new Map();
