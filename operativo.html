@@ -20,7 +20,8 @@
 <script src="vendor/proj4-2.15.0/proj4.js" data-export="drop"></script>
 <script src="mapadd.js?v=2" data-export="drop"></script>
 <script src="vendor/geotiff-2.1.3/geotiff.js" data-export="inline"></script>
-<script src="operativo.js?v=6" data-export="inline"></script>
+<script src="operativo.js?v=7" data-export="inline"></script>
+<script src="opdem.js?v=1" data-export="inline"></script>
 <script src="opexport.js?v=5" data-export="inline"></script>
 <style>
 :root{
@@ -126,6 +127,12 @@ body.campo .leaflet-bottom.leaflet-left{bottom:96px}
 #quick button.on{outline:3px solid var(--navy)}
 #hint:not([hidden])~#quick{display:none}
 #hint{flex-wrap:wrap}
+#alt{position:absolute;right:10px;bottom:22px;z-index:900;background:#1d2733e6;color:#fff;border-radius:8px;padding:3px 8px;font:12.5px var(--mono,monospace);pointer-events:none}
+.ramp{display:inline-block;width:16px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:6px;border:1px solid #0003}
+.vol{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:13.5px;margin:6px 0}.vol b{font-variant-numeric:tabular-nums}
+.vol .c{color:#c0392b}.vol .f{color:#1f6fb2}
+.vbases label{display:flex;gap:8px;align-items:flex-start;margin:5px 0;line-height:1.3;font-size:13.5px}.vbases input{margin-top:3px}
+.vbases .muted{font-size:12px}
 #toast{position:absolute;left:50%;bottom:28px;transform:translateX(-50%);z-index:1001;background:#1d2733;color:#fff;border-radius:10px;padding:7px 10px;display:flex;gap:10px;align-items:center;font-size:13.5px;box-shadow:0 2px 10px #0005}
 #ask{border:0;border-radius:12px;padding:16px;max-width:min(420px,92vw)}#ask .ft{display:flex;flex-direction:row-reverse;gap:8px;justify-content:flex-start}
 #toast .btn{background:#fff;color:#1d2733}
@@ -254,6 +261,7 @@ dl.info>div{display:contents}
 <div class="stage" id="stage" hidden>
   <div id="mapwrap"><div id="map"></div>
   <div id="hint" hidden></div>
+  <div id="alt" hidden></div>
   <div id="toast" hidden></div>
   <div id="campo" hidden><button type="button" data-t="foto">📷<span>Foto</span></button><button type="button" data-t="fallecido"><i class="cs" data-s="fallecido"></i><span>Fallecido</span></button><button type="button" data-t="dano_parcial"><i class="cs" data-s="dano_parcial"></i><span>Daño parcial</span></button><button type="button" data-t="dano_total"><i class="cs" data-s="dano_total"></i><span>Daño total</span></button><button type="button" data-t="waypoint"><i class="cs" data-s="waypoint"></i><span>Waypoint</span></button><button type="button" data-t="ubicacion" id="cubic">📍<span>Mi ubicación</span></button>
     <input type="file" id="cfoto" accept="image/*" capture="environment" hidden></div>
@@ -408,7 +416,7 @@ function openPlan(){
   lgd = L.control({position:"bottomleft"}); lgd.onAdd = () => { const c = L.DomUtil.create("div", "lgd" + (matchMedia("(max-width:900px)").matches ? " min" : "")); L.DomEvent.disableClickPropagation(c); L.DomEvent.disableScrollPropagation(c); return c; }; lgd.addTo(map);
   if (d.vista) map.setView(d.vista.c, d.vista.z); else fitAll(true);
   if (canEdit) { map.on("moveend", () => { d.vista = {c:[+map.getCenter().lat.toFixed(6), +map.getCenter().lng.toFixed(6)], z:map.getZoom()}; save(); }); initDraw(); }
-  drawOrthos(); drawVectors(); drawElems(); drawFotos(); panes(); campoStart();
+  drawOrthos(); drawVectors(); drawElems(); drawFotos(); panes(); campoStart(); altReadout();
   $$(".tabs [data-tab]").forEach(b => b.onclick = () => { $$(".tabs [data-tab]").forEach(x => x.classList.toggle("on", x === b));
     $$(".pane").forEach(p => p.hidden = p.id !== "p-" + b.dataset.tab); $("#side").classList.remove("min"); setTimeout(() => map.invalidateSize(), 50); });
   $("#sidetg").onclick = () => { const s = $("#side"); s.classList.toggle("min"); $("#sidetg").textContent = s.classList.contains("min") ? "▴" : "▾"; setTimeout(() => map.invalidateSize(), 50); };
@@ -495,11 +503,199 @@ function addOrtho(){
   };
 }
 
+// ---------- elevation models (DSM / DTM) and the 📦 volume tool ----------
+const DEM_TIPOS = {dsm:"DSM: superficie (con techos, árboles y escombro)", dtm:"DTM: terreno desnudo", dem:"Modelo de elevación"};
+const dems = () => D().capas.filter(c => c.dem);
+const gridCache = {};
+// the height grid of an elevation layer, read once per page
+function demGrid(c){
+  const r = c.dem.ruta;
+  return gridCache[r] ??= (async () => { const u = urls[r]; if (!u) throw new Error("No se pudo abrir el modelo de elevación (sin conexión o sin permiso).");
+    return OpDem.decode(await (await fetch(u)).blob()); })().catch(err => { delete gridCache[r]; throw err; });
+}
+// which model a volume is measured on: the one it was measured on, else the visible one under it
+function demFor(e){
+  const ds = dems(); if (!ds.length) return null;
+  const byId = e?.vol?.capa && ds.find(c => c.id === e.vol.capa); if (byId) return byId;
+  const ctr = e && L.latLngBounds(geomPts(e)).getCenter(), on = c => !ctr || L.latLngBounds(c.bounds).contains(ctr);
+  return [...ds].reverse().find(c => c.visible !== false && on(c)) || [...ds].reverse().find(on) || ds[ds.length - 1];
+}
+const fmtV = v => OpDem.fmtV(v);
+function volText(v){ return `corte ${fmtV(v.corte)} · relleno ${fmtV(v.relleno)} · área ${OpUtil.fmtA(v.area)}`; }
+async function volCompute(pts, {capa, base, cota, otra}){
+  const c = D().capas.find(x => x.id === capa); if (!c?.dem) throw new Error("El modelo de elevación de esta medida ya no está en el plan.");
+  const g = await demGrid(c);
+  const o = base === "capa" ? D().capas.find(x => x.id === otra && x.dem) : null;
+  if (base === "capa" && !o) throw new Error("Escoja el otro modelo de elevación.");
+  const res = OpDem.volume(g, pts, {base, cota, otra:o ? await demGrid(o) : null});
+  return {g, res};
+}
+const volKeep = (opt, res) => { const {_d, ...r} = res; return {capa:opt.capa, base:opt.base, cota:opt.base === "cota" ? +opt.cota : undefined, otra:opt.base === "capa" ? opt.otra : undefined, ...r, fecha:new Date().toISOString()}; };
+async function volRecalc(e){ const v = e.vol || {}, opt = {capa:v.capa || demFor(e)?.id, base:v.base || "plano", cota:v.cota, otra:v.otra};
+  const {res} = await volCompute(e.g.c, opt); e.vol = volKeep(opt, res); return res; }
+function volResHtml(v, short){
+  const B = OpDem.BASES[v.base] || {n:v.base}, lvl = v.nivel != null ? ` (${OpDem.fmtZ(v.nivel)} s. n. m.)` : "";
+  return `<div class="vol"><span>Corte (sobre la base)</span><b class="c">${fmtV(v.corte)}</b><span>Relleno (bajo la base)</span><b class="f">${fmtV(v.relleno)}</b>
+    <span>Neto</span><b>${fmtV(v.neto)}</b><span>Área</span><b>${OpUtil.fmtA(v.area)}</b>
+    ${v.alto ? `<span>Altura máx.</span><b>${OpDem.fmtZ(v.alto)}</b>` : ""}${v.hondo ? `<span>Profundidad máx.</span><b>${OpDem.fmtZ(v.hondo)}</b>` : ""}</div>
+    <div class="muted small">Base: ${esc(B.n)}${lvl}${short ? "" : ` · celda de ${(v.celda * 100).toFixed(0)} cm`}${v.cob < .97 ? ` · <span class="bad">${Math.round((1 - v.cob) * 100)} % del área sin datos (se completó con el promedio)</span>` : ""}</div>`;
+}
+function volPopupHtml(e){
+  const c = e.vol && D().capas.find(x => x.id === e.vol.capa);
+  return `<div class="pt">📦 ${esc(elemLabel(e))}</div>${e.vol ? volResHtml(e.vol, true) : `<div class="muted small">Sin calcular.</div>`}
+    ${c ? `<div class="muted small">Sobre ⛰️ ${esc(c.nombre)}</div>` : ""}<div class="muted small" id="volpic"></div>
+    ${e.resp ? `<div class="small"><b>Responsable:</b> ${esc(e.resp)}</div>` : ""}${e.nota ? `<div style="white-space:pre-wrap;margin-top:4px">${esc(e.nota)}</div>` : ""}
+    <div class="pb">${canEdit ? `<button class="btn sm" data-a="ed">📦 Base y datos</button><button class="btn sm" data-a="sh">⬠ Forma</button><button class="btn sm" data-a="rm">🗑️</button>` : `<button class="btn sm" data-a="vb">📦 Probar otra base</button>`}</div>`;
+}
+// the cut (red) and fill (blue) drawn over the map while the popup is open
+let volLayer = null;
+function volShow(g, res){ volHide(); const p = OpDem.picture(g, res); volLayer = L.imageOverlay(p.url, p.bounds, {pane:"zonas", opacity:.85, interactive:false}).addTo(map); }
+function volHide(){ if (volLayer) { map.removeLayer(volLayer); volLayer = null; } }
+function volPopupBind(e, pp){
+  const el = pp.getElement();
+  el.querySelector("[data-a=vb]")?.addEventListener("click", () => { map.closePopup(); volDialog(e, false, true); });
+  if (!e.vol) return;
+  const box = el.querySelector("#volpic"); box.textContent = "Dibujando corte y relleno…";
+  volCompute(e.g.c, e.vol).then(({g, res}) => { if (!map.hasLayer(pp)) return; volShow(g, res);
+    box.innerHTML = `<span style="color:#c0392b">■</span> corte · <span style="color:#1f6fb2">■</span> relleno`; })
+    .catch(err => box.textContent = "⚠️ " + err.message);
+  map.once("popupclose", volHide);
+}
+// name, model and base of a volume; the numbers update as the options change. ro: someone without an account tries another base (not saved)
+function volDialog(e, isNew, ro){
+  const ds = dems(), c0 = demFor(e), v = e.vol || {};
+  if (!c0) return aviso("Agregue primero un modelo de elevación (DSM o DTM) en la pestaña Capas.");
+  const otras = id => ds.filter(c => c.id !== id);
+  const baseList = Object.entries(OpDem.BASES).filter(([k]) => k !== "capa" || ds.length > 1);
+  const b0 = v.base || "plano";
+  dialog(isNew ? "📦 Nuevo volumen" : ro ? "📦 Probar otra base" : "📦 Volumen", `
+    ${ro ? `<div class="muted small" style="margin-bottom:8px">Solo para ver: no cambia el plan.</div>` : `<label class="f"><span>Nombre</span><input id="vnom" value="${esc(e.nombre || "")}" placeholder="Ej.: Derrumbe vía a Juntas, escombro bloque B"></label>`}
+    ${ds.length > 1 ? `<label class="f"><span>Medir sobre</span><select id="vcapa">${ds.map(c => `<option value="${c.id}" ${c.id === c0.id ? "selected" : ""}>⛰️ ${esc(c.nombre)}</option>`).join("")}</select></label>` : ""}
+    <div class="small"><b>¿Desde qué base se mide?</b></div>
+    <div class="vbases">${baseList.map(([k, b]) => `<label><input type="radio" name="vb" value="${k}" ${k === b0 ? "checked" : ""}><span><b>${esc(b.n)}</b><br><span class="muted">${esc(b.d)}</span></span></label>`).join("")}</div>
+    <div id="vcotaw" hidden><label class="f"><span>Altura de la base (m s. n. m.)</span><input id="vcota" type="number" step="0.1" inputmode="decimal" value="${v.cota ?? ""}"></label></div>
+    <div id="votraw" hidden><label class="f"><span>Comparar con</span><select id="votra"></select></label>
+      <div class="muted small">Corte = lo que hay de más en el modelo de arriba (p. ej. escombro o derrumbe depositado); relleno = lo que falta (material que se fue).</div></div>
+    <div id="vres" style="margin:10px 0;min-height:60px"></div>
+    ${ro ? "" : `<label class="f"><span>Responsable / a cargo</span><input id="vresp" value="${esc(e.resp || "")}"></label>
+    <label class="f"><span>Información para el operativo</span><textarea id="vnota" rows="3" placeholder="Qué material es, maquinaria necesaria, viajes de volqueta…">${esc(e.nota || "")}</textarea></label>`}`,
+    ro ? [["Cerrar"]] : [["Cancelar"], ["Guardar", "red", "ok"]]);
+  const opt = () => { const capa = $("#vcapa")?.value || c0.id, base = $$("[name=vb]").find(r => r.checked)?.value || "plano";
+    return {capa, base, cota:$("#vcota").value === "" ? null : +$("#vcota").value, otra:$("#votra").value}; };
+  let last = null, seq = 0;
+  const run = async () => {
+    const o = opt(), my = ++seq;
+    $("#vcotaw").hidden = o.base !== "cota"; $("#votraw").hidden = o.base !== "capa";
+    const sel = $("#votra"), prev = sel.value || v.otra;
+    sel.innerHTML = otras(o.capa).map(c => `<option value="${c.id}">⛰️ ${esc(c.nombre)}</option>`).join(""); if (otras(o.capa).some(c => c.id === prev)) sel.value = prev;
+    o.otra = sel.value;
+    const box = $("#vres"); box.innerHTML = `<span class="muted small">Calculando…</span>`; last = null;
+    if (o.base === "cota" && o.cota == null) { // suggest the lowest point of the border
+      try { const {res} = await volCompute(e.g.c, {...o, base:"bajo"}); if (my !== seq) return; $("#vcota").value = o.cota = res.nivel; } catch {} }
+    try { await new Promise(r => setTimeout(r, 20)); const {res} = await volCompute(e.g.c, o); if (my !== seq) return;
+      last = {o, res}; box.innerHTML = volResHtml(volKeep(o, res)); }
+    catch (err) { if (my === seq) box.innerHTML = `<span class="bad small">${esc(err.message)}</span>`; }
+  };
+  $$("[name=vb]").forEach(r => r.onchange = run); $("#vcapa")?.addEventListener("change", run); $("#votra").onchange = run;
+  let ct; $("#vcota").oninput = () => { clearTimeout(ct); ct = setTimeout(run, 400); };
+  run();
+  if (ro) return;
+  setTimeout(() => $("#vnom")?.focus(), 50);
+  $("#dlgf [data-v=ok]").onclick = ev => { ev.preventDefault();
+    if (!last) return toast("Espere el cálculo, o corrija el error que aparece.");
+    snap();
+    e.nombre = $("#vnom").value.trim(); e.resp = $("#vresp").value.trim(); e.nota = $("#vnota").value.trim(); e.vol = volKeep(last.o, last.res);
+    if (isNew) D().elementos.push(e);
+    $("#dlg").close(); save(); drawElems(); panes(); setTimeout(() => popup(e), 100); };
+  if (!isNew) { $("#dlgf [data-v=ok]").insertAdjacentHTML("beforebegin", `<button class="btn" type="button" id="edel">🗑️ Borrar</button>`);
+    $("#edel").onclick = () => { $("#dlg").close(); removeElem(e); }; }
+}
+// someone viewing a shared plan measures a volume for themselves (tap the corners, then Terminar; not saved)
+function volTemp(c){
+  stopTool(); const pts = [], line = L.polyline([], {color:"#7b2cbf", weight:2.5, dashArray:"5 4"}).addTo(map);
+  drawing = {cat:"volumen", free:() => { map.removeLayer(line); }};
+  map.getContainer().style.cursor = "crosshair";
+  drawing.click = ev => { pts.push([ev.latlng.lat, ev.latlng.lng]); line.setLatLngs([...pts, pts[0]]); };
+  map.on("click", drawing.click);
+  hint(`<b>Volumen</b>: toque alrededor de lo que quiere medir y luego Terminar. No se guarda en el plan.`, [["Terminar", "red", "ok"], ["Cancelar", "", "x"]]);
+  $("#hint [data-h=x]").onclick = stopTool;
+  $("#hint [data-h=ok]").onclick = () => { if (pts.length < 3) return toast("Toque al menos 3 puntos."); const p = pts.slice(); stopTool();
+    volDialog({id:"tmp", cat:"volumen", g:{t:"pg", c:p}, nombre:"", vol:{capa:c.id, base:"plano"}}, false, true); };
+}
+// add a DSM / DTM: read here, warped to the map's grid, stored as a coloured relief + a compact height grid
+function addDem(){
+  const body = `<p class="small" style="margin-top:0">GeoTIFF de alturas de una sola banda: de ODM/WebODM <i>odm_dsm.tif</i> (superficie) u <i>odm_dtm.tif</i> (terreno), DJI Terra, Pix4D, o un DEM (IGAC, ALOS…). Se lee en este equipo; el archivo original no se sube.</p>
+    <input type="file" id="dtiff" accept=".tif,.tiff,image/tiff">
+    <div id="dinfo" class="small" style="margin-top:10px"></div>`;
+  dialog("⛰️ Agregar modelo de elevación", body, [["Cancelar"], ["Agregar al plan", "red", "go"]]);
+  const go = $("#dlgf [data-v=go]"); go.disabled = true;
+  let info = null, file = null;
+  const view = map.getBounds(), vb = [[view.getSouth(), view.getWest()], [view.getNorth(), view.getEast()]];
+  const extent = clip => { let [s, w, n, e] = info.ll; if (clip) { s = Math.max(s, vb[0][0]); w = Math.max(w, vb[0][1]); n = Math.min(n, vb[1][0]); e = Math.min(e, vb[1][1]); }
+    if (s >= n || w >= e) return 0; return Math.max((n - s) * 111320, (e - w) * 111320 * Math.cos((s + n) / 2 * Math.PI / 180)); };
+  const cm = (p, clip) => { const ext = extent(clip); return ext ? (Math.max(info.gsd, ext / p) * 100) : 0; };
+  const fmtCm = v => v >= 100 ? (v / 100).toFixed(v >= 1000 ? 0 : 1).replace(".", ",") + " m/px" : v.toFixed(1).replace(".", ",") + " cm/px";
+  $("#dtiff").onchange = async ev => { file = ev.target.files[0]; if (!file) return; info = null; go.disabled = true;
+    const ti = $("#dinfo"); ti.innerHTML = "Leyendo el archivo…";
+    try { info = await OpUtil.tiffInfo(file); if (info.bands > 2 && info.bits === 8) throw new Error("Este GeoTIFF es una foto en colores (ortomosaico). Agréguelo con ＋ Ortomosaico; aquí va el DSM o DTM."); }
+    catch (err) { ti.innerHTML = `<span class="bad">${esc(err.message)}</span>`; return; }
+    const lv = L.latLngBounds(vb), lm = L.latLngBounds([[info.ll[0], info.ll[1]], [info.ll[2], info.ll[3]]]);
+    const big = extent(false) > 4 * Math.max(200, extent(true)) && lm.intersects(lv);
+    const nm = file.name.toLowerCase(), tipo = /dtm|terreno|ground|bare/.test(nm) ? "dtm" : /dsm|superficie|surface/.test(nm) ? "dsm" : "dem";
+    ti.innerHTML = `<div><b>${esc(file.name)}</b> · ${OpUtil.fmtMB(file.size)}</div>
+      <div>${info.W.toLocaleString("es-CO")} × ${info.H.toLocaleString("es-CO")} px · ${fmtCm(info.gsd * 100)} · ${esc(info.proj)}${info.bands > 1 ? ` · ${info.bands} bandas (se usa la primera)` : ""}</div>
+      <label class="f" style="margin-top:10px"><span>Nombre</span><input id="dnom" value="${esc(file.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " "))}"></label>
+      <label class="f"><span>Qué es</span><select id="dtipo">${Object.entries(DEM_TIPOS).map(([k, n]) => `<option value="${k}" ${k === tipo ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></label>
+      ${big ? `<label class="small" style="display:flex;gap:6px;margin:4px 0 8px"><input type="checkbox" id="dclip" checked> Usar solo la parte que se ve ahora en el mapa (este modelo cubre un área mucho más grande; así queda más detallado y liviano)</label>` : ""}
+      <label class="f"><span>Detalle</span><select id="dcal"></select></label>
+      <div class="muted">Normal sirve para medir volúmenes en un derrumbe o una edificación. Alta da más precisión en montones pequeños pero tarda más en abrir en celulares.</div>
+      <div id="dprog" hidden><div class="bar"><i id="dbar"></i></div><div id="dmsg" class="muted"></div></div>`;
+    const opts = () => { const clip = !!$("#dclip")?.checked, seen = new Set();
+      const os = [[1024, "Liviana"], [2048, "Normal"], [4096, "Alta"]].filter(([p]) => { const k = fmtCm(cm(p, clip)); if (seen.has(k)) return false; seen.add(k); return true; });
+      $("#dcal").innerHTML = os.map(([p, n]) => `<option value="${p}" ${p === 2048 || (p < 2048 && os.length === 1) ? "selected" : ""}>${n}: ${fmtCm(cm(p, clip))}${cm(p, clip) <= info.gsd * 100 + .01 ? " (la original)" : ""}</option>`).join(""); };
+    opts(); $("#dclip")?.addEventListener("change", opts);
+    go.disabled = false; };
+  go.onclick = async ev => { ev.preventDefault(); if (!info) return;
+    go.disabled = true; $("#dprog").hidden = false;
+    const step = (m, f) => { $("#dmsg").textContent = m; if (f != null) $("#dbar").style.width = (f * 100).toFixed(0) + "%"; };
+    try {
+      const r = await OpDem.prepare(info, {maxPx:+$("#dcal").value, clip:$("#dclip")?.checked ? vb : null, onStep:step});
+      if (!r.tiles.length) throw new Error("El modelo quedó vacío (¿todo es sin dato?).");
+      const id = OpUtil.uid(), tiles = [];
+      let tam = 0;
+      for (let i = 0; i < r.tiles.length; i++) { const t = r.tiles[i], ext = t.blob.type.split("/")[1].replace("jpeg", "jpg");
+        const ruta = `${plan.id}/dem/${id}/${i}.${ext}`;
+        step(`Guardando parte ${i + 1} de ${r.tiles.length}…`, .88 + .08 * (i + 1) / r.tiles.length);
+        await OpStore.put(ruta, t.blob); tam += t.blob.size;
+        tiles.push({ruta, b:t.bounds.map(p => p.map(v => +v.toFixed(8)))});
+        urls[ruta] = URL.createObjectURL(t.blob); }
+      step("Guardando las alturas…", .97);
+      const bin = await OpDem.encode(r.grid), ruta = `${plan.id}/dem/${id}/alturas.dem`;
+      await OpStore.put(ruta, bin); tam += bin.size; urls[ruta] = URL.createObjectURL(bin); gridCache[ruta] = Promise.resolve(r.grid);
+      D().capas.push({id, tipo:"dem", nombre:$("#dnom").value.trim() || "Modelo de elevación", tiles, bounds:r.bounds, gsd:r.gsd, ancho:r.ancho, alto:r.alto, tam, proj:info.proj, opacidad:1, visible:true, creado:new Date().toISOString(),
+        dem:{ruta, tipo:$("#dtipo").value, zmin:+r.grid.zmin.toFixed(2), zmax:+r.grid.zmax.toFixed(2)}});
+      save(true); drawOrthos(); panes(); $("#dlg").close();
+      map.fitBounds(r.bounds, {maxZoom:21});
+      toast("Modelo agregado. Use 📦 Volumen para medir.");
+    } catch (err) { step("⚠️ " + err.message); go.disabled = false; console.error(err); }
+  };
+}
+// height under the mouse (computers), from the visible elevation models
+function altReadout(){
+  const box = $("#alt"); let t = 0;
+  map.on("mousemove", ev => { const now = Date.now(); if (now - t < 60) return; t = now;
+    const c = [...dems()].reverse().find(x => x.visible !== false && L.latLngBounds(x.bounds).contains(ev.latlng));
+    if (!c) { box.hidden = true; return; }
+    demGrid(c).then(g => { const z = OpDem.at(g, ev.latlng.lat, ev.latlng.lng); box.hidden = !(z === z); if (z === z) box.textContent = `⛰️ ${OpDem.fmtZ(z)} s. n. m.`; }).catch(() => box.hidden = true); });
+  map.on("mouseout", () => box.hidden = true);
+}
+
 // ---------- drawn elements ----------
 const geomPts = e => e.g.t === "pt" ? [e.g.c] : e.g.c;
 const catOf = e => OP_CAT[e.cat] || OP_CAT.texto;
 function elemLabel(e){ return e.nombre || catOf(e).n; }
 function measure(e){
+  if (e.cat === "volumen") return e.vol ? volText(e.vol) : "sin calcular";
   if (e.g.t === "pg") return OpUtil.fmtA(OpUtil.area(e.g.c)) + " · perímetro " + OpUtil.fmtM(OpUtil.length([...e.g.c, e.g.c[0]]));
   if (e.g.t === "ln") return OpUtil.fmtM(OpUtil.length(e.g.c));
   if (e.cat === "anillos") return (e.radios || []).map(r => r + " m").join(" · ");
@@ -560,8 +756,10 @@ function popup(e, at){
     ${e.resp ? `<div class="small"><b>Responsable:</b> ${esc(e.resp)}</div>` : ""}${e.nota ? `<div style="white-space:pre-wrap;margin-top:4px">${esc(e.nota)}</div>` : ""}
     ${e.g.t === "pt" ? `<div class="muted small" style="font-family:var(--mono)">${e.g.c[0].toFixed(6)}, ${e.g.c[1].toFixed(6)}</div>` : ""}
     ${canEdit ? `<div class="pb"><button class="btn sm" data-a="ed">✏️ Datos</button>${e.g.t !== "pt" ? `<button class="btn sm" data-a="sh">⬠ Forma</button>` : ""}<button class="btn sm" data-a="rm">🗑️</button></div>` : ""}`;
-  const pp = L.popup({maxWidth:290}).setLatLng(at || (e.g.t === "pt" ? e.g.c : L.latLngBounds(geomPts(e)).getCenter())).setContent(html).openOn(map);
+  if (e.cat === "volumen" && !at) { const bb = L.latLngBounds(geomPts(e)); at = [bb.getNorth(), bb.getCenter().lng]; }   // above it, so the cut and fill show
+  const pp = L.popup({maxWidth:290, autoPanPaddingTopLeft:[10, 100]}).setLatLng(at || (e.g.t === "pt" ? e.g.c : L.latLngBounds(geomPts(e)).getCenter())).setContent(e.cat === "volumen" ? volPopupHtml(e) : html).openOn(map);
   const el = pp.getElement();
+  if (e.cat === "volumen") volPopupBind(e, pp);
   el.querySelector("[data-a=ed]")?.addEventListener("click", () => { map.closePopup(); editElem(e); });
   el.querySelector("[data-a=sh]")?.addEventListener("click", () => { map.closePopup(); editShape(e); });
   el.querySelector("[data-a=rm]")?.addEventListener("click", () => { map.closePopup(); removeElem(e); });
@@ -584,8 +782,9 @@ function eraseTool(){
   $("#hint [data-h=x]").onclick = stopTool;
 }
 function editElem(e, isNew){
+  if (e.cat === "volumen") return volDialog(e);
   const kind = c => ({polygon:"pg", line:"ln", free:"ln", point:"pt", rings:"rings"})[c.g];
-  const cat = catOf(e), same = Object.values(OP_CAT).filter(c => kind(c) === kind(cat));
+  const cat = catOf(e), same = Object.values(OP_CAT).filter(c => kind(c) === kind(cat) && c.k !== "volumen");
   dialog(isNew ? "Nuevo: " + cat.n : "Editar", `
     <label class="f"><span>Nombre${cat.label ? " (texto que se ve en el mapa)" : ""}</span><input id="enom" value="${esc(e.nombre || "")}" placeholder="${esc(cat.n)}"></label>
     ${same.length > 1 ? `<label class="f"><span>Tipo</span><select id="ecat">${same.map(c => `<option value="${c.k}" ${c.k === e.cat ? "selected" : ""}>${esc(c.n)}</option>`).join("")}</select></label>` : ""}
@@ -647,7 +846,7 @@ function initDraw(){
   const quick = ["pc", "acv", "espera", "perint", "perimetro", "caliente", "tibia", "fria", "anillos", "resaltar", "acceso", "salida", "evacuacion"];
   const QN = {pc:"PC", acv:"ACV", espera:"Espera", perint:"Perím. interno", perimetro:"Perím. externo", caliente:"Caliente", tibia:"Tibia", fria:"Fría", anillos:"Anillos", resaltar:"Resaltar", acceso:"Ingreso", salida:"Egreso", evacuacion:"Evacuación"};
   $("#quick").innerHTML = quick.map(k => { const c = OP_CAT[k]; return `<button type="button" data-k="${k}" title="${esc(c.n)}">${swatch(c)}<span class="tx">${esc(QN[k] || c.n)}</span></button>`; }).join("");
-  $("#quick").insertAdjacentHTML("beforeend", `<button type="button" id="eraseb" title="Borrar: toque los elementos que quiere quitar">🗑️<span class="tx">Borrar</span></button>
+  $("#quick").insertAdjacentHTML("beforeend", `<button type="button" data-k="volumen" title="Volumen de corte y relleno sobre el modelo de elevación">📦<span class="tx">Volumen</span></button><button type="button" id="eraseb" title="Borrar: toque los elementos que quiere quitar">🗑️<span class="tx">Borrar</span></button>
     <button type="button" id="undob" title="Deshacer el último cambio (Ctrl+Z)" disabled>↶<span class="tx">Deshacer</span></button>`);
   $$("#quick button[data-k]").forEach(b => b.onclick = () => startTool(b.dataset.k));
   $("#eraseb").onclick = () => drawing?.erase ? stopTool() : eraseTool(); $("#undob").onclick = undo;
@@ -664,13 +863,14 @@ function hint(html, btns = []){
   return h;
 }
 function startTool(k){
+  if (k === "volumen" && !dems().length) { stopTool(); return aviso("Para medir un volumen primero agregue un modelo de elevación (DSM o DTM en GeoTIFF) en la pestaña Capas: ＋ Modelo de elevación."); }
   stopTool(); const cat = OP_CAT[k]; drawing = {cat:k};
   $$(`#quick button, .pal button`).forEach(b => b.classList.toggle("on", b.dataset.k === k));
   map.closePopup();
   const cancel = ["Cancelar", "", "x"];
   if (cat.g === "polygon") {
     map.pm.enableDraw("Polygon", {pathOptions:{color:cat.c, fillColor:cat.c, fillOpacity:cat.f ?? .25, dashArray:cat.d}, templineStyle:{color:cat.c}, hintlineStyle:{color:cat.c, dashArray:"5 5"}});
-    hint(`<b>${esc(cat.n)}</b>: toque las esquinas; toque la primera para cerrar.`, [["Terminar", "red", "ok"], cancel]);
+    hint(`<b>${esc(cat.n)}</b>: ${k === "volumen" ? "toque alrededor del montón, derrumbe o hueco, sobre el terreno que no se movió" : "toque las esquinas"}; toque la primera para cerrar.`, [["Terminar", "red", "ok"], cancel]);
   } else if (cat.g === "line") {
     map.pm.enableDraw("Line", {pathOptions:{color:cat.c, weight:cat.w || 4}, templineStyle:{color:cat.c}, hintlineStyle:{color:cat.c, dashArray:"5 5"}});
     hint(`<b>${esc(cat.n)}</b>: toque el recorrido punto por punto, desde el origen.`, [["Terminar", "red", "ok"], cancel]);
@@ -700,6 +900,7 @@ function addElem(k, g, extra){
   if (cat.num) e.nombre = cat.auto + (n + 1);
   else if (cat.auto) e.nombre = cat.auto + String.fromCharCode(65 + n % 26);
   else if (cat.s) e.nombre = cat.t;
+  if (k === "volumen") return volDialog(e, true);
   snap(); D().elementos.push(e); save(); drawElems(); panes();
   if (cat.g !== "free") editElem(e, true);
 }
@@ -730,7 +931,8 @@ function editShape(e){
   drawing = {cat:e.cat, free:() => {}};
   hint(`Mueva los puntos blancos; toque un punto para borrarlo. Arrastre el centro de una línea para agregar uno.`, [["Listo", "red", "ok"], ["Cancelar", "", "x"]]);
   const end = keep => { tmp.pm.disable(); if (keep) { snap(); let ll = tmp.getLatLngs(); if (e.g.t === "pg") ll = ll[0];
-      e.g.c = ll.map(p => [+p.lat.toFixed(7), +p.lng.toFixed(7)]); save(); }
+      e.g.c = ll.map(p => [+p.lat.toFixed(7), +p.lng.toFixed(7)]); save();
+      if (e.cat === "volumen") volRecalc(e).then(() => { save(); panes(); }).catch(err => toast("⚠️ " + esc(err.message))); }
     map.removeLayer(tmp); drawing = null; hint(null); drawElems(); panes(); };
   $("#hint [data-h=ok]").onclick = () => end(true); $("#hint [data-h=x]").onclick = () => end(false);
 }
@@ -801,7 +1003,9 @@ $("#lbprev").onclick = () => lightbox(lbI - 1); $("#lbnext").onclick = () => lig
 function legend(){
   if (!lgd) return; const c = lgd.getContainer(); if (!c) return;
   const used = [...new Set(D().elementos.map(e => e.cat))].map(k => OP_CAT[k]).filter(Boolean);
-  const rows = [...D().capas.filter(x => x.visible !== false).map(x => `<div class="r"><span class="sw" style="background:linear-gradient(135deg,#6a8b5a,#b9a77c)"></span>${esc(x.nombre)} <span class="muted">(${(x.gsd * 100).toFixed(0)} cm/px)</span></div>`),
+  const rows = [...D().capas.filter(x => x.visible !== false).map(x => x.dem
+      ? `<div class="r"><span class="sw" style="background:${OpDem.rampCss()}"></span>${esc(x.nombre)} <span class="muted">(${OpDem.fmtZ(x.dem.zmin)} a ${OpDem.fmtZ(x.dem.zmax)})</span></div>`
+      : `<div class="r"><span class="sw" style="background:linear-gradient(135deg,#6a8b5a,#b9a77c)"></span>${esc(x.nombre)} <span class="muted">(${(x.gsd * 100).toFixed(0)} cm/px)</span></div>`),
     ...D().vectores.filter(v => v.visible !== false).map(v => `<div class="r"><span class="sw" style="background:${v.c}${Math.round((v.o ?? .2) * 255).toString(16).padStart(2, "0")};border-color:${v.c}"></span>${esc(v.n)}</div>`),
     ...used.map(k => `<div class="r">${swatch(k)}${esc(k.n)}</div>`),
     ...(D().fotos.some(f => f.lat != null) ? [`<div class="r"><span class="sw pt" style="background:#111">📷</span>Foto (el cono indica hacia dónde mira)</div>`] : []),
@@ -864,10 +1068,12 @@ function gpsControl(){
 function paneCapas(){
   const p = $("#p-capas"), d = D();
   p.innerHTML = `<h3>Mapa base</h3><div class="bases">${BASES.map(b => `<label><input type="radio" name="base" value="${b.id}" ${b.id === d.base ? "checked" : ""}>${esc(b.n)}</label>`).join("")}</div>
-    <h3>Ortomosaicos del dron</h3>${d.capas.map(c => `<div class="lay" data-id="${c.id}"><div class="hd"><input type="checkbox" ${c.visible !== false ? "checked" : ""} title="Mostrar"><b>🛰️ ${esc(c.nombre)}</b><button class="btn sm" data-a="z" type="button" title="Acercar">🔍</button>${canEdit ? `<button class="btn sm ed" data-a="rm" type="button" title="Quitar">🗑️</button>` : ""}</div>
+    <h3>Ortomosaicos y modelos de elevación del dron</h3>${d.capas.map(c => `<div class="lay" data-id="${c.id}"><div class="hd"><input type="checkbox" ${c.visible !== false ? "checked" : ""} title="Mostrar"><b>${c.dem ? "⛰️" : "🛰️"} ${esc(c.nombre)}</b>${c.dem ? `<button class="btn sm" data-a="vol" type="button" title="Medir un volumen sobre este modelo">📦</button>` : ""}<button class="btn sm" data-a="z" type="button" title="Acercar">🔍</button>${canEdit ? `<button class="btn sm ed" data-a="rm" type="button" title="Quitar">🗑️</button>` : ""}</div>
+      ${c.dem ? `<div class="muted small"><span class="ramp" style="background:${OpDem.rampCss()}"></span>${esc(DEM_TIPOS[c.dem.tipo] || "Modelo de elevación")} · ${OpDem.fmtZ(c.dem.zmin)} a ${OpDem.fmtZ(c.dem.zmax)}</div>` : ""}
       <div class="muted small">${(c.gsd * 100).toFixed(1).replace(".", ",")} cm/px · ${c.ancho}×${c.alto} px${c.tam ? " · " + OpUtil.fmtMB(c.tam) : ""}${c.proj ? " · origen " + esc(c.proj) : ""}</div>
-      <label class="small" style="display:flex;gap:6px;align-items:center">Transparencia <input type="range" min="0.2" max="1" step="0.05" value="${c.opacidad ?? 1}"></label></div>`).join("") || `<div class="muted small">Sin ortomosaicos.</div>`}
-    ${canEdit ? `<button class="btn ed" type="button" id="addorto" style="margin-top:6px">＋ Ortomosaico (GeoTIFF)</button>` : ""}
+      <label class="small" style="display:flex;gap:6px;align-items:center">Transparencia <input type="range" min="0.2" max="1" step="0.05" value="${c.opacidad ?? 1}"></label></div>`).join("") || `<div class="muted small">Sin ortomosaicos ni modelos de elevación.</div>`}
+    ${canEdit ? `<div class="ed" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button class="btn" type="button" id="addorto">＋ Ortomosaico (GeoTIFF)</button><button class="btn" type="button" id="adddem" title="DSM o DTM de ODM/WebODM, DJI Terra o Pix4D, o un DEM">＋ Modelo de elevación (DSM/DTM)</button></div>
+      <div class="muted small ed">Con un modelo de elevación puede medir volúmenes: 📦 en la capa, o la herramienta <b>Volumen</b> en Mapa.</div>` : ""}
     <h3>Capas importadas (KML, SHP)</h3>${d.vectores.map(v => `<div class="lay vec" data-id="${v.id}"><div class="hd"><input type="checkbox" ${v.visible !== false ? "checked" : ""} title="Mostrar"><span class="sw" style="background:${v.c}55;border-color:${v.c}"></span><b>${esc(v.n)}</b><button class="btn sm" data-a="z" type="button" title="Acercar">🔍</button>${canEdit ? `<button class="btn sm ed" data-a="st" type="button" title="Color y etiquetas">🎨</button><button class="btn sm ed" data-a="rm" type="button" title="Quitar">🗑️</button>` : ""}</div>
       <div class="muted small">${vecResumen(v)}${v.origen ? " · " + esc(v.origen) : ""}</div></div>`).join("") || `<div class="muted small">Sin capas importadas.</div>`}
     ${canEdit ? `<label class="btn ed mfile" style="margin-top:6px">📂 Importar KML, KMZ, SHP o GeoJSON<input type="file" id="vecfile" multiple hidden accept=".kml,.kmz,.zip,.shp,.dbf,.prj,.cpg,.shx,.geojson,.json"></label>
@@ -881,9 +1087,12 @@ function paneCapas(){
     el.querySelector("[type=checkbox]").onchange = ev => { c.visible = ev.target.checked; ev.target.checked ? lyrOrtho[c.id].addTo(orthoGroup) : orthoGroup.removeLayer(lyrOrtho[c.id]); legend(); save(); };
     el.querySelector("[type=range]").oninput = ev => { c.opacidad = +ev.target.value; lyrOrtho[c.id].eachLayer(l => l.setOpacity(c.opacidad)); save(); };
     el.querySelector("[data-a=z]").onclick = () => map.fitBounds(c.bounds, {maxZoom:21});
-    el.querySelector("[data-a=rm]")?.addEventListener("click", async () => { if (!await ask(`¿Quitar el ortomosaico "${c.nombre}"?`)) return;
-      d.capas = d.capas.filter(x => x !== c); save(true); drawOrthos(); panes(); OpStore.del(c.tiles.map(t => t.ruta)).catch(() => {}); }); });
+    el.querySelector("[data-a=vol]")?.addEventListener("click", () => { map.fitBounds(c.bounds, {maxZoom:21}); if (!c.visible) { c.visible = true; drawOrthos(); }
+      canEdit ? startTool("volumen") : volTemp(c); if (matchMedia("(max-width:900px)").matches) $("#side").classList.add("min"); });
+    el.querySelector("[data-a=rm]")?.addEventListener("click", async () => { if (!await ask(`¿Quitar ${c.dem ? "el modelo de elevación" : "el ortomosaico"} "${c.nombre}"?`)) return;
+      d.capas = d.capas.filter(x => x !== c); save(true); drawOrthos(); panes(); OpStore.del([...c.tiles.map(t => t.ruta), c.dem?.ruta].filter(Boolean)).catch(() => {}); }); });
   $("#addorto")?.addEventListener("click", addOrtho);
+  $("#adddem")?.addEventListener("click", addDem);
   p.querySelectorAll(".vec").forEach(el => { const v = d.vectores.find(x => x.id === el.dataset.id);
     el.querySelector("[type=checkbox]").onchange = ev => { v.visible = ev.target.checked; drawVectors(); legend(); save(); };
     el.querySelector("[data-a=z]").onclick = () => vecBounds(v) && map.fitBounds(vecBounds(v).pad(.05), {maxZoom:19});
