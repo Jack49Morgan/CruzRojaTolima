@@ -46,6 +46,9 @@ const OP_CATS = [
     {k:"agua",     n:"Agua / hidrante", g:"point", c:"#1f6fb2", e:"💧"},
     {k:"texto",    n:"Texto en el mapa", g:"point", c:"#111111", e:"🏷️", label:true},
   ]},
+  {grupo:"Medición", items:[
+    {k:"volumen",  n:"Volumen (corte y relleno)", g:"polygon", c:"#7b2cbf", f:.06, d:"5 4", w:2.5, desc:"Dibuje el contorno sobre un modelo de elevación (DSM/DTM) para medir el volumen de escombro, derrumbe o hundimiento"},
+  ]},
 ];
 // a point symbol as SVG (the map, the legend and the GeoPDF all draw the same picture). txt: the helipunto number
 function opSymbol(cat, size = 30, txt){
@@ -204,7 +207,14 @@ const OpUtil = (() => {
     const gk = img.getGeoKeys() || {};
     let epsg = gk.ProjectedCSTypeGeoKey || gk.GeographicTypeGeoKey;
     if (epsg === 32767 || !epsg) epsg = null;
-    const def = epsg && projDef(epsg);
+    let def = epsg && projDef(epsg), custom = null;
+    // projection written out by hand (no EPSG number), as ArcGIS saves MAGNA-SIRGAS Origen Nacional: Transverse Mercator only
+    if (!def && gk.ProjCoordTransGeoKey === 1 && gk.ProjNatOriginLongGeoKey != null) {
+      const g = gk.GeographicTypeGeoKey, ell = g === 4326 ? "+datum=WGS84" : g === 4686 || /MAGNA|GRS.?80/i.test(gk.GeogCitationGeoKey || "") ? "+ellps=GRS80 +towgs84=0,0,0"
+        : gk.GeogSemiMajorAxisGeoKey ? `+a=${gk.GeogSemiMajorAxisGeoKey} +rf=${gk.GeogInvFlatteningGeoKey || 298.257222101}` : "+ellps=GRS80 +towgs84=0,0,0";
+      def = `+proj=tmerc +lat_0=${gk.ProjNatOriginLatGeoKey || 0} +lon_0=${gk.ProjNatOriginLongGeoKey} +k=${gk.ProjScaleAtNatOriginGeoKey || 1} +x_0=${gk.ProjFalseEastingGeoKey || 0} +y_0=${gk.ProjFalseNorthingGeoKey || 0} ${ell} +units=m +no_defs`;
+      custom = (gk.GTCitationGeoKey || "Transversa de Mercator").replace(/_/g, " ").replace(/\bCMT12\b/, "CTM12");
+    }
     if (!def) throw new Error(epsg ? `La proyección EPSG:${epsg} no está en la lista. Exporte el ortomosaico en UTM, WGS84 o MAGNA-SIRGAS.`
       : "El archivo no dice en qué proyección está (le falta la georreferencia). Exporte el GeoTIFF desde ODM/DJI Terra con su sistema de coordenadas.");
     const fd = img.getFileDirectory();
@@ -225,7 +235,7 @@ const OpUtil = (() => {
     ovs.sort((a, b) => b.w - a.w);
     return {tiff, img, ovs, W, H, epsg, def, gsd, bbox:[x0, y0, x1, y1], ll:[s, w, n, e], bands:img.getSamplesPerPixel(),
       bits:fd.BitsPerSample?.[0] || 8, photometric:fd.PhotometricInterpretation, nodata:img.getGDALNoData(),
-      alpha:!!fd.ExtraSamples?.length || (img.getSamplesPerPixel() === 4 && fd.PhotometricInterpretation === 2), proj:nombre(epsg)};
+      alpha:!!fd.ExtraSamples?.length || (img.getSamplesPerPixel() === 4 && fd.PhotometricInterpretation === 2), proj:custom || nombre(epsg)};
     function nombre(e){ return NOMBRE_EPSG(e); }
   };
 
@@ -354,7 +364,7 @@ const OpStore = (() => {
     del: rutas => tx(["archivos"], "readwrite", t => { rutas.forEach(r => t.objectStore("archivos").delete(r)); }),
     blob: ruta => tx(["archivos"], "readonly", t => rq(t.objectStore("archivos").get(ruta))),
   };
-  const filesOf = p => [...(p.datos?.capas || []).flatMap(c => (c.tiles || []).map(t => t.ruta)), ...(p.datos?.fotos || []).flatMap(f => [f.ruta, f.mini])].filter(Boolean);
+  const filesOf = p => [...(p.datos?.capas || []).flatMap(c => [...(c.tiles || []).map(t => t.ruta), c.dem?.ruta]), ...(p.datos?.fotos || []).flatMap(f => [f.ruta, f.mini])].filter(Boolean);
   let modo = null;   // "nube" | "local"
   const S = {
     filesOf,
