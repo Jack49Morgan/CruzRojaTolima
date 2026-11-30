@@ -130,11 +130,11 @@ import { geoai } from "geoai";
 
 // Tasks offered (ids from geoai.js). Area limits keep the tile count reasonable on phones.
 const TASKS = [
-  {id:"building-detection", n:"Edificaciones", what:"edificaciones", kind:"det"},
-  {id:"car-detection", n:"Vehículos", what:"vehículos", kind:"det"},
-  {id:"solar-panel-detection", n:"Paneles solares", what:"paneles", kind:"det"},
-  {id:"land-cover-classification", n:"Cobertura del suelo", what:"polígonos", kind:"lc"},
-  {id:"wetland-segmentation", n:"Humedales / agua", what:"polígonos", kind:"seg"},
+  {id:"building-detection", dtype:"q8", n:"Edificaciones", what:"edificaciones", kind:"det"},
+  {id:"car-detection", dtype:"q8", n:"Vehículos", what:"vehículos", kind:"det"},
+  {id:"solar-panel-detection", dtype:"q8", n:"Paneles solares", what:"paneles", kind:"det"},
+  {id:"land-cover-classification", dtype:"fp32", n:"Cobertura del suelo", what:"polígonos", kind:"lc"},
+  {id:"wetland-segmentation", dtype:"q8", n:"Humedales / agua", what:"polígonos", kind:"seg"},
   {id:"zero-shot-object-detection", n:"Buscar por texto (experimental)", what:"objetos", kind:"zs"},
 ];
 // max area (km²) per zoom level
@@ -198,7 +198,8 @@ async function getPipe(t){
     const v = Object.values(files), lo = v.reduce((a, x) => a + x[0], 0), to = v.reduce((a, x) => a + x[1], 0);
     status(`Descargando el modelo (solo la primera vez): ${(lo / 1e6).toFixed(0)} de ${(to / 1e6).toFixed(0)} MB…`, Math.round(lo / to * 100));
   };
-  const task = {task: t.id, modelParams: {progress_callback}};
+  // keep each model's own default precision (geoai.js replaces its defaults when modelParams is given)
+  const task = {task: t.id, modelParams: {progress_callback, ...(t.dtype ? {dtype: t.dtype} : {})}};
   if (hasGPU && t.kind === "zs") task.modelParams.device = "webgpu";
   pipes[t.id] = await geoai.pipeline([task], {provider: "esri"});
   return pipes[t.id];
