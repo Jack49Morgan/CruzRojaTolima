@@ -462,7 +462,7 @@ h2 button.info{vertical-align:2px}
 #mapdlg .mfoot{justify-content:flex-end;margin-top:6px} #mapdlg .mfoot .m{flex:1}
 #mapdlg .go,#share .go{background:#c8102e;border-color:#c8102e;color:#fff;font-weight:600} #mapdlg .bad{color:#b83a3a;font-weight:600}
 #mdl_out{border-top:1px solid var(--line);margin-top:10px;padding-top:6px}
-#mapdlg .medit{background:#fff7d6;color:#3d3200;border:1px solid #e6c84d;border-radius:8px;padding:8px 10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#mapdlg .mok{color:#1b6b34;font-weight:600;margin:4px 0} #mapdlg .medit{background:#fff7d6;color:#3d3200;border:1px solid #e6c84d;border-radius:8px;padding:8px 10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 #archdlg{width:min(860px,calc(100vw - 24px));max-height:calc(100vh - 40px);border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--fg);padding:14px 16px}
 #archdlg::backdrop{background:#0006} #archdlg .dlghd{display:flex;justify-content:space-between;align-items:center;gap:8px} #archdlg .dlghd h3{margin:0}
 #archdlg .dlgx{border:1px solid var(--line);background:var(--panel);color:var(--fg);border-radius:8px;padding:4px 10px;font:inherit;cursor:pointer}
@@ -3118,10 +3118,10 @@ ${r.para ? `Para: ${r.para}
         <div class="mlayers">${groups.map(([g, ls]) => `<div><div class="mg">${esc(g)}</div>${ls.map(([lab, id]) => `<label class="ch2"><input type="checkbox" value="${esc(id)}" ${active.has(id) ? "checked" : ""}> ${esc(lab)}</label>`).join("")}</div>`).join("")}</div>
         <div id="mdl_eq" class="row" hidden><span>Sismos desde</span><input type="date" id="mdl_ef" max="${today}"><span>hasta</span><input type="date" id="mdl_et" max="${today}"></div>
       </fieldset>
-      <label class="ch2"><input type="checkbox" id="mdl_save" ${IncStore.client ? "checked" : "disabled"}> <span><b>${editId ? "Guardar los cambios en el archivo" : "Guardar en el archivo de mapas"}</b> <span class="m">(${editId ? "el enlace ya enviado mostrará los cambios" : "enlace corto que siempre abre la última versión y, al compartirlo, muestra el título y una miniatura"})</span></span></label>
+      <label class="ch2" ${editId ? "hidden" : ""}><input type="checkbox" id="mdl_save" ${IncStore.client ? "checked" : "disabled"}> <span><b>${editId ? "Guardar los cambios en el archivo" : "Guardar en el archivo de mapas"}</b> <span class="m">(${editId ? "el enlace ya enviado mostrará los cambios" : "enlace corto que siempre abre la última versión y, al compartirlo, muestra el título y una miniatura"})</span></span></label>
       <label class="ch2"><input type="checkbox" id="mdl_logo" checked> <span><b>Incluir logo y nombre de Cruz Roja</b> <span class="m">(quítelo si el mapa es para otra tarea)</span></span></label>
       <div class="row"><label>Mapa base <select id="mdl_b">${BASEMAPS.map(b => `<option value="${b.id}" ${b.id === CUR_BASE ? "selected" : ""}>${esc(b.short)}</option>`).join("")}</select></label></div>
-      <div class="row mfoot"><span class="m" id="mdl_msg"></span><button type="button" class="btn" id="mdl_pv">Vista previa</button><button type="button" class="btn go" id="mdl_go">Crear enlace</button></div>
+      <div class="row mfoot"><span class="m" id="mdl_msg"></span><button type="button" class="btn" id="mdl_pv">Vista previa</button><button type="button" class="btn go" id="mdl_go">${editId ? "💾 Guardar cambios" : "Crear enlace"}</button></div>
       <div id="mdl_out" hidden></div>
     </form>`;
     const $ = s => dlg.querySelector(s);
@@ -3129,7 +3129,8 @@ ${r.para ? `Para: ${r.para}
     if (editId) { const ban = document.createElement("p"); ban.className = "medit";
       ban.innerHTML = `Está editando <b>${esc(editRow?.titulo || "")}</b> del archivo. <button type="button" class="btn" id="mdl_copy">Guardar como mapa nuevo</button>`;
       $(".dlghd").after(ban); $("#mdl_copy").onclick = () => { editId = null; editRow = null; ban.remove(); $("#mdl_t").textContent = "🗺️ Mapa para compartir";
-        $("#mdl_save").nextElementSibling.querySelector("b").textContent = "Guardar en el archivo de mapas"; }; }
+        $("#mdl_save").nextElementSibling.querySelector("b").textContent = "Guardar en el archivo de mapas"; $("#mdl_save").closest("label").hidden = false;
+        $("#mdl_go").textContent = "Crear enlace"; }; }
     if (preset) {
       $("#mdl_ti").value = preset.t || ""; $("#mdl_pa").value = preset.p || ""; $("#mdl_no").value = preset.n || "";
       dlg.querySelectorAll(".mlayers input").forEach(i => i.checked = preset.L.includes(i.value));
@@ -3262,7 +3263,7 @@ ${r.para ? `Para: ${r.para}
     $("#mdl_pv").onclick = async () => { try { msg(""); window.open(await build(), "_blank", "noopener"); } catch (e) { msg(`<span class="bad">${esc(e.message)}</span>`); } };
     $("#mdl_go").onclick = async () => { try { msg("");
       const goB = $("#mdl_go"); goB.disabled = true;
-      let url, longUrl, saved = null, saveErr = "";
+      let url, longUrl, saved = null, saveErr = ""; const wasEdit = !!editId;
       try { url = longUrl = await build(); } finally { goB.disabled = false; }
       const t = $("#mdl_ti").value.trim(), pa = $("#mdl_pa").value.trim();
       if ($("#mdl_save").checked) { msg("Guardando en el archivo…");
@@ -3270,7 +3271,8 @@ ${r.para ? `Para: ${r.para}
         catch (e) { saveErr = e.message; msg(""); } }
       const wa = `🗺️ *${t}*\n${pa ? `Para: ${pa}\n` : ""}${$("#mdl_logo").checked ? "Mapa de Cruz Roja Tolima" : "Mapa"} (se puede imprimir o guardar como PDF):\n${url}`;
       const out = $("#mdl_out"); out.hidden = false;
-      out.innerHTML = `<label class="f">Enlace del mapa${saved ? "" : ` (${url.length} caracteres)`} <input type="text" readonly id="mdl_url"></label>
+      out.innerHTML = `${saved && wasEdit ? `<p class="mok">✓ Cambios guardados. El enlace es el mismo: quien ya lo tiene verá esta versión.</p>` : ""}
+        <label class="f">Enlace del mapa${saved ? "" : ` (${url.length} caracteres)`} <input type="text" readonly id="mdl_url"></label>
         ${saved ? `<p class="m" id="mdl_st">Guardado en el archivo.</p>` : ""}${saveErr ? `<p class="bad">No se guardó en el archivo: ${esc(saveErr)}. Este enlace largo funciona igual.</p>` : ""}
         ${simp ? `<p class="m">Para que quepan en el enlace, las formas importadas se simplificaron (detalle de unos ${Math.round(simp * 111000)} m).</p>` : ""}
         ${!saved && url.length > 8000 ? `<p class="m">Es un enlace largo: por WhatsApp o correo puede llegar cortado. Si pasa, use «Copiar enlace» y péguelo en el mensaje.</p>` : ""}
