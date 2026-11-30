@@ -182,7 +182,7 @@ const TIPS = {
   nav:"", corte:"Mueva la barra de arriba para cortar el modelo por altura.", nota:"Toque el punto del modelo donde va la nota.",
   distancia:"Toque el primer punto y luego el segundo.", altura:"Toque el punto de abajo y luego el de arriba (o al revés).",
   area:"Toque las esquinas del área. Pulse Terminar cuando acabe.", ruta:"Toque los puntos del recorrido en orden (acceso, evacuación). Pulse Terminar cuando acabe.",
-  volumen:"Toque alrededor del edificio, montón de escombro o hueco, sobre el suelo o el techo. La base se toma del suelo de afuera. Pulse Terminar cuando acabe.", escala:"Toque los dos extremos de algo cuya medida real conoce (una puerta, un carro, una cancha).",
+  volumen:"Toque alrededor del edificio, montón de escombro o hueco, sobre el suelo o el techo. Pulse Terminar y escoja la base: suelo de afuera, plano del borde, otro vuelo (antes y después)…", escala:"Toque los dos extremos de algo cuya medida real conoce (una puerta, un carro, una cancha).",
 };
 
 let modelo = null, ajustes = {}, notas = [], canEdit = false, selId = null, showMarks = true;
@@ -650,7 +650,8 @@ function measure(n){
     for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; A += a.x * b.z - b.x * a.z; per += a.distanceTo(b); }
     return {v:Math.abs(A) / 2 * s * s, per:per * s}; }
   if (n.tipo === "volumen") { const d = n.datos || {}, s3 = s * s * s;
-    return {v:(d.rel || 0) * s3, cor:(d.cor || 0) * s3, area:(d.area || 0) * s * s, cob:d.cob ?? 1, base:d.base || "bordes", baseY:d.baseY, alto:d.alto == null ? null : d.alto * s}; }
+    return {v:(d.rel || 0) * s3, cor:(d.cor || 0) * s3, area:(d.area || 0) * s * s, cob:d.cob ?? 1, base:d.base || "bordes", baseY:d.baseY, otro:d.otro,
+      alto:d.alto == null ? null : d.alto * s, hondo:d.hondo == null ? null : d.hondo * s}; }
   return {v:null};
 }
 const valueText = n => { const m = measure(n);
@@ -665,7 +666,8 @@ const detailText = n => { const m = measure(n);
   if (n.tipo === "altura") return `separación horizontal ${fmtM(m.h)}`;
   if (n.tipo === "area") return `área en planta · perímetro ${fmtM(m.per)}`;
   if (n.tipo === "ruta") return `largo sobre el terreno · sube ${fmtM(m.up)} · baja ${fmtM(m.dn)}`;
-  if (n.tipo === "volumen") return `sobre la base ${fmtM3(m.v)}` + (m.alto != null ? ` · altura máx. ${fmtM(m.alto)}` : "") + ` · bajo la base ${fmtM3(m.cor)} · área ${fmtM2(m.area)} · base: ${BASES[m.base]}${m.base === "manual" ? " (" + fmtM(+m.baseY || 0) + " sobre el punto más bajo)" : ""}`
+  if (n.tipo === "volumen") return `corte (sobre la base) ${fmtM3(m.v)}` + (m.alto != null ? ` · altura máx. ${fmtM(m.alto)}` : "") + ` · relleno (bajo la base) ${fmtM3(m.cor)}` + (m.hondo ? ` · profundidad máx. ${fmtM(m.hondo)}` : "")
+    + ` · neto ${fmtM3(m.v - m.cor)} · área ${fmtM2(m.area)} · base: ${BASES[m.base] || m.base}${m.base === "manual" ? " (" + fmtM(+m.baseY || 0) + " sobre el punto más bajo)" : ""}${m.base === "modelo" ? ` (${otroNombre(m.otro)})` : ""}`
     + (m.cob < 0.9 ? ` · ⚠ el modelo cubre solo el ${nf(m.cob * 100, 0)} % del área (huecos)` : "");
   return ""; };
 async function saveMark(n){
@@ -679,79 +681,192 @@ async function saveMark(n){
 function finishArea(){
   if (!MULTI[tool] || picks.length < MULTI[tool]) return; const pts = picks; picks = [];
   if (tool === "volumen") { $("#hint").innerHTML = "<span>Calculando el volumen…</span>";
-    setTimeout(() => { try { saveMark({tipo:"volumen", puntos:pts, datos:volumeOf(pts, "suelo")}); } catch (e) { alert("No se pudo calcular: " + e.message); } drawTemp(); hint(); }, 30); return; }
+    setTimeout(async () => { try { await saveMark({tipo:"volumen", puntos:pts, datos:volumeOf(pts, "suelo")}); const n = notas.find(x => x.id === selId); if (n?.tipo === "volumen") askVolume(n); }
+      catch (e) { alert("No se pudo calcular: " + e.message); } drawTemp(); hint(); }, 30); return; }
   saveMark({tipo:tool, puntos:pts}); drawTemp(); hint(); }
 
 // ---------- 📦 volume: the model seen from straight above as a height map (drawn on the GPU), compared with a base ----------
-const BASES = {suelo:"suelo alrededor (automático)", bordes:"plano por los puntos marcados", bajo:"horizontal en el punto marcado más bajo", manual:"altura escrita a mano"};
+// Same idea as the volume tool of OpenDroneMap / WebODM and of the operations planner (opdem.js): cell by cell, height minus
+// base, times the cell's area; what is above the base is cut (rubble, a pile), what is below is fill (a hole, what slid away).
+const BASES = {suelo:"suelo alrededor (automático)", plano:"plano ajustado al borde", bordes:"plano por los puntos marcados", triangulo:"triangulado entre los puntos marcados",
+  promedio:"horizontal, promedio del borde", bajo:"horizontal en el punto marcado más bajo", alto:"horizontal en el punto marcado más alto", manual:"altura escrita a mano", modelo:"otro modelo 3D del evento"};
 const BASE_HELP = {suelo:"<span><b>Suelo alrededor</b> (recomendado para edificios y montones): toma el terreno justo afuera del borde</span>",
+  plano:"<span><b>Plano ajustado al borde</b>: sigue la inclinación del terreno a lo largo de todo el borde (bueno para derrumbes en ladera)</span>",
   bordes:"<span><b>Plano por los puntos marcados</b>: sigue la pendiente; sirve si marcó sobre el suelo</span>",
+  triangulo:"<span><b>Triangulado</b>: une con triángulos los puntos que marcó (terreno irregular)</span>",
+  promedio:"<span><b>Horizontal</b>, a la altura media del borde</span>",
   bajo:"<span><b>Horizontal</b>, en el punto marcado más bajo</span>",
-  manual:"<span><b>Altura a mano</b>: escriba abajo cuántos metros sobre el punto más bajo</span>"};
+  alto:"<span><b>Horizontal</b>, en el punto marcado más alto (huecos y excavaciones)</span>",
+  manual:"<span><b>Altura a mano</b>: escriba abajo cuántos metros sobre el punto más bajo</span>",
+  modelo:"<span><b>Otro modelo 3D del evento</b>: compara dos vuelos (antes y después) para medir lo que se cayó, se depositó o se retiró</span>"};
 let hmat = null;
-// pts: border clicked by the person (file coordinates). base: suelo | bordes | bajo | manual (with baseY = metres above the lowest clicked point)
-function volumeOf(pts, base = "suelo", baseY = 0){
-  const P = pts.map(W);
-  let xmin = Infinity, xmax = -Infinity, zmin = Infinity, zmax = -Infinity;
-  for (const p of P) { xmin = Math.min(xmin, p.x); xmax = Math.max(xmax, p.x); zmin = Math.min(zmin, p.z); zmax = Math.max(zmax, p.z); }
-  if (!(xmax - xmin > 0 && zmax - zmin > 0)) throw new Error("El polígono no tiene área.");
-  // look a little beyond the border too, to find the ground around a building or a pile
-  const buf = Math.max(2, 0.15 * Math.max(xmax - xmin, zmax - zmin));
-  xmin -= buf; xmax += buf; zmin -= buf; zmax += buf;
-  const w = xmax - xmin, h = zmax - zmin;
-  const M = MOBILE ? 448 : 720, nx = w >= h ? M : Math.max(16, Math.round(M * w / h)), nz = h >= w ? M : Math.max(16, Math.round(M * h / w));
-  const y0 = bbox.min.y - 1, y1 = bbox.max.y + 1;
+// height map of the model (or of `only`) over a window of the world, seen from above: Float32Array (NaN = nothing there)
+function heights(cam, nx, nz, y0, y1, only){
   hmat ??= new THREE.ShaderMaterial({side:THREE.DoubleSide, uniforms:{y0:{value:0}, y1:{value:1}, ps:{value:3}},
     vertexShader:`uniform float ps; varying float vy; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vy = w.y; gl_Position = projectionMatrix * viewMatrix * w; gl_PointSize = ps; }`,
     fragmentShader:`uniform float y0, y1; varying float vy; void main(){ float v = clamp((vy - y0) / (y1 - y0), 0.0, 0.99999);
       vec3 e = fract(v * vec3(1.0, 255.0, 65025.0)); e -= e.yzz * vec3(1.0 / 255.0, 1.0 / 255.0, 0.0); gl_FragColor = vec4(e, 1.0); }`});
   hmat.uniforms.y0.value = y0; hmat.uniforms.y1.value = y1; hmat.uniforms.ps.value = 3;
-  const cam = new THREE.OrthographicCamera(-w / 2, w / 2, h / 2, -h / 2, 0.01, y1 - y0 + 2);
-  cam.position.set((xmin + xmax) / 2, y1 + 1, (zmin + zmax) / 2); cam.up.set(0, 0, -1); cam.lookAt((xmin + xmax) / 2, y0, (zmin + zmax) / 2); cam.updateMatrixWorld(); cam.updateProjectionMatrix();
   const rt = new THREE.WebGLRenderTarget(nx, nz, {type:THREE.UnsignedByteType, depthBuffer:true});
   const prevCol = renderer.getClearColor(new THREE.Color()), prevA = renderer.getClearAlpha(), prevClip = clipPlane.constant;
-  marks.visible = false; scene.overrideMaterial = hmat; clipPlane.constant = 1e9;
+  const others = Object.values(otrosCargados), ov = volOv?.mesh;
+  marks.visible = false; if (ov) ov.visible = false;
+  if (only) { modelObjs.forEach(m => m.visible = false); only.visible = true; } else others.forEach(o => o.visible = false);
+  scene.overrideMaterial = hmat; clipPlane.constant = 1e9;
   renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(scene, cam);
   const px = new Uint8Array(nx * nz * 4); renderer.readRenderTargetPixels(rt, 0, 0, nx, nz, px);
-  renderer.setRenderTarget(null); renderer.setClearColor(prevCol, prevA); scene.overrideMaterial = null; marks.visible = true; clipPlane.constant = prevClip; rt.dispose(); dirty = true;
+  renderer.setRenderTarget(null); renderer.setClearColor(prevCol, prevA); scene.overrideMaterial = null; marks.visible = true; clipPlane.constant = prevClip; rt.dispose();
+  if (only) { modelObjs.forEach(m => m.visible = true); only.visible = false; }
+  if (ov) ov.visible = true; dirty = true;
+  const Y = new Float32Array(nx * nz);
+  for (let i = 0, k = 0; i < Y.length; i++, k += 4) Y[i] = px[k + 3] ? y0 + (px[k] / 255 + px[k + 1] / 65025 + px[k + 2] / 16581375) * (y1 - y0) : NaN;
+  return Y;
+}
+// pts: border clicked by the person (file coordinates). base: one of BASES (manual: baseY = metres above the lowest clicked point;
+// modelo: otro = {id, obj} another model of the same event, already loaded and placed by its coordinates)
+function volumeOf(pts, base = "suelo", baseY = 0, otro = null){
+  const P = pts.map(W);
+  let xmin = Infinity, xmax = -Infinity, zmin = Infinity, zmax = -Infinity;
+  for (const p of P) { xmin = Math.min(xmin, p.x); xmax = Math.max(xmax, p.x); zmin = Math.min(zmin, p.z); zmax = Math.max(zmax, p.z); }
+  if (!(xmax - xmin > 0 && zmax - zmin > 0)) throw new Error("El polígono no tiene área.");
+  if (base === "modelo" && !otro) throw new Error("Escoja el otro modelo 3D.");
+  // look a little beyond the border too, to find the ground around a building or a pile
+  const buf = Math.max(2, 0.15 * Math.max(xmax - xmin, zmax - zmin));
+  xmin -= buf; xmax += buf; zmin -= buf; zmax += buf;
+  const w = xmax - xmin, h = zmax - zmin;
+  const M = MOBILE ? 448 : 720, nx = w >= h ? M : Math.max(16, Math.round(M * w / h)), nz = h >= w ? M : Math.max(16, Math.round(M * h / w));
+  const yb = bbox.clone(); if (otro) yb.expandByObject(otro.obj, true);
+  const y0 = yb.min.y - 1, y1 = yb.max.y + 1;
+  const cam = new THREE.OrthographicCamera(-w / 2, w / 2, h / 2, -h / 2, 0.01, y1 - y0 + 2);
+  cam.position.set((xmin + xmax) / 2, y1 + 1, (zmin + zmax) / 2); cam.up.set(0, 0, -1); cam.lookAt((xmin + xmax) / 2, y0, (zmin + zmax) / 2); cam.updateMatrixWorld(); cam.updateProjectionMatrix();
+  const Y = heights(cam, nx, nz, y0, y1), YO = otro ? heights(cam, nx, nz, y0, y1, otro.obj) : null;
   const at = (i, j) => new THREE.Vector3((i + 0.5) / nx * 2 - 1, (j + 0.5) / nz * 2 - 1, 0).unproject(cam);
-  const o = at(0, 0), di = at(1, 0).sub(o), dj = at(0, 1).sub(o), cell = Math.abs(di.x * dj.z - di.z * dj.x);
+  const o = at(0, 0), di = at(1, 0).sub(o), dj = at(0, 1).sub(o), cell = Math.abs(di.x * dj.z - di.z * dj.x), side = Math.sqrt(cell);
   const inside = (x, z) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
     const a = P[i], b = P[j]; if ((a.z > z) !== (b.z > z) && x < (b.x - a.x) * (z - a.z) / (b.z - a.z) + a.x) c = !c; } return c; };
   const edgeDist = (x, z) => { let d = Infinity; for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
     const a = P[j], b = P[i], ex = b.x - a.x, ez = b.z - a.z, L = ex * ex + ez * ez || 1, t = Math.max(0, Math.min(1, ((x - a.x) * ex + (z - a.z) * ez) / L));
     d = Math.min(d, Math.hypot(a.x + t * ex - x, a.z + t * ez - z)); } return d; };
-  // read the height map once: cells inside the polygon, and a ring of ground just outside it
-  const ins = [], ring = [];
+  // cells inside the polygon, a ring of ground just outside it, and the heights right on the border
+  const ins = [], ring = [], edge = [];
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
-    const x = o.x + di.x * i + dj.x * j, z = o.z + di.z * i + dj.z * j, k = (j * nx + i) * 4;
-    const y = px[k + 3] ? y0 + (px[k] / 255 + px[k + 1] / 65025 + px[k + 2] / 16581375) * (y1 - y0) : null;
-    if (inside(x, z)) ins.push(x, z, y ?? NaN);
-    else if (y != null && (i + j) % 2 === 0 && edgeDist(x, z) <= buf) ring.push(y);
+    const x = o.x + di.x * i + dj.x * j, z = o.z + di.z * i + dj.z * j, q = j * nx + i, y = Y[q], isIn = inside(x, z);
+    if (isIn) ins.push(x, z, y, q);
+    const ed = y === y && (isIn || (i + j) % 2 === 0) ? edgeDist(x, z) : Infinity;
+    if (ed <= side * 0.75) edge.push(x, z, y);
+    if (!isIn && ed <= buf) ring.push(y);
   }
-  const lowY = Math.min(...P.map(p => p.y));
-  let bx = 0, bz = 0, bc = lowY, groundOk = true;
-  if (base === "suelo") {   // ground = a low percentile of the ring around the border (ignores walls, trees and roofs of the neighbours)
-    if (ring.length < 20) { groundOk = false; } else { ring.sort((a, b) => a - b); bc = ring[Math.floor(ring.length * 0.1)]; }
-  } else if (base === "manual") bc = lowY + (+baseY || 0) / scale();
-  else if (base === "bordes") {   // least-squares plane y = bx·x + bz·z + bc through the clicked border points
-    const cx = P.reduce((a, p) => a + p.x, 0) / P.length, cz = P.reduce((a, p) => a + p.z, 0) / P.length, cy = P.reduce((a, p) => a + p.y, 0) / P.length;
+  const lowY = Math.min(...P.map(p => p.y)), highY = Math.max(...P.map(p => p.y));
+  const plane = pts3 => {   // least-squares plane y = bx·x + bz·z + bc
+    const n = pts3.length / 3; if (n < 3) return null;
+    let cx = 0, cz = 0, cy = 0; for (let k = 0; k < pts3.length; k += 3) { cx += pts3[k]; cz += pts3[k + 1]; cy += pts3[k + 2]; } cx /= n; cz /= n; cy /= n;
     let sxx = 0, sxz = 0, szz = 0, sxy = 0, szy = 0;
-    for (const p of P) { const x = p.x - cx, z = p.z - cz, y = p.y - cy; sxx += x * x; sxz += x * z; szz += z * z; sxy += x * y; szy += z * y; }
-    const det = sxx * szz - sxz * sxz;
+    for (let k = 0; k < pts3.length; k += 3) { const x = pts3[k] - cx, z = pts3[k + 1] - cz, y = pts3[k + 2] - cy; sxx += x * x; sxz += x * z; szz += z * z; sxy += x * y; szy += z * y; }
+    const det = sxx * szz - sxz * sxz; let bx = 0, bz = 0;
     if (Math.abs(det) > 1e-9) { bx = (sxy * szz - szy * sxz) / det; bz = (szy * sxx - sxy * sxz) / det; }
-    bc = cy - bx * cx - bz * cz;
-  }
-  let rel = 0, cor = 0, n = 0, hit = 0, top = -Infinity;
-  for (let q = 0; q < ins.length; q += 3) {
-    n++; const y = ins[q + 2]; if (Number.isNaN(y)) continue; hit++;
-    const d = y - (bx * ins[q] + bz * ins[q + 1] + bc); if (d > 0) rel += d * cell; else cor -= d * cell; top = Math.max(top, d);
+    const bc = cy - bx * cx - bz * cz; return (x, z) => bx * x + bz * z + bc; };
+  const flat = v => () => v, mean = a => a.reduce((s, v) => s + v, 0) / a.length;
+  const edgeY = []; for (let k = 2; k < edge.length; k += 3) edgeY.push(edge[k]);
+  const clicked = P.flatMap(p => [p.x, p.z, p.y]);
+  let used = base, fn;
+  if (base === "suelo") { if (ring.length < 20) { used = "bajo"; fn = flat(lowY); } else { ring.sort((a, b) => a - b); fn = flat(ring[Math.floor(ring.length * 0.1)]); } }
+  else if (base === "plano") { fn = plane(edge); if (!fn) { used = "bordes"; fn = plane(clicked); } }
+  else if (base === "bordes") fn = plane(clicked);
+  else if (base === "triangulo") { fn = tin3(P) || plane(clicked); if (P.length === 3) used = "bordes"; }
+  else if (base === "promedio") { if (edgeY.length) fn = flat(mean(edgeY)); else { used = "bajo"; fn = flat(lowY); } }
+  else if (base === "bajo") fn = flat(lowY);
+  else if (base === "alto") fn = flat(highY);
+  else if (base === "manual") fn = flat(lowY + (+baseY || 0) / scale());
+  else if (base === "modelo") fn = null;
+  else throw new Error("Base desconocida.");
+  let rel = 0, cor = 0, n = 0, hit = 0, top = 0, deep = 0;
+  const ov = [];   // x, y, z, difference for the drawing of cut and fill
+  for (let k = 0; k < ins.length; k += 4) {
+    n++; const x = ins[k], z = ins[k + 1], y = ins[k + 2]; if (y !== y) continue;
+    const b = fn ? fn(x, z) : YO[ins[k + 3]]; if (b !== b) continue; hit++;
+    const d = y - b; if (d > 0) { rel += d * cell; top = Math.max(top, d); } else { cor -= d * cell; deep = Math.max(deep, -d); }
+    ov.push(x, y, z, d, ins[k + 3]);
   }
   if (!n) throw new Error("El polígono es muy pequeño.");
-  const r = v => +v.toFixed(4);
+  if (!hit) throw new Error(base === "modelo" ? "El otro modelo no cubre esta zona (¿son del mismo lugar?)." : "No hay modelo dentro del polígono.");
+  const r = v => +v.toFixed(4), k = n / hit;   // holes in the model: filled with the average of what was measured
   // the base under each clicked corner (file coordinates), to draw it
-  const basePts = P.map(p => content.worldToLocal(new THREE.Vector3(p.x, bx * p.x + bz * p.z + bc, p.z)).toArray().map(v => +v.toFixed(3)));
-  return {base:groundOk ? base : "bajo", baseY:base === "manual" ? +baseY : undefined, rel:r(rel), cor:r(cor), area:r(n * cell), cob:+(hit / n).toFixed(3), alto:r(Math.max(0, top)), basePts};
+  const baseAt = p => { if (fn) return fn(p.x, p.z);
+    const i = Math.round((p.x - o.x) / (di.x || 1e-9)), j = Math.round((p.z - o.z) / (dj.z || 1e-9)), v = i >= 0 && j >= 0 && i < nx && j < nz ? YO[j * nx + i] : NaN; return v === v ? v : p.y; };
+  const basePts = P.map(p => content.worldToLocal(new THREE.Vector3(p.x, baseAt(p), p.z)).toArray().map(v => +v.toFixed(3)));
+  const out = {base:used, baseY:used === "manual" ? +baseY : undefined, otro:used === "modelo" ? otro.id : undefined,
+    rel:r(rel * k), cor:r(cor * k), area:r(n * cell), cob:+(hit / n).toFixed(3), alto:r(top), hondo:r(deep), basePts};
+  Object.defineProperty(out, "_ov", {value:{pts:ov, nx, side}, enumerable:false});   // not saved
+  return out;
+}
+// triangles between the clicked points (ear clipping on the plan view), height from the clicked points
+function tin3(P){
+  if (P.length < 3) return null;
+  let idx = P.map((_, i) => i);
+  const ar = idx.reduce((s, i) => { const a = P[i], b = P[(i + 1) % P.length]; return s + a.x * b.z - b.x * a.z; }, 0); if (ar < 0) idx.reverse();
+  const cr = (a, b, c) => (P[b].x - P[a].x) * (P[c].z - P[a].z) - (P[b].z - P[a].z) * (P[c].x - P[a].x);
+  const inT = (p, a, b, c) => { const d1 = cr(p, a, b), d2 = cr(p, b, c), d3 = cr(p, c, a); return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0)); };
+  const T = []; let guard = 0;
+  while (idx.length > 3 && guard++ < 5000) { let cut = false;
+    for (let i = 0; i < idx.length; i++) { const a = idx[(i + idx.length - 1) % idx.length], b = idx[i], c = idx[(i + 1) % idx.length];
+      if (cr(a, b, c) <= 0 || idx.some(p => p !== a && p !== b && p !== c && inT(p, a, b, c))) continue;
+      T.push([a, b, c]); idx.splice(i, 1); cut = true; break; }
+    if (!cut) return null; }
+  T.push(idx);
+  return (x, z) => { for (const [a, b, c] of T) { const A = P[a], B = P[b], C = P[c], den = (B.z - C.z) * (A.x - C.x) + (C.x - B.x) * (A.z - C.z); if (!den) continue;
+      const l1 = ((B.z - C.z) * (x - C.x) + (C.x - B.x) * (z - C.z)) / den, l2 = ((C.z - A.z) * (x - C.x) + (A.x - C.x) * (z - C.z)) / den, l3 = 1 - l1 - l2;
+      if (l1 >= -1e-6 && l2 >= -1e-6 && l3 >= -1e-6) return l1 * A.y + l2 * B.y + l3 * C.y; }
+    return NaN; };
+}
+// the other models of the same event (to compare before and after), loaded only when asked for, without textures
+const otrosCargados = {}, otrosP = {};
+let otrosLista = null;
+async function otrosModelos(){
+  if (otrosLista) return otrosLista;
+  if (!canEdit || !modelo.incidente_id) return otrosLista = [];
+  try { otrosLista = (await M3D.list(modelo.incidente_id)).filter(m => m.id !== modelo.id); } catch { otrosLista = []; }
+  return otrosLista;
+}
+function cargarOtro(m, onStep){
+  if (!georef || ajustes.arriba !== "z") return Promise.reject(new Error("Este modelo no trae coordenadas (los de ODM/WebODM sí), así que no se puede alinear con otro."));
+  return otrosP[m.id] ??= (async () => {
+    onStep?.(`Descargando "${m.nombre}"${m.tamano ? ` (${(m.tamano / 1048576).toFixed(0)} MB)` : ""}…`);
+    const r = await fetch(await M3D.fileUrl(m)); if (!r.ok) throw new Error("No se pudo descargar el otro modelo (" + r.status + ").");
+    const u8 = new Uint8Array(await r.arrayBuffer());
+    onStep?.("Preparando el otro modelo…");
+    const keep = georef, keepPm = pointMat, keepUp = ajustes.arriba; georef = null; let obj, g2;
+    try { obj = await parseAny(u8, sniff(u8, m.ruta || m.enlace || m.nombre), m.ruta || m.nombre); } finally { g2 = georef; georef = keep; pointMat = keepPm; ajustes.arriba = keepUp; }
+    if (!g2) throw new Error(`"${m.nombre}" no trae coordenadas (exporte los dos modelos desde ODM/WebODM).`);
+    // only the shape is needed: drop the textures to spare memory
+    const plain = new THREE.MeshBasicMaterial({color:0x8899ff, side:THREE.DoubleSide});
+    obj.traverse(o => { if (!o.isMesh) return; (Array.isArray(o.material) ? o.material : [o.material]).forEach(mt => { mt.map?.dispose(); mt.dispose(); }); o.material = plain; });
+    const g = new THREE.Group(); g.add(obj); g.position.set(g2.e - georef.e, g2.n - georef.n, g2.z - georef.z);   // file coordinates: east, north, up
+    g.visible = false; content.add(g); g.updateMatrixWorld(true);
+    return otrosCargados[m.id] = g;
+  })().catch(e => { delete otrosP[m.id]; throw e; });
+}
+// cut (red) and fill (blue) drawn on the model while a volume is selected
+let volOv = null;   // {key, mesh}
+function volOverlay(){
+  const n = notas.find(x => x.id === selId && x.tipo === "volumen");
+  const key = n && showMarks ? n.id + JSON.stringify([n.puntos, n.datos?.base, n.datos?.baseY, n.datos?.otro, ajustes.arriba, ajustes.escala]) : null;
+  if (volOv?.key === key) return;
+  if (volOv) { scene.remove(volOv.mesh); volOv.mesh.geometry.dispose(); volOv.mesh.material.dispose(); volOv = null; dirty = true; }
+  if (!key) return;
+  const d = n.datos || {}, otro = d.base === "modelo" ? otrosCargados[d.otro] : null;
+  if (d.base === "modelo" && !otro) return;   // the other model is not open on this screen
+  let res; try { res = volumeOf(n.puntos, d.base || "suelo", d.baseY || 0, otro ? {id:d.otro, obj:otro} : null); } catch { return; }
+  const {pts, nx} = res._ov, top = Math.max(0.05, res.alto, res.hondo), lift = diag / 1500, at = new Map();
+  const pos = [], col = [];
+  for (let k = 0; k < pts.length; k += 5) { const dd = pts[k + 3]; at.set(pts[k + 4], pos.length / 3); pos.push(pts[k], pts[k + 1] + lift, pts[k + 2]);
+    const t = Math.min(1, Math.abs(dd) / top) ** 0.5, flatCell = Math.abs(dd) < Math.max(0.03, top * 0.01);
+    col.push(...(dd > 0 ? [0.84, 0.16, 0.16] : [0.12, 0.44, 0.82]), flatCell ? 0.08 : 0.35 + 0.5 * t); }
+  const idx = [];
+  for (const [q, a] of at) { const b = at.get(q + 1), c = at.get(q + nx), e = at.get(q + nx + 1);
+    if (q % nx === nx - 1) continue; if (b != null && c != null) idx.push(a, c, b); if (b != null && c != null && e != null) idx.push(b, c, e); }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 4)); g.setIndex(idx);
+  const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({vertexColors:true, transparent:true, side:THREE.DoubleSide, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-2}));
+  mesh.renderOrder = 5; scene.add(mesh); volOv = {key, mesh}; dirty = true;
 }
 
 // small in-page dialog
@@ -778,16 +893,41 @@ function askLabel(n){
   dialog(`<b>Nombre de la medida</b><input type="text" name="t" maxlength="120" value="${esc(n.texto || "")}" placeholder="Ej.: Ancho de la vía de acceso">`,
     fm => { n.texto = fm.t.value.trim(); drawMarks(); !n.local && M3D.updateNote(n.id, {texto:n.texto}).catch(e => alert("No se guardó: " + e.message)); });
 }
+const otroNombre = oid => (otrosLista || []).find(m => m.id === oid)?.nombre || "otro modelo";
 function askVolume(n){
-  const b = n.datos?.base || "bordes", by = n.datos?.baseY ?? 0;
-  dialog(`<b>📦 Volumen</b><input type="text" name="t" maxlength="120" value="${esc(n.texto || "")}" placeholder="Nombre, ej.: Escombro del bloque B">
+  const d0 = n.datos || {}, b = d0.base || "bordes", by = d0.baseY ?? 0;
+  let last = null, seq = 0;
+  const f = dialog(`<b>📦 Volumen</b><input type="text" name="t" maxlength="120" value="${esc(n.texto || "")}" placeholder="Nombre, ej.: Escombro del bloque B">
     <div class="muted">¿Desde qué base se mide?</div>
-    ${Object.entries(BASES).map(([k, t]) => `<label style="display:flex;gap:8px;align-items:flex-start;margin:6px 0;line-height:1.35"><input type="radio" name="b" value="${k}" ${k === b ? "checked" : ""} style="margin-top:3px"> ${BASE_HELP[k]}</label>`).join("")}
-    <label style="display:flex;gap:6px;align-items:center;margin:0 0 8px 26px;flex-wrap:wrap">Altura de la base <input type="number" name="y" step="0.1" inputmode="decimal" value="${by}" style="width:80px"> m</label>
-    <div class="muted">Lo que está por encima de la base cuenta como escombro o relleno; lo que está por debajo, como hundimiento o excavación.</div>`,
-    fm => { n.texto = fm.t.value.trim(); const nb = fm.b.value, ny = +String(fm.y.value || 0).replace(",", ".") || 0;
-      if (nb !== b || (nb === "manual" && ny !== by) || n.datos?.alto == null) { n.datos = volumeOf(n.puntos, nb, ny); n.valor = measure(n).v; }
+    ${Object.entries(BASES).map(([k]) => `<label data-b="${k}" style="display:flex;gap:8px;align-items:flex-start;margin:4px 0;line-height:1.35"${k === "modelo" ? " hidden" : ""}><input type="radio" name="b" value="${k}" ${k === b ? "checked" : ""} style="margin-top:3px"> ${BASE_HELP[k]}</label>`).join("")}
+    <label data-y style="display:flex;gap:6px;align-items:center;margin:0 0 8px 26px;flex-wrap:wrap">Altura de la base <input type="number" name="y" step="0.1" inputmode="decimal" value="${by}" style="width:80px"> m</label>
+    <label data-o style="display:flex;gap:6px;align-items:center;margin:0 0 8px 26px;flex-wrap:wrap" hidden>Comparar con <select name="o"></select></label>
+    <div data-r class="muted" style="min-height:3em"></div>
+    <div class="muted">Corte: lo que está por encima de la base (escombro, montón, material depositado). Relleno: lo que falta por debajo (hueco, hundimiento, material que se fue).</div>`,
+    fm => { if (!last) return false;
+      n.texto = fm.t.value.trim(); n.datos = last; n.valor = measure(n).v;
       drawMarks(); if (!n.local) M3D.updateNote(n.id, {texto:n.texto, datos:n.datos, valor:n.valor}).catch(e => alert("No se guardó: " + e.message)); });
+  const out = f.querySelector("[data-r]"), sel = f.querySelector("select[name=o]");
+  const run = async () => {
+    const my = ++seq, nb = f.b.value, ny = +String(f.y.value || 0).replace(",", ".") || 0;
+    f.querySelector("[data-y]").hidden = nb !== "manual"; f.querySelector("[data-o]").hidden = nb !== "modelo";
+    last = null; out.innerHTML = "Calculando…";
+    try {
+      let otro = null;
+      if (nb === "modelo") { const m = (otrosLista || []).find(x => x.id === sel.value); if (!m) throw new Error("Escoja el otro modelo.");
+        otro = {id:m.id, obj:await cargarOtro(m, t => { if (my === seq) out.textContent = t; })}; }
+      await new Promise(r => setTimeout(r, 20)); if (my !== seq) return;
+      const v = volumeOf(n.puntos, nb, ny, otro), tmp = {...n, datos:v}, m = measure(tmp);
+      last = v;
+      out.innerHTML = `<b style="color:#c0392b">Corte ${fmtM3(m.v)}</b> · <b style="color:#1f6fb2">Relleno ${fmtM3(m.cor)}</b> · neto ${fmtM3(m.v - m.cor)}<br>área ${fmtM2(m.area)}${m.alto ? ` · altura máx. ${fmtM(m.alto)}` : ""}${m.hondo ? ` · prof. máx. ${fmtM(m.hondo)}` : ""}${v.base !== nb ? `<br>⚠ Se usó: ${BASES[v.base]}` : ""}${m.cob < 0.9 ? `<br>⚠ el modelo cubre el ${nf(m.cob * 100, 0)} % del área` : ""}`;
+    } catch (e) { if (my === seq) out.innerHTML = `<span class="bad">${esc(e.message)}</span>`; }
+  };
+  f.querySelectorAll("[name=b]").forEach(r => r.onchange = run); sel.onchange = run;
+  let yt; f.y.oninput = () => { clearTimeout(yt); yt = setTimeout(run, 400); };
+  otrosModelos().then(ls => { if (!ls.length || !f.isConnected) return;
+    sel.innerHTML = ls.map(m => `<option value="${esc(m.id)}">${esc(m.nombre)}</option>`).join(""); if (d0.otro) sel.value = d0.otro;
+    f.querySelector("[data-b=modelo]").hidden = false; if (b === "modelo") run(); });
+  if (b !== "modelo") run();
 }
 function askScale(a, b){
   const d = W(a).distanceTo(W(b));
@@ -844,7 +984,7 @@ function drawMarks(){
     el.onclick = () => select(n.id, true);
     $("#labels").append(el); labels.push({el, p:at});
   }
-  drawTemp(); renderList(); dirty = true;
+  drawTemp(); renderList(); volOverlay(); dirty = true;
 }
 let temp = null;
 function drawTemp(){
