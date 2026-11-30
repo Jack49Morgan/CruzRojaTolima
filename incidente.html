@@ -21,7 +21,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://unpkg.com/shpjs@4.0.4/dist/shp.min.js"></script>
 <script src="vendor/supabase-2.118.0.min.js"></script>
-<script src="incstore.js?v=36"></script>
+<script src="incstore.js?v=37"></script>
 <script src="modelos3d.js?v=3"></script>
 <script src="enviar-alerta.js?v=1" defer></script>
 <style>
@@ -156,7 +156,7 @@ label.chk{display:flex;gap:8px;align-items:flex-start;font-size:14px}
     <div><h1>Registrar evento</h1><div class="sub">Cruz Roja Colombiana · Seccional Tolima</div></div>
     <span class="sp"></span>
     <span class="who" id="who" hidden><span id="whoe"></span><button type="button" class="btn sm" id="namebtn" hidden>Mi nombre</button><button type="button" class="btn sm" id="logout">Salir</button></span>
-    <a class="btn" href="index.html?v=36" id="back">← Ver tablero</a>
+    <a class="btn" href="index.html?v=37" id="back">← Ver tablero</a>
   </header>
 
   <div class="card" id="auth" hidden></div>
@@ -238,10 +238,9 @@ label.chk{display:flex;gap:8px;align-items:flex-start;font-size:14px}
         <label><span>Heridos</span><input type="number" name="heridos" min="0" inputmode="numeric"></label>
         <label><span>Personas afectadas</span><input type="number" name="personas" min="0" inputmode="numeric"></label>
         <label><span>Viviendas afectadas</span><input type="number" name="viviendas" min="0" inputmode="numeric"></label>
-      </div>
-      <div class="checks">
-        <label class="chk"><input type="checkbox" name="via"> Vía afectada</label>
-        <label class="chk"><input type="checkbox" name="puente"> Puente afectado</label>
+        <label><span>Vías afectadas</span><input type="number" name="via" min="0" inputmode="numeric"></label>
+        <label><span>Puentes afectados</span><input type="number" name="puente" min="0" inputmode="numeric"></label>
+        <label id="habox" hidden><span>Hectáreas quemadas</span><input type="number" name="ha" min="0" step="0.1" inputmode="decimal" placeholder="ha"></label>
       </div>
     </fieldset>
 
@@ -323,6 +322,9 @@ const $ = s => document.querySelector(s), f = $("#f"), uf = $("#uf");
 const esc = IncUtil.esc;
 const setMsg = (el, t, cls = "") => { el.textContent = t; el.className = "msg " + cls; };
 for (const [k, [n]] of Object.entries(INC_TIPOS)) f.tipo.add(new Option(n, k));
+// "Hectáreas quemadas" only for a forest fire
+const syncHa = () => { $("#habox").hidden = f.tipo.value !== "incendio"; };
+f.tipo.addEventListener("change", syncHa);
 const INC_ESTADO_OPT = e => Object.keys(INC_ESTADOS).includes(e) ? e : "activo";   // old "En atención" events edit as Activo
 for (const [k, n] of Object.entries(INC_ESTADOS)) { f.estado.add(new Option(n, k)); uf.estado.add(new Option(n, k)); }
 const MUNS = TOLIMA_GEO.mun.features.map(x => x.properties.n).sort((a, b) => a.localeCompare(b, "es"));
@@ -702,7 +704,7 @@ async function load(id, pre){
   for (const el of ["#smsg", "#mmsg", "#bmsg", "#umsg", "#ummsg"]) setMsg($(el), "");
   if (cur) {
     for (const k of ["tipo", "estado", "titulo", "fecha", "municipio", "descripcion", "acciones"]) f[k].value = cur[k] ?? "";
-    f.via.checked = !!cur.via; f.puente.checked = !!cur.puente; f.practica.checked = !!cur.practica;
+    f.ha.value = +cur.ha || ""; f.via.value = IncUtil.cuenta(cur.via) || ""; f.puente.value = IncUtil.cuenta(cur.puente) || ""; f.practica.checked = !!cur.practica;
     for (const r of f.respcr) r.checked = r.value === cur.respcr; f.respcrdesc.value = cur.respcrdesc || ""; showRespCR();
     fillLugar(cur.lugar || "");
     f.estado.value = INC_ESTADO_OPT(cur.estado);
@@ -727,6 +729,7 @@ async function load(id, pre){
   $("#save").textContent = cur ? "Guardar cambios" : "Guardar evento";
   history.replaceState(null, "", cur ? "?v=" + INC_VERSION + "&id=" + encodeURIComponent(cur.id) : location.pathname + "?v=" + INC_VERSION);
   fillPick().catch(() => {});
+  syncHa();
   syncPractica();
 }
 $("#pick").onchange = e => load(e.target.value);
@@ -740,7 +743,7 @@ f.addEventListener("submit", async e => {
   const inc = {...(cur || {id:IncStore.uid()}),
     tipo:f.tipo.value, estado:f.estado.value, titulo:f.titulo.value.trim(), fecha:f.fecha.value, municipio:f.municipio.value,
     lugar:f.lugar.value.trim(), descripcion:f.descripcion.value.trim(), acciones:f.acciones.value.trim(),
-    practica:f.practica.checked, via:f.via.checked, puente:f.puente.checked, respcr:f.respcr.value || null, respcrdesc:f.respcr.value === "si" ? f.respcrdesc.value.trim() : "",
+    practica:f.practica.checked, via:n("via") || 0, puente:n("puente") || 0, ha:f.tipo.value === "incendio" && +f.ha.value > 0 ? Math.round(+f.ha.value * 10) / 10 : 0, respcr:f.respcr.value || null, respcrdesc:f.respcr.value === "si" ? f.respcrdesc.value.trim() : "",
     afectados:Object.fromEntries(INC_AFECT_KEYS.map(k => [k, n(k)])),
     punto, geo, geoName};
   $("#save").disabled = true; setMsg($("#smsg"), media.some(m => m.isNew) ? "Subiendo fotos y guardando…" : "Guardando…");

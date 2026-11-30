@@ -17,9 +17,12 @@ const INC_TIPOS = {
   deslizamiento:["Deslizamiento / movimiento en masa", "#8d5524"],
   vendaval:     ["Vendaval", "#6b5ca5"],
   incendio:     ["Incendio forestal", "#e65100"],
+  incendio_estructural:["Incendio estructural", "#bf360c"],
+  colapso:      ["Estructura colapsada", "#6d4c41"],
   volcan:       ["Actividad volcánica", "#5d4037"],
   sismo:        ["Sismo", "#455a64"],
   accidente:    ["Accidente vial", "#c8102e"],        // key kept so earlier "Accidente / emergencia" events show as Accidente vial
+  desaparecido: ["Persona(s) desaparecida(s)", "#ad1457"],
   conflicto:    ["Conflicto armado", "#556b2f"],
   otro:         ["Otro", "#616161"],
 };
@@ -28,7 +31,7 @@ const INC_ESTADOS = {activo:"Activo", controlado:"Controlado", cerrado:"Cerrado"
 Object.defineProperty(INC_ESTADOS, "atencion", {value:"En atención", enumerable:false});
 const INC_AFECT_KEYS = ["fallecidos", "heridos", "personas", "viviendas"];   // "familias" dropped 2026-11-23   // counts kept on each incident
 const INC_MAX_MB = 50;
-const INC_VERSION = 36;   // bump with each change to the incident pages, so phones load the new page instead of a cached copy   // Supabase free plan: 50 MB per file
+const INC_VERSION = 37;   // bump with each change to the incident pages, so phones load the new page instead of a cached copy   // Supabase free plan: 50 MB per file
 
 // Common interface (both stores):
 //   remote, ready(), user(), handle(), setHandle(name), signIn(email, pw), signOut(), onAuth(fn), sendAlert({title, body, url, tag}), smsInfo(), sendSms({texto, prueba}), smsStatus(jobId)
@@ -44,8 +47,9 @@ const INC_AFECT_ICONOS = [
   {k:"heridos",    e:"🤕", t:"Heridos"},
   {k:"personas",   e:"👥", t:"Personas afectadas"},
   {k:"viviendas",  e:"🏠", t:"Viviendas afectadas"},
-  {k:"via",        e:"🛣️", t:"Vía afectada", flag:true},
-  {k:"puente",     e:"🌉", t:"Puente afectado", flag:true},
+  {k:"via",        e:"🛣️", t:"Vías afectadas", ev:true},     // counts kept on the event itself (datos.via / datos.puente)
+  {k:"puente",     e:"🌉", t:"Puentes afectados", ev:true},
+  {k:"ha",         e:"🔥", t:"Hectáreas quemadas", ev:true, dec:true},   // incendio forestal only
 ];
 const IncUtil = {
   uid: () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
@@ -54,12 +58,15 @@ const IncUtil = {
   // who registered an event: the public copy in datos, else (signed-in readers) the autor column
   registra: inc => inc.registra || (inc.autor ? String(inc.autor).split("@")[0] : ""),
   // the event's afectaciones with their emoji: [{e, t, n}] (n = count, null for yes/no flags)
-  afectIconos: inc => INC_AFECT_ICONOS.flatMap(x => x.flag ? (inc?.[x.k] ? [{e:x.e, t:x.t, n:null}] : [])
-    : (+inc?.afectados?.[x.k] > 0 ? [{e:x.e, t:x.t, n:+inc.afectados[x.k]}] : [])),
-  // as text lines: "⚫ Fallecidos: 2", "🌉 Puente afectado"
-  afectLineas: inc => IncUtil.afectIconos(inc).map(a => `${a.e} ${a.t}${a.n != null ? ": " + a.n : ""}`),
+  afectIconos: inc => INC_AFECT_ICONOS.flatMap(x => { const n = x.dec ? +inc?.[x.k] || 0 : x.ev ? IncUtil.cuenta(inc?.[x.k]) : +inc?.afectados?.[x.k] || 0;
+    return n > 0 ? [{e:x.e, t:x.t, n}] : []; }),
+  // vías / puentes afectados: a number since 2026-11-30 (earlier events stored true = 1)
+  cuenta: v => v === true ? 1 : +v > 0 ? Math.round(+v) : 0,
+  // as text lines: "⚫ Fallecidos: 2", "🌉 Puentes afectados: 1"
+  afectLineas: inc => IncUtil.afectIconos(inc).map(a => `${a.e} ${a.t}${a.n != null ? ": " + a.n.toLocaleString("es-CO") : ""}`),
   // road / bridge impact flags of an event, as labels
-  impacto: inc => [inc?.via && "Vía afectada", inc?.puente && "Puente afectado"].filter(Boolean),
+  impacto: inc => { const v = IncUtil.cuenta(inc?.via), p = IncUtil.cuenta(inc?.puente);
+    return [v && `${v} ${v === 1 ? "vía afectada" : "vías afectadas"}`, p && `${p} ${p === 1 ? "puente afectado" : "puentes afectados"}`].filter(Boolean); },
   // "Respuesta Cruz Roja: Sí — …" line, or "" when not answered
   respCR: inc => inc?.respcr === "si" ? "Respuesta Cruz Roja: Sí" + (inc.respcrdesc ? " — " + inc.respcrdesc : "") : inc?.respcr === "no" ? "Respuesta Cruz Roja: No" : "",
   esc: s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])),
