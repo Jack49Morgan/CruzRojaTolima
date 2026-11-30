@@ -42,7 +42,7 @@ for await (const file of walk(SRC)) {
 // (the archive is not public); without it the short links still open, through 404.html, but without a preview.
 const SB = "https://hxwntvubhxahzsfhxgav.supabase.co", SITE = "https://jack49morgan.github.io/cruzrojatolima/";
 const svc = process.env.SUPABASE_SERVICE_ROLE_KEY;
-if (svc) {
+if (svc) try {
   const r = await fetch(`${SB}/rest/v1/mapas?select=id,titulo,para,miniatura,actualizado`, {headers:{apikey:svc, Authorization:`Bearer ${svc}`}});
   if (!r.ok) throw new Error(`archivo de mapas: ${r.status} ${await r.text()}`);
   const maps = await r.json(), page = await fs.readFile(path.join(OUT, "404.html"), "utf8");
@@ -62,5 +62,6 @@ if (svc) {
   const recent = maps.some(mp => Date.now() - new Date(mp.actualizado) < 20 * 60e3);
   if (process.env.GITHUB_OUTPUT) await fs.appendFile(process.env.GITHUB_OUTPUT, `mapas_recientes=${recent}\n`);
   console.log(`preview pages: ${maps.length} maps`);
-} else console.log("preview pages: skipped (no SUPABASE_SERVICE_ROLE_KEY)");
+} catch (e) { console.log(`::warning::preview pages skipped: ${e.message}`); }   // the site still publishes
+else console.log("preview pages: skipped (no SUPABASE_SERVICE_ROLE_KEY)");
 console.log(`minified ${n} files: ${(before / 1024).toFixed(0)} KB -> ${(after / 1024).toFixed(0)} KB`);

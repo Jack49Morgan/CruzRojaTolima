@@ -2602,7 +2602,8 @@ async function shareEncode(obj){
 }
 async function shareDecode(){
   const m = /(?:^#|&)mapa=([^&]+)/.exec(location.hash); if (!m) return null;
-  try { return await shareParse(decodeURIComponent(m[1])); }
+  const idm = /(?:^#|&)id=([0-9a-f-]{36})/i.exec(location.hash);   // set by a short link (…/m/<id>/) of a saved map
+  try { const o = await shareParse(decodeURIComponent(m[1])); if (idm) o._id = idm[1]; return o; }
   catch (e) { console.warn("mapa compartido ilegible", e); return {bad:true, L:[], h:{}, hg:[], x:[]}; }
 }
 // the text after "#mapa=" -> the map's settings
@@ -2825,7 +2826,7 @@ function shareBuildPage(){
       <div class="shtit"><h1 id="shtitle"></h1>
         <div class="shmeta">${S.p ? `<span>Para: <b>${esc(S.p)}</b></span>` : ""}<span><span class="shbrand">Cruz Roja Colombiana · Seccional Tolima${S.a ? " · " : ""}</span>${S.a ? esc(S.a) : ""}</span>
           ${made ? `<span>Elaborado: ${esc(shDate(made))}</span>` : ""}<span class="shprinted">Impreso: <span id="shnow"></span></span></div></div>
-      <div class="shbtns"><button type="button" class="btn go" id="shprint">🖨️ Imprimir o guardar PDF</button><button type="button" class="btn" id="shimg">🖼️ Imagen para informe (Word)</button><button type="button" class="btn" id="shfit">⤢ Volver al encuadre</button></div>
+      <div class="shbtns"><button type="button" class="btn go" id="shprint">🖨️ Imprimir o guardar PDF</button><button type="button" class="btn" id="shimg">🖼️ Imagen para informe (Word)</button><button type="button" class="btn" id="shfit">⤢ Volver al encuadre</button><button type="button" class="btn" id="shedit" hidden>✏️ Editar este mapa</button></div>
     </div>
     <div class="shgrid"><div class="shmap"></div>
       <aside class="shside">
@@ -2847,6 +2848,12 @@ function shareBuildPage(){
   const panel = document.getElementById("map").closest(".panel");
   sec.querySelector(".shmap").appendChild(panel);
   sec.querySelector("#shfit").onclick = () => sec._fit?.();
+  // team members (signed in) can open this map in the builder: a saved map is edited in place (its author or an
+  // administrator), any other link becomes a new map
+  const edb = sec.querySelector("#shedit");
+  if (!S.bad && typeof IncStore !== "undefined") { const showE = () => { edb.hidden = !IncStore.user(); }; IncStore.ready().then(showE, () => {}); IncStore.onAuth(showE); }
+  edb.onclick = () => { try { sessionStorage.setItem("sat_editar", JSON.stringify({id:S._id || null, raw:S._raw})); } catch {}
+    location.assign(location.pathname + "?editar=1"); };
   if (/[?&]miniatura\b/.test(location.search)) { document.body.classList.add("sthumb");
     (async function ready(){ if (!map || !sec._fit) return setTimeout(ready, 200);
       map.invalidateSize(); sec._fit(); await new Promise(r => setTimeout(r, 900)); await waitTiles();
@@ -3046,11 +3053,24 @@ ${r.para ? `Para: ${r.para}
         if (r.miniatura) sb.storage.from("mapas").remove([r.miniatura]).catch(() => {});
         data.splice(data.indexOf(r), 1); draw(); }
       else if (b.dataset.a === "ed") { b.disabled = true; b.textContent = "Abriendo…";
-        const {data:full, error:er} = await sb.from("mapas").select("*").eq("id", id).single();
-        if (er) { alert(er.message); b.disabled = false; return; }
-        let o; try { o = await shareParse(full.enlace); } catch { alert("Este mapa guardado está dañado."); b.disabled = false; return; }
-        adlg.close(); editId = id; editRow = full; open(o); } };
+        if (await editMap(id)) adlg.close(); else { b.disabled = false; b.textContent = "✏️ Editar"; } } };
   }
+  // opens a saved map (id) in the builder to change it; with only a link (raw) or without rights, as a new copy
+  async function editMap(id, raw){
+    const sb = IncStore.client; let full = null, can = false;
+    if (id && sb) { const r = await sb.from("mapas").select("*").eq("id", id).maybeSingle();
+      if (r.error) { alert(r.error.message); return false; } full = r.data;
+      if (full) { const me = (await sb.auth.getUser()).data.user?.id; can = full.creado_por === me || await IncStore.esAdmin(); } }
+    let o; try { o = await shareParse(full?.enlace || raw); } catch { alert("Este mapa está dañado y no se puede abrir."); return false; }
+    editId = can ? id : null; editRow = can ? full : null; open(o);
+    if (full && !can) { const m = dlg.querySelector("#mdl_msg"); if (m) m.textContent = "Este mapa es de otra persona: al guardarlo se crea una copia suya."; }
+    return true;
+  }
+  // "✏️ Editar este mapa" in a shared map comes here (index.html?editar=1)
+  if (/[?&]editar=1/.test(location.search)) { let job = null; try { job = JSON.parse(sessionStorage.getItem("sat_editar")); sessionStorage.removeItem("sat_editar"); } catch {}
+    history.replaceState(null, "", location.pathname);
+    if (job?.raw) IncStore.ready().then(async () => { for (let k = 0; k < 100 && !map; k++) await new Promise(r => setTimeout(r, 200));
+      if (!IncStore.user()) { alert("Inicie sesión para editar el mapa."); return; } editMap(job.id, job.raw); }, () => {}); }
   const showPrev = () => { prev?.remove(); prev = L.featureGroup(adds.filter(g => g.f.length).map(addFeatureLayer)).addTo(map); };
   dlg.addEventListener("close", () => { if (!drawing && !picking) { prev?.remove(); prev = null; } });
   function open(preset){

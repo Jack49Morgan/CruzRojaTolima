@@ -24,7 +24,7 @@ main{max-width:420px;padding:24px;text-align:center} a{color:#0b2a5b;font-weight
   fetch(URL_ + "/rest/v1/rpc/mapa_enlace", {method:"POST", headers:{"apikey":KEY, "Content-Type":"application/json"}, body:JSON.stringify({p_id:m[2]})})
     .then(function(r){ return r.ok ? r.json() : null; })
     .then(function(enlace){
-      if (enlace) location.replace(base + "index.html#mapa=" + enlace);
+      if (enlace) location.replace(base + "index.html#mapa=" + enlace + "&id=" + m[2]);
       else say("Este mapa ya no existe o fue borrado.<br><a href=\"" + base + "\">Ir al Sistema de Monitoreo</a>");
     }, function(){ say("No se pudo abrir el mapa (¿sin conexión?). <a href=\"\">Intentar de nuevo</a>"); });
 })();
