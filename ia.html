@@ -130,8 +130,7 @@ import { geoai } from "geoai";
 
 // Tasks offered (ids from geoai.js). Area limits keep the tile count reasonable on phones.
 const TASKS = [
-  {id:"building-detection", n:"Edificaciones (cajas)", what:"edificaciones", kind:"det"},
-  {id:"building-footprint-segmentation", n:"Edificaciones (contorno)", what:"edificaciones", kind:"seg"},
+  {id:"building-detection", n:"Edificaciones", what:"edificaciones", kind:"det"},
   {id:"car-detection", n:"Vehículos", what:"vehículos", kind:"det"},
   {id:"solar-panel-detection", n:"Paneles solares", what:"paneles", kind:"det"},
   {id:"land-cover-classification", n:"Cobertura del suelo", what:"polígonos", kind:"lc"},
@@ -191,8 +190,16 @@ $("dev").textContent = hasGPU ? "Este navegador tiene WebGPU: el análisis va m�
 async function getPipe(t){
   if (pipes[t.id]) return pipes[t.id];
   status("Descargando el modelo (solo la primera vez)…", "busy");
-  const task = {task: t.id};
-  if (hasGPU && t.kind === "zs") task.modelParams = {device: "webgpu"};
+  // download progress, summed over the model's files
+  const files = {};
+  const progress_callback = p => {
+    if (p.status !== "progress" || !p.total) return;
+    files[p.file] = [p.loaded, p.total];
+    const v = Object.values(files), lo = v.reduce((a, x) => a + x[0], 0), to = v.reduce((a, x) => a + x[1], 0);
+    status(`Descargando el modelo (solo la primera vez): ${(lo / 1e6).toFixed(0)} de ${(to / 1e6).toFixed(0)} MB…`, Math.round(lo / to * 100));
+  };
+  const task = {task: t.id, modelParams: {progress_callback}};
+  if (hasGPU && t.kind === "zs") task.modelParams.device = "webgpu";
   pipes[t.id] = await geoai.pipeline([task], {provider: "esri"});
   return pipes[t.id];
 }

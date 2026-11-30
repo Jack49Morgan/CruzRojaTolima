@@ -580,6 +580,7 @@ body.sprint #shbar{display:flex} #shbar b{margin-right:auto} #shbar .btn[aria-pr
       <button class="btn new" type="button" data-newinc hidden>＋ Evento</button>
       <button class="btn" id="sharebtn" type="button" aria-haspopup="dialog" hidden>🗺️ Mapa para compartir</button>
       <a class="btn" id="planbtn" href="operativo.html" hidden title="En prueba: solo administradores">🧭 Planificación</a>
+      <a class="btn" id="iabtn" href="ia.html" hidden title="En prueba: solo administradores">🤖 Detección IA</a>
     </div>
   </header>
 
@@ -2918,6 +2919,9 @@ function shareBuilder(){
   // Planificación de operativo: in trial, administrators only (operativo.html checks again)
   const pb = document.getElementById("planbtn"), showPlan = () => IncStore.esAdmin().then(a => { pb.hidden = !a; }, () => {});
   if (pb) { IncStore.ready().then(showPlan, () => {}); IncStore.onAuth(showPlan); }
+  // Detección con IA (geoai.js, runs in the browser): in trial, administrators only
+  const ib = document.getElementById("iabtn"), showIa = () => IncStore.esAdmin().then(a => { ib.hidden = !a; }, () => {});
+  if (ib) { IncStore.ready().then(showIa, () => {}); IncStore.onAuth(showIa); }
   const dlg = document.createElement("dialog"); dlg.id = "mapdlg"; dlg.setAttribute("aria-labelledby", "mdl_t");
   document.body.appendChild(dlg);
   const hl = new Map();   // municipio -> Set of vereda names ("*" = the whole municipio)
