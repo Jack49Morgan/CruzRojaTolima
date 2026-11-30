@@ -10,6 +10,12 @@ on:
     workflows: ["Actualizar embalses (XM)", "Actualizar alertas CAP (IDEAM)", "Actualizar histórico climático (CHIRPS, ONI, UNGRD)"]
     types: [completed]
   workflow_dispatch:
+  # a map saved in the archive (supabase/functions/publicar-mapa) publishes its preview page right away;
+  # the schedule is the fallback when that function has no GitHub token
+  repository_dispatch:
+    types: [mapas]
+  schedule:
+    - cron: "7,22,37,52 * * * *"
 permissions:
   contents: read
   pages: write
@@ -31,12 +37,18 @@ jobs:
         with:
           node-version: 20
       - name: Minify into _site
+        id: build
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: |
           npm i --no-save --no-audit --no-fund html-minifier-terser@7.2.0 terser@5.31.0
           node tools/build_site.mjs
       - uses: actions/configure-pages@v5
+        if: github.event_name != 'schedule' || steps.build.outputs.mapas_recientes == 'true'
       - uses: actions/upload-pages-artifact@v3
+        if: github.event_name != 'schedule' || steps.build.outputs.mapas_recientes == 'true'
         with:
           path: _site
       - id: deployment
+        if: github.event_name != 'schedule' || steps.build.outputs.mapas_recientes == 'true'
         uses: actions/deploy-pages@v4

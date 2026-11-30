@@ -241,3 +241,19 @@ Corra también [`modelos3d-compartir.sql`](modelos3d-compartir.sql) (una vez). C
   justo afuera del polígono, así que se puede marcar alrededor de un edificio (aunque se toque el techo) y da el volumen
   y la altura del edificio. También se puede elegir el plano por los puntos marcados, uno horizontal en el punto más bajo
   o una altura escrita a mano (✏️ en la medida). La base se dibuja con línea punteada.
+
+# Archivo de mapas y vista previa del enlace
+
+Los mapas creados con **🗺️ Mapa para compartir** se guardan en **📁 Mapas guardados**. Cada uno tiene un enlace corto
+(`…/m/<id>/`) que siempre abre la última versión guardada: si quien lo creó o un administrador lo edita, el enlace ya
+enviado muestra los cambios. Al compartir ese enlace, WhatsApp y otras aplicaciones muestran el título y una miniatura.
+
+1. **Supabase** > **SQL Editor**: pegue [`archivo-mapas.sql`](archivo-mapas.sql) y pulse **Run** (requiere `ubicaciones.sql` y `mapas.sql`).
+2. **GitHub** > el repositorio > **Settings** > **Pages** > **Source: GitHub Actions** (si aún dice "Deploy from a branch").
+3. **GitHub** > **Settings** > **Secrets and variables** > **Actions** > **New repository secret**:
+   `SUPABASE_SERVICE_ROLE_KEY` = la llave *service_role* (Supabase > Project Settings > API Keys). Con ella el sitio
+   publica la página de vista previa de cada mapa; sin ella los enlaces cortos funcionan igual, pero sin título ni miniatura.
+4. Opcional, para que la vista previa salga en 1–2 minutos (si no, tarda hasta unos 15):
+   cree en GitHub un token *fine-grained* solo para este repositorio con **Contents: Read and write**, guárdelo en
+   Supabase > **Edge Functions** > **Secrets** como `GITHUB_TOKEN_MAPAS` y despliegue la función:
+   `supabase functions deploy publicar-mapa`.

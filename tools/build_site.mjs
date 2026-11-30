@@ -36,4 +36,31 @@ for await (const file of walk(SRC)) {
     await fs.writeFile(dest, out); before += src.length; after += out.length; n++;
   } else await fs.copyFile(file, dest);
 }
+
+// ---- preview pages of the saved maps (…/m/<id>/index.html): the 404 page plus the map's title and thumbnail in
+// Open Graph tags, which WhatsApp and others read for the link preview. Needs the SUPABASE_SERVICE_ROLE_KEY secret
+// (the archive is not public); without it the short links still open, through 404.html, but without a preview.
+const SB = "https://hxwntvubhxahzsfhxgav.supabase.co", SITE = "https://jack49morgan.github.io/cruzrojatolima/";
+const svc = process.env.SUPABASE_SERVICE_ROLE_KEY;
+if (svc) {
+  const r = await fetch(`${SB}/rest/v1/mapas?select=id,titulo,para,miniatura,actualizado`, {headers:{apikey:svc, Authorization:`Bearer ${svc}`}});
+  if (!r.ok) throw new Error(`archivo de mapas: ${r.status} ${await r.text()}`);
+  const maps = await r.json(), page = await fs.readFile(path.join(OUT, "404.html"), "utf8");
+  const x = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;"}[c]));
+  for (const mp of maps) {
+    const url = `${SITE}m/${mp.id}/`, img = mp.miniatura ? `${SB}/storage/v1/object/public/mapas/${mp.miniatura}` : `${SITE}icon-512.png`;
+    const desc = `${mp.para ? `Para: ${mp.para} · ` : ""}Mapa del Sistema de Monitoreo SAT Tolima. Tóquelo para abrirlo.`;
+    const og = `<meta property="og:type" content="website"><meta property="og:title" content="${x(mp.titulo)}"><meta property="og:description" content="${x(desc)}">`
+      + `<meta property="og:url" content="${url}"><meta property="og:image" content="${x(img)}">`
+      + (mp.miniatura ? `<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">` : "")
+      + `<meta name="twitter:card" content="${mp.miniatura ? "summary_large_image" : "summary"}"><meta name="description" content="${x(desc)}">`;
+    const html = page.replace(/<title>[^<]*<\/title>/, () => `<title>${x(mp.titulo)}</title>`).replace(/<!--og-->|(<\/title>)/, (m0, t) => t ? t + og : og);
+    await fs.mkdir(path.join(OUT, "m", mp.id), {recursive:true});
+    await fs.writeFile(path.join(OUT, "m", mp.id, "index.html"), html);
+  }
+  // scheduled runs only publish when a map changed since the last run (about 15 minutes)
+  const recent = maps.some(mp => Date.now() - new Date(mp.actualizado) < 20 * 60e3);
+  if (process.env.GITHUB_OUTPUT) await fs.appendFile(process.env.GITHUB_OUTPUT, `mapas_recientes=${recent}\n`);
+  console.log(`preview pages: ${maps.length} maps`);
+} else console.log("preview pages: skipped (no SUPABASE_SERVICE_ROLE_KEY)");
 console.log(`minified ${n} files: ${(before / 1024).toFixed(0)} KB -> ${(after / 1024).toFixed(0)} KB`);

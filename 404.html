@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Mapa · SAT Tolima</title>
+<!--og-->
+<style>
+body{margin:0;min-height:100vh;display:grid;place-items:center;font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;background:#f4f6f5;color:#17221f}
+main{max-width:420px;padding:24px;text-align:center} a{color:#0b2a5b;font-weight:600}
+@media (prefers-color-scheme:dark){body{background:#121816;color:#e6ece9} a{color:#9cc3ff}}
+</style>
+<script>
+// Short map links (…/m/<id>/): ask the database for the latest saved version of that map and open it.
+// The same code runs on each map's preview page (built by tools/build_site.mjs) and on this 404 page, which answers
+// for maps whose preview page is not published yet. Any other missing address goes to the dashboard.
+(function(){
+  var URL_ = "https://hxwntvubhxahzsfhxgav.supabase.co", KEY = "sb_publishable_2pHCd189amDjitNxYtalsw_1bnILR_Y";
+  var p = location.pathname, m = /^(.*\/)m\/([0-9a-f-]{36})\/?$/i.exec(p);
+  var base = m ? m[1] : p.replace(/[^/]*$/, "");
+  var say = function(t){ var e = document.getElementById("msg"); if (e) e.innerHTML = t; else document.addEventListener("DOMContentLoaded", function(){ say(t); }); };
+  if (!m) { location.replace(base); return; }
+  fetch(URL_ + "/rest/v1/rpc/mapa_enlace", {method:"POST", headers:{"apikey":KEY, "Content-Type":"application/json"}, body:JSON.stringify({p_id:m[2]})})
+    .then(function(r){ return r.ok ? r.json() : null; })
+    .then(function(enlace){
+      if (enlace) location.replace(base + "index.html#mapa=" + enlace);
+      else say("Este mapa ya no existe o fue borrado.<br><a href=\"" + base + "\">Ir al Sistema de Monitoreo</a>");
+    }, function(){ say("No se pudo abrir el mapa (¿sin conexión?). <a href=\"\">Intentar de nuevo</a>"); });
+})();
+</script>
+</head>
+<body><main><p id="msg">Abriendo el mapa…</p></main></body>
+</html>

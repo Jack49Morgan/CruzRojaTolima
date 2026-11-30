@@ -462,6 +462,16 @@ h2 button.info{vertical-align:2px}
 #mapdlg .mfoot{justify-content:flex-end;margin-top:6px} #mapdlg .mfoot .m{flex:1}
 #mapdlg .go,#share .go{background:#c8102e;border-color:#c8102e;color:#fff;font-weight:600} #mapdlg .bad{color:#b83a3a;font-weight:600}
 #mdl_out{border-top:1px solid var(--line);margin-top:10px;padding-top:6px}
+#mapdlg .medit{background:#fff7d6;color:#3d3200;border:1px solid #e6c84d;border-radius:8px;padding:8px 10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#archdlg{width:min(860px,calc(100vw - 24px));max-height:calc(100vh - 40px);border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--fg);padding:14px 16px}
+#archdlg::backdrop{background:#0006} #archdlg .dlghd{display:flex;justify-content:space-between;align-items:center;gap:8px} #archdlg .dlghd h3{margin:0}
+#archdlg .dlgx{border:1px solid var(--line);background:var(--panel);color:var(--fg);border-radius:8px;padding:4px 10px;font:inherit;cursor:pointer}
+#archdlg .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0} #archdlg input[type=search]{flex:1;min-width:180px;font:inherit;padding:7px 9px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg)}
+#archdlg .go{background:#c8102e;border-color:#c8102e;color:#fff;font-weight:600} #archdlg .m{color:var(--muted);font-size:13px} #archdlg .bad{color:#b83a3a;font-weight:600}
+.arcl{display:grid;gap:10px} .arci{display:grid;grid-template-columns:200px 1fr;gap:12px;border:1px solid var(--line);border-radius:10px;padding:8px;align-items:start}
+.arci img,.arcph{width:200px;aspect-ratio:1200/630;object-fit:cover;border-radius:6px;border:1px solid var(--line);background:#e9eeec}
+.arcph{display:grid;place-items:center;font-size:32px} .arct .row{margin:6px 0 0} .arct .btn{font-size:13px;padding:4px 10px} .arci .mrm{color:#b83a3a}
+@media (max-width:560px){.arci{grid-template-columns:1fr} .arci img,.arcph{width:100%}}
 #mapdlg .mfile{position:relative;overflow:hidden;cursor:pointer} #mapdlg .mfile input{position:absolute;inset:0;opacity:0;cursor:pointer}
 #mapdlg .madds{display:grid;gap:8px} #mapdlg .madds:empty{display:none}
 #mapdlg .mag{border:1px solid var(--line);border-radius:6px;padding:6px 8px;display:grid;gap:5px}
@@ -496,6 +506,8 @@ body.smode #map{height:max(420px,calc(100vh - 150px));border-radius:6px}
 .shdot{display:inline-block;width:11px;height:11px;border-radius:50%;border:1px solid #1b1b1b}
 #shlgmore{display:none} body.sprint #shlgmore{display:block} #shlgmore .maplegend{float:none;clear:none;margin:6px 0 0}
 #shlgmore .maplegend{box-shadow:none;border:1px solid var(--line);border-left:4px solid var(--red);margin-top:6px;display:block}
+body.sthumb #map{position:fixed!important;left:0;top:0;width:1200px!important;height:630px!important;z-index:99999;border-radius:0}
+body.sthumb #map .leaflet-control-container{display:none}
 .shgh{display:flex;align-items:center;gap:6px;font-weight:600;margin:6px 0 2px}
 .shfoot{font-size:11.5px;color:var(--muted);text-align:center}
 body.snobrand .shbrand{display:none!important}
@@ -584,6 +596,7 @@ body.sprint #shbar{display:flex} #shbar b{margin-right:auto} #shbar .btn[aria-pr
       <a class="btn" id="mivehbtn" href="owntracks.html" hidden>🚑 Mi vehículo</a>
       <button class="btn new" type="button" data-newinc hidden>＋ Evento</button>
       <button class="btn" id="sharebtn" type="button" aria-haspopup="dialog" hidden>🗺️ Mapa para compartir</button>
+      <button class="btn" id="archbtn" type="button" aria-haspopup="dialog" hidden>📁 Mapas guardados</button>
       <a class="btn" id="planbtn" href="operativo.html" hidden title="En prueba: solo administradores">🧭 Planificación</a>
     </div>
   </header>
@@ -2589,18 +2602,23 @@ async function shareEncode(obj){
 }
 async function shareDecode(){
   const m = /(?:^#|&)mapa=([^&]+)/.exec(location.hash); if (!m) return null;
-  try {
-    const [k, data] = decodeURIComponent(m[1]).split(".");
+  try { return await shareParse(decodeURIComponent(m[1])); }
+  catch (e) { console.warn("mapa compartido ilegible", e); return {bad:true, L:[], h:{}, hg:[], x:[]}; }
+}
+// the text after "#mapa=" -> the map's settings
+async function shareParse(raw){
+  {
+    const [k, data] = raw.split(".");
     let bytes = b64u.dec(data);
     if (k === "1") bytes = await pipeBytes(bytes, new DecompressionStream("deflate-raw"));
-    const o = JSON.parse(new TextDecoder().decode(bytes)); o._raw = decodeURIComponent(m[1]);
+    const o = JSON.parse(new TextDecoder().decode(bytes)); o._raw = raw;
     o.L = Array.isArray(o.L) ? o.L : []; o.h = o.h || {};
     if (!Array.isArray(o.hg)) o.hg = Object.keys(o.h).length ? [{c:o.c, h:o.h}] : [];
     o.hg = o.hg.filter(g => g && g.h && Object.keys(g.h).length); o.x = typeof MapAdd !== "undefined" ? MapAdd.unpack(o.x) : [];
     // links made before each Alerta Temprana had its own layer: "seg" plus the chosen alerts in o.at
     if (o.L.includes("seg")) o.L = o.L.flatMap(id => id !== "seg" ? [id] : SEG_AT.filter(a => !o.at?.length || o.at.includes(a.id)).map(a => a.lid));
     return o;
-  } catch (e) { console.warn("mapa compartido ilegible", e); return {bad:true, L:[], h:{}}; }
+  }
 }
 // the Cruz Roja logo and name only appear on maps whose link a signed-in member registered (supabase/mapas.sql):
 // the table keeps the SHA-256 of the link, so a link made or edited without signing in shows no logo
@@ -2829,6 +2847,10 @@ function shareBuildPage(){
   const panel = document.getElementById("map").closest(".panel");
   sec.querySelector(".shmap").appendChild(panel);
   sec.querySelector("#shfit").onclick = () => sec._fit?.();
+  if (/[?&]miniatura\b/.test(location.search)) { document.body.classList.add("sthumb");
+    (async function ready(){ if (!map || !sec._fit) return setTimeout(ready, 200);
+      map.invalidateSize(); sec._fit(); await new Promise(r => setTimeout(r, 900)); await waitTiles();
+      window.SH_RENDER = scale => MapExport.render(document.getElementById("map"), scale); window.SH_READY = true; })(); }
   // printing: fix the map to the printed size first, so the tiles for that frame are loaded before the print dialog opens
   const waitTiles = () => new Promise(res => { const ps = [];
     map.eachLayer(l => { if (l instanceof L.TileLayer && l._loading) ps.push(new Promise(r => l.once("load", r))); });
@@ -2943,18 +2965,109 @@ function shareBuilder(){
   // own elements: [{n, s:{c, w, o}, lb, drawn?, f:[features]}]; the drawn group holds drawn shapes and typed coordinates
   const adds = []; let prev = null, drawing = null;
   const drawnGroup = () => { let g = adds.find(x => x.drawn); if (!g) { g = {n:"Puntos y dibujos", s:{...ADD_DEF}, lb:true, drawn:true, f:[]}; adds.unshift(g); } return g; };
-  btn.addEventListener("click", open);
+  // archive (supabase/archivo-mapas.sql): editId is the saved map being edited, if any
+  let editId = null, editRow = null, lastEnc = "";
+  const SITE_BASE = location.origin + location.pathname.replace(/[^/]*$/, "");
+  const shortUrl = id => SITE_BASE + "m/" + id + "/";
+  const thumbUrl = f => f ? `${INC_CONFIG.url}/storage/v1/object/public/mapas/${encodeURIComponent(f)}` : "";
+  btn.addEventListener("click", () => open());
+  const archBtn = document.getElementById("archbtn");
+  if (archBtn) { const showA = () => { archBtn.hidden = !IncStore.user() || !IncStore.client; }; IncStore.ready().then(showA, () => {}); IncStore.onAuth(showA); archBtn.onclick = openArchive; }
+  // the map's picture for link previews: the shared view in a hidden frame, only its map at 1200 x 630
+  async function thumbnail(enc){
+    const f = document.createElement("iframe"); f.setAttribute("aria-hidden", "true"); f.tabIndex = -1;
+    f.style.cssText = "position:fixed;left:-13000px;top:0;width:1200px;height:630px;border:0";
+    f.src = location.pathname + "?miniatura#mapa=" + enc; document.body.appendChild(f);
+    try { const t0 = Date.now();
+      while (!f.contentWindow?.SH_READY) { if (Date.now() - t0 > 30000) throw new Error("el mapa tardó demasiado"); await new Promise(r => setTimeout(r, 300)); }
+      const cv = await f.contentWindow.SH_RENDER(1);
+      const out = document.createElement("canvas"); out.width = 1200; out.height = 630; const c = out.getContext("2d");
+      c.fillStyle = "#fff"; c.fillRect(0, 0, 1200, 630); c.drawImage(cv, 0, 0, 1200, 630);
+      return await new Promise(r => out.toBlob(r, "image/jpeg", 0.85));
+    } finally { f.remove(); }
+  }
+  // saves (or updates) the map in the archive; the short link then always opens this latest version
+  async function saveArchive(enc, t, pa, status){
+    const sb = IncStore.client, uid = (await sb.auth.getUser()).data.user?.id;
+    const row = {titulo:t, para:pa || null, enlace:enc, actualizado:new Date().toISOString(), actualizado_por:uid};
+    const id = editId || crypto.randomUUID();
+    const r = editId ? await sb.from("mapas").update(row).eq("id", id).select("id") : await sb.from("mapas").insert({id, ...row, autor:IncStore.handle?.() || null}).select("id");
+    if (r.error) throw new Error(/relation|schema cache|does not exist/i.test(r.error.message) ? "falta activar el archivo de mapas (supabase/archivo-mapas.sql)" : r.error.message);
+    if (!r.data?.length) throw new Error("no tiene permiso para cambiar este mapa (solo quien lo creó o un administrador)");
+    if (!editId) { editId = id; editRow = {id, titulo:t}; }
+    // then its picture and the preview page (title + picture for WhatsApp); a failure here keeps the saved map
+    (async () => {
+      try { status("Creando la miniatura…"); const jpg = await thumbnail(enc);
+        const file = `${id}-${Date.now()}.jpg`, up = await sb.storage.from("mapas").upload(file, jpg, {contentType:"image/jpeg", cacheControl:"31536000"});
+        if (up.error) throw up.error;
+        const old = editRow?.miniatura; await sb.from("mapas").update({miniatura:file}).eq("id", id); if (editRow) editRow.miniatura = file;
+        if (old && old !== file) sb.storage.from("mapas").remove([old]).catch(() => {});
+      } catch (e) { console.warn("miniatura", e); }
+      try { await sb.functions.invoke("publicar-mapa", {body:{id}}); } catch {}
+      status("Publicando la vista previa (título y miniatura); suele tardar 1 o 2 minutos. El enlace ya funciona.");
+      for (let k = 0; k < 24; k++) { await new Promise(r => setTimeout(r, 15000));
+        try { if ((await fetch(shortUrl(id), {cache:"no-store"})).ok) { status("✓ Vista previa publicada: al compartir el enlace se verán el título y la miniatura."); return; } } catch {} }
+      status("La vista previa aún no se publica (puede tardar hasta 15 minutos). El enlace funciona igual.");
+    })();
+    return id;
+  }
+  // ---- the archive: every saved map, with its picture; the author or an administrator can edit or delete it
+  const adlg = document.createElement("dialog"); adlg.id = "archdlg"; adlg.setAttribute("aria-labelledby", "arc_t"); document.body.appendChild(adlg);
+  async function openArchive(){
+    const sb = IncStore.client; if (!sb) return;
+    adlg.innerHTML = `<div class="dlghd"><h3 id="arc_t">📁 Mapas guardados</h3><button type="button" class="dlgx" id="arc_x">✕ Cerrar</button></div>
+      <div class="row"><input type="search" id="arc_q" placeholder="Buscar por título o destinatario…" aria-label="Buscar"><button type="button" class="btn go" id="arc_new">🗺️ Mapa nuevo</button></div>
+      <div id="arc_l" class="arcl"><p class="m">Cargando…</p></div>`;
+    adlg.querySelector("#arc_x").onclick = () => adlg.close();
+    adlg.querySelector("#arc_new").onclick = () => { adlg.close(); editId = null; editRow = null;
+      grp.splice(0, grp.length, {c:SH_COLORS[0][0], n:"", sel:new Map()}); cur = 0; adds.length = 0; open(); };
+    if (!adlg.open) adlg.showModal();
+    const [{data, error}, me, admin] = await Promise.all([sb.from("mapas").select("id,titulo,para,autor,miniatura,creado,actualizado,creado_por").order("actualizado", {ascending:false}).limit(300),
+      sb.auth.getUser().then(r => r.data.user?.id), IncStore.esAdmin()]);
+    const box = adlg.querySelector("#arc_l");
+    if (error) { box.innerHTML = `<p class="bad">${esc(/relation|schema cache|does not exist/i.test(error.message) ? "Falta activar el archivo de mapas: en Supabase corra supabase/archivo-mapas.sql." : error.message)}</p>`; return; }
+    const draw = () => { const q = segNorm(adlg.querySelector("#arc_q").value);
+      const rows = data.filter(r => !q || segNorm(r.titulo + " " + (r.para || "")).includes(q));
+      box.innerHTML = rows.length ? rows.map(r => { const can = r.creado_por === me || admin;
+        return `<div class="arci" data-id="${r.id}">${r.miniatura ? `<img src="${esc(thumbUrl(r.miniatura))}" alt="" loading="lazy">` : `<div class="arcph">🗺️</div>`}
+          <div class="arct"><b>${esc(r.titulo)}</b>${r.para ? `<div class="m">Para: ${esc(r.para)}</div>` : ""}
+            <div class="m">${esc(r.autor || "")}${r.autor ? " · " : ""}${esc(shDate(new Date(r.actualizado)))}${r.actualizado.slice(0, 16) !== r.creado.slice(0, 16) ? " (editado)" : ""}</div>
+            <div class="row"><a class="btn" target="_blank" rel="noopener" href="${esc(shortUrl(r.id))}">Abrir</a><button type="button" class="btn" data-a="cp">Copiar enlace</button>
+              <a class="btn" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(`🗺️ *${r.titulo}*
+${r.para ? `Para: ${r.para}
+` : ""}${shortUrl(r.id)}`)}">WhatsApp</a>
+              ${can ? `<button type="button" class="btn" data-a="ed">✏️ Editar</button><button type="button" class="btn mrm" data-a="rm">Borrar</button>` : ""}</div></div></div>`; }).join("")
+        : `<p class="m">${data.length ? "Ningún mapa coincide." : "Todavía no hay mapas guardados. Cree uno con «🗺️ Mapa para compartir»."}</p>`; };
+    adlg.querySelector("#arc_q").oninput = draw; draw();
+    box.onclick = async e => { const b = e.target.closest("button[data-a]"); if (!b) return; const id = b.closest("[data-id]").dataset.id, r = data.find(x => x.id === id);
+      if (b.dataset.a === "cp") { try { await navigator.clipboard.writeText(shortUrl(id)); b.textContent = "✓ Copiado"; } catch { prompt("Enlace del mapa:", shortUrl(id)); } }
+      else if (b.dataset.a === "rm") { if (!confirm(`¿Borrar «${r.titulo}» del archivo? El enlace ya enviado dejará de funcionar.`)) return;
+        const d = await sb.from("mapas").delete().eq("id", id).select("id"); if (d.error || !d.data?.length) { alert("No se pudo borrar: " + (d.error?.message || "sin permiso")); return; }
+        if (r.miniatura) sb.storage.from("mapas").remove([r.miniatura]).catch(() => {});
+        data.splice(data.indexOf(r), 1); draw(); }
+      else if (b.dataset.a === "ed") { b.disabled = true; b.textContent = "Abriendo…";
+        const {data:full, error:er} = await sb.from("mapas").select("*").eq("id", id).single();
+        if (er) { alert(er.message); b.disabled = false; return; }
+        let o; try { o = await shareParse(full.enlace); } catch { alert("Este mapa guardado está dañado."); b.disabled = false; return; }
+        adlg.close(); editId = id; editRow = full; open(o); } };
+  }
   const showPrev = () => { prev?.remove(); prev = L.featureGroup(adds.filter(g => g.f.length).map(addFeatureLayer)).addTo(map); };
   dlg.addEventListener("close", () => { if (!drawing && !picking) { prev?.remove(); prev = null; } });
-  function open(){
+  function open(preset){
     if (!map) { alert("Espere a que cargue el mapa."); return; }
+    if (preset) {   // editing a saved map: its groups and own elements become the builder's
+      grp.splice(0, grp.length, ...preset.hg.map(g => ({c:g.c || SH_COLORS[0][0], n:g.n || "", sel:new Map(Object.entries(g.h).map(([mn, v]) => [mn, new Set(v === "*" ? ["*"] : v)]))})));
+      if (!grp.length) grp.push({c:SH_COLORS[0][0], n:"", sel:new Map()}); cur = 0;
+      adds.splice(0, adds.length, ...preset.x);
+      if (Array.isArray(preset.v)) map.setView([preset.v[0], preset.v[1]], preset.v[2]);
+    }
     // pre-ticked: the boundaries plus whatever the user switched on (not the layers the dashboard shows by default)
     const active = new Set(["dep", "mun", ...SHARE_LAYERS.flatMap(([, ls]) => ls).filter(([, id, l]) => l && map.hasLayer(l) && !["est", "davis", "alert"].includes(id)).map(([, id]) => id)]);
     const groups = [...SHARE_LAYERS, ["Eventos", [["Eventos registrados (públicos)", "inc"]]]];
     const munOpts = [...VEREDAS.m].sort((a, b) => a.localeCompare(b, "es")).map(m => `<option>${esc(m)}</option>`).join("");
     const today = eqYmd(new Date());
     dlg.innerHTML = `<form method="dialog" id="mdl_f">
-      <div class="dlghd"><h3 id="mdl_t">🗺️ Mapa para compartir</h3><button type="button" class="dlgx" id="mdl_x" aria-label="Cerrar">✕ Cerrar</button></div>
+      <div class="dlghd"><h3 id="mdl_t">🗺️ ${editId ? "Editar mapa guardado" : "Mapa para compartir"}</h3><button type="button" class="dlgx" id="mdl_x" aria-label="Cerrar">✕ Cerrar</button></div>
       <p class="m">Elija qué mostrar y cree un enlace. Quien lo abra verá solo este mapa, podrá encender y apagar las capas incluidas e imprimirlo o guardarlo como PDF. No se guarda nada en el sistema: todo va dentro del enlace.</p>
       <label class="f">Título del mapa <input type="text" id="mdl_ti" maxlength="120" required placeholder="Ej.: Veredas priorizadas en Chaparral"></label>
       <label class="f">Para (opcional) <input type="text" id="mdl_pa" maxlength="80" placeholder="Nombre o entidad que lo recibe"></label>
@@ -2985,6 +3098,7 @@ function shareBuilder(){
         <div class="mlayers">${groups.map(([g, ls]) => `<div><div class="mg">${esc(g)}</div>${ls.map(([lab, id]) => `<label class="ch2"><input type="checkbox" value="${esc(id)}" ${active.has(id) ? "checked" : ""}> ${esc(lab)}</label>`).join("")}</div>`).join("")}</div>
         <div id="mdl_eq" class="row" hidden><span>Sismos desde</span><input type="date" id="mdl_ef" max="${today}"><span>hasta</span><input type="date" id="mdl_et" max="${today}"></div>
       </fieldset>
+      <label class="ch2"><input type="checkbox" id="mdl_save" ${IncStore.client ? "checked" : "disabled"}> <span><b>${editId ? "Guardar los cambios en el archivo" : "Guardar en el archivo de mapas"}</b> <span class="m">(${editId ? "el enlace ya enviado mostrará los cambios" : "enlace corto que siempre abre la última versión y, al compartirlo, muestra el título y una miniatura"})</span></span></label>
       <label class="ch2"><input type="checkbox" id="mdl_logo" checked> <span><b>Incluir logo y nombre de Cruz Roja</b> <span class="m">(quítelo si el mapa es para otra tarea)</span></span></label>
       <div class="row"><label>Mapa base <select id="mdl_b">${BASEMAPS.map(b => `<option value="${b.id}" ${b.id === CUR_BASE ? "selected" : ""}>${esc(b.short)}</option>`).join("")}</select></label></div>
       <div class="row mfoot"><span class="m" id="mdl_msg"></span><button type="button" class="btn" id="mdl_pv">Vista previa</button><button type="button" class="btn go" id="mdl_go">Crear enlace</button></div>
@@ -2992,6 +3106,17 @@ function shareBuilder(){
     </form>`;
     const $ = s => dlg.querySelector(s);
     $("#mdl_x").onclick = () => dlg.close();
+    if (editId) { const ban = document.createElement("p"); ban.className = "medit";
+      ban.innerHTML = `Está editando <b>${esc(editRow?.titulo || "")}</b> del archivo. <button type="button" class="btn" id="mdl_copy">Guardar como mapa nuevo</button>`;
+      $(".dlghd").after(ban); $("#mdl_copy").onclick = () => { editId = null; editRow = null; ban.remove(); $("#mdl_t").textContent = "🗺️ Mapa para compartir";
+        $("#mdl_save").nextElementSibling.querySelector("b").textContent = "Guardar en el archivo de mapas"; }; }
+    if (preset) {
+      $("#mdl_ti").value = preset.t || ""; $("#mdl_pa").value = preset.p || ""; $("#mdl_no").value = preset.n || "";
+      dlg.querySelectorAll(".mlayers input").forEach(i => i.checked = preset.L.includes(i.value));
+      if (preset.eq) { $("#mdl_ef").value = preset.eq.f; $("#mdl_et").value = preset.eq.t; }
+      if (preset.b && $(`#mdl_b option[value="${preset.b}"]`)) $("#mdl_b").value = preset.b;
+      $("#mdl_lb").checked = !!preset.lb; $("#mdl_logo").checked = !!preset.g;
+    }
     // SEG_AT is newest first; keep the one-per-row checkbox list short when there is only one alert
     $("#mdl_ef").value = EQ_RANGE.from || eqYmd(new Date(Date.now() - 365 * 864e5)); $("#mdl_et").value = EQ_RANGE.to || today;
     const syncLayers = () => { const ch = new Set([...dlg.querySelectorAll(".mlayers input:checked")].map(i => i.value));
@@ -3094,7 +3219,7 @@ function shareBuilder(){
       const xs = adds.filter(g => g.f.length);
       if (!L_.length && !hg.length && !xs.length) throw new Error("Elija al menos una capa, un área para resaltar o un elemento propio.");
       const c = map.getCenter();
-      const o = {t, p:$("#mdl_pa").value.trim() || undefined, n:$("#mdl_no").value.trim() || undefined, a:IncStore.handle?.() || undefined,
+      const o = {t, p:$("#mdl_pa").value.trim() || undefined, n:$("#mdl_no").value.trim() || undefined, a:(editId && editRow?.autor) || IncStore.handle?.() || undefined,
         d:new Date().toISOString().slice(0, 16) + "Z", L:L_, hg, lb:$("#mdl_lb").checked ? 1 : 0, b:$("#mdl_b").value,
         v:[+c.lat.toFixed(4), +c.lng.toFixed(4), map.getZoom()]};
       if (L_.includes("eq")) { const f = $("#mdl_ef").value, to = $("#mdl_et").value; if (f && to && f <= to) o.eq = {f, t:to}; }
@@ -3109,23 +3234,31 @@ function shareBuilder(){
         const ins = IncStore.client ? await IncStore.client.from("mapas_compartidos").insert({huella:await shHash(enc), titulo:t}) : {error:{message:"sin conexión al sistema"}};
         if (ins.error && ins.error.code !== "23505") throw new Error(`No se pudo registrar el mapa con el logo (${ins.error.message}). Quite «Incluir logo» o pida activar supabase/mapas.sql.`);
       }
+      lastEnc = enc;
       return location.origin + location.pathname + "#mapa=" + enc;
     };
     let simp = 0;
     const msg = t => $("#mdl_msg").innerHTML = t;
     $("#mdl_pv").onclick = async () => { try { msg(""); window.open(await build(), "_blank", "noopener"); } catch (e) { msg(`<span class="bad">${esc(e.message)}</span>`); } };
     $("#mdl_go").onclick = async () => { try { msg("");
-      const url = await build(), t = $("#mdl_ti").value.trim(), pa = $("#mdl_pa").value.trim();
+      const goB = $("#mdl_go"); goB.disabled = true;
+      let url, longUrl, saved = null, saveErr = "";
+      try { url = longUrl = await build(); } finally { goB.disabled = false; }
+      const t = $("#mdl_ti").value.trim(), pa = $("#mdl_pa").value.trim();
+      if ($("#mdl_save").checked) { msg("Guardando en el archivo…");
+        try { saved = await saveArchive(lastEnc, t, pa, x => { const st = dlg.querySelector("#mdl_st"); if (st) st.textContent = x; }); url = shortUrl(saved); msg(""); }
+        catch (e) { saveErr = e.message; msg(""); } }
       const wa = `🗺️ *${t}*\n${pa ? `Para: ${pa}\n` : ""}${$("#mdl_logo").checked ? "Mapa de Cruz Roja Tolima" : "Mapa"} (se puede imprimir o guardar como PDF):\n${url}`;
       const out = $("#mdl_out"); out.hidden = false;
-      out.innerHTML = `<label class="f">Enlace del mapa (${url.length} caracteres) <input type="text" readonly id="mdl_url"></label>
+      out.innerHTML = `<label class="f">Enlace del mapa${saved ? "" : ` (${url.length} caracteres)`} <input type="text" readonly id="mdl_url"></label>
+        ${saved ? `<p class="m" id="mdl_st">Guardado en el archivo.</p>` : ""}${saveErr ? `<p class="bad">No se guardó en el archivo: ${esc(saveErr)}. Este enlace largo funciona igual.</p>` : ""}
         ${simp ? `<p class="m">Para que quepan en el enlace, las formas importadas se simplificaron (detalle de unos ${Math.round(simp * 111000)} m).</p>` : ""}
-        ${url.length > 8000 ? `<p class="m">Es un enlace largo: por WhatsApp o correo puede llegar cortado. Si pasa, use «Copiar enlace» y péguelo en el mensaje.</p>` : ""}
+        ${!saved && url.length > 8000 ? `<p class="m">Es un enlace largo: por WhatsApp o correo puede llegar cortado. Si pasa, use «Copiar enlace» y péguelo en el mensaje.</p>` : ""}
         <div class="row"><button type="button" class="btn go" id="mdl_cp">Copiar enlace</button>
           <a class="btn" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(wa)}">WhatsApp</a>
           <a class="btn" href="mailto:?subject=${encodeURIComponent(t)}&body=${encodeURIComponent(wa.replace(/\*/g, ""))}">Correo</a>
           <a class="btn" target="_blank" rel="noopener" href="${esc(url)}">Abrir</a></div>
-        <p class="m">Cualquier persona con el enlace puede ver este mapa. Si cambia algo, cree un enlace nuevo.</p>`;
+        <p class="m">Cualquier persona con el enlace puede ver este mapa. ${saved ? "Si lo edita desde «📁 Mapas guardados», el mismo enlace mostrará los cambios." : "Si cambia algo, cree un enlace nuevo."}</p>`;
       $("#mdl_url").value = url;
       $("#mdl_cp").onclick = async () => { try { await navigator.clipboard.writeText(url); $("#mdl_cp").textContent = "✓ Copiado"; } catch { $("#mdl_url").select(); document.execCommand("copy"); $("#mdl_cp").textContent = "✓ Copiado"; } };
       out.scrollIntoView({block:"nearest"});
