@@ -139,6 +139,7 @@ const TASKS = [
 ];
 // max area (km²) per zoom level
 const MAXKM2 = {20:0.15, 19:0.6, 18:2.5, 17:10};
+const ES = {"bareland":"Suelo desnudo","rangeland":"Pastos / rastrojo","developed space":"Zona construida","road":"Vías","tree":"Árboles","water":"Agua","agriculture land":"Cultivos","buildings":"Edificaciones"};
 const COLORS = ["#c8102e","#0b6fd6","#2f8f6b","#e08a00","#7b3fb8","#00a3a3","#8a6d3b","#d63384","#5c6b66"];
 
 const $ = id => document.getElementById(id);
@@ -251,16 +252,16 @@ function show(t, r, secs){
     style: f => ({color: t.kind === "lc" ? colorOf(f) : "#ff2d55", weight: t.kind === "lc" ? 1 : 2, fillOpacity: t.kind === "lc" ? .35 : .15}),
     onEachFeature: (f, l) => {
       const p = f.properties || {}, s = p.score ?? p.confidence;
-      l.bindPopup(`${p.class ?? p.label ?? t.n}${s != null ? `<br>Confianza: ${(s*100).toFixed(0)} %` : ""}`);
+      l.bindPopup(`${ES[p.class] || p.class || p.label || t.n}${s != null ? `<br>Confianza: ${(s*100).toFixed(0)} %` : ""}`);
     }
   }).addTo(map);
   const n = fc.features.length;
   $("resbox").hidden = false;
   $("restitle").textContent = t.n;
-  $("count").textContent = n.toLocaleString("es-CO");
-  $("resinfo").textContent = `${t.kind === "lc" ? "polígonos de cobertura" : t.what} encontrados · ${secs.toFixed(0)} s`;
+  $("count").textContent = (t.kind === "lc" ? classes.length : n).toLocaleString("es-CO");
+  $("resinfo").textContent = `${t.kind === "lc" ? "tipos de cobertura" : t.what} encontrados · ${secs.toFixed(0)} s`;
   $("legend").innerHTML = t.kind === "lc" && classes.length
-    ? classes.map((c, i) => `<div><i style="background:${COLORS[i % COLORS.length]}"></i>${c}</div>`).join("") : "";
+    ? classes.map((c, i) => `<div><i style="background:${COLORS[i % COLORS.length]}"></i>${ES[c] || c}</div>`).join("") : "";
 }
 $("dl").onclick = () => {
   if (!results) return;
