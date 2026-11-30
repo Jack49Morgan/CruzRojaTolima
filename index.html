@@ -3026,7 +3026,7 @@ function shareBuilder(){
       const cv = await f.contentWindow.SH_RENDER(1);
       const out = document.createElement("canvas"); out.width = 1200; out.height = 630; const c = out.getContext("2d");
       c.fillStyle = "#fff"; c.fillRect(0, 0, 1200, 630); c.drawImage(cv, 0, 0, 1200, 630);
-      return await new Promise(r => out.toBlob(r, "image/jpeg", 0.85));
+      return await new Promise(r => out.toBlob(r, "image/jpeg", 0.78));   // WhatsApp skips pictures over ~300 KB
     } finally { f.remove(); }
   }
   // saves (or updates) the map in the archive; the short link then always opens this latest version
@@ -3043,8 +3043,8 @@ function shareBuilder(){
       try { status("Creando la miniatura…"); const jpg = await thumbnail(enc);
         const file = `${id}-${Date.now()}.jpg`, up = await sb.storage.from("mapas").upload(file, jpg, {contentType:"image/jpeg", cacheControl:"31536000"});
         if (up.error) throw up.error;
-        const old = editRow?.miniatura; await sb.from("mapas").update({miniatura:file}).eq("id", id); if (editRow) editRow.miniatura = file;
-        if (old && old !== file) sb.storage.from("mapas").remove([old]).catch(() => {});
+        // the previous picture stays: the published preview page keeps pointing at it until the site is republished
+        await sb.from("mapas").update({miniatura:file}).eq("id", id); if (editRow) editRow.miniatura = file;
       } catch (e) { console.warn("miniatura", e); }
       try { await sb.functions.invoke("publicar-mapa", {body:{id}}); } catch {}
       status("Publicando la vista previa (título y miniatura); suele tardar 1 o 2 minutos. El enlace ya funciona.");
