@@ -537,22 +537,36 @@ body.sexp .shead{padding:6px 8px;border-top-width:3px;gap:8px} body.sexp .shemb{
 body.sexp .shmap .panel{padding:0;border:1px solid #9aa4a0;border-radius:0} body.sexp #map{border-radius:0}
 body.sexp .shside{font-size:12px;padding:0 10px;border-radius:0} body.sexp .shside .sub{font-size:inherit} body.sexp #shlgmore{display:block}
 body.sexp.sxl-right .shgrid{grid-template-columns:minmax(0,1fr) 30%}
-body.sexp.sxl-below .shgrid{grid-template-columns:1fr} body.sexp.sxl-below .shside{columns:2;column-gap:16px} body.sexp.sxl-below .shsec{break-inside:avoid}
+body.sexp.sxl-below .shgrid{grid-template-columns:1fr} body.sexp.sxl-below .shside{columns:2;column-gap:16px} body.sexp.sxl-below .shsec h3{break-after:avoid} body.sexp.sxl-below #shlg>div,body.sexp.sxl-below .maplegend{break-inside:avoid}
 body.sexp.sxl-none .shgrid{grid-template-columns:1fr} body.sexp.sxl-none .shside{display:none}
 body.sexp.sxl-none .shxsrc{display:block;font-size:11px;color:var(--muted)}
 .glogo{pointer-events:none;line-height:0;margin:0 0 2px 4px!important}.glogo img{display:block}
 /* print preview and printing. Sizes fit both A4 and carta (letter): horizontal = map left, legend right;
    vertical (default on iPad/iPhone, whose Safari ignores @page size) = map on top, legend below in two columns.
-   The page keeps this size until "Salir" (iPad Safari fires afterprint before it has finished printing). */
+   The preview uses the same sizes as paper, so fitPage() can measure it and keep everything on one sheet
+   (map height, a wider legend in more columns, then a smaller legend). The page keeps this size until "Salir"
+   (iPad Safari fires afterprint before it has finished printing). */
+body.sprint{--bg:#fff;--panel:#fff;--fg:#17221f;--muted:#4a5753;--line:#c9d1ce;--navy:#0b2a5b;color-scheme:light;background:#fff}
+body.sprint::before{display:none}
 body.sprint .wrap{width:258mm;max-width:none;padding:0;margin:0 auto}
-body.sprint .shgrid{grid-template-columns:minmax(0,1fr) 62mm}
+body.sprint .shgrid{grid-template-columns:minmax(0,1fr) 62mm;gap:3mm}
 body.sprint #map{height:140mm!important}
 body.sprint.sport .wrap{width:192mm}
 body.sprint.sport .shgrid{grid-template-columns:1fr}
 body.sprint.sport #map{height:125mm!important}
 body.sprint.sport .shside{columns:2;column-gap:6mm} body.sprint.sport .shsec{break-inside:avoid}
+body.sprint.swide .shgrid{grid-template-columns:minmax(0,1fr) 118mm} body.sprint.swide .shside{columns:2;column-gap:5mm}
+body.sprint.sport.swide .shgrid{grid-template-columns:1fr} body.sprint.sport.swide .shside{columns:3;column-gap:5mm}
+body.sprint.swide .shsec{break-inside:auto} body.sprint.swide .shsec h3{break-after:avoid} body.sprint.swide #shlg>div,body.sprint.swide .shgh{break-inside:avoid}
 body.sprint .shprinted{display:inline} body.sprint .shbtns,body.sprint .shhelp{display:none!important}
-body.sprint .coordbox,body.sprint .leaflet-control-zoom,body.sprint .leaflet-control-layers,body.sprint #map .maplegend,body.sprint .eqctl,body.sprint .medir{display:none!important}
+body.sprint .coordbox,body.sprint .leaflet-control-zoom,body.sprint .leaflet-control-layers,body.sprint #map .maplegend,body.sprint .eqctl,body.sprint .medir,
+body.sprint .animbar,body.sprint .mdraw,body.sprint .shsec:has(#shaddl),body.sprint .eqlist button{display:none!important}
+body.sprint .shead{padding:2mm 3mm;border-radius:2mm} body.sprint .shemb{width:14mm;height:14mm} body.sprint .shtit h1{font-size:17pt}
+body.sprint .shside .sub{font-size:inherit} body.sprint .shside .shsec{padding:1.5mm 0} body.sprint .shsec h3{font-size:7.5pt;margin-bottom:1mm}
+body.sprint .shmap .panel{border:1px solid #999;padding:0} body.sprint .shside{font-size:8pt;line-height:1.3;padding:0 3mm}
+body.sprint .shmap .panel .legend{font-size:8pt;margin-top:1mm} body.sprint .shgrp button{font-size:8pt;padding:0 5px}
+body.sprint #shlgmore .maplegend{font-size:7pt;padding:3px 6px;line-height:1.15} body.sprint #shlgmore .maplegend .hd{font-size:8pt;margin-bottom:2px}
+body.sprint .leaflet-control-attribution{font-size:7pt}
 #shbar{display:none;position:sticky;top:0;z-index:1200;background:var(--navy-dk);color:#fff;border-radius:10px;padding:8px 12px;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px}
 body.sprint #shbar{display:flex} #shbar b{margin-right:auto} #shbar .btn[aria-pressed=true]{background:#fff;color:var(--navy-dk);font-weight:600}
 #shbar .btn{background:transparent;color:#fff;border-color:#fff8} #shbar .go{background:#c8102e;border-color:#c8102e}
@@ -560,15 +574,9 @@ body.sprint #shbar{display:flex} #shbar b{margin-right:auto} #shbar .btn[aria-pr
 @media print{
   :root{--bg:#fff;--panel:#fff;--fg:#17221f;--muted:#4a5753;--line:#c9d1ce;--navy:#0b2a5b;color-scheme:light}
   body{background:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact} body::before{display:none!important}
-  body.smode .wrap{max-width:none;padding:0;margin:0;gap:4mm} #shbar{display:none!important}
-  body.smode .shead{padding:2mm 3mm;border-radius:2mm} .shemb{width:14mm;height:14mm} .shtit h1{font-size:17pt}
+  body.smode .wrap{max-width:none;padding:0;margin:0 auto;gap:4mm} #shbar{display:none!important}
   .shprinted{display:inline!important} .shbtns,.shhelp,.leaflet-control-zoom,.leaflet-control-layers,#map .maplegend,.eqctl,.medir,.coordbox,.animbar,dialog,.shsec:has(#shaddl),.mdraw{display:none!important}
-  .shgrid{gap:3mm} .shside .sub{font-size:inherit}
-  #shlgmore{display:block!important} .eqlist button{display:none!important} .shside .shsec{padding:1.5mm 0} .shsec h3{font-size:7.5pt;margin-bottom:1mm}
-  .shmap .panel{border:1px solid #999;padding:0} .shside{font-size:8pt;line-height:1.3;padding:0 3mm}
-  .shmap .panel .legend{font-size:8pt;margin-top:1mm} .shgrp button{font-size:8pt;padding:0 5px}
-  #shlgmore .maplegend{font-size:7pt;padding:3px 6px;line-height:1.15} #shlgmore .maplegend .hd{font-size:8pt;margin-bottom:2px}
-  .leaflet-control-attribution{font-size:7pt}
+  #shlgmore{display:block!important}
 }
 /* iOS/iPadOS 26+ pinta una franja difuminada bajo la barra de estado en apps de pantalla de inicio: bajar los controles */
 .ios-app .wrap{padding-top:max(calc(env(safe-area-inset-top) + 22px),64px)}
@@ -2965,13 +2973,33 @@ function shareBuildPage(){
     pageCss.textContent = `@page{size:${o === "port" ? "portrait" : "landscape"};margin:8mm}`;
     sec.querySelectorAll("[data-or]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.or === o))); };
   setOrient(orient);
+  // keep the sheet on one page of both A4 and carta: first the map height takes up the room that is left (or gives
+  // some back), then the legend gets wider with more columns, then its text gets smaller
+  const MM = 96 / 25.4, PAGE_H = {land:190, port:250};   // usable height in mm: 8 mm margins, with slack for iPad Safari, which sets its own margins
+  const sheetH = () => { const top = sec.querySelector(".shead").getBoundingClientRect().top; let bot = top;
+    for (const el of sec.children) if (el.id !== "shbar" && el.id !== "shxbar" && el.getClientRects().length) bot = Math.max(bot, el.getBoundingClientRect().bottom);
+    return bot - top; };
+  const fitPage = () => {
+    const mapEl = document.getElementById("map"), side = sec.querySelector(".shside"), port = orient === "port";
+    const avail = PAGE_H[orient] * MM, minH = (port ? 85 : 95) * MM, maxH = (port ? 175 : 170) * MM;
+    body.classList.remove("swide"); side.style.zoom = ""; mapEl.style.removeProperty("height");
+    const place = () => { for (let i = 0; i < 3; i++) { const h = mapEl.getBoundingClientRect().height, d = avail - sheetH();
+        if (Math.abs(d) < 2) break; mapEl.style.setProperty("height", Math.max(minH, Math.min(maxH, h + d)) + "px", "important"); }
+      return sheetH() <= avail + 1; };
+    const fits = () => { if (place()) return true; body.classList.add("swide"); if (place()) return true;
+      for (let z = 0.9; z > 0.55; z -= 0.05) { side.style.zoom = z.toFixed(2); if (place()) return true; } return false; };
+    fits();
+    // legend beside the map and longer than it: the map grows down to the legend's end (no white strip under it)
+    if (!port) { const pan = mapEl.closest(".panel"), d = side.getBoundingClientRect().bottom - pan.getBoundingClientRect().bottom;
+      if (d > 2) mapEl.style.setProperty("height", Math.min(maxH, mapEl.getBoundingClientRect().height + d) + "px", "important"); } };
+  const unfit = () => { body.classList.remove("swide"); sec.querySelector(".shside").style.zoom = ""; document.getElementById("map").style.removeProperty("height"); };
   const prep = async () => {
     const my = ++seq; tick(); map.closePopup(); body.classList.add("sprint"); setOrient(orient);
     go.disabled = true; go.textContent = "Cargando mapa…";
-    map.invalidateSize(); sec._legend?.(); sec._fit?.(); scrollTo(0, 0);
+    sec._legend?.(); fitPage(); map.invalidateSize(); sec._fit?.(); scrollTo(0, 0);
     await new Promise(r => setTimeout(r, 600)); await waitTiles();
     if (my === seq) { go.disabled = false; go.textContent = "🖨️ Imprimir ahora"; jpgBtn.disabled = false; } };
-  const unprep = () => { seq++; jpgBtn.disabled = true; body.classList.remove("sprint", "sport"); map.invalidateSize(); };
+  const unprep = () => { seq++; jpgBtn.disabled = true; unfit(); body.classList.remove("sprint", "sport"); map.invalidateSize(); };
   sec.querySelector("#shprint").onclick = prep;
   sec.querySelectorAll("[data-or]").forEach(b => b.onclick = () => { setOrient(b.dataset.or); prep(); });
   go.onclick = () => window.print();
@@ -2981,7 +3009,7 @@ function shareBuildPage(){
     if (!xbtns[3].disabled) xbtns[3].click(); };
   sec.querySelector("#shexit").onclick = unprep;
   // printing from the browser menu or share sheet without the preview: switch to the paper layout on the spot
-  addEventListener("beforeprint", () => { if (!body.classList.contains("sprint")) { tick(); body.classList.add("sprint"); setOrient(orient); map.invalidateSize(); sec._legend?.(); sec._fit?.(); go.disabled = false; go.textContent = "🖨️ Imprimir ahora"; } });
+  addEventListener("beforeprint", () => { if (!body.classList.contains("sprint")) { tick(); body.classList.add("sprint"); setOrient(orient); sec._legend?.(); fitPage(); map.invalidateSize(); sec._fit?.(); go.disabled = false; go.textContent = "🖨️ Imprimir ahora"; } });
 
   // ---- "Imagen para informe": the map with title, legend, scale, north arrow and sources as a PNG sized for Word
   // (300 ppp, 16 or 8 cm wide; the PNG carries that size so Word inserts it at that width), or a .docx with it and a caption.
@@ -3005,12 +3033,20 @@ function shareBuildPage(){
     sec._legend?.(); sec.querySelector("#shxsrc").textContent = xsrcLine();
     const mapEl = document.getElementById("map"); mapEl.style.setProperty("height", "200px", "important"); map.invalidateSize();
     mapEl.style.setProperty("height", Math.round(mapEl.getBoundingClientRect().width * RATIO[X.r]) + "px", "important");
+    // legend beside the map: no white strip under the shorter of the two (the map grows to the legend's height,
+    // up to 1.5 times its width, and past that the legend gets smaller text)
+    const side = sec.querySelector(".shside"); side.style.zoom = "";
+    if (X.l === "right") { const pan = mapEl.closest(".panel"), w = mapEl.getBoundingClientRect().width;
+      const d = side.getBoundingClientRect().height - pan.getBoundingClientRect().height;
+      if (d > 0) mapEl.style.setProperty("height", Math.min(w * 1.5, mapEl.getBoundingClientRect().height + d) + "px", "important");
+      const sh = side.getBoundingClientRect().height, ph = pan.getBoundingClientRect().height;
+      if (sh > ph + 2) side.style.zoom = Math.max(0.6, ph / sh).toFixed(3); }
     map.invalidateSize(); sec._fit?.(); scrollTo(0, 0);
     await new Promise(r => setTimeout(r, 600)); await waitTiles();
     if (my !== xseq) return; xbtns.forEach(b => b.disabled = false);
     xmsg.textContent = `Lista: ${X.w} cm de ancho en Word.`;
   }
-  const xexit = () => { xseq++; ["sexp", "sxnot", "sxl-right", "sxl-below", "sxl-none"].forEach(c => body.classList.remove(c));
+  const xexit = () => { xseq++; ["sexp", "sxnot", "sxl-right", "sxl-below", "sxl-none"].forEach(c => body.classList.remove(c)); sec.querySelector(".shside").style.zoom = "";
     document.getElementById("map").style.removeProperty("height"); map.invalidateSize(); };
   const fileBase = () => (S.t || "mapa").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\w-]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 60) || "mapa";
   async function xrender(jpg){
@@ -3083,7 +3119,7 @@ function shareBuilder(){
       const cv = await f.contentWindow.SH_RENDER(1);
       const out = document.createElement("canvas"); out.width = 1200; out.height = 630; const c = out.getContext("2d");
       c.fillStyle = "#fff"; c.fillRect(0, 0, 1200, 630); c.drawImage(cv, 0, 0, 1200, 630);
-      return await new Promise(r => out.toBlob(r, "image/jpeg", 0.85));
+      return await new Promise(r => out.toBlob(r, "image/jpeg", 0.78));   // WhatsApp skips pictures over ~300 KB
     } finally { f.remove(); }
   }
   // saves (or updates) the map in the archive; the short link then always opens this latest version
@@ -3100,8 +3136,8 @@ function shareBuilder(){
       try { status("Creando la miniatura…"); const jpg = await thumbnail(enc);
         const file = `${id}-${Date.now()}.jpg`, up = await sb.storage.from("mapas").upload(file, jpg, {contentType:"image/jpeg", cacheControl:"31536000"});
         if (up.error) throw up.error;
-        const old = editRow?.miniatura; await sb.from("mapas").update({miniatura:file}).eq("id", id); if (editRow) editRow.miniatura = file;
-        if (old && old !== file) sb.storage.from("mapas").remove([old]).catch(() => {});
+        // the previous picture stays: the published preview page keeps pointing at it until the site is republished
+        await sb.from("mapas").update({miniatura:file}).eq("id", id); if (editRow) editRow.miniatura = file;
       } catch (e) { console.warn("miniatura", e); }
       try { await sb.functions.invoke("publicar-mapa", {body:{id}}); } catch {}
       status("Publicando la vista previa (título y miniatura); suele tardar 1 o 2 minutos. El enlace ya funciona.");
