@@ -4361,8 +4361,6 @@ function renderMap(){
         [`Cierres viales (INVÍAS) ${infoBtn("cierres", "cierres viales")}`, buildCierresLayer(), "cierres"]]],
       ["Terreno", [
         [`Relieve (sombreado) ${infoBtn("altitud", "relieve y altitud")}`, buildReliefLayer(), "relieve"]]],
-      ["Imágenes satelitales", [
-        [`Imágenes de emergencia (Vantor, Planet) ${infoBtn("imgsat", "imágenes satelitales de emergencia")}`, buildImgSatLayer(), "imgsat"]]],
       ["Investigación", [
         [`Sismos M3.5+ (elija las fechas) ${infoBtn("sismos", "sismos")}`, buildEqLayer(), "eq"],
         [`Movimientos en masa (SGC, ${MOVMASA.length}) ${infoBtn("movmasa", "movimientos en masa")}`, buildMovLayer(), "movmasa"],
@@ -4403,6 +4401,16 @@ function renderMap(){
     if (!SHARE || SHARE.L.includes("inc")) {   // in a shared map only when chosen; vehicle positions never
       initIncidents(map, ctrl); const inc = ctrl._layers.find(o => o.name === "Eventos registrados"); if (inc) inc.layer._shId = "inc"; }
     if (!SHARE) window.initUbicaciones?.(map, ctrl);
+    // Imágenes de emergencia (Vantor, Planet): for now only the administrators (public.admins, checked by the database)
+    // see it in the layer list, while it is being made easier to use; never in shared maps
+    if (!SHARE && typeof IncStore !== "undefined") {
+      const isL = buildImgSatLayer(), isLab = `Imágenes de emergencia (Vantor, Planet) ${infoBtn("imgsat", "imágenes satelitales de emergencia")}`;
+      isL._shId = "imgsat"; groupOf.set(L.stamp(isL), "Imágenes satelitales"); let isOn = false;
+      const isSync = async () => { const adm = !!IncStore.user() && await IncStore.esAdmin().catch(() => false);
+        if (adm && !isOn) { ctrl.addOverlay(isL, isLab); isOn = true; }
+        else if (!adm && isOn) { ctrl.removeLayer(isL); map.removeLayer(isL); isOn = false; } };
+      IncStore.ready().then(isSync, () => {}); IncStore.onAuth(isSync);
+    }
     const lg = L.control({position:"bottomleft"});
     lg.onAdd = () => { const d = L.DomUtil.create("div", "maplegend");
       d.innerHTML = `<div class="hd">Lluvia hoy <span>mm desde las 0:00</span></div><div class="scale">`
