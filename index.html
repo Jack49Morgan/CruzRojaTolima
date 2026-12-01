@@ -81,6 +81,11 @@ header button:focus-visible{outline-color:#fff}
 .panel h2{font-size:14px;font-weight:600;margin:0 0 8px}
 #map{height:max(560px,min(78vh,820px));border-radius:8px}
 @media (max-width:900px){#map{height:max(460px,70vh)}}
+/* ⛶ Ampliar mapa: full-viewport map (CSS, works on iPhone/iPad where the Fullscreen API is not available for a div) */
+.lfull a{color:#17221f!important}
+html.mapfull,html.mapfull body{overflow:hidden!important}
+html.mapfull #map{position:fixed!important;top:env(safe-area-inset-top,0);right:env(safe-area-inset-right,0);bottom:env(safe-area-inset-bottom,0);left:env(safe-area-inset-left,0);width:auto!important;height:auto!important;max-height:none!important;min-height:0!important;z-index:1500;border-radius:0;margin:0}
+html.mapfull body::after{content:"";position:fixed;inset:0;z-index:1499;background:#0b2a5b}
 .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:8px;align-items:center}
 .legend i{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-2px;margin-right:4px;border:1px solid #0003}
 .tablewrap{overflow:auto;max-height:560px}
@@ -4270,10 +4275,41 @@ function openStationPop(s, extra){
   L.popup({maxWidth: Math.min(280, innerWidth - 60), autoPanPadding:[12,12]}).setLatLng([s.lat, s.lon]).setContent(html).openOn(map);
   loadDetail(s.id);
 }
+// ⛶ Ampliar mapa: the map fills the whole screen (browser fullscreen too where the browser allows it); ✕ / Esc returns
+function initMapFull(map){
+  const root = document.documentElement, el = map.getContainer();
+  const ctl = L.control({position:"topleft"}); let a;
+  const isOn = () => root.classList.contains("mapfull");
+  const ICO = on => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px" aria-hidden="true">${on ? '<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>' : '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'}</svg>`;
+  const set = on => {
+    if (on === isOn()) return;
+    const c = map.getCenter(), z = map.getZoom();
+    root.classList.toggle("mapfull", on);
+    a.innerHTML = ICO(on); a.title = on ? "Salir de pantalla completa (Esc)" : "Ampliar mapa a pantalla completa";
+    a.setAttribute("aria-label", a.title); a.setAttribute("aria-pressed", on);
+    if (on) { try { if (root.requestFullscreen && !document.fullscreenElement) root.requestFullscreen({navigationUI:"hide"}).catch(() => {}); } catch (e) {} }
+    else if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+    requestAnimationFrame(() => { map.invalidateSize({pan:false}); map.setView(c, z, {animate:false}); });
+    if (!on) setTimeout(() => el.scrollIntoView({block:"nearest"}), 50);
+  };
+  ctl.onAdd = () => {
+    const d = L.DomUtil.create("div", "leaflet-bar lfull");
+    a = L.DomUtil.create("a", "", d); a.href = "#"; a.setAttribute("role", "button");
+    a.innerHTML = ICO(false); a.title = "Ampliar mapa a pantalla completa"; a.setAttribute("aria-label", a.title); a.setAttribute("aria-pressed", false);
+    L.DomEvent.disableClickPropagation(d);
+    L.DomEvent.on(a, "click", e => { L.DomEvent.preventDefault(e); set(!isOn()); });
+    return d;
+  };
+  ctl.addTo(map);
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && isOn() && !document.querySelector("dialog[open]")) set(false); });
+  document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && isOn()) set(false); });
+  addEventListener("resize", () => { if (isOn()) map.invalidateSize({pan:false}); });
+}
 function renderMap(){
   if (!map) {
     map = L.map("map", {scrollWheelZoom:!!SHARE}).setView([4.1,-75.1], 8);
     initCoordBox(map);
+    initMapFull(map);
     // base maps (see BASEMAPS); the dashboard remembers the last one chosen on this device, a shared map uses the link's
     const BASES = {}, baseLayer = new Map();
     for (const b of BASEMAPS) { b.layer = b.make(); BASES[b.name] = b.layer; baseLayer.set(b.layer, b); }
@@ -4361,8 +4397,6 @@ function renderMap(){
         [`Cierres viales (INVÍAS) ${infoBtn("cierres", "cierres viales")}`, buildCierresLayer(), "cierres"]]],
       ["Terreno", [
         [`Relieve (sombreado) ${infoBtn("altitud", "relieve y altitud")}`, buildReliefLayer(), "relieve"]]],
-      ["Imágenes satelitales", [
-        [`Imágenes de emergencia (Vantor, Planet) ${infoBtn("imgsat", "imágenes satelitales de emergencia")}`, buildImgSatLayer(), "imgsat"]]],
       ["Investigación", [
         [`Sismos M3.5+ (elija las fechas) ${infoBtn("sismos", "sismos")}`, buildEqLayer(), "eq"],
         [`Movimientos en masa (SGC, ${MOVMASA.length}) ${infoBtn("movmasa", "movimientos en masa")}`, buildMovLayer(), "movmasa"],
@@ -4403,6 +4437,16 @@ function renderMap(){
     if (!SHARE || SHARE.L.includes("inc")) {   // in a shared map only when chosen; vehicle positions never
       initIncidents(map, ctrl); const inc = ctrl._layers.find(o => o.name === "Eventos registrados"); if (inc) inc.layer._shId = "inc"; }
     if (!SHARE) window.initUbicaciones?.(map, ctrl);
+    // Imágenes de emergencia (Vantor, Planet): for now only the administrators (public.admins, checked by the database)
+    // see it in the layer list, while it is being made easier to use; never in shared maps
+    if (!SHARE && typeof IncStore !== "undefined") {
+      const isL = buildImgSatLayer(), isLab = `Imágenes de emergencia (Vantor, Planet) ${infoBtn("imgsat", "imágenes satelitales de emergencia")}`;
+      isL._shId = "imgsat"; groupOf.set(L.stamp(isL), "Imágenes satelitales"); let isOn = false;
+      const isSync = async () => { const adm = !!IncStore.user() && await IncStore.esAdmin().catch(() => false);
+        if (adm && !isOn) { ctrl.addOverlay(isL, isLab); isOn = true; }
+        else if (!adm && isOn) { ctrl.removeLayer(isL); map.removeLayer(isL); isOn = false; } };
+      IncStore.ready().then(isSync, () => {}); IncStore.onAuth(isSync);
+    }
     const lg = L.control({position:"bottomleft"});
     lg.onAdd = () => { const d = L.DomUtil.create("div", "maplegend");
       d.innerHTML = `<div class="hd">Lluvia hoy <span>mm desde las 0:00</span></div><div class="scale">`

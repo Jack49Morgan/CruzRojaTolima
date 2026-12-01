@@ -41,7 +41,7 @@ Deno.serve(async req => {
   await Promise.all((subs ?? []).map(async s => {
     try {
       await webpush.sendNotification({endpoint: s.endpoint, keys: {p256dh: s.p256dh, auth: s.auth}}, payload,
-        {TTL: 12 * 3600, urgency: "high", topic: tag});
+        {TTL: 12 * 3600, urgency: "high"});   // no "topic": Apple rejected it (BadWebPushTopic)
       enviadas++;
     } catch (e) {
       const code = (e as {statusCode?: number}).statusCode;

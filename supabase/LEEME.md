@@ -257,3 +257,14 @@ enviado muestra los cambios. Al compartir ese enlace, WhatsApp y otras aplicacio
    cree en GitHub un token *fine-grained* solo para este repositorio con **Contents: Read and write**, guárdelo en
    Supabase > **Edge Functions** > **Secrets** como `GITHUB_TOKEN_MAPAS` y despliegue la función:
    `supabase functions deploy publicar-mapa`.
+
+# Revisar la lluvia cada 10 minutos (Supabase Cron)
+
+GitHub atrasa muchas horas las acciones programadas, así que Supabase dispara "Alertas de lluvia" cada 10 minutos:
+
+1. **GitHub** > foto de perfil > **Settings** > **Developer settings** > **Personal access tokens** > **Fine-grained tokens** >
+   **Generate new token**. Nombre `alertas-lluvia`, vencimiento 1 año, **Only select repositories** > `CruzRojaTolima`,
+   **Permissions** > **Actions: Read and write**. Genere y copie el token (`github_pat_…`).
+2. Abra [`cron-lluvia.sql`](cron-lluvia.sql), cambie `PEGUE_AQUI_EL_TOKEN` por el token, péguelo en **SQL Editor** y pulse **Run**.
+3. A los 10 minutos, en **GitHub** > **Actions** > **Alertas de lluvia** deben aparecer corridas nuevas (evento `workflow_dispatch`).
+Cuando el token venza, repita los pasos 1 y 2.

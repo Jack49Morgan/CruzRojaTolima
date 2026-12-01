@@ -148,7 +148,7 @@ async function push(notes){
   for (const sub of subs) for (const n of notes) {
     try {
       await webpush.sendNotification({endpoint:sub.endpoint, keys:{p256dh:sub.p256dh, auth:sub.auth}},
-        JSON.stringify(n), {TTL:6*3600, urgency:"high", topic:n.tag.slice(0, 32)});
+        JSON.stringify(n), {TTL:6*3600, urgency:"high"});   // no "topic": Apple rejected it (BadWebPushTopic)
       ok++;
     } catch (e) {
       if (e.statusCode === 404 || e.statusCode === 410) {   // phone unsubscribed or browser data cleared
