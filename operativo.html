@@ -1565,7 +1565,27 @@ async function compartirUbic(){
 
 // ---------- exports ----------
 const fname = ext => (plan.titulo || "plan").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^\w]+/g, "-").replace(/^-|-$/g, "").toLowerCase().slice(0, 60) + "." + ext;
-function download(blob, name){ const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4e4); }
+// deliver a file. On a phone or iPad, and in the app added to the home screen (where iOS ignores downloads), the file is offered
+// through the system share sheet (WhatsApp, Correo, Guardar en Archivos…). Sharing needs a fresh tap, and preparing the file
+// takes a few seconds, so a small "file ready" box asks for that tap.
+function guardar(blob, name){ const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 6e4); }
+function download(blob, name){
+  const ext = name.split(".").pop().toLowerCase(), tipos = {html:"text/html", pdf:"application/pdf", tif:"image/tiff", kml:"application/vnd.google-earth.kml+xml", geojson:"application/geo+json", gpx:"application/gpx+xml"};
+  let file = null;
+  try { file = new File([blob], name, {type:blob.type || tipos[ext] || "application/octet-stream"});
+    if (!navigator.canShare?.({files:[file]})) { file = new File([blob], name, {type:"application/octet-stream"}); if (!navigator.canShare?.({files:[file]})) file = null; } } catch { file = null; }
+  const ios = /iP(ad|hone|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const app = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
+  if (!file || !(ios || app || matchMedia("(pointer:coarse)").matches)) return guardar(blob, name);
+  const d = $("#ask"), si = $("#asksi"), no = $("#askno"), i = $("#aski");
+  $("#askt").textContent = `Archivo listo: ${name} (${OpUtil.fmtMB(blob.size)}).\nEnvíelo por WhatsApp o correo, o guárdelo en Archivos.`; i.hidden = true;
+  si.textContent = "📤 Enviar o guardar…"; no.hidden = false; no.textContent = ios && app ? "Cerrar" : "⬇ Descargar";
+  const share = ev => { ev.preventDefault(); navigator.share({files:[file], title:name}).then(() => d.close()).catch(e => { if (e.name !== "AbortError") { d.close(); guardar(blob, name); } }); };
+  const dl = ev => { ev.preventDefault(); d.close(); if (!(ios && app)) guardar(blob, name); };
+  si.addEventListener("click", share); no.addEventListener("click", dl);
+  d.addEventListener("close", () => { si.removeEventListener("click", share); no.removeEventListener("click", dl); no.textContent = "Cancelar"; }, {once:true});
+  if (!d.open) d.showModal();
+}
 function geojson(){
   const feat = e => { const ll = p => [p[1], p[0]];
     const geometry = e.g.t === "pt" ? {type:"Point", coordinates:ll(e.g.c)} : e.g.t === "ln" ? {type:"LineString", coordinates:e.g.c.map(ll)} : {type:"Polygon", coordinates:[[...e.g.c, e.g.c[0]].map(ll)]};
