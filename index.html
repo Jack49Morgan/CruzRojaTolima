@@ -165,6 +165,12 @@ th .ic{margin-right:3px}
 .irleg .r{display:flex;gap:7px;align-items:center;margin:3px 0}
 .irleg .sw{flex:none;width:30px;height:12px;border-radius:3px;border:1px solid #0003}
 .irleg .t{color:#5c6b80;font-family:var(--mono);font-size:10px}
+.isleg{max-width:250px}.isleg .isg{margin-top:5px;border-top:1px solid #0001;padding-top:4px}.isleg .isg b{color:#0b2a5b}
+.isleg .isr{display:flex;align-items:center;gap:6px;margin:3px 0}.isleg .isr span{flex:1}
+.isleg button.isv{font:600 11px var(--sans);padding:2px 8px;border:1px solid #b9c6d6;border-radius:6px;background:#fff;color:#0b2a5b;cursor:pointer;white-space:nowrap}
+.isleg button.isv[aria-pressed=true]{background:#0b2a5b;color:#fff;border-color:#0b2a5b}
+.isleg .ft{color:#5c6b80;margin-top:5px}.isleg input[type=range]{width:100%}.isleg .isbody{max-height:260px;overflow:auto}
+.ispop img{display:block;max-width:100%;max-height:150px;margin:5px 0;border-radius:4px;background:#eee}.ispop .isv{margin-top:4px}
 .acleg .r{margin:2px 0}.acleg .sw{width:22px}.acleg .ft{max-width:150px}
 .acper{display:flex;gap:3px;margin:2px 0 5px}
 .acper button{flex:1;font:600 11px var(--sans);padding:3px 5px;border:1px solid #b9c6d6;border-radius:6px;background:#fff;color:#0b2a5b;cursor:pointer;white-space:nowrap}
@@ -531,22 +537,36 @@ body.sexp .shead{padding:6px 8px;border-top-width:3px;gap:8px} body.sexp .shemb{
 body.sexp .shmap .panel{padding:0;border:1px solid #9aa4a0;border-radius:0} body.sexp #map{border-radius:0}
 body.sexp .shside{font-size:12px;padding:0 10px;border-radius:0} body.sexp .shside .sub{font-size:inherit} body.sexp #shlgmore{display:block}
 body.sexp.sxl-right .shgrid{grid-template-columns:minmax(0,1fr) 30%}
-body.sexp.sxl-below .shgrid{grid-template-columns:1fr} body.sexp.sxl-below .shside{columns:2;column-gap:16px} body.sexp.sxl-below .shsec{break-inside:avoid}
+body.sexp.sxl-below .shgrid{grid-template-columns:1fr} body.sexp.sxl-below .shside{columns:2;column-gap:16px} body.sexp.sxl-below .shsec h3{break-after:avoid} body.sexp.sxl-below #shlg>div,body.sexp.sxl-below .maplegend{break-inside:avoid}
 body.sexp.sxl-none .shgrid{grid-template-columns:1fr} body.sexp.sxl-none .shside{display:none}
 body.sexp.sxl-none .shxsrc{display:block;font-size:11px;color:var(--muted)}
 .glogo{pointer-events:none;line-height:0;margin:0 0 2px 4px!important}.glogo img{display:block}
 /* print preview and printing. Sizes fit both A4 and carta (letter): horizontal = map left, legend right;
    vertical (default on iPad/iPhone, whose Safari ignores @page size) = map on top, legend below in two columns.
-   The page keeps this size until "Salir" (iPad Safari fires afterprint before it has finished printing). */
+   The preview uses the same sizes as paper, so fitPage() can measure it and keep everything on one sheet
+   (map height, a wider legend in more columns, then a smaller legend). The page keeps this size until "Salir"
+   (iPad Safari fires afterprint before it has finished printing). */
+body.sprint{--bg:#fff;--panel:#fff;--fg:#17221f;--muted:#4a5753;--line:#c9d1ce;--navy:#0b2a5b;color-scheme:light;background:#fff}
+body.sprint::before{display:none}
 body.sprint .wrap{width:258mm;max-width:none;padding:0;margin:0 auto}
-body.sprint .shgrid{grid-template-columns:minmax(0,1fr) 62mm}
+body.sprint .shgrid{grid-template-columns:minmax(0,1fr) 62mm;gap:3mm}
 body.sprint #map{height:140mm!important}
 body.sprint.sport .wrap{width:192mm}
 body.sprint.sport .shgrid{grid-template-columns:1fr}
 body.sprint.sport #map{height:125mm!important}
 body.sprint.sport .shside{columns:2;column-gap:6mm} body.sprint.sport .shsec{break-inside:avoid}
+body.sprint.swide .shgrid{grid-template-columns:minmax(0,1fr) 118mm} body.sprint.swide .shside{columns:2;column-gap:5mm}
+body.sprint.sport.swide .shgrid{grid-template-columns:1fr} body.sprint.sport.swide .shside{columns:3;column-gap:5mm}
+body.sprint.swide .shsec{break-inside:auto} body.sprint.swide .shsec h3{break-after:avoid} body.sprint.swide #shlg>div,body.sprint.swide .shgh{break-inside:avoid}
 body.sprint .shprinted{display:inline} body.sprint .shbtns,body.sprint .shhelp{display:none!important}
-body.sprint .coordbox,body.sprint .leaflet-control-zoom,body.sprint .leaflet-control-layers,body.sprint #map .maplegend,body.sprint .eqctl,body.sprint .medir{display:none!important}
+body.sprint .coordbox,body.sprint .leaflet-control-zoom,body.sprint .leaflet-control-layers,body.sprint #map .maplegend,body.sprint .eqctl,body.sprint .medir,
+body.sprint .animbar,body.sprint .mdraw,body.sprint .shsec:has(#shaddl),body.sprint .eqlist button{display:none!important}
+body.sprint .shead{padding:2mm 3mm;border-radius:2mm} body.sprint .shemb{width:14mm;height:14mm} body.sprint .shtit h1{font-size:17pt}
+body.sprint .shside .sub{font-size:inherit} body.sprint .shside .shsec{padding:1.5mm 0} body.sprint .shsec h3{font-size:7.5pt;margin-bottom:1mm}
+body.sprint .shmap .panel{border:1px solid #999;padding:0} body.sprint .shside{font-size:8pt;line-height:1.3;padding:0 3mm}
+body.sprint .shmap .panel .legend{font-size:8pt;margin-top:1mm} body.sprint .shgrp button{font-size:8pt;padding:0 5px}
+body.sprint #shlgmore .maplegend{font-size:7pt;padding:3px 6px;line-height:1.15} body.sprint #shlgmore .maplegend .hd{font-size:8pt;margin-bottom:2px}
+body.sprint .leaflet-control-attribution{font-size:7pt}
 #shbar{display:none;position:sticky;top:0;z-index:1200;background:var(--navy-dk);color:#fff;border-radius:10px;padding:8px 12px;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px}
 body.sprint #shbar{display:flex} #shbar b{margin-right:auto} #shbar .btn[aria-pressed=true]{background:#fff;color:var(--navy-dk);font-weight:600}
 #shbar .btn{background:transparent;color:#fff;border-color:#fff8} #shbar .go{background:#c8102e;border-color:#c8102e}
@@ -554,15 +574,9 @@ body.sprint #shbar{display:flex} #shbar b{margin-right:auto} #shbar .btn[aria-pr
 @media print{
   :root{--bg:#fff;--panel:#fff;--fg:#17221f;--muted:#4a5753;--line:#c9d1ce;--navy:#0b2a5b;color-scheme:light}
   body{background:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact} body::before{display:none!important}
-  body.smode .wrap{max-width:none;padding:0;margin:0;gap:4mm} #shbar{display:none!important}
-  body.smode .shead{padding:2mm 3mm;border-radius:2mm} .shemb{width:14mm;height:14mm} .shtit h1{font-size:17pt}
+  body.smode .wrap{max-width:none;padding:0;margin:0 auto;gap:4mm} #shbar{display:none!important}
   .shprinted{display:inline!important} .shbtns,.shhelp,.leaflet-control-zoom,.leaflet-control-layers,#map .maplegend,.eqctl,.medir,.coordbox,.animbar,dialog,.shsec:has(#shaddl),.mdraw{display:none!important}
-  .shgrid{gap:3mm} .shside .sub{font-size:inherit}
-  #shlgmore{display:block!important} .eqlist button{display:none!important} .shside .shsec{padding:1.5mm 0} .shsec h3{font-size:7.5pt;margin-bottom:1mm}
-  .shmap .panel{border:1px solid #999;padding:0} .shside{font-size:8pt;line-height:1.3;padding:0 3mm}
-  .shmap .panel .legend{font-size:8pt;margin-top:1mm} .shgrp button{font-size:8pt;padding:0 5px}
-  #shlgmore .maplegend{font-size:7pt;padding:3px 6px;line-height:1.15} #shlgmore .maplegend .hd{font-size:8pt;margin-bottom:2px}
-  .leaflet-control-attribution{font-size:7pt}
+  #shlgmore{display:block!important}
 }
 /* iOS/iPadOS 26+ pinta una franja difuminada bajo la barra de estado en apps de pantalla de inicio: bajar los controles */
 .ios-app .wrap{padding-top:max(calc(env(safe-area-inset-top) + 22px),64px)}
@@ -868,6 +882,11 @@ function initIncidents(map, ctrl){
     const slow = (pr, what) => Promise.race([pr, new Promise((_, rej) => setTimeout(() => rej(new Error(what + " tardó más de 25 s; revise la conexión y recargue")), 25000))]);
     try { [incs, ups] = await slow(Promise.all([IncStore.list(), IncStore.allUpdates()]), "El servidor"); }
     catch (e) { list.innerHTML = `<p class="sub">No se pudo abrir el registro de eventos (${escI(e.message)}).</p>`; return; }
+    // events that have a drone 3D model (team only): only those get the 🧊 3D button on their card
+    let con3d = new Set();
+    if (IncStore.remote && IncStore.user()) try {
+      const {data} = await slow(IncStore.client.from("modelos3d").select("incidente_id"), "Los modelos 3D");
+      con3d = new Set((data || []).map(r => r.incidente_id)); } catch {}
     byId = {}; layer.clearLayers();
     const upsBy = {}; for (const u of ups) (upsBy[u.incId] ??= []).push(u);   // newest first
     const show = filt.value === "todos" ? incs : incs.filter(i => i.estado !== "cerrado");
@@ -922,7 +941,7 @@ function initIncidents(map, ctrl){
           ${IncStore.remote && IncStore.user() && window.SATAlert && !inc.practica ? `<button type="button" class="btn" data-alert="${escI(inc.id)}" title="Avisar a todos los celulares suscritos">📣 Enviar como alerta</button>` : ""}
         </div>
         <div class="incbtns"><button type="button" class="btn sm redbtn" data-edit="${escI(inc.id)}" title="${canEdit ? "Seguimiento, actualizaciones y datos del evento" : "Seguimiento del evento (solo lectura)"}">Abrir</button>
-          ${IncStore.remote && IncStore.user() ? `<button type="button" class="btn sm" data-m3d="${escI(inc.id)}" title="Modelos 3D del dron: subir, ver, medir y marcar">🧊 3D</button>` : ""}
+          ${con3d.has(inc.id) ? `<button type="button" class="btn sm" data-m3d="${escI(inc.id)}" title="Ver el modelo 3D del dron: medir y marcar">🧊 3D</button>` : ""}
           ${ll ? `<button type="button" class="btn sm" data-zoom="${escI(inc.id)}">Mapa</button>` : `<span class="sub">Sin ubicación</span>`}
           <button type="button" class="btn sm more" data-more="${escI(inc.id)}" aria-expanded="${open}">${open ? "Menos ▴" : `Más ▾${iu.length ? ` <span class="sub">${iu.length}</span>` : ""}`}</button></div>
       </article>`);
@@ -2089,6 +2108,93 @@ function buildCierresLayer(){
   g.on("remove", () => leg.remove());
   return g;
 }
+// Imágenes satelitales de emergencia: free high-resolution imagery that Vantor (formerly Maxar) and Planet publish for
+// major disasters. A scheduled job (tools/imagenes_emergencia.py) reads their open catalogs every 6 hours and keeps the
+// images that touch Tolima or the ~30 km around it, in data/imagenes-emergencia.json. The layer draws their footprints;
+// "Ver" draws the picture itself, read from the cloud-optimized GeoTIFF where it is published (imgsat.js).
+const IS_COL = {Vantor:"#e65100", Planet:"#1565c0"};
+const IS_FASE = {pre:"Antes del evento", post:"Después del evento"};
+const isEvName = t => String(t || "").replace(/[-_]+/g, " ").replace(/\bEarthquakes?\b/i, "Sismo").replace(/\bFlood(ing|s)?\b/i, "Inundaciones")
+  .replace(/\bWildfires?\b/i, "Incendio forestal").replace(/\bHurricane\b/i, "Huracán").replace(/\bVolcano\b/i, "Volcán").replace(/\bLandslides?\b/i, "Deslizamiento")
+  .replace(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\b/, m => ({Jan:"ene", Feb:"feb", Mar:"mar", Apr:"abr", May:"may", Jun:"jun", Jul:"jul", Aug:"ago", Sep:"sep", Sept:"sep", Oct:"oct", Nov:"nov", Dec:"dic"})[m])
+  .replace(/^([A-ZÁÉÍÓÚ][\wáéíóú]*)\s+(Sismo|Inundaciones|Incendio forestal|Huracán|Volcán|Deslizamiento)\b/, "$2 $1");
+function buildImgSatLayer(){
+  const g = L.layerGroup(); let D = null, loading = false, map = null, opac = 1, err = "";
+  const leg = L.control({position:"topright"}), shown = new Map();   // key -> {gl, items}
+  let viewer = null;
+  const getViewer = () => viewer ||= new Promise((ok, bad) => { if (window.ImgSat) return ok(window.ImgSat);
+    const s = document.createElement("script"); s.src = "imgsat.js?v=1"; s.onload = () => ok(window.ImgSat);
+    s.onerror = () => { viewer = null; bad(new Error("No cargó el visor de imágenes.")); }; document.head.appendChild(s); });
+  // groups shown in the box: one per collection and phase (Vantor puts before and after in one collection)
+  const groups = () => (D?.colecciones || []).flatMap((c, ci) => {
+    const by = new Map(); for (const it of c.items) { const k = c.mosaico ? "pre" : (it.fase || c.fase || ""); if (!by.has(k)) by.set(k, []); by.get(k).push(it); }
+    return [...by].sort(([a], [b]) => a === "pre" ? -1 : b === "pre" ? 1 : 0).map(([fase, items]) => ({key:`${ci}|${fase}`, c, fase, items}));
+  });
+  const fRange = items => { const a = fmtFecha(items[0].fecha), b = fmtFecha(items[items.length - 1].fecha); return a === b ? a : `${a} a ${b}`; };
+  const grpLabel = gr => gr.c.mosaico ? "Mosaico de referencia (antes)" : (IS_FASE[gr.fase] || "Imágenes")
+    + (gr.c.fuente === "Planet" && !gr.c.mosaico && gr.items[0].sensor ? ` · ${esc(gr.items[0].sensor)}` : "");
+  async function show(key, items, fit){
+    if (shown.has(key)) { map.removeLayer(shown.get(key).gl); shown.delete(key); redraw(); return; }
+    err = "";
+    let V; try { V = await getViewer(); } catch (e) { err = e.message; redraw(); return; }
+    if (!map.getPane("imgsat")) map.createPane("imgsat").style.zIndex = 250;   // over the base map, under every other layer
+    const gl = V.layer(items, {pane:"imgsat", opacity:opac, attribution:"Imágenes: Vantor Open Data / Planet Disaster Data (CC BY-NC 4.0)"});
+    gl.on("cogerror", e => { err = `No se pudo leer una imagen (${esc(e.error?.message || e.error)}).`; redraw(); });
+    gl.addTo(map); shown.set(key, {gl, items});
+    if (fit) { const b = L.latLngBounds(items.flatMap(it => [[it.bbox[1], it.bbox[0]], [it.bbox[3], it.bbox[2]]])); map.fitBounds(b, {padding:[20, 20], maxZoom:14}); }
+    redraw();
+  }
+  const redraw = () => { if (map && map.hasLayer(g)) { leg.remove(); leg.addTo(map); } };
+  leg.onAdd = () => { const d = L.DomUtil.create("div", "irleg isleg");
+    const gs = groups(), byEv = new Map(); for (const gr of gs) { const k = gr.c.fuente + "|" + gr.c.evento; if (!byEv.has(k)) byEv.set(k, []); byEv.get(k).push(gr); }
+    const inTol = (D?.colecciones || []).some(c => c.enTolima);
+    d.innerHTML = `<button type="button" class="irx" aria-label="Cerrar leyenda" title="Cerrar leyenda">✕</button>`
+      + `<button type="button" class="iropen" title="Mostrar leyenda">Imágenes de emergencia</button>`
+      + `<div class="hd">Imágenes satelitales de emergencia ${infoBtn("imgsat", "imágenes satelitales de emergencia")}</div>`
+      + `<div class="r"><span class="sw" style="border:2px solid ${IS_COL.Vantor}"></span>Vantor (antes Maxar)</div><div class="r"><span class="sw" style="border:2px solid ${IS_COL.Planet}"></span>Planet</div>`
+      + (!D ? `<div class="ft">Cargando…</div>` : !gs.length ? `<div class="ft">Por ahora no hay imágenes de emergencia sobre el Tolima ni a menos de 30 km. La capa se revisa sola cada 6 horas.</div>`
+        : (inTol ? "" : `<div class="ft"><b>Ninguna cubre el Tolima todavía.</b> Estas están a menos de 30 km del límite.</div>`)
+          + `<div class="isbody">` + [...byEv.values()].map(grs => `<div class="isg"><b>${esc(isEvName(grs[0].c.eventoTitulo))}</b> <span class="t">${esc(grs[0].c.fuente)}</span>`
+            + grs.map(gr => `<div class="isr"><span>${grpLabel(gr)}<br><span class="t">${gr.items.length} imag. · ${fRange(gr.items)}</span></span>`
+              + `<button type="button" class="isv" data-isk="${gr.key}" aria-pressed="${shown.has(gr.key)}">${shown.has(gr.key) ? "Quitar" : "Ver"}</button></div>`).join("") + `</div>`).join("") + `</div>`)
+      + (shown.size ? `<label class="ft">Transparencia de las imágenes<input type="range" min="20" max="100" value="${opac * 100}" class="isop"></label>` : "")
+      + (err ? `<div class="ft" style="color:#b71c1c">${err}</div>` : "")
+      + (D ? `<div class="ft">Revisado: ${fmtLocal(new Date(D.actualizado))}. Uso no comercial (CC BY-NC 4.0).</div>` : "");
+    d.querySelector(".irx").onclick = () => d.classList.add("min");
+    d.querySelector(".iropen").onclick = () => d.classList.remove("min");
+    d.addEventListener("click", e => { const b = e.target.closest("[data-isk]"); if (!b) return;
+      const gr = groups().find(x => x.key === b.dataset.isk); if (gr) show(gr.key, gr.items, !shown.has(gr.key)); });
+    d.querySelector(".isop")?.addEventListener("input", e => { opac = e.target.value / 100; for (const {gl} of shown.values()) gl.setOpacity(opac); });
+    L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d); return d; };
+  function popup(c, it){
+    const key = "i|" + it.cog, on = shown.has(key);
+    return `<div class="ispop"><b>${esc(isEvName(c.eventoTitulo))}</b><br>${esc(c.fuente)} · ${c.mosaico ? "Mosaico de referencia" : IS_FASE[it.fase] || "Imagen"}`
+      + `<br>Tomada: ${it.fecha ? fmtLocal(new Date(it.fecha)) : "sin fecha"}${c.mosaico ? " (mosaico de 3 meses)" : ""}`
+      + `<br>${it.sensor ? esc(it.sensor) + " · " : ""}${it.gsd ? `resolución ${String(it.gsd).replace(".", ",")} m` : ""}${it.nubes != null ? ` · nubes ${it.nubes} %` : ""}`
+      + (it.enTolima ? `<br><b>Cubre parte del Tolima</b>` : `<br><span class="sub">Fuera del Tolima, a menos de 30 km</span>`)
+      + (it.thumb ? `<img src="${esc(it.thumb)}" alt="Vista previa" loading="lazy">` : "")
+      + `<button type="button" class="isv" data-isi="${esc(it.cog)}">${on ? "Quitar imagen" : "Ver imagen en el mapa"}</button>`
+      + ` <a href="${esc(it.cog)}" target="_blank" rel="noopener" class="sub">GeoTIFF</a></div>`;
+  }
+  async function load(){
+    loading = true;
+    try { D = await (await fetch("data/imagenes-emergencia.json", {cache:"no-cache"})).json(); }
+    catch (e) { D = {colecciones:[], actualizado:new Date().toISOString()}; err = "No se pudo leer la lista de imágenes."; }
+    for (const c of D.colecciones) for (const it of c.items) {
+      const col = IS_COL[c.fuente] || "#455a64", post = it.fase === "post";
+      L.polygon(it.geom.map(([x, y]) => [y, x]), {color:col, weight:post ? 2 : 1.5, dashArray:post ? null : "5 4", fillColor:col, fillOpacity:.05})
+        .bindPopup(() => popup(c, it), {maxWidth:260})
+        .bindTooltip(`${esc(c.fuente)} · ${c.mosaico ? "mosaico" : IS_FASE[it.fase] || "imagen"} · ${fmtFecha(it.fecha)}`, {sticky:true})
+        .on("popupopen", e => e.popup.getElement().querySelector("[data-isi]").onclick = ev => {
+          show("i|" + it.cog, [it], false); e.target.closePopup(); })
+        .addTo(g);
+    }
+    redraw();
+  }
+  g.on("add", () => { map = g._map; leg.addTo(map); if (!D && !loading) load(); });
+  g.on("remove", () => { leg.remove(); for (const {gl} of shown.values()) map.removeLayer(gl); shown.clear(); });
+  return g;
+}
 // Earthquakes M3.5+ in and around Tolima over the last year, from the USGS FDSN service.
 // (The SGC feed at archive.sgc.gov.co only answers its own website, so a browser page elsewhere cannot read it.)
 // Date range chosen under the map (local dates, YYYY-MM-DD); defaults to the last 365 days
@@ -2456,11 +2562,11 @@ const SEG_AT = [{
       resl:"Población con riesgo particular", res:"Personas firmantes del Acuerdo de Paz en proceso de reincorporación en el corregimiento de Santa Helena."},
   },
   zona:{"Rovira":"zona rural de Riomanso","San Antonio":"zona rural de Playarrica y Florida Baja","Roncesvalles":"zona rural de El Cedro y Santa Helena"},
-  dv:{"Rovira":["El Paraíso","El Real","Tu Amo","La Esperanza","Hato Viejo","Agua Bonita","Alto Bonito","Calichosa","El Cedral","Corazón","El Pando","Guadualito","Hervidero","La Cabaña","La Cauchera","La Esmeralda","La Florida","La Islandia","La Luisa","La Osera","La Paz Guadualito","La Reforma","La Selva","Las Auras","Las Mangas los Andes","Las Mangas Sector la Primavera","La Bella los Andes","Pajuil","Palo Bajo","El Pando la Joya","Patio Bonito","Providencia","San Pedro","Vegas de Chili"],
-      "San Antonio":["Tolda Blanca","Legia Alta","Los Guayabos","San Jeronimo","San Francisco","Las Pavas","El Triunfo","Mesetas","Recreo Alto","Recreo Bajo","Desierto_peña Lisa","Tetuancito","El Corazón","El Salado","El Silencio","El Cural","Las Juntas","Maetas - Lago Bajo","Lago - Alto","La Cristalina"],
-      "Roncesvalles":["Santa Helena","Orquideas","Topacio","Tolda Vieja","Dinamarca","Las Perlas","El Paraiso","Yerbabuena","Orisol","El Oso","Diamante Chili","Agua de Dios"]},
-  // dv = only the veredas the alert names: the lists of its «Localización geográfica del riesgo» (p. 6) plus veredas named in its text (Santa Helena, Tolda Vieja, p. 19), matched to DANE names
-  // alias = how the alert's lists spell them (the map itself labels Lago Alto, Maetas Lago Bajo, Tu Amo, Mesetas, El Paraíso)
+  dv:{"Rovira":["El Real","Tu Amo"],
+      "San Antonio":["Tolda Blanca","Legia Alta"],
+      "Roncesvalles":["Santa Helena","Orquideas","Topacio","Tolda Vieja","Dinamarca","Las Perlas","El Paraiso","Yerbabuena","Orisol"]},
+  // dv = only the veredas the alert's text names with facts of their own (pp. 7–37), each with its quote in vq; the p. 6 lists stay in mun[].ver as text
+  // (El Oso and Los Guayabos are named only inside the corridor descriptions, which Jack asked to leave out)
   alias:{"Tu Amo":"El Tuamo","El Paraíso":"Paraíso Alto–Los Rusos","Corazón":"El Corazón","Las Mangas los Andes":"Las Mangas–Andes","Las Mangas Sector la Primavera":"Las Mangas–Sector Primavera","La Bella los Andes":"Los Andes–La Bella","El Pando la Joya":"Pando La Joya",
     "Legia Alta":"Legía Alta","San Jeronimo":"San Gerónimo","Mesetas":"Mesetas Ventillas","Desierto_peña Lisa":"Desierto Peñalisa","Maetas - Lago Bajo":"Lugo Bajo","Lago - Alto":"Lugo Alto",
     "Orquideas":"Las Orquídeas","Topacio":"El Topacio","El Paraiso":"El Paraíso","Diamante Chili":"Diamante Chilí"},
@@ -2728,7 +2834,7 @@ const SH_SRC = {dep:"Límites: shapefile del Tolima (MAGNA-SIRGAS), simplificado
   volc:"Alerta volcánica: SGC", ...Object.fromEntries(SEG_AT.map(a => [a.lid, `Seguridad: Defensoría del Pueblo, ${a.id}`])), est:"Estaciones: IDEAM (datos.gov.co)", alert:"Umbrales de nivel: IDEAM (FEWS)",
   davis:"Estaciones Davis: WeatherLink", emb:"Embalses: XM", focos:"Focos de calor: GWIS / NASA FIRMS", fwi:"Peligro de incendio: GWIS (Copernicus)",
   relieve:"Relieve: modelo digital de elevación (38 m)", spi:"SPI-3: lluvia CHIRPS (UCSB), cálculo propio", fc:"Pronóstico: Open-Meteo", suelo:"Humedad del suelo: Open-Meteo", slide:"Riesgo orientativo: Open-Meteo (cálculo propio)", glofas:"Caudales: GloFAS (Copernicus)",
-  salud:"Prestadores de salud: REPS (MinSalud)", vias:"Vías: © colaboradores de OpenStreetMap (ODbL); rutas nacionales: INVÍAS", cierres:"Cierres viales: INVÍAS / Policía Nacional (Estado de las vías)", inc:"Eventos: registros de Cruz Roja Tolima", cam:"Cámaras: SGC"};
+  salud:"Prestadores de salud: REPS (MinSalud)", vias:"Vías: © colaboradores de OpenStreetMap (ODbL); rutas nacionales: INVÍAS", cierres:"Cierres viales: INVÍAS / Policía Nacional (Estado de las vías)", imgsat:"Imágenes satelitales: Vantor Open Data / Planet Disaster Data (CC BY-NC 4.0)", inc:"Eventos: registros de Cruz Roja Tolima", cam:"Cámaras: SGC"};
 const shDate = d => d.toLocaleString("es-CO", {timeZone:"America/Bogota", day:"numeric", month:"long", year:"numeric", hour:"numeric", minute:"2-digit"});
 const shDay = s => fmtFecha(s);
 
@@ -2872,13 +2978,33 @@ function shareBuildPage(){
     pageCss.textContent = `@page{size:${o === "port" ? "portrait" : "landscape"};margin:8mm}`;
     sec.querySelectorAll("[data-or]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.or === o))); };
   setOrient(orient);
+  // keep the sheet on one page of both A4 and carta: first the map height takes up the room that is left (or gives
+  // some back), then the legend gets wider with more columns, then its text gets smaller
+  const MM = 96 / 25.4, PAGE_H = {land:190, port:250};   // usable height in mm: 8 mm margins, with slack for iPad Safari, which sets its own margins
+  const sheetH = () => { const top = sec.querySelector(".shead").getBoundingClientRect().top; let bot = top;
+    for (const el of sec.children) if (el.id !== "shbar" && el.id !== "shxbar" && el.getClientRects().length) bot = Math.max(bot, el.getBoundingClientRect().bottom);
+    return bot - top; };
+  const fitPage = () => {
+    const mapEl = document.getElementById("map"), side = sec.querySelector(".shside"), port = orient === "port";
+    const avail = PAGE_H[orient] * MM, minH = (port ? 85 : 95) * MM, maxH = (port ? 175 : 170) * MM;
+    body.classList.remove("swide"); side.style.zoom = ""; mapEl.style.removeProperty("height");
+    const place = () => { for (let i = 0; i < 3; i++) { const h = mapEl.getBoundingClientRect().height, d = avail - sheetH();
+        if (Math.abs(d) < 2) break; mapEl.style.setProperty("height", Math.max(minH, Math.min(maxH, h + d)) + "px", "important"); }
+      return sheetH() <= avail + 1; };
+    const fits = () => { if (place()) return true; body.classList.add("swide"); if (place()) return true;
+      for (let z = 0.9; z > 0.55; z -= 0.05) { side.style.zoom = z.toFixed(2); if (place()) return true; } return false; };
+    fits();
+    // legend beside the map and longer than it: the map grows down to the legend's end (no white strip under it)
+    if (!port) { const pan = mapEl.closest(".panel"), d = side.getBoundingClientRect().bottom - pan.getBoundingClientRect().bottom;
+      if (d > 2) mapEl.style.setProperty("height", Math.min(maxH, mapEl.getBoundingClientRect().height + d) + "px", "important"); } };
+  const unfit = () => { body.classList.remove("swide"); sec.querySelector(".shside").style.zoom = ""; document.getElementById("map").style.removeProperty("height"); };
   const prep = async () => {
     const my = ++seq; tick(); map.closePopup(); body.classList.add("sprint"); setOrient(orient);
     go.disabled = true; go.textContent = "Cargando mapa…";
-    map.invalidateSize(); sec._legend?.(); sec._fit?.(); scrollTo(0, 0);
+    sec._legend?.(); fitPage(); map.invalidateSize(); sec._fit?.(); scrollTo(0, 0);
     await new Promise(r => setTimeout(r, 600)); await waitTiles();
     if (my === seq) { go.disabled = false; go.textContent = "🖨️ Imprimir ahora"; jpgBtn.disabled = false; } };
-  const unprep = () => { seq++; jpgBtn.disabled = true; body.classList.remove("sprint", "sport"); map.invalidateSize(); };
+  const unprep = () => { seq++; jpgBtn.disabled = true; unfit(); body.classList.remove("sprint", "sport"); map.invalidateSize(); };
   sec.querySelector("#shprint").onclick = prep;
   sec.querySelectorAll("[data-or]").forEach(b => b.onclick = () => { setOrient(b.dataset.or); prep(); });
   go.onclick = () => window.print();
@@ -2888,7 +3014,7 @@ function shareBuildPage(){
     if (!xbtns[3].disabled) xbtns[3].click(); };
   sec.querySelector("#shexit").onclick = unprep;
   // printing from the browser menu or share sheet without the preview: switch to the paper layout on the spot
-  addEventListener("beforeprint", () => { if (!body.classList.contains("sprint")) { tick(); body.classList.add("sprint"); setOrient(orient); map.invalidateSize(); sec._legend?.(); sec._fit?.(); go.disabled = false; go.textContent = "🖨️ Imprimir ahora"; } });
+  addEventListener("beforeprint", () => { if (!body.classList.contains("sprint")) { tick(); body.classList.add("sprint"); setOrient(orient); sec._legend?.(); fitPage(); map.invalidateSize(); sec._fit?.(); go.disabled = false; go.textContent = "🖨️ Imprimir ahora"; } });
 
   // ---- "Imagen para informe": the map with title, legend, scale, north arrow and sources as a PNG sized for Word
   // (300 ppp, 16 or 8 cm wide; the PNG carries that size so Word inserts it at that width), or a .docx with it and a caption.
@@ -2912,12 +3038,20 @@ function shareBuildPage(){
     sec._legend?.(); sec.querySelector("#shxsrc").textContent = xsrcLine();
     const mapEl = document.getElementById("map"); mapEl.style.setProperty("height", "200px", "important"); map.invalidateSize();
     mapEl.style.setProperty("height", Math.round(mapEl.getBoundingClientRect().width * RATIO[X.r]) + "px", "important");
+    // legend beside the map: no white strip under the shorter of the two (the map grows to the legend's height,
+    // up to 1.5 times its width, and past that the legend gets smaller text)
+    const side = sec.querySelector(".shside"); side.style.zoom = "";
+    if (X.l === "right") { const pan = mapEl.closest(".panel"), w = mapEl.getBoundingClientRect().width;
+      const d = side.getBoundingClientRect().height - pan.getBoundingClientRect().height;
+      if (d > 0) mapEl.style.setProperty("height", Math.min(w * 1.5, mapEl.getBoundingClientRect().height + d) + "px", "important");
+      const sh = side.getBoundingClientRect().height, ph = pan.getBoundingClientRect().height;
+      if (sh > ph + 2) side.style.zoom = Math.max(0.6, ph / sh).toFixed(3); }
     map.invalidateSize(); sec._fit?.(); scrollTo(0, 0);
     await new Promise(r => setTimeout(r, 600)); await waitTiles();
     if (my !== xseq) return; xbtns.forEach(b => b.disabled = false);
     xmsg.textContent = `Lista: ${X.w} cm de ancho en Word.`;
   }
-  const xexit = () => { xseq++; ["sexp", "sxnot", "sxl-right", "sxl-below", "sxl-none"].forEach(c => body.classList.remove(c));
+  const xexit = () => { xseq++; ["sexp", "sxnot", "sxl-right", "sxl-below", "sxl-none"].forEach(c => body.classList.remove(c)); sec.querySelector(".shside").style.zoom = "";
     document.getElementById("map").style.removeProperty("height"); map.invalidateSize(); };
   const fileBase = () => (S.t || "mapa").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\w-]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 60) || "mapa";
   async function xrender(jpg){
@@ -2990,7 +3124,7 @@ function shareBuilder(){
       const cv = await f.contentWindow.SH_RENDER(1);
       const out = document.createElement("canvas"); out.width = 1200; out.height = 630; const c = out.getContext("2d");
       c.fillStyle = "#fff"; c.fillRect(0, 0, 1200, 630); c.drawImage(cv, 0, 0, 1200, 630);
-      return await new Promise(r => out.toBlob(r, "image/jpeg", 0.85));
+      return await new Promise(r => out.toBlob(r, "image/jpeg", 0.78));   // WhatsApp skips pictures over ~300 KB
     } finally { f.remove(); }
   }
   // saves (or updates) the map in the archive; the short link then always opens this latest version
@@ -3007,8 +3141,8 @@ function shareBuilder(){
       try { status("Creando la miniatura…"); const jpg = await thumbnail(enc);
         const file = `${id}-${Date.now()}.jpg`, up = await sb.storage.from("mapas").upload(file, jpg, {contentType:"image/jpeg", cacheControl:"31536000"});
         if (up.error) throw up.error;
-        const old = editRow?.miniatura; await sb.from("mapas").update({miniatura:file}).eq("id", id); if (editRow) editRow.miniatura = file;
-        if (old && old !== file) sb.storage.from("mapas").remove([old]).catch(() => {});
+        // the previous picture stays: the published preview page keeps pointing at it until the site is republished
+        await sb.from("mapas").update({miniatura:file}).eq("id", id); if (editRow) editRow.miniatura = file;
       } catch (e) { console.warn("miniatura", e); }
       try { await sb.functions.invoke("publicar-mapa", {body:{id}}); } catch {}
       status("Publicando la vista previa (título y miniatura); suele tardar 1 o 2 minutos. El enlace ya funciona.");
@@ -4020,6 +4154,13 @@ const INFO = {
      <p><b>Fechas:</b> bajo el mapa puede elegir el periodo (desde / hasta) o usar los atajos de 30 días a 20 años. Por defecto muestra el último año.</p>
      <p>Cada círculo lleva escrita su magnitud y crece con ella. Bajo el mapa aparece la lista de los sismos más recientes; tóquelos para ir a cada uno. El color indica cuándo ocurrió: <span style="color:#e0b000">●</span> últimas 24 horas · <span style="color:#ff8a3d">●</span> última semana · <span style="color:#c77dff">●</span> último mes · <span style="color:#8a93a3">●</span> último año.</p>
      <p>La red oficial de Colombia es la del <b>Servicio Geológico Colombiano</b>. Su visor no permite que otras páginas lean sus datos, así que aquí se usa el USGS; la magnitud puede diferir unas décimas de la del SGC, y el USGS casi no registra sismos colombianos de menos de magnitud 4, que sí aparecen en el visor del SGC. Cada sismo tiene un enlace al <a href="https://www.sgc.gov.co/sismos" target="_blank" rel="noopener">visor de sismos del SGC</a>.</p>`],
+  imgsat: ["Imágenes satelitales de emergencia (Vantor, Planet)",
+    `<p>Cuando ocurre un desastre grande, <b>Vantor</b> (la antigua Maxar) y <b>Planet</b> publican gratis imágenes satelitales de alta resolución de la zona afectada, de antes y de después del evento, para apoyar la respuesta humanitaria. Esta capa revisa sus catálogos abiertos cada 6 horas y muestra las imágenes que tocan el Tolima o los 30 km alrededor.</p>
+     <p><b>Qué hay:</b> Vantor: satélites WorldView, de 30 cm a 1 m por píxel (se distinguen casas, vías y derrumbes). Planet: SkySat y Pelican (50 a 80 cm), PlanetScope (3 m) y un mosaico trimestral de referencia (unos 5 m).</p>
+     <p>Cada rectángulo es la huella de una imagen: <b>línea continua</b> = después del evento, <b>línea punteada</b> = antes. Tóquelo para ver la fecha, la nubosidad y una vista previa, y use <b>Ver imagen en el mapa</b> para dibujarla encima del mapa base. En el recuadro de la capa puede ver de una vez todas las imágenes de antes o de después de cada evento y ajustar la transparencia para comparar con el mapa base.</p>
+     <p>Las imágenes se leen directamente de donde las publican (archivos GeoTIFF optimizados para la nube): la primera vista de cada zona puede tardar unos segundos, y con conexión lenta conviene acercarse primero al sitio de interés.</p>
+     <p><b>Límites:</b> solo se publican para desastres grandes (por ejemplo, el sismo de agosto de 2026 en Chocó, Valle, Risaralda y Caldas), no de forma continua, y a veces con nubes. Licencia <b>CC BY-NC 4.0</b>: uso libre sin fines comerciales, citando la fuente. Las imágenes mensuales de bosques tropicales de Planet (programa NICFI) no se incluyen porque exigen una cuenta y una llave personal.</p>
+     <p>Fuentes: <a href="https://vantor.com/company/open-data-program/" target="_blank" rel="noopener">Vantor Open Data</a> · <a href="https://source.coop/planet/disasterdata" target="_blank" rel="noopener">Planet Disaster Data</a>.</p>`],
   cierres: ["Cierres viales (INVÍAS)",
     `<p>Cierres de vías nacionales en el Tolima declarados por el <b>INVÍAS</b> mediante resolución, tal como los publica la Policía Nacional en <a href="https://www.policia.gov.co/estado-de-las-vias" target="_blank" rel="noopener">Estado de las vías</a>: vía, PR (punto de referencia, el kilómetro de la vía), tipo de cierre, motivo, vía alterna, fechas y resolución.</p>
      <p>El sitio revisa esa lista cada hora y muestra solo los cierres vigentes (sin fecha de fin, con fecha de fin futura o indefinidos). La lista no trae coordenadas: cada cierre se ubica en la Red Vial Nacional del INVÍAS según su PR, así que el punto es aproximado (unos cientos de metros). Los que no se pueden ubicar aparecen en la leyenda, sin punto en el mapa.</p>
@@ -4050,7 +4191,7 @@ const INFO = {
      <p>Es un inventario histórico: muestra dónde ya ha habido movimientos, que suelen repetirse con lluvias fuertes, no alertas actuales. Toque un punto para ver tipo, subtipo, municipio y código SIMMA. El archivo del inventario no trae la fecha de cada evento; la fecha se puede consultar con el código en el SIMMA. Más información en <a href="https://simma.sgc.gov.co" target="_blank" rel="noopener">simma.sgc.gov.co</a>.</p>`],
   seguridad: ["Seguridad: Alertas Tempranas (Defensoría del Pueblo)",
     `<p>Zonas advertidas por el <b>Sistema de Alertas Tempranas</b> de la Defensoría del Pueblo por riesgo de violaciones a los derechos humanos y al DIH relacionadas con el conflicto armado. Cada alerta es una capa propia, para poder distinguirlas: la <b>AT 031-26</b> (18 nov 2026, riesgo <b>alto</b>) para Ataco, Chaparral, Rioblanco y Planadas, y la <b>AT 029-26</b> (3 nov 2026, riesgo <b>alto</b>) para Rovira, San Antonio y Roncesvalles.</p>
-     <p><b>Solo se dibuja lo que la alerta nombra o mapea.</b> Los municipios van en azul tenue. En azul oscuro van las veredas y los corregimientos de la «Localización geográfica del riesgo» de cada alerta, buscados por su nombre en la capa de veredas del DANE (2020); la AT 029 usa en su mapa esas mismas veredas del DANE. Los puntos son los centros poblados que nombra la alerta (OpenStreetMap). Los triángulos rojos son los sectores con extracción ilícita de oro que nombra la AT 031. Los símbolos de grupos armados marcan su presencia en el municipio, no un punto exacto.</p>
+     <p><b>Solo se dibuja lo que la alerta nombra o mapea.</b> Los municipios van en azul tenue. En azul oscuro van las veredas y los corregimientos de la «Localización geográfica del riesgo» de la AT 031, buscados por su nombre en la capa de veredas del DANE (2020). En la AT 029 solo se resaltan las veredas que su texto menciona con hechos propios; el resto de las veredas de su lista de la p. 6 aparece solo como texto al tocar el municipio. Los puntos son los centros poblados que nombra la alerta (OpenStreetMap). Los triángulos rojos son los sectores con extracción ilícita de oro que nombra la AT 031. Los símbolos de grupos armados marcan su presencia en el municipio, no un punto exacto.</p>
      <p><b>Corredores:</b> no se dibujan. Ninguna de las dos alertas los delimita en un mapa con precisión suficiente.</p>
      <p><b>Toque una vereda</b> para ver lo que la alerta dice de ese lugar, citado textualmente y con la página del PDF. Si la alerta no da hechos propios de esa vereda, se indica y se cita lo que dice del municipio. Lugares que la alerta nombra pero que no tienen una ubicación segura quedan solo en el texto (por ejemplo, Aponte, La Hamaca, Apa, Palmichara, río Mendarco, Riomanso, Florida Baja, Las Brisas, La Unión, Las Palmas, El Volga, Vega y el Cañón de La Linda).</p>`],
   cap: ["Alertas oficiales del IDEAM (CAP)",
@@ -4220,6 +4361,8 @@ function renderMap(){
         [`Cierres viales (INVÍAS) ${infoBtn("cierres", "cierres viales")}`, buildCierresLayer(), "cierres"]]],
       ["Terreno", [
         [`Relieve (sombreado) ${infoBtn("altitud", "relieve y altitud")}`, buildReliefLayer(), "relieve"]]],
+      ["Imágenes satelitales", [
+        [`Imágenes de emergencia (Vantor, Planet) ${infoBtn("imgsat", "imágenes satelitales de emergencia")}`, buildImgSatLayer(), "imgsat"]]],
       ["Investigación", [
         [`Sismos M3.5+ (elija las fechas) ${infoBtn("sismos", "sismos")}`, buildEqLayer(), "eq"],
         [`Movimientos en masa (SGC, ${MOVMASA.length}) ${infoBtn("movmasa", "movimientos en masa")}`, buildMovLayer(), "movmasa"],

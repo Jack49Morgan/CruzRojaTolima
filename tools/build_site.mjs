@@ -40,7 +40,9 @@ for await (const file of walk(SRC)) {
 // ---- preview pages of the saved maps (…/m/<id>/index.html): the 404 page plus the map's title and thumbnail in
 // Open Graph tags, which WhatsApp and others read for the link preview. Needs the SUPABASE_SERVICE_ROLE_KEY secret
 // (the archive is not public); without it the short links still open, through 404.html, but without a preview.
-const SB = "https://hxwntvubhxahzsfhxgav.supabase.co", SITE = "https://jack49morgan.github.io/cruzrojatolima/";
+// the site's address as Pages serves it (the repository's exact name), so og:url does not point at another path
+const [OWNER, REPO] = (process.env.GITHUB_REPOSITORY || "Jack49Morgan/CruzRojaTolima").split("/");
+const SB = "https://hxwntvubhxahzsfhxgav.supabase.co", SITE = `https://${OWNER.toLowerCase()}.github.io/${REPO}/`;
 const svc = process.env.SUPABASE_SERVICE_ROLE_KEY;
 if (svc) try {
   const r = await fetch(`${SB}/rest/v1/mapas?select=id,titulo,para,miniatura,actualizado`, {headers:{apikey:svc, Authorization:`Bearer ${svc}`}});
@@ -61,7 +63,12 @@ if (svc) try {
   // scheduled runs only publish when a map changed since the last run (about 15 minutes)
   const recent = maps.some(mp => Date.now() - new Date(mp.actualizado) < 20 * 60e3);
   if (process.env.GITHUB_OUTPUT) await fs.appendFile(process.env.GITHUB_OUTPUT, `mapas_recientes=${recent}\n`);
-  console.log(`preview pages: ${maps.length} maps`);
+  // one line per map, without its title (the log is public): whether its picture is there and small enough for WhatsApp
+  for (const mp of maps) { let st = "sin miniatura";
+    if (mp.miniatura) try { const h = await fetch(`${SB}/storage/v1/object/public/mapas/${mp.miniatura}`, {method:"HEAD"});
+      st = `miniatura ${h.status} ${h.headers.get("content-type")} ${Math.round((+h.headers.get("content-length") || 0) / 1024)} KB`; } catch (e) { st = "miniatura: " + e.message; }
+    console.log(`  m/${mp.id.slice(0, 8)}…: ${st}`); }
+  console.log(`preview pages: ${maps.length} maps at ${SITE}m/`);
 } catch (e) { console.log(`::warning::preview pages skipped: ${e.message}`); }   // the site still publishes
 else console.log("preview pages: skipped (no SUPABASE_SERVICE_ROLE_KEY)");
 console.log(`minified ${n} files: ${(before / 1024).toFixed(0)} KB -> ${(after / 1024).toFixed(0)} KB`);

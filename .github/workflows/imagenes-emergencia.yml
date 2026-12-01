@@ -1,0 +1,27 @@
+name: Actualizar imágenes satelitales de emergencia (Vantor, Planet)
+on:
+  schedule:
+    - cron: "41 */6 * * *"   # every 6 hours
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/imagenes-emergencia.yml
+      - tools/imagenes_emergencia.py
+permissions:
+  contents: write
+concurrency: imagenes-emergencia
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tools/imagenes_emergencia.py index.html data/imagenes-emergencia.json
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/imagenes-emergencia.json
+          # the script only rewrites the file when the list of images changed
+          if ! git diff --cached --quiet; then
+            git commit -m "Actualizar imágenes satelitales de emergencia" && git pull --rebase && git push
+          fi
