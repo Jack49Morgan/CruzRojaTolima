@@ -291,10 +291,10 @@ $("quick").innerHTML = ROLES.map(r => `<button class="btn sm" type="button" data
 function filaRol(r = {}){
   const d = document.createElement("div"); d.className = "rrow";
   d.innerHTML = `<input placeholder="Rol" maxlength="60" value="${esc(r.rol || "")}" aria-label="Rol"><input placeholder="Nombre (opcional)" maxlength="80" value="${esc(r.nombre || "")}" aria-label="Nombre asignado"><button class="btn sm" type="button" aria-label="Quitar">✕</button>`;
-  d.lastChild.onclick = () => d.remove();
+  d.querySelector("button").onclick = () => d.remove();
   $("roles").appendChild(d); return d;
 }
-$("quick").onclick = e => { const b = e.target.closest("[data-rol]"); if (!b) return; const d = filaRol({rol:b.dataset.rol}); (b.dataset.rol ? d.children[1] : d.children[0]).focus(); };
+$("quick").onclick = e => { const b = e.target.closest("[data-rol]"); if (!b) return; const d = filaRol({rol:b.dataset.rol}); d.querySelectorAll("input")[b.dataset.rol ? 1 : 0]?.focus(); };
 
 function abrir(a, fecha){
   edit = a ? structuredClone(a) : {id:crypto.randomUUID(), fecha:fecha || sel || hoy, roles:[], voluntarios:0};
@@ -324,7 +324,7 @@ $("frm").onsubmit = async e => {
       hora_inicio:f.elements.hora_inicio.value || null, hora_salida:f.elements.hora_salida.value || null,
       lugar:f.elements.lugar.value.trim() || null, descripcion:f.elements.descripcion.value.trim() || null,
       voluntarios:Math.max(0, parseInt(f.elements.voluntarios.value, 10) || 0),
-      roles:[...$("roles").children].map(d => ({rol:d.children[0].value.trim(), nombre:d.children[1].value.trim() || undefined})).filter(r => r.rol),
+      roles:[...$("roles").querySelectorAll(".rrow")].map(d => { const [r, n] = d.querySelectorAll("input"); return {rol:(r?.value || "").trim(), nombre:(n?.value || "").trim() || undefined}; }).filter(r => r.rol),
       autor:IncStore.handle?.() || IncStore.user(), actualizado:new Date().toISOString()};
     const vieja = edit.foto;
     if (fotoNueva) a.foto = await S.upload(a.id, fotoNueva); else if (fotoQuitada) a.foto = null;
