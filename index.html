@@ -611,11 +611,13 @@ body.sprint #shbar{display:flex} #shbar b{margin-right:auto} #shbar .btn[aria-pr
       <button class="btn" id="refresh">Actualizar</button>
       <button class="btn" id="alertbtn" type="button" aria-haspopup="dialog">🔔 Recibir alertas</button>
       <button class="btn new" id="sendalertbtn" type="button" aria-haspopup="dialog" hidden>📣 Enviar alerta</button>
+      <button class="btn" id="histalertbtn" type="button" aria-haspopup="dialog" hidden title="Solo administradores">🕘 Historial de alertas</button>
       <button class="btn" id="vehbtn" type="button" aria-haspopup="dialog" hidden>🚑 Vehículos</button>
       <a class="btn" id="mivehbtn" href="owntracks.html" hidden>🚑 Mi vehículo</a>
       <button class="btn new" type="button" data-newinc hidden>＋ Evento</button>
       <button class="btn" id="sharebtn" type="button" aria-haspopup="dialog" hidden>🗺️ Mapa para compartir</button>
       <button class="btn" id="archbtn" type="button" aria-haspopup="dialog" hidden>📁 Mapas guardados</button>
+      <a class="btn" href="calendario.html">📅 Calendario</a>
       <a class="btn" id="planbtn" href="operativo.html" hidden title="En prueba: solo administradores">🧭 Planificación</a>
     </div>
   </header>
@@ -812,12 +814,12 @@ const fmtPeople = n => n == null ? "sin dato" : n < 10 ? "menos de 10" : "~" + (
   </form>
 </dialog>
 <script src="vendor/supabase-2.118.0.min.js"></script>
-<script src="incstore.js?v=37"></script>
+<script src="incstore.js?v=38"></script>
 <script src="incexport.js?v=37"></script>
 <script src="mapexport.js?v=jpg1"></script>
 <script src="mapadd.js?v=1"></script>
 <script src="alertas.js?v=4" defer></script>
-<script src="enviar-alerta.js?v=1" defer></script>
+<script src="enviar-alerta.js?v=2" defer></script>
 <script src="ubicaciones.js?v=21"></script>
 <script>
 

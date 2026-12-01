@@ -31,7 +31,7 @@ const INC_ESTADOS = {activo:"Activo", controlado:"Controlado", cerrado:"Cerrado"
 Object.defineProperty(INC_ESTADOS, "atencion", {value:"En atención", enumerable:false});
 const INC_AFECT_KEYS = ["fallecidos", "heridos", "personas", "viviendas"];   // "familias" dropped 2026-11-23   // counts kept on each incident
 const INC_MAX_MB = 50;
-const INC_VERSION = 37;   // bump with each change to the incident pages, so phones load the new page instead of a cached copy   // Supabase free plan: 50 MB per file
+const INC_VERSION = 38;   // bump with each change to the incident pages, so phones load the new page instead of a cached copy   // Supabase free plan: 50 MB per file
 
 // Common interface (both stores):
 //   remote, ready(), user(), handle(), setHandle(name), signIn(email, pw), signOut(), onAuth(fn), sendAlert({title, body, url, tag}), smsInfo(), sendSms({texto, prueba}), smsStatus(jobId)
@@ -255,6 +255,16 @@ function incSupabaseStore(cfg){
     smsInfo: () => fn("enviar-sms", {accion:"info"}),
     sendSms: ({texto, prueba}) => fn("enviar-sms", {accion:"enviar", texto, prueba}),
     smsStatus: jobId => fn("enviar-sms", {accion:"estado", jobId}),
+    // alert history for administrators (supabase/historial-alertas.sql): push alerts (manual and rain) and SMS sends, newest first
+    alertHistory: async (limit = 200) => {
+      const [a, m] = await Promise.all([
+        sb.from("alertas_enviadas").select("creado,tipo,titulo,texto,autor,enviadas,errores").order("creado", {ascending:false}).limit(limit),
+        sb.from("sms_envios").select("creado,texto,autor,destinatarios,prueba,respuesta").order("creado", {ascending:false}).limit(limit)]);
+      const rows = [...ok(a).map(r => ({...r, canal:"push"})),
+        ...ok(m).map(r => ({creado:r.creado, canal:"sms", tipo:r.prueba ? "prueba" : "manual", titulo:null, texto:r.texto, autor:r.autor,
+          enviadas:r.respuesta?.error ? 0 : r.destinatarios, errores:r.respuesta?.error ? 1 : 0, error:r.respuesta?.error}))];
+      return rows.sort((x, y) => x.creado < y.creado ? 1 : -1).slice(0, limit);
+    },
     // practice events (datos.practica) are for the team only: the database hides them from the public (supabase/practica.sql),
     // and the public view drops them here too
     list: async () => ok(await sb.from("incidentes").select(cols("incidentes")).order("fecha", {ascending:false})).map(fromRow).filter(i => session || !i.practica),

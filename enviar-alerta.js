@@ -23,7 +23,11 @@ st.textContent = `#sadlg{max-width:min(560px,calc(100vw - 24px));width:100%;box-
 #sadlg legend{font-weight:600;padding:0 4px} #sadlg .ch{display:flex;gap:8px;align-items:center;font-weight:600}
 #sadlg .ch input{width:18px;height:18px;accent-color:#c8102e} #sadlg .bad{color:#b83a3a;font-weight:600} #sadlg .ok{color:#2f8f6b;font-weight:600}
 #sadlg .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center} #sadlg .row input{flex:1;min-width:140px}
-#sadlg .go{background:#c8102e;border-color:#c8102e;color:#fff;font-weight:600} #sadlg .foot{display:flex;justify-content:flex-end;margin-top:10px}`;
+#sadlg .go{background:#c8102e;border-color:#c8102e;color:#fff;font-weight:600} #sadlg .foot{display:flex;justify-content:flex-end;margin-top:10px}
+#sadlg .hl{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px;max-height:60vh;overflow:auto}
+#sadlg .hl li{border:1px solid var(--line,#ccc);border-radius:8px;padding:8px 10px} #sadlg .hl b{display:block}
+#sadlg .tg{display:inline-block;font-size:12px;font-weight:600;border-radius:999px;padding:1px 8px;margin-right:6px;background:#0b2a5b;color:#fff}
+#sadlg .tg.lluvia{background:#1f6fb2} #sadlg .tg.sms{background:#6b4fa3} #sadlg .tg.prueba{background:#777}`;
 document.head.appendChild(st);
 const dlg = document.createElement("dialog");
 dlg.id = "sadlg"; dlg.setAttribute("aria-labelledby", "sat_t");
@@ -120,12 +124,37 @@ body.addEventListener("click", async e => {
   b.disabled = false;
 });
 
-window.SATAlert = {compose};
+// "🕘 Historial de alertas": every alert sent (push and SMS), administrators only (RLS with es_admin() in supabase/historial-alertas.sql)
+async function history(){
+  dlg.querySelector("#sat_t").textContent = "Historial de alertas";
+  body.innerHTML = `<p class="m">Cargando…</p>`;
+  if (!dlg.open) dlg.showModal();
+  let rows;
+  try { rows = await IncStore.alertHistory(); }
+  catch (err) { body.innerHTML = `<p class="bad">No se pudo leer el historial: ${esc(err.message)}</p>`; return; }
+  const when = d => new Date(d).toLocaleString("es-CO", {timeZone:"America/Bogota", day:"numeric", month:"short", year:"numeric", hour:"numeric", minute:"2-digit"});
+  const tag = r => r.tipo === "prueba" ? ["prueba", "Prueba"] : r.canal === "sms" ? ["sms", "SMS"]
+    : r.tipo === "lluvia" ? ["lluvia", "Lluvia (automática)"] : ["", "Notificación"];
+  const tot = rows.reduce((a, r) => (a[r.canal] += r.enviadas || 0, a), {push:0, sms:0});
+  body.innerHTML = !rows.length ? `<p class="m">Todavía no se ha enviado ninguna alerta.</p>`
+    : `<p class="m">${rows.length} alertas, la más reciente primero. En total: ${tot.push} notificaciones y ${tot.sms} SMS entregados al proveedor.</p>
+    <ul class="hl">${rows.map(r => { const [c, l] = tag(r); return `<li><span class="tg ${c}">${l}</span><span class="m">${esc(when(r.creado))}${r.autor ? " · " + esc(r.autor) : ""}</span>
+      ${r.titulo ? `<b>${esc(r.titulo)}</b>` : ""}<div>${esc(r.texto)}</div>
+      <div class="m">${r.canal === "sms" ? `${r.enviadas || 0} números` : `${r.enviadas || 0} celulares`}${r.errores ? ` · <span class="bad">${r.errores} con error${r.error ? ": " + esc(r.error) : ""}</span>` : ""}</div></li>`; }).join("")}</ul>`;
+}
+
+window.SATAlert = {compose, history};
 // header button on the dashboard
 const send = document.getElementById("sendalertbtn");
 if (send) {
   const show = () => { send.hidden = !IncStore.user(); };
   IncStore.ready().then(show); IncStore.onAuth(show);
   send.addEventListener("click", () => compose());
+}
+const hist = document.getElementById("histalertbtn");
+if (hist) {
+  const show = async () => { hist.hidden = !(IncStore.user() && await IncStore.esAdmin().catch(() => false)); };
+  IncStore.ready().then(show); IncStore.onAuth(show);
+  hist.addEventListener("click", history);
 }
 })();

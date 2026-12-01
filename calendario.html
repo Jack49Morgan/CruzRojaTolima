@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="copyright" content="© 2026 Cruz Roja Colombiana, Seccional Tolima. Todos los derechos reservados.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Calendario de actividades</title>
+<meta property="og:title" content="📅 Calendario de actividades · Cruz Roja Tolima">
+<meta name="theme-color" content="#c8102e">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<script src="vendor/supabase-2.118.0.min.js"></script>
+<script src="incstore.js?v=38"></script>
+<style>
+:root{
+  --bg:#f4f6f5; --panel:#fff; --fg:#17221f; --muted:#5c6b66; --line:#d6dcda; --soft:#eef1f0;
+  --red:#c8102e; --navy:#0b2a5b; --warn:#9a6400; --today:#fde8eb;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root{--bg:#101615; --panel:#18201e; --fg:#e6ece9; --muted:#9aaaa4; --line:#2f3b38; --soft:#1f2927; --navy:#8fb0e8; --warn:#e0b050; --today:#3a1c22; color-scheme:dark}
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.4 var(--sans)}
+header{background:var(--red);color:#fff;padding:max(10px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) 10px max(14px,env(safe-area-inset-left));border-bottom:4px solid #0b2a5b;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+header .t{flex:1;min-width:180px}
+header h1{margin:0;font-size:18px;font-weight:600}
+header .sub{font-size:12.5px;opacity:.92}
+.btn{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--panel);color:var(--fg);border-radius:8px;padding:7px 11px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.btn:disabled{opacity:.5;cursor:default}
+.btn.red{background:var(--red);border-color:var(--red);color:#fff}
+.btn.sm{font-size:13px;padding:4px 9px}
+header .btn{background:rgba(255,255,255,.15);border-color:rgba(255,255,255,.55);color:#fff}
+header .btn.solid{background:#fff;color:var(--red);font-weight:600}
+main{max-width:1180px;margin:0 auto;padding:14px max(14px,env(safe-area-inset-left)) 40px;display:grid;grid-template-columns:minmax(0,1.55fr) minmax(300px,1fr);gap:16px;align-items:start}
+@media (max-width:860px){ main{grid-template-columns:1fr} }
+.note{grid-column:1/-1;background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--warn);border-radius:8px;padding:9px 12px;font-size:13.5px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}
+.cal-h{display:flex;align-items:center;gap:6px;margin-bottom:10px}
+.cal-h h2{flex:1;margin:0;font-size:18px;text-transform:capitalize}
+.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+.dow{font-size:11.5px;font-weight:600;color:var(--muted);text-align:center;padding:2px 0;text-transform:uppercase}
+.day{min-height:86px;border:1px solid var(--line);border-radius:7px;padding:3px;background:var(--panel);cursor:pointer;display:flex;flex-direction:column;gap:2px;min-width:0;text-align:left;font:inherit;color:inherit}
+.day.out{opacity:.45}
+.day.today{background:var(--today)}
+.day.sel{outline:2px solid var(--navy);outline-offset:-1px}
+.day .n{font-size:12.5px;font-weight:600}
+.day.today .n{color:var(--red)}
+.ev{font-size:11.5px;line-height:1.25;background:var(--soft);border-left:3px solid var(--red);border-radius:4px;padding:1px 4px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.more{font-size:11px;color:var(--muted)}
+@media (max-width:600px){ .day{min-height:54px} .ev{font-size:0;height:6px;padding:0;border-left-width:0;background:var(--red)} .more{font-size:10px} }
+.list h2{margin:0 0 10px;font-size:16px}
+.act{display:flex;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.act:first-of-type{border-top:0;padding-top:0}
+.act img,.act .ph{width:76px;height:76px;border-radius:9px;object-fit:cover;flex:none;background:var(--soft);display:grid;place-items:center;font-size:30px}
+.act .b{min-width:0;flex:1}
+.act h3{margin:0;font-size:15.5px}
+.act .when{font-size:13px;color:var(--muted);margin:2px 0 4px}
+.act .when b{color:var(--fg);font-weight:600}
+.tags{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}
+.tag{font-size:12px;padding:2px 8px;border-radius:99px;border:1px solid var(--line);background:var(--bg)}
+.tag.vol{border-color:var(--navy);color:var(--navy);font-weight:600}
+.tag.open{border-style:dashed;color:var(--muted)}
+.act p{margin:4px 0;font-size:13.5px;white-space:pre-wrap}
+.act .row{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.empty{color:var(--muted);font-size:14px;padding:6px 0}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--fg);padding:0;width:min(560px,calc(100vw - 20px));max-height:calc(100dvh - 20px)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+dialog form{padding:16px;display:flex;flex-direction:column;gap:10px}
+dialog h2{margin:0;font-size:17px}
+label.f{display:block}
+label.f>span{display:block;font-size:12.5px;font-weight:600;color:var(--muted);margin-bottom:3px}
+input,textarea,select{font:inherit;font-size:16px;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:7px 9px;width:100%}
+textarea{min-height:64px;resize:vertical}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.three{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:8px}
+@media (max-width:480px){ .three{grid-template-columns:1fr 1fr} .three>:first-child{grid-column:1/-1} }
+fieldset{border:1px solid var(--line);border-radius:10px;padding:8px 10px 10px;margin:0}
+legend{font-size:12.5px;font-weight:600;color:var(--muted);padding:0 4px}
+.quick{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:6px}
+.rrow{display:grid;grid-template-columns:1fr 1fr auto;gap:6px;margin-top:6px}
+.photo{display:flex;gap:10px;align-items:center}
+.photo img{width:80px;height:80px;border-radius:9px;object-fit:cover}
+.acts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.acts .l{margin-right:auto}
+.err{color:#b83a3a;font-size:13.5px}
+</style>
+</head>
+<body>
+<header>
+  <div class="t">
+    <h1>📅 Calendario de actividades</h1>
+    <div class="sub">Cruz Roja Colombiana · Seccional Tolima</div>
+  </div>
+  <a class="btn" href="index.html">← Tablero</a>
+  <button class="btn solid" id="nuevo" type="button" hidden>＋ Actividad</button>
+  <button class="btn" id="sesion" type="button">Iniciar sesión</button>
+</header>
+
+<main>
+  <div class="note" id="aviso" hidden></div>
+  <section class="card">
+    <div class="cal-h">
+      <button class="btn sm" id="prev" type="button" aria-label="Mes anterior">‹</button>
+      <h2 id="mes"></h2>
+      <button class="btn sm" id="hoy" type="button">Hoy</button>
+      <button class="btn sm" id="next" type="button" aria-label="Mes siguiente">›</button>
+    </div>
+    <div class="grid" id="grid"></div>
+  </section>
+  <section class="card list">
+    <h2 id="ltit">Próximas actividades</h2>
+    <div id="lista"></div>
+  </section>
+</main>
+
+<dialog id="dlg">
+  <form id="frm" method="dialog">
+    <h2 id="dtit">Nueva actividad</h2>
+    <label class="f"><span>Título *</span><input name="titulo" required maxlength="200" placeholder="Ej. Cubrimiento media maratón"></label>
+    <div class="three">
+      <label class="f"><span>Fecha *</span><input name="fecha" type="date" required></label>
+      <label class="f"><span>Hora de inicio</span><input name="hora_inicio" type="time"></label>
+      <label class="f"><span>Salida de sede</span><input name="hora_salida" type="time"></label>
+    </div>
+    <label class="f"><span>Lugar</span><input name="lugar" maxlength="200" placeholder="Ej. Parque Murillo Toro, Ibagué"></label>
+    <fieldset>
+      <legend>Personal requerido (solo si se necesita)</legend>
+      <div class="quick" id="quick"></div>
+      <div id="roles"></div>
+      <label class="f" style="margin-top:8px"><span>Número de voluntarios</span><input name="voluntarios" type="number" min="0" max="10000" inputmode="numeric" value="0"></label>
+    </fieldset>
+    <label class="f"><span>Descripción / indicaciones</span><textarea name="descripcion" maxlength="4000" placeholder="Uniforme, equipo, punto de encuentro…"></textarea></label>
+    <div class="photo">
+      <img id="fprev" alt="" hidden>
+      <div>
+        <label class="btn sm">🖼️ Foto miniatura<input id="ffile" type="file" accept="image/*" hidden></label>
+        <button class="btn sm" id="fquitar" type="button" hidden>Quitar foto</button>
+      </div>
+    </div>
+    <div class="err" id="derr"></div>
+    <div class="acts">
+      <button class="btn sm l" id="borrar" type="button" hidden>🗑 Eliminar</button>
+      <button class="btn" value="cancel" formnovalidate>Cancelar</button>
+      <button class="btn red" id="guardar" type="submit">Guardar</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="login">
+  <form id="lfrm" method="dialog">
+    <h2>Iniciar sesión</h2>
+    <p class="small" style="margin:0;color:var(--muted)">Solo las cuentas autorizadas pueden crear o editar actividades. Todos pueden ver el calendario.</p>
+    <label class="f"><span>Correo</span><input name="email" type="email" autocomplete="username" required></label>
+    <label class="f"><span>Contraseña</span><input name="password" type="password" autocomplete="current-password" required></label>
+    <div class="err" id="lerr"></div>
+    <div class="acts"><button class="btn" value="cancel" formnovalidate>Cancelar</button><button class="btn red" type="submit">Entrar</button></div>
+  </form>
+</dialog>
+
+<dialog id="ask">
+  <form method="dialog">
+    <h2 id="askt"></h2>
+    <div class="acts"><button class="btn" value="no">Cancelar</button><button class="btn red" value="si">Eliminar</button></div>
+  </form>
+</dialog>
+
+<script>
+"use strict";
+(() => {
+const BUCKET = "calendario", LKEY = "sat-calendario-local";
+const ROLES = ["Médico", "Aux. de enfermería", "Conductor de ambulancia", "APH / Paramédico", "Socorrista", "Coordinador"];
+const MESES = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
+const DIAS = ["lun","mar","mié","jue","vie","sáb","dom"];
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const parse = s => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+const hora = t => { if (!t) return ""; let [h, m] = t.split(":").map(Number); const ap = h < 12 ? "a. m." : "p. m."; h = h % 12 || 12; return `${h}:${String(m).padStart(2, "0")} ${ap}`; };
+const fechaLarga = s => parse(s).toLocaleDateString("es-CO", {weekday:"long", day:"numeric", month:"long", year:"numeric"});
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+const sb = () => IncStore.client;
+const ok = r => { if (r.error) throw new Error(r.error.message); return r.data; };
+
+// ---- storage: Supabase table "actividades" (supabase/calendario.sql); before that SQL is run, this browser only
+let modo = null, editor = false, items = [];
+const local = {
+  all: () => { try { return JSON.parse(localStorage.getItem(LKEY) || "[]"); } catch { return []; } },
+  put: list => { try { localStorage.setItem(LKEY, JSON.stringify(list)); } catch {} },
+};
+const S = {
+  async modo(){
+    if (modo) return modo;
+    if (typeof IncStore === "undefined" || !IncStore.remote) return modo = "local";
+    try { await IncStore.ready(); ok(await sb().from("actividades").select("id").limit(1)); modo = "nube"; } catch { modo = "local"; }
+    return modo;
+  },
+  async puedeEditar(){
+    if (typeof IncStore === "undefined" || !IncStore.user()) return false;
+    if ((await S.modo()) === "local") return true;   // trial before the SQL: saved only in this browser
+    try { return !!ok(await sb().rpc("puede_calendario")); } catch { return false; }
+  },
+  async list(){
+    if ((await S.modo()) === "local") return local.all();
+    return ok(await sb().from("actividades").select("*").order("fecha").order("hora_inicio", {nullsFirst:true}));
+  },
+  async save(a){
+    if ((await S.modo()) === "local") { const l = local.all().filter(x => x.id !== a.id); l.push(a); local.put(l); return; }
+    ok(await sb().from("actividades").upsert(a));
+  },
+  async del(a){
+    if ((await S.modo()) === "local") { local.put(local.all().filter(x => x.id !== a.id)); return; }
+    ok(await sb().from("actividades").delete().eq("id", a.id));
+    if (a.foto && !a.foto.startsWith("data:")) await sb().storage.from(BUCKET).remove([a.foto]).catch(() => {});
+  },
+  async upload(id, blob){
+    if ((await S.modo()) === "local") return await new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(blob); });
+    const ruta = `${id}/${Date.now()}.jpg`;
+    ok(await sb().storage.from(BUCKET).upload(ruta, blob, {contentType:"image/jpeg", upsert:true}));
+    return ruta;
+  },
+  removeFile: async ruta => { if (ruta && !ruta.startsWith("data:") && (await S.modo()) === "nube") await sb().storage.from(BUCKET).remove([ruta]).catch(() => {}); },
+  url: ruta => !ruta ? "" : ruta.startsWith("data:") ? ruta : sb().storage.from(BUCKET).getPublicUrl(ruta).data.publicUrl,
+};
+
+// shrink a photo to a thumbnail-sized JPEG (longest side 800 px)
+async function encoger(file){
+  const img = await createImageBitmap(file).catch(() => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(file); }));
+  const k = Math.min(1, 800 / Math.max(img.width, img.height)), c = document.createElement("canvas");
+  c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+  c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+  return await new Promise(r => c.toBlob(r, "image/jpeg", .82));
+}
+
+// ---- calendar
+let ver = new Date(); ver.setDate(1); let sel = null;
+const hoy = iso(new Date());
+const delDia = d => items.filter(a => a.fecha === d);
+
+function pintarMes(){
+  $("mes").textContent = `${MESES[ver.getMonth()]} ${ver.getFullYear()}`;
+  const g = $("grid"); g.innerHTML = DIAS.map(d => `<div class="dow">${d}</div>`).join("");
+  const start = new Date(ver); start.setDate(1 - ((ver.getDay() + 6) % 7));
+  for (let i = 0; i < 42; i++) {
+    const d = new Date(start); d.setDate(start.getDate() + i); const k = iso(d);
+    if (i === 35 && d.getMonth() !== ver.getMonth()) break;
+    const evs = delDia(k), b = document.createElement("button");
+    b.type = "button"; b.className = "day" + (d.getMonth() !== ver.getMonth() ? " out" : "") + (k === hoy ? " today" : "") + (k === sel ? " sel" : "");
+    b.setAttribute("aria-label", `${d.getDate()} de ${MESES[d.getMonth()]}, ${evs.length} actividad(es)`);
+    b.innerHTML = `<span class="n">${d.getDate()}</span>` + evs.slice(0, 3).map(a => `<span class="ev" title="${esc(a.titulo)}">${a.hora_inicio ? esc(a.hora_inicio.slice(0, 5)) + " " : ""}${esc(a.titulo)}</span>`).join("")
+      + (evs.length > 3 ? `<span class="more">+${evs.length - 3} más</span>` : "");
+    b.onclick = () => { sel = sel === k ? null : k; pintar(); if (sel && innerWidth <= 860) $("ltit").scrollIntoView({behavior:"smooth"}); };
+    g.appendChild(b);
+  }
+}
+
+function tarjeta(a){
+  const roles = (a.roles || []).map(r => `<span class="tag${r.nombre ? "" : " open"}" title="${r.nombre ? "" : "Sin asignar"}">${esc(r.rol)}${r.nombre ? ": " + esc(r.nombre) : ""}</span>`).join("");
+  const vol = a.voluntarios > 0 ? `<span class="tag vol">👥 ${a.voluntarios} voluntario${a.voluntarios == 1 ? "" : "s"}</span>` : "";
+  const horas = [a.hora_salida && `Salida de sede <b>${hora(a.hora_salida)}</b>`, a.hora_inicio && `Inicio <b>${hora(a.hora_inicio)}</b>`].filter(Boolean).join(" · ");
+  return `<article class="act">${a.foto ? `<img src="${esc(S.url(a.foto))}" alt="" loading="lazy">` : `<div class="ph" aria-hidden="true">📅</div>`}
+    <div class="b"><h3>${esc(a.titulo)}</h3>
+    <div class="when">${esc(cap(fechaLarga(a.fecha)))}${horas ? "<br>" + horas : ""}${a.lugar ? "<br>📍 " + esc(a.lugar) : ""}</div>
+    ${roles || vol ? `<div class="tags">${roles}${vol}</div>` : ""}
+    ${a.descripcion ? `<p>${esc(a.descripcion)}</p>` : ""}
+    <div class="row"><button class="btn sm" data-share="${esc(a.id)}" type="button">📤 Compartir</button>${editor ? `<button class="btn sm" data-edit="${esc(a.id)}" type="button">✏️ Editar</button>` : ""}</div></div></article>`;
+}
+
+function pintarLista(){
+  let list, t;
+  if (sel) { list = delDia(sel); t = fechaLarga(sel); }
+  else { list = items.filter(a => a.fecha >= hoy).slice(0, 30); t = "Próximas actividades"; }
+  $("ltit").textContent = t.charAt(0).toUpperCase() + t.slice(1);
+  $("lista").innerHTML = (list.length ? list.map(tarjeta).join("") : `<div class="empty">${sel ? "Sin actividades este día." : "No hay actividades programadas."}</div>`)
+    + (sel ? `<div class="row" style="margin-top:10px;display:flex;gap:6px">${editor ? `<button class="btn sm red" type="button" data-nuevo="${sel}">＋ Actividad este día</button>` : ""}<button class="btn sm" type="button" data-todas>Ver próximas</button></div>` : "");
+}
+const pintar = () => { pintarMes(); pintarLista(); };
+
+async function cargar(){
+  try { items = await S.list(); } catch (e) { items = []; aviso(`No se pudieron cargar las actividades: ${e.message}`); }
+  items.sort((a, b) => (a.fecha + (a.hora_inicio || "")).localeCompare(b.fecha + (b.hora_inicio || "")));
+  pintar();
+}
+function aviso(t){ $("aviso").hidden = !t; $("aviso").textContent = t || ""; }
+
+// ---- edit dialog
+let edit = null, fotoNueva = null, fotoQuitada = false;
+$("quick").innerHTML = ROLES.map(r => `<button class="btn sm" type="button" data-rol="${esc(r)}">＋ ${esc(r)}</button>`).join("") + `<button class="btn sm" type="button" data-rol="">＋ Otro</button>`;
+function filaRol(r = {}){
+  const d = document.createElement("div"); d.className = "rrow";
+  d.innerHTML = `<input placeholder="Rol" maxlength="60" value="${esc(r.rol || "")}" aria-label="Rol"><input placeholder="Nombre (opcional)" maxlength="80" value="${esc(r.nombre || "")}" aria-label="Nombre asignado"><button class="btn sm" type="button" aria-label="Quitar">✕</button>`;
+  d.lastChild.onclick = () => d.remove();
+  $("roles").appendChild(d); return d;
+}
+$("quick").onclick = e => { const b = e.target.closest("[data-rol]"); if (!b) return; const d = filaRol({rol:b.dataset.rol}); (b.dataset.rol ? d.children[1] : d.children[0]).focus(); };
+
+function abrir(a, fecha){
+  edit = a ? structuredClone(a) : {id:crypto.randomUUID(), fecha:fecha || sel || hoy, roles:[], voluntarios:0};
+  fotoNueva = null; fotoQuitada = false;
+  const f = $("frm");
+  $("dtit").textContent = a ? "Editar actividad" : "Nueva actividad";
+  for (const k of ["titulo", "fecha", "lugar", "descripcion", "voluntarios"]) f.elements[k].value = edit[k] ?? "";
+  f.elements.hora_inicio.value = (edit.hora_inicio || "").slice(0, 5);
+  f.elements.hora_salida.value = (edit.hora_salida || "").slice(0, 5);
+  $("roles").innerHTML = ""; (edit.roles || []).forEach(filaRol);
+  verFoto(edit.foto ? S.url(edit.foto) : "");
+  $("borrar").hidden = !a; $("derr").textContent = "";
+  $("dlg").showModal();
+}
+function verFoto(src){ $("fprev").hidden = !src; if (src) $("fprev").src = src; $("fquitar").hidden = !src; }
+$("ffile").onchange = async e => { const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  try { fotoNueva = await encoger(f); fotoQuitada = false; verFoto(URL.createObjectURL(fotoNueva)); } catch { $("derr").textContent = "No se pudo leer la imagen."; } };
+$("fquitar").onclick = () => { fotoNueva = null; fotoQuitada = true; verFoto(""); };
+
+$("frm").onsubmit = async e => {
+  if (e.submitter?.value === "cancel") return;
+  e.preventDefault();
+  const f = $("frm"), g = $("guardar"); g.disabled = true; $("derr").textContent = "";
+  try {
+    const a = {...edit,
+      titulo:f.elements.titulo.value.trim(), fecha:f.elements.fecha.value,
+      hora_inicio:f.elements.hora_inicio.value || null, hora_salida:f.elements.hora_salida.value || null,
+      lugar:f.elements.lugar.value.trim() || null, descripcion:f.elements.descripcion.value.trim() || null,
+      voluntarios:Math.max(0, parseInt(f.elements.voluntarios.value, 10) || 0),
+      roles:[...$("roles").children].map(d => ({rol:d.children[0].value.trim(), nombre:d.children[1].value.trim() || undefined})).filter(r => r.rol),
+      autor:IncStore.handle?.() || IncStore.user(), actualizado:new Date().toISOString()};
+    const vieja = edit.foto;
+    if (fotoNueva) a.foto = await S.upload(a.id, fotoNueva); else if (fotoQuitada) a.foto = null;
+    delete a.creado; delete a.creado_por;
+    await S.save(a);
+    if (vieja && vieja !== a.foto) await S.removeFile(vieja);
+    $("dlg").close(); sel = a.fecha; ver = parse(a.fecha); ver.setDate(1); await cargar();
+  } catch (err) { $("derr").textContent = "No se pudo guardar: " + err.message; }
+  g.disabled = false;
+};
+$("borrar").onclick = async () => {
+  $("askt").textContent = `¿Eliminar «${edit.titulo}»?`;
+  $("ask").returnValue = ""; $("ask").showModal();
+  $("ask").addEventListener("close", async () => {
+    if ($("ask").returnValue !== "si") return;
+    try { await S.del(edit); $("dlg").close(); await cargar(); } catch (err) { $("derr").textContent = "No se pudo eliminar: " + err.message; }
+  }, {once:true});
+};
+
+// ---- sharing (WhatsApp etc.)
+async function compartir(a){
+  const L = [`📅 *${a.titulo}*`, fechaLarga(a.fecha)];
+  if (a.hora_salida) L.push(`🚑 Salida de sede: ${hora(a.hora_salida)}`);
+  if (a.hora_inicio) L.push(`⏰ Inicio: ${hora(a.hora_inicio)}`);
+  if (a.lugar) L.push(`📍 ${a.lugar}`);
+  const r = (a.roles || []).map(x => `• ${x.rol}${x.nombre ? ": " + x.nombre : " (por asignar)"}`);
+  if (r.length || a.voluntarios) L.push("", "*Personal*", ...r, ...(a.voluntarios ? [`• ${a.voluntarios} voluntario(s)`] : []));
+  if (a.descripcion) L.push("", a.descripcion);
+  L.push("", new URL("calendario.html", location.href).href);
+  const text = L.join("\n");
+  if (navigator.share) { try { await navigator.share({text}); return; } catch (e) { if (e.name === "AbortError") return; } }
+  open("https://wa.me/?text=" + encodeURIComponent(text), "_blank", "noopener");
+}
+
+document.addEventListener("click", e => {
+  const t = e.target.closest("[data-edit],[data-share],[data-nuevo],[data-todas]"); if (!t) return;
+  const a = items.find(x => x.id === (t.dataset.edit || t.dataset.share));
+  if (t.dataset.edit && a) abrir(a);
+  else if (t.dataset.share && a) compartir(a);
+  else if (t.dataset.nuevo) abrir(null, t.dataset.nuevo);
+  else if ("todas" in t.dataset) { sel = null; pintar(); }
+});
+$("nuevo").onclick = () => abrir(null);
+$("prev").onclick = () => { ver.setMonth(ver.getMonth() - 1); pintarMes(); };
+$("next").onclick = () => { ver.setMonth(ver.getMonth() + 1); pintarMes(); };
+$("hoy").onclick = () => { ver = new Date(); ver.setDate(1); sel = null; pintar(); };
+
+// ---- session
+async function sesion(){
+  const u = typeof IncStore !== "undefined" && IncStore.user();
+  $("sesion").textContent = u ? "Cerrar sesión" : "Iniciar sesión";
+  editor = await S.puedeEditar();
+  $("nuevo").hidden = !editor;
+  if (u && !editor) aviso("Su cuenta puede ver el calendario, pero no está autorizada para crear o editar actividades.");
+  else if (editor && modo === "local") aviso("Modo de prueba: falta correr supabase/calendario.sql, así que las actividades se guardan solo en este navegador.");
+  else aviso("");
+  pintar();
+}
+$("sesion").onclick = async () => {
+  if (IncStore.user()) { await IncStore.signOut(); location.reload(); return; }
+  $("lerr").textContent = ""; $("login").showModal();
+};
+$("lfrm").onsubmit = async e => {
+  if (e.submitter?.value === "cancel") return;
+  e.preventDefault(); const f = e.target;
+  try { await IncStore.signIn(f.elements.email.value.trim(), f.elements.password.value); $("login").close(); modo = null; await cargar(); await sesion(); }
+  catch (err) { $("lerr").textContent = "No se pudo iniciar sesión: " + err.message; }
+};
+
+(async () => {
+  if (typeof IncStore !== "undefined") await IncStore.ready().catch(() => {});
+  await cargar(); await sesion();
+  if (modo === "nube") sb().channel("actividades").on("postgres_changes", {event:"*", schema:"public", table:"actividades"}, () => cargar()).subscribe();
+})();
+})();
+</script>
+</body>
+</html>
