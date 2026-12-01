@@ -268,3 +268,10 @@ GitHub atrasa muchas horas las acciones programadas, así que Supabase dispara "
 2. Abra [`cron-lluvia.sql`](cron-lluvia.sql), cambie `PEGUE_AQUI_EL_TOKEN` por el token, péguelo en **SQL Editor** y pulse **Run**.
 3. A los 10 minutos, en **GitHub** > **Actions** > **Alertas de lluvia** deben aparecer corridas nuevas (evento `workflow_dispatch`).
 Cuando el token venza, repita los pasos 1 y 2.
+
+## Calendario: salidas y reporte de salida (correo)
+1. SQL Editor: correr `calendario-salidas.sql` (columnas `tipo` y `reporte`; el reporte con documentos y RH solo lo ve el equipo con sesión).
+2. Correo de envío: en una cuenta de Gmail (por ejemplo la de socorro) activar la verificación en 2 pasos y crear una **contraseña de aplicación** (myaccount.google.com/apppasswords).
+3. Edge Functions > Secrets: `SMTP_USER` = ese Gmail, `SMTP_PASS` = la contraseña de aplicación (opcional `SMTP_FROM_NAME`).
+4. Edge Functions > Deploy a new function > nombre `enviar-reporte`, pegar `functions/enviar-reporte/index.ts`, dejar **Verify JWT activado**.
+El correo llega a la dirección con la que la persona inició sesión, con el PDF adjunto.

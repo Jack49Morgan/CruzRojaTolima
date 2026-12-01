@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap">
 <script src="vendor/supabase-2.118.0.min.js"></script>
 <script src="incstore.js?v=38"></script>
+<script src="reporte-salida.js?v=1"></script>
 <style>
 :root{
   --bg:#f4f6f5; --panel:#fff; --fg:#17221f; --muted:#5c6b66; --line:#d6dcda; --soft:#eef1f0;
@@ -127,7 +128,7 @@ legend{font-size:12.5px;font-weight:600;color:var(--muted);padding:0 4px}
 <dialog id="dlg">
   <form id="frm" method="dialog">
     <h2 id="dtit">Nueva actividad</h2>
-    <label class="f"><span>Tipo</span><select id="tipo"><option value="">📅 Actividad</option><option value="futbol">⚽ Partido de fútbol</option></select></label>
+    <label class="f"><span>Tipo</span><select id="tipo"><option value="">📅 Actividad</option><option value="salida">🚐 Salida (misión)</option><option value="futbol">⚽ Partido de fútbol</option></select></label>
     <div class="two" id="futbol" hidden>
       <label class="f"><span>⚽ Local</span><span class="eqsel"><span id="esclocal"></span><select id="eqlocal"></select></span></label>
       <label class="f"><span>⚽ Visitante</span><span class="eqsel"><span id="escvisit"></span><select id="eqvisit"></select></span></label>
@@ -246,11 +247,17 @@ const S = {
   },
   async list(){
     if ((await S.modo()) === "local") return local.all();
-    return ok(await sb().from("actividades").select("*").order("fecha").order("hora_inicio", {nullsFirst:true}));
+    // the public may not read the saved reporte (supabase/calendario-salidas.sql): ask for named columns, "*" for the team
+    const q = cols => sb().from("actividades").select(cols).order("fecha").order("hora_inicio", {nullsFirst:true});
+    if (IncStore.user()) return ok(await q("*"));
+    const r = await q("id,titulo,fecha,hora_inicio,hora_salida,lugar,descripcion,roles,voluntarios,foto,autor,creado,actualizado,tipo");
+    return r.error ? ok(await q("id,titulo,fecha,hora_inicio,hora_salida,lugar,descripcion,roles,voluntarios,foto,autor,creado,actualizado")) : r.data;
   },
   async save(a){
     if ((await S.modo()) === "local") { const l = local.all().filter(x => x.id !== a.id); l.push(a); local.put(l); return; }
-    ok(await sb().from("actividades").upsert(a));
+    const r = await sb().from("actividades").upsert(a);
+    if (r.error && /tipo|reporte/.test(r.error.message)) throw new Error("falta correr supabase/calendario-salidas.sql en Supabase");
+    ok(r);
   },
   async del(a){
     if ((await S.modo()) === "local") { local.put(local.all().filter(x => x.id !== a.id)); return; }
@@ -303,7 +310,7 @@ function miniatura(a){
   if (a.foto) return `<img src="${esc(S.url(a.foto))}" alt="" loading="lazy">`;
   const p = partido(a.titulo);
   if (p && (ESCUDOS[p.local] || ESCUDOS[p.visit])) return `<div class="ph duo" aria-hidden="true">${escudo(p.local, "") || "⚽"}${escudo(p.visit, "") || "⚽"}</div>`;
-  return `<div class="ph" aria-hidden="true">${p ? "⚽" : "📅"}</div>`;
+  return `<div class="ph" aria-hidden="true">${p ? "⚽" : a.tipo === "salida" ? "🚐" : "📅"}</div>`;
 }
 function tarjeta(a){
   const vehs = (a.roles || []).filter(r => r.veh).map(r => `<span class="tag veh">🚑 ${esc(r.nombre || r.rol)}</span>`).join("");
@@ -315,7 +322,7 @@ function tarjeta(a){
     <div class="when">${esc(cap(fechaLarga(a.fecha)))}${horas ? "<br>" + horas : ""}${a.lugar ? "<br>📍 " + esc(a.lugar) : ""}</div>
     ${roles || vol ? `<div class="tags">${roles}${vol}</div>` : ""}
     ${a.descripcion ? `<p>${esc(a.descripcion)}</p>` : ""}
-    <div class="row"><button class="btn sm" data-share="${esc(a.id)}" type="button">📤 Compartir</button>${editor ? `<button class="btn sm" data-edit="${esc(a.id)}" type="button">✏️ Editar</button>` : ""}</div></div></article>`;
+    <div class="row"><button class="btn sm" data-share="${esc(a.id)}" type="button">📤 Compartir</button>${editor && a.tipo === "salida" ? `<button class="btn sm" data-reporte="${esc(a.id)}" type="button">📝 Reporte de salida${a.reporte ? " ✓" : ""}</button>` : ""}${editor ? `<button class="btn sm" data-edit="${esc(a.id)}" type="button">✏️ Editar</button>` : ""}</div></div></article>`;
 }
 
 function pintarLista(){
@@ -390,7 +397,7 @@ function abrir(a, fecha){
   f.elements.hora_salida.value = (edit.hora_salida || "").slice(0, 5);
   $("roles").innerHTML = ""; (edit.roles || []).filter(r => !r.veh).forEach(filaRol);
   vehAsig = (edit.roles || []).filter(r => r.veh).map(r => r.nombre); verVehs(); cargarVehiculos();
-  const pt = partido(edit.titulo); $("tipo").value = pt ? "futbol" : ""; equipo($("eqlocal"), pt?.local); equipo($("eqvisit"), pt?.visit); verTipo(); verEscudos();
+  const pt = partido(edit.titulo); $("tipo").value = pt ? "futbol" : edit.tipo === "salida" ? "salida" : ""; equipo($("eqlocal"), pt?.local); equipo($("eqvisit"), pt?.visit); verTipo(); verEscudos();
   verFoto(edit.foto ? S.url(edit.foto) : "");
   $("borrar").hidden = !a; $("derr").textContent = "";
   $("dlg").showModal();
@@ -412,6 +419,7 @@ $("frm").onsubmit = async e => {
       voluntarios:Math.max(0, parseInt(f.elements.voluntarios.value, 10) || 0),
       roles:[...$("roles").querySelectorAll(".rrow")].map(d => { const [r, n] = d.querySelectorAll("input"); return {rol:(r?.value || "").trim(), nombre:(n?.value || "").trim() || undefined}; }).filter(r => r.rol).concat(vehAsig.map(n => ({rol:"Vehículo", nombre:n, veh:true}))),
       autor:IncStore.handle?.() || IncStore.user(), actualizado:new Date().toISOString()};
+    if ($("tipo").value || a.tipo) a.tipo = $("tipo").value || null;
     const vieja = edit.foto;
     if (fotoNueva) a.foto = await S.upload(a.id, fotoNueva); else if (fotoQuitada) a.foto = null;
     delete a.creado; delete a.creado_por;
@@ -430,6 +438,18 @@ $("borrar").onclick = async () => {
   }, {once:true});
 };
 
+// ---- Reporte de salida a misión (reporte-salida.js), saved in actividades.reporte
+function reporte(a){
+  ReporteSalida.abrir({actividad:a, correo:IncStore.user(),
+    guardar: async rep => { const n = {...a, reporte:rep, actualizado:new Date().toISOString()}; delete n.creado; delete n.creado_por; await S.save(n); Object.assign(a, n); pintarLista(); },
+    enviar: async body => {
+      if ((await S.modo()) === "local") throw new Error("El envío por correo funciona cuando el calendario está conectado a Supabase. Use «Compartir PDF» mientras tanto.");
+      const {data, error} = await sb().functions.invoke("enviar-reporte", {body});
+      if (error) { let m = error.message; try { m = (await error.context.json()).error || m; } catch {} throw new Error(m); }
+      return data;
+    }});
+}
+
 // ---- sharing (WhatsApp etc.)
 async function compartir(a){
   const L = [`📅 *${a.titulo}*`, fechaLarga(a.fecha)];
@@ -446,8 +466,9 @@ async function compartir(a){
 }
 
 document.addEventListener("click", e => {
-  const t = e.target.closest("[data-edit],[data-share],[data-nuevo],[data-todas]"); if (!t) return;
-  const a = items.find(x => x.id === (t.dataset.edit || t.dataset.share));
+  const t = e.target.closest("[data-edit],[data-share],[data-nuevo],[data-todas],[data-reporte]"); if (!t) return;
+  const a = items.find(x => x.id === (t.dataset.edit || t.dataset.share || t.dataset.reporte));
+  if (t.dataset.reporte && a) return reporte(a);
   if (t.dataset.edit && a) abrir(a);
   else if (t.dataset.share && a) compartir(a);
   else if (t.dataset.nuevo) abrir(null, t.dataset.nuevo);
