@@ -119,6 +119,11 @@ legend{font-size:12.5px;font-weight:600;color:var(--muted);padding:0 4px}
 <dialog id="dlg">
   <form id="frm" method="dialog">
     <h2 id="dtit">Nueva actividad</h2>
+    <label class="f"><span>Tipo</span><select id="tipo"><option value="">📅 Actividad</option><option value="futbol">⚽ Partido de fútbol</option></select></label>
+    <div class="two" id="futbol" hidden>
+      <label class="f"><span>⚽ Local</span><select id="eqlocal"></select></label>
+      <label class="f"><span>⚽ Visitante</span><select id="eqvisit"></select></label>
+    </div>
     <label class="f"><span>Título *</span><input name="titulo" required maxlength="200" placeholder="Ej. Cubrimiento media maratón"></label>
     <div class="three">
       <label class="f"><span>Fecha *</span><input name="fecha" type="date" required></label>
@@ -172,6 +177,11 @@ legend{font-size:12.5px;font-weight:600;color:var(--muted);padding:0 4px}
 (() => {
 const BUCKET = "calendario", LKEY = "sat-calendario-local";
 const ROLES = ["Médico", "Aux. de enfermería", "Conductor de ambulancia", "APH / Paramédico", "Socorrista", "Coordinador"];
+// Liga BetPlay Dimayor 2026-II (20 clubes)
+const EQUIPOS = ["Águilas Doradas", "Alianza FC", "América de Cali", "Atlético Bucaramanga", "Atlético Nacional", "Boyacá Chicó", "Cúcuta Deportivo",
+  "Deportes Tolima", "Deportivo Cali", "Deportivo Pasto", "Deportivo Pereira", "Fortaleza CEIF", "Independiente Medellín", "Independiente Santa Fe",
+  "Internacional de Bogotá", "Jaguares de Córdoba", "Junior", "Llaneros", "Millonarios", "Once Caldas"];
+const ESTADIO_TOLIMA = "Estadio Manuel Murillo Toro, Ibagué";
 const MESES = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
 const DIAS = ["lun","mar","mié","jue","vie","sáb","dom"];
 const $ = id => document.getElementById(id);
@@ -296,6 +306,23 @@ function filaRol(r = {}){
 }
 $("quick").onclick = e => { const b = e.target.closest("[data-rol]"); if (!b) return; const d = filaRol({rol:b.dataset.rol}); d.querySelectorAll("input")[b.dataset.rol ? 1 : 0]?.focus(); };
 
+// football: the title is "⚽ Local vs. Visitante", so no extra database column is needed
+const opts = ph => `<option value="">${ph}</option>` + EQUIPOS.map(e => `<option>${esc(e)}</option>`).join("");
+$("eqlocal").innerHTML = opts("Elegir equipo"); $("eqvisit").innerHTML = opts("Elegir equipo");
+const partido = t => { const m = /^⚽\s*(.+?)\s+vs\.?\s+(.+)$/.exec(t || ""); return m && {local:m[1], visit:m[2]}; };
+function equipo(sel, nombre){ if (!nombre) { sel.value = ""; return; }
+  if (![...sel.options].some(o => o.value === nombre)) sel.add(new Option(nombre, nombre));
+  sel.value = nombre; }
+function verTipo(){ $("futbol").hidden = $("tipo").value !== "futbol"; }
+function tituloPartido(){
+  const f = $("frm"), l = $("eqlocal").value, v = $("eqvisit").value;
+  if (l && v) f.elements.titulo.value = `⚽ ${l} vs. ${v}`;
+  if (l === "Deportes Tolima" && !f.elements.lugar.value) f.elements.lugar.value = ESTADIO_TOLIMA;
+}
+$("eqlocal").onchange = $("eqvisit").onchange = tituloPartido;
+$("tipo").onchange = () => { verTipo(); if ($("tipo").value === "futbol") { tituloPartido(); $("eqlocal").focus(); }
+  else if (partido($("frm").elements.titulo.value)) $("frm").elements.titulo.value = ""; };
+
 function abrir(a, fecha){
   edit = a ? structuredClone(a) : {id:crypto.randomUUID(), fecha:fecha || sel || hoy, roles:[], voluntarios:0};
   fotoNueva = null; fotoQuitada = false;
@@ -305,6 +332,7 @@ function abrir(a, fecha){
   f.elements.hora_inicio.value = (edit.hora_inicio || "").slice(0, 5);
   f.elements.hora_salida.value = (edit.hora_salida || "").slice(0, 5);
   $("roles").innerHTML = ""; (edit.roles || []).forEach(filaRol);
+  const pt = partido(edit.titulo); $("tipo").value = pt ? "futbol" : ""; equipo($("eqlocal"), pt?.local); equipo($("eqvisit"), pt?.visit); verTipo();
   verFoto(edit.foto ? S.url(edit.foto) : "");
   $("borrar").hidden = !a; $("derr").textContent = "";
   $("dlg").showModal();
