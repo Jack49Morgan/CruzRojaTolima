@@ -145,19 +145,24 @@ async function push(notes){
   const subs = await sb("push_suscripciones?select=endpoint,p256dh,auth");
   if (!subs.length) console.log("No hay celulares suscritos: nadie ha tocado «Recibir alertas» todavía (o la suscripción no se guardó).");
   let ok = 0, gone = 0, fail = 0;
-  for (const sub of subs) for (const n of notes) {
+  const per = notes.map(() => ({ok:0, fail:0}));   // per message, for the alert history
+  for (const sub of subs) for (const [i, n] of notes.entries()) {
     try {
       await webpush.sendNotification({endpoint:sub.endpoint, keys:{p256dh:sub.p256dh, auth:sub.auth}},
         JSON.stringify(n), {TTL:6*3600, urgency:"high"});   // no "topic": Apple rejected it (BadWebPushTopic)
-      ok++;
+      ok++; per[i].ok++;
     } catch (e) {
       if (e.statusCode === 404 || e.statusCode === 410) {   // phone unsubscribed or browser data cleared
         gone++; await sb("push_suscripciones?endpoint=eq." + encodeURIComponent(sub.endpoint), {method:"DELETE"});
         break;
       }
-      fail++; console.log(`Error enviando (${e.statusCode || ""}): ${e.body || e.message}`);
+      fail++; per[i].fail++; console.log(`Error enviando (${e.statusCode || ""}): ${e.body || e.message}`);
     }
   }
   console.log(`${subs.length} celulares suscritos: ${ok} enviadas, ${gone} suscripciones vencidas borradas, ${fail} errores.`);
+  // keep each message in the alert history (table alertas_enviadas, shown to administrators on the dashboard)
+  await sb("alertas_enviadas", {method:"POST", body:JSON.stringify(notes.map((n, i) => ({tipo:n.tag === "prueba" ? "prueba" : "lluvia",
+    titulo:n.title, texto:n.body, enlace:n.url, autor:"Alerta automática de lluvia", enviadas:per[i].ok, errores:per[i].fail})))})
+    .catch(e => console.log("No se pudo guardar en el historial: " + e.message));
   if (fail) process.exitCode = 1;
 }
