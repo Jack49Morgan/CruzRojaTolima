@@ -65,6 +65,12 @@ main{max-width:1180px;margin:0 auto;padding:14px max(14px,env(safe-area-inset-le
 .tag.open{border-style:dashed;color:var(--muted)}
 .act p{margin:4px 0;font-size:13.5px;white-space:pre-wrap}
 .act .row{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.act h3 img.esc{width:22px;height:22px;object-fit:contain;vertical-align:-5px;margin:0 4px 0 0;border-radius:0;background:none;display:inline}
+.vs{color:var(--muted);font-weight:500}
+.act .ph.duo{display:flex;gap:2px;padding:6px;align-items:center;justify-content:center}
+.act .ph.duo img{width:30px;height:30px;object-fit:contain;border-radius:0;background:none;flex:none}
+label.f>span.eqsel{display:flex;gap:6px;align-items:center;margin:0}
+.escf{width:34px;height:34px;object-fit:contain;flex:none}
 .empty{color:var(--muted);font-size:14px;padding:6px 0}
 dialog{border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--fg);padding:0;width:min(560px,calc(100vw - 20px));max-height:calc(100dvh - 20px)}
 dialog::backdrop{background:rgba(0,0,0,.45)}
@@ -121,8 +127,8 @@ legend{font-size:12.5px;font-weight:600;color:var(--muted);padding:0 4px}
     <h2 id="dtit">Nueva actividad</h2>
     <label class="f"><span>Tipo</span><select id="tipo"><option value="">📅 Actividad</option><option value="futbol">⚽ Partido de fútbol</option></select></label>
     <div class="two" id="futbol" hidden>
-      <label class="f"><span>⚽ Local</span><select id="eqlocal"></select></label>
-      <label class="f"><span>⚽ Visitante</span><select id="eqvisit"></select></label>
+      <label class="f"><span>⚽ Local</span><span class="eqsel"><span id="esclocal"></span><select id="eqlocal"></select></span></label>
+      <label class="f"><span>⚽ Visitante</span><span class="eqsel"><span id="escvisit"></span><select id="eqvisit"></select></span></label>
     </div>
     <label class="f"><span>Título *</span><input name="titulo" required maxlength="200" placeholder="Ej. Cubrimiento media maratón"></label>
     <div class="three">
@@ -181,6 +187,28 @@ const ROLES = ["Médico", "Aux. de enfermería", "Conductor de ambulancia", "APH
 const EQUIPOS = ["Águilas Doradas", "Alianza FC", "América de Cali", "Atlético Bucaramanga", "Atlético Nacional", "Boyacá Chicó", "Cúcuta Deportivo",
   "Deportes Tolima", "Deportivo Cali", "Deportivo Pasto", "Deportivo Pereira", "Fortaleza CEIF", "Independiente Medellín", "Independiente Santa Fe",
   "Internacional de Bogotá", "Jaguares de Córdoba", "Junior", "Llaneros", "Millonarios", "Once Caldas"];
+// crests: the browser asks Spanish Wikipedia for each club article's page image (one request, kept 30 days)
+const WIKI = {"Águilas Doradas":"Águilas Doradas Rionegro", "Alianza FC":"Alianza Fútbol Club (Colombia)", "América de Cali":"América de Cali",
+  "Atlético Bucaramanga":"Atlético Bucaramanga", "Atlético Nacional":"Atlético Nacional", "Boyacá Chicó":"Boyacá Chicó Fútbol Club",
+  "Cúcuta Deportivo":"Cúcuta Deportivo", "Deportes Tolima":"Club Deportes Tolima", "Deportivo Cali":"Deportivo Cali", "Deportivo Pasto":"Deportivo Pasto",
+  "Deportivo Pereira":"Deportivo Pereira", "Fortaleza CEIF":"Fortaleza Club Deportivo", "Independiente Medellín":"Deportivo Independiente Medellín",
+  "Independiente Santa Fe":"Independiente Santa Fe", "Internacional de Bogotá":"Internacional de Bogotá", "Jaguares de Córdoba":"Jaguares de Córdoba",
+  "Junior":"Junior de Barranquilla", "Llaneros":"Llaneros Fútbol Club", "Millonarios":"Millonarios Fútbol Club", "Once Caldas":"Once Caldas"};
+let ESCUDOS = {};
+async function cargarEscudos(){
+  const K = "sat-escudos-v1";
+  try { const c = JSON.parse(localStorage.getItem(K) || "null"); if (c && Date.now() - c.t < 30 * 864e5 && Object.keys(c.e).length) { ESCUDOS = c.e; return; } } catch {}
+  try {
+    const q = new URLSearchParams({action:"query", format:"json", origin:"*", redirects:"1", prop:"pageimages", piprop:"thumbnail", pithumbsize:"96",
+      titles:Object.values(WIKI).join("|")});
+    const d = (await (await fetch("https://es.wikipedia.org/w/api.php?" + q)).json()).query;
+    const alias = Object.fromEntries([...(d.normalized || []), ...(d.redirects || [])].map(x => [x.from, x.to]));
+    const img = Object.fromEntries(Object.values(d.pages).map(p => [p.title, p.thumbnail?.source]));
+    for (const [n, t0] of Object.entries(WIKI)) { let t = t0; for (let i = 0; i < 3 && alias[t]; i++) t = alias[t]; if (img[t]) ESCUDOS[n] = img[t]; }
+    try { localStorage.setItem(K, JSON.stringify({t:Date.now(), e:ESCUDOS})); } catch {}
+  } catch {}
+}
+const escudo = (n, cls = "esc") => ESCUDOS[n] ? `<img class="${cls}" src="${esc(ESCUDOS[n])}" alt="" loading="lazy" referrerpolicy="no-referrer">` : "";
 const ESTADIO_TOLIMA = "Estadio Manuel Murillo Toro, Ibagué";
 const MESES = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
 const DIAS = ["lun","mar","mié","jue","vie","sáb","dom"];
@@ -266,12 +294,19 @@ function pintarMes(){
   }
 }
 
+function tituloHtml(t){ const p = partido(t); return p ? `⚽ ${escudo(p.local)}${esc(p.local)} <span class="vs">vs.</span> ${escudo(p.visit)}${esc(p.visit)}` : esc(t); }
+function miniatura(a){
+  if (a.foto) return `<img src="${esc(S.url(a.foto))}" alt="" loading="lazy">`;
+  const p = partido(a.titulo);
+  if (p && (ESCUDOS[p.local] || ESCUDOS[p.visit])) return `<div class="ph duo" aria-hidden="true">${escudo(p.local, "") || "⚽"}${escudo(p.visit, "") || "⚽"}</div>`;
+  return `<div class="ph" aria-hidden="true">${p ? "⚽" : "📅"}</div>`;
+}
 function tarjeta(a){
   const roles = (a.roles || []).map(r => `<span class="tag${r.nombre ? "" : " open"}" title="${r.nombre ? "" : "Sin asignar"}">${esc(r.rol)}${r.nombre ? ": " + esc(r.nombre) : ""}</span>`).join("");
   const vol = a.voluntarios > 0 ? `<span class="tag vol">👥 ${a.voluntarios} voluntario${a.voluntarios == 1 ? "" : "s"}</span>` : "";
   const horas = [a.hora_salida && `Salida de sede <b>${hora(a.hora_salida)}</b>`, a.hora_inicio && `Inicio <b>${hora(a.hora_inicio)}</b>`].filter(Boolean).join(" · ");
-  return `<article class="act">${a.foto ? `<img src="${esc(S.url(a.foto))}" alt="" loading="lazy">` : `<div class="ph" aria-hidden="true">📅</div>`}
-    <div class="b"><h3>${esc(a.titulo)}</h3>
+  return `<article class="act">${miniatura(a)}
+    <div class="b"><h3>${tituloHtml(a.titulo)}</h3>
     <div class="when">${esc(cap(fechaLarga(a.fecha)))}${horas ? "<br>" + horas : ""}${a.lugar ? "<br>📍 " + esc(a.lugar) : ""}</div>
     ${roles || vol ? `<div class="tags">${roles}${vol}</div>` : ""}
     ${a.descripcion ? `<p>${esc(a.descripcion)}</p>` : ""}
@@ -313,9 +348,11 @@ const partido = t => { const m = /^⚽\s*(.+?)\s+vs\.?\s+(.+)$/.exec(t || ""); r
 function equipo(sel, nombre){ if (!nombre) { sel.value = ""; return; }
   if (![...sel.options].some(o => o.value === nombre)) sel.add(new Option(nombre, nombre));
   sel.value = nombre; }
+function verEscudos(){ $("esclocal").innerHTML = escudo($("eqlocal").value, "escf"); $("escvisit").innerHTML = escudo($("eqvisit").value, "escf"); }
 function verTipo(){ $("futbol").hidden = $("tipo").value !== "futbol"; }
 function tituloPartido(){
   const f = $("frm"), l = $("eqlocal").value, v = $("eqvisit").value;
+  verEscudos();
   if (l && v) f.elements.titulo.value = `⚽ ${l} vs. ${v}`;
   if (l === "Deportes Tolima" && !f.elements.lugar.value) f.elements.lugar.value = ESTADIO_TOLIMA;
 }
@@ -332,7 +369,7 @@ function abrir(a, fecha){
   f.elements.hora_inicio.value = (edit.hora_inicio || "").slice(0, 5);
   f.elements.hora_salida.value = (edit.hora_salida || "").slice(0, 5);
   $("roles").innerHTML = ""; (edit.roles || []).forEach(filaRol);
-  const pt = partido(edit.titulo); $("tipo").value = pt ? "futbol" : ""; equipo($("eqlocal"), pt?.local); equipo($("eqvisit"), pt?.visit); verTipo();
+  const pt = partido(edit.titulo); $("tipo").value = pt ? "futbol" : ""; equipo($("eqlocal"), pt?.local); equipo($("eqvisit"), pt?.visit); verTipo(); verEscudos();
   verFoto(edit.foto ? S.url(edit.foto) : "");
   $("borrar").hidden = !a; $("derr").textContent = "";
   $("dlg").showModal();
@@ -424,7 +461,7 @@ $("lfrm").onsubmit = async e => {
 
 (async () => {
   if (typeof IncStore !== "undefined") await IncStore.ready().catch(() => {});
-  await cargar(); await sesion();
+  await Promise.all([cargar(), cargarEscudos()]); await sesion();
   if (modo === "nube") sb().channel("actividades").on("postgres_changes", {event:"*", schema:"public", table:"actividades"}, () => cargar()).subscribe();
 })();
 })();
