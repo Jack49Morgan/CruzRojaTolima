@@ -62,6 +62,8 @@ main{max-width:1180px;margin:0 auto;padding:14px max(14px,env(safe-area-inset-le
 .tags{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}
 .tag{font-size:12px;padding:2px 8px;border-radius:99px;border:1px solid var(--line);background:var(--bg)}
 .tag.vol{border-color:var(--navy);color:var(--navy);font-weight:600}
+.tag.veh{border-color:var(--red);color:var(--red);font-weight:600}
+.tag .x{border:0;background:none;color:inherit;font:inherit;cursor:pointer;padding:0 0 0 4px}
 .tag.open{border-style:dashed;color:var(--muted)}
 .act p{margin:4px 0;font-size:13.5px;white-space:pre-wrap}
 .act .row{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
@@ -141,6 +143,8 @@ legend{font-size:12.5px;font-weight:600;color:var(--muted);padding:0 4px}
       <legend>Personal requerido (solo si se necesita)</legend>
       <div class="quick" id="quick"></div>
       <div id="roles"></div>
+      <label class="f" style="margin-top:8px"><span>🚑 Asignación de vehículo</span><select id="vehsel"><option value="">Agregar vehículo…</option></select></label>
+      <div class="tags" id="vehs"></div>
       <label class="f" style="margin-top:8px"><span>Número de voluntarios</span><input name="voluntarios" type="number" min="0" max="10000" inputmode="numeric" value="0"></label>
     </fieldset>
     <label class="f"><span>Descripción / indicaciones</span><textarea name="descripcion" maxlength="4000" placeholder="Uniforme, equipo, punto de encuentro…"></textarea></label>
@@ -302,7 +306,8 @@ function miniatura(a){
   return `<div class="ph" aria-hidden="true">${p ? "⚽" : "📅"}</div>`;
 }
 function tarjeta(a){
-  const roles = (a.roles || []).map(r => `<span class="tag${r.nombre ? "" : " open"}" title="${r.nombre ? "" : "Sin asignar"}">${esc(r.rol)}${r.nombre ? ": " + esc(r.nombre) : ""}</span>`).join("");
+  const vehs = (a.roles || []).filter(r => r.veh).map(r => `<span class="tag veh">🚑 ${esc(r.nombre || r.rol)}</span>`).join("");
+  const roles = vehs + (a.roles || []).filter(r => !r.veh).map(r => `<span class="tag${r.nombre ? "" : " open"}" title="${r.nombre ? "" : "Sin asignar"}">${esc(r.rol)}${r.nombre ? ": " + esc(r.nombre) : ""}</span>`).join("");
   const vol = a.voluntarios > 0 ? `<span class="tag vol">👥 ${a.voluntarios} voluntario${a.voluntarios == 1 ? "" : "s"}</span>` : "";
   const horas = [a.hora_salida && `Salida de sede <b>${hora(a.hora_salida)}</b>`, a.hora_inicio && `Inicio <b>${hora(a.hora_inicio)}</b>`].filter(Boolean).join(" · ");
   return `<article class="act">${miniatura(a)}
@@ -333,6 +338,21 @@ function aviso(t){ $("aviso").hidden = !t; $("aviso").textContent = t || ""; }
 // ---- edit dialog
 let edit = null, fotoNueva = null, fotoQuitada = false;
 $("quick").innerHTML = ROLES.map(r => `<button class="btn sm" type="button" data-rol="${esc(r)}">＋ ${esc(r)}</button>`).join("") + `<button class="btn sm" type="button" data-rol="">＋ Otro</button>`;
+// vehicles: the team's list from the Vehículos panel (supabase vehiculos(), signed-in only); stored by name inside roles {veh:true}
+let vehAsig = [], vehLista = null;
+async function cargarVehiculos(){
+  if (vehLista) return pintarVehSel();
+  try { vehLista = (ok(await sb().rpc("vehiculos")) || []).filter(v => v.activo !== false).map(v => v.nombre); } catch { vehLista = []; }
+  if (!vehLista.length) vehLista = ["Móvil 20", "Móvil 42", "Móvil 45", "Ambulancia", "Móvil 6000"];
+  pintarVehSel();
+}
+function pintarVehSel(){ $("vehsel").innerHTML = `<option value="">Agregar vehículo…</option>` + (vehLista || []).filter(n => !vehAsig.includes(n)).map(n => `<option>${esc(n)}</option>`).join(""); }
+function verVehs(){
+  $("vehs").innerHTML = vehAsig.map((n, i) => `<span class="tag veh">🚑 ${esc(n)} <button type="button" class="x" data-vq="${i}" aria-label="Quitar ${esc(n)}">✕</button></span>`).join("");
+  pintarVehSel();
+}
+$("vehsel").onchange = e => { const n = e.target.value; if (n && !vehAsig.includes(n)) vehAsig.push(n); verVehs(); };
+$("vehs").onclick = e => { const b = e.target.closest("[data-vq]"); if (b) { vehAsig.splice(+b.dataset.vq, 1); verVehs(); } };
 function filaRol(r = {}){
   const d = document.createElement("div"); d.className = "rrow";
   d.innerHTML = `<input placeholder="Rol" maxlength="60" value="${esc(r.rol || "")}" aria-label="Rol"><input placeholder="Nombre (opcional)" maxlength="80" value="${esc(r.nombre || "")}" aria-label="Nombre asignado"><button class="btn sm" type="button" aria-label="Quitar">✕</button>`;
@@ -368,7 +388,8 @@ function abrir(a, fecha){
   for (const k of ["titulo", "fecha", "lugar", "descripcion", "voluntarios"]) f.elements[k].value = edit[k] ?? "";
   f.elements.hora_inicio.value = (edit.hora_inicio || "").slice(0, 5);
   f.elements.hora_salida.value = (edit.hora_salida || "").slice(0, 5);
-  $("roles").innerHTML = ""; (edit.roles || []).forEach(filaRol);
+  $("roles").innerHTML = ""; (edit.roles || []).filter(r => !r.veh).forEach(filaRol);
+  vehAsig = (edit.roles || []).filter(r => r.veh).map(r => r.nombre); verVehs(); cargarVehiculos();
   const pt = partido(edit.titulo); $("tipo").value = pt ? "futbol" : ""; equipo($("eqlocal"), pt?.local); equipo($("eqvisit"), pt?.visit); verTipo(); verEscudos();
   verFoto(edit.foto ? S.url(edit.foto) : "");
   $("borrar").hidden = !a; $("derr").textContent = "";
@@ -389,7 +410,7 @@ $("frm").onsubmit = async e => {
       hora_inicio:f.elements.hora_inicio.value || null, hora_salida:f.elements.hora_salida.value || null,
       lugar:f.elements.lugar.value.trim() || null, descripcion:f.elements.descripcion.value.trim() || null,
       voluntarios:Math.max(0, parseInt(f.elements.voluntarios.value, 10) || 0),
-      roles:[...$("roles").querySelectorAll(".rrow")].map(d => { const [r, n] = d.querySelectorAll("input"); return {rol:(r?.value || "").trim(), nombre:(n?.value || "").trim() || undefined}; }).filter(r => r.rol),
+      roles:[...$("roles").querySelectorAll(".rrow")].map(d => { const [r, n] = d.querySelectorAll("input"); return {rol:(r?.value || "").trim(), nombre:(n?.value || "").trim() || undefined}; }).filter(r => r.rol).concat(vehAsig.map(n => ({rol:"Vehículo", nombre:n, veh:true}))),
       autor:IncStore.handle?.() || IncStore.user(), actualizado:new Date().toISOString()};
     const vieja = edit.foto;
     if (fotoNueva) a.foto = await S.upload(a.id, fotoNueva); else if (fotoQuitada) a.foto = null;
@@ -415,7 +436,7 @@ async function compartir(a){
   if (a.hora_salida) L.push(`🚑 Salida de sede: ${hora(a.hora_salida)}`);
   if (a.hora_inicio) L.push(`⏰ Inicio: ${hora(a.hora_inicio)}`);
   if (a.lugar) L.push(`📍 ${a.lugar}`);
-  const r = (a.roles || []).map(x => `• ${x.rol}${x.nombre ? ": " + x.nombre : " (por asignar)"}`);
+  const r = (a.roles || []).map(x => x.veh ? `• 🚑 ${x.nombre}` : `• ${x.rol}${x.nombre ? ": " + x.nombre : " (por asignar)"}`);
   if (r.length || a.voluntarios) L.push("", "*Personal*", ...r, ...(a.voluntarios ? [`• ${a.voluntarios} voluntario(s)`] : []));
   if (a.descripcion) L.push("", a.descripcion);
   L.push("", new URL("calendario.html", location.href).href);
