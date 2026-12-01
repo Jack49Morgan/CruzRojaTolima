@@ -4,7 +4,7 @@ on:
     - cron: "41 */6 * * *"   # every 6 hours
   workflow_dispatch:
   push:
-    branches: [main, claude/project-thread-dzwbmd]   # TEMPORAL: primera corrida en la rama de trabajo
+    branches: [main]
     paths:
       - .github/workflows/imagenes-emergencia.yml
       - tools/imagenes_emergencia.py
