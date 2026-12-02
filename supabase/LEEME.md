@@ -100,7 +100,9 @@ Con sesión iniciada, el botón **🚑 Vehículos** del tablero:
 - **Cambiar de vehículo**: el conductor escanea el QR del otro vehículo. El celular pasa a enviar como ese.
 - **Mi vehículo**: el QR abre el tablero con el panel **🚑 Mi vehículo** arriba (mivehiculo.js): **Conectar a OwnTracks**
   (rojo; verde al conectar), **Pausar** / **Reiniciar** y **Terminar recorrido**. El celular recuerda el último vehículo
-  escaneado, así que el panel sigue ahí al abrir el tablero otra vez (▾ Ocultar lo esconde; vuelve con el botón de arriba).
+  escaneado, así que el panel aparece siempre al abrir el tablero otra vez (▾ Ocultar lo esconde solo hasta cerrar la página).
+  En iPhone, el tablero instalado en la pantalla de inicio tiene su propia memoria y el QR de la cámara abre Safari: dentro de
+  esa app, con sesión, use **🚑 Vehículos > Código QR > 📲 Usar este celular**.
   Los QR viejos (owntracks.html) llevan al mismo panel.
   El botón se pone verde (**✓ Conectado a OwnTracks**) solo cuando el tablero recibió una ubicación de ese vehículo en los
   últimos 15 minutos (lo pregunta cada 30 s con `?clave=…&estado=1`). Si se tocó Conectar pero no llega nada, queda naranja

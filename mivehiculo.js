@@ -2,6 +2,9 @@
    A vehicle's QR opens index.html#veh=1&n=<name>&k=<key>&t=<number> (old QRs open owntracks.html, which forwards here).
    The phone remembers that vehicle (localStorage "crt-mi-vehiculo" = {n, k, t, c, e, f, h}) and the main page shows a
    panel with Conectar a OwnTracks (red, green once connected), Pausar / Reiniciar and Terminar recorrido.
+   The panel always shows while a vehicle is remembered: "Ocultar" only lasts until the page or app is opened again.
+   An installed home-screen app keeps its own storage (iPhone): there the vehicle is loaded from 🚑 Vehículos >
+   Código QR > "Usar este celular" (MiVehiculo.usar), since a QR scanned with the camera opens Safari instead.
    The key travels after "#", which the browser never sends to any server. Works signed in or not. */
 (() => {
   const KEY = "crt-mi-vehiculo";
@@ -17,8 +20,8 @@
   if (/(?:^#|&)veh=/.test(location.hash)) {
     const p = new URLSearchParams(location.hash.slice(1)), k = p.get("k") || "";
     if (valida(k)) { const prev = st.get();
-      st.set(prev?.k === k ? {...prev, n:p.get("n") || prev.n, t:p.get("t") || prev.t || "", h:0}
-        : {n:p.get("n") || "Vehículo", k, t:p.get("t") || "", c:0, e:"", h:0}); }
+      st.set(prev?.k === k ? {...prev, n:p.get("n") || prev.n, t:p.get("t") || prev.t || ""}
+        : {n:p.get("n") || "Vehículo", k, t:p.get("t") || "", c:0, e:""}); }
     else if (p.get("k")) aviso = "Este código QR no tiene una clave de vehículo válida. Pida un QR nuevo en el tablero (🚑 Vehículos).";
     history.replaceState(null, "", location.pathname + location.search);
   }
@@ -42,7 +45,7 @@
   // what the server says (?estado=1): when the last position arrived, and whether the vehicle is paused or parked.
   // "Conectado" is shown only when OwnTracks really sent a position lately, not just because the button was tapped.
   // sv = null until the first answer (or when the server function is an older version without ?estado).
-  let sv = null, svMsg = "";
+  let sv = null, svMsg = "", oculto = false;
   const RECIENTE = 15 * 60e3;   // OwnTracks in Move mode sends every 30 s or 30 m; a parked phone can be quiet a while
   const hace = ms => { const min = Math.round(ms / 60e3);
     return min < 1 ? "hace menos de 1 min" : min < 60 ? `hace ${min} min` : min < 1440 ? `hace ${Math.floor(min / 60)} h ${min % 60} min` : `hace ${Math.floor(min / 1440)} d`; };
@@ -53,7 +56,7 @@
       if (aviso) { host.hidden = false; host.innerHTML = `<div class="mvhd"><b>🚑 Mi vehículo</b><button type="button" class="btn" data-mv="cerrar">✕</button></div><p class="mverr">${esc(aviso)}</p>`; }
       return; }
     if (btn) { btn.hidden = false; btn.textContent = "🚑 Mi vehículo: " + m.n; }
-    host.hidden = !!m.h;
+    host.hidden = oculto;
     const {url, tid, link} = config(m);
     // the state: from the server when it answered, else from what was tapped on this phone
     const est = sv ? sv.estado : m.e === "pausa" || m.e === "fin" ? m.e : null;
@@ -128,7 +131,7 @@
     const el = e.target.closest("[data-mv]"); if (!el || ocupado) return;
     const acc = el.dataset.mv, m = st.get(); ultimoMsg = "";
     if (acc === "cerrar") { aviso = ""; return pintar(); }
-    if (acc === "ocultar") { st.set({...m, h:1}); return pintar(); }
+    if (acc === "ocultar") { oculto = true; return pintar(); }
     if (acc === "copiar") { const u = config(m).url;
       try { await navigator.clipboard.writeText(u); el.textContent = "✓ Copiada"; }
       catch { const r = document.createRange(); r.selectNodeContents(host.querySelector(".mvd code")); getSelection().removeAllRanges(); getSelection().addRange(r); el.textContent = "Seleccionada: copie con el menú"; }
@@ -163,8 +166,12 @@
       }
     } finally { ocupado = false; }
   });
-  btn?.addEventListener("click", () => { const m = st.get(); if (!m) return;
-    st.set({...m, h:0}); pintar(); host.scrollIntoView({behavior:"smooth", block:"start"}); });
+  btn?.addEventListener("click", () => { if (!st.get()) return;
+    oculto = false; pintar(); host.scrollIntoView({behavior:"smooth", block:"start"}); });
+  // 🚑 Vehículos > Código QR > "Usar este celular" (signed in): same as scanning the QR, without leaving the app
+  window.MiVehiculo = { usar(n, k, t){ if (!valida(k)) return; const prev = st.get();
+    st.set(prev?.k === k ? {...prev, n, t} : {n, k, t:t || "", c:0, e:""}); sv = null; oculto = false; aviso = ""; ultimoMsg = "";
+    pintar(); revisar(); host.scrollIntoView({behavior:"smooth", block:"start"}); } };
   addEventListener("storage", e => { if (e.key === KEY) pintar(); });
   pintar(); revisar();
 })();

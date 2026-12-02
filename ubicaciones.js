@@ -466,7 +466,9 @@ async function showQr(id, nueva = false){
   vbody().innerHTML = `${card(v, svg)}
     <p><button type="button" class="btn new" data-vprint="${id}">🖨 Imprimir</button> <button type="button" class="btn" data-vback>Volver</button></p>
     <p class="sub">Quien tenga este código puede enviar posiciones como ${esc(v.nombre)}. Si se pierde, desactive el vehículo o pídale clave nueva.</p>
-    <details><summary>Enlace del código</summary><p><a href="${esc(link)}" target="_blank" rel="noopener">Abrir en este celular</a></p></details>`;
+    <p><button type="button" class="btn" data-vusar="${id}">📲 Usar este celular para ${esc(v.nombre)}</button></p>
+    <p class="sub">Para el conductor que abre el tablero desde el ícono en la pantalla de inicio: así el panel Mi vehículo queda en esa app.</p>`;
+  vbody().dataset.usar = JSON.stringify({n:v.nombre, k:clave, t:unidad(v.nombre)});
   vbody().dataset.print = card(v, await qrSvg(link, 420));
 }
 async function openVeh(qrId){
@@ -582,6 +584,7 @@ if (vbtn) {
     if (b.dataset.vqr) showQr(+b.dataset.vqr);
     else if (b.dataset.vnew) showQr(+b.dataset.vnew, true);
     else if (b.dataset.vprint) printQr();
+    else if (b.dataset.vusar) { const u = JSON.parse(vbody().dataset.usar || "null"); if (u && window.MiVehiculo) { vdlg().close(); MiVehiculo.usar(u.n, u.k, u.t); } }
     else if ("vback" in b.dataset) renderVeh();
     else if (b.dataset.vdel) { const v = vehs.find(x => x.id === +b.dataset.vdel);
       if (!confirm(`¿Eliminar ${v?.nombre}?\n\nSe borra el vehículo y su código QR deja de servir. No se puede deshacer.\nSus km de días pasados se conservan en el informe semanal.`)) return;
