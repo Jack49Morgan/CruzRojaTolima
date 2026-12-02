@@ -321,6 +321,13 @@ async function encoger(file){
 let ver = new Date(); ver.setDate(1); let sel = null;
 const hoy = iso(new Date());
 const hasta = a => a.fecha_regreso && a.fecha_regreso > a.fecha ? a.fecha_regreso : a.fecha;
+// trips over several days: start time on the first day, "↩ hora de regreso" on the last, nothing in between
+function horaChip(a, k){
+  const multi = hasta(a) !== a.fecha, ini = (a.hora_inicio || a.hora_salida || "").slice(0, 5);
+  if (!multi || k === a.fecha) return ini ? esc(ini) + " " : "";
+  if (k === hasta(a)) return `↩ ${a.hora_regreso ? esc(a.hora_regreso.slice(0, 5)) + " " : ""}`;
+  return "";
+}
 const delDia = d => items.filter(a => a.fecha <= d && d <= hasta(a));
 
 function pintarMes(){
@@ -333,7 +340,7 @@ function pintarMes(){
     const evs = delDia(k), b = document.createElement("button");
     b.type = "button"; b.className = "day" + (d.getMonth() !== ver.getMonth() ? " out" : "") + (k === hoy ? " today" : "") + (k === sel ? " sel" : "");
     b.setAttribute("aria-label", `${d.getDate()} de ${MESES[d.getMonth()]}, ${evs.length} actividad(es)`);
-    b.innerHTML = `<span class="n">${d.getDate()}</span>` + evs.slice(0, 3).map(a => `<span class="ev" title="${esc(a.titulo)}">${a.hora_inicio ? esc(a.hora_inicio.slice(0, 5)) + " " : ""}${esc(a.titulo)}</span>`).join("")
+    b.innerHTML = `<span class="n">${d.getDate()}</span>` + evs.slice(0, 3).map(a => `<span class="ev" title="${esc(a.titulo)}">${horaChip(a, k)}${esc(a.titulo)}</span>`).join("")
       + (evs.length > 3 ? `<span class="more">+${evs.length - 3} más</span>` : "");
     b.onclick = () => { sel = sel === k ? null : k; pintar(); if (sel && innerWidth <= 860) $("ltit").scrollIntoView({behavior:"smooth"}); };
     g.appendChild(b);
