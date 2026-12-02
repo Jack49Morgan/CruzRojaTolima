@@ -102,6 +102,9 @@ Con sesión iniciada, el botón **🚑 Vehículos** del tablero:
   (rojo; verde al conectar), **Pausar** / **Reiniciar** y **Terminar recorrido**. El celular recuerda el último vehículo
   escaneado, así que el panel sigue ahí al abrir el tablero otra vez (▾ Ocultar lo esconde; vuelve con el botón de arriba).
   Los QR viejos (owntracks.html) llevan al mismo panel.
+  El botón se pone verde (**✓ Conectado a OwnTracks**) solo cuando el tablero recibió una ubicación de ese vehículo en los
+  últimos 15 minutos (lo pregunta cada 30 s con `?clave=…&estado=1`). Si se tocó Conectar pero no llega nada, queda naranja
+  (**⏳ Esperando ubicación**) con los pasos para revisar OwnTracks. Requiere la versión actual de la función `ubicacion`.
 - **🗑 Eliminar**: borra el vehículo (pide confirmación); su QR deja de servir. Sus km de días pasados siguen en el informe semanal.
 - Vehículos creados antes con `nuevo_dispositivo()` no tienen la clave guardada: el panel ofrece darles una clave
   nueva para hacer su QR (el celular que usaba la clave anterior debe escanear el QR nuevo).
