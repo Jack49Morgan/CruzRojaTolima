@@ -377,21 +377,16 @@ window.initUbicaciones = (m, c) => {
 };
 
 /* ---------------- "🚑 Vehículos": add vehicles and print the QR that connects a phone to each ---------------- */
-// Scanning a vehicle's QR opens owntracks.html, which loads that vehicle into OwnTracks (iPhone and Android).
+// Scanning a vehicle's QR opens the dashboard with that vehicle in the "🚑 Mi vehículo" panel (mivehiculo.js), which
+// loads it into OwnTracks (iPhone and Android). Old QRs point to owntracks.html, which forwards to the same panel.
 // A driver who changes trucks scans the QR stuck in the new truck; the phone then reports as that one.
-// "Mi vehículo": this phone scanned a vehicle's QR (owntracks.html remembers it), so the dashboard offers a shortcut
-// back to that vehicle's Pausar / Reanudar / Terminar buttons, signed in or not
-(() => { const b = document.getElementById("mivehbtn"); if (!b) return;
-  let m = null; try { m = JSON.parse(localStorage.getItem("crt-mi-vehiculo")); } catch {}
-  if (!m?.k) return;
-  b.href = "owntracks.html#" + new URLSearchParams({n:m.n, k:m.k, t:m.t || ""}); b.textContent = "🚑 Mi vehículo: " + m.n; b.hidden = false; })();
 const vbtn = document.getElementById("vehbtn"), vdlg = () => document.getElementById("vehdlg"), vbody = () => document.getElementById("vehb");
 let qrLib = null;
 const loadQr = () => qrLib ??= new Promise((ok, bad) => { if (self.qrcode) return ok(self.qrcode);
   const sc = document.createElement("script"); sc.src = "vendor/qrcode-generator-1.4.4.min.js";
   sc.onload = () => ok(self.qrcode); sc.onerror = () => { qrLib = null; bad(new Error("no se pudo cargar el generador de QR")); }; document.head.append(sc); });
-const qrLink = (v, clave) => new URL("owntracks.html", location.href).href.split("#")[0]
-  + "#" + new URLSearchParams({n:v.nombre, k:clave, t:unidad(v.nombre)}).toString();
+const qrLink = (v, clave) => new URL("./", location.href).href.split("#")[0]
+  + "#" + new URLSearchParams({veh:1, n:v.nombre, k:clave, t:unidad(v.nombre)}).toString();
 async function qrSvg(text, px = 260){
   const qrcode = await loadQr(), q = qrcode(0, "M"); q.addData(text); q.make();
   const n = q.getModuleCount(), m = 4, cell = px / (n + 2 * m);
@@ -401,7 +396,7 @@ async function qrSvg(text, px = 260){
 const card = (v, svg) => `<div class="vehcard"><div class="vhd">${shape(v)}<div><b>${esc(v.nombre)}</b><span>Cruz Roja Colombiana · Seccional Tolima</span></div></div>
   ${svg}<p><b>Conductor:</b> escanee este código con la cámara del celular para enviar la ubicación como <b>${esc(v.nombre)}</b>
   (necesita la aplicación OwnTracks). Al cambiar de vehículo, escanee el código del otro.
-  Al terminar el día, vuelva a escanearlo y toque <b>Terminar recorrido</b>.</p></div>`;
+  El tablero muestra <b>🚑 Mi vehículo</b> con Pausar, Reiniciar y Terminar recorrido.</p></div>`;
 let vehs = [], vmsg = "", admin = false, editando = false;
 // status in the panel, from the live table: fuera de servicio (after Terminar recorrido), en pausa, or en servicio
 const servicio = v => { const r = rows["d:" + v.id]; if (!r) return `<span class="vs">Sin datos hoy</span>`;
