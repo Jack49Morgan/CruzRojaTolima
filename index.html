@@ -640,6 +640,7 @@ body.sprint #shbar{display:flex} #shbar b{margin-right:auto} #shbar .btn[aria-pr
       <div class="legend" id="legend"></div>
       <div class="legend" id="satinfo" hidden></div>
       <div class="legend" id="eqinfo" hidden></div>
+      <div class="legend" id="idfinfo" hidden></div>
       <div class="legend" id="fcinfo" hidden></div>
       <div class="legend" id="incinfo" hidden></div>
       <div class="legend" id="slinfo" hidden></div>
@@ -2298,6 +2299,115 @@ function buildFcLayer(munFeatures){
   }
   g.on("add", () => { paint(); timer = setInterval(paint, 60*60e3); });
   g.on("remove", () => { clearInterval(timer); box.hidden = true; });
+  return g;
+}
+// ---- IDEAM 24-hour rain forecast map: the grid that the forecaster on duty at IDEAM's OSPA edits every day
+// (valid 07:00 to 06:00 the next day). IDEAM publishes it as a public ArcGIS MapServer with CORS open: the page
+// asks it for a picture of Tolima and its surroundings, keeps Tolima at full colour and fades the rest.
+const IDF = "https://visualizador.ideam.gov.co/gisserver/rest/services/StoryMaps_IDA/Pronostico_24_horas/MapServer";
+const IDF_ITEM = "https://visualizador.ideam.gov.co/portal/sharing/rest/content/items/8278fc9f49264fd09e314d6396c759f9?f=json";
+const IDF_ATTR = 'Pronóstico de lluvia 24 h: <a href="https://www.ideam.gov.co/nuestra-entidad/servicio-de-pronosticos-y-alertas" target="_blank" rel="noopener">IDEAM · OSPA</a>';
+// IDEAM's own legend (labels and the colours its service draws)
+const IDFCL = [["0 – 0,1", "#ffffff", 0.1], ["0,1 – 1", "#00ffff", 1], ["1 – 2", "#00dbff", 2], ["2 – 4", "#0092ff", 4], ["4 – 6", "#0000ff", 6],
+  ["6 – 8", "#00ff00", 8], ["8 – 10", "#00db00", 10], ["10 – 15", "#009200", 15], ["15 – 20", "#ffff00", 20], ["20 – 30", "#ff9200", 30],
+  ["30 – 40", "#ff6d00", 40], ["40 – 60", "#ff0000", 60], ["60 – 80", "#ff2400", 80], ["80 – 100", "#b60000", 100], ["> 100", "#6d49db", Infinity]]
+  .map(([t, c, max]) => ({t, c, max, rgb:[1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16))}));
+const idfBin = mm => IDFCL.findIndex(b => mm < b.max);
+const IDFBOX = {w:-76.35, e:-74.25, s:2.65, n:5.55, W:560};
+const merc = (lon, lat) => [lon * 20037508.34 / 180, Math.log(Math.tan((90 + lat) * Math.PI / 360)) * 20037508.34 / Math.PI];
+const idfLegend = L.control({position:"topright"});
+idfLegend.onAdd = () => { const d = L.DomUtil.create("div", "irleg acleg");
+  d.innerHTML = `<button type="button" class="irx" aria-label="Cerrar leyenda" title="Cerrar leyenda">✕</button>`
+    + `<button type="button" class="iropen" title="Mostrar leyenda del pronóstico IDEAM">Pronóstico IDEAM</button>`
+    + `<div class="hd">Pronóstico IDEAM · 24 h (mm) ${infoBtn("idf", "pronóstico IDEAM")}</div>`
+    + IDFCL.map(b => `<div class="r"><span class="sw" style="background:${b.c}"></span><span class="t">${b.t}</span></div>`).join("")
+    + `<div class="ft">Válido de 07:00 a 06:00. Edición del meteorólogo de turno. Toque el mapa para ver los mm.</div>`;
+  d.querySelector(".irx").onclick = () => d.classList.add("min");
+  d.querySelector(".iropen").onclick = () => d.classList.remove("min");
+  L.DomEvent.disableClickPropagation(d); return d; };
+let IDFPIX = null;   // [sample pixel index, municipality index] for a coarse grid of pixels inside Tolima
+function buildIdeamFcLayer(){
+  const g = L.layerGroup([], {attribution:IDF_ATTR}), box = document.getElementById("idfinfo");
+  const st = {mod:null, at:0, sum:null, err:null}; let ov = null, timer = null;
+  const [x0, y0] = merc(IDFBOX.w, IDFBOX.s), [x1, y1] = merc(IDFBOX.e, IDFBOX.n);
+  const W = IDFBOX.W, H = Math.round(W * (y1 - y0) / (x1 - x0));
+  const toPx = (lon, lat) => { const [x, y] = merc(lon, lat); return [(x - x0) / (x1 - x0) * W, (y1 - y) / (y1 - y0) * H]; };
+  // valid window: 07:00 of the day IDEAM published it (Colombia time) to 06:00 the next day
+  const validity = mod => { const day = new Date(mod - 5*3600e3).toISOString().slice(0, 10);
+    const from = new Date(day + "T07:00:00-05:00"), to = new Date(from.getTime() + 23*3600e3); return {day, from, to}; };
+  async function load(){
+    try {
+      const it = await (await fetch(IDF_ITEM)).json();
+      st.at = Date.now();
+      if (it.modified && it.modified === st.mod && ov) { st.err = null; render(); return; }
+      const u = `${IDF}/export?` + new URLSearchParams({bbox:[x0, y0, x1, y1].join(","), bboxSR:"3857", imageSR:"3857", size:`${W},${H}`,
+        format:"png32", transparent:"true", layers:"show:6", dpi:"96", f:"image", _:String(it.modified || Date.now())});
+      const r = await fetch(u); if (!r.ok) throw new Error("HTTP " + r.status);
+      const bm = await createImageBitmap(await r.blob());
+      const raw = document.createElement("canvas"); raw.width = W; raw.height = H;
+      const rc = raw.getContext("2d", {willReadFrequently:true}); rc.drawImage(bm, 0, 0, W, H);
+      // picture for the map: everything faded, then Tolima again at full strength
+      const cv = document.createElement("canvas"); cv.width = W; cv.height = H; const cx = cv.getContext("2d");
+      cx.globalAlpha = 0.35; cx.drawImage(raw, 0, 0); cx.globalAlpha = 1;
+      const f = TOLIMA_GEO.dep.features ? TOLIMA_GEO.dep.features[0] : TOLIMA_GEO.dep, gm = f.geometry || f;
+      const path = new Path2D();
+      for (const poly of gm.type === "Polygon" ? [gm.coordinates] : gm.coordinates) for (const ring of poly)
+        ring.forEach(([lon, lat], i) => { const [px, py] = toPx(lon, lat); i ? path.lineTo(px, py) : path.moveTo(px, py); });
+      cx.save(); cx.clip(path, "evenodd"); cx.clearRect(0, 0, W, H); cx.drawImage(raw, 0, 0); cx.restore();
+      // forecast class per municipality from the picture's colours
+      const d = rc.getImageData(0, 0, W, H).data, STEP = 4;
+      if (!IDFPIX) { IDFPIX = [];
+        for (let y = STEP >> 1; y < H; y += STEP) for (let x = STEP >> 1; x < W; x += STEP) {
+          const lon = IDFBOX.w + x / W * (IDFBOX.e - IDFBOX.w), my = y1 - y / H * (y1 - y0);
+          const lat = Math.atan(Math.sinh(my * Math.PI / 20037508.34)) * 180 / Math.PI, m = munAt(lon, lat);
+          if (m >= 0) IDFPIX.push([y * W + x, m]); } }
+      const mun = {}; let max = 0, n = 0;
+      for (const [p, m] of IDFPIX) { const k = p * 4; n++;
+        let best = 0;
+        if (d[k + 3] >= 128) { let bd = 1e9; IDFCL.forEach((c, i) => { if (!i) return;
+          const dd = (c.rgb[0] - d[k]) ** 2 + (c.rgb[1] - d[k+1]) ** 2 + (c.rgb[2] - d[k+2]) ** 2; if (dd < bd) { bd = dd; best = i; } }); }
+        max = Math.max(max, best); mun[m] = Math.max(mun[m] ?? 0, best); }
+      st.sum = n ? {max, mun} : null; st.mod = it.modified || Date.now(); st.err = null;
+      if (ov) g.removeLayer(ov);
+      ov = L.imageOverlay(cv.toDataURL("image/png"), [[IDFBOX.s, IDFBOX.w], [IDFBOX.n, IDFBOX.e]], {pane:"sat", opacity:0.8, interactive:false}).addTo(g);
+    } catch (e) { st.err = "El servicio del IDEAM no respondió; se reintenta en 30 min."; }
+    render();
+  }
+  function render(){
+    let txt;
+    if (st.err && !ov) txt = st.err;
+    else if (!st.mod) txt = "Cargando el pronóstico del IDEAM…";
+    else { const v = validity(st.mod), now = Date.now(), dm = s => `${+s.slice(8)}/${+s.slice(5, 7)}`;
+      const nd = new Date(v.to.getTime() - 5*3600e3).toISOString().slice(0, 10);
+      const when = `válido del ${dm(v.day)} 07:00 al ${dm(nd)} 06:00 (publicado ${fmtLocal(new Date(st.mod)).slice(11)})`;
+      const old = now > v.to.getTime() ? ` <span class="err">Ya venció: el IDEAM suele publicar el nuevo hacia el mediodía.</span>` : "";
+      const s = st.sum;
+      let rest = "";
+      if (s) { const hi = Object.entries(s.mun).filter(([, c]) => IDFCL[c].max > 30).sort((a, b) => b[1] - a[1]);
+        rest = ` Máximo en el Tolima: <b>${IDFCL[s.max].t} mm</b>. `
+          + (hi.length ? `${hi.length} municipio(s) con más de 30 mm en alguna parte: ${hi.map(([m, c]) => `${esc(munName(+m))} (${IDFCL[c].t})`).join(", ")}.`
+            : "Ningún municipio pasa de 30 mm."); }
+      txt = `${when}.${old}${rest}`; }
+    box.innerHTML = `<span><b>Pronóstico de lluvia 24 h del IDEAM</b>: ${txt} ${infoBtn("idf", "pronóstico IDEAM")}</span>`;
+    box.hidden = false;
+  }
+  const pop = L.popup({maxWidth:Math.min(250, innerWidth - 80)});
+  async function clickInfo(e){
+    const {lat, lng} = e.latlng; if (lat < IDFBOX.s || lat > IDFBOX.n || lng < IDFBOX.w || lng > IDFBOX.e) return;
+    pop.setLatLng(e.latlng).setContent("Consultando el IDEAM…").openOn(map);
+    try {
+      const j = await (await fetch(`${IDF}/identify?` + new URLSearchParams({f:"json", geometry:`${lng},${lat}`, geometryType:"esriGeometryPoint", sr:"4326",
+        layers:"all:6", tolerance:"0", mapExtent:`${lng - 0.05},${lat - 0.05},${lng + 0.05},${lat + 0.05}`, imageDisplay:"100,100,96", returnGeometry:"false"}))).json();
+      const a = j.results?.[0]?.attributes, mm = a ? parseFloat(String(a["Classify.Pixel Value"] ?? a["Pixel Value"]).replace(",", ".")) : NaN;
+      if (!isFinite(mm)) throw new Error("sin dato");
+      const b = IDFCL[Math.max(0, idfBin(mm))], mn = munName(munAt(lng, lat));
+      pop.setContent(`<div class="flpop"><b>${mn ? esc(mn) : "Pronóstico IDEAM"}</b>
+        <div style="margin:5px 0">${swatch(b.c)} Lluvia pronosticada 24 h: <b>${fmt(mm)} mm</b> <span class="sub">(${b.t} mm)</span></div>
+        <div class="sub">IDEAM · OSPA, de 07:00 a 06:00. ${infoBtn("idf", "pronóstico IDEAM")}</div></div>`);
+    } catch (err) { pop.setContent("El IDEAM no devolvió el pronóstico para este punto."); }
+  }
+  g.on("add", () => { idfLegend.addTo(map); map.on("click", clickInfo); render(); load(); timer = setInterval(load, 30*60e3); });
+  g.on("remove", () => { idfLegend.remove(); map.off("click", clickInfo); clearInterval(timer); box.hidden = true; });
   return g;
 }
 // ---- Soil moisture (Open-Meteo, no key) per municipio, and an orientative landslide rule of thumb:
@@ -4105,6 +4215,11 @@ const INFO = {
      <p>En el mapa, cada evento es un marcador del color de su tipo, y su área aparece con borde punteado. El tablero se actualiza solo al guardar en el formulario.</p>
      <p><b>Seguimiento:</b> en el recuadro de cada tarjeta se publican novedades, con su hora, mientras el evento sigue en curso (texto, cambio de estado, cifras de afectados, fotos y videos). Se ven en orden en “Seguimiento”.</p>
      <p>${IncStore.remote ? "Los eventos se guardan en el servidor del equipo: se ven y se actualizan desde cualquier teléfono o computador con una cuenta del equipo." : "<b>Importante:</b> por ahora los eventos se guardan solo en este navegador y este dispositivo. Para compartirlos entre teléfonos y computadores hay que conectar el servidor (supabase/LEEME.md)."}</p>`],
+  idf: ["Pronóstico de lluvia 24 h del IDEAM",
+    `<p>Mapa oficial de <b>lluvia pronosticada para 24 horas</b> que publica cada día la Oficina del Servicio de Pronósticos y Alertas (<b>OSPA</b>) del <b>IDEAM</b>. Es una malla de colores en milímetros, <b>válida de las 07:00 a las 06:00</b> del día siguiente, que el meteorólogo de turno revisa y edita a partir de los modelos.</p>
+     <p>La página pide al servicio público del IDEAM la imagen del Tolima y sus alrededores: dentro del Tolima se ve con color pleno y afuera más tenue. Bajo el mapa se indica cuándo lo publicó el IDEAM, el máximo en el Tolima y los municipios donde alguna parte pasa de 30 mm (calculado por esta página a partir de los colores). Toque el mapa para ver los milímetros exactos en un punto.</p>
+     <p>El IDEAM suele publicarlo hacia el mediodía, así que en la mañana puede seguir viéndose el del día anterior; la página lo avisa. Se revisa cada 30 minutos. Para el pronóstico por municipio con 72 horas y 7 días, use la capa de Open-Meteo.</p>
+     <p>Fuente: <a href="https://visualizador.ideam.gov.co/portal/apps/storymaps/stories/45607ec722e54f2a8988bbb77e4dbe5d" target="_blank" rel="noopener">IDEAM, Informe Diario de Condiciones, Pronósticos y Alertas</a>.</p>`],
   pronostico: ["Pronóstico de lluvia (Open-Meteo)",
     `<p>Pronóstico hora a hora de <b>Open-Meteo</b>, que combina los modelos meteorológicos globales y regionales disponibles para Colombia (por ejemplo ECMWF, GFS e ICON) y se actualiza varias veces al día. Es gratuito y no requiere clave.</p>
      <p><b>En el mapa</b> (capa “Lluvia pronosticada 24 h por municipio”), cada municipio se colorea con la lluvia esperada en las próximas 24 horas, con la misma escala de gotas que las estaciones. Pase el dedo o el ratón por encima para ver 24 h, 72 h, 7 días, la probabilidad máxima de lluvia y la población. Bajo el mapa se resumen los municipios con más de 30 mm y cuántas personas viven en ellos.</p>
@@ -4385,6 +4500,7 @@ function renderMap(){
         [`Focos de calor, 7 días (GWIS) ${infoBtn("focos", "focos de calor")}`, buildHotspotLayer(), "focos"],
         [`Cámaras web de volcanes (SGC) ${infoBtn("camaras", "cámaras web")}`, camLayer, "cam"]]],
       ["Pronósticos", [
+        [`Lluvia pronosticada 24 h · mapa del IDEAM ${infoBtn("idf", "pronóstico IDEAM")}`, buildIdeamFcLayer(), "idf"],
         [`Lluvia pronosticada 24 h por municipio ${infoBtn("pronostico", "pronóstico")}`, buildFcLayer(TOLIMA_GEO.mun), "fc"],
         [`Humedad del suelo por municipio ${infoBtn("suelo", "humedad del suelo")}`, SOIL.soilL, "suelo"],
         [`Riesgo de deslizamiento, orientativo ${infoBtn("suelo", "riesgo de deslizamiento")}`, SOIL.slideL, "slide"],
