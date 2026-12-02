@@ -19,8 +19,8 @@ const cargarLib = () => lib ||= Promise.all(["vendor/html2canvas-1.4.1/html2canv
   const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = () => mal(new Error("No se pudo cargar " + src)); document.head.appendChild(s); })));
 
 // ---------- default report from the activity ----------
-function nuevo(a){
-  const p = leer(PERFIL) || {};
+function nuevo(a, perfil){
+  const p = {...(leer(PERFIL) || {}), ...Object.fromEntries(Object.entries(perfil || {}).filter(([, v]) => v))};
   const gente = leer(GENTE) || {};
   const nombres = (a.roles || []).filter(r => !r.veh && r.nombre).map(r => r.nombre);
   const vehs = (a.roles || []).filter(r => r.veh).map(r => r.nombre);
@@ -30,7 +30,7 @@ function nuevo(a){
     seccional:p.seccional || "CRUZ ROJA COLOMBIANA SECCIONAL TOLIMA",
     coord:{nombre:p.nombre || "", rh:p.rh || "", tel:p.tel || "", cel:p.cel || "", radio:p.radio || "", carne:p.carne || "", doctipo:p.doctipo || "C.C.", docnum:p.docnum || ""},
     lugarfecha:`Ibagué, ${fechaTexto(new Date().toISOString().slice(0, 10))}`,
-    programa:"", acciones:a.titulo || "", fsal:a.fecha || "", fret:a.fecha || "",
+    programa:"", acciones:a.titulo || "", fsal:a.fecha || "", fret:a.fecha_regreso || a.fecha || "",
     com:{hf:false, vhf:false, celular:true, satelital:false, fijo:false},
     destino:"", origen:"Ibagué", intermedios:a.descripcion || "",
     lugar:a.lugar || "", correg:"", municipio:"", depto:"Tolima", zona:"urbano", veredas:"", barrios:"",
@@ -38,7 +38,7 @@ function nuevo(a){
        movil, placa:"", tprop:"X", gases:"X", seguros:"X", emblema:"si",
        amovil:"", motores:"", atprop:"", autcap:"", aseguros:"", aemblema:"",
        aerotipo:"", empresa:"", particularA:"", estatalA:"", helicoptero:"", avion:"", aeremblema:"",
-       sal:fmtH(a.hora_salida), sallleg:"", ret:"", retlleg:"", horas:"",
+       sal:fmtH(a.hora_salida), sallleg:"", ret:fmtH(a.hora_regreso), retlleg:"", horas:"",
        asal:"", alleg:"", aret:"", arlleg:"", ahoras:"", vsal:"", vlleg:"", vret:"", vrlleg:"", vhoras:"", vuelo1:"", vuelo2:""},
     npers:"", directivo:"", empleado:"", voluntario:a.voluntarios ? String(a.voluntarios) : "",
     alojamiento:"", telefonos:"",
@@ -183,8 +183,10 @@ function recordar(){
 
 function abrir(o){
   css(); ctx = o;
-  R = structuredClone(o.actividad.reporte || nuevo(o.actividad));
+  R = structuredClone(o.actividad.reporte || nuevo(o.actividad, o.perfil));
   R.personal ||= []; R.externos ||= []; R.t ||= {}; R.com ||= {}; R.coord ||= {};
+  // a saved report keeps its own data; only empty coordinator fields are taken from the profile
+  if (o.actividad.reporte && o.perfil) { const n = nuevo(o.actividad, o.perfil).coord; for (const k in n) if (!R.coord[k] && n[k]) R.coord[k] = n[k]; }
   dlg?.remove();
   dlg = document.createElement("dialog"); dlg.id = "rsdlg";
   dlg.innerHTML = `<div class="rs"><div class="rsh"><h2>📝 Reporte de salida a misión</h2><button class="btn sm" type="button" data-cerrar>✕ Cerrar</button></div>

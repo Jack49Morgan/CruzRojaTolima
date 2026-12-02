@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap">
 <script src="vendor/supabase-2.118.0.min.js"></script>
 <script src="incstore.js?v=38"></script>
-<script src="reporte-salida.js?v=1"></script>
+<script src="reporte-salida.js?v=2"></script>
 <style>
 :root{
   --bg:#f4f6f5; --panel:#fff; --fg:#17221f; --muted:#5c6b66; --line:#d6dcda; --soft:#eef1f0;
@@ -105,6 +105,7 @@ legend{font-size:12.5px;font-weight:600;color:var(--muted);padding:0 4px}
   </div>
   <a class="btn" href="index.html">← Tablero</a>
   <button class="btn solid" id="nuevo" type="button" hidden>＋ Actividad</button>
+  <button class="btn" id="miperfil" type="button" hidden>👤 Mi perfil</button>
   <button class="btn" id="sesion" type="button">Iniciar sesión</button>
 </header>
 
@@ -138,6 +139,10 @@ legend{font-size:12.5px;font-weight:600;color:var(--muted);padding:0 4px}
       <label class="f"><span>Fecha *</span><input name="fecha" type="date" required></label>
       <label class="f"><span>Hora de inicio</span><input name="hora_inicio" type="time"></label>
       <label class="f"><span>Salida de sede</span><input name="hora_salida" type="time"></label>
+    </div>
+    <div class="two">
+      <label class="f"><span>Día de regreso</span><input name="fecha_regreso" type="date"></label>
+      <label class="f"><span>Hora de regreso</span><input name="hora_regreso" type="time"></label>
     </div>
     <label class="f"><span>Lugar</span><input name="lugar" maxlength="200" placeholder="Ej. Parque Murillo Toro, Ibagué"></label>
     <fieldset>
@@ -173,6 +178,32 @@ legend{font-size:12.5px;font-weight:600;color:var(--muted);padding:0 4px}
     <label class="f"><span>Contraseña</span><input name="password" type="password" autocomplete="current-password" required></label>
     <div class="err" id="lerr"></div>
     <div class="acts"><button class="btn" value="cancel" formnovalidate>Cancelar</button><button class="btn red" type="submit">Entrar</button></div>
+  </form>
+</dialog>
+
+<dialog id="perfdlg">
+  <form id="pfrm" method="dialog">
+    <h2>👤 Mi perfil</h2>
+    <p class="small" style="margin:0;color:var(--muted)">Solo usted ve estos datos. Se usan para llenar solos sus datos en el Reporte de salida.</p>
+    <label class="f"><span>Correo (cuenta)</span><input id="pcorreo" disabled></label>
+    <label class="f"><span>Nombre completo</span><input name="nombre" maxlength="120" autocomplete="name"></label>
+    <div class="three">
+      <label class="f"><span>Tipo de documento</span><select name="doctipo"><option>C.C.</option><option>C.E.</option><option>Pasaporte</option></select></label>
+      <label class="f"><span>Número de documento</span><input name="docnum" maxlength="30" inputmode="numeric"></label>
+      <label class="f"><span>RH</span><select name="rh"><option value=""></option><option>O+</option><option>O-</option><option>A+</option><option>A-</option><option>B+</option><option>B-</option><option>AB+</option><option>AB-</option></select></label>
+    </div>
+    <div class="three">
+      <label class="f"><span>Celular</span><input name="cel" type="tel" maxlength="30" autocomplete="tel"></label>
+      <label class="f"><span>Teléfono oficina</span><input name="tel" type="tel" maxlength="30"></label>
+      <label class="f"><span>Indicativo radio</span><input name="radio" maxlength="30"></label>
+    </div>
+    <div class="two">
+      <label class="f"><span>No. carné Cruz Roja</span><input name="carne" maxlength="30"></label>
+      <label class="f"><span>Seccional</span><input name="seccional" maxlength="120" placeholder="CRUZ ROJA COLOMBIANA SECCIONAL TOLIMA"></label>
+    </div>
+    <label class="f"><span>Cargo (aparece debajo de su firma)</span><textarea name="cargo" rows="3" maxlength="400"></textarea></label>
+    <div class="err" id="perr"></div>
+    <div class="acts"><button class="btn" value="cancel" formnovalidate>Cancelar</button><button class="btn red" type="submit">Guardar perfil</button></div>
   </form>
 </dialog>
 
@@ -223,6 +254,7 @@ const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")
 const parse = s => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
 const hora = t => { if (!t) return ""; let [h, m] = t.split(":").map(Number); const ap = h < 12 ? "a. m." : "p. m."; h = h % 12 || 12; return `${h}:${String(m).padStart(2, "0")} ${ap}`; };
 const fechaLarga = s => parse(s).toLocaleDateString("es-CO", {weekday:"long", day:"numeric", month:"long", year:"numeric"});
+const cortaF = s => parse(s).toLocaleDateString("es-CO", {weekday:"short", day:"numeric", month:"short"});
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 const sb = () => IncStore.client;
 const ok = r => { if (r.error) throw new Error(r.error.message); return r.data; };
@@ -250,12 +282,14 @@ const S = {
     // the public may not read the saved reporte (supabase/calendario-salidas.sql): ask for named columns, "*" for the team
     const q = cols => sb().from("actividades").select(cols).order("fecha").order("hora_inicio", {nullsFirst:true});
     if (IncStore.user()) return ok(await q("*"));
-    const r = await q("id,titulo,fecha,hora_inicio,hora_salida,lugar,descripcion,roles,voluntarios,foto,autor,creado,actualizado,tipo");
+    let r = await q("id,titulo,fecha,hora_inicio,hora_salida,lugar,descripcion,roles,voluntarios,foto,autor,creado,actualizado,tipo,fecha_regreso,hora_regreso");
+    if (r.error) r = await q("id,titulo,fecha,hora_inicio,hora_salida,lugar,descripcion,roles,voluntarios,foto,autor,creado,actualizado,tipo");
     return r.error ? ok(await q("id,titulo,fecha,hora_inicio,hora_salida,lugar,descripcion,roles,voluntarios,foto,autor,creado,actualizado")) : r.data;
   },
   async save(a){
     if ((await S.modo()) === "local") { const l = local.all().filter(x => x.id !== a.id); l.push(a); local.put(l); return; }
     const r = await sb().from("actividades").upsert(a);
+    if (r.error && /regreso/.test(r.error.message)) throw new Error("falta correr supabase/perfiles.sql en Supabase");
     if (r.error && /tipo|reporte/.test(r.error.message)) throw new Error("falta correr supabase/calendario-salidas.sql en Supabase");
     ok(r);
   },
@@ -286,7 +320,8 @@ async function encoger(file){
 // ---- calendar
 let ver = new Date(); ver.setDate(1); let sel = null;
 const hoy = iso(new Date());
-const delDia = d => items.filter(a => a.fecha === d);
+const hasta = a => a.fecha_regreso && a.fecha_regreso > a.fecha ? a.fecha_regreso : a.fecha;
+const delDia = d => items.filter(a => a.fecha <= d && d <= hasta(a));
 
 function pintarMes(){
   $("mes").textContent = `${MESES[ver.getMonth()]} ${ver.getFullYear()}`;
@@ -316,7 +351,8 @@ function tarjeta(a){
   const vehs = (a.roles || []).filter(r => r.veh).map(r => `<span class="tag veh">🚑 ${esc(r.nombre || r.rol)}</span>`).join("");
   const roles = vehs + (a.roles || []).filter(r => !r.veh).map(r => `<span class="tag${r.nombre ? "" : " open"}" title="${r.nombre ? "" : "Sin asignar"}">${esc(r.rol)}${r.nombre ? ": " + esc(r.nombre) : ""}</span>`).join("");
   const vol = a.voluntarios > 0 ? `<span class="tag vol">👥 ${a.voluntarios} voluntario${a.voluntarios == 1 ? "" : "s"}</span>` : "";
-  const horas = [a.hora_salida && `Salida de sede <b>${hora(a.hora_salida)}</b>`, a.hora_inicio && `Inicio <b>${hora(a.hora_inicio)}</b>`].filter(Boolean).join(" · ");
+  const reg = a.fecha_regreso || a.hora_regreso ? `Regreso <b>${a.fecha_regreso && a.fecha_regreso !== a.fecha ? esc(cortaF(a.fecha_regreso)) + " " : ""}${hora(a.hora_regreso)}</b>` : "";
+  const horas = [a.hora_salida && `Salida de sede <b>${hora(a.hora_salida)}</b>`, a.hora_inicio && `Inicio <b>${hora(a.hora_inicio)}</b>`, reg].filter(Boolean).join(" · ");
   return `<article class="act">${miniatura(a)}
     <div class="b"><h3>${tituloHtml(a.titulo)}</h3>
     <div class="when">${esc(cap(fechaLarga(a.fecha)))}${horas ? "<br>" + horas : ""}${a.lugar ? "<br>📍 " + esc(a.lugar) : ""}</div>
@@ -328,7 +364,7 @@ function tarjeta(a){
 function pintarLista(){
   let list, t;
   if (sel) { list = delDia(sel); t = fechaLarga(sel); }
-  else { list = items.filter(a => a.fecha >= hoy).slice(0, 30); t = "Próximas actividades"; }
+  else { list = items.filter(a => hasta(a) >= hoy).slice(0, 30); t = "Próximas actividades"; }
   $("ltit").textContent = t.charAt(0).toUpperCase() + t.slice(1);
   $("lista").innerHTML = (list.length ? list.map(tarjeta).join("") : `<div class="empty">${sel ? "Sin actividades este día." : "No hay actividades programadas."}</div>`)
     + (sel ? `<div class="row" style="margin-top:10px;display:flex;gap:6px">${editor ? `<button class="btn sm red" type="button" data-nuevo="${sel}">＋ Actividad este día</button>` : ""}<button class="btn sm" type="button" data-todas>Ver próximas</button></div>` : "");
@@ -395,6 +431,8 @@ function abrir(a, fecha){
   for (const k of ["titulo", "fecha", "lugar", "descripcion", "voluntarios"]) f.elements[k].value = edit[k] ?? "";
   f.elements.hora_inicio.value = (edit.hora_inicio || "").slice(0, 5);
   f.elements.hora_salida.value = (edit.hora_salida || "").slice(0, 5);
+  f.elements.fecha_regreso.value = edit.fecha_regreso || "";
+  f.elements.hora_regreso.value = (edit.hora_regreso || "").slice(0, 5);
   $("roles").innerHTML = ""; (edit.roles || []).filter(r => !r.veh).forEach(filaRol);
   vehAsig = (edit.roles || []).filter(r => r.veh).map(r => r.nombre); verVehs(); cargarVehiculos();
   const pt = partido(edit.titulo); $("tipo").value = pt ? "futbol" : edit.tipo === "salida" ? "salida" : ""; equipo($("eqlocal"), pt?.local); equipo($("eqvisit"), pt?.visit); verTipo(); verEscudos();
@@ -420,6 +458,8 @@ $("frm").onsubmit = async e => {
       roles:[...$("roles").querySelectorAll(".rrow")].map(d => { const [r, n] = d.querySelectorAll("input"); return {rol:(r?.value || "").trim(), nombre:(n?.value || "").trim() || undefined}; }).filter(r => r.rol).concat(vehAsig.map(n => ({rol:"Vehículo", nombre:n, veh:true}))),
       autor:IncStore.handle?.() || IncStore.user(), actualizado:new Date().toISOString()};
     if ($("tipo").value || a.tipo) a.tipo = $("tipo").value || null;
+    for (const k of ["fecha_regreso", "hora_regreso"]) { const v = f.elements[k].value || null; if (v || a[k]) a[k] = v; }
+    if (a.fecha_regreso && a.fecha_regreso < a.fecha) throw new Error("el día de regreso es antes de la fecha de la actividad");
     const vieja = edit.foto;
     if (fotoNueva) a.foto = await S.upload(a.id, fotoNueva); else if (fotoQuitada) a.foto = null;
     delete a.creado; delete a.creado_por;
@@ -439,8 +479,8 @@ $("borrar").onclick = async () => {
 };
 
 // ---- Reporte de salida a misión (reporte-salida.js), saved in actividades.reporte
-function reporte(a){
-  ReporteSalida.abrir({actividad:a, correo:IncStore.user(),
+async function reporte(a){
+  ReporteSalida.abrir({actividad:a, correo:IncStore.user(), perfil:await Perfil.get(),
     guardar: async rep => { const n = {...a, reporte:rep, actualizado:new Date().toISOString()}; delete n.creado; delete n.creado_por; await S.save(n); Object.assign(a, n); pintarLista(); },
     enviar: async body => {
       if ((await S.modo()) === "local") throw new Error("El envío por correo funciona cuando el calendario está conectado a Supabase. Use «Compartir PDF» mientras tanto.");
@@ -450,11 +490,45 @@ function reporte(a){
     }});
 }
 
+// ---- Mi perfil (supabase/perfiles.sql: each person reads/writes only their own row; before the SQL, this browser only)
+const PKEY = "sat-reporte-perfil", PCAMPOS = ["nombre", "doctipo", "docnum", "rh", "cel", "tel", "radio", "carne", "seccional", "cargo"];
+const Perfil = {
+  local: () => { try { return JSON.parse(localStorage.getItem(PKEY) || "{}") || {}; } catch { return {}; } },
+  async get(){
+    const loc = Perfil.local();
+    if (!IncStore.remote || !IncStore.user()) return loc;
+    try { const {data, error} = await sb().from("perfiles").select("*").maybeSingle(); if (error) throw error;
+      if (data) { const p = Object.fromEntries(PCAMPOS.map(k => [k, data[k] ?? ""])); try { localStorage.setItem(PKEY, JSON.stringify({...loc, ...p})); } catch {} return {...loc, ...p}; } } catch {}
+    return loc;
+  },
+  async save(p){
+    try { localStorage.setItem(PKEY, JSON.stringify({...Perfil.local(), ...p})); } catch {}
+    if (!IncStore.remote || !IncStore.user()) return "local";
+    const {error} = await sb().from("perfiles").upsert({...p, actualizado:new Date().toISOString()});
+    if (error) { if (/perfiles/.test(error.message)) return "local"; throw new Error(error.message); }
+    return "nube";
+  },
+};
+$("miperfil").onclick = async () => {
+  const p = await Perfil.get(), f = $("pfrm");
+  $("pcorreo").value = IncStore.user() || "";
+  for (const k of PCAMPOS) f.elements[k].value = p[k] || (k === "doctipo" ? "C.C." : "");
+  $("perr").textContent = ""; $("perfdlg").showModal();
+};
+$("pfrm").onsubmit = async e => {
+  if (e.submitter?.value === "cancel") return;
+  e.preventDefault(); const f = e.target;
+  try { const donde = await Perfil.save(Object.fromEntries(PCAMPOS.map(k => [k, f.elements[k].value.trim()])));
+    $("perfdlg").close(); if (donde === "local") aviso("Perfil guardado en este dispositivo. Para tenerlo en todos sus dispositivos falta correr supabase/perfiles.sql."); }
+  catch (err) { $("perr").textContent = "No se pudo guardar: " + err.message; }
+};
+
 // ---- sharing (WhatsApp etc.)
 async function compartir(a){
   const L = [`📅 *${a.titulo}*`, fechaLarga(a.fecha)];
   if (a.hora_salida) L.push(`🚑 Salida de sede: ${hora(a.hora_salida)}`);
   if (a.hora_inicio) L.push(`⏰ Inicio: ${hora(a.hora_inicio)}`);
+  if (a.fecha_regreso || a.hora_regreso) L.push(`🔙 Regreso: ${a.fecha_regreso && a.fecha_regreso !== a.fecha ? cap(fechaLarga(a.fecha_regreso)) + " " : ""}${hora(a.hora_regreso)}`.trim());
   if (a.lugar) L.push(`📍 ${a.lugar}`);
   const r = (a.roles || []).map(x => x.veh ? `• 🚑 ${x.nombre}` : `• ${x.rol}${x.nombre ? ": " + x.nombre : " (por asignar)"}`);
   if (r.length || a.voluntarios) L.push("", "*Personal*", ...r, ...(a.voluntarios ? [`• ${a.voluntarios} voluntario(s)`] : []));
@@ -483,6 +557,7 @@ $("hoy").onclick = () => { ver = new Date(); ver.setDate(1); sel = null; pintar(
 async function sesion(){
   const u = typeof IncStore !== "undefined" && IncStore.user();
   $("sesion").textContent = u ? "Cerrar sesión" : "Iniciar sesión";
+  $("miperfil").hidden = !u;
   editor = await S.puedeEditar();
   $("nuevo").hidden = !editor;
   if (u && !editor) aviso("Su cuenta puede ver el calendario, pero no está autorizada para crear o editar actividades.");
