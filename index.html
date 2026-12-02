@@ -66,6 +66,26 @@ a.btn{text-decoration:none}
 .btn{border:1px solid var(--line);background:var(--panel);color:var(--fg);border-radius:8px;padding:6px 12px;font:inherit;cursor:pointer}
 button:focus-visible{outline:2px solid var(--navy);outline-offset:2px}
 header button:focus-visible{outline-color:#fff}
+/* "🚑 Mi vehículo": the driver's panel under the header (mivehiculo.js) */
+.miveh{background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--red);border-radius:10px;padding:12px;margin:10px 0;max-width:560px}
+.miveh .mvhd{display:flex;gap:10px;align-items:center}
+.miveh .mvhd img{border-radius:10px;border:1px solid var(--line);background:#fff;flex:none}
+.miveh .mvt{display:flex;flex-direction:column;flex:1;min-width:0;line-height:1.3}
+.miveh .mvk{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
+.miveh .mvt b{font-size:17px}
+.miveh .mvs{font-size:13px;color:var(--muted)}.miveh .mvs.ok{color:#1e8e3e}.miveh .mvs.pa{color:#b86e00}.miveh .mvs.fin{font-weight:600}
+.miveh .mvbig{display:block;width:100%;box-sizing:border-box;text-align:center;border:0;border-radius:12px;padding:14px;margin:10px 0 0;
+  font:inherit;font-weight:700;font-size:18px;color:#fff;text-decoration:none;cursor:pointer;background:var(--navy)}
+.miveh .mvbig.go{background:var(--red);transition:background .2s}.miveh .mvbig.go.ok{background:#1e8e3e}
+.miveh .mvbig.pause{background:#e68a00}.miveh .mvbig.run{background:#1e8e3e}
+.miveh .mvbig:disabled{opacity:.35;cursor:default}
+.miveh .mvrow{display:flex;gap:8px}.miveh .mvrow .mvbig{flex:1}
+.miveh .mvmsg{font-size:13px;color:var(--muted);margin:10px 0 4px}
+.miveh .mverr{color:var(--red);font-weight:600}
+.miveh .mvd{margin-top:8px;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13px}
+.miveh .mvd summary{font-weight:600;cursor:pointer}.miveh .mvd ol{padding-left:20px;margin:6px 0}.miveh .mvd li{margin:4px 0}
+.miveh .mvd code{font-size:12px;word-break:break-all}
+@media (prefers-color-scheme:dark){.miveh .mvbig{background:#2f4f86}}
 .status{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;font-size:13px;color:var(--muted)}
 .pill{display:inline-flex;align-items:center;gap:6px;padding:2px 10px;border-radius:999px;font-weight:500;font-size:12px;border:1px solid currentColor}
 .pill.ok{color:var(--ok)} .pill.warn{color:var(--warn)} .pill.bad{color:var(--bad)}
@@ -613,7 +633,7 @@ body.sprint #shbar{display:flex} #shbar b{margin-right:auto} #shbar .btn[aria-pr
       <button class="btn new" id="sendalertbtn" type="button" aria-haspopup="dialog" hidden>📣 Enviar alerta</button>
       <button class="btn" id="histalertbtn" type="button" aria-haspopup="dialog" hidden title="Solo administradores">🕘 Historial de alertas</button>
       <button class="btn" id="vehbtn" type="button" aria-haspopup="dialog" hidden>🚑 Vehículos</button>
-      <a class="btn" id="mivehbtn" href="owntracks.html" hidden>🚑 Mi vehículo</a>
+      <button class="btn" id="mivehbtn" type="button" hidden>🚑 Mi vehículo</button>
       <button class="btn new" type="button" data-newinc hidden>＋ Evento</button>
       <button class="btn" id="sharebtn" type="button" aria-haspopup="dialog" hidden>🗺️ Mapa para compartir</button>
       <button class="btn" id="archbtn" type="button" aria-haspopup="dialog" hidden>📁 Mapas guardados</button>
@@ -820,7 +840,8 @@ const fmtPeople = n => n == null ? "sin dato" : n < 10 ? "menos de 10" : "~" + (
 <script src="mapadd.js?v=1"></script>
 <script src="alertas.js?v=4" defer></script>
 <script src="enviar-alerta.js?v=2" defer></script>
-<script src="ubicaciones.js?v=21"></script>
+<script src="ubicaciones.js?v=22"></script>
+<script src="mivehiculo.js?v=1"></script>
 <script>
 
 // Incidents on the dashboard: a pane with one card per incident and a map layer with markers and boundaries.

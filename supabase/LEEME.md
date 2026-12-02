@@ -96,10 +96,12 @@ Con sesión iniciada, el botón **🚑 Vehículos** del tablero:
   **Conectar** y acepta. El celular queda enviando como ese vehículo, en modo Move.
 - **Solo la primera vez en cada celular**: en OwnTracks abra Settings (iPhone) o Preferences (Android) > **Remote Control**
   y active **Allow external configuration**. Sin eso OwnTracks responde *"URI or file configuration not allowed"*.
-  La página del QR también muestra la URL (**Configurar a mano** > **Copiar URL**) para pegarla en modo HTTP.
+  El panel Mi vehículo también muestra la URL (**Configurar a mano** > **Copiar URL**) para pegarla en modo HTTP.
 - **Cambiar de vehículo**: el conductor escanea el QR del otro vehículo. El celular pasa a enviar como ese.
-- **Mi vehículo**: el celular recuerda el último vehículo escaneado. En el tablero aparece **🚑 Mi vehículo: Móvil 20**, que abre
-  Pausar / Reanudar / Terminar sin escanear. También se puede **Agregar a inicio** (Safari) o **a la pantalla principal** (Chrome).
+- **Mi vehículo**: el QR abre el tablero con el panel **🚑 Mi vehículo** arriba (mivehiculo.js): **Conectar a OwnTracks**
+  (rojo; verde al conectar), **Pausar** / **Reiniciar** y **Terminar recorrido**. El celular recuerda el último vehículo
+  escaneado, así que el panel sigue ahí al abrir el tablero otra vez (▾ Ocultar lo esconde; vuelve con el botón de arriba).
+  Los QR viejos (owntracks.html) llevan al mismo panel.
 - **🗑 Eliminar**: borra el vehículo (pide confirmación); su QR deja de servir. Sus km de días pasados siguen en el informe semanal.
 - Vehículos creados antes con `nuevo_dispositivo()` no tienen la clave guardada: el panel ofrece darles una clave
   nueva para hacer su QR (el celular que usaba la clave anterior debe escanear el QR nuevo).
