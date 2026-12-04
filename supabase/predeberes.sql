@@ -204,11 +204,12 @@ begin
   update public.ubicaciones set clase = clase_vehiculo.clase where clave = 'd:' || clase_vehiculo.id;
 end $$;
 
--- ---- Móviles 11, 17 y 22 (del formulario anterior): se crean si no existen, cada uno con su clave para el código QR
+-- ---- Móviles 11, 17, 22 y las ambulancias 10, 130 y 135 (del formulario anterior): se crean si no existen, cada uno con su clave para el código QR
 do $$
 declare v record; k text;
 begin
-  for v in select * from (values ('Móvil 11', 'camioneta'), ('Móvil 17', 'camioneta'), ('Móvil 22', 'camion')) as t(nombre, clase) loop
+  for v in select * from (values ('Móvil 11', 'camioneta'), ('Móvil 17', 'camioneta'), ('Móvil 22', 'camion'),
+      ('Móvil 10', 'ambulancia'), ('Móvil 130', 'ambulancia'), ('Móvil 135', 'ambulancia')) as t(nombre, clase) loop
     if not exists (select 1 from public.dispositivos d left join public.ubicaciones_nombres n on n.clave = 'd:' || d.id
                    where d.tipo <> 'servidor' and lower(coalesce(n.nombre, d.nombre)) = lower(v.nombre)) then
       k := encode(extensions.gen_random_bytes(18), 'hex');
@@ -220,11 +221,18 @@ end $$;
 
 -- ---- Placas y kilometraje de la flota, tomados de las respuestas del formulario anterior (última respuesta de cada móvil,
 -- hasta el 4 de diciembre de 2026). Solo se llenan si están vacíos, así que correr esto otra vez no cambia lo que se haya editado.
-with f(nombre, placa, km) as (values ('Móvil 20', 'HTY684', 201555), ('Móvil 42', 'DXK501', 222347), ('Móvil 45', 'GLW802', 68420),
-  ('Móvil 11', 'MWQ506', 166162), ('Móvil 17', 'ICN417', 237876), ('Móvil 22', 'BIR122', 204259)),
-v as (select d.id, f.placa, f.km from public.dispositivos d left join public.ubicaciones_nombres n on n.clave = 'd:' || d.id
-      join f on lower(coalesce(n.nombre, d.nombre)) = lower(f.nombre) where d.tipo <> 'servidor'),
-p as (update public.dispositivos d set placa = v.placa from v where d.id = v.id and d.placa is null returning d.id),
-k as (insert into public.kilometraje (clave) select 'd:' || id from v on conflict (clave) do nothing returning clave)
-update public.kilometraje kk set base_km = v.km, base_km_gps = kk.km_gps, base_en = now(), odo_km = null, odo_dia_km = null, actualizado = now()
-from v where kk.clave = 'd:' || v.id and kk.base_km is null;
+do $$
+declare f record; i bigint;
+begin
+  for f in select * from (values ('Móvil 20', 'HTY684', 201555), ('Móvil 42', 'DXK501', 222347), ('Móvil 45', 'GLW802', 68420),
+      ('Móvil 11', 'MWQ506', 166162), ('Móvil 17', 'ICN417', 237876), ('Móvil 22', 'BIR122', 204259),
+      ('Móvil 10', 'ICL145', 77043), ('Móvil 130', 'RCZ598', 58963), ('Móvil 135', 'RDW087', 92024)) as t(nombre, placa, km) loop
+    select d.id into i from public.dispositivos d left join public.ubicaciones_nombres n on n.clave = 'd:' || d.id
+      where d.tipo <> 'servidor' and lower(coalesce(n.nombre, d.nombre)) = lower(f.nombre) order by d.activo desc, d.id limit 1;
+    continue when i is null;
+    update public.dispositivos set placa = f.placa where id = i and placa is null;
+    insert into public.kilometraje (clave) values ('d:' || i) on conflict (clave) do nothing;
+    update public.kilometraje set base_km = f.km, base_km_gps = km_gps, base_en = now(), odo_km = null, odo_dia_km = null, actualizado = now()
+      where clave = 'd:' || i and base_km is null;
+  end loop;
+end $$;
