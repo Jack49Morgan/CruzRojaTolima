@@ -146,9 +146,9 @@ const CalPersonas = (() => {
   function css(){
     if (document.getElementById("cp-css")) return;
     const s = document.createElement("style"); s.id = "cp-css";
-    s.textContent = `.cpwrap{position:relative}.cpsug{position:relative;z-index:5;background:var(--card,#fff);border:1px solid var(--line,#ccc);border-radius:10px;box-shadow:0 6px 18px rgba(0,0,0,.18);max-height:300px;overflow:auto;margin-top:2px}
-.cpsug button{display:block;width:100%;text-align:left;border:0;background:none;padding:10px 12px;font:inherit;color:inherit;cursor:pointer;border-bottom:1px solid var(--line,#eee)}.cpsug button:hover,.cpsug button:focus{background:rgba(200,16,46,.08)}
-.cpsug small{opacity:.6}.cpnone{padding:10px 12px;font-size:13px;opacity:.7}
+    s.textContent = `.cpwrap{position:relative}.cpsug{position:relative;z-index:5;background:#eef1f6;border:2px solid #0b2a5b;border-radius:10px;box-shadow:0 6px 18px rgba(0,0,0,.25);max-height:300px;overflow:auto;margin-top:2px}
+.cpsug button{display:block;width:100%;text-align:left;border:0;background:none;padding:11px 12px;font:inherit;font-weight:600;color:#0b1f3a;cursor:pointer;border-bottom:1px solid #c9d1de}.cpsug button:last-child{border-bottom:0}.cpsug button:hover,.cpsug button:focus{background:#0b2a5b;color:#fff}
+.cpsug small{opacity:.75;font-weight:400}.cpnone{padding:10px 12px;font-size:13px;color:#0b1f3a}
 #cpdlg{width:min(760px,calc(100vw - 16px))}#cpdlg .cpb{padding:14px;display:flex;flex-direction:column;gap:10px}
 #cpdlg .cph{display:flex;gap:6px;flex-wrap:wrap;align-items:center}#cpdlg .cph h2{flex:1;margin:0;font-size:17px}
 #cpdlg .cpl{max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:10px}
