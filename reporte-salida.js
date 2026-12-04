@@ -22,7 +22,7 @@ const cargarLib = () => lib ||= Promise.all(["vendor/html2canvas-1.4.1/html2canv
 function nuevo(a, perfil){
   const p = {...(leer(PERFIL) || {}), ...Object.fromEntries(Object.entries(perfil || {}).filter(([, v]) => v))};
   const gente = leer(GENTE) || {};
-  const nombres = (a.roles || []).filter(r => !r.veh && r.nombre).map(r => r.nombre);
+  const nombres = (a.roles || []).filter(r => !r.veh && r.nombre).sort((x, y) => (/^coordinador/i.test(y.rol || "") ? 1 : 0) - (/^coordinador/i.test(x.rol || "") ? 1 : 0)).map(r => r.nombre);
   const vehs = (a.roles || []).filter(r => r.veh).map(r => r.nombre);
   const movil = (vehs.find(v => /\d/.test(v)) || "").replace(/^\D+/, "");
   const lista = ctx?.personas || [];
@@ -144,7 +144,8 @@ function html(){
   <div class="g w">${inp("firmaCargo", "Cargo (aparece debajo del nombre)", {area:1, rows:3})}</div>
   <p class="hint">Firme con el dedo o el mouse. Queda guardada con el reporte.</p>
   <canvas class="firma" id="rs-firma" width="840" height="280"></canvas>
-  <div style="margin-top:6px"><button class="btn sm" type="button" data-borrarfirma>Borrar firma</button></div></section>`;
+  <div style="margin-top:6px">${ctx.perfil?.firma ? `<button class="btn sm red" type="button" data-firmar>✍️ Firmar</button> ` : ""}<button class="btn sm" type="button" data-borrarfirma>Borrar firma</button></div>
+  ${ctx.perfil?.firma ? "" : `<p class="hint">Guarde su firma en 👤 Mi perfil y aquí solo tendrá que pulsar «Firmar».</p>`}</section>`;
 }
 
 function filas(){
@@ -168,6 +169,8 @@ function firmaPad(){
   c.onpointermove = e => { if (!on) return; g.lineTo(...pt(e)); g.stroke(); };
   c.onpointerup = c.onpointercancel = () => { if (on) { on = false; R.firma = c.toDataURL("image/png"); } };
   dlg.querySelector("[data-borrarfirma]").onclick = () => { g.clearRect(0, 0, c.width, c.height); R.firma = ""; };
+  const fb = dlg.querySelector("[data-firmar]");
+  if (fb) fb.onclick = () => { const im = new Image(); im.onload = () => { g.clearRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height); R.firma = c.toDataURL("image/png"); msg("✅ Firmado."); }; im.src = ctx.perfil.firma; };
 }
 
 function msg(t, bad){ const m = dlg.querySelector(".msg"); m.textContent = t || ""; m.classList.toggle("bad", !!bad); }

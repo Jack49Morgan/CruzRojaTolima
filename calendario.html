@@ -12,8 +12,8 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap">
 <script src="vendor/supabase-2.118.0.min.js"></script>
 <script src="incstore.js?v=38"></script>
-<script src="reporte-salida.js?v=4"></script>
-<script src="calpersonas.js?v=3"></script>
+<script src="reporte-salida.js?v=5"></script>
+<script src="calpersonas.js?v=4"></script>
 <style>
 :root{
   --bg:#f4f6f5; --panel:#fff; --fg:#17221f; --muted:#5c6b66; --line:#d6dcda; --soft:#eef1f0;
@@ -155,7 +155,7 @@ legend{font-size:12.5px;font-weight:600;color:var(--muted);padding:0 4px}
   <form id="frm" method="dialog">
     <h2 id="dtit">Nueva actividad</h2>
     <label class="f"><span>Tipo</span><select id="tipo">
-      <optgroup label="Servicios"><option value="futbol">⚽ Fútbol</option><option value="tj">📖 Testigos de Jehová</option><option value="gobernacion">🏛️ Gobernación</option><option value="alcaldia">🏢 Alcaldía</option><option value="emergencias">🚨 Emergencias</option><option value="otro">🧩 Otro servicio</option></optgroup>
+      <optgroup label="Servicios"><option value="futbol">⚽ Fútbol</option><option value="tj">📖 Testigos de Jehová</option><option value="gobernacion">🏛️ Gobernación</option><option value="alcaldia">🏢 Alcaldía</option><option value="emergencias">🚨 Emergencia</option><option value="otro">🧩 Otro servicio</option></optgroup>
       <optgroup label="Eventos"><option value="">📅 Evento</option></optgroup>
       <optgroup label="Actividades Seccional" id="optsec"><option value="reunion">🤝 Reunión</option><option value="salida">🚐 Salida</option></optgroup>
     </select></label>
@@ -187,6 +187,7 @@ legend{font-size:12.5px;font-weight:600;color:var(--muted);padding:0 4px}
       <label class="f"><span>Día de regreso</span><input name="fecha_regreso" type="date"></label>
       <label class="f"><span>Hora de regreso</span><input name="hora_regreso" type="time"></label>
     </div>
+    <div class="opts"><label><input type="checkbox" id="mismodia"> 🔙 Vuelve el mismo día</label><button class="btn sm" type="button" id="ahora" hidden>🕐 Empieza ahora (fecha y hora de inicio)</button></div>
     <label class="f"><span>Lugar</span><input name="lugar" maxlength="200" placeholder="Ej. Parque Murillo Toro, Ibagué"></label>
     <fieldset id="funcset" hidden>
       <legend>🧑‍💼 Funcionario(s) que va(n)</legend>
@@ -197,8 +198,8 @@ legend{font-size:12.5px;font-weight:600;color:var(--muted);padding:0 4px}
       <legend>Personal requerido (solo si se necesita)</legend>
       <div class="quick" id="quick"></div>
       <div id="roles"></div>
-      <label class="f" style="margin-top:8px"><span>🚑 Asignación de vehículo</span><select id="vehsel"><option value="">Agregar vehículo…</option></select></label>
-      <div class="tags" id="vehs"></div>
+      <div class="sub" style="margin-top:10px">🚑 Vehículos asignados (puede marcar varios)</div>
+      <div class="opts" id="vehs"></div>
       <input name="voluntarios" type="hidden" value="0"><div class="resumen" id="resumen"></div>
     </fieldset>
     <label class="f"><span>Descripción / indicaciones</span><textarea name="descripcion" maxlength="4000" placeholder="Uniforme, equipo, punto de encuentro…"></textarea></label>
@@ -254,6 +255,10 @@ legend{font-size:12.5px;font-weight:600;color:var(--muted);padding:0 4px}
       <label class="f"><span>Seccional</span><input name="seccional" maxlength="120" placeholder="CRUZ ROJA COLOMBIANA SECCIONAL TOLIMA"></label>
     </div>
     <label class="f"><span>Cargo (aparece debajo de su firma)</span><textarea name="cargo" rows="3" maxlength="400"></textarea></label>
+    <div><span class="small" style="font-weight:600;color:var(--muted)">✍️ Mi firma digital (se pone sola en el Reporte de salida al pulsar «Firmar»)</span>
+      <canvas id="pfirma" width="600" height="200" style="display:block;width:100%;max-width:420px;aspect-ratio:3/1;border:1px dashed var(--line);border-radius:10px;background:#fff;touch-action:none;margin-top:4px"></canvas>
+      <div class="opts" style="margin-top:6px"><label class="btn sm" style="cursor:pointer">📷 Subir imagen de la firma<input type="file" id="pfirmafile" accept="image/*" hidden></label><button class="btn sm" type="button" id="pfirmaborrar">Borrar firma</button></div>
+      <span class="small" style="color:var(--muted)">Puede firmar con el dedo en el recuadro o subir una foto de su firma en papel blanco.</span></div>
     <div><span class="small" style="font-weight:600;color:var(--muted)">Puedo participar en servicios y reuniones como</span><div id="proles"></div></div>
     <div class="err" id="perr"></div>
     <div class="acts"><button class="btn" value="cancel" formnovalidate>Cancelar</button><button class="btn red" type="submit">Guardar perfil</button></div>
@@ -313,7 +318,7 @@ const sb = () => IncStore.client;
 const ok = r => { if (r.error) throw new Error(r.error.message); return r.data; };
 // categories: Servicios, Eventos, Actividades Seccional (only the team sees and creates these)
 const TIPOS = {futbol:["⚽", "Fútbol", "Servicio"], tj:["📖", "Testigos de Jehová", "Servicio"], gobernacion:["🏛️", "Gobernación", "Servicio"],
-  alcaldia:["🏢", "Alcaldía", "Servicio"], emergencias:["🚨", "Emergencias", "Servicio"], otro:["🧩", "Otro", "Servicio"], "":["📅", "Evento", "Evento"],
+  alcaldia:["🏢", "Alcaldía", "Servicio"], emergencias:["🚨", "Emergencia", "Servicio"], otro:["🧩", "Otro", "Servicio"], "":["📅", "Evento", "Evento"],
   reunion:["🤝", "Reunión", "Actividad Seccional"], salida:["🚐", "Salida", "Actividad Seccional"]};
 const SECCIONAL = ["reunion", "salida"];
 const tipoDe = a => a.tipo === "futbol" || partido(a.titulo) ? "futbol" : (a.tipo in TIPOS ? a.tipo : "");
@@ -439,7 +444,9 @@ function tarjeta(a){
   const det = a.detalles || {}, rn = det.reunion;
   const reu = tipoDe(a) === "reunion" && rn ? `<div class="tags">${rn.nivel ? `<span class="tag">${NIVEL[rn.nivel]}</span>` : ""}${rn.modo ? `<span class="tag">${rn.modo === "virtual" ? "💻 Virtual" : "🏢 Presencial"}</span>` : ""}${(rn.inst || []).map(n => `<span class="tag">${instBadge(n)} ${esc(n)}</span>`).join("")}${rn.otra ? `<span class="tag">${esc(rn.otra)}</span>` : ""}</div>` : "";
   const docs = (det.archivos || []).length && editor !== null && IncStore.user() ? `<div class="tags">${det.archivos.map((d, i) => `<span class="tag"><a href="#" data-doc="${esc(a.id)}:${i}">📎 ${esc(d.nombre)}</a></span>`).join("")}</div>` : "";
-  const roles = vehs + gente + (a.roles || []).filter(r => !r.veh && !r.vol && !r.func).map(r => `<span class="tag${r.nombre ? "" : " open"}" title="${r.nombre ? "" : "Sin asignar"}">${esc(r.rol)}${r.nombre ? ": " + esc(r.nombre) : ""}</span>`).join("");
+  const tagR = r => `<span class="tag${r.nombre ? "" : " open"}" title="${r.nombre ? "" : "Sin asignar"}">${esc(r.rol)}${r.nombre ? ": " + esc(r.nombre) : ""}</span>`;
+  const otros = (a.roles || []).filter(r => !r.veh && !r.vol && !r.func), esC = r => /^coordinador/i.test(r.rol || "");
+  const roles = otros.filter(esC).map(tagR).join("") + vehs + gente + otros.filter(r => !esC(r)).map(tagR).join("");
   const vol = a.voluntarios > 0 ? `<span class="tag vol">👥 ${a.voluntarios} voluntario${a.voluntarios == 1 ? "" : "s"}</span>` : "";
   const reg = a.fecha_regreso || a.hora_regreso ? `Regreso <b>${a.fecha_regreso && a.fecha_regreso !== a.fecha ? esc(cortaF(a.fecha_regreso)) + " " : ""}${hora(a.hora_regreso)}</b>` : "";
   const horas = [a.hora_salida && `Salida de sede <b>${hora(a.hora_salida)}</b>`, a.hora_inicio && `Inicio <b>${hora(a.hora_inicio)}</b>`, reg].filter(Boolean).join(" · ");
@@ -491,13 +498,13 @@ async function cargarVehiculos(){
   if (!vehLista.length) vehLista = ["Móvil 20", "Móvil 42", "Móvil 45", "Ambulancia", "Móvil 6000"];
   pintarVehSel();
 }
-function pintarVehSel(){ $("vehsel").innerHTML = `<option value="">Agregar vehículo…</option>` + (vehLista || []).filter(n => !vehAsig.includes(n)).map(n => `<option>${esc(n)}</option>`).join(""); }
-function verVehs(){
-  $("vehs").innerHTML = vehAsig.map((n, i) => `<span class="tag veh">🚑 ${esc(n)} <button type="button" class="x" data-vq="${i}" aria-label="Quitar ${esc(n)}">✕</button></span>`).join("");
-  pintarVehSel();
+function pintarVehSel(){
+  const l = [...new Set([...(vehLista || []), ...vehAsig])];
+  $("vehs").innerHTML = l.map(n => `<label><input type="checkbox" value="${esc(n)}" ${vehAsig.includes(n) ? "checked" : ""}>🚑 ${esc(n)}</label>`).join("") || `<span class="small">Cargando vehículos…</span>`;
 }
-$("vehsel").onchange = e => { const n = e.target.value; if (n && !vehAsig.includes(n)) vehAsig.push(n); verVehs(); };
-$("vehs").onclick = e => { const b = e.target.closest("[data-vq]"); if (b) { vehAsig.splice(+b.dataset.vq, 1); verVehs(); } };
+const verVehs = pintarVehSel;
+$("vehs").onchange = e => { const n = e.target.value; if (e.target.checked) { if (!vehAsig.includes(n)) vehAsig.push(n); } else vehAsig = vehAsig.filter(x => x !== n); };
+const coordPrimero = l => [...(l || [])].sort((a, b) => (/^coordinador/i.test(b.rol || "") ? 1 : 0) - (/^coordinador/i.test(a.rol || "") ? 1 : 0));
 const esVol = rol => /^voluntari/i.test((rol || "").trim());
 function filaRol(r = {}){
   const d = document.createElement("div"); d.className = "rrow";
@@ -506,7 +513,8 @@ function filaRol(r = {}){
   const req = () => { const v = esVol(ri.value); ni.required = v; ni.placeholder = v ? "Buscar voluntario (obligatorio)" : "Buscar nombre (opcional)"; };
   ri.oninput = () => { req(); resumen(); }; req();
   d.querySelector("button").onclick = () => { d.remove(); resumen(); };
-  $("roles").appendChild(d); resumen(); return d;
+  if (/^coordinador/i.test(r.rol || "")) $("roles").prepend(d); else $("roles").appendChild(d);   // the coordinator always goes first
+  resumen(); return d;
 }
 // counts come from the rows: "3 voluntarios · 1 médico · 1 conductor"
 function resumen(){
@@ -537,6 +545,7 @@ function verTipo(){
   $("inst").hidden = $("frm").querySelector('[name=nivel]:checked')?.value !== "interinstitucional";
   $("doclbl").firstChild.textContent = t === "reunion" ? "📎 Lista de asistencia (PDF o imagen)" : t === "salida" ? "📎 Itinerario u otro documento (PDF o imagen)" : "📎 Adjuntar PDF o imagen";
   $("docs").hidden = !SECCIONAL.includes(t);
+  $("ahora").hidden = t !== "emergencias";
 }
 $("instlist").innerHTML = INST.map(([n]) => `<label><input type="checkbox" value="${esc(n)}">${instBadge(n)} ${esc(n)}</label>`).join("");
 $("nivel").onchange = verTipo;
@@ -550,6 +559,12 @@ const agregar = (inp, arr) => { const n = $(inp).value.trim(); if (n && !arr.inc
 CalPersonas.buscador($("funcin"), {tipo:"funcionario"});
 $("funcadd").onclick = () => agregar("funcin", funcAsig);
 $("funcin").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); $("funcadd").click(); } };
+// "vuelve el mismo día": the return date is the activity date
+function verMismo(){ const f = $("frm"), m = $("mismodia").checked; f.elements.fecha_regreso.disabled = m; if (m) f.elements.fecha_regreso.value = f.elements.fecha.value; }
+$("mismodia").onchange = verMismo;
+$("frm").elements.fecha.addEventListener("change", verMismo);
+$("ahora").onclick = () => { const f = $("frm"), d = new Date(), p = n => String(n).padStart(2, "0");
+  f.elements.fecha.value = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; f.elements.hora_inicio.value = `${p(d.getHours())}:${p(d.getMinutes())}`; verMismo(); };
 $("frm").addEventListener("click", e => { const b = e.target.closest("[data-vx],[data-fx],[data-dx]"); if (!b) return;
   if (b.dataset.fx) funcAsig.splice(+b.dataset.fx, 1); else docsAsig.splice(+b.dataset.dx, 1); verGente(); });
 $("docfile").onchange = async e => { const f = e.target.files[0]; e.target.value = ""; if (!f) return;
@@ -579,6 +594,7 @@ function abrir(a, fecha){
   f.elements.hora_inicio.value = (edit.hora_inicio || "").slice(0, 5);
   f.elements.hora_salida.value = (edit.hora_salida || "").slice(0, 5);
   f.elements.fecha_regreso.value = edit.fecha_regreso || "";
+  $("mismodia").checked = !!edit.fecha_regreso && edit.fecha_regreso === edit.fecha; verMismo();
   f.elements.hora_regreso.value = (edit.hora_regreso || "").slice(0, 5);
   $("roles").innerHTML = ""; (edit.roles || []).filter(r => !r.veh && !r.func).map(r => r.vol ? {rol:"Voluntario", nombre:r.nombre} : r).forEach(filaRol); resumen();
   funcAsig = (edit.roles || []).filter(r => r.func).map(r => r.nombre);
@@ -613,6 +629,7 @@ $("frm").onsubmit = async e => {
           return esVol(rol) ? {rol:"Voluntario", nombre, vol:true} : {rol, nombre}; }).filter(r => r.rol && (!r.vol || r.nombre)).concat(vehAsig.map(n => ({rol:"Vehículo", nombre:n, veh:true})),
         SECCIONAL.includes($("tipo").value) ? funcAsig.map(n => ({rol:"Funcionario", nombre:n, func:true})) : []),
       autor:IncStore.handle?.() || IncStore.user(), actualizado:new Date().toISOString()};
+    a.roles = coordPrimero(a.roles);
     if ($("tipo").value || a.tipo) a.tipo = $("tipo").value || null;
     if (a.tipo === "reunion") { if ($("tipo").value === "reunion" && $("persset").hidden) { a.roles = a.roles.filter(r => r.veh || r.func); a.voluntarios = 0; } }
     const nivel = f.querySelector("[name=nivel]:checked")?.value, modoR = f.querySelector("[name=modo]:checked")?.value;
@@ -623,7 +640,7 @@ $("frm").onsubmit = async e => {
     det.archivos = docsAsig;
     if (Object.keys(det).some(k => k === "reunion" || det.archivos.length) || a.detalles) a.detalles = det;
     for (const d of edit.detalles?.archivos || []) if (!docsAsig.some(x => x.ruta === d.ruta)) S.removeDoc(d.ruta);
-    for (const k of ["fecha_regreso", "hora_regreso"]) { const v = f.elements[k].value || null; if (v || a[k]) a[k] = v; }
+    for (const k of ["fecha_regreso", "hora_regreso"]) { const v = (k === "fecha_regreso" && $("mismodia").checked ? a.fecha : f.elements[k].value) || null; if (v || a[k]) a[k] = v; }
     if (a.fecha_regreso && a.fecha_regreso < a.fecha) throw new Error("el día de regreso es antes de la fecha de la actividad");
     const vieja = edit.foto;
     if (fotoNueva) a.foto = await S.upload(a.id, fotoNueva); else if (fotoQuitada) a.foto = null;
@@ -663,13 +680,15 @@ const Perfil = {
     const loc = Perfil.local();
     if (!IncStore.remote || !IncStore.user()) return loc;
     try { const {data, error} = await sb().from("perfiles").select("*").maybeSingle(); if (error) throw error;
-      if (data) { const p = Object.fromEntries(PCAMPOS.map(k => [k, data[k] ?? ""])); try { localStorage.setItem(PKEY, JSON.stringify({...loc, ...p})); } catch {} return {...loc, ...p}; } } catch {}
+      if (data) { const p = Object.fromEntries(PCAMPOS.map(k => [k, data[k] ?? ""])); if (data.firma) p.firma = data.firma; try { localStorage.setItem(PKEY, JSON.stringify({...loc, ...p})); } catch {} return {...loc, ...p}; } } catch {}
     return loc;
   },
   async save(p){
     try { localStorage.setItem(PKEY, JSON.stringify({...Perfil.local(), ...p})); } catch {}
     if (!IncStore.remote || !IncStore.user()) return "local";
-    const {error} = await sb().from("perfiles").upsert({...p, actualizado:new Date().toISOString()});
+    let {error} = await sb().from("perfiles").upsert({...p, actualizado:new Date().toISOString()});
+    // before perfiles-firma.sql there is no firma column: save the rest, the signature stays on this device
+    if (error && /firma/.test(error.message)) { const {firma, ...resto} = p; ({error} = await sb().from("perfiles").upsert({...resto, actualizado:new Date().toISOString()})); if (!error) return firma ? "sinfirma" : "nube"; }
     if (error) { if (/perfiles/.test(error.message)) return "local"; throw new Error(error.message); }
     return "nube";
   },
@@ -680,17 +699,40 @@ $("miperfil").onclick = async () => {
   for (const k of PCAMPOS) f.elements[k].value = p[k] || (k === "doctipo" ? "C.C." : "");
   const yo = CalPersonas.lista.find(x => x.tipo === "funcionario" && (x.correo === IncStore.user() || (p.nombre && x.nombre === p.nombre)));
   $("proles").innerHTML = CalPersonas.rolesChk(yo?.roles || p.roles || []);
-  $("perr").textContent = ""; $("perfdlg").showModal();
+  $("perr").textContent = ""; $("perfdlg").showModal(); firmaPerfil(p.firma || "");
 };
+// signature pad in Mi perfil: draw with a finger or load a photo (scaled into the 3:1 box, white made transparent)
+let pfirma = "";
+function firmaPerfil(src){
+  const c = $("pfirma"), g = c.getContext("2d"); g.clearRect(0, 0, c.width, c.height); pfirma = src;
+  if (src) { const im = new Image(); im.onload = () => g.drawImage(im, 0, 0, c.width, c.height); im.src = src; }
+}
+(() => {
+  const c = $("pfirma"), g = c.getContext("2d"); let on = false;
+  const pt = e => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) * c.width / r.width, (e.clientY - r.top) * c.height / r.height]; };
+  c.onpointerdown = e => { on = true; c.setPointerCapture(e.pointerId); g.lineWidth = 3; g.lineCap = "round"; g.strokeStyle = "#1a2a6c"; g.beginPath(); g.moveTo(...pt(e)); };
+  c.onpointermove = e => { if (on) { g.lineTo(...pt(e)); g.stroke(); } };
+  c.onpointerup = c.onpointercancel = () => { if (on) { on = false; pfirma = c.toDataURL("image/png"); } };
+  $("pfirmaborrar").onclick = () => firmaPerfil("");
+  $("pfirmafile").onchange = e => { const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+    const im = new Image(); im.onload = () => {
+      g.clearRect(0, 0, c.width, c.height);
+      const k = Math.min(c.width / im.width, c.height / im.height), w = im.width * k, h = im.height * k;
+      g.drawImage(im, (c.width - w) / 2, (c.height - h) / 2, w, h);
+      const d = g.getImageData(0, 0, c.width, c.height), px = d.data;
+      for (let i = 0; i < px.length; i += 4) if (px[i] > 200 && px[i + 1] > 200 && px[i + 2] > 200) px[i + 3] = 0;   // paper → transparent
+      g.putImageData(d, 0, 0); pfirma = c.toDataURL("image/png"); URL.revokeObjectURL(im.src); };
+    im.src = URL.createObjectURL(f); };
+})();
 $("pfrm").onsubmit = async e => {
   if (e.submitter?.value === "cancel") return;
   e.preventDefault(); const f = e.target;
-  try { const datos = Object.fromEntries(PCAMPOS.map(k => [k, f.elements[k].value.trim()]));
+  try { const datos = Object.fromEntries(PCAMPOS.map(k => [k, f.elements[k].value.trim()])); datos.firma = pfirma || null;
     const roles = [...$("proles").querySelectorAll("input:checked")].map(i => i.value);
     const donde = await Perfil.save(datos);
     try { localStorage.setItem(PKEY, JSON.stringify({...Perfil.local(), roles})); } catch {}
     await CalPersonas.guardarMiFicha(datos, IncStore.user(), roles).catch(() => {});
-    $("perfdlg").close(); if (donde === "local") aviso("Perfil guardado en este dispositivo. Para tenerlo en todos sus dispositivos falta correr supabase/perfiles.sql."); }
+    $("perfdlg").close(); if (donde === "sinfirma") aviso("Perfil guardado. La firma quedó solo en este dispositivo: falta correr supabase/perfiles-firma.sql."); else if (donde === "local") aviso("Perfil guardado en este dispositivo. Para tenerlo en todos sus dispositivos falta correr supabase/perfiles.sql."); }
   catch (err) { $("perr").textContent = "No se pudo guardar: " + err.message; }
 };
 
@@ -701,7 +743,7 @@ async function compartir(a){
   if (a.hora_inicio) L.push(`⏰ Inicio: ${hora(a.hora_inicio)}`);
   if (a.fecha_regreso || a.hora_regreso) L.push(`🔙 Regreso: ${a.fecha_regreso && a.fecha_regreso !== a.fecha ? cap(fechaLarga(a.fecha_regreso)) + " " : ""}${hora(a.hora_regreso)}`.trim());
   if (a.lugar) L.push(`📍 ${a.lugar}`);
-  const r = (a.roles || []).map(x => x.veh ? `• 🚑 ${x.nombre}` : `• ${x.rol}${x.nombre ? ": " + x.nombre : " (por asignar)"}`);
+  const r = coordPrimero(a.roles).map(x => x.veh ? `• 🚑 ${x.nombre}` : `• ${x.rol}${x.nombre ? ": " + x.nombre : " (por asignar)"}`);
   if (r.length || a.voluntarios) L.push("", "*Personal*", ...r, ...(a.voluntarios ? [`• ${a.voluntarios} voluntario(s)`] : []));
   if (a.descripcion) L.push("", a.descripcion);
   L.push("", new URL("calendario.html", location.href).href);
