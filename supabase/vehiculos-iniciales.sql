@@ -18,7 +18,13 @@ begin
       ('Móvil 42',   'camioneta'),
       ('Móvil 45',   'pickup'),
       ('Ambulancia', 'ambulancia'),
-      ('Móvil 6000', 'bicicleta')) as t(nombre, clase)
+      ('Móvil 6000', 'bicicleta'),
+      ('Móvil 11',   'camioneta'),
+      ('Móvil 17',   'camioneta'),
+      ('Móvil 22',   'camion'),
+      ('Móvil 10',   'ambulancia'),
+      ('Móvil 130',  'ambulancia'),
+      ('Móvil 135',  'ambulancia')) as t(nombre, clase)
   loop
     select d.id into existe from public.dispositivos d left join public.ubicaciones_nombres n on n.clave = 'd:' || d.id
       where d.tipo = 'vehiculo' and lower(replace(coalesce(n.nombre, d.nombre), 'Movil', 'Móvil')) = lower(v.nombre)

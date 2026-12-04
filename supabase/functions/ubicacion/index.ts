@@ -105,7 +105,15 @@ async function handle(req: Request): Promise<Response> {
   const {data: dev, error} = await admin.from("dispositivos").select("id,nombre,tipo,activo,clase").eq("clave_hash", await sha256(key)).maybeSingle();
   if (error) return json({error: "No se pudo leer la tabla dispositivos (¿se corrió ubicaciones.sql?): " + error.message}, 500);
   if (!dev || !dev.activo) return json({error: "Clave de dispositivo no válida o desactivada"}, 403);
-  // "Terminar recorrido" (owntracks.html): the vehicle is parked where the driver is standing (the garage) and
+  // ?clave=KEY&estado=1 = what the dashboard knows about this vehicle, for the driver's "Mi vehículo" panel: when the
+  // last position arrived and whether it is paused or parked. It is how the panel knows OwnTracks really is sending.
+  if (url.searchParams.has("estado") && !pos) {
+    const {data: u, error: eu} = await admin.from("ubicaciones").select("creado,fuente,estado,fin_en").eq("clave", `d:${dev.id}`).maybeSingle();
+    if (eu) return json({error: eu.message}, 500);
+    return json({ok: true, ahora: new Date().toISOString(), ultimo: u && u.fuente !== "estacionado" ? u.creado : null,
+      estado: u?.estado ?? null, fin_en: u?.fin_en ?? null});
+  }
+  // "Terminar recorrido" (Mi vehículo panel): the vehicle is parked where the driver is standing (the garage) and
   // stays there: later positions from this key are ignored until the driver connects again (?inicio=1).
   // "Pausar" works the same way (pinned where it is, positions ignored) but does not end the day; "Reanudar" = ?inicio=1
   const parar = url.searchParams.has("fin") ? "fin" : url.searchParams.has("pausa") ? "pausa" : null;

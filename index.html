@@ -73,10 +73,10 @@ header button:focus-visible{outline-color:#fff}
 .miveh .mvt{display:flex;flex-direction:column;flex:1;min-width:0;line-height:1.3}
 .miveh .mvk{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
 .miveh .mvt b{font-size:17px}
-.miveh .mvs{font-size:13px;color:var(--muted)}.miveh .mvs.ok{color:#1e8e3e}.miveh .mvs.pa{color:#b86e00}.miveh .mvs.fin{font-weight:600}
+.miveh .mvs{font-size:13px;color:var(--muted)}.miveh .mvs.ok{color:#1e8e3e}.miveh .mvs.pa{color:#b86e00}.miveh .mvs.fin{font-weight:600}.miveh .mvs.wa{color:#b86e00;font-weight:600}
 .miveh .mvbig{display:block;width:100%;box-sizing:border-box;text-align:center;border:0;border-radius:12px;padding:14px;margin:10px 0 0;
   font:inherit;font-weight:700;font-size:18px;color:#fff;text-decoration:none;cursor:pointer;background:var(--navy)}
-.miveh .mvbig.go{background:var(--red);transition:background .2s}.miveh .mvbig.go.ok{background:#1e8e3e}
+.miveh .mvbig.go{background:var(--red);transition:background .2s}.miveh .mvbig.go.ok{background:#1e8e3e}.miveh .mvbig.go.wa{background:#e68a00;font-size:16px}
 .miveh .mvbig.pause{background:#e68a00}.miveh .mvbig.run{background:#1e8e3e}
 .miveh .mvbig:disabled{opacity:.35;cursor:default}
 .miveh .mvrow{display:flex;gap:8px}.miveh .mvrow .mvbig{flex:1}
@@ -86,6 +86,36 @@ header button:focus-visible{outline-color:#fff}
 .miveh .mvd summary{font-weight:600;cursor:pointer}.miveh .mvd ol{padding-left:20px;margin:6px 0}.miveh .mvd li{margin:4px 0}
 .miveh .mvd code{font-size:12px;word-break:break-all}
 @media (prefers-color-scheme:dark){.miveh .mvbig{background:#2f4f86}}
+/* 📋 Predeberes inside Mi vehículo */
+.miveh .mvbig.pre{background:#fff;color:var(--red);border:2px solid var(--red)}
+.miveh .mvbig.cancel{background:var(--muted)}
+.miveh .mvav{margin:8px 0 0;padding:6px 10px;border-radius:8px;background:rgba(230,138,0,.14);color:#8a5200;font-weight:600;font-size:13px}
+.miveh .mvav.mal{background:rgba(200,16,46,.12);color:var(--red)}
+.miveh .mvpre{margin:10px 0 0;padding:8px 10px;border-radius:8px;font-size:13px;display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.miveh .mvpre.ok{background:rgba(30,142,62,.1)}
+.miveh .mvform{margin-top:10px;border:1px solid var(--line);border-radius:10px;padding:10px}
+.miveh .mvform h3{margin:0 0 4px;font-size:16px}.miveh .mvform h4{margin:12px 0 4px;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.3px}
+.miveh .mvauto{margin:2px 0;font-size:13px}.miveh .mvhint{margin:6px 0;font-size:12px;color:var(--muted)}
+.miveh .mvlink{border:0;background:none;color:var(--navy);text-decoration:underline;font:inherit;cursor:pointer;padding:0}
+.miveh .mvcond{display:grid;gap:6px;margin-top:6px}
+.miveh .mvcond input,.miveh .mvform textarea{font:inherit;font-size:16px;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--fg);width:100%;box-sizing:border-box}
+.miveh .mvform textarea{margin-top:10px}
+.miveh .mvits{display:grid;gap:4px}
+.miveh .mvit{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;text-align:left;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--fg);font:inherit;font-size:14px;cursor:pointer}
+.miveh .mvit b{color:#1e8e3e;white-space:nowrap}
+.miveh .mvit.mal{border-color:var(--red);background:rgba(200,16,46,.08)}.miveh .mvit.mal b{color:var(--red)}
+.miveh .mvseg{display:flex;gap:6px}.miveh .mvseg button{flex:1;padding:9px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--fg);font:inherit;font-weight:600;cursor:pointer}
+.miveh .mvseg button[aria-pressed=true]{background:var(--navy);border-color:var(--navy);color:#fff}
+.miveh .mvmun{font:inherit;font-size:16px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--fg);margin-left:6px;width:12em}
+/* 🚑 Vehículos: ficha, predeberes and expiry warnings */
+#vehdlg .vpl{font-size:12px;font-weight:600;color:var(--muted);margin-left:6px;letter-spacing:.5px}
+#vehdlg .vf{font-size:12px;color:var(--muted)}
+#vehdlg .vav{font-size:12px;font-weight:600;color:#8a5200}#vehdlg .vav.mal{color:var(--red)}
+#vehdlg .vficha{display:grid;gap:8px;max-width:360px}#vehdlg .vficha label{display:grid;gap:2px;font-size:13px}
+#vehdlg .vficha input{font:inherit;font-size:16px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--fg)}
+.vehavisos{background:#fff7e8;border:1px solid #e6a23c;border-left:5px solid #e68a00;border-radius:10px;padding:8px 12px;margin:10px 0;font-size:13px;color:#5a3a00;display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.vehavisos b.mal{color:var(--red)}
+@media (prefers-color-scheme:dark){.vehavisos{background:#3a2a10;color:#f3d9a8}.miveh .mvav{color:#f0b45c}#vehdlg .vav{color:#f0b45c}}
 .status{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;font-size:13px;color:var(--muted)}
 .pill{display:inline-flex;align-items:center;gap:6px;padding:2px 10px;border-radius:999px;font-weight:500;font-size:12px;border:1px solid currentColor}
 .pill.ok{color:var(--ok)} .pill.warn{color:var(--warn)} .pill.bad{color:var(--bad)}
@@ -846,8 +876,8 @@ const fmtPeople = n => n == null ? "sin dato" : n < 10 ? "menos de 10" : "~" + (
 <script src="mapadd.js?v=1"></script>
 <script src="alertas.js?v=4" defer></script>
 <script src="enviar-alerta.js?v=2" defer></script>
-<script src="ubicaciones.js?v=22"></script>
-<script src="mivehiculo.js?v=1"></script>
+<script src="ubicaciones.js?v=24"></script>
+<script src="mivehiculo.js?v=4"></script>
 <script>
 
 // Incidents on the dashboard: a pane with one card per incident and a map layer with markers and boundaries.

@@ -132,6 +132,7 @@ if (btn) {
 
 /* ---------------- map layer ---------------- */
 let map = null, ctrl = null, layer = null, trail = null, channel = null, marks = {}, rows = {}, tick = null, shown = false;
+let admin = false;   // public.admins = coordinators: ficha of the vehicles, manual kilometraje, predeberes download
 const COLORS = {persona:"#1f6fb2", vehiculo:"#c8102e"};
 // white boxy 5-door wagon with a red cross, nose to the right (the Cruz Roja Tolima "móviles")
 const CAR = `<svg viewBox="0 0 48 30" width="44" height="27.5" aria-hidden="true">
@@ -175,9 +176,20 @@ const AMBU = `<svg viewBox="0 0 48 30" width="44" height="27.5" aria-hidden="tru
   <rect x="43" y="19.4" width="3.4" height="2.2" rx=".6" fill="#8a97a8"/><rect x="43.4" y="13.8" width="2" height="2" rx=".5" fill="#f2b13a"/>
   <circle cx="11.5" cy="23" r="4.6" fill="#1d2430"/><circle cx="11.5" cy="23" r="1.9" fill="#c9cfd8"/>
   <circle cx="37.5" cy="23" r="4.6" fill="#1d2430"/><circle cx="37.5" cy="23" r="1.9" fill="#c9cfd8"/></svg>`;
-const ICONS = {camioneta:CAR, pickup:PICKUP, ambulancia:AMBU, bicicleta:BIKE};
+// white box truck (Móvil 22): cab on the right, cargo box with a red cross, dual rear wheels
+const CAMION = `<svg viewBox="0 0 48 30" width="44" height="27.5" aria-hidden="true">
+  <rect x="2.5" y="3" width="29" height="18.6" rx="1.4" fill="#fff" stroke="#0b2a5b" stroke-width="1.4"/>
+  <path d="M31.6 8.4H38.6L43.2 14.2H44.4Q45.8 14.6 45.8 16.2V21.4Q45.8 22.8 44.4 22.8H31.6Z" fill="#fff" stroke="#0b2a5b" stroke-width="1.4" stroke-linejoin="round"/>
+  <path d="M33.6 10.2H38L41.4 14.2H33.6Z" fill="#5b7fa6"/>
+  <path d="M12.6 8.6H16V5.2H19.4V8.6H22.8V12H19.4V15.4H16V12H12.6Z" fill="#c8102e"/>
+  <path d="M2.6 17H31.4" stroke="#c8102e" stroke-width="1.6"/>
+  <rect x="43.2" y="19.4" width="3" height="2.2" rx=".6" fill="#8a97a8"/><rect x="43.6" y="15.6" width="1.8" height="1.8" rx=".5" fill="#f2b13a"/>
+  <circle cx="9" cy="23.4" r="4.4" fill="#1d2430"/><circle cx="9" cy="23.4" r="1.8" fill="#c9cfd8"/>
+  <circle cx="17.4" cy="23.4" r="4.4" fill="#1d2430"/><circle cx="17.4" cy="23.4" r="1.8" fill="#c9cfd8"/>
+  <circle cx="38.4" cy="23.4" r="4.4" fill="#1d2430"/><circle cx="38.4" cy="23.4" r="1.8" fill="#c9cfd8"/></svg>`;
+const ICONS = {camioneta:CAR, pickup:PICKUP, ambulancia:AMBU, camion:CAMION, bicicleta:BIKE};
 // vehicle types offered in the panel: [clase, emoji, name]
-const CLASES = [["camioneta", "🚙", "Camioneta"], ["pickup", "🛻", "Pickup"], ["ambulancia", "🚑", "Ambulancia"], ["bicicleta", "🚲", "Bicicleta"]];
+const CLASES = [["camioneta", "🚙", "Camioneta"], ["pickup", "🛻", "Pickup"], ["ambulancia", "🚑", "Ambulancia"], ["camion", "🚚", "Camión"], ["bicicleta", "🚲", "Bicicleta"]];
 const shape = r => ICONS[r?.clase] || CAR;
 // unit number shown on the marker: "Móvil 20" -> "20", "MOVIL 007" -> "007"
 const unidad = n => (String(n || "").match(/(\d+)(?!.*\d)/) || [])[1] || "";
@@ -205,7 +217,7 @@ const popup = r => `<div class="locpop"><b>${esc(r.nombre)}</b>${r.estado === "f
   ${km(r)}
   <div class="locbtns"><button type="button" class="btn" data-trail="${esc(r.clave)}">Recorrido 24 h · exportar</button>
   ${/^[dt]:/.test(r.clave) ? `<button type="button" class="btn" data-rename="${esc(r.clave)}">Cambiar nombre</button>
-    <button type="button" class="btn" data-odo="${esc(r.clave)}">Odómetro</button>
+    ${admin ? `<button type="button" class="btn" data-odo="${esc(r.clave)}">Kilometraje</button>` : ""}
     ${r.estado ? `<button type="button" class="btn" data-est="${esc(r.clave)}" data-v="">▶ Reiniciar</button>`
       : `<button type="button" class="btn" data-est="${esc(r.clave)}" data-v="pausa">⏸ Pausar</button>`}<button type="button" class="btn" data-est="${esc(r.clave)}" data-v="fin">🅿 Terminar recorrido</button>` : ""}
   ${/^d:\d+$/.test(r.clave) ? `<button type="button" class="btn" data-popqr="${esc(r.clave.slice(2))}">Código QR</button>` : ""}</div></div>`;
@@ -336,7 +348,7 @@ async function estado(clave, v){
 // "Odómetro": the team types the vehicle's real odometer reading; from then on the GPS kilometres add to it
 async function odometro(clave){
   const r = rows[clave]; if (!r) return;
-  const v = prompt(`Lectura actual del odómetro de ${r.nombre}, en km (la que marca el tablero del vehículo):`,
+  const v = prompt(`Kilometraje de ${r.nombre}, en km (por ejemplo la lectura del tablero del vehículo). Desde ahí se suman los km del GPS:`,
     r.km_total != null ? Math.round(r.km_total) : "");
   if (v === null || !v.trim()) return;
   const n = Number(v.replace(/[.\s]/g, "").replace(",", "."));
@@ -347,6 +359,7 @@ async function odometro(clave){
 }
 function on(){
   if (shown) return; shown = true;
+  IncStore.esAdmin().then(a => { admin = a; }); avisosFicha();
   ctrl.addOverlay(layer, "Equipo y vehículos en vivo"); layer.addTo(map);
   load();
   channel = sb.channel("ubicaciones-vivo")
@@ -397,7 +410,7 @@ const card = (v, svg) => `<div class="vehcard"><div class="vhd">${shape(v)}<div>
   ${svg}<p><b>Conductor:</b> escanee este código con la cámara del celular para enviar la ubicación como <b>${esc(v.nombre)}</b>
   (necesita la aplicación OwnTracks). Al cambiar de vehículo, escanee el código del otro.
   El tablero muestra <b>🚑 Mi vehículo</b> con Pausar, Reiniciar y Terminar recorrido.</p></div>`;
-let vehs = [], vmsg = "", admin = false, editando = false;
+let vehs = [], vmsg = "", editando = false;
 // status in the panel, from the live table: fuera de servicio (after Terminar recorrido), en pausa, or en servicio
 const servicio = v => { const r = rows["d:" + v.id]; if (!r) return `<span class="vs">Sin datos hoy</span>`;
   return r.estado === "fin" ? `<span class="vs off">Recorrido terminado ${esc(IncUtil.hora(r.fin_en || r.creado))}</span><span class="vdir" data-dir="${r.lat},${r.lon}">${esc(direccionGuardada(r.lat, r.lon) || "")}</span>`
@@ -429,10 +442,81 @@ function llenarDirecciones(){
     el.textContent = "buscando dirección…";
     direccion(lat, lon).then(t => { el.textContent = t || `${lat.toFixed(5)}, ${lon.toFixed(5)}`; }); }
 }
+/* ---------------- Ficha (placa, SOAT, tecnomecánica, aceite), predeberes and expiry warnings (supabase/predeberes.sql) ---------------- */
+let fichas = {}, ficha = null, pdb = {desde:"", hasta:"", msg:""};
+const fechaCorta = iso => new Date(iso + "T12:00:00Z").toLocaleDateString("es-CO", {day:"numeric", month:"short", timeZone:"UTC"});
+const avisoTxt = a => `${a.que} ${a.dias < 0 ? `vencido desde el ${fechaCorta(a.hasta)}` : a.dias === 0 ? "vence hoy" : `vence en ${a.dias} día${a.dias === 1 ? "" : "s"}`}`;
+async function cargarFichas(){
+  const {data, error} = await sb.rpc("fichas_vehiculos");
+  fichas = error ? {} : Object.fromEntries(data.map(f => [f.id, f]));
+  return !error;
+}
+// on the main page, for the signed-in team: a strip when a SOAT, tecnomecánica or oil change is 2 weeks away or overdue
+async function avisosFicha(){
+  if (!(await cargarFichas())) return;
+  const names = Object.fromEntries(((await sb.rpc("vehiculos")).data || []).filter(v => v.activo).map(v => [v.id, v.nombre]));
+  const list = Object.values(fichas).filter(f => names[f.id]).flatMap(f => (f.avisos || []).map(a => ({...a, v:names[f.id]})));
+  let el = document.getElementById("vehavisos");
+  if (!list.length) { el?.remove(); return; }
+  if (!el) { el = document.createElement("div"); el.id = "vehavisos"; el.className = "vehavisos";
+    (document.getElementById("miveh") || document.querySelector("header"))?.after(el); }
+  list.sort((a, b) => a.dias - b.dias);
+  el.innerHTML = `<span>⚠ ${list.map(a => `<b class="${a.dias < 0 ? "mal" : ""}">${esc(a.v)}</b>: ${esc(avisoTxt(a))}`).join(" · ")}</span>
+    ${vbtn ? `<button type="button" class="btn" data-vehavisos>Ver vehículos</button>` : ""}`;
+}
+document.addEventListener("click", e => { if (e.target.closest?.("[data-vehavisos]")) openVeh(); });
+function fichaHtml(v){
+  const f = fichas[v.id] || {};
+  return `<h4 class="infh">📋 Ficha de ${esc(v.nombre)}</h4>
+    <form class="vficha" data-vficha="${v.id}">
+      <label>Placa <input name="placa" value="${esc(f.placa || "")}" maxlength="10" autocapitalize="characters" placeholder="ABC123"></label>
+      <label>SOAT vigente hasta <input type="date" name="soat" value="${f.soat_hasta || ""}"></label>
+      <label>Tecnomecánica vigente hasta <input type="date" name="tecno" value="${f.tecno_hasta || ""}"></label>
+      <label>Último cambio de aceite <input type="date" name="aceite" value="${f.aceite_fecha || ""}" max="${hoyCO()}"></label>
+      <label>Kilometraje (km) <input name="km" inputmode="numeric" value="${f.km != null ? Math.round(f.km) : ""}" placeholder="152300"></label>
+      <p class="sub">El kilometraje se suma solo con el GPS. Cámbielo aquí solo para ponerlo igual al del tablero del vehículo.
+        Se avisa cuando faltan 2 semanas para el SOAT o la tecnomecánica, y para el cambio de aceite (cada 3 meses).</p>
+      <p>${vmsg}</p>
+      <p><button class="btn new">Guardar</button> <button type="button" class="btn" data-vback>Volver</button></p>
+    </form>`;
+}
+function predeberesHtml(){
+  if (!admin) return "";
+  if (!pdb.desde) { pdb.hasta = hoyCO(); pdb.desde = addDays(pdb.hasta, -6); }
+  return `<h4 class="infh">📋 Predeberes</h4>
+    <div class="infq"><label>Desde <input type="date" id="pdbd" value="${pdb.desde}"></label><label>Hasta <input type="date" id="pdbh" value="${pdb.hasta}"></label></div>
+    <div class="infq"><button type="button" class="btn new" data-pdb="xls">⬇ Descargar para Excel</button></div>
+    ${pdb.msg ? `<p>${pdb.msg}</p>` : ""}
+    <p class="sub">Una fila por inspección, con las mismas columnas del formulario de Google que se usaba antes.</p>`;
+}
+async function descargarPredeberes(){
+  const {data, error} = await sb.rpc("predeberes_lista", {desde:pdb.desde, hasta:pdb.hasta});
+  if (error) { pdb.msg = `<span class="err">${/predeberes_lista|function|schema cache/i.test(error.message) ? "Falta correr supabase/predeberes.sql." : esc(error.message)}</span>`; return renderVeh(); }
+  if (!data.length) { pdb.msg = "No hay predeberes en esas fechas."; return renderVeh(); }
+  pdb.msg = "";
+  // same columns as the Google Forms sheet used before ("Formato de inspección pre operacional vehicular"), then document and phone
+  const items = window.MiVehiculo?.ITEMS || [];
+  const q = v => v == null ? "" : /[;"\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v);
+  const co = (iso, o) => new Date(iso).toLocaleString("es-CO", {timeZone:"America/Bogota", hour12:false, ...o});
+  const lines = [["Marca temporal", "NOMBRE DEL CONDUCTOR", "FECHA", "HORA", "MUNICIPIO", "TIPO DE VEHICULO", "No. DE PLACA", "No. DE MOVIL", "KILOMETRAJE",
+      ...items.map(i => i[1]), "FUGAS O FALLAS MECANICAS", 'SI LA RESPUESTA ANTERIOR FUE "SI" DESCRIBA LA SITUACIÓN', "CONCEPTO OPERACIONAL",
+      "DESCRIBA LAS NOVEDADES IDENTIFICADAS", "TIPO DE DOCUMENTO", "DOCUMENTO", "CELULAR"].map(q).join(";"),
+    ...data.map(r => [co(r.creado, {day:"2-digit", month:"2-digit", year:"numeric", hour:"2-digit", minute:"2-digit", second:"2-digit"}).replace(",", ""),
+      r.conductor, r.dia.split("-").reverse().join("/"), co(r.creado, {hour:"2-digit", minute:"2-digit"}), r.municipio, r.tipo, r.placa, r.movil,
+      r.km != null ? Math.round(r.km) : "",
+      ...items.map(([id]) => ({ok:"Cumple", mal:"No cumple"})[r.respuestas?.[id]] || ""), r.fugas ? "SI" : "NO", r.fugas_desc,
+      r.apto === false ? "No Apto para operar" : "Apto para operar", r.observaciones, r.doctipo, r.docnum, r.cel].map(q).join(";"))];
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob(["﻿" + lines.join("\r\n") + "\r\n"], {type:"text/csv;charset=utf-8"}));
+  a.download = `predeberes-${pdb.desde}-a-${pdb.hasta}.csv`; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  renderVeh();
+}
 async function renderVeh(){
-  const [{data, error}, ad] = await Promise.all([sb.rpc("vehiculos"), sb.rpc("es_admin")]);
+  const [{data, error}, ad] = await Promise.all([sb.rpc("vehiculos"), sb.rpc("es_admin"), cargarFichas()]);
   if (error) { vbody().innerHTML = `<p class="err">${/vehiculos|function|schema cache/i.test(error.message) ? "Falta correr la última versión de supabase/ubicaciones.sql." : esc(error.message)}</p>`; return; }
   vehs = data; admin = ad.data === true; if (!admin) editando = false;
+  if (ficha && admin) { const v = vehs.find(x => x.id === ficha); if (v) { vbody().innerHTML = fichaHtml(v); return; } }
+  ficha = null;
   // ✏ Editar (top right, administrators only): Agregar, type and Eliminar appear only while editing
   const eb = document.getElementById("vehedit");
   if (eb) { eb.hidden = !admin; eb.textContent = editando ? "✓ Listo" : "✏ Editar"; eb.setAttribute("aria-pressed", editando); }
@@ -442,15 +526,23 @@ async function renderVeh(){
       <button class="btn new">＋ Agregar</button></form>` : ""}
     ${vmsg ? `<p>${vmsg}</p>` : ""}
     <ul class="vehlist">${vehs.filter(v => ed || v.activo).map(v => `<li class="${v.activo ? "" : "off"}"><span class="vi">${shape(v)}</span>
-      <span class="vt"><b>${esc(v.nombre)}</b>${v.activo ? servicio(v) : `<span class="vs">Desactivado</span>`}</span>
+      <span class="vt"><b>${esc(v.nombre)}${fichas[v.id]?.placa ? `<span class="vpl">${esc(fichas[v.id].placa)}</span>` : ""}</b>${v.activo ? servicio(v) + fichaFila(v) : `<span class="vs">Desactivado</span>`}</span>
       <span class="vq">${v.activo ? `<button type="button" class="btn" data-vqr="${v.id}">Código QR</button>` : ""}</span>
-      ${ed ? `<span class="vb"><select data-vclase="${v.id}" aria-label="Tipo de ${esc(v.nombre)}">${CLASES.map(([k, e]) => `<option value="${k}"${v.clase === k ? " selected" : ""}>${e}</option>`).join("")}</select>
+      ${ed ? `<span class="vb"><button type="button" class="btn" data-vficha="${v.id}">📋 Ficha</button><select data-vclase="${v.id}" aria-label="Tipo de ${esc(v.nombre)}">${CLASES.map(([k, e]) => `<option value="${k}"${v.clase === k ? " selected" : ""}>${e}</option>`).join("")}</select>
       ${v.activo ? "" : `<button type="button" class="btn" data-von="${v.id}" data-a="1">Activar</button>`}
       <button type="button" class="btn del" data-vdel="${v.id}">🗑 Eliminar</button></span>` : ""}</li>`).join("") || "<li>Aún no hay vehículos.</li>"}</ul>
     ${ed ? "" : `<p class="sub">Cada vehículo tiene su código QR: el conductor lo escanea con su celular y desde ese momento el celular envía la ubicación como ese vehículo.</p>
     ${historialHtml()}
-    ${informeHtml()}`}`;
+    ${informeHtml()}
+    ${predeberesHtml()}`}`;
   llenarDirecciones();
+}
+// under the status: predeberes of today, km and the warnings of the ficha
+function fichaFila(v){
+  const f = fichas[v.id]; if (!f) return "";
+  const hoy = f.predeber_dia === hoyCO();
+  return `<span class="vf">${hoy ? `📋 Predeberes hoy ✓${f.predeber_malos ? ` · <b class="vav mal">${f.predeber_malos} en mal estado</b>` : ""}` : "📋 Sin predeberes hoy"}${f.km != null ? ` · ${nf(f.km, 0)} km` : ""}</span>
+    ${(f.avisos || []).map(a => `<span class="vav${a.dias < 0 ? " mal" : ""}">⚠ ${esc(avisoTxt(a))}</span>`).join("")}`;
 }
 async function showQr(id, nueva = false){
   const v = vehs.find(x => x.id === id); if (!v) return;
@@ -466,7 +558,9 @@ async function showQr(id, nueva = false){
   vbody().innerHTML = `${card(v, svg)}
     <p><button type="button" class="btn new" data-vprint="${id}">🖨 Imprimir</button> <button type="button" class="btn" data-vback>Volver</button></p>
     <p class="sub">Quien tenga este código puede enviar posiciones como ${esc(v.nombre)}. Si se pierde, desactive el vehículo o pídale clave nueva.</p>
-    <details><summary>Enlace del código</summary><p><a href="${esc(link)}" target="_blank" rel="noopener">Abrir en este celular</a></p></details>`;
+    <p><button type="button" class="btn" data-vusar="${id}">📲 Usar este celular para ${esc(v.nombre)}</button></p>
+    <p class="sub">Para el conductor que abre el tablero desde el ícono en la pantalla de inicio: así el panel Mi vehículo queda en esa app.</p>`;
+  vbody().dataset.usar = JSON.stringify({n:v.nombre, k:clave, t:unidad(v.nombre)});
   vbody().dataset.print = card(v, await qrSvg(link, 420));
 }
 async function openVeh(qrId){
@@ -558,6 +652,18 @@ if (vbtn) {
     const {data:id, error} = await sb.rpc("crear_vehiculo", {nombre:f.n.value.trim(), clase:f.c.value});
     vmsg = error ? `<span class="err">${esc(error.message)}</span>` : "";
     await renderVeh(); if (!error) showQr(id); });
+  document.addEventListener("submit", async e => { const f = e.target.closest?.("[data-vficha]"); if (!f) return; e.preventDefault();
+    const id = +f.dataset.vficha, bt = f.querySelector("button:not([type])"); if (bt.disabled) return; bt.disabled = true;
+    const {error} = await sb.rpc("ficha_vehiculo", {id, placa:f.placa.value.trim() || null, soat_hasta:f.soat.value || null,
+      tecno_hasta:f.tecno.value || null, aceite_fecha:f.aceite.value || null});
+    let err = error?.message;
+    const km = f.km.value.trim(), antes = fichas[id]?.km;
+    if (!err && km) { const n = Number(km.replace(/[.\s]/g, "").replace(",", "."));
+      if (!isFinite(n) || n < 0) err = "Escriba el kilometraje solo con números, por ejemplo 152300.";
+      else if (antes == null || Math.round(antes) !== Math.round(n)) { const r = await sb.rpc("fijar_odometro", {clave:"d:" + id, km:n}); err = r.error?.message;
+        if (!err && rows["d:" + id]) put({...rows["d:" + id], km_total:n}); } }
+    if (err) { vmsg = `<span class="err">${/ficha_vehiculo|function|schema cache/i.test(err) ? "Falta correr supabase/predeberes.sql." : esc(err)}</span>`; bt.disabled = false; return renderVeh(); }
+    ficha = null; vmsg = "Ficha guardada."; await renderVeh(); avisosFicha(); });
   document.addEventListener("change", async e => { const sel = e.target.closest?.("[data-vclase]"); if (!sel) return;
     const {error} = await sb.rpc("clase_vehiculo", {id:+sel.dataset.vclase, clase:sel.value});
     vmsg = error ? `<span class="err">${esc(error.message)}</span>` : ""; renderVeh(); });
@@ -579,10 +685,15 @@ if (vbtn) {
       const v = vehs.find(x => String(x.id) === hist.v); if (!v) return;
       vdlg().close(); document.getElementById("map")?.scrollIntoView({behavior:"smooth", block:"center"});
       showTrail("d:" + v.id, hist.desde, hist.hasta, v.nombre); return; }
+    if (b.dataset.pdb) { pdb.desde = vbody().querySelector("#pdbd").value || pdb.desde; pdb.hasta = vbody().querySelector("#pdbh").value || pdb.hasta;
+      if (pdb.hasta < pdb.desde) [pdb.desde, pdb.hasta] = [pdb.hasta, pdb.desde];
+      return descargarPredeberes(); }
+    if (b.dataset.vficha) { ficha = +b.dataset.vficha; vmsg = ""; return renderVeh(); }
     if (b.dataset.vqr) showQr(+b.dataset.vqr);
     else if (b.dataset.vnew) showQr(+b.dataset.vnew, true);
     else if (b.dataset.vprint) printQr();
-    else if ("vback" in b.dataset) renderVeh();
+    else if (b.dataset.vusar) { const u = JSON.parse(vbody().dataset.usar || "null"); if (u && window.MiVehiculo) { vdlg().close(); MiVehiculo.usar(u.n, u.k, u.t); } }
+    else if ("vback" in b.dataset) { ficha = null; vmsg = ""; renderVeh(); }
     else if (b.dataset.vdel) { const v = vehs.find(x => x.id === +b.dataset.vdel);
       if (!confirm(`¿Eliminar ${v?.nombre}?\n\nSe borra el vehículo y su código QR deja de servir. No se puede deshacer.\nSus km de días pasados se conservan en el informe semanal.`)) return;
       const {error} = await sb.rpc("eliminar_vehiculo", {id:+b.dataset.vdel});

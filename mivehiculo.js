@@ -2,7 +2,13 @@
    A vehicle's QR opens index.html#veh=1&n=<name>&k=<key>&t=<number> (old QRs open owntracks.html, which forwards here).
    The phone remembers that vehicle (localStorage "crt-mi-vehiculo" = {n, k, t, c, e, f, h}) and the main page shows a
    panel with Conectar a OwnTracks (red, green once connected), Pausar / Reiniciar and Terminar recorrido.
-   The key travels after "#", which the browser never sends to any server. Works signed in or not. */
+   The panel always shows while a vehicle is remembered: "Ocultar" only lasts until the page or app is opened again.
+   An installed home-screen app keeps its own storage (iPhone): there the vehicle is loaded from 🚑 Vehículos >
+   Código QR > "Usar este celular" (MiVehiculo.usar), since a QR scanned with the camera opens Safari instead.
+   The key travels after "#", which the browser never sends to any server. Works signed in or not.
+   📋 Predeberes (supabase/predeberes.sql): the daily pre-operational check, inside this same box. Everything that can be
+   automatic is: the driver comes from 👤 Mi perfil, the vehicle, placa and kilometraje from the dashboard; every point starts
+   as "Bien" and the driver only taps what is wrong. Saved with the vehicle's key (mi_vehiculo / guardar_predeber). */
 (() => {
   const KEY = "crt-mi-vehiculo";
   const st = { get(){ try { return JSON.parse(localStorage.getItem(KEY)) || null; } catch { return null; } },
@@ -17,8 +23,8 @@
   if (/(?:^#|&)veh=/.test(location.hash)) {
     const p = new URLSearchParams(location.hash.slice(1)), k = p.get("k") || "";
     if (valida(k)) { const prev = st.get();
-      st.set(prev?.k === k ? {...prev, n:p.get("n") || prev.n, t:p.get("t") || prev.t || "", h:0}
-        : {n:p.get("n") || "Vehículo", k, t:p.get("t") || "", c:0, e:"", h:0}); }
+      st.set(prev?.k === k ? {...prev, n:p.get("n") || prev.n, t:p.get("t") || prev.t || ""}
+        : {n:p.get("n") || "Vehículo", k, t:p.get("t") || "", c:0, e:""}); }
     else if (p.get("k")) aviso = "Este código QR no tiene una clave de vehículo válida. Pida un QR nuevo en el tablero (🚑 Vehículos).";
     history.replaceState(null, "", location.pathname + location.search);
   }
@@ -33,11 +39,78 @@
   const config = m => {
     const url = `${BASE}?clave=${m.k}`, tid = (m.t || "").slice(-2) || "CR";
     const cfg = {_type:"configuration", mode:3, url, auth:false, usePassword:false, tid,
-      deviceId:m.n.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^\w]+/g, "-").replace(/^-+|-+$/g, "").toLowerCase().slice(0, 30) || "vehiculo",
+      deviceId:m.n.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\w]+/g, "-").replace(/^-+|-+$/g, "").toLowerCase().slice(0, 30) || "vehiculo",
       monitoring:2, pubExtendedData:true, locatorInterval:30, moveModeLocatorInterval:30, locatorDisplacement:30};
     const enlace = c => "owntracks:///config?inline=" + encodeURIComponent(btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(c)))));
     return {url, tid, link:enlace(cfg), quiet:enlace({...cfg, monitoring:-1})};
   };
+
+  // what the server says (?estado=1): when the last position arrived, and whether the vehicle is paused or parked.
+  // "Conectado" is shown only when OwnTracks really sent a position lately, not just because the button was tapped.
+  // sv = null until the first answer (or when the server function is an older version without ?estado).
+  let sv = null, svMsg = "", oculto = false;
+  const RECIENTE = 15 * 60e3;   // OwnTracks in Move mode sends every 30 s or 30 m; a parked phone can be quiet a while
+  const hace = ms => { const min = Math.round(ms / 60e3);
+    return min < 1 ? "hace menos de 1 min" : min < 60 ? `hace ${min} min` : min < 1440 ? `hace ${Math.floor(min / 60)} h ${min % 60} min` : `hace ${Math.floor(min / 1440)} d`; };
+
+  // ---- 📋 Predeberes: the questions of the "Formato de inspección pre operacional vehicular" used until now (Google Forms),
+  // in its order, so the download has the same columns. [id, label as in the form, short text on the phone]
+  const ITEMS = [["luces", "LUCES Y DIRECCIONALES", "Luces y direccionales"], ["frenos", "SISTEMA DE FRENOS", "Sistema de frenos"],
+    ["llantas", "SUSPENSIÓN Y LLANTAS", "Suspensión y llantas"], ["niveles", "NIVELES DE LIQUIDOS", "Niveles de líquidos"],
+    ["bateria", "ESTADO DE BATERIA", "Estado de batería"], ["cabina", "CABINA Y TABLERO", "Cabina y tablero"],
+    ["cinturones", "CINTURONES DE SEGURIDAD", "Cinturones de seguridad"], ["comunicaciones", "EQUIPO DE COMUNICACIONES", "Equipo de comunicaciones"],
+    ["herramientas", "KIT DE HERRAMIENTAS", "Kit de herramientas"], ["carretera", "KIT DE CARRETERA", "Kit de carretera"],
+    ["extintor", "EXTINTOR VIGENTE", "Extintor vigente"], ["botiquin", "BOTIQUÍN", "Botiquín"],
+    ["documentos", "SOAT-TECNOMECANICA-TARJETA PROPIEDAD", "SOAT, tecnomecánica y tarjeta de propiedad"]];
+  const BICI = ["luces", "frenos", "llantas", "comunicaciones", "herramientas", "botiquin"];
+  const items = clase => clase === "bicicleta" ? ITEMS.filter(([id]) => BICI.includes(id)) : ITEMS;
+  const sb = () => typeof IncStore !== "undefined" && IncStore.remote ? IncStore.client : null;   // a global const, not on window
+  const PKEY = "sat-reporte-perfil";   // 👤 Mi perfil (calendario.html) on this phone
+  const perfilLocal = () => { try { return JSON.parse(localStorage.getItem(PKEY) || "{}") || {}; } catch { return {}; } };
+  const nf = v => Number(v).toLocaleString("es-CO", {maximumFractionDigits:0});
+  const fecha = iso => new Date(iso + "T12:00:00Z").toLocaleDateString("es-CO", {day:"numeric", month:"short", timeZone:"UTC"});
+  // info = what the dashboard knows of this vehicle (mi_vehiculo); null before the answer or before the SQL is run
+  let info = null, infoDe = "", pre = {abierto:false, resp:{}, perfil:null, msg:"", fugas:false, apto:true};
+  async function cargarInfo(){
+    const m = st.get(), c = sb(); if (!m?.k || !c) return;
+    const {data, error} = await c.rpc("mi_vehiculo", {clave:m.k});
+    if (!error) { info = data; infoDe = m.k; } else if (/no válida|eliminado/.test(error.message)) { info = null; infoDe = m.k; }
+  }
+  async function cargarPerfil(){
+    let p = perfilLocal(); const c = sb();
+    if (c && IncStore.user()) { try { const {data} = await c.from("perfiles").select("nombre,doctipo,docnum,cel").maybeSingle(); if (data) p = {...p, ...Object.fromEntries(Object.entries(data).filter(([, v]) => v))}; } catch {} }
+    return p;
+  }
+  const avisosHtml = () => (info?.avisos || []).map(a => `<p class="mvav${a.dias < 0 ? " mal" : ""}">⚠ ${esc(a.que)} ${a.dias < 0 ? `vencido desde el ${fecha(a.hasta)}` : a.dias === 0 ? "vence hoy" : `vence en ${a.dias} día${a.dias === 1 ? "" : "s"} (${fecha(a.hasta)})`}</p>`).join("");
+  function predHtml(){
+    const m = st.get(); if (!info || infoDe !== m.k) return "";
+    if (info.hoy && !pre.abierto) return `<p class="mvpre ok">📋 Predeberes de hoy hechos a las ${hora(info.hoy.hora)} por ${esc(info.hoy.conductor)}${info.hoy.apto === false ? " · <b>⛔ No apto para operar</b>" : ""}${info.hoy.malos ? ` · <b>⚠ ${info.hoy.malos} no cumple${info.hoy.malos === 1 ? "" : "n"}</b>` : " · todo cumple"}
+      <button type="button" class="btn" data-mv="preabrir">Hacer otros</button></p>${pre.msg ? `<p class="mvmsg">${pre.msg}</p>` : ""}`;
+    if (!pre.abierto) return `<button type="button" class="mvbig pre" data-mv="preabrir">📋 Hacer los predeberes de hoy</button>`;
+    const p = pre.perfil || {}, tiene = !!(p.nombre && p.docnum);
+    return `<form class="mvform" data-mvform>
+      <h3>📋 Predeberes · ${esc(info.nombre)}</h3>
+      <p class="mvauto">${info.placa ? `Placa <b>${esc(info.placa)}</b> · ` : ""}${info.km != null ? `Kilometraje <b>${nf(info.km)} km</b>` : "Kilometraje: aún sin datos"}</p>
+      ${tiene ? `<p class="mvauto">Conductor <b>${esc(p.nombre)}</b> · ${esc(p.doctipo || "C.C.")} ${esc(p.docnum)}${p.cel ? ` · ${esc(p.cel)}` : ""}
+          <button type="button" class="mvlink" data-mv="precambiar">cambiar</button></p>`
+        : `<div class="mvcond"><input name="nombre" placeholder="Nombre del conductor" value="${esc(p.nombre || "")}" required autocomplete="name">
+          <input name="docnum" placeholder="Cédula" inputmode="numeric" value="${esc(p.docnum || "")}" required>
+          <input name="cel" placeholder="Celular" inputmode="tel" value="${esc(p.cel || "")}" autocomplete="tel"></div>
+          <p class="mvhint">Queda guardado en este celular. Con sesión iniciada sale solo de 👤 Mi perfil.</p>`}
+      <p class="mvauto"><label>Municipio <input name="municipio" class="mvmun" value="${esc(pre.municipio || "")}" required></label></p>
+      <p class="mvhint"><b>Todo empieza en ✓ Cumple.</b> Toque solo lo que no cumpla.</p>
+      <div class="mvits">${items(info.clase).map(([id, , t]) => { const mal = pre.resp[id] === "mal";
+        return `<button type="button" class="mvit${mal ? " mal" : ""}" data-mvit="${id}" aria-pressed="${mal}"><span>${esc(t)}</span><b>${mal ? "✗ No cumple" : "✓ Cumple"}</b></button>`; }).join("")}</div>
+      <h4>¿Fugas o fallas mecánicas?</h4>
+      <div class="mvseg"><button type="button" data-mvsi="fugas" data-v="0" aria-pressed="${!pre.fugas}">No</button><button type="button" data-mvsi="fugas" data-v="1" aria-pressed="${pre.fugas}">Sí</button></div>
+      <textarea name="fdesc" rows="2" maxlength="1000" placeholder="Describa la situación"${pre.fugas ? "" : " hidden"}></textarea>
+      <h4>Concepto operacional</h4>
+      <div class="mvseg"><button type="button" data-mvsi="apto" data-v="1" aria-pressed="${pre.apto}">Apto para operar</button><button type="button" data-mvsi="apto" data-v="0" aria-pressed="${!pre.apto}">No apto</button></div>
+      <textarea name="obs" rows="2" maxlength="1000" placeholder="Novedades identificadas (opcional)"></textarea>
+      <p class="mvmsg">${pre.msg}</p>
+      <div class="mvrow"><button type="button" class="mvbig cancel" data-mv="precerrar">Cancelar</button><button class="mvbig run">Guardar predeberes</button></div>
+    </form>`;
+  }
 
   function pintar(msg = ""){
     const m = st.get();
@@ -45,33 +118,73 @@
       if (aviso) { host.hidden = false; host.innerHTML = `<div class="mvhd"><b>🚑 Mi vehículo</b><button type="button" class="btn" data-mv="cerrar">✕</button></div><p class="mverr">${esc(aviso)}</p>`; }
       return; }
     if (btn) { btn.hidden = false; btn.textContent = "🚑 Mi vehículo: " + m.n; }
-    host.hidden = !!m.h;
-    const {url, tid, link} = config(m), on = !!m.c;
-    const estado = !on ? (m.e === "fin" ? `<span class="mvs fin">Recorrido terminado${m.f ? " " + hora(m.f) : ""}</span>` : `<span class="mvs">Sin conectar</span>`)
-      : m.e === "pausa" ? `<span class="mvs pa">⏸ En pausa</span>` : `<span class="mvs ok">● En servicio</span>`;
+    host.hidden = oculto;
+    const {url, tid, link} = config(m);
+    // the state: from the server when it answered, else from what was tapped on this phone
+    const est = sv ? sv.estado : m.e === "pausa" || m.e === "fin" ? m.e : null;
+    const edad = sv?.ultimo ? Date.now() - sv.skew - sv.ultimo : null;
+    const reciente = edad !== null && edad < RECIENTE;
+    const tocado = !!m.c;                                          // Conectar was tapped and the trip not ended since
+    const on = est === "pausa" ? tocado || reciente : est === "fin" ? false : sv ? reciente : tocado;
+    const esperando = !on && tocado && est !== "fin" && !!sv;      // tapped, but no position has reached the dashboard
+    const ult = edad !== null ? `Último punto ${hace(edad)}` : "";
+    const estado = est === "fin" ? `<span class="mvs fin">Recorrido terminado${sv?.fin_en || m.f ? " " + hora(sv?.fin_en || m.f) : ""}</span>`
+      : est === "pausa" ? `<span class="mvs pa">⏸ En pausa</span>`
+      : on ? `<span class="mvs ok">● Enviando ubicación${sv ? " · " + ult.toLowerCase().replace("último punto ", "") : ""}</span>`
+      : esperando ? `<span class="mvs wa">⏳ No llega la ubicación${ult ? " · " + ult.toLowerCase() : ""}</span>`
+      : `<span class="mvs">Sin conectar${ult ? " · " + ult.toLowerCase() : ""}</span>`;
+    const boton = on ? ["ok", "✓ Conectado a OwnTracks"] : esperando ? ["wa", "⏳ Esperando ubicación… tocar otra vez"] : ["", "Conectar a OwnTracks"];
+    const activo = on || tocado;                                    // Pausar / Terminar make sense once connecting started
+    const texto = msg || (est === "pausa" ? "El vehículo queda fijo en el mapa. Toque <b>Reiniciar</b> al seguir."
+      : on ? `Este celular envía la ubicación como <b>${esc(m.n)}</b>. <b>Pausar</b> para una parada (almuerzo, atención); <b>Terminar recorrido</b> al dejar el vehículo.`
+      : esperando ? `<b>OwnTracks todavía no envía la ubicación.</b> Abra OwnTracks y toque la flecha de publicar (⇧).
+          Revise que tenga permiso de ubicación <b>${ios ? "Siempre" : "Permitir todo el tiempo"}</b> y que esté en modo <b>Move</b>.
+          Si sigue igual, toque el botón de arriba otra vez y acepte la configuración.`
+      : `Toque <b>Conectar a OwnTracks</b> para que este celular envíe la ubicación como <b>${esc(m.n)}</b>.`) + (svMsg ? `<br>${svMsg}` : "");
+    const abierto = pre.abierto ? host.querySelector("[data-mvform]") : null;
     host.innerHTML = `
       <div class="mvhd"><img src="mi-vehiculo-180.png" alt="" width="44" height="44">
-        <div class="mvt"><span class="mvk">Mi vehículo</span><b>${esc(m.n)}</b>${estado}</div>
+        <div class="mvt"><span class="mvk">Mi vehículo${info && infoDe === m.k && info.placa ? " · " + esc(info.placa) : ""}</span><b>${esc(m.n)}</b>${estado}</div>
         <button type="button" class="btn" data-mv="ocultar" title="Ocultar (vuelve con 🚑 Mi vehículo arriba)">▾ Ocultar</button></div>
-      <a class="mvbig go${on ? " ok" : ""}" href="${link}" data-mv="conectar">${on ? "✓ Conectado a OwnTracks" : "Conectar a OwnTracks"}</a>
+      ${info && infoDe === m.k ? avisosHtml() : ""}
+      <div id="mvpre"></div>
+      <a class="mvbig go ${boton[0]}" href="${link}" data-mv="conectar">${boton[1]}</a>
       <div class="mvrow">
-        <button type="button" class="mvbig pause" data-mv="pausa"${on && m.e !== "pausa" ? "" : " disabled"}>⏸ Pausar</button>
-        <button type="button" class="mvbig run" data-mv="reiniciar"${on && m.e === "pausa" ? "" : " disabled"}>▶ Reiniciar</button></div>
-      <button type="button" class="mvbig end" data-mv="fin"${on ? "" : " disabled"}>🅿 Terminar recorrido</button>
-      <p class="mvmsg" aria-live="polite">${msg || (on ? (m.e === "pausa" ? "El vehículo queda fijo en el mapa. Toque <b>Reiniciar</b> al seguir."
-        : `Este celular envía la ubicación como <b>${esc(m.n)}</b>. <b>Pausar</b> para una parada (almuerzo, atención); <b>Terminar recorrido</b> al dejar el vehículo.`)
-        : `Toque <b>Conectar a OwnTracks</b> para que este celular envíe la ubicación como <b>${esc(m.n)}</b>.`)}</p>
-      <details class="mvd"${on ? "" : " open"}><summary>Primera vez en este celular</summary><ol>
+        <button type="button" class="mvbig pause" data-mv="pausa"${activo && est !== "pausa" && est !== "fin" ? "" : " disabled"}>⏸ Pausar</button>
+        <button type="button" class="mvbig run" data-mv="reiniciar"${est === "pausa" ? "" : " disabled"}>▶ Reiniciar</button></div>
+      <button type="button" class="mvbig end" data-mv="fin"${(activo || est === "pausa") && est !== "fin" ? "" : " disabled"}>🅿 Terminar recorrido</button>
+      <p class="mvmsg" aria-live="polite">${texto}</p>
+      <details class="mvd"${on || est ? "" : " open"}><summary>Primera vez en este celular</summary><ol>
         <li>Instale OwnTracks: <a href="https://apps.apple.com/app/owntracks/id692424691">iPhone</a> · <a href="https://play.google.com/store/apps/details?id=org.owntracks.android">Android</a>.</li>
         <li>En OwnTracks abra ${ios ? "⚙️ <b>Settings</b>" : "☰ <b>Preferences</b>"} → <b>Remote Control</b> y active <b>Allow external configuration</b> (confirme el aviso).</li>
         <li>Vuelva aquí, toque <b>Conectar a OwnTracks</b> y elija <b>Abrir</b>. Si pregunta, acepte la configuración (<b>Import</b>).</li>
         <li>Dé permiso de ubicación <b>${ios ? "Siempre" : "Permitir todo el tiempo"}</b>${ios ? " con Ubicación exacta" : " y desactive el ahorro de batería para OwnTracks"}.</li>
-        <li>En OwnTracks toque la flecha de publicar (⇧) una vez. En el mapa aparece ${esc(m.n)}.</li></ol></details>
+        <li>En OwnTracks toque la flecha de publicar (⇧) una vez. Aquí el botón se pone verde cuando llega la ubicación.</li></ol></details>
       <details class="mvd"><summary>Cambiar de vehículo</summary><p>Escanee el código QR del otro vehículo y toque <b>Conectar a OwnTracks</b>.
         <button type="button" class="btn" data-mv="olvidar">Quitar ${esc(m.n)} de este celular</button></p></details>
       <details class="mvd"><summary>Configurar a mano</summary><p>Modo <b>HTTP</b>, URL:<br><code>${esc(url)}</code><br>
         <button type="button" class="btn" data-mv="copiar">Copiar URL</button><br>TrackerID: <b>${esc(tid)}</b>, seguimiento en <b>Move</b>.</p></details>`;
+    const box = host.querySelector("#mvpre");
+    if (abierto) box.append(abierto); else box.innerHTML = predHtml();
   }
+
+  // asks the server; repaints only when nothing is being tapped, keeping any message on screen
+  let ocupado = false, ultimoMsg = "";
+  async function revisar(){
+    const m = st.get(); if (!m?.k || document.hidden) return;
+    try {
+      const r = await fetch(config(m).url + "&estado=1", {cache:"no-store"});
+      const d = await r.json().catch(() => null);
+      if (r.status === 403) { sv = null; svMsg = `<span class="mverr">El tablero no reconoce este vehículo (¿lo eliminaron?). Escanee su código QR otra vez.</span>`; }
+      else if (d?.ahora) { sv = {ultimo:d.ultimo ? +new Date(d.ultimo) : null, estado:d.estado || null, fin_en:d.fin_en, skew:Date.now() - +new Date(d.ahora)}; svMsg = "";
+        // the server's word wins over what was tapped here (e.g. the trip was ended from the map)
+        if (sv.estado === "fin" && m.c) st.set({...m, c:0, e:"fin"}); }
+    } catch { /* offline: keep what we had */ }
+    await cargarInfo().catch(() => {});
+    if (!ocupado) pintar(ultimoMsg);
+  }
+  setInterval(revisar, 30e3);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) revisar(); });   // back from OwnTracks
 
   const post = async q => { const r = await fetch(`${BASE}?clave=${st.get().k}` + q, {method:"POST"});
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || "error " + r.status); };
@@ -80,18 +193,46 @@
     navigator.geolocation.getCurrentPosition(p => ok(p.coords), () => ok(null), {enableHighAccuracy:true, timeout:10000, maximumAge:30000}); });
   const pos = c => c ? `&lat=${c.latitude.toFixed(6)}&lon=${c.longitude.toFixed(6)}&accuracy=${Math.round(c.accuracy)}` : "";
   const msg = h => { const p = host.querySelector(".mvmsg"); if (p) p.innerHTML = h; };
+  const fijar = h => { ultimoMsg = h; pintar(h); };
   const err = (txt, e) => `<span class="mverr">${txt}: ${esc(e.message)}</span>`;
-  let ocupado = false;
-
+  // a point of the checklist: ✓ Bien <-> ✗ Mal
+  host.addEventListener("click", e => { const it = e.target.closest("[data-mvit]"); if (!it) return;
+    const mal = pre.resp[it.dataset.mvit] !== "mal"; pre.resp[it.dataset.mvit] = mal ? "mal" : "ok";
+    it.classList.toggle("mal", mal); it.setAttribute("aria-pressed", mal); it.querySelector("b").textContent = mal ? "✗ No cumple" : "✓ Cumple"; });
+  // Sí / No and Apto / No apto
+  host.addEventListener("click", e => { const b = e.target.closest("[data-mvsi]"); if (!b) return; const k = b.dataset.mvsi, v = b.dataset.v === "1";
+    pre[k] = v; for (const x of b.parentNode.children) x.setAttribute("aria-pressed", x === b);
+    if (k === "fugas") { const t = host.querySelector("[name=fdesc]"); t.hidden = !v; if (v) t.focus(); } });
+  host.addEventListener("submit", async e => { const f = e.target.closest("[data-mvform]"); if (!f) return; e.preventDefault();
+    const m = st.get(), c = sb(), bt = f.querySelector("button:not([type])"), out = f.querySelector(".mvmsg");
+    if (!c || bt.disabled) return;
+    const p = {...pre.perfil}; for (const k of ["nombre", "docnum", "cel"]) if (f[k]) p[k] = f[k].value.trim();
+    const resp = Object.fromEntries(items(info.clase).map(([id]) => [id, pre.resp[id] === "mal" ? "mal" : "ok"]));
+    const obs = f.obs.value.trim(), fdesc = f.fdesc.value.trim(), mun = f.municipio.value.trim();
+    if (pre.fugas && !fdesc) { out.innerHTML = `<span class="mverr">Describa las fugas o fallas mecánicas.</span>`; f.fdesc.focus(); return; }
+    bt.disabled = true; out.textContent = "Guardando…";
+    const {data, error} = await c.rpc("guardar_predeber", {clave:m.k, respuestas:resp, observaciones:obs || null,
+      conductor:p.nombre || null, doctipo:p.doctipo || "C.C.", docnum:p.docnum || null, cel:p.cel || null,
+      municipio:mun || null, fugas:pre.fugas, fugas_desc:pre.fugas ? fdesc : null, apto:pre.apto});
+    if (error) { bt.disabled = false; out.innerHTML = `<span class="mverr">No se pudo guardar: ${esc(/guardar_predeber|function|schema cache/i.test(error.message) ? "falta correr supabase/predeberes.sql" : error.message)}</span>`; return; }
+    try { localStorage.setItem("crt-municipio", mun); localStorage.setItem(PKEY, JSON.stringify({...perfilLocal(), ...Object.fromEntries(Object.entries(p).filter(([k, v]) => v && ["nombre", "doctipo", "docnum", "cel"].includes(k)))})); } catch {}
+    pre = {abierto:false, resp:{}, perfil:null, fugas:false, apto:true, msg:!pre.apto ? `<span class="mverr">Quedó registrado: <b>no apto para operar</b>. Avise al coordinador.</span>`
+      : data.malos || pre.fugas ? `<span class="mverr">Quedó registrado con novedades. Avise al coordinador antes de salir.</span>` : "✓ Predeberes guardados. Buen viaje."};
+    await cargarInfo(); pintar(ultimoMsg); });
   host.addEventListener("click", async e => {
     const el = e.target.closest("[data-mv]"); if (!el || ocupado) return;
-    const acc = el.dataset.mv, m = st.get();
+    const acc = el.dataset.mv, m = st.get(); ultimoMsg = "";
     if (acc === "cerrar") { aviso = ""; return pintar(); }
-    if (acc === "ocultar") { st.set({...m, h:1}); return pintar(); }
+    if (acc === "ocultar") { oculto = true; return pintar(); }
     if (acc === "copiar") { const u = config(m).url;
       try { await navigator.clipboard.writeText(u); el.textContent = "✓ Copiada"; }
       catch { const r = document.createRange(); r.selectNodeContents(host.querySelector(".mvd code")); getSelection().removeAllRanges(); getSelection().addRange(r); el.textContent = "Seleccionada: copie con el menú"; }
       return; }
+    if (acc === "preabrir") { let mun = "Ibagué"; try { mun = localStorage.getItem("crt-municipio") || mun; } catch {}
+      pre = {abierto:true, resp:{}, perfil:await cargarPerfil(), msg:"", fugas:false, apto:true, municipio:mun}; pintar(ultimoMsg);
+      host.querySelector("[data-mvform]")?.scrollIntoView({behavior:"smooth", block:"start"}); return; }
+    if (acc === "precerrar") { pre = {...pre, abierto:false, msg:"", resp:{}, fugas:false, apto:true}; return pintar(ultimoMsg); }
+    if (acc === "precambiar") { pre.perfil = {...pre.perfil, docnum:""}; const f = host.querySelector("[data-mvform]"); f?.remove(); pintar(ultimoMsg); return; }
     if (acc === "olvidar") { if (confirm(`¿Quitar ${m.n} de este celular? Para volver a usarlo escanee su código QR.`)) { st.del(); pintar(); } return; }
     ocupado = true;
     try {
@@ -100,29 +241,34 @@
         e.preventDefault();
         msg("Conectando…");
         await Promise.race([fetch(config(m).url + "&inicio=1", {method:"POST"}).catch(() => {}), new Promise(r => setTimeout(r, 3000))]);
-        st.set({...m, c:1, e:"", f:0}); pintar();
+        st.set({...m, c:1, e:"", f:0}); if (sv) sv.estado = null; pintar();
         location.href = config(m).link;
+        setTimeout(revisar, 15e3);
       } else if (acc === "pausa") {
         el.disabled = true; msg("Pausando…");
-        try { await post("&pausa=1" + pos(await aqui())); st.set({...m, e:"pausa"});
-          pintar("<b>⏸ En pausa.</b> El vehículo queda fijo en el mapa y el día no se cierra. Toque <b>Reiniciar</b> al seguir."); }
-        catch (x) { pintar(err("No se pudo pausar", x)); }
+        try { await post("&pausa=1" + pos(await aqui())); st.set({...m, e:"pausa"}); if (sv) sv.estado = "pausa";
+          fijar("<b>⏸ En pausa.</b> El vehículo queda fijo en el mapa y el día no se cierra. Toque <b>Reiniciar</b> al seguir."); }
+        catch (x) { fijar(err("No se pudo pausar", x)); }
       } else if (acc === "reiniciar") {
         el.disabled = true; msg("Reiniciando…");
-        try { await post("&reanudar=1"); st.set({...m, e:""}); pintar("<b>▶ En marcha.</b> El mapa vuelve a seguir al vehículo."); }
-        catch (x) { pintar(err("No se pudo reiniciar", x)); }
+        try { await post("&reanudar=1"); st.set({...m, e:""}); if (sv) sv.estado = null; fijar("<b>▶ En marcha.</b> El mapa vuelve a seguir al vehículo."); revisar(); }
+        catch (x) { fijar(err("No se pudo reiniciar", x)); }
       } else if (acc === "fin") {
         el.disabled = true; msg("Tomando la ubicación del vehículo…");
         let txt = "<b>Listo, recorrido terminado.</b> Si OwnTracks pregunta, acepte la configuración. Para salir otra vez toque <b>Conectar a OwnTracks</b>.";
         try { const c = await aqui(); msg("Terminando…"); await post("&fin=1" + pos(c)); }
         catch (x) { txt = err("No se pudo avisar al tablero", x) + " Igual se detiene el envío."; }
-        st.set({...m, c:0, e:"fin", f:Date.now()}); pintar(txt);
+        st.set({...m, c:0, e:"fin", f:Date.now()}); if (sv) { sv.estado = "fin"; sv.fin_en = new Date(Date.now() - sv.skew).toISOString(); } fijar(txt);
         location.href = config(m).quiet;   // OwnTracks opens and switches to Quiet
       }
     } finally { ocupado = false; }
   });
-  btn?.addEventListener("click", () => { const m = st.get(); if (!m) return;
-    st.set({...m, h:0}); pintar(); host.scrollIntoView({behavior:"smooth", block:"start"}); });
+  btn?.addEventListener("click", () => { if (!st.get()) return;
+    oculto = false; pintar(); host.scrollIntoView({behavior:"smooth", block:"start"}); });
+  // 🚑 Vehículos > Código QR > "Usar este celular" (signed in): same as scanning the QR, without leaving the app
+  window.MiVehiculo = { ITEMS, usar(n, k, t){ if (!valida(k)) return; const prev = st.get();
+    st.set(prev?.k === k ? {...prev, n, t} : {n, k, t:t || "", c:0, e:""}); sv = null; info = null; pre = {abierto:false, resp:{}, perfil:null, msg:"", fugas:false, apto:true}; oculto = false; aviso = ""; ultimoMsg = "";
+    pintar(); revisar(); host.scrollIntoView({behavior:"smooth", block:"start"}); } };
   addEventListener("storage", e => { if (e.key === KEY) pintar(); });
-  pintar();
+  pintar(); revisar();
 })();
