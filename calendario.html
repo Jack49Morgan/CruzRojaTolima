@@ -124,7 +124,7 @@ legend{font-size:12.5px;font-weight:600;color:var(--muted);padding:0 4px}
   </div>
   <a class="btn" href="index.html">← Tablero</a>
   <button class="btn solid" id="nuevo" type="button" hidden>＋ Actividad</button>
-  <button class="btn" id="personasbtn" type="button" hidden>👥 Personas</button>
+  <button class="btn" id="personasbtn" type="button" hidden>👥 Voluntarios</button>
   <button class="btn" id="horasbtn" type="button" hidden title="Excel con las horas de servicio del mes que está viendo">📊 Horas del mes</button>
   <button class="btn" id="miperfil" type="button" hidden>⛑️ Mi perfil</button>
   <button class="btn" id="sesion" type="button">Iniciar sesión</button>
@@ -728,7 +728,7 @@ async function sesion(){
   $("sesion").textContent = u ? "Cerrar sesión" : "Iniciar sesión";
   $("miperfil").hidden = !u;
   editor = await S.puedeEditar();
-  $("nuevo").hidden = !editor; $("personasbtn").hidden = $("horasbtn").hidden = !editor;
+  $("nuevo").hidden = !editor; $("horasbtn").hidden = !editor; $("personasbtn").hidden = !u;
   $("optsec").disabled = !u;
   if (u) await CalPersonas.cargar(modo === "nube" ? sb() : null, IncStore.client ? (await sb().auth.getUser().catch(() => null))?.data?.user?.id : null).catch(() => {});
   if (u && !editor) aviso("Su cuenta puede ver el calendario, pero no está autorizada para crear o editar actividades.");

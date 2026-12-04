@@ -30,16 +30,16 @@ revoke all on public.personas from anon;
 grant select, insert, update, delete on public.personas to authenticated;
 drop policy if exists "editores o yo ven personas" on public.personas;
 create policy "editores o yo ven personas" on public.personas for select to authenticated
-  using (public.puede_calendario() or user_id = auth.uid());
+  using (true);   -- todo el equipo con sesión ve la lista (nunca el público)
 drop policy if exists "editores o yo crean" on public.personas;
 create policy "editores o yo crean" on public.personas for insert to authenticated
-  with check (public.puede_calendario() or (user_id = auth.uid() and tipo = 'funcionario'));
+  with check (public.puede_calendario() or tipo = 'voluntario' or (user_id = auth.uid() and tipo = 'funcionario'));
 drop policy if exists "editores o yo cambian" on public.personas;
 create policy "editores o yo cambian" on public.personas for update to authenticated
-  using (public.puede_calendario() or user_id = auth.uid())
-  with check (public.puede_calendario() or (user_id = auth.uid() and tipo = 'funcionario'));
+  using (public.puede_calendario() or user_id = auth.uid() or tipo = 'voluntario')
+  with check (public.puede_calendario() or tipo = 'voluntario' or (user_id = auth.uid() and tipo = 'funcionario'));
 drop policy if exists "editores borran personas" on public.personas;
-create policy "editores borran personas" on public.personas for delete to authenticated using (public.puede_calendario());
+create policy "editores borran personas" on public.personas for delete to authenticated using (public.puede_calendario() or tipo = 'voluntario');
 
 -- 4. Archivos privados (listas de asistencia, itinerarios): solo el equipo con sesión los abre
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
