@@ -12,7 +12,8 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap">
 <script src="vendor/supabase-2.118.0.min.js"></script>
 <script src="incstore.js?v=38"></script>
-<script src="reporte-salida.js?v=2"></script>
+<script src="reporte-salida.js?v=5"></script>
+<script src="calpersonas.js?v=5"></script>
 <style>
 :root{
   --bg:#f4f6f5; --panel:#fff; --fg:#17221f; --muted:#5c6b66; --line:#d6dcda; --soft:#eef1f0;
@@ -61,6 +62,12 @@ main{max-width:1180px;margin:0 auto;padding:14px max(14px,env(safe-area-inset-le
 .act .when{font-size:13px;color:var(--muted);margin:2px 0 4px}
 .act .when b{color:var(--fg);font-weight:600}
 .tags{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}
+.pers{margin:6px 0;display:grid;grid-template-columns:auto 1fr;gap:3px 10px;font-size:13.5px;align-items:baseline}
+.pers dt{font-weight:700;color:var(--muted);white-space:nowrap}.pers dd{margin:0}.pers .open{color:#b83a3a;font-style:italic}
+.quien{font-size:12px;color:var(--muted);margin-top:4px}
+.fmt{font-size:12px;color:var(--muted);margin-top:2px;min-height:15px}
+.vis{display:flex;flex-direction:column;gap:6px;margin:6px 0 10px}.vis .opts{margin:0}.vis small{color:var(--muted)}
+#verdlg{width:min(640px,calc(100vw - 16px))}#verdlg .vb{padding:16px}#verdlg h2{margin:4px 0}
 .tag{font-size:12px;padding:2px 8px;border-radius:99px;border:1px solid var(--line);background:var(--bg)}
 .tag.vol{border-color:var(--navy);color:var(--navy);font-weight:600}
 .tag.veh{border-color:var(--red);color:var(--red);font-weight:600}
@@ -89,12 +96,33 @@ textarea{min-height:64px;resize:vertical}
 fieldset{border:1px solid var(--line);border-radius:10px;padding:8px 10px 10px;margin:0}
 legend{font-size:12.5px;font-weight:600;color:var(--muted);padding:0 4px}
 .quick{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:6px}
-.rrow{display:grid;grid-template-columns:1fr 1fr auto;gap:6px;margin-top:6px}
+.rrow{display:grid;grid-template-columns:1fr 1fr auto;gap:6px;margin-top:6px;align-items:start}
+.rrow input:invalid{border-color:#c8102e}
+.cpwrap{display:block;min-width:0}.cpwrap input{width:100%;box-sizing:border-box}.pick .cpwrap{flex:1}
+.resumen{margin-top:8px;font-size:14px;font-weight:600;color:var(--muted)}
 .photo{display:flex;gap:10px;align-items:center}
 .photo img{width:80px;height:80px;border-radius:9px;object-fit:cover}
 .acts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
 .acts .l{margin-right:auto}
 .err{color:#b83a3a;font-size:13.5px}
+.actuales{grid-column:1/-1;border-color:var(--red)}
+.actuales h2{margin:0 0 6px;font-size:16px}
+.actuales .act{padding:6px 0}
+.sub{font-size:12.5px;font-weight:600;color:var(--muted);margin:2px 0 6px}
+.opts{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.opts label{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:99px;padding:5px 11px;font-size:14px;cursor:pointer;background:var(--bg)}
+.opts input{width:auto;margin:0}
+.opts label:has(input:checked){border-color:var(--navy);box-shadow:inset 0 0 0 1px var(--navy)}
+.emb{width:22px;height:22px;border-radius:50%;object-fit:cover}
+.crz{display:inline-block;width:18px;height:18px;position:relative}
+.crz:before,.crz:after{content:"";position:absolute;background:#e1001a}.crz:before{left:6px;top:0;width:6px;height:18px}.crz:after{left:0;top:6px;width:18px;height:6px}
+.ib{display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 5px;border-radius:6px;color:#fff;font-size:11px;font-weight:700;letter-spacing:.02em}
+.pick{display:flex;gap:6px}
+.tag.vol2{border-color:var(--navy);color:var(--navy)}
+.tag.func{border-color:#b26b00;color:#b26b00}
+.tag.cat{background:var(--navy);border-color:var(--navy);color:#fff}
+@media (prefers-color-scheme: dark){ .tag.cat{color:#0b1a33} }
+.tag a{color:inherit}
 </style>
 </head>
 <body>
@@ -105,12 +133,15 @@ legend{font-size:12.5px;font-weight:600;color:var(--muted);padding:0 4px}
   </div>
   <a class="btn" href="index.html">← Tablero</a>
   <button class="btn solid" id="nuevo" type="button" hidden>＋ Actividad</button>
-  <button class="btn" id="miperfil" type="button" hidden>⛑️ Mi perfil</button>
+  <button class="btn" id="personasbtn" type="button" hidden>⛑️ Voluntarios</button>
+  <button class="btn" id="horasbtn" type="button" hidden title="Excel con las horas de servicio del mes que está viendo">📊 Horas del mes</button>
+  <button class="btn" id="miperfil" type="button" hidden>👤 Mi perfil</button>
   <button class="btn" id="sesion" type="button">Iniciar sesión</button>
 </header>
 
 <main>
   <div class="note" id="aviso" hidden></div>
+  <section class="card actuales" id="actuales" hidden><h2>🔴 Actividades actuales</h2><div id="actlista"></div></section>
   <section class="card">
     <div class="cal-h">
       <button class="btn sm" id="prev" type="button" aria-label="Mes anterior">‹</button>
@@ -129,31 +160,62 @@ legend{font-size:12.5px;font-weight:600;color:var(--muted);padding:0 4px}
 <dialog id="dlg">
   <form id="frm" method="dialog">
     <h2 id="dtit">Nueva actividad</h2>
-    <label class="f"><span>Tipo</span><select id="tipo"><option value="">📅 Actividad</option><option value="salida">🚐 Salida (misión)</option><option value="futbol">⚽ Partido de fútbol</option></select></label>
+    <label class="f"><span>Tipo</span><select id="tipo">
+      <optgroup label="Servicios"><option value="futbol">⚽ Fútbol</option><option value="tj">📖 Testigos de Jehová</option><option value="gobernacion">🏛️ Gobernación</option><option value="alcaldia">🏢 Alcaldía</option><option value="emergencias">🚨 Emergencia</option><option value="otro">🧩 Otro servicio</option></optgroup>
+      <optgroup label="Eventos"><option value="">📅 Evento</option></optgroup>
+      <optgroup label="Actividades Seccional" id="optsec"><option value="reunion">🤝 Reunión</option><option value="salida">🚐 Salida</option></optgroup>
+    </select></label>
+    <div id="reunion" hidden>
+      <div class="sub">Reunión</div>
+      <div class="opts" id="nivel">
+        <label><input type="radio" name="nivel" value="seccional"><img src="emblema-seccional.jpg" alt="" class="emb"> Seccional</label>
+        <label><input type="radio" name="nivel" value="nacional"><span class="crz" aria-hidden="true"></span> Nacional</label>
+        <label><input type="radio" name="nivel" value="interinstitucional">🤝 Interinstitucional</label>
+      </div>
+      <div class="opts"><label><input type="radio" name="modo" value="presencial"> 🏢 Presencial</label><label><input type="radio" name="modo" value="virtual"> 💻 Virtual</label></div>
+      <div id="inst" hidden>
+        <div class="sub">Instituciones (puede marcar varias)</div>
+        <div class="opts" id="instlist"></div>
+        <label class="f"><span>Otra(s) institución(es)</span><input id="instotra" maxlength="200" placeholder="Escriba el nombre"></label>
+      </div>
+    </div>
     <div class="two" id="futbol" hidden>
       <label class="f"><span>⚽ Local</span><span class="eqsel"><span id="esclocal"></span><select id="eqlocal"></select></span></label>
       <label class="f"><span>⚽ Visitante</span><span class="eqsel"><span id="escvisit"></span><select id="eqvisit"></select></span></label>
     </div>
     <label class="f"><span>Título *</span><input name="titulo" required maxlength="200" placeholder="Ej. Cubrimiento media maratón"></label>
     <div class="three">
-      <label class="f"><span>Fecha *</span><input name="fecha" type="date" required></label>
+      <label class="f"><span>Fecha *</span><input name="fecha" type="date" required><span class="fmt" data-fmt="fecha"></span></label>
       <label class="f"><span>Hora de inicio</span><input name="hora_inicio" type="time"></label>
       <label class="f"><span>Salida de sede</span><input name="hora_salida" type="time"></label>
     </div>
     <div class="two">
-      <label class="f"><span>Día de regreso</span><input name="fecha_regreso" type="date"></label>
+      <label class="f"><span>Día de regreso</span><input name="fecha_regreso" type="date"><span class="fmt" data-fmt="fecha_regreso"></span></label>
       <label class="f"><span>Hora de regreso</span><input name="hora_regreso" type="time"></label>
     </div>
+    <div class="opts"><label><input type="checkbox" id="mismodia"> 🔙 Vuelve el mismo día</label><button class="btn sm" type="button" id="ahora" hidden>🕐 Empieza ahora (fecha y hora de inicio)</button></div>
     <label class="f"><span>Lugar</span><input name="lugar" maxlength="200" placeholder="Ej. Parque Murillo Toro, Ibagué"></label>
-    <fieldset>
+    <fieldset id="funcset" hidden>
+      <legend>🧑‍💼 Funcionario(s) que va(n)</legend>
+      <div class="pick"><span class="cpwrap"><input id="funcin" placeholder="Buscar funcionario"></span><button class="btn sm" type="button" id="funcadd">＋ Agregar</button></div>
+      <div class="tags" id="funcs"></div>
+    </fieldset>
+    <div class="vis"><div class="opts">
+      <label><input type="radio" name="vis" value="externa"> 🌐 Externa</label><label><input type="radio" name="vis" value="interna"> 🔒 Interna</label></div>
+      <small id="vistxt"></small></div>
+    <fieldset id="persset">
       <legend>Personal requerido (solo si se necesita)</legend>
       <div class="quick" id="quick"></div>
       <div id="roles"></div>
-      <label class="f" style="margin-top:8px"><span>🚑 Asignación de vehículo</span><select id="vehsel"><option value="">Agregar vehículo…</option></select></label>
-      <div class="tags" id="vehs"></div>
-      <label class="f" style="margin-top:8px"><span>Número de voluntarios</span><input name="voluntarios" type="number" min="0" max="10000" inputmode="numeric" value="0"></label>
+      <div class="sub" style="margin-top:10px">🚑 Vehículos asignados (puede marcar varios)</div>
+      <div class="opts" id="vehs"></div>
+      <input name="voluntarios" type="hidden" value="0"><div class="resumen" id="resumen"></div>
     </fieldset>
     <label class="f"><span>Descripción / indicaciones</span><textarea name="descripcion" maxlength="4000" placeholder="Uniforme, equipo, punto de encuentro…"></textarea></label>
+    <div id="docs">
+      <div class="tags" id="doclist"></div>
+      <label class="btn sm" id="doclbl">📎 Adjuntar PDF o imagen<input id="docfile" type="file" accept="application/pdf,image/*" hidden></label>
+    </div>
     <div class="photo">
       <img id="fprev" alt="" hidden>
       <div>
@@ -181,9 +243,10 @@ legend{font-size:12.5px;font-weight:600;color:var(--muted);padding:0 4px}
   </form>
 </dialog>
 
+<dialog id="verdlg"><div class="vb" id="verbody"></div></dialog>
 <dialog id="perfdlg">
   <form id="pfrm" method="dialog">
-    <h2>⛑️ Mi perfil</h2>
+    <h2>👤 Mi perfil</h2>
     <p class="small" style="margin:0;color:var(--muted)">Solo usted ve estos datos. Se usan para llenar solos sus datos en el Reporte de salida.</p>
     <label class="f"><span>Correo (cuenta)</span><input id="pcorreo" disabled></label>
     <label class="f"><span>Nombre completo</span><input name="nombre" maxlength="120" autocomplete="name"></label>
@@ -202,6 +265,11 @@ legend{font-size:12.5px;font-weight:600;color:var(--muted);padding:0 4px}
       <label class="f"><span>Seccional</span><input name="seccional" maxlength="120" placeholder="CRUZ ROJA COLOMBIANA SECCIONAL TOLIMA"></label>
     </div>
     <label class="f"><span>Cargo (aparece debajo de su firma)</span><textarea name="cargo" rows="3" maxlength="400"></textarea></label>
+    <div><span class="small" style="font-weight:600;color:var(--muted)">✍️ Mi firma digital (se pone sola en el Reporte de salida al pulsar «Firmar»)</span>
+      <canvas id="pfirma" width="600" height="200" style="display:block;width:100%;max-width:420px;aspect-ratio:3/1;border:1px dashed var(--line);border-radius:10px;background:#fff;touch-action:none;margin-top:4px"></canvas>
+      <div class="opts" style="margin-top:6px"><label class="btn sm" style="cursor:pointer">📷 Subir imagen de la firma<input type="file" id="pfirmafile" accept="image/*" hidden></label><button class="btn sm" type="button" id="pfirmaborrar">Borrar firma</button></div>
+      <span class="small" style="color:var(--muted)">Puede firmar con el dedo en el recuadro o subir una foto de su firma en papel blanco.</span></div>
+    <div><span class="small" style="font-weight:600;color:var(--muted)">Puedo participar en servicios y reuniones como</span><div id="proles"></div></div>
     <div class="err" id="perr"></div>
     <div class="acts"><button class="btn" value="cancel" formnovalidate>Cancelar</button><button class="btn red" type="submit">Guardar perfil</button></div>
   </form>
@@ -218,7 +286,7 @@ legend{font-size:12.5px;font-weight:600;color:var(--muted);padding:0 4px}
 "use strict";
 (() => {
 const BUCKET = "calendario", LKEY = "sat-calendario-local";
-const ROLES = ["Médico", "Aux. de enfermería", "Conductor de ambulancia", "APH / Paramédico", "Socorrista", "Coordinador"];
+const ROLES = ["Coordinador", "Voluntario", "Aux. de enfermería", "Médico", "Conductor"];
 // Liga BetPlay Dimayor 2026-II (20 clubes)
 const EQUIPOS = ["Águilas Doradas", "Alianza FC", "América de Cali", "Atlético Bucaramanga", "Atlético Nacional", "Boyacá Chicó", "Cúcuta Deportivo",
   "Deportes Tolima", "Deportivo Cali", "Deportivo Pasto", "Deportivo Pereira", "Fortaleza CEIF", "Independiente Medellín", "Independiente Santa Fe",
@@ -254,10 +322,24 @@ const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")
 const parse = s => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
 const hora = t => { if (!t) return ""; let [h, m] = t.split(":").map(Number); const ap = h < 12 ? "a. m." : "p. m."; h = h % 12 || 12; return `${h}:${String(m).padStart(2, "0")} ${ap}`; };
 const fechaLarga = s => parse(s).toLocaleDateString("es-CO", {weekday:"long", day:"numeric", month:"long", year:"numeric"});
+const fechaDM = s => s ? s.split("-").reverse().join("/") : "";
 const cortaF = s => parse(s).toLocaleDateString("es-CO", {weekday:"short", day:"numeric", month:"short"});
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 const sb = () => IncStore.client;
 const ok = r => { if (r.error) throw new Error(r.error.message); return r.data; };
+// categories: Servicios, Eventos, Actividades Seccional (only the team sees and creates these)
+const TIPOS = {futbol:["⚽", "Fútbol", "Servicio"], tj:["📖", "Testigos de Jehová", "Servicio"], gobernacion:["🏛️", "Gobernación", "Servicio"],
+  alcaldia:["🏢", "Alcaldía", "Servicio"], emergencias:["🚨", "Emergencia", "Servicio"], otro:["🧩", "Otro", "Servicio"], "":["📅", "Evento", "Evento"],
+  reunion:["🤝", "Reunión", "Actividad Seccional"], salida:["🚐", "Salida", "Actividad Seccional"]};
+const SECCIONAL = ["reunion", "salida"];
+const tipoDe = a => a.tipo === "futbol" || partido(a.titulo) ? "futbol" : (a.tipo in TIPOS ? a.tipo : "");
+const tipoNombre = a => { const t = TIPOS[tipoDe(a)]; return `${t[2]}: ${t[1]}`; };
+// frequent institutions for interinstitutional meetings (badge colour + short name; logos can replace the badges later)
+const INST = [["Bomberos", "🚒", "#c0392b"], ["Gobernación del Tolima", "GT", "#1f5f3a"], ["Alcaldía de Ibagué", "AI", "#2a5d9f"], ["CMGRD", "CM", "#d35400"],
+  ["CDGRD", "CD", "#8e44ad"], ["UNGRD", "UN", "#0b2a5b"], ["Defensa Civil", "DC", "#27ae60"], ["Policía Nacional", "PN", "#145a32"],
+  ["Ejército Nacional", "EJ", "#5d6d2e"], ["Cortolima", "CT", "#117a65"], ["Secretaría de Salud", "SS", "#2471a3"], ["IDEAM", "ID", "#1b4f72"]];
+const instBadge = n => { const i = INST.find(x => x[0] === n); return i ? `<span class="ib" style="background:${i[2]}">${i[1]}</span>` : `<span class="ib" style="background:#6b7a75">${esc(n.slice(0, 2).toUpperCase())}</span>`; };
+const NIVEL = {seccional:`<img src="emblema-seccional.jpg" alt="" class="emb"> Seccional`, nacional:`<span class="crz" aria-hidden="true"></span> Nacional`, interinstitucional:"🤝 Interinstitucional"};
 
 // ---- storage: Supabase table "actividades" (supabase/calendario.sql); before that SQL is run, this browser only
 let modo = null, editor = false, items = [];
@@ -278,7 +360,7 @@ const S = {
     try { return !!ok(await sb().rpc("puede_calendario")); } catch { return false; }
   },
   async list(){
-    if ((await S.modo()) === "local") return local.all();
+    if ((await S.modo()) === "local") return local.all().filter(a => IncStore.user() || !esInterna(a));
     // the public may not read the saved reporte (supabase/calendario-salidas.sql): ask for named columns, "*" for the team
     const q = cols => sb().from("actividades").select(cols).order("fecha").order("hora_inicio", {nullsFirst:true});
     if (IncStore.user()) return ok(await q("*"));
@@ -288,7 +370,9 @@ const S = {
   },
   async save(a){
     if ((await S.modo()) === "local") { const l = local.all().filter(x => x.id !== a.id); l.push(a); local.put(l); return; }
-    const r = await sb().from("actividades").upsert(a);
+    let r = await sb().from("actividades").upsert(a);
+    if (r.error && /interna/.test(r.error.message)) { const {interna, ...b} = a; b.detalles = {...(b.detalles || {}), interna}; r = await sb().from("actividades").upsert(b); }
+    if (r.error && /detalles/.test(r.error.message)) throw new Error("falta correr supabase/calendario-personas.sql en Supabase");
     if (r.error && /regreso/.test(r.error.message)) throw new Error("falta correr supabase/perfiles.sql en Supabase");
     if (r.error && /tipo|reporte/.test(r.error.message)) throw new Error("falta correr supabase/calendario-salidas.sql en Supabase");
     ok(r);
@@ -304,6 +388,18 @@ const S = {
     ok(await sb().storage.from(BUCKET).upload(ruta, blob, {contentType:"image/jpeg", upsert:true}));
     return ruta;
   },
+  // private documents (listas de asistencia, itinerarios): bucket calendario-docs, signed links for the team
+  async uploadDoc(id, file){
+    if ((await S.modo()) === "local") { if (file.size > 3e6) throw new Error("en modo de prueba el archivo debe pesar menos de 3 MB");
+      return await new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(file); }); }
+    const ext = (file.name.split(".").pop() || "bin").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 5);
+    const ruta = `${id}/${Date.now()}.${ext}`;
+    const r = await sb().storage.from("calendario-docs").upload(ruta, file, {contentType:file.type || "application/octet-stream"});
+    if (r.error) throw new Error(/bucket/i.test(r.error.message) ? "falta correr supabase/calendario-personas.sql" : r.error.message);
+    return ruta;
+  },
+  async docUrl(ruta){ if (ruta.startsWith("data:")) return ruta; return ok(await sb().storage.from("calendario-docs").createSignedUrl(ruta, 3600)).signedUrl; },
+  removeDoc: async ruta => { if (ruta && !ruta.startsWith("data:") && (await S.modo()) === "nube") await sb().storage.from("calendario-docs").remove([ruta]).catch(() => {}); },
   removeFile: async ruta => { if (ruta && !ruta.startsWith("data:") && (await S.modo()) === "nube") await sb().storage.from(BUCKET).remove([ruta]).catch(() => {}); },
   url: ruta => !ruta ? "" : ruta.startsWith("data:") ? ruta : sb().storage.from(BUCKET).getPublicUrl(ruta).data.publicUrl,
 };
@@ -340,7 +436,7 @@ function pintarMes(){
     const evs = delDia(k), b = document.createElement("button");
     b.type = "button"; b.className = "day" + (d.getMonth() !== ver.getMonth() ? " out" : "") + (k === hoy ? " today" : "") + (k === sel ? " sel" : "");
     b.setAttribute("aria-label", `${d.getDate()} de ${MESES[d.getMonth()]}, ${evs.length} actividad(es)`);
-    b.innerHTML = `<span class="n">${d.getDate()}</span>` + evs.slice(0, 3).map(a => `<span class="ev" title="${esc(a.titulo)}">${horaChip(a, k)}${esc(a.titulo)}</span>`).join("")
+    b.innerHTML = `<span class="n">${d.getDate()}</span>` + evs.slice(0, 3).map(a => `<span class="ev" title="${esc(a.titulo)}">${TIPOS[tipoDe(a)][0]} ${horaChip(a, k)}${esc(a.titulo.replace(/^⚽\s*/, ""))}</span>`).join("")
       + (evs.length > 3 ? `<span class="more">+${evs.length - 3} más</span>` : "");
     b.onclick = () => { sel = sel === k ? null : k; pintar(); if (sel && innerWidth <= 860) $("ltit").scrollIntoView({behavior:"smooth"}); };
     g.appendChild(b);
@@ -352,20 +448,67 @@ function miniatura(a){
   if (a.foto) return `<img src="${esc(S.url(a.foto))}" alt="" loading="lazy">`;
   const p = partido(a.titulo);
   if (p && (ESCUDOS[p.local] || ESCUDOS[p.visit])) return `<div class="ph duo" aria-hidden="true">${escudo(p.local, "") || "⚽"}${escudo(p.visit, "") || "⚽"}</div>`;
-  return `<div class="ph" aria-hidden="true">${p ? "⚽" : a.tipo === "salida" ? "🚐" : "📅"}</div>`;
+  return `<div class="ph" aria-hidden="true">${TIPOS[tipoDe(a)][0]}</div>`;
 }
-function tarjeta(a){
-  const vehs = (a.roles || []).filter(r => r.veh).map(r => `<span class="tag veh">🚑 ${esc(r.nombre || r.rol)}</span>`).join("");
-  const roles = vehs + (a.roles || []).filter(r => !r.veh).map(r => `<span class="tag${r.nombre ? "" : " open"}" title="${r.nombre ? "" : "Sin asignar"}">${esc(r.rol)}${r.nombre ? ": " + esc(r.nombre) : ""}</span>`).join("");
-  const vol = a.voluntarios > 0 ? `<span class="tag vol">👥 ${a.voluntarios} voluntario${a.voluntarios == 1 ? "" : "s"}</span>` : "";
+// people grouped by role: Coordinador first, then the other roles, funcionarios, vehicles, and voluntarios always last
+const VEHEMO = {camioneta:"🚙", pickup:"🛻", ambulancia:"🚑", bicicleta:"🚲"};
+const vehEmoji = r => VEHEMO[r.clase] || (/ambulan/i.test(r.nombre || "") ? "🚑" : "🚙");
+function persHtml(a){
+  const R = a.roles || [], filas = [], esC = r => /^coordinador/i.test(r.rol || "");
+  const otros = R.filter(r => !r.veh && !r.vol && !r.func);
+  const grupo = l => { const m = new Map(); for (const r of l) { const k = r.rol || "Otro"; if (!m.has(k)) m.set(k, []); m.get(k).push(r.nombre); } return m; };
+  const nombres = l => l.map(n => n ? esc(n) : `<span class="open">por asignar</span>`).join(", ");
+  for (const [k, l] of grupo(otros.filter(esC))) filas.push([`⭐ ${esc(k)}`, nombres(l)]);
+  for (const [k, l] of grupo(otros.filter(r => !esC(r)))) filas.push([esc(k) + (l.length > 1 ? ` (${l.length})` : ""), nombres(l)]);
+  const fu = R.filter(r => r.func).map(r => r.nombre); if (fu.length) filas.push([`🧑‍💼 Funcionario${fu.length > 1 ? "s" : ""}`, nombres(fu)]);
+  const ve = R.filter(r => r.veh); if (ve.length) filas.push([`Vehículo${ve.length > 1 ? "s" : ""}`, ve.map(r => `${vehEmoji(r)} ${esc(r.nombre)}`).join(" · ")]);
+  const vo = R.filter(r => r.vol).map(r => r.nombre), nv = Math.max(vo.length, +a.voluntarios || 0);
+  if (nv) filas.push([`⛑️ Voluntarios (${nv})`, vo.length ? nombres(vo) : ""]);
+  return filas.length ? `<dl class="pers">${filas.map(([t, d]) => `<dt>${t}</dt><dd>${d}</dd>`).join("")}</dl>` : "";
+}
+const esInterna = a => !!(a.interna || a.detalles?.interna) || SECCIONAL.includes(a.tipo);
+const conReporte = a => ["salida", "emergencias"].includes(a.tipo);
+function detalleHtml(a, completo){
+  const det = a.detalles || {}, rn = det.reunion;
+  const reu = tipoDe(a) === "reunion" && rn ? `<div class="tags">${rn.nivel ? `<span class="tag">${NIVEL[rn.nivel]}</span>` : ""}${rn.modo ? `<span class="tag">${rn.modo === "virtual" ? "💻 Virtual" : "🏢 Presencial"}</span>` : ""}${(rn.inst || []).map(n => `<span class="tag">${instBadge(n)} ${esc(n)}</span>`).join("")}${rn.otra ? `<span class="tag">${esc(rn.otra)}</span>` : ""}</div>` : "";
+  const docs = (det.archivos || []).length && IncStore.user() ? `<div class="tags">${det.archivos.map((d, i) => `<span class="tag"><a href="#" data-doc="${esc(a.id)}:${i}">📎 ${esc(d.nombre)}</a></span>`).join("")}</div>` : "";
   const reg = a.fecha_regreso || a.hora_regreso ? `Regreso <b>${a.fecha_regreso && a.fecha_regreso !== a.fecha ? esc(cortaF(a.fecha_regreso)) + " " : ""}${hora(a.hora_regreso)}</b>` : "";
   const horas = [a.hora_salida && `Salida de sede <b>${hora(a.hora_salida)}</b>`, a.hora_inicio && `Inicio <b>${hora(a.hora_inicio)}</b>`, reg].filter(Boolean).join(" · ");
+  const quien = a.autor ? `Creada por ${esc(a.autor)}` : "";
+  return `<span class="tag cat">${TIPOS[tipoDe(a)][0]} ${esc(TIPOS[tipoDe(a)][1])}</span>${esInterna(a) ? ` <span class="tag">🔒 Interna</span>` : ""}<h3>${tituloHtml(a.titulo)}</h3>
+    <div class="when">${esc(cap(fechaLarga(a.fecha)))} (${fechaDM(a.fecha)})${horas ? "<br>" + horas : ""}${a.lugar ? "<br>📍 " + esc(a.lugar) : ""}</div>
+    ${reu}${persHtml(a)}${docs}
+    ${completo && a.descripcion ? `<p style="white-space:pre-wrap">${esc(a.descripcion)}</p>` : ""}
+    ${det.evento && IncStore.user() ? `<div class="quien"><a href="incidente.html?id=${encodeURIComponent(det.evento)}">🔗 Ver el evento</a></div>` : ""}
+    ${quien ? `<div class="quien">${quien}</div>` : ""}`;
+}
+function tarjeta(a){
   return `<article class="act">${miniatura(a)}
-    <div class="b"><h3>${tituloHtml(a.titulo)}</h3>
-    <div class="when">${esc(cap(fechaLarga(a.fecha)))}${horas ? "<br>" + horas : ""}${a.lugar ? "<br>📍 " + esc(a.lugar) : ""}</div>
-    ${roles || vol ? `<div class="tags">${roles}${vol}</div>` : ""}
-    ${a.descripcion ? `<p>${esc(a.descripcion)}</p>` : ""}
-    <div class="row"><button class="btn sm" data-share="${esc(a.id)}" type="button">📤 Compartir</button>${editor && a.tipo === "salida" ? `<button class="btn sm" data-reporte="${esc(a.id)}" type="button">📝 Reporte de salida${a.reporte ? " ✓" : ""}</button>` : ""}${editor ? `<button class="btn sm" data-edit="${esc(a.id)}" type="button">✏️ Editar</button>` : ""}</div></div></article>`;
+    <div class="b">${detalleHtml(a, false)}
+    <div class="row"><button class="btn sm" data-ver="${esc(a.id)}" type="button">👁️ Ver</button>${editor && conReporte(a) ? `<button class="btn sm" data-reporte="${esc(a.id)}" type="button">📝 Reporte de salida${a.reporte ? " ✓" : ""}</button>` : ""}${editor ? `<button class="btn sm" data-edit="${esc(a.id)}" type="button">✏️ Editar</button>` : ""}</div></div></article>`;
+}
+// Eventos → "📅 Agregar al calendario": a new Emergencia filled with the event (calendario.html?evento=ID)
+async function desdeEvento(){
+  const id = new URLSearchParams(location.search).get("evento"); if (!id) return;
+  history.replaceState(null, "", location.pathname);
+  if (!editor) return aviso("Inicie sesión para agregar el evento al calendario.");
+  const ya = items.find(x => x.detalles?.evento === id); if (ya) { aviso("Este evento ya está en el calendario."); return verAct(ya); }
+  let ev; try { ev = await IncStore.get(id); } catch {} if (!ev) return aviso("No se encontró el evento.");
+  const [d, h] = String(ev.fecha || "").split("T");
+  const desc = [ev.descripcion, ev.respcrdesc && "Respuesta Cruz Roja: " + ev.respcrdesc].filter(Boolean).join("\n\n");
+  abrir(null, d || hoy);
+  Object.assign(edit, {detalles:{evento:id}});
+  const f = $("frm"); $("tipo").value = "emergencias";
+  f.elements.titulo.value = ev.titulo || ""; f.elements.hora_inicio.value = (h || "").slice(0, 5);
+  f.elements.lugar.value = [ev.lugar, ev.municipio].filter(x => x && !/desconoce/i.test(x)).join(", ");
+  f.elements.descripcion.value = desc;
+  for (const n of ev.voluntarios_cr || []) filaRol({rol:"Voluntario", nombre:n});
+  verTipo();
+}
+function verAct(a){
+  $("verbody").innerHTML = `${a.foto ? `<img src="${esc(S.url(a.foto))}" alt="" style="width:100%;max-height:220px;object-fit:cover;border-radius:12px;margin-bottom:8px">` : ""}${detalleHtml(a, true)}
+    <div class="acts" style="margin-top:12px"><button class="btn sm l" type="button" data-share="${esc(a.id)}">📤 Enviar por WhatsApp</button>${editor && conReporte(a) ? `<button class="btn sm" data-reporte="${esc(a.id)}" type="button">📝 Reporte</button>` : ""}${editor ? `<button class="btn sm" data-edit="${esc(a.id)}" type="button">✏️ Editar</button>` : ""}<button class="btn sm red" type="button" data-cerrarver>Cerrar</button></div>`;
+  $("verdlg").showModal();
 }
 
 function pintarLista(){
@@ -376,7 +519,19 @@ function pintarLista(){
   $("lista").innerHTML = (list.length ? list.map(tarjeta).join("") : `<div class="empty">${sel ? "Sin actividades este día." : "No hay actividades programadas."}</div>`)
     + (sel ? `<div class="row" style="margin-top:10px;display:flex;gap:6px">${editor ? `<button class="btn sm red" type="button" data-nuevo="${sel}">＋ Actividad este día</button>` : ""}<button class="btn sm" type="button" data-todas>Ver próximas</button></div>` : "");
 }
-const pintar = () => { pintarMes(); pintarLista(); };
+// happening now: between start and hora de regreso (without a regreso time, until the end of its last day)
+function enCurso(a, ahora = new Date()){
+  const ini = new Date(`${a.fecha}T${(a.hora_salida || a.hora_inicio || "00:00").slice(0, 5)}`);
+  const fin = new Date(`${hasta(a)}T${(a.hora_regreso || "23:59").slice(0, 5)}`);
+  return ini <= ahora && ahora <= fin;
+}
+function pintarActuales(){
+  const l = items.filter(a => enCurso(a));
+  $("actuales").hidden = !l.length;
+  $("actlista").innerHTML = l.map(tarjeta).join("");
+}
+const pintar = () => { pintarMes(); pintarLista(); pintarActuales(); };
+setInterval(() => pintarActuales(), 60000);
 
 async function cargar(){
   try { items = await S.list(); } catch (e) { items = []; aviso(`No se pudieron cargar las actividades: ${e.message}`); }
@@ -389,25 +544,40 @@ function aviso(t){ $("aviso").hidden = !t; $("aviso").textContent = t || ""; }
 let edit = null, fotoNueva = null, fotoQuitada = false;
 $("quick").innerHTML = ROLES.map(r => `<button class="btn sm" type="button" data-rol="${esc(r)}">＋ ${esc(r)}</button>`).join("") + `<button class="btn sm" type="button" data-rol="">＋ Otro</button>`;
 // vehicles: the team's list from the Vehículos panel (supabase vehiculos(), signed-in only); stored by name inside roles {veh:true}
-let vehAsig = [], vehLista = null;
+let vehAsig = [], vehLista = null; const vehClase = {};
 async function cargarVehiculos(){
   if (vehLista) return pintarVehSel();
-  try { vehLista = (ok(await sb().rpc("vehiculos")) || []).filter(v => v.activo !== false).map(v => v.nombre); } catch { vehLista = []; }
+  try { const l = (ok(await sb().rpc("vehiculos")) || []).filter(v => v.activo !== false); for (const v of l) vehClase[v.nombre] = v.clase; vehLista = l.map(v => v.nombre); } catch { vehLista = []; }
   if (!vehLista.length) vehLista = ["Móvil 20", "Móvil 42", "Móvil 45", "Ambulancia", "Móvil 6000"];
   pintarVehSel();
 }
-function pintarVehSel(){ $("vehsel").innerHTML = `<option value="">Agregar vehículo…</option>` + (vehLista || []).filter(n => !vehAsig.includes(n)).map(n => `<option>${esc(n)}</option>`).join(""); }
-function verVehs(){
-  $("vehs").innerHTML = vehAsig.map((n, i) => `<span class="tag veh">🚑 ${esc(n)} <button type="button" class="x" data-vq="${i}" aria-label="Quitar ${esc(n)}">✕</button></span>`).join("");
-  pintarVehSel();
+function pintarVehSel(){
+  const l = [...new Set([...(vehLista || []), ...vehAsig])];
+  $("vehs").innerHTML = l.map(n => `<label><input type="checkbox" value="${esc(n)}" ${vehAsig.includes(n) ? "checked" : ""}>${vehEmoji({nombre:n, clase:vehClase[n]})} ${esc(n)}</label>`).join("") || `<span class="small">Cargando vehículos…</span>`;
 }
-$("vehsel").onchange = e => { const n = e.target.value; if (n && !vehAsig.includes(n)) vehAsig.push(n); verVehs(); };
-$("vehs").onclick = e => { const b = e.target.closest("[data-vq]"); if (b) { vehAsig.splice(+b.dataset.vq, 1); verVehs(); } };
+const verVehs = pintarVehSel;
+$("vehs").onchange = e => { const n = e.target.value; if (e.target.checked) { if (!vehAsig.includes(n)) vehAsig.push(n); } else vehAsig = vehAsig.filter(x => x !== n); };
+const coordPrimero = l => [...(l || [])].sort((a, b) => (/^coordinador/i.test(b.rol || "") ? 1 : 0) - (/^coordinador/i.test(a.rol || "") ? 1 : 0));
+const esVol = rol => /^voluntari/i.test((rol || "").trim());
 function filaRol(r = {}){
   const d = document.createElement("div"); d.className = "rrow";
-  d.innerHTML = `<input placeholder="Rol" maxlength="60" value="${esc(r.rol || "")}" aria-label="Rol"><input placeholder="Nombre (opcional)" maxlength="80" value="${esc(r.nombre || "")}" aria-label="Nombre asignado"><button class="btn sm" type="button" aria-label="Quitar">✕</button>`;
-  d.querySelector("button").onclick = () => d.remove();
-  $("roles").appendChild(d); return d;
+  d.innerHTML = `<input placeholder="Rol" maxlength="60" value="${esc(r.rol || "")}" aria-label="Rol"><span class="cpwrap"><input maxlength="80" autocomplete="off" value="${esc(r.nombre || "")}" aria-label="Nombre asignado"></span><button class="btn sm" type="button" aria-label="Quitar">✕</button>`;
+  const [ri, ni] = d.querySelectorAll("input"); CalPersonas.buscador(ni);
+  const req = () => { const v = esVol(ri.value); ni.required = v; ni.placeholder = v ? "Buscar voluntario (obligatorio)" : "Buscar nombre (opcional)"; };
+  ri.oninput = () => { req(); resumen(); }; req();
+  d.querySelector("button").onclick = () => { d.remove(); resumen(); };
+  if (/^coordinador/i.test(r.rol || "")) $("roles").prepend(d); else $("roles").appendChild(d);   // the coordinator always goes first
+  resumen(); return d;
+}
+// counts come from the rows: "3 voluntarios · 1 médico · 1 conductor"
+function resumen(){
+  const c = new Map();
+  for (const i of $("roles").querySelectorAll(".rrow > input:first-child")) { const k = i.value.trim(); if (k) c.set(k, (c.get(k) || 0) + 1); }
+  const nv = [...c].filter(([k]) => esVol(k)).reduce((s, [, n]) => s + n, 0);
+  $("frm").elements.voluntarios.value = nv;
+  const PL = {"médico":"médicos", "conductor":"conductores", "coordinador":"coordinadores"};
+  const pl = (k, n) => n === 1 ? k.toLowerCase() : PL[k.toLowerCase()] || k.toLowerCase();
+  $("resumen").textContent = c.size ? "Total: " + [...c].map(([k, n]) => `${n} ${esVol(k) ? (n === 1 ? "voluntario" : "voluntarios") : pl(k, n)}`).join(" · ") : "";
 }
 $("quick").onclick = e => { const b = e.target.closest("[data-rol]"); if (!b) return; const d = filaRol({rol:b.dataset.rol}); d.querySelectorAll("input")[b.dataset.rol ? 1 : 0]?.focus(); };
 
@@ -419,7 +589,53 @@ function equipo(sel, nombre){ if (!nombre) { sel.value = ""; return; }
   if (![...sel.options].some(o => o.value === nombre)) sel.add(new Option(nombre, nombre));
   sel.value = nombre; }
 function verEscudos(){ $("esclocal").innerHTML = escudo($("eqlocal").value, "escf"); $("escvisit").innerHTML = escudo($("eqvisit").value, "escf"); }
-function verTipo(){ $("futbol").hidden = $("tipo").value !== "futbol"; }
+function verTipo(){
+  const t = $("tipo").value;
+  $("futbol").hidden = t !== "futbol";
+  $("reunion").hidden = t !== "reunion";
+  $("funcset").hidden = !SECCIONAL.includes(t);
+  $("persset").hidden = t === "reunion";      // reuniones: no personal requerido, only the funcionarios who go
+  $("inst").hidden = $("frm").querySelector('[name=nivel]:checked')?.value !== "interinstitucional";
+  $("doclbl").firstChild.textContent = t === "reunion" ? "📎 Lista de asistencia (PDF o imagen)" : t === "salida" ? "📎 Itinerario u otro documento (PDF o imagen)" : "📎 Adjuntar PDF o imagen";
+  $("docs").hidden = !SECCIONAL.includes(t);
+  $("ahora").hidden = t !== "emergencias";
+  const sec = SECCIONAL.includes(t), fv = $("frm").querySelector("[name=vis][value=externa]");
+  fv.disabled = sec; if (sec) $("frm").querySelector("[name=vis][value=interna]").checked = true;
+  const vi = $("frm").querySelector("[name=vis]:checked")?.value;
+  $("vistxt").textContent = sec ? "🔒 Las reuniones y salidas siempre son internas: solo las ve el equipo con sesión iniciada."
+    : vi === "interna" ? "🔒 Interna: solo la ve el equipo con sesión iniciada." : "🌐 Externa: la ve cualquiera que abra el calendario, sin iniciar sesión.";
+  for (const el of document.querySelectorAll("[data-fmt]")) { const v = $("frm").elements[el.dataset.fmt].value; el.textContent = v ? cap(cortaF(v)) + " · " + fechaDM(v) : ""; }
+}
+$("instlist").innerHTML = INST.map(([n]) => `<label><input type="checkbox" value="${esc(n)}">${instBadge(n)} ${esc(n)}</label>`).join("");
+$("nivel").onchange = verTipo;
+// people pickers (from 👥 Personas): stored in roles as {rol:"Voluntario", nombre, vol:true} / {rol:"Funcionario", nombre, func:true}
+let volAsig = [], funcAsig = [], docsAsig = [];
+function verGente(){
+  $("funcs").innerHTML = funcAsig.map((n, i) => `<span class="tag func">🧑‍💼 ${esc(n)} <button type="button" class="x" data-fx="${i}" aria-label="Quitar">✕</button></span>`).join("");
+  $("doclist").innerHTML = docsAsig.map((d, i) => `<span class="tag">📎 ${esc(d.nombre)} <button type="button" class="x" data-dx="${i}" aria-label="Quitar">✕</button></span>`).join("");
+}
+const agregar = (inp, arr) => { const n = $(inp).value.trim(); if (n && !arr.includes(n)) arr.push(n); $(inp).value = ""; verGente(); };
+CalPersonas.buscador($("funcin"), {tipo:"funcionario"});
+$("funcadd").onclick = () => agregar("funcin", funcAsig);
+$("funcin").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); $("funcadd").click(); } };
+// "vuelve el mismo día": the return date is the activity date
+function verMismo(){ const f = $("frm"), m = $("mismodia").checked; f.elements.fecha_regreso.disabled = m; if (m) f.elements.fecha_regreso.value = f.elements.fecha.value; }
+$("mismodia").onchange = () => { verMismo(); verTipo(); };
+for (const i of $("frm").querySelectorAll("[name=vis]")) i.onchange = verTipo;
+for (const k of ["fecha", "fecha_regreso"]) $("frm").elements[k].addEventListener("input", verTipo);
+$("frm").elements.fecha.addEventListener("change", verMismo);
+$("ahora").onclick = () => { const f = $("frm"), d = new Date(), p = n => String(n).padStart(2, "0");
+  f.elements.fecha.value = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; f.elements.hora_inicio.value = `${p(d.getHours())}:${p(d.getMinutes())}`; verMismo(); };
+$("frm").addEventListener("click", e => { const b = e.target.closest("[data-vx],[data-fx],[data-dx]"); if (!b) return;
+  if (b.dataset.fx) funcAsig.splice(+b.dataset.fx, 1); else docsAsig.splice(+b.dataset.dx, 1); verGente(); });
+$("docfile").onchange = async e => { const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  $("derr").textContent = "Subiendo archivo…";
+  try { docsAsig.push({ruta:await S.uploadDoc(edit.id, f), nombre:f.name.slice(0, 80), clase:$("tipo").value === "reunion" ? "asistencia" : "documento"}); $("derr").textContent = ""; verGente(); }
+  catch (err) { $("derr").textContent = "No se pudo subir: " + err.message; } };
+function listasPersonas(){
+  let dl = document.getElementById("dl-personas"); if (!dl) { dl = document.createElement("div"); dl.id = "dl-wrap"; document.body.appendChild(dl); }
+  $("dl-wrap").innerHTML = CalPersonas.datalist("dl-personas") + `<datalist id="dl-func">${CalPersonas.activos("funcionario").map(p => `<option value="${esc(p.nombre)}">`).join("")}</datalist>`;
+}
 function tituloPartido(){
   const f = $("frm"), l = $("eqlocal").value, v = $("eqvisit").value;
   verEscudos();
@@ -439,10 +655,19 @@ function abrir(a, fecha){
   f.elements.hora_inicio.value = (edit.hora_inicio || "").slice(0, 5);
   f.elements.hora_salida.value = (edit.hora_salida || "").slice(0, 5);
   f.elements.fecha_regreso.value = edit.fecha_regreso || "";
+  $("mismodia").checked = !!edit.fecha_regreso && edit.fecha_regreso === edit.fecha; verMismo();
+  for (const i of f.querySelectorAll("[name=vis]")) i.checked = i.value === (esInterna(edit) ? "interna" : "externa");
   f.elements.hora_regreso.value = (edit.hora_regreso || "").slice(0, 5);
-  $("roles").innerHTML = ""; (edit.roles || []).filter(r => !r.veh).forEach(filaRol);
+  $("roles").innerHTML = ""; (edit.roles || []).filter(r => !r.veh && !r.func).map(r => r.vol ? {rol:"Voluntario", nombre:r.nombre} : r).forEach(filaRol); resumen();
+  funcAsig = (edit.roles || []).filter(r => r.func).map(r => r.nombre);
+  const det = edit.detalles || {}, rn = det.reunion || {};
+  docsAsig = structuredClone(det.archivos || []);
+  for (const i of f.querySelectorAll("[name=nivel],[name=modo]")) i.checked = i.value === rn.nivel || i.value === rn.modo;
+  for (const i of $("instlist").querySelectorAll("input")) i.checked = (rn.inst || []).includes(i.value);
+  $("instotra").value = rn.otra || "";
+  listasPersonas(); verGente();
   vehAsig = (edit.roles || []).filter(r => r.veh).map(r => r.nombre); verVehs(); cargarVehiculos();
-  const pt = partido(edit.titulo); $("tipo").value = pt ? "futbol" : edit.tipo === "salida" ? "salida" : ""; equipo($("eqlocal"), pt?.local); equipo($("eqvisit"), pt?.visit); verTipo(); verEscudos();
+  const pt = partido(edit.titulo); $("tipo").value = tipoDe(edit); equipo($("eqlocal"), pt?.local); equipo($("eqvisit"), pt?.visit); verTipo(); verEscudos();
   verFoto(edit.foto ? S.url(edit.foto) : "");
   $("borrar").hidden = !a; $("derr").textContent = "";
   $("dlg").showModal();
@@ -462,10 +687,23 @@ $("frm").onsubmit = async e => {
       hora_inicio:f.elements.hora_inicio.value || null, hora_salida:f.elements.hora_salida.value || null,
       lugar:f.elements.lugar.value.trim() || null, descripcion:f.elements.descripcion.value.trim() || null,
       voluntarios:Math.max(0, parseInt(f.elements.voluntarios.value, 10) || 0),
-      roles:[...$("roles").querySelectorAll(".rrow")].map(d => { const [r, n] = d.querySelectorAll("input"); return {rol:(r?.value || "").trim(), nombre:(n?.value || "").trim() || undefined}; }).filter(r => r.rol).concat(vehAsig.map(n => ({rol:"Vehículo", nombre:n, veh:true}))),
-      autor:IncStore.handle?.() || IncStore.user(), actualizado:new Date().toISOString()};
+      roles:[...$("roles").querySelectorAll(".rrow")].map(d => { const [r, n] = d.querySelectorAll("input"); const rol = (r?.value || "").trim(), nombre = (n?.value || "").trim() || undefined;
+          return esVol(rol) ? {rol:"Voluntario", nombre, vol:true} : {rol, nombre}; }).filter(r => r.rol && (!r.vol || r.nombre)).concat(vehAsig.map(n => ({rol:"Vehículo", nombre:n, veh:true, clase:vehClase[n] || (/ambulan/i.test(n) ? "ambulancia" : undefined)})),
+        SECCIONAL.includes($("tipo").value) ? funcAsig.map(n => ({rol:"Funcionario", nombre:n, func:true})) : []),
+      autor:edit.autor || IncStore.handle?.() || IncStore.user(), actualizado:new Date().toISOString()};
+    a.roles = coordPrimero(a.roles).sort((x, y) => (x.vol ? 1 : 0) - (y.vol ? 1 : 0));   // voluntarios always last
+    a.interna = SECCIONAL.includes($("tipo").value) || f.querySelector("[name=vis]:checked")?.value === "interna";
     if ($("tipo").value || a.tipo) a.tipo = $("tipo").value || null;
-    for (const k of ["fecha_regreso", "hora_regreso"]) { const v = f.elements[k].value || null; if (v || a[k]) a[k] = v; }
+    if (a.tipo === "reunion") { if ($("tipo").value === "reunion" && $("persset").hidden) { a.roles = a.roles.filter(r => r.veh || r.func); a.voluntarios = 0; } }
+    const nivel = f.querySelector("[name=nivel]:checked")?.value, modoR = f.querySelector("[name=modo]:checked")?.value;
+    const det = {...(edit.detalles || {})};
+    if (a.tipo === "reunion") det.reunion = {nivel:nivel || null, modo:modoR || null,
+      inst:nivel === "interinstitucional" ? [...$("instlist").querySelectorAll("input:checked")].map(i => i.value) : [], otra:nivel === "interinstitucional" ? $("instotra").value.trim() : ""};
+    else delete det.reunion;
+    det.archivos = docsAsig;
+    if (Object.keys(det).some(k => k === "reunion" || det.archivos.length) || a.detalles) a.detalles = det;
+    for (const d of edit.detalles?.archivos || []) if (!docsAsig.some(x => x.ruta === d.ruta)) S.removeDoc(d.ruta);
+    for (const k of ["fecha_regreso", "hora_regreso"]) { const v = (k === "fecha_regreso" && $("mismodia").checked ? a.fecha : f.elements[k].value) || null; if (v || a[k]) a[k] = v; }
     if (a.fecha_regreso && a.fecha_regreso < a.fecha) throw new Error("el día de regreso es antes de la fecha de la actividad");
     const vieja = edit.foto;
     if (fotoNueva) a.foto = await S.upload(a.id, fotoNueva); else if (fotoQuitada) a.foto = null;
@@ -487,7 +725,7 @@ $("borrar").onclick = async () => {
 
 // ---- Reporte de salida a misión (reporte-salida.js), saved in actividades.reporte
 async function reporte(a){
-  ReporteSalida.abrir({actividad:a, correo:IncStore.user(), perfil:await Perfil.get(),
+  ReporteSalida.abrir({actividad:a, correo:IncStore.user(), perfil:await Perfil.get(), personas:CalPersonas.lista,
     guardar: async rep => { const n = {...a, reporte:rep, actualizado:new Date().toISOString()}; delete n.creado; delete n.creado_por; await S.save(n); Object.assign(a, n); pintarLista(); },
     enviar: async body => {
       if ((await S.modo()) === "local") throw new Error("El envío por correo funciona cuando el calendario está conectado a Supabase. Use «Compartir PDF» mientras tanto.");
@@ -505,13 +743,15 @@ const Perfil = {
     const loc = Perfil.local();
     if (!IncStore.remote || !IncStore.user()) return loc;
     try { const {data, error} = await sb().from("perfiles").select("*").maybeSingle(); if (error) throw error;
-      if (data) { const p = Object.fromEntries(PCAMPOS.map(k => [k, data[k] ?? ""])); try { localStorage.setItem(PKEY, JSON.stringify({...loc, ...p})); } catch {} return {...loc, ...p}; } } catch {}
+      if (data) { const p = Object.fromEntries(PCAMPOS.map(k => [k, data[k] ?? ""])); if (data.firma) p.firma = data.firma; try { localStorage.setItem(PKEY, JSON.stringify({...loc, ...p})); } catch {} return {...loc, ...p}; } } catch {}
     return loc;
   },
   async save(p){
     try { localStorage.setItem(PKEY, JSON.stringify({...Perfil.local(), ...p})); } catch {}
     if (!IncStore.remote || !IncStore.user()) return "local";
-    const {error} = await sb().from("perfiles").upsert({...p, actualizado:new Date().toISOString()});
+    let {error} = await sb().from("perfiles").upsert({...p, actualizado:new Date().toISOString()});
+    // before perfiles-firma.sql there is no firma column: save the rest, the signature stays on this device
+    if (error && /firma/.test(error.message)) { const {firma, ...resto} = p; ({error} = await sb().from("perfiles").upsert({...resto, actualizado:new Date().toISOString()})); if (!error) return firma ? "sinfirma" : "nube"; }
     if (error) { if (/perfiles/.test(error.message)) return "local"; throw new Error(error.message); }
     return "nube";
   },
@@ -520,13 +760,42 @@ $("miperfil").onclick = async () => {
   const p = await Perfil.get(), f = $("pfrm");
   $("pcorreo").value = IncStore.user() || "";
   for (const k of PCAMPOS) f.elements[k].value = p[k] || (k === "doctipo" ? "C.C." : "");
-  $("perr").textContent = ""; $("perfdlg").showModal();
+  const yo = CalPersonas.lista.find(x => x.tipo === "funcionario" && (x.correo === IncStore.user() || (p.nombre && x.nombre === p.nombre)));
+  $("proles").innerHTML = CalPersonas.rolesChk(yo?.roles || p.roles || []);
+  $("perr").textContent = ""; $("perfdlg").showModal(); firmaPerfil(p.firma || "");
 };
+// signature pad in Mi perfil: draw with a finger or load a photo (scaled into the 3:1 box, white made transparent)
+let pfirma = "";
+function firmaPerfil(src){
+  const c = $("pfirma"), g = c.getContext("2d"); g.clearRect(0, 0, c.width, c.height); pfirma = src;
+  if (src) { const im = new Image(); im.onload = () => g.drawImage(im, 0, 0, c.width, c.height); im.src = src; }
+}
+(() => {
+  const c = $("pfirma"), g = c.getContext("2d"); let on = false;
+  const pt = e => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) * c.width / r.width, (e.clientY - r.top) * c.height / r.height]; };
+  c.onpointerdown = e => { on = true; c.setPointerCapture(e.pointerId); g.lineWidth = 3; g.lineCap = "round"; g.strokeStyle = "#1a2a6c"; g.beginPath(); g.moveTo(...pt(e)); };
+  c.onpointermove = e => { if (on) { g.lineTo(...pt(e)); g.stroke(); } };
+  c.onpointerup = c.onpointercancel = () => { if (on) { on = false; pfirma = c.toDataURL("image/png"); } };
+  $("pfirmaborrar").onclick = () => firmaPerfil("");
+  $("pfirmafile").onchange = e => { const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+    const im = new Image(); im.onload = () => {
+      g.clearRect(0, 0, c.width, c.height);
+      const k = Math.min(c.width / im.width, c.height / im.height), w = im.width * k, h = im.height * k;
+      g.drawImage(im, (c.width - w) / 2, (c.height - h) / 2, w, h);
+      const d = g.getImageData(0, 0, c.width, c.height), px = d.data;
+      for (let i = 0; i < px.length; i += 4) if (px[i] > 200 && px[i + 1] > 200 && px[i + 2] > 200) px[i + 3] = 0;   // paper → transparent
+      g.putImageData(d, 0, 0); pfirma = c.toDataURL("image/png"); URL.revokeObjectURL(im.src); };
+    im.src = URL.createObjectURL(f); };
+})();
 $("pfrm").onsubmit = async e => {
   if (e.submitter?.value === "cancel") return;
   e.preventDefault(); const f = e.target;
-  try { const donde = await Perfil.save(Object.fromEntries(PCAMPOS.map(k => [k, f.elements[k].value.trim()])));
-    $("perfdlg").close(); if (donde === "local") aviso("Perfil guardado en este dispositivo. Para tenerlo en todos sus dispositivos falta correr supabase/perfiles.sql."); }
+  try { const datos = Object.fromEntries(PCAMPOS.map(k => [k, f.elements[k].value.trim()])); datos.firma = pfirma || null;
+    const roles = [...$("proles").querySelectorAll("input:checked")].map(i => i.value);
+    const donde = await Perfil.save(datos);
+    try { localStorage.setItem(PKEY, JSON.stringify({...Perfil.local(), roles})); } catch {}
+    await CalPersonas.guardarMiFicha(datos, IncStore.user(), roles).catch(() => {});
+    $("perfdlg").close(); if (donde === "sinfirma") aviso("Perfil guardado. La firma quedó solo en este dispositivo: falta correr supabase/perfiles-firma.sql."); else if (donde === "local") aviso("Perfil guardado en este dispositivo. Para tenerlo en todos sus dispositivos falta correr supabase/perfiles.sql."); }
   catch (err) { $("perr").textContent = "No se pudo guardar: " + err.message; }
 };
 
@@ -537,7 +806,7 @@ async function compartir(a){
   if (a.hora_inicio) L.push(`⏰ Inicio: ${hora(a.hora_inicio)}`);
   if (a.fecha_regreso || a.hora_regreso) L.push(`🔙 Regreso: ${a.fecha_regreso && a.fecha_regreso !== a.fecha ? cap(fechaLarga(a.fecha_regreso)) + " " : ""}${hora(a.hora_regreso)}`.trim());
   if (a.lugar) L.push(`📍 ${a.lugar}`);
-  const r = (a.roles || []).map(x => x.veh ? `• 🚑 ${x.nombre}` : `• ${x.rol}${x.nombre ? ": " + x.nombre : " (por asignar)"}`);
+  const r = coordPrimero(a.roles).map(x => x.veh ? `• 🚑 ${x.nombre}` : `• ${x.rol}${x.nombre ? ": " + x.nombre : " (por asignar)"}`);
   if (r.length || a.voluntarios) L.push("", "*Personal*", ...r, ...(a.voluntarios ? [`• ${a.voluntarios} voluntario(s)`] : []));
   if (a.descripcion) L.push("", a.descripcion);
   L.push("", new URL("calendario.html", location.href).href);
@@ -547,8 +816,14 @@ async function compartir(a){
 }
 
 document.addEventListener("click", e => {
-  const t = e.target.closest("[data-edit],[data-share],[data-nuevo],[data-todas],[data-reporte]"); if (!t) return;
-  const a = items.find(x => x.id === (t.dataset.edit || t.dataset.share || t.dataset.reporte));
+  const dd = e.target.closest("[data-doc]");
+  if (dd) { e.preventDefault(); const [id, i] = dd.dataset.doc.split(":"), d = items.find(x => x.id === id)?.detalles?.archivos?.[+i];
+    if (d) { const w = open("", "_blank"); S.docUrl(d.ruta).then(u => { if (w) w.location = u; else location.href = u; }, err => { w?.close(); aviso("No se pudo abrir: " + err.message); }); } return; }
+  if (e.target.closest("[data-cerrarver]")) return $("verdlg").close();
+  const t = e.target.closest("[data-edit],[data-share],[data-nuevo],[data-todas],[data-reporte],[data-ver]"); if (!t) return;
+  const a = items.find(x => x.id === (t.dataset.edit || t.dataset.share || t.dataset.reporte || t.dataset.ver));
+  if (t.closest("#verdlg") && !t.dataset.share) $("verdlg").close();
+  if (t.dataset.ver && a) return verAct(a);
   if (t.dataset.reporte && a) return reporte(a);
   if (t.dataset.edit && a) abrir(a);
   else if (t.dataset.share && a) compartir(a);
@@ -556,6 +831,14 @@ document.addEventListener("click", e => {
   else if ("todas" in t.dataset) { sel = null; pintar(); }
 });
 $("nuevo").onclick = () => abrir(null);
+$("personasbtn").onclick = () => CalPersonas.abrirGestor(() => listasPersonas());
+$("horasbtn").onclick = () => {
+  const mes = `${ver.getFullYear()}-${String(ver.getMonth() + 1).padStart(2, "0")}`;
+  const blob = CalPersonas.excelMes(items, mes, tipoNombre), nombre = `horas-servicio-${mes}.xlsx`;
+  const f = new File([blob], nombre, {type:blob.type});
+  if (navigator.canShare?.({files:[f]}) && /iP(hone|ad)|Macintosh.*Mobile/.test(navigator.userAgent)) navigator.share({files:[f], title:nombre}).catch(() => {});
+  else { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = nombre; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
+};
 $("prev").onclick = () => { ver.setMonth(ver.getMonth() - 1); pintarMes(); };
 $("next").onclick = () => { ver.setMonth(ver.getMonth() + 1); pintarMes(); };
 $("hoy").onclick = () => { ver = new Date(); ver.setDate(1); sel = null; pintar(); };
@@ -566,7 +849,9 @@ async function sesion(){
   $("sesion").textContent = u ? "Cerrar sesión" : "Iniciar sesión";
   $("miperfil").hidden = !u;
   editor = await S.puedeEditar();
-  $("nuevo").hidden = !editor;
+  $("nuevo").hidden = !editor; $("horasbtn").hidden = !editor; $("personasbtn").hidden = !u;
+  $("optsec").disabled = !u;
+  if (u) await CalPersonas.cargar(modo === "nube" ? sb() : null, IncStore.client ? (await sb().auth.getUser().catch(() => null))?.data?.user?.id : null).catch(() => {});
   if (u && !editor) aviso("Su cuenta puede ver el calendario, pero no está autorizada para crear o editar actividades.");
   else if (editor && modo === "local") aviso("Modo de prueba: falta correr supabase/calendario.sql, así que las actividades se guardan solo en este navegador.");
   else aviso("");
@@ -586,6 +871,7 @@ $("lfrm").onsubmit = async e => {
 (async () => {
   if (typeof IncStore !== "undefined") await IncStore.ready().catch(() => {});
   await Promise.all([cargar(), cargarEscudos()]); await sesion();
+  desdeEvento();
   if (modo === "nube") sb().channel("actividades").on("postgres_changes", {event:"*", schema:"public", table:"actividades"}, () => cargar()).subscribe();
 })();
 })();

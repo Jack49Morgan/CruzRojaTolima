@@ -1,8 +1,24 @@
 {
-"actualizado": "2026-12-01T04:48Z",
+"actualizado": "2026-12-04T11:07Z",
 "fuente": "INVÍAS, cierres viales publicados por la Policía Nacional (Estado de las vías)",
 "url": "https://www.policia.gov.co/estado-de-las-vias?field_departamento_via_target_id=2213",
 "cierres": [
+{
+"via": "Vía Landázuri – Barbosa, Ruta Nacional 6208. PR14+0640 y el PR14+0420",
+"dep": "Tolima",
+"sector": "",
+"km": "PR41+0800 al PR41+0660 PR33+0550 al PR33+0700",
+"cond": "Cierre parcial",
+"motivo": "Obras en la vía",
+"alterna": "Manizales - Alto de letras",
+"ini": "2026-09-15T12:00:00Z",
+"fin": "2026-12-31T12:00:00Z",
+"indef": false,
+"res": "RESOLUCIÓN NÚMERO 4516 DE 14 DE SEPTIEMBRE DE 2026",
+"url": "",
+"ll": null,
+"en": null
+},
 {
 "via": "Calarcá – Cajamarca",
 "dep": "Tolima",
@@ -27,22 +43,6 @@
 "pr": 36.092,
 "aprox": false
 }
-},
-{
-"via": "Vía Landázuri – Barbosa, Ruta Nacional 6208. PR14+0640 y el PR14+0420",
-"dep": "Tolima",
-"sector": "",
-"km": "PR41+0800 al PR41+0660 PR33+0550 al PR33+0700",
-"cond": "Cierre parcial",
-"motivo": "Obras en la vía",
-"alterna": "Manizales - Alto de letras",
-"ini": "2026-09-15T12:00:00Z",
-"fin": "2026-12-31T12:00:00Z",
-"indef": false,
-"res": "RESOLUCIÓN NÚMERO 4516 DE 14 DE SEPTIEMBRE DE 2026",
-"url": "",
-"ll": null,
-"en": null
 },
 {
 "via": "Via Calarcá – Túnel de La Línea – Cajamarca y en el corredor Cajamarca – Alto de La Línea – Calarcá",

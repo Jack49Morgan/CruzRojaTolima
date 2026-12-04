@@ -22,10 +22,14 @@ const cargarLib = () => lib ||= Promise.all(["vendor/html2canvas-1.4.1/html2canv
 function nuevo(a, perfil){
   const p = {...(leer(PERFIL) || {}), ...Object.fromEntries(Object.entries(perfil || {}).filter(([, v]) => v))};
   const gente = leer(GENTE) || {};
-  const nombres = (a.roles || []).filter(r => !r.veh && r.nombre).map(r => r.nombre);
+  const nombres = (a.roles || []).filter(r => !r.veh && r.nombre).sort((x, y) => (/^coordinador/i.test(y.rol || "") ? 1 : 0) - (/^coordinador/i.test(x.rol || "") ? 1 : 0)).map(r => r.nombre);
   const vehs = (a.roles || []).filter(r => r.veh).map(r => r.nombre);
   const movil = (vehs.find(v => /\d/.test(v)) || "").replace(/^\D+/, "");
-  const personal = [p.nombre, ...nombres].filter((n, i, l) => n && l.indexOf(n) === i).map(n => ({nombre:n, doc:gente[n]?.doc || (n === p.nombre ? p.docnum : "") || "", carne:gente[n]?.carne || (n === p.nombre ? p.carne : "") || "", rh:gente[n]?.rh || (n === p.nombre ? p.rh : "") || ""}));
+  const lista = ctx?.personas || [];
+  const deLista = n => lista.find(x => (x.nombre || "").trim().toLowerCase() === n.trim().toLowerCase());
+  const personal = [p.nombre, ...nombres].filter((n, i, l) => n && l.indexOf(n) === i).map(n => { const q = deLista(n) || {};
+    return {nombre:n, doc:gente[n]?.doc || q.docnum || (n === p.nombre ? p.docnum : "") || "", carne:gente[n]?.carne || q.carne || (n === p.nombre ? p.carne : "") || "", rh:gente[n]?.rh || q.rh || (n === p.nombre ? p.rh : "") || ""}; });
+  const veh = vehs[0] || "";
   return {
     seccional:p.seccional || "CRUZ ROJA COLOMBIANA SECCIONAL TOLIMA",
     coord:{nombre:p.nombre || "", rh:p.rh || "", tel:p.tel || "", cel:p.cel || "", radio:p.radio || "", carne:p.carne || "", doctipo:p.doctipo || "C.C.", docnum:p.docnum || ""},
@@ -34,19 +38,23 @@ function nuevo(a, perfil){
     com:{hf:false, vhf:false, celular:true, satelital:false, fijo:false},
     destino:"", origen:"Ibagué", intermedios:a.descripcion || "",
     lugar:a.lugar || "", correg:"", municipio:"", depto:"Tolima", zona:"urbano", veredas:"", barrios:"",
-    t:{pasajeros:"", carga:"", ambulancia:"", externo:"Cruz Roja", estatal:"Red Nacional", comercial:"", seccional:"", proyecto:"", particular:"", cicr:"",
-       movil, placa:"", tprop:"X", gases:"X", seguros:"X", emblema:"si",
+    t:{...clase(veh), externo:"", estatal:"", comercial:"", seccional:"", proyecto:"", particular:"", cicr:"",
+       movil, vehiculo:veh, placa:(leer(PLACAS) || {})[veh] || "", tprop:"X", gases:"X", seguros:"X", emblema:"si",
        amovil:"", motores:"", atprop:"", autcap:"", aseguros:"", aemblema:"",
        aerotipo:"", empresa:"", particularA:"", estatalA:"", helicoptero:"", avion:"", aeremblema:"",
        sal:fmtH(a.hora_salida), sallleg:"", ret:fmtH(a.hora_regreso), retlleg:"", horas:"",
        asal:"", alleg:"", aret:"", arlleg:"", ahoras:"", vsal:"", vlleg:"", vret:"", vrlleg:"", vhoras:"", vuelo1:"", vuelo2:""},
-    npers:"", directivo:"", empleado:"", voluntario:a.voluntarios ? String(a.voluntarios) : "",
+    npers:"", directivo:"", empleado:"", voluntario:"",
     alojamiento:"", telefonos:"",
     personal:personal.length ? personal : [{nombre:"", doc:"", carne:"", rh:""}],
     oficio:"", externos:[],
     firma:"", firmaNombre:p.nombre || "", firmaCargo:p.cargo || "Cruz Roja Colombiana Seccional Tolima", vobo:"",
   };
 }
+
+// all our vehicles are passenger vehicles except the ambulance, and all use the emblem
+const PLACAS = "sat-rs-placas";
+function clase(v){ const amb = /ambulan/i.test(v || ""); return {pasajeros:v && !amb ? "X" : "", carga:"", ambulancia:amb ? "X" : ""}; }
 
 // ---------- guided form ----------
 const SECC = [["coord", "👤 Coordinador"], ["mision", "🎯 Misión"], ["ruta", "🗺️ Ruta"], ["lugar", "📍 Lugar"], ["trans", "🚑 Transporte"],
@@ -116,29 +124,19 @@ function html(){
   <div class="g">${inp("lugar", "Lugar de actividades")}${inp("correg", "Corregimiento")}${inp("municipio", "Municipio")}${inp("depto", "Departamento")}</div>
   ${sel("zona", "Zona", [["urbano", "Casco urbano"], ["rural", "Zona rural"]])}
   <div class="g">${inp("veredas", "Veredas")}${inp("barrios", "Barrios o sectores")}</div></section>
-<section data-s="trans"><h3>🚑 Transporte</h3>
-  <div class="sub">Terrestre</div>
-  <div class="g">${inp(t + "movil", "Móvil No.")}${inp(t + "placa", "Placa")}${inp(t + "sal", "Hora de salida", {ph:"11:00 am"})}${inp(t + "sallleg", "Hora de llegada", {ph:"3:00 pm"})}
-  ${inp(t + "ret", "Hora de retorno", {ph:"1:00 pm"})}${inp(t + "retlleg", "Llegada del retorno", {ph:"5:00 pm"})}${inp(t + "horas", "No. horas", {ph:"auto"})}</div>
-  <div class="chk">${chk(t + "tprop", "Tarjeta de propiedad")}${chk(t + "gases", "Certificado de gases")}${chk(t + "seguros", "Seguros")}</div>
-  ${sel(t + "emblema", "Uso del emblema (terrestre)", [["si", "Sí"], ["no", "No"], ["", "—"]])}
-  <div class="sub">Clase de transporte (columna izquierda del formato)</div>
-  <div class="g">${inp(t + "pasajeros", "De pasajeros")}${inp(t + "carga", "De carga")}${inp(t + "ambulancia", "Ambulancia")}${inp(t + "externo", "Externo")}
-  ${inp(t + "estatal", "Estatal")}${inp(t + "comercial", "Comercial")}${inp(t + "seccional", "Seccional")}${inp(t + "proyecto", "Proyecto")}${inp(t + "particular", "Particular")}${inp(t + "cicr", "CICR")}</div>
-  <details><summary class="sub" style="cursor:pointer">Acuático y aéreo (si aplica)</summary>
-  <div class="g">${inp(t + "amovil", "Acuático: móvil No.")}${inp(t + "motores", "No. motores")}${inp(t + "asal", "Salida")}${inp(t + "alleg", "Llegada")}${inp(t + "aret", "Retorno")}${inp(t + "arlleg", "Llegada retorno")}${inp(t + "ahoras", "No. horas")}</div>
-  <div class="chk">${chk(t + "atprop", "Tarjeta de propiedad")}${chk(t + "autcap", "Aut. Capitanía")}${chk(t + "aseguros", "Seguros")}</div>
-  ${sel(t + "aemblema", "Uso del emblema (acuático)", [["", "—"], ["si", "Sí"], ["no", "No"]])}
-  <div class="g">${inp(t + "aerotipo", "Aéreo: tipo")}${inp(t + "empresa", "Empresa / entidad")}${inp(t + "vsal", "Salida")}${inp(t + "vlleg", "Llegada")}${inp(t + "vret", "Retorno")}${inp(t + "vrlleg", "Llegada retorno")}${inp(t + "vhoras", "No. horas")}${inp(t + "vuelo1", "Vuelo No. (ida)")}${inp(t + "vuelo2", "Vuelo No. (regreso)")}</div>
-  <div class="chk">${chk(t + "particularA", "Particular")}${chk(t + "estatalA", "Estatal")}${chk(t + "helicoptero", "Helicóptero")}${chk(t + "avion", "Avión")}</div>
-  ${sel(t + "aeremblema", "Uso del emblema (aéreo)", [["", "—"], ["si", "Sí"], ["no", "No"]])}</details></section>
+<section data-s="trans"><h3>🚑 Vehículo</h3>
+  <p class="hint">Todos los vehículos son de pasajeros (la ambulancia, como ambulancia) y usan el emblema; eso se marca solo en el PDF.</p>
+  <datalist id="rs-vehs">${[...new Set([R.t.vehiculo, ...((ctx.actividad.roles || []).filter(r => r.veh).map(r => r.nombre))].filter(Boolean))].map(v => `<option value="${esc(v)}">`).join("")}</datalist>
+  <div class="g">${inp(t + "vehiculo", "Vehículo", {list:"rs-vehs"})}${inp(t + "placa", "Placa")}${inp(t + "sal", "Hora de salida", {ph:"11:00 am"})}${inp(t + "sallleg", "Hora de llegada", {ph:"3:00 pm"})}
+  ${inp(t + "ret", "Hora de retorno", {ph:"1:00 pm"})}${inp(t + "retlleg", "Llegada del retorno", {ph:"5:00 pm"})}${inp(t + "horas", "No. horas", {ph:"auto"})}</div></section>
 <section data-s="pers"><h3>👥 Personal participante</h3>
-  <div class="g">${inp("npers", "No. personas (auto si se deja vacío)")}${inp("directivo", "Directivos")}${inp("empleado", "Empleados")}${inp("voluntario", "Voluntarios")}</div>
   <div class="g">${inp("alojamiento", "Lugar donde se alojarán", {area:1, rows:3})}${inp("telefonos", "Teléfonos", {area:1, rows:3})}</div>
   <div class="sub">Personal Cruz Roja</div>
-  <p class="hint">Escriba el nombre: si ya estuvo en un reporte anterior, el documento, carné y RH se llenan solos.</p>
-  <div id="rs-pers"></div><button class="btn sm" type="button" data-add="personal">＋ Persona</button>
-  <div class="sub">Personal externo previamente autorizado</div>
+  <p class="hint">El coordinador y las personas asignadas a la salida ya están. Agregue más de la lista de voluntarios y funcionarios; el documento, carné y RH se llenan solos.</p>
+  <div id="rs-pers"></div>
+  <div class="g"><label class="f"><span>＋ Agregar de la lista</span><select id="rs-addlista"><option value="">Elegir voluntario o funcionario…</option>${(ctx.personas || []).filter(x => x.activo !== false).sort((a, b) => (a.nombre || "").localeCompare(b.nombre || "")).map(x => `<option value="${esc(x.nombre)}">${x.tipo === "funcionario" ? "🧑‍💼" : "⛑️"} ${esc(x.nombre)}</option>`).join("")}</select></label></div>
+  <button class="btn sm" type="button" data-add="personal">＋ Persona (escribir)</button>
+  <div class="sub">Personal externo previamente autorizado (externos)</div>
   <div class="g">${inp("oficio", "Según oficio No.")}</div>
   <div id="rs-ext"></div><button class="btn sm" type="button" data-add="externos">＋ Persona externa</button></section>
 <section data-s="firma"><h3>✍️ Firma</h3>
@@ -146,7 +144,8 @@ function html(){
   <div class="g w">${inp("firmaCargo", "Cargo (aparece debajo del nombre)", {area:1, rows:3})}</div>
   <p class="hint">Firme con el dedo o el mouse. Queda guardada con el reporte.</p>
   <canvas class="firma" id="rs-firma" width="840" height="280"></canvas>
-  <div style="margin-top:6px"><button class="btn sm" type="button" data-borrarfirma>Borrar firma</button></div></section>`;
+  <div style="margin-top:6px">${ctx.perfil?.firma ? `<button class="btn sm red" type="button" data-firmar>✍️ Firmar</button> ` : ""}<button class="btn sm" type="button" data-borrarfirma>Borrar firma</button></div>
+  ${ctx.perfil?.firma ? "" : `<p class="hint">Guarde su firma en 👤 Mi perfil y aquí solo tendrá que pulsar «Firmar».</p>`}</section>`;
 }
 
 function filas(){
@@ -170,6 +169,8 @@ function firmaPad(){
   c.onpointermove = e => { if (!on) return; g.lineTo(...pt(e)); g.stroke(); };
   c.onpointerup = c.onpointercancel = () => { if (on) { on = false; R.firma = c.toDataURL("image/png"); } };
   dlg.querySelector("[data-borrarfirma]").onclick = () => { g.clearRect(0, 0, c.width, c.height); R.firma = ""; };
+  const fb = dlg.querySelector("[data-firmar]");
+  if (fb) fb.onclick = () => { const im = new Image(); im.onload = () => { g.clearRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height); R.firma = c.toDataURL("image/png"); msg("✅ Firmado."); }; im.src = ctx.perfil.firma; };
 }
 
 function msg(t, bad){ const m = dlg.querySelector(".msg"); m.textContent = t || ""; m.classList.toggle("bad", !!bad); }
@@ -179,6 +180,7 @@ function recordar(){
   const g = leer(GENTE) || {};
   for (const p of R.personal) if (p.nombre?.trim()) g[p.nombre.trim()] = {doc:p.doc, carne:p.carne, rh:p.rh};
   escribir(GENTE, g);
+  if (R.t?.vehiculo && R.t.placa) escribir(PLACAS, {...(leer(PLACAS) || {}), [R.t.vehiculo]:R.t.placa});
 }
 
 function abrir(o){
@@ -194,7 +196,6 @@ function abrir(o){
     <div class="rsb">${html()}</div><div class="msg"></div>
     <div class="rsf"><button class="btn sm l" type="button" data-pdf>👁️ Ver PDF</button>
       <button class="btn sm" type="button" data-share>📤 Compartir PDF</button>
-      <button class="btn sm" type="button" data-mail>✉️ Enviar a mi correo</button>
       <button class="btn red" type="button" data-guardar>💾 Guardar</button></div></div>`;
   document.body.appendChild(dlg);
   filas(); firmaPad();
@@ -207,7 +208,15 @@ function abrir(o){
     if (lst === "personal" && e.target.dataset.p === "nombre") { const g = (leer(GENTE) || {})[e.target.value.trim()];
       if (g) { Object.assign(p, g); row.querySelector('[data-p="doc"]').value = g.doc || ""; row.querySelector('[data-p="carne"]').value = g.carne || ""; row.querySelector('[data-p="rh"]').value = g.rh || ""; } }
   });
-  dlg.addEventListener("change", e => { if (e.target.dataset.k) set(e.target.dataset.k, e.target.type === "checkbox" ? e.target.checked : e.target.value); });
+  dlg.addEventListener("change", e => {
+    if (e.target.id === "rs-addlista") { const n = e.target.value; e.target.value = ""; if (!n || R.personal.some(p => p.nombre === n)) return;
+      const q = (ctx.personas || []).find(x => x.nombre === n) || {}, g = (leer(GENTE) || {})[n] || {};
+      R.personal = R.personal.filter(p => p.nombre || p.doc);
+      R.personal.push({nombre:n, doc:q.docnum || g.doc || "", carne:q.carne || g.carne || "", rh:q.rh || g.rh || ""}); filas(); return; }
+    if (e.target.dataset.k) set(e.target.dataset.k, e.target.type === "checkbox" ? e.target.checked : e.target.value);
+    if (e.target.dataset.k === "t.vehiculo") { const v = e.target.value; Object.assign(R.t, clase(v), {movil:(v.match(/\d+/) || [""])[0]});
+      const pl = (leer(PLACAS) || {})[v]; if (pl && !R.t.placa) { R.t.placa = pl; dlg.querySelector('[data-k="t.placa"]').value = pl; } }
+  });
   dlg.addEventListener("click", async e => {
     const b = e.target.closest("button"); if (!b) return;
     if ("cerrar" in b.dataset) dlg.close();
@@ -253,12 +262,13 @@ async function conPdf(b, fn){
   finally { b.disabled = false; b.textContent = t; }
 }
 
-// ---------- the printed form (two letter pages) ----------
+// ---------- the printed form (one letter page) ----------
 const X = v => v ? "X" : "";
 const HEAD = `<table class="hd"><tr><td class="lg" rowspan="2"><span class="cruz"></span><span class="crn">Cruz Roja Colombiana</span></td>
   <td class="tt" rowspan="2">SOCIEDAD NACIONAL DE LA CRUZ ROJA<br>COLOMBIANA<br>Reporte de Salida a Misión</td><td class="cd">Código:GR-DSN-FO(003)</td></tr><tr><td class="cd">Versión: 1</td></tr></table>`;
 const FORM_CSS = `
 .rsp{width:816px;height:1056px;background:#fff;color:#000;font-family:Cambria,"Times New Roman",Georgia,serif;font-size:12.6px;line-height:1.18;padding:38px 46px;box-sizing:border-box;position:relative}
+.rsp.uno{height:auto;min-height:1056px}
 .rsp table{border-collapse:collapse;width:100%;table-layout:fixed}
 .rsp td{border:1px solid #000;padding:1px 4px;vertical-align:top;overflow-wrap:anywhere}
 .rsp td.c{text-align:center}
@@ -285,10 +295,12 @@ function paginas(r){
   const D = s => esc(s);
   const em = (v, x) => `<td class="c ${v === "si" ? "blk" : ""}">si</td><td class="c ${v === "no" ? "blk" : ""}">no</td>`;
   const hrs = t.horas || horas(r.fsal, h24(t.sal), r.fret, h24(t.retlleg));
-  const npers = r.npers || String(r.personal.filter(p => p.nombre).length + r.externos.filter(p => p.nombre).length || "");
+  const npers = r.npers || "";
   const pers = r.personal.filter(p => p.nombre || p.doc);
   const ext = r.externos.filter(p => p.nombre || p.doc);
-  const p1 = `<div class="rsp">${HEAD}<div style="height:20px"></div>
+  // boxes are small and grow only when the text needs it (about 16 px per line), so the report fits on one page
+  const h = (txt, min) => Math.max(min, String(txt || "").split("\n").reduce((n, l) => n + Math.max(1, Math.ceil(l.length / 70)), 0) * 16 + 6);
+  const p1 = `<div class="rsp uno">${HEAD}<div style="height:20px"></div>
 <table>
 <colgroup><col style="width:22%"><col style="width:23%"><col style="width:25%"><col style="width:30%"></colgroup>
 <tr><td class="c sm">SECCIONAL/ SEDE NACIONAL<br>/SNP/FICR:</td><td class="c" colspan="2">${D(r.seccional)}</td><td class="c">RH</td></tr>
@@ -304,7 +316,7 @@ function paginas(r){
 <tr><td class="c">Fecha Salida</td><td class="c">Fecha Retorno</td><td class="c" colspan="10">Sistemas de Comunicación</td></tr>
 <tr><td class="c">${fmtF(r.fsal)}</td><td class="c">${fmtF(r.fret)}</td><td class="c">HF</td><td class="c">${X(cm.hf)}</td><td class="c">VHF</td><td class="c">${X(cm.vhf)}</td><td class="c">Celular</td><td class="c">${X(cm.celular)}</td><td class="c">Satelital</td><td class="c">${X(cm.satelital)}</td><td class="c">Fijo</td><td class="c">${X(cm.fijo)}</td></tr>
 <tr><td class="c">Destino final</td><td class="c">Origen</td><td class="c" colspan="10">Destinos Intermedios</td></tr>
-<tr><td class="c" style="height:330px">${D(r.destino)}</td><td class="c">${D(r.origen)}</td><td class="pre" colspan="10" style="font-size:13.5px">${D(r.intermedios)}</td></tr></table>
+<tr><td class="c" style="height:${h(r.intermedios, 70)}px">${D(r.destino)}</td><td class="c">${D(r.origen)}</td><td class="pre" colspan="10" style="font-size:13.5px">${D(r.intermedios)}</td></tr></table>
 <table><colgroup><col style="width:13%"><col style="width:13%"><col style="width:19%"><col style="width:13.5%"><col style="width:13.5%"><col style="width:28%"></colgroup>
 <tr><td class="c" colspan="3">Lugar de Actividades</td><td>Corregimiento</td><td>Municipio</td><td>Departamento</td></tr>
 <tr><td class="c" colspan="3">${D(r.lugar)}</td><td class="c">${D(r.correg)}</td><td class="c">${D(r.municipio)}</td><td class="c">${D(r.depto)}</td></tr>
@@ -318,8 +330,7 @@ function paginas(r){
 <tr><td style="vertical-align:middle">Externo</td><td class="c" style="vertical-align:middle">${D(t.externo)}</td><td style="vertical-align:middle">C. Gases</td><td class="c" colspan="2" style="vertical-align:middle">${X(t.gases)}</td><td>Aut. Capitanía</td><td class="c" colspan="2">${X(t.autcap)}</td><td class="c" colspan="3" style="vertical-align:middle">Estatal</td><td class="c" colspan="2">${X(t.estatalA)}</td></tr>
 <tr><td></td><td></td><td>Seguros</td><td class="c" colspan="2">${X(t.seguros)}</td><td>Seguros</td><td class="c" colspan="2">${X(t.aseguros)}</td><td>Helicóptero</td><td class="c">${X(t.helicoptero)}</td><td class="c">Avión</td><td class="c" colspan="2">${X(t.avion)}</td></tr>
 <tr><td class="c" style="vertical-align:middle">Estatal</td><td class="c" style="vertical-align:middle">${D(t.estatal)}</td><td>Uso Emblema</td>${em(t.emblema)}<td style="vertical-align:middle">Uso Emblema</td>${em(t.aemblema)}<td class="c" colspan="3" style="vertical-align:middle">Uso Emblema</td><td class="c ${t.aeremblema === "si" ? "blk" : ""}">si</td><td class="c ${t.aeremblema === "no" ? "blk" : ""}">no</td></tr>
-</table></div>`;
-  const p2 = `<div class="rsp">${HEAD}<div style="height:20px"></div>
+</table>
 <table><colgroup><col style="width:10%"><col style="width:9%"><col style="width:8.5%"><col style="width:9%"><col style="width:9.5%"><col style="width:9.5%"><col style="width:9.5%"><col style="width:9.5%"><col style="width:7.5%"><col style="width:18%"></colgroup>
 <tr><td></td><td></td><td></td><td>Salida</td><td>${D(t.sal)}</td><td>Salida</td><td>${D(t.asal)}</td><td>Salida</td><td>${D(t.vsal)}</td><td rowspan="2">Vuelo No ${D(t.vuelo1)}</td></tr>
 <tr><td>Comercial</td><td>Seccional${t.seccional ? " " + D(t.seccional) : ""}</td><td>Proyecto${t.proyecto ? " " + D(t.proyecto) : ""}</td><td>llegada</td><td>${D(t.sallleg)}</td><td>llegada</td><td>${D(t.alleg)}</td><td>llegada</td><td>${D(t.vlleg)}</td></tr>
@@ -330,7 +341,7 @@ function paginas(r){
 <tr><td>No. Personas que participarán en la misión:</td><td>${D(npers)}</td><td>Directivo</td><td>${D(r.directivo)}</td><td>Empleado</td><td>${D(r.empleado)}</td><td>Voluntario</td><td>${D(r.voluntario)}</td></tr></table>
 <table><colgroup><col style="width:47%"><col style="width:53%"></colgroup>
 <tr><td class="c">Lugar donde se alojarán</td><td class="c">Teléfonos</td></tr>
-<tr><td class="c pre" style="height:120px;text-align:center">${D(r.alojamiento)}</td><td class="c pre" style="text-align:center">${D(r.telefonos)}</td></tr></table>
+<tr><td class="c pre" style="height:${h(r.alojamiento + "\n" + r.telefonos, 40)}px;text-align:center">${D(r.alojamiento)}</td><td class="c pre" style="text-align:center">${D(r.telefonos)}</td></tr></table>
 <div class="sec">DATOS DEL PERSONAL PARTICIPANTE</div>
 <table><colgroup><col style="width:44.5%"><col style="width:19.5%"><col style="width:30%"><col style="width:6%"></colgroup>
 <tr><td class="c" colspan="4">PERSONAL CRUZ ROJA</td></tr>
@@ -342,7 +353,7 @@ ${(ext.length ? ext : [{}]).map(p => `<tr><td class="c">${D(p.nombre)}&nbsp;</td
 </table>
 <div class="sig"><div>Firma: <span class="ln">${r.firma ? `<img src="${r.firma}" alt="">` : ""}</span><br>Nombre: ${D(r.firmaNombre)}<div class="pre">${D(r.firmaCargo)}</div></div>
 <div>Vo. Bo. <span class="ln" style="font-style:italic;line-height:60px">${D(r.vobo)}</span></div></div></div>`;
-  return [p1, p2];
+  return [p1];
 }
 function h24(s){ const m = /(\d{1,2})(?::(\d{2}))?\s*([ap])\.?\s*m/i.exec(s || ""); if (!m) return /^\d{1,2}:\d{2}$/.test(s || "") ? s : ""; let h = +m[1] % 12; if (/p/i.test(m[3])) h += 12; return `${String(h).padStart(2, "0")}:${m[2] || "00"}`; }
 
@@ -359,7 +370,9 @@ async function pdf(r){
     for (let i = 0; i < pages.length; i++) {
       const cv = await html2canvas(pages[i], {scale:2, backgroundColor:"#fff", logging:false});
       if (i) doc.addPage("letter");
-      doc.addImage(cv.toDataURL("image/jpeg", .9), "JPEG", 0, 0, 612, 792);
+      // one letter page: if the content is taller than the page, shrink it to fit (centred)
+      let w = 612, hh = cv.height * 612 / cv.width; if (hh > 792) { w = w * 792 / hh; hh = 792; }
+      doc.addImage(cv.toDataURL("image/jpeg", .9), "JPEG", (612 - w) / 2, 0, w, hh);
     }
     return doc.output("blob");
   } finally { host.remove(); }
