@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap">
 <script src="vendor/supabase-2.118.0.min.js"></script>
-<script src="incstore.js?v=38"></script>
+<script src="incstore.js?v=39"></script>
 <script src="reporte-salida.js?v=6"></script>
 <script src="calpersonas.js?v=5"></script>
 <style>
@@ -239,6 +239,7 @@ legend{font-size:12.5px;font-weight:600;color:var(--muted);padding:0 4px}
     <label class="f"><span>Correo</span><input name="email" type="email" autocomplete="username" required></label>
     <label class="f"><span>Contraseña</span><input name="password" type="password" autocomplete="current-password" required></label>
     <div class="err" id="lerr"></div>
+    <a href="clave.html" class="small" style="color:var(--muted)">¿Olvidó su contraseña?</a>
     <div class="acts"><button class="btn" value="cancel" formnovalidate>Cancelar</button><button class="btn red" type="submit">Entrar</button></div>
   </form>
 </dialog>
@@ -503,8 +504,9 @@ async function desdeEvento(){
   f.elements.titulo.value = ev.titulo || ""; f.elements.hora_inicio.value = (h || "").slice(0, 5);
   f.elements.lugar.value = [ev.lugar, ev.municipio].filter(x => x && !/desconoce/i.test(x)).join(", ");
   f.elements.descripcion.value = desc;
-  for (const n of ev.voluntarios_cr || []) filaRol({rol:"Voluntario", nombre:n});
-  verTipo();
+  for (const r of ev.personal_cr || (ev.voluntarios_cr || []).map(nombre => ({rol:"Voluntario", nombre}))) filaRol({rol:r.rol, nombre:r.nombre});
+  for (const v of ev.vehiculos_cr || []) { if (v.clase) vehClase[v.nombre] = v.clase; if (!vehAsig.includes(v.nombre)) vehAsig.push(v.nombre); }
+  verVehs(); verTipo();
 }
 function verAct(a){
   $("verbody").innerHTML = `${a.foto ? `<img src="${esc(S.url(a.foto))}" alt="" style="width:100%;max-height:220px;object-fit:cover;border-radius:12px;margin-bottom:8px">` : ""}${detalleHtml(a, true)}

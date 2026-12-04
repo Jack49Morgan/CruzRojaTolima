@@ -22,6 +22,11 @@ del equipo puede agregarle actualizaciones mientras está en curso. Supabase es 
    (así nadie más puede crearse una cuenta).
 2. **Authentication** > **Users** > **Add user** > **Create new user**: correo y contraseña de cada persona,
    con **Auto Confirm User** marcado. Empiece por la suya.
+3. **Authentication** > **URL Configuration** (para que funcionen los enlaces de "restablecer contraseña"):
+   - **Site URL**: `https://jack49morgan.github.io/cruzrojatolima/` (no `http://localhost:3000`).
+   - **Redirect URLs** > **Add URL**: `https://jack49morgan.github.io/cruzrojatolima/**`
+   Los enlaces del correo llegan a `clave.html`, que pide la contraseña nueva. Cualquiera puede pedir el
+   enlace con **¿Olvidó su contraseña?** debajo del botón Entrar, o desde `clave.html`.
 
 ## 4. Pasar los datos de conexión
 
@@ -112,6 +117,9 @@ Con sesión iniciada, el botón **🚑 Vehículos** del tablero:
   novedades). Todo empieza en Cumple. El conductor sale de 👤 Mi perfil si tiene sesión (si no, lo escribe una vez y queda en
   el celular), y la placa, el móvil y el kilometraje salen del tablero. En **🚑 Vehículos** los coordinadores descargan los
   predeberes con las mismas columnas del formulario.
+- **📷 Fotos de los predeberes** (corra [`predeberes-fotos.sql`](predeberes-fotos.sql) después de `predeberes.sql`): al marcar
+  No cumple, o en las novedades, el conductor toca **Tomar foto** y usa la cámara del celular. Se suben al guardar, a la carpeta
+  privada `predeberes` (solo los coordinadores las ven). La descarga de predeberes trae una columna con los enlaces (sirven 30 días).
 - **Ficha del vehículo** (✏ Editar > 📋 Ficha, solo coordinadores = `public.admins`): placa, SOAT vigente hasta,
   tecnomecánica vigente hasta, último cambio de aceite y kilometraje a mano. Cuando faltan 2 semanas o ya venció (aceite: cada
   3 meses) aparece un aviso arriba en el tablero, en la lista de vehículos y en el panel Mi vehículo. Poner el kilometraje a

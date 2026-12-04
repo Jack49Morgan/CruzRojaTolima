@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="copyright" content="© 2026 Cruz Roja Colombiana, Seccional Tolima. Todos los derechos reservados.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Contraseña · SAT Tolima</title>
+<meta name="theme-color" content="#c8102e">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<!-- Password page. The "Restablecer contraseña" e-mail from Supabase lands here (incstore.js sends any
+     recovery link that reaches another page here too): it signs the person in from the link, then asks for the
+     new password. Without a link it offers to e-mail one ("¿Olvidó su contraseña?"). -->
+<script>window.LINK = {search:location.search, hash:location.hash}</script>   <!-- before supabase-js cleans the address bar -->
+<script src="vendor/supabase-2.118.0.min.js"></script>
+<script src="incstore.js?v=39"></script>
+<style>
+:root{--bg:#f4f6f5; --panel:#fff; --fg:#17221f; --muted:#5c6b66; --line:#d6dcda; --red:#c8102e; --ok:#1f7a55; --bad:#b83a3a; --sans:"IBM Plex Sans",system-ui,sans-serif}
+@media (prefers-color-scheme:dark){:root{--bg:#101615; --panel:#18201e; --fg:#e6ece9; --muted:#9aaaa4; --line:#2f3b38; --ok:#4fbf92; --bad:#ef7b7b; color-scheme:dark}}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 var(--sans);display:grid;place-items:start center;min-height:100vh}
+main{width:min(420px,100% - 32px);margin:8vh 0 32px;background:var(--panel);border:1px solid var(--line);border-top:4px solid var(--red);border-radius:12px;padding:20px 22px;display:grid;gap:12px}
+h1{font-size:20px;margin:0}
+p{margin:0}
+.sub{color:var(--muted);font-size:14px}
+form{display:grid;gap:10px}
+label{display:grid;gap:4px;font-size:14px}
+input{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 10px}
+.btn{border:1px solid var(--line);background:var(--panel);color:var(--fg);border-radius:8px;padding:9px 14px;font:inherit;cursor:pointer;text-decoration:none;display:inline-block;text-align:center}
+.btn.red{background:var(--red);border-color:var(--red);color:#fff;font-weight:600}
+.msg{font-size:14px;min-height:1.2em}
+.msg.bad{color:var(--bad)} .msg.ok{color:var(--ok)}
+.links{display:flex;gap:8px;flex-wrap:wrap}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <h1 id="titulo">Contraseña</h1>
+  <p class="sub" id="cargando">Comprobando el enlace…</p>
+
+  <!-- set a new password (signed in from the e-mail link) -->
+  <form id="nueva" hidden>
+    <p class="sub">Cuenta: <b id="correo"></b>. Escriba su nueva contraseña (mínimo 8 caracteres).</p>
+    <label>Nueva contraseña<input name="p1" type="password" autocomplete="new-password" minlength="8" required></label>
+    <label>Repítala<input name="p2" type="password" autocomplete="new-password" minlength="8" required></label>
+    <button class="btn red" type="submit">Guardar contraseña</button>
+    <div class="msg" role="status"></div>
+  </form>
+
+  <!-- ask for a reset e-mail -->
+  <form id="pedir" hidden>
+    <p class="sub" id="pedirintro">Escriba el correo de su cuenta y le enviaremos un enlace para crear una contraseña nueva.</p>
+    <label>Correo<input name="email" type="email" autocomplete="username" required></label>
+    <button class="btn red" type="submit">Enviarme el enlace</button>
+    <div class="msg" role="status"></div>
+  </form>
+
+  <div id="listo" hidden>
+    <p class="msg ok">✅ Contraseña guardada. Ya quedó con la sesión iniciada.</p>
+  </div>
+
+  <div class="links">
+    <a class="btn" href="./">🗺️ Ir al mapa</a>
+    <a class="btn" href="calendario.html">📅 Calendario</a>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const show = id => { for (const s of ["nueva", "pedir", "listo"]) $(s).hidden = s !== id; $("cargando").hidden = true; };
+const say = (form, text, kind = "") => { const m = form.querySelector(".msg"); m.textContent = text; m.className = "msg " + kind; };
+// what the e-mail link carried (saved in <head> before supabase-js cleaned the address bar)
+const qs = new URLSearchParams(LINK.search), hs = new URLSearchParams(LINK.hash.slice(1));
+const linkErr = hs.get("error_code") || qs.get("error_code") || hs.get("error") || qs.get("error");
+const linkErrText = hs.get("error_description") || qs.get("error_description") || "";
+const tokenHash = qs.get("token_hash"), linkType = qs.get("type") || hs.get("type");
+const sb = IncStore.client;
+
+function pedir(intro){
+  if (intro) $("pedirintro").textContent = intro;
+  $("titulo").textContent = "¿Olvidó su contraseña?";
+  const f = $("pedir"); if (qs.get("email")) f.email.value = qs.get("email");
+  show("pedir");
+}
+
+(async () => {
+  if (!sb) { $("cargando").textContent = "Esta página necesita la conexión con Supabase."; return; }
+  let session = await IncStore.ready().catch(() => null);
+  // links built with {{ .TokenHash }} (custom e-mail template) are verified here
+  if (!session && tokenHash) {
+    const {data, error} = await sb.auth.verifyOtp({token_hash:tokenHash, type:linkType || "recovery"});
+    if (!error) session = data.session;
+  }
+  if (session && (linkType === "recovery" || linkType === "invite" || tokenHash || qs.has("cambiar"))) {
+    $("titulo").textContent = linkType === "invite" ? "Cree su contraseña" : "Nueva contraseña";
+    $("correo").textContent = session.user.email; show("nueva");
+    history.replaceState(null, "", location.pathname);
+    return;
+  }
+  if (linkErr) {
+    const vencido = /expired|otp_expired|invalid/i.test(linkErr + " " + linkErrText);
+    pedir(vencido ? "Ese enlace ya venció o ya se usó (cada enlace sirve una sola vez y dura 1 hora). Pida uno nuevo aquí:"
+                  : "El enlace no funcionó (" + (linkErrText || linkErr).replace(/\+/g, " ") + "). Pida uno nuevo aquí:");
+    history.replaceState(null, "", location.pathname);
+    return;
+  }
+  if (linkType === "recovery" || linkType === "invite") {
+    pedir("No se pudo comprobar el enlace (puede que ya se haya usado o vencido). Pida uno nuevo aquí:");
+    history.replaceState(null, "", location.pathname);
+    return;
+  }
+  if (session) {   // already signed in, no link: let them change it anyway
+    $("titulo").textContent = "Cambiar contraseña"; $("correo").textContent = session.user.email; show("nueva"); return;
+  }
+  pedir();
+})();
+
+$("nueva").onsubmit = async e => {
+  e.preventDefault(); const f = e.target;
+  if (f.p1.value !== f.p2.value) return say(f, "Las dos contraseñas no coinciden.", "bad");
+  say(f, "Guardando…");
+  const {error} = await sb.auth.updateUser({password:f.p1.value});
+  if (!error) return show("listo");
+  say(f, /different from the old/i.test(error.message) ? "La nueva contraseña debe ser distinta de la anterior."
+       : /weak|at least|characters/i.test(error.message) ? "Contraseña muy débil: use al menos 8 caracteres con letras y números."
+       : /session|jwt|expired/i.test(error.message) ? "La sesión del enlace venció. Pida un enlace nuevo." : "No se pudo guardar: " + error.message, "bad");
+};
+
+$("pedir").onsubmit = async e => {
+  e.preventDefault(); const f = e.target, email = f.email.value.trim();
+  say(f, "Enviando…");
+  const redirectTo = new URL("clave.html", location.href).href.split(/[?#]/)[0];
+  const {error} = await sb.auth.resetPasswordForEmail(email, {redirectTo});
+  if (error && /rate|seconds|too many/i.test(error.message)) return say(f, "Ya se envió un correo hace poco. Espere un minuto e intente de nuevo.", "bad");
+  if (error) return say(f, "No se pudo enviar: " + error.message, "bad");
+  say(f, "Listo. Si " + email + " tiene cuenta, le llegará un correo en unos minutos (revise también Spam). Abra el enlace en este mismo equipo o celular.", "ok");
+};
+</script>
+</body>
+</html>

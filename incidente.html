@@ -21,7 +21,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://unpkg.com/shpjs@4.0.4/dist/shp.min.js"></script>
 <script src="vendor/supabase-2.118.0.min.js"></script>
-<script src="incstore.js?v=38"></script>
+<script src="incstore.js?v=39"></script>
 <script src="calpersonas.js?v=5"></script>
 <script src="modelos3d.js?v=3"></script>
 <script src="enviar-alerta.js?v=2" defer></script>
@@ -149,7 +149,10 @@ label.chk{display:flex;gap:8px;align-items:flex-start;font-size:14px}
 /* iOS/iPadOS 26+ pinta una franja difuminada bajo la barra de estado en apps de pantalla de inicio: bajar los controles */
 .ios-app .wrap{padding-top:max(calc(env(safe-area-inset-top) + 22px),64px)}
 #volcrbox{margin-top:10px}#volcrbox .vlab{display:block;font-size:13px;font-weight:600;margin-bottom:4px}
-.vrow{display:flex;gap:6px;margin-bottom:6px;align-items:flex-start}.vrow input{flex:1}.vrow input:invalid{border-color:#c8102e}.vcount{font-size:13px;font-weight:600;opacity:.75}
+.vrow{display:flex;gap:6px;margin-bottom:6px;align-items:flex-start}.vrow select{width:auto;max-width:40%}
+.vquick,.vvehs{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.vvehs label{display:flex;align-items:center;gap:6px;border:1px solid #c9d1de;border-radius:99px;padding:5px 11px;font-size:14px;cursor:pointer}.vvehs input{width:auto;margin:0}.vrow input{flex:1}.vrow input:invalid{border-color:#c8102e}.vcount{font-size:13px;font-weight:600;opacity:.75}
+/* iPhone Safari: keep map tiles clipped inside the map box (otherwise they can paint over the page after scrolling or zooming) */
+.leaflet-container{isolation:isolate;contain:paint;-webkit-transform:translateZ(0);transform:translateZ(0)}
 </style>
 </head>
 <body>
@@ -254,9 +257,10 @@ label.chk{display:flex;gap:8px;align-items:flex-start;font-size:14px}
         <label class="chk"><input type="radio" name="respcr" value="no"> No</label>
       </div>
       <label id="respcrbox" hidden><span>Describa la respuesta de Cruz Roja</span><textarea name="respcrdesc" maxlength="4000" placeholder="Unidades y voluntarios desplegados, atención prehospitalaria, ayudas entregadas…"></textarea></label>
-      <div id="volcrbox" hidden><span class="vlab">⛑️ Voluntarios que respondieron</span>
+      <div id="volcrbox" hidden><span class="vlab">🧑‍🚒 Personal Cruz Roja que respondió</span>
         <datalist id="dl-vol"></datalist><div id="volcr"></div>
-        <button type="button" class="btn" id="voladd">＋ Agregar voluntario</button> <span class="vcount" id="vcount"></span></div>
+        <div class="vquick" id="voladd"></div> <span class="vcount" id="vcount"></span>
+        <span class="vlab" style="margin-top:10px">🚑 Vehículos (puede marcar varios)</span><div class="vvehs" id="vehcr"></div></div>
     </fieldset>
 
     <fieldset>
@@ -415,17 +419,49 @@ $("#gps").onclick = () => { if (!navigator.geolocation) return setMsg($("#smsg")
   navigator.geolocation.getCurrentPosition(p => { const ll = [+p.coords.latitude.toFixed(6), +p.coords.longitude.toFixed(6)]; setPoint(ll); map.setView(ll, 14); },
     e => setMsg($("#smsg"), "No se pudo obtener la ubicación: " + e.message, "bad"), {enableHighAccuracy:true, timeout:15000}); };
 // ---- "Respuesta Cruz Roja": the description box only when the answer is Sí
-function showRespCR(){ $("#respcrbox").hidden = $("#volcrbox").hidden = f.respcr.value !== "si"; }
-// ---- voluntarios who responded (only when Respuesta Cruz Roja = Sí): the name is required and autocompletes from 👥 Voluntarios
-function volFila(n = ""){
-  const d = document.createElement("div"); d.className = "vrow";
-  d.innerHTML = `<span class="cpwrap" style="flex:1"><input autocomplete="off" required maxlength="80" placeholder="Buscar voluntario (obligatorio)" aria-label="Nombre del voluntario" style="width:100%;box-sizing:border-box"></span><button type="button" class="btn" aria-label="Quitar">✕</button>`;
-  d.querySelector("input").value = n; if (typeof CalPersonas !== "undefined") CalPersonas.buscador(d.querySelector("input")); d.querySelector("button").onclick = () => { d.remove(); volCuenta(); };
-  $("#volcr").append(d); volCuenta(); return d;
+// who responded, grouped by role (names only for the team with a session; the public sees how many)
+function persCR(c){
+  const P = c.personal_cr || (c.voluntarios_cr || []).map(nombre => ({rol:"Voluntario", nombre})), g = new Map();
+  for (const r of P) { if (!g.has(r.rol)) g.set(r.rol, []); g.get(r.rol).push(r.nombre); }
+  const ord = [...g].sort(([a], [b]) => (a === "Coordinador" ? -1 : a === "Voluntario" ? 1 : 0) - (b === "Coordinador" ? -1 : b === "Voluntario" ? 1 : 0));
+  const filas = ord.map(([k, l]) => `<br><b>${esc(k)}${l.length > 1 ? ` (${l.length})` : ""}:</b> ${IncStore.user() ? l.map(esc).join(", ") : l.length}`);
+  const v = c.vehiculos_cr || []; if (v.length) filas.push(`<br><b>Vehículos:</b> ${v.map(x => `${VEHEMO[x.clase] || (/ambulan/i.test(x.nombre) ? "🚑" : "🚙")} ${esc(x.nombre)}`).join(" · ")}`);
+  return filas.join("");
 }
-function volCuenta(){ const n = $("#volcr").children.length; $("#vcount").textContent = n ? `${n} voluntario${n === 1 ? "" : "s"}` : ""; }
-const volNombres = () => [...$("#volcr").querySelectorAll("input")].map(i => i.value.trim()).filter(Boolean);
-$("#voladd").onclick = () => volFila().querySelector("input").focus();
+function showRespCR(){ $("#respcrbox").hidden = $("#volcrbox").hidden = f.respcr.value !== "si"; }
+// ---- personnel who responded (only when Respuesta Cruz Roja = Sí): role + name (searches ⛑️ Voluntarios), coordinator first, voluntarios last
+const ROLCR = ["Coordinador", "Voluntario", "Médico", "Aux. de enfermería", "Conductor", "Otro"];
+function volFila(n = "", rol = "Voluntario"){
+  const d = document.createElement("div"); d.className = "vrow";
+  d.innerHTML = `<select aria-label="Rol">${ROLCR.map(r => `<option ${r === rol ? "selected" : ""}>${r}</option>`).join("")}${ROLCR.includes(rol) ? "" : `<option selected>${esc(rol)}</option>`}</select><span class="cpwrap" style="flex:1"><input autocomplete="off" required maxlength="80" placeholder="Buscar nombre (obligatorio)" aria-label="Nombre" style="width:100%;box-sizing:border-box"></span><button type="button" class="btn" aria-label="Quitar">✕</button>`;
+  d.querySelector("input").value = n; if (typeof CalPersonas !== "undefined") CalPersonas.buscador(d.querySelector("input")); d.querySelector("button").onclick = () => { d.remove(); volCuenta(); };
+  d.querySelector("select").onchange = volCuenta;
+  if (rol === "Coordinador") $("#volcr").prepend(d); else $("#volcr").append(d); volCuenta(); return d;
+}
+function volCuenta(){
+  const c = {}; for (const r of volPersonal()) c[r.rol] = (c[r.rol] || 0) + 1;
+  $("#vcount").textContent = Object.entries(c).map(([k, n]) => `${n} ${k.toLowerCase()}`).join(" · ");
+}
+const volPersonal = () => [...$("#volcr").children].map(d => ({rol:d.querySelector("select").value, nombre:d.querySelector("input").value.trim()}))
+  .sort((a, b) => (a.rol === "Coordinador" ? -1 : 0) - (b.rol === "Coordinador" ? -1 : 0) || (a.rol === "Voluntario" ? 1 : 0) - (b.rol === "Voluntario" ? 1 : 0));
+const volNombres = () => volPersonal().filter(r => r.rol === "Voluntario" && r.nombre).map(r => r.nombre);
+$("#voladd").innerHTML = ROLCR.slice(0, 5).map(r => `<button type="button" class="btn" data-r="${r}">＋ ${r}</button>`).join("");
+$("#voladd").onclick = e => { const b = e.target.closest("[data-r]"); if (b) volFila("", b.dataset.r).querySelector("input").focus(); };
+// vehicles: the team's list (supabase vehiculos(), signed-in) with their emoji
+const VEHEMO = {camioneta:"🚙", pickup:"🛻", ambulancia:"🚑", bicicleta:"🚲"};
+let vehCR = [], vehSel = [];
+function pintarVehCR(){
+  const l = [...vehCR, ...vehSel.filter(v => !vehCR.some(x => x.nombre === v.nombre))];
+  $("#vehcr").innerHTML = l.map(v => `<label><input type="checkbox" value="${esc(v.nombre)}" ${vehSel.some(x => x.nombre === v.nombre) ? "checked" : ""}>${VEHEMO[v.clase] || (/ambulan/i.test(v.nombre) ? "🚑" : "🚙")} ${esc(v.nombre)}</label>`).join("");
+}
+$("#vehcr").onchange = e => { const n = e.target.value, v = vehCR.find(x => x.nombre === n) || {nombre:n};
+  vehSel = e.target.checked ? [...vehSel.filter(x => x.nombre !== n), {nombre:n, clase:v.clase}] : vehSel.filter(x => x.nombre !== n); };
+async function cargarVehCR(){
+  try { const c = IncStore.client; if (c && IncStore.user()) { const {data} = await c.rpc("vehiculos"); vehCR = (data || []).filter(v => v.activo !== false).map(v => ({nombre:v.nombre, clase:v.clase})); } } catch {}
+  if (!vehCR.length) vehCR = ["Móvil 20", "Móvil 42", "Móvil 45", "Ambulancia", "Móvil 6000"].map(nombre => ({nombre, clase:/ambulan/i.test(nombre) ? "ambulancia" : ""}));
+  pintarVehCR();
+}
+IncStore.ready().then(cargarVehCR).catch(() => {}); IncStore.onAuth(cargarVehCR);
 async function cargarVol(){
   try { if (!IncStore.user() || typeof CalPersonas === "undefined") return;
     const c = IncStore.client, id = c ? (await c.auth.getUser())?.data?.user?.id : null;
@@ -548,7 +584,7 @@ function drawSummary(){
     <div><span class="chip st-${esc(cur.estado)}">${esc(INC_ESTADOS[cur.estado] || cur.estado)}</span></div>${IncUtil.afectIconos(cur).length ? `<div class="incaffs">${IncUtil.afectIconos(cur).map(a => `<span><i>${a.e}</i>${a.n != null ? a.n + " " : ""}${esc(a.t)}</span>`).join("")}</div>` : ""}
     <div class="sub">${esc(tname)} · ${esc(cur.municipio)}${cur.lugar ? " · " + esc(cur.lugar) : ""}<br>
     Inicio: ${esc((cur.fecha || "").replace("T", " "))}${IncUtil.registra(cur) ? ` · Registrado por ${esc(IncUtil.registra(cur))}` : ""}${cur.actualizado ? ` · Última actualización ${esc(IncUtil.ago(cur.actualizado))}` : ""}</div>
-    ${cur.respcr ? `<div class="sub"><span class="chip ${cur.respcr === "si" ? "cr" : "crno"}">Respuesta Cruz Roja: ${cur.respcr === "si" ? "Sí" : "No"}</span>${cur.respcr === "si" && cur.respcrdesc ? ` ${esc(cur.respcrdesc)}` : ""}${cur.respcr === "si" && cur.voluntarios_cr?.length ? `<br>⛑️ ${cur.voluntarios_cr.length} voluntario${cur.voluntarios_cr.length === 1 ? "" : "s"}${IncStore.user() ? ": " + cur.voluntarios_cr.map(esc).join(", ") : ""}` : ""}</div>` : ""}
+    ${cur.respcr ? `<div class="sub"><span class="chip ${cur.respcr === "si" ? "cr" : "crno"}">Respuesta Cruz Roja: ${cur.respcr === "si" ? "Sí" : "No"}</span>${cur.respcr === "si" && cur.respcrdesc ? ` ${esc(cur.respcrdesc)}` : ""}${cur.respcr === "si" ? persCR(cur) : ""}</div>` : ""}
     ${cur.acciones ? `<div class="sub"><b>Acciones de otras entidades:</b> ${esc(cur.acciones)}</div>` : ""}
     <div class="sumbtns"><a class="btn wa" id="wabtn" target="_blank" rel="noopener" href="${esc(waLink())}"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.6.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 0 0 1.8-1.2 2.2 2.2 0 0 0 .1-1.3c0-.1-.2-.2-.5-.3z"/></svg> WhatsApp</a>
     ${cur.respcr === "si" && IncStore.user() ? `<a class="btn" href="calendario.html?evento=${encodeURIComponent(cur.id)}">📅 Agregar al calendario</a>` : ""}
@@ -725,13 +761,14 @@ async function load(id, pre){
   const medP = id ? IncStore.media(id) : null, updP = id ? IncStore.updates(id) : null;
   medP?.catch(() => {}); updP?.catch(() => {});
   cur = id ? (pre || await IncStore.get(id)) : null;
-  f.reset(); uf.reset(); delu = null; $("#volcr").innerHTML = ""; volCuenta();
+  f.reset(); uf.reset(); delu = null; $("#volcr").innerHTML = ""; vehSel = []; pintarVehCR(); volCuenta();
   for (const el of ["#smsg", "#mmsg", "#bmsg", "#umsg", "#ummsg"]) setMsg($(el), "");
   if (cur) {
     for (const k of ["tipo", "estado", "titulo", "fecha", "municipio", "descripcion", "acciones"]) f[k].value = cur[k] ?? "";
     f.ha.value = +cur.ha || ""; f.via.value = IncUtil.cuenta(cur.via) || ""; f.puente.value = IncUtil.cuenta(cur.puente) || ""; f.practica.checked = !!cur.practica;
     for (const r of f.respcr) r.checked = r.value === cur.respcr; f.respcrdesc.value = cur.respcrdesc || ""; showRespCR();
-    $("#volcr").innerHTML = ""; (cur.voluntarios_cr || []).forEach(n => volFila(n)); volCuenta();
+    $("#volcr").innerHTML = ""; (cur.personal_cr || (cur.voluntarios_cr || []).map(nombre => ({rol:"Voluntario", nombre}))).forEach(r => volFila(r.nombre, r.rol)); volCuenta();
+    vehSel = structuredClone(cur.vehiculos_cr || []); pintarVehCR();
     fillLugar(cur.lugar || "");
     f.estado.value = INC_ESTADO_OPT(cur.estado);
     for (const k of INC_AFECT_KEYS) f[k].value = cur.afectados?.[k] ?? "";
@@ -769,7 +806,7 @@ f.addEventListener("submit", async e => {
   const inc = {...(cur || {id:IncStore.uid()}),
     tipo:f.tipo.value, estado:f.estado.value, titulo:f.titulo.value.trim(), fecha:f.fecha.value, municipio:f.municipio.value,
     lugar:f.lugar.value.trim(), descripcion:f.descripcion.value.trim(), acciones:f.acciones.value.trim(),
-    practica:f.practica.checked, via:n("via") || 0, puente:n("puente") || 0, ha:f.tipo.value === "incendio" && +f.ha.value > 0 ? Math.round(+f.ha.value * 10) / 10 : 0, respcr:f.respcr.value || null, respcrdesc:f.respcr.value === "si" ? f.respcrdesc.value.trim() : "", voluntarios_cr:f.respcr.value === "si" ? volNombres() : [],
+    practica:f.practica.checked, via:n("via") || 0, puente:n("puente") || 0, ha:f.tipo.value === "incendio" && +f.ha.value > 0 ? Math.round(+f.ha.value * 10) / 10 : 0, respcr:f.respcr.value || null, respcrdesc:f.respcr.value === "si" ? f.respcrdesc.value.trim() : "", voluntarios_cr:f.respcr.value === "si" ? volNombres() : [], personal_cr:f.respcr.value === "si" ? volPersonal().filter(r => r.nombre) : [], vehiculos_cr:f.respcr.value === "si" ? vehSel : [],
     afectados:Object.fromEntries(INC_AFECT_KEYS.map(k => [k, n(k)])),
     punto, geo, geoName};
   $("#save").disabled = true; setMsg($("#smsg"), media.some(m => m.isNew) ? "Subiendo fotos y guardando…" : "Guardando…");

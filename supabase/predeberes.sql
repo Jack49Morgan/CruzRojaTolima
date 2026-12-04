@@ -8,7 +8,7 @@
 
 -- Coordinadores de la Seccional (cada cuenta debe haber iniciado sesión una vez en el tablero para existir en auth.users)
 insert into public.admins (user_id) select id from auth.users
-where lower(email) in ('docenciatolima@cruzrojacolombiana.org', 'coordinador.convenio9677@cruzrojacolombiana.org', 'tolima@cruzrojacolombiana.org')
+where lower(email) in ('docenciatolima@cruzrojacolombiana.org', 'tolima@cruzrojacolombiana.org')
 on conflict do nothing;
 
 -- ---- Ficha del vehículo
