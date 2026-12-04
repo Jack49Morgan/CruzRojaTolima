@@ -122,10 +122,34 @@ const CalPersonas = (() => {
 
   // ---------- "👥 Personas" manager ----------
   let dlg;
+  // ---------- search box: same search as the ⛑️ Voluntarios list (accents ignored, name or document), shown under the input ----------
+  function buscador(inp, {tipo} = {}){
+    css(); inp.removeAttribute("list"); inp.setAttribute("autocomplete", "off");
+    const box = document.createElement("div"); box.className = "cpsug"; box.hidden = true;
+    inp.insertAdjacentElement("afterend", box); inp.parentElement.classList.add("cpwrap");
+    const pintar = () => {
+      const q = norm(inp.value);
+      const l = lista.filter(p => p.activo !== false && (!tipo || p.tipo === tipo) && (!q || norm(p.nombre).includes(q) || String(p.docnum || "").includes(q)))
+        .sort((a, b) => (norm(a.nombre).startsWith(q) ? 0 : 1) - (norm(b.nombre).startsWith(q) ? 0 : 1) || a.nombre.localeCompare(b.nombre)).slice(0, 8);
+      box.innerHTML = l.map(p => `<button type="button" data-n="${esc(p.nombre)}">${p.tipo === "funcionario" ? "🧑‍💼" : "⛑️"} ${esc(p.nombre)}${p.docnum ? `<small> · ${esc(p.docnum)}</small>` : ""}</button>`).join("")
+        || (q ? `<div class="cpnone">No está en la lista de voluntarios</div>` : "");
+      box.hidden = !box.innerHTML || document.activeElement !== inp || l.some(p => norm(p.nombre) === q);
+    };
+    inp.addEventListener("input", pintar); inp.addEventListener("focus", pintar);
+    inp.addEventListener("blur", () => setTimeout(() => { box.hidden = true; }, 150));
+    box.addEventListener("pointerdown", e => e.preventDefault());   // keep focus so the tap lands
+    box.addEventListener("click", e => { const b = e.target.closest("[data-n]"); if (!b) return;
+      inp.value = b.dataset.n; box.hidden = true; inp.dispatchEvent(new Event("input", {bubbles:true})); box.hidden = true; inp.blur(); });
+    return inp;
+  }
+
   function css(){
     if (document.getElementById("cp-css")) return;
     const s = document.createElement("style"); s.id = "cp-css";
-    s.textContent = `#cpdlg{width:min(760px,calc(100vw - 16px))}#cpdlg .cpb{padding:14px;display:flex;flex-direction:column;gap:10px}
+    s.textContent = `.cpwrap{position:relative}.cpsug{position:relative;z-index:5;background:var(--card,#fff);border:1px solid var(--line,#ccc);border-radius:10px;box-shadow:0 6px 18px rgba(0,0,0,.18);max-height:300px;overflow:auto;margin-top:2px}
+.cpsug button{display:block;width:100%;text-align:left;border:0;background:none;padding:10px 12px;font:inherit;color:inherit;cursor:pointer;border-bottom:1px solid var(--line,#eee)}.cpsug button:hover,.cpsug button:focus{background:rgba(200,16,46,.08)}
+.cpsug small{opacity:.6}.cpnone{padding:10px 12px;font-size:13px;opacity:.7}
+#cpdlg{width:min(760px,calc(100vw - 16px))}#cpdlg .cpb{padding:14px;display:flex;flex-direction:column;gap:10px}
 #cpdlg .cph{display:flex;gap:6px;flex-wrap:wrap;align-items:center}#cpdlg .cph h2{flex:1;margin:0;font-size:17px}
 #cpdlg .cpl{max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:10px}
 #cpdlg .cpr{display:flex;gap:8px;align-items:center;padding:8px 10px;border-top:1px solid var(--line)}#cpdlg .cpr:first-child{border-top:0}
@@ -180,6 +204,6 @@ const CalPersonas = (() => {
   // two taps to delete (native confirm() is blocked in the iOS home-screen app)
   function confirmar(b){ if (b.dataset.seguro) return true; b.dataset.seguro = "1"; b.textContent = "¿Seguro? Toque otra vez"; return false; }
 
-  return {ROLES, cargar, guardar, borrar, guardarMiFicha, buscar, activos, datalist, duracion, participantes, excelMes, abrirGestor, rolesChk,
+  return {ROLES, cargar, guardar, borrar, guardarMiFicha, buscar, activos, datalist, duracion, participantes, excelMes, abrirGestor, rolesChk, buscador,
     get lista(){ return lista; }, get modo(){ return modo; }};
 })();
