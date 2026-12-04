@@ -105,6 +105,9 @@ header button:focus-visible{outline-color:#fff}
 .miveh .mvits{display:grid;gap:4px}
 .miveh .mvit{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;text-align:left;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--fg);font:inherit;font-size:14px;cursor:pointer}
 .miveh .mvit b{color:#1e8e3e;white-space:nowrap}
+.miveh .mvfb{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:2px 0 6px 10px}.miveh .mvfb[hidden]{display:none}.miveh .mvfb label.btn{cursor:pointer}
+.miveh .mvths{display:flex;flex-wrap:wrap;gap:6px}.miveh .mvth{position:relative}.miveh .mvth img{width:56px;height:56px;object-fit:cover;border-radius:6px;display:block}
+.miveh .mvth button{position:absolute;top:-6px;right:-6px;width:22px;height:22px;border-radius:50%;border:0;background:var(--red);color:#fff;font-size:12px;line-height:22px;padding:0;cursor:pointer}
 .miveh .mvit.mal{border-color:var(--red);background:rgba(200,16,46,.08)}.miveh .mvit.mal b{color:var(--red)}
 .miveh .mvseg{display:flex;gap:6px}.miveh .mvseg button{flex:1;padding:9px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--fg);font:inherit;font-weight:600;cursor:pointer}
 .miveh .mvseg button[aria-pressed=true]{background:var(--navy);border-color:var(--navy);color:#fff}
@@ -642,6 +645,8 @@ body.sprint #shbar{display:flex} #shbar b{margin-right:auto} #shbar .btn[aria-pr
 }
 /* iOS/iPadOS 26+ pinta una franja difuminada bajo la barra de estado en apps de pantalla de inicio: bajar los controles */
 .ios-app .wrap{padding-top:max(calc(env(safe-area-inset-top) + 22px),64px)}
+/* iPhone Safari: keep map tiles clipped inside the map box (otherwise they can paint over the page after scrolling or zooming) */
+.leaflet-container{isolation:isolate;contain:paint;-webkit-transform:translateZ(0);transform:translateZ(0)}
 </style>
 </head>
 <body>
@@ -878,8 +883,8 @@ const fmtPeople = n => n == null ? "sin dato" : n < 10 ? "menos de 10" : "~" + (
 <script src="mapadd.js?v=1"></script>
 <script src="alertas.js?v=4" defer></script>
 <script src="enviar-alerta.js?v=2" defer></script>
-<script src="ubicaciones.js?v=24"></script>
-<script src="mivehiculo.js?v=5"></script>
+<script src="ubicaciones.js?v=25"></script>
+<script src="mivehiculo.js?v=6"></script>
 <script>
 
 // Incidents on the dashboard: a pane with one card per incident and a map layer with markers and boundaries.

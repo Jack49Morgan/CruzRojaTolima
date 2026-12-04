@@ -494,18 +494,25 @@ async function descargarPredeberes(){
   if (error) { pdb.msg = `<span class="err">${/predeberes_lista|function|schema cache/i.test(error.message) ? "Falta correr supabase/predeberes.sql." : esc(error.message)}</span>`; return renderVeh(); }
   if (!data.length) { pdb.msg = "No hay predeberes en esas fechas."; return renderVeh(); }
   pdb.msg = "";
+  // 📷 photos (supabase/predeberes-fotos.sql): links valid 30 days; before that SQL is run the column stays empty
+  const fotos = {};
+  const fr = await sb.rpc("predeberes_fotos", {desde:pdb.desde, hasta:pdb.hasta});
+  if (!fr.error && fr.data?.length) { const rutas = fr.data.flatMap(f => f.rutas);
+    const {data:su} = await sb.storage.from("predeberes").createSignedUrls(rutas, 30 * 86400);
+    const url = Object.fromEntries((su || []).filter(x => x.signedUrl).map(x => [x.path, x.signedUrl]));
+    for (const f of fr.data) fotos[f.predeber] = f.rutas.map(r => url[r]).filter(Boolean); }
   // same columns as the Google Forms sheet used before ("Formato de inspección pre operacional vehicular"), then document and phone
   const items = window.MiVehiculo?.ITEMS || [];
   const q = v => v == null ? "" : /[;"\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v);
   const co = (iso, o) => new Date(iso).toLocaleString("es-CO", {timeZone:"America/Bogota", hour12:false, ...o});
   const lines = [["Marca temporal", "NOMBRE DEL CONDUCTOR", "FECHA", "HORA", "MUNICIPIO", "TIPO DE VEHICULO", "No. DE PLACA", "No. DE MOVIL", "KILOMETRAJE",
       ...items.map(i => i[1]), "FUGAS O FALLAS MECANICAS", 'SI LA RESPUESTA ANTERIOR FUE "SI" DESCRIBA LA SITUACIÓN', "CONCEPTO OPERACIONAL",
-      "DESCRIBA LAS NOVEDADES IDENTIFICADAS", "TIPO DE DOCUMENTO", "DOCUMENTO", "CELULAR"].map(q).join(";"),
+      "DESCRIBA LAS NOVEDADES IDENTIFICADAS", "TIPO DE DOCUMENTO", "DOCUMENTO", "CELULAR", "FOTOS (enlaces por 30 días)"].map(q).join(";"),
     ...data.map(r => [co(r.creado, {day:"2-digit", month:"2-digit", year:"numeric", hour:"2-digit", minute:"2-digit", second:"2-digit"}).replace(",", ""),
       r.conductor, r.dia.split("-").reverse().join("/"), co(r.creado, {hour:"2-digit", minute:"2-digit"}), r.municipio, r.tipo, r.placa, r.movil,
       r.km != null ? Math.round(r.km) : "",
       ...items.map(([id]) => ({ok:"Cumple", mal:"No cumple"})[r.respuestas?.[id]] || ""), r.fugas ? "SI" : "NO", r.fugas_desc,
-      r.apto === false ? "No Apto para operar" : "Apto para operar", r.observaciones, r.doctipo, r.docnum, r.cel].map(q).join(";"))];
+      r.apto === false ? "No Apto para operar" : "Apto para operar", r.observaciones, r.doctipo, r.docnum, r.cel, (fotos[r.id] || []).join(" ")].map(q).join(";"))];
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob(["﻿" + lines.join("\r\n") + "\r\n"], {type:"text/csv;charset=utf-8"}));
   a.download = `predeberes-${pdb.desde}-a-${pdb.hasta}.csv`; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);

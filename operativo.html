@@ -235,6 +235,8 @@ dl.info>div{display:contents}
 #printinfo{display:none;padding:10px 4px}
 /* iOS/iPadOS 26+ pinta una franja difuminada bajo la barra de estado en apps de pantalla de inicio: bajar los controles */
 .ios-app header{padding-top:max(calc(env(safe-area-inset-top) + 22px),64px)}
+/* iPhone Safari: keep map tiles clipped inside the map box (otherwise they can paint over the page after scrolling or zooming) */
+.leaflet-container{isolation:isolate;contain:paint;-webkit-transform:translateZ(0);transform:translateZ(0)}
 </style>
 </head>
 <body>

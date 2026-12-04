@@ -112,6 +112,9 @@ Con sesión iniciada, el botón **🚑 Vehículos** del tablero:
   novedades). Todo empieza en Cumple. El conductor sale de 👤 Mi perfil si tiene sesión (si no, lo escribe una vez y queda en
   el celular), y la placa, el móvil y el kilometraje salen del tablero. En **🚑 Vehículos** los coordinadores descargan los
   predeberes con las mismas columnas del formulario.
+- **📷 Fotos de los predeberes** (corra [`predeberes-fotos.sql`](predeberes-fotos.sql) después de `predeberes.sql`): al marcar
+  No cumple, o en las novedades, el conductor toca **Tomar foto** y usa la cámara del celular. Se suben al guardar, a la carpeta
+  privada `predeberes` (solo los coordinadores las ven). La descarga de predeberes trae una columna con los enlaces (sirven 30 días).
 - **Ficha del vehículo** (✏ Editar > 📋 Ficha, solo coordinadores = `public.admins`): placa, SOAT vigente hasta,
   tecnomecánica vigente hasta, último cambio de aceite y kilometraje a mano. Cuando faltan 2 semanas o ya venció (aceite: cada
   3 meses) aparece un aviso arriba en el tablero, en la lista de vehículos y en el panel Mi vehículo. Poner el kilometraje a

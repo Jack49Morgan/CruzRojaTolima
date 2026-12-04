@@ -150,6 +150,8 @@ label.chk{display:flex;gap:8px;align-items:flex-start;font-size:14px}
 .ios-app .wrap{padding-top:max(calc(env(safe-area-inset-top) + 22px),64px)}
 #volcrbox{margin-top:10px}#volcrbox .vlab{display:block;font-size:13px;font-weight:600;margin-bottom:4px}
 .vrow{display:flex;gap:6px;margin-bottom:6px;align-items:flex-start}.vrow input{flex:1}.vrow input:invalid{border-color:#c8102e}.vcount{font-size:13px;font-weight:600;opacity:.75}
+/* iPhone Safari: keep map tiles clipped inside the map box (otherwise they can paint over the page after scrolling or zooming) */
+.leaflet-container{isolation:isolate;contain:paint;-webkit-transform:translateZ(0);transform:translateZ(0)}
 </style>
 </head>
 <body>
