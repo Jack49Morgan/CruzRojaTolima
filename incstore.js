@@ -182,8 +182,15 @@ function incLocalStore(){
   return S;
 }
 
+// A password-reset or invitation e-mail link that lands on any other page (Supabase sends it to the Site URL,
+// i.e. the map) goes on to clave.html, which signs in from it and asks for the new password.
+const INC_LINK_A_CLAVE = !/\/clave\.html$/.test(location.pathname) &&
+  /[#&?](type=(recovery|invite)|error_code=|token_hash=)/.test(location.search + "#" + location.hash.slice(1));
+if (INC_LINK_A_CLAVE) location.replace(new URL("clave.html", location.href).pathname + location.search + location.hash);
+
 function incSupabaseStore(cfg){
   const sb = supabase.createClient(cfg.url, cfg.key, {auth:{persistSession:true, autoRefreshToken:true, storageKey:"sat-tolima-auth",
+    detectSessionInUrl:!INC_LINK_A_CLAVE,
     // supabase-js serialises auth calls across tabs with a browser lock; with the dashboard and the form open
     // at once that lock can stall every request for several seconds. A no-op lock avoids it.
     lock:async (name, timeout, fn) => fn()}});
@@ -340,6 +347,7 @@ function incLoginBox(el, done, intro = "Inicie sesión para ver y registrar even
     <input type="email" name="email" autocomplete="username" placeholder="Correo" required style="font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg)">
     <input type="password" name="pw" autocomplete="current-password" placeholder="Contraseña" required style="font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg)">
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="btn red redbtn" type="submit">Entrar</button><span class="msg" role="status" style="font-size:13px"></span></div>
+    <a href="clave.html" style="font-size:13px;color:var(--muted)">¿Olvidó su contraseña?</a>
   </form>`;
   const fm = el.querySelector("form"), msg = fm.querySelector(".msg");
   fm.onsubmit = async e => { e.preventDefault(); msg.textContent = "Entrando…"; msg.style.color = "";
