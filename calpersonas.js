@@ -4,7 +4,7 @@
 "use strict";
 const CalPersonas = (() => {
   const LKEY = "sat-personas-local";
-  const ROLES = ["Socorrista", "Aux. de enfermería", "Médico", "Conductor de ambulancia", "APH / Paramédico", "Coordinador"];
+  const ROLES = ["Coordinador", "Voluntario", "Aux. de enfermería", "Médico", "Conductor"];
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const norm = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
   let lista = [], modo = null, sb = null, uid = null;
@@ -29,7 +29,7 @@ const CalPersonas = (() => {
     else local.put(local.all().filter(x => x.id !== p.id));
     lista = lista.filter(x => x.id !== p.id);
   }
-  // the signed-in funcionario's own row, kept in step with ⛑️ Mi perfil
+  // the signed-in funcionario's own row, kept in step with 👤 Mi perfil
   async function guardarMiFicha(perfil, correo, roles){
     if (!perfil.nombre) return;
     const yo = lista.find(x => x.user_id && x.user_id === uid) || lista.find(x => x.tipo === "funcionario" && norm(x.nombre) === norm(perfil.nombre));
@@ -140,11 +140,11 @@ const CalPersonas = (() => {
     dlg = document.createElement("dialog"); dlg.id = "cpdlg"; document.body.appendChild(dlg);
     const pintar = () => {
       const l = lista.filter(p => !filtro || norm(p.nombre).includes(norm(filtro)));
-      dlg.innerHTML = `<div class="cpb"><div class="cph"><h2>👥 Voluntarios y funcionarios</h2><button class="btn sm" data-x type="button">✕ Cerrar</button></div>
-        <p class="small" style="margin:0;color:var(--muted)">Los voluntarios se agregan aquí. Los funcionarios con cuenta aparecen solos al llenar su ⛑️ Mi perfil. ${modo === "local" ? "<b>Falta correr supabase/calendario-personas.sql:</b> por ahora se guardan solo en este dispositivo." : ""}</p>
+      dlg.innerHTML = `<div class="cpb"><div class="cph"><h2>⛑️ Voluntarios y funcionarios</h2><button class="btn sm" data-x type="button">✕ Cerrar</button></div>
+        <p class="small" style="margin:0;color:var(--muted)">Los voluntarios se agregan aquí. Los funcionarios con cuenta aparecen solos al llenar su 👤 Mi perfil. ${modo === "local" ? "<b>Falta correr supabase/calendario-personas.sql:</b> por ahora se guardan solo en este dispositivo." : ""}</p>
         ${ed ? formulario(ed) : `<div class="cph"><input data-q placeholder="Buscar nombre…" value="${esc(filtro)}" style="flex:1"><button class="btn sm red" data-nuevo type="button">＋ Voluntario</button></div>
         <div class="cpl">${l.length ? l.map(p => `<div class="cpr"><div class="n"><b>${esc(p.nombre)} ${p.activo === false ? '<span class="pill">inactivo</span>' : ""}</b>
-          <span>${p.tipo === "funcionario" ? "⛑️ Funcionario" : "🙋 Voluntario"}${p.docnum ? " · " + esc(p.doctipo || "") + " " + esc(p.docnum) : ""}${p.rh ? " · RH " + esc(p.rh) : ""}${p.roles?.length ? " · " + esc(p.roles.join(", ")) : ""}</span></div>
+          <span>${p.tipo === "funcionario" ? "🧑‍💼 Funcionario" : "⛑️ Voluntario"}${p.docnum ? " · " + esc(p.doctipo || "") + " " + esc(p.docnum) : ""}${p.rh ? " · RH " + esc(p.rh) : ""}${p.roles?.length ? " · " + esc(p.roles.join(", ")) : ""}</span></div>
           <button class="btn sm" data-ed="${esc(p.id)}" type="button">✏️</button></div>`).join("") : `<div class="cpr"><span class="small" style="color:var(--muted)">Aún no hay personas.</span></div>`}</div>`}
         <div class="err" data-err></div></div>`;
       const q = dlg.querySelector("[data-q]"); if (q) { q.oninput = () => { filtro = q.value; const p = q.selectionStart; pintar(); const n = dlg.querySelector("[data-q]"); n.focus(); n.setSelectionRange(p, p); }; }

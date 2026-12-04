@@ -22,6 +22,7 @@
 <script src="https://unpkg.com/shpjs@4.0.4/dist/shp.min.js"></script>
 <script src="vendor/supabase-2.118.0.min.js"></script>
 <script src="incstore.js?v=38"></script>
+<script src="calpersonas.js?v=2"></script>
 <script src="modelos3d.js?v=3"></script>
 <script src="enviar-alerta.js?v=2" defer></script>
 <style>
@@ -147,6 +148,8 @@ label.chk{display:flex;gap:8px;align-items:flex-start;font-size:14px}
 #uf textarea{min-height:110px}
 /* iOS/iPadOS 26+ pinta una franja difuminada bajo la barra de estado en apps de pantalla de inicio: bajar los controles */
 .ios-app .wrap{padding-top:max(calc(env(safe-area-inset-top) + 22px),64px)}
+#volcrbox{margin-top:10px}#volcrbox .vlab{display:block;font-size:13px;font-weight:600;margin-bottom:4px}
+.vrow{display:flex;gap:6px;margin-bottom:6px}.vrow input{flex:1}.vrow input:invalid{border-color:#c8102e}.vcount{font-size:13px;font-weight:600;opacity:.75}
 </style>
 </head>
 <body>
@@ -251,6 +254,9 @@ label.chk{display:flex;gap:8px;align-items:flex-start;font-size:14px}
         <label class="chk"><input type="radio" name="respcr" value="no"> No</label>
       </div>
       <label id="respcrbox" hidden><span>Describa la respuesta de Cruz Roja</span><textarea name="respcrdesc" maxlength="4000" placeholder="Unidades y voluntarios desplegados, atención prehospitalaria, ayudas entregadas…"></textarea></label>
+      <div id="volcrbox" hidden><span class="vlab">⛑️ Voluntarios que respondieron</span>
+        <datalist id="dl-vol"></datalist><div id="volcr"></div>
+        <button type="button" class="btn" id="voladd">＋ Agregar voluntario</button> <span class="vcount" id="vcount"></span></div>
     </fieldset>
 
     <fieldset>
@@ -409,7 +415,25 @@ $("#gps").onclick = () => { if (!navigator.geolocation) return setMsg($("#smsg")
   navigator.geolocation.getCurrentPosition(p => { const ll = [+p.coords.latitude.toFixed(6), +p.coords.longitude.toFixed(6)]; setPoint(ll); map.setView(ll, 14); },
     e => setMsg($("#smsg"), "No se pudo obtener la ubicación: " + e.message, "bad"), {enableHighAccuracy:true, timeout:15000}); };
 // ---- "Respuesta Cruz Roja": the description box only when the answer is Sí
-function showRespCR(){ $("#respcrbox").hidden = f.respcr.value !== "si"; }
+function showRespCR(){ $("#respcrbox").hidden = $("#volcrbox").hidden = f.respcr.value !== "si"; }
+// ---- voluntarios who responded (only when Respuesta Cruz Roja = Sí): the name is required and autocompletes from 👥 Voluntarios
+function volFila(n = ""){
+  const d = document.createElement("div"); d.className = "vrow";
+  d.innerHTML = `<input list="dl-vol" autocomplete="off" required maxlength="80" placeholder="Nombre del voluntario (obligatorio)" aria-label="Nombre del voluntario"><button type="button" class="btn" aria-label="Quitar">✕</button>`;
+  d.querySelector("input").value = n; d.querySelector("button").onclick = () => { d.remove(); volCuenta(); };
+  $("#volcr").append(d); volCuenta(); return d;
+}
+function volCuenta(){ const n = $("#volcr").children.length; $("#vcount").textContent = n ? `${n} voluntario${n === 1 ? "" : "s"}` : ""; }
+const volNombres = () => [...$("#volcr").querySelectorAll("input")].map(i => i.value.trim()).filter(Boolean);
+$("#voladd").onclick = () => volFila().querySelector("input").focus();
+async function cargarVol(){
+  try { if (!IncStore.user() || typeof CalPersonas === "undefined") return;
+    const c = IncStore.client, id = c ? (await c.auth.getUser())?.data?.user?.id : null;
+    await CalPersonas.cargar(c || null, id);
+    $("#dl-vol").innerHTML = CalPersonas.lista.filter(p => p.activo !== false).map(p => `<option value="${esc(p.nombre)}">`).join("");
+  } catch {}
+}
+IncStore.ready().then(cargarVol).catch(() => {}); IncStore.onAuth(cargarVol);
 for (const r of f.respcr) r.addEventListener("change", () => { showRespCR(); if (f.respcr.value === "si") f.respcrdesc.focus(); });
 // ---- "Lugar": two fixed choices, then the veredas of the chosen municipio (veredas.js loads after the page)
 const LUGAR_FIJOS = ["Se desconoce en este momento", "Casco urbano"];
@@ -524,7 +548,7 @@ function drawSummary(){
     <div><span class="chip st-${esc(cur.estado)}">${esc(INC_ESTADOS[cur.estado] || cur.estado)}</span></div>${IncUtil.afectIconos(cur).length ? `<div class="incaffs">${IncUtil.afectIconos(cur).map(a => `<span><i>${a.e}</i>${a.n != null ? a.n + " " : ""}${esc(a.t)}</span>`).join("")}</div>` : ""}
     <div class="sub">${esc(tname)} · ${esc(cur.municipio)}${cur.lugar ? " · " + esc(cur.lugar) : ""}<br>
     Inicio: ${esc((cur.fecha || "").replace("T", " "))}${IncUtil.registra(cur) ? ` · Registrado por ${esc(IncUtil.registra(cur))}` : ""}${cur.actualizado ? ` · Última actualización ${esc(IncUtil.ago(cur.actualizado))}` : ""}</div>
-    ${cur.respcr ? `<div class="sub"><span class="chip ${cur.respcr === "si" ? "cr" : "crno"}">Respuesta Cruz Roja: ${cur.respcr === "si" ? "Sí" : "No"}</span>${cur.respcr === "si" && cur.respcrdesc ? ` ${esc(cur.respcrdesc)}` : ""}</div>` : ""}
+    ${cur.respcr ? `<div class="sub"><span class="chip ${cur.respcr === "si" ? "cr" : "crno"}">Respuesta Cruz Roja: ${cur.respcr === "si" ? "Sí" : "No"}</span>${cur.respcr === "si" && cur.respcrdesc ? ` ${esc(cur.respcrdesc)}` : ""}${cur.respcr === "si" && cur.voluntarios_cr?.length ? `<br>⛑️ ${cur.voluntarios_cr.length} voluntario${cur.voluntarios_cr.length === 1 ? "" : "s"}${IncStore.user() ? ": " + cur.voluntarios_cr.map(esc).join(", ") : ""}` : ""}</div>` : ""}
     ${cur.acciones ? `<div class="sub"><b>Acciones de otras entidades:</b> ${esc(cur.acciones)}</div>` : ""}
     <div class="sumbtns"><a class="btn wa" id="wabtn" target="_blank" rel="noopener" href="${esc(waLink())}"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.6.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 0 0 1.8-1.2 2.2 2.2 0 0 0 .1-1.3c0-.1-.2-.2-.5-.3z"/></svg> WhatsApp</a>
     ${navigator.share ? `<button type="button" class="btn" id="sharebtn">Compartir</button>` : `<button type="button" class="btn" id="copybtn">Copiar enlace</button>`}
@@ -700,12 +724,13 @@ async function load(id, pre){
   const medP = id ? IncStore.media(id) : null, updP = id ? IncStore.updates(id) : null;
   medP?.catch(() => {}); updP?.catch(() => {});
   cur = id ? (pre || await IncStore.get(id)) : null;
-  f.reset(); uf.reset(); delu = null;
+  f.reset(); uf.reset(); delu = null; $("#volcr").innerHTML = ""; volCuenta();
   for (const el of ["#smsg", "#mmsg", "#bmsg", "#umsg", "#ummsg"]) setMsg($(el), "");
   if (cur) {
     for (const k of ["tipo", "estado", "titulo", "fecha", "municipio", "descripcion", "acciones"]) f[k].value = cur[k] ?? "";
     f.ha.value = +cur.ha || ""; f.via.value = IncUtil.cuenta(cur.via) || ""; f.puente.value = IncUtil.cuenta(cur.puente) || ""; f.practica.checked = !!cur.practica;
     for (const r of f.respcr) r.checked = r.value === cur.respcr; f.respcrdesc.value = cur.respcrdesc || ""; showRespCR();
+    $("#volcr").innerHTML = ""; (cur.voluntarios_cr || []).forEach(n => volFila(n)); volCuenta();
     fillLugar(cur.lugar || "");
     f.estado.value = INC_ESTADO_OPT(cur.estado);
     for (const k of INC_AFECT_KEYS) f[k].value = cur.afectados?.[k] ?? "";
@@ -736,14 +761,14 @@ $("#pick").onchange = e => load(e.target.value);
 $("#newbtn").onclick = () => load("");
 f.addEventListener("submit", async e => {
   e.preventDefault();
-  const miss = [...f.querySelectorAll("[required]")].filter(x => !String(x.value).trim());
+  const miss = [...f.querySelectorAll("[required]")].filter(x => !String(x.value).trim() && !(x.closest("#volcrbox") && $("#volcrbox").hidden));
   if (miss.length) { miss[0].focus(); return setMsg($("#smsg"), "Complete los campos marcados con *.", "bad"); }
   const n = k => f[k].value === "" ? null : Math.max(0, Math.round(+f[k].value));
   const isNew = !cur;
   const inc = {...(cur || {id:IncStore.uid()}),
     tipo:f.tipo.value, estado:f.estado.value, titulo:f.titulo.value.trim(), fecha:f.fecha.value, municipio:f.municipio.value,
     lugar:f.lugar.value.trim(), descripcion:f.descripcion.value.trim(), acciones:f.acciones.value.trim(),
-    practica:f.practica.checked, via:n("via") || 0, puente:n("puente") || 0, ha:f.tipo.value === "incendio" && +f.ha.value > 0 ? Math.round(+f.ha.value * 10) / 10 : 0, respcr:f.respcr.value || null, respcrdesc:f.respcr.value === "si" ? f.respcrdesc.value.trim() : "",
+    practica:f.practica.checked, via:n("via") || 0, puente:n("puente") || 0, ha:f.tipo.value === "incendio" && +f.ha.value > 0 ? Math.round(+f.ha.value * 10) / 10 : 0, respcr:f.respcr.value || null, respcrdesc:f.respcr.value === "si" ? f.respcrdesc.value.trim() : "", voluntarios_cr:f.respcr.value === "si" ? volNombres() : [],
     afectados:Object.fromEntries(INC_AFECT_KEYS.map(k => [k, n(k)])),
     punto, geo, geoName};
   $("#save").disabled = true; setMsg($("#smsg"), media.some(m => m.isNew) ? "Subiendo fotos y guardando…" : "Guardando…");

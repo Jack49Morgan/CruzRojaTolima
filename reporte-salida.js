@@ -134,7 +134,7 @@ function html(){
   <div class="sub">Personal Cruz Roja</div>
   <p class="hint">El coordinador y las personas asignadas a la salida ya están. Agregue más de la lista de voluntarios y funcionarios; el documento, carné y RH se llenan solos.</p>
   <div id="rs-pers"></div>
-  <div class="g"><label class="f"><span>＋ Agregar de la lista</span><select id="rs-addlista"><option value="">Elegir voluntario o funcionario…</option>${(ctx.personas || []).filter(x => x.activo !== false).sort((a, b) => (a.nombre || "").localeCompare(b.nombre || "")).map(x => `<option value="${esc(x.nombre)}">${x.tipo === "funcionario" ? "⛑️" : "🙋"} ${esc(x.nombre)}</option>`).join("")}</select></label></div>
+  <div class="g"><label class="f"><span>＋ Agregar de la lista</span><select id="rs-addlista"><option value="">Elegir voluntario o funcionario…</option>${(ctx.personas || []).filter(x => x.activo !== false).sort((a, b) => (a.nombre || "").localeCompare(b.nombre || "")).map(x => `<option value="${esc(x.nombre)}">${x.tipo === "funcionario" ? "🧑‍💼" : "⛑️"} ${esc(x.nombre)}</option>`).join("")}</select></label></div>
   <button class="btn sm" type="button" data-add="personal">＋ Persona (escribir)</button>
   <div class="sub">Personal externo previamente autorizado (externos)</div>
   <div class="g">${inp("oficio", "Según oficio No.")}</div>
