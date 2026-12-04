@@ -19,6 +19,35 @@ const cargarLib = () => lib ||= Promise.all(["vendor/html2canvas-1.4.1/html2canv
   const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = () => mal(new Error("No se pudo cargar " + src)); document.head.appendChild(s); })));
 
 // ---------- default report from the activity ----------
+// the municipio goes in its own box: "Vereda La Cima, Ibagué" -> lugar "Vereda La Cima", municipio "Ibagué"
+const MUNIS = ["Alpujarra", "Alvarado", "Ambalema", "Anzoátegui", "Armero", "Ataco", "Cajamarca", "Carmen de Apicalá", "Casabianca", "Chaparral", "Coello", "Coyaima", "Cunday", "Dolores", "Espinal", "Falan", "Flandes", "Fresno", "Guamo", "Guayabal", "Herveo", "Honda", "Ibagué", "Icononzo", "Lérida", "Líbano", "Mariquita", "Melgar", "Murillo", "Natagaima", "Ortega", "Palocabildo", "Piedras", "Planadas", "Prado", "Purificación", "Rioblanco", "Roncesvalles", "Rovira", "Saldaña", "San Antonio", "San Luis", "Santa Isabel", "Suárez", "Valle de San Juan", "Venadillo", "Villahermosa", "Villarrica"];
+const sinTilde = t => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+function lugarMuni(l){
+  l = (l || "").trim(); const n = sinTilde(l);
+  const m = MUNIS.filter(x => new RegExp(`(^|[^a-z])${sinTilde(x)}([^a-z]|$)`).test(n)).sort((a, b) => b.length - a.length)[0];
+  if (!m) return {lugar:l, municipio:""};
+  const resto = l.split(/\s*[,;-]\s*/).filter(p => sinTilde(p) !== sinTilde(m)).join(", ");
+  return {lugar:resto, municipio:m === "Armero" || m === "Guayabal" ? "Armero (Guayabal)" : m};
+}
+// "Yo (Mi perfil) soy el coordinador y firmo": on = the profile person; off = the activity's Coordinador
+function ponerCoordinador(yo){
+  const p = {...(leer(PERFIL) || {}), ...Object.fromEntries(Object.entries(ctx.perfil || {}).filter(([, v]) => v))};
+  const lista = ctx.personas || [], gente = leer(GENTE) || {};
+  const rc = (ctx.actividad.roles || []).find(r => /^coordinador/i.test(r.rol || "") && r.nombre);
+  let c;
+  if (yo) c = {nombre:p.nombre || "", rh:p.rh || "", tel:p.tel || "", cel:p.cel || "", radio:p.radio || "", carne:p.carne || "", doctipo:p.doctipo || "C.C.", docnum:p.docnum || ""};
+  else { const n = rc?.nombre || "", q = lista.find(x => sinTilde(x.nombre) === sinTilde(n)) || {}, g = gente[n] || {};
+    c = {nombre:n, rh:q.rh || g.rh || "", tel:"", cel:q.cel || "", radio:"", carne:q.carne || g.carne || "", doctipo:q.doctipo || "C.C.", docnum:q.docnum || g.doc || ""}; }
+  R.yoCoord = yo; R.coord = c;
+  // the coordinator heads the Personal Cruz Roja list; when it is not me, my own row (added by default) goes away unless I am assigned
+  const asignado = n => (ctx.actividad.roles || []).some(r => r.nombre && sinTilde(r.nombre) === sinTilde(n));
+  let l = R.personal.filter(x => x.nombre && sinTilde(x.nombre) !== sinTilde(c.nombre));
+  if (!yo && p.nombre) l = l.filter(x => sinTilde(x.nombre) !== sinTilde(p.nombre) || asignado(p.nombre));
+  if (c.nombre) l.unshift({nombre:c.nombre, doc:c.docnum, carne:c.carne, rh:c.rh});
+  R.personal = l.length ? l : [{nombre:"", doc:"", carne:"", rh:""}];
+  R.firmaNombre = c.nombre || R.firmaNombre;
+  if (!yo) R.firma = "";
+}
 function nuevo(a, perfil){
   const p = {...(leer(PERFIL) || {}), ...Object.fromEntries(Object.entries(perfil || {}).filter(([, v]) => v))};
   const gente = leer(GENTE) || {};
@@ -37,7 +66,7 @@ function nuevo(a, perfil){
     programa:"", acciones:a.titulo || "", fsal:a.fecha || "", fret:a.fecha_regreso || a.fecha || "",
     com:{hf:false, vhf:false, celular:true, satelital:false, fijo:false},
     destino:"", origen:"Ibagué", intermedios:a.descripcion || "",
-    lugar:a.lugar || "", correg:"", municipio:"", depto:"Tolima", zona:"urbano", veredas:"", barrios:"",
+    ...lugarMuni(a.lugar), correg:"", depto:"Tolima", zona:"urbano", veredas:"", barrios:"",
     t:{...clase(veh), externo:"", estatal:"", comercial:"", seccional:"", proyecto:"", particular:"", cicr:"",
        movil, vehiculo:veh, placa:(a.roles || []).find(r => r.veh && r.nombre === veh)?.placa || ctx?.placas?.[veh] || (leer(PLACAS) || {})[veh] || "", tprop:"X", gases:"X", seguros:"X", emblema:"si",
        amovil:"", motores:"", atprop:"", autcap:"", aseguros:"", aemblema:"",
@@ -106,7 +135,8 @@ function html(){
   return `
 <datalist id="rs-gente">${Object.keys(gente).map(n => `<option value="${esc(n)}">`).join("")}</datalist>
 <section data-s="coord"><h3>👤 Coordinador de la misión</h3>
-  <p class="hint">Estos datos se recuerdan en este dispositivo para el próximo reporte.</p>
+  <div class="chk"><label><input type="checkbox" data-yo ${R.yoCoord !== false ? "checked" : ""}>Yo (👤 Mi perfil) soy el coordinador y firmo el reporte</label></div>
+  <p class="hint">${R.yoCoord !== false ? "Sus datos salen de Mi perfil; usted queda de primero en el personal y como quien firma." : "Se usa el Coordinador asignado en la actividad. Él aparece de primero en el personal y firma."}</p>
   <div class="g">${inp("seccional", "Seccional / Sede")}${inp("coord.nombre", "Nombre del coordinador")}${inp("coord.rh", "RH", {ph:"A+"})}
   ${inp("coord.tel", "Teléfono oficina", {type:"tel"})}${inp("coord.cel", "Celular", {type:"tel"})}${inp("coord.radio", "Indicativo radio")}
   ${inp("coord.carne", "No. carné Cruz Roja")}${sel("coord.doctipo", "Tipo de documento", [["C.C.", "C.C."], ["C.E.", "C.E."], ["Pasaporte", "Pasaporte"]])}${inp("coord.docnum", "No. de documento")}
@@ -144,7 +174,7 @@ function html(){
   <div class="g w">${inp("firmaCargo", "Cargo (aparece debajo del nombre)", {area:1, rows:3})}</div>
   <p class="hint">Firme con el dedo o el mouse. Queda guardada con el reporte.</p>
   <canvas class="firma" id="rs-firma" width="840" height="280"></canvas>
-  <div style="margin-top:6px">${ctx.perfil?.firma ? `<button class="btn sm red" type="button" data-firmar>✍️ Firmar</button> ` : ""}<button class="btn sm" type="button" data-borrarfirma>Borrar firma</button></div>
+  <div style="margin-top:6px">${ctx.perfil?.firma && R.yoCoord !== false ? `<button class="btn sm red" type="button" data-firmar>✍️ Firmar</button> ` : ""}<button class="btn sm" type="button" data-borrarfirma>Borrar firma</button></div>
   ${ctx.perfil?.firma ? "" : `<p class="hint">Guarde su firma en 👤 Mi perfil y aquí solo tendrá que pulsar «Firmar».</p>`}</section>`;
 }
 
@@ -199,8 +229,11 @@ function abrir(o){
       <button class="btn sm" type="button" data-share>📤 Compartir PDF</button>
       <button class="btn red" type="button" data-guardar>💾 Guardar</button></div></div>`;
   document.body.appendChild(dlg);
+  if (!o.actividad.reporte) ponerCoordinador(true), dlg.querySelector(".rsb").innerHTML = html();
   filas(); firmaPad();
   const body = dlg.querySelector(".rsb");
+  dlg.addEventListener("change", e => { if (!("yo" in e.target.dataset)) return;
+    ponerCoordinador(e.target.checked); body.innerHTML = html(); filas(); firmaPad(); msg(e.target.checked ? "✅ Usted es el coordinador." : "Coordinador: el asignado en la actividad."); });
   dlg.addEventListener("input", e => {
     const k = e.target.dataset.k;
     if (k) { set(k, e.target.type === "checkbox" ? e.target.checked : e.target.value); return; }
