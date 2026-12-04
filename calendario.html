@@ -503,8 +503,9 @@ async function desdeEvento(){
   f.elements.titulo.value = ev.titulo || ""; f.elements.hora_inicio.value = (h || "").slice(0, 5);
   f.elements.lugar.value = [ev.lugar, ev.municipio].filter(x => x && !/desconoce/i.test(x)).join(", ");
   f.elements.descripcion.value = desc;
-  for (const n of ev.voluntarios_cr || []) filaRol({rol:"Voluntario", nombre:n});
-  verTipo();
+  for (const r of ev.personal_cr || (ev.voluntarios_cr || []).map(nombre => ({rol:"Voluntario", nombre}))) filaRol({rol:r.rol, nombre:r.nombre});
+  for (const v of ev.vehiculos_cr || []) { if (v.clase) vehClase[v.nombre] = v.clase; if (!vehAsig.includes(v.nombre)) vehAsig.push(v.nombre); }
+  verVehs(); verTipo();
 }
 function verAct(a){
   $("verbody").innerHTML = `${a.foto ? `<img src="${esc(S.url(a.foto))}" alt="" style="width:100%;max-height:220px;object-fit:cover;border-radius:12px;margin-bottom:8px">` : ""}${detalleHtml(a, true)}
