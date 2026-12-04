@@ -3,8 +3,10 @@
    The phone remembers that vehicle (localStorage "crt-mi-vehiculo" = {n, k, t, c, e, f, h}) and the main page shows a
    panel with Conectar a OwnTracks (red, green once connected), Pausar / Reiniciar and Terminar recorrido.
    The panel always shows while a vehicle is remembered: "Ocultar" only lasts until the page or app is opened again.
-   An installed home-screen app keeps its own storage (iPhone): there the vehicle is loaded from 🚑 Vehículos >
-   Código QR > "Usar este celular" (MiVehiculo.usar), since a QR scanned with the camera opens Safari instead.
+   An installed home-screen app keeps its own storage (iPhone): a QR scanned with the camera opens Safari, not the app.
+   So inside the app "🚑 Mi vehículo" is always on the header and offers "📷 Escanear el código QR" (camera, read here with
+   BarcodeDetector or vendor/jsqr): scanned once, the app remembers the vehicle and opens straight on this panel.
+   Signed in, 🚑 Vehículos > Código QR > "Usar este celular" (MiVehiculo.usar) does the same.
    The key travels after "#", which the browser never sends to any server. Works signed in or not.
    📋 Predeberes (supabase/predeberes.sql): the daily pre-operational check, inside this same box. Everything that can be
    automatic is: the driver comes from 👤 Mi perfil, the vehicle, placa and kilometraje from the dashboard; every point starts
@@ -33,6 +35,8 @@
   const host = document.createElement("section"); host.id = "miveh"; host.className = "miveh"; host.hidden = true;
   document.querySelector("header")?.after(host);
   const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const app = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;   // opened from the home screen
+  let pidiendo = false, cam = null;   // the app has no vehicle yet and 🚑 Mi vehículo was tapped: show the scanner box
   const hora = d => new Date(d).toLocaleTimeString("es-CO", {hour:"2-digit", minute:"2-digit", hour12:false});
 
   // OwnTracks configuration (same keys on iPhone and Android): mode 3 = HTTP, monitoring 2 = Move, -1 = Quiet
@@ -78,6 +82,7 @@
   }
   async function cargarPerfil(){
     let p = perfilLocal(); const c = sb();
+    if (c) { try { await IncStore.ready(); } catch {} }   // the session may still be loading when the page has just opened
     if (c && IncStore.user()) { try { const {data} = await c.from("perfiles").select("nombre,doctipo,docnum,cel").maybeSingle(); if (data) p = {...p, ...Object.fromEntries(Object.entries(data).filter(([, v]) => v))}; } catch {} }
     return p;
   }
@@ -96,7 +101,9 @@
         : `<div class="mvcond"><input name="nombre" placeholder="Nombre del conductor" value="${esc(p.nombre || "")}" required autocomplete="name">
           <input name="docnum" placeholder="Cédula" inputmode="numeric" value="${esc(p.docnum || "")}" required>
           <input name="cel" placeholder="Celular" inputmode="tel" value="${esc(p.cel || "")}" autocomplete="tel"></div>
-          <p class="mvhint">Queda guardado en este celular. Con sesión iniciada sale solo de 👤 Mi perfil.</p>`}
+          ${sb() && !IncStore.user() ? `<p class="mvhint">¿Tiene cuenta del equipo? <button type="button" class="mvlink" data-mv="prelogin">Inicie sesión</button> y el nombre y la cédula salen solos de su 👤 Mi perfil.</p><div class="mvlogin"></div>`
+            : sb() ? `<p class="mvhint">Para no escribirlos cada vez, llene nombre y cédula en 👤 Mi perfil (Calendario).</p>`
+            : `<p class="mvhint">Queda guardado en este celular.</p>`}`}
       <p class="mvauto"><label>Municipio <input name="municipio" class="mvmun" value="${esc(pre.municipio || "")}" required></label></p>
       <p class="mvhint"><b>Todo empieza en ✓ Cumple.</b> Toque solo lo que no cumpla.</p>
       <div class="mvits">${items(info.clase).map(([id, , t]) => { const mal = pre.resp[id] === "mal";
@@ -113,8 +120,12 @@
   }
 
   function pintar(msg = ""){
+    if (cam && host.querySelector(".mvscan video")) return;   // don't repaint under the open camera
     const m = st.get();
-    if (!m?.k) { host.hidden = true; if (btn) btn.hidden = true;
+    if (!m?.k) { host.hidden = true; if (btn) { btn.hidden = !app; btn.textContent = "🚑 Mi vehículo"; }
+      if (pidiendo && !aviso) { host.hidden = false; if (!host.querySelector(".mvscan")) host.innerHTML = `<div class="mvhd"><b>🚑 Mi vehículo</b><button type="button" class="btn" data-mv="cerrar">✕</button></div>
+        <p class="mvmsg">Escanee <b>una vez</b> el código QR del vehículo con este botón. La app lo recuerda y al abrirla desde la pantalla de inicio vuelve directo aquí.</p>
+        <button type="button" class="mvbig go" data-mv="escanear">📷 Escanear el código QR</button><div class="mvscan"></div>`; return; }
       if (aviso) { host.hidden = false; host.innerHTML = `<div class="mvhd"><b>🚑 Mi vehículo</b><button type="button" class="btn" data-mv="cerrar">✕</button></div><p class="mverr">${esc(aviso)}</p>`; }
       return; }
     if (btn) { btn.hidden = false; btn.textContent = "🚑 Mi vehículo: " + m.n; }
@@ -160,7 +171,9 @@
         <li>Vuelva aquí, toque <b>Conectar a OwnTracks</b> y elija <b>Abrir</b>. Si pregunta, acepte la configuración (<b>Import</b>).</li>
         <li>Dé permiso de ubicación <b>${ios ? "Siempre" : "Permitir todo el tiempo"}</b>${ios ? " con Ubicación exacta" : " y desactive el ahorro de batería para OwnTracks"}.</li>
         <li>En OwnTracks toque la flecha de publicar (⇧) una vez. Aquí el botón se pone verde cuando llega la ubicación.</li></ol></details>
-      <details class="mvd"><summary>Cambiar de vehículo</summary><p>Escanee el código QR del otro vehículo y toque <b>Conectar a OwnTracks</b>.
+      ${!app && ios ? `<details class="mvd"><summary>¿Tiene la app en la pantalla de inicio?</summary><p>El iPhone abre los QR en Safari, no en la app.
+        Abra la app, toque <b>🚑 Mi vehículo</b> arriba y <b>📷 Escanear el código QR</b> de ${esc(m.n)}: desde ahí la app lo recuerda y abre directo en este panel.</p></details>` : ""}
+      <details class="mvd"><summary>Cambiar de vehículo</summary><p>${app ? `<button type="button" class="btn" data-mv="escanear">📷 Escanear el código QR</button> del otro vehículo` : "Escanee el código QR del otro vehículo"} y toque <b>Conectar a OwnTracks</b>.
         <button type="button" class="btn" data-mv="olvidar">Quitar ${esc(m.n)} de este celular</button></p></details>
       <details class="mvd"><summary>Configurar a mano</summary><p>Modo <b>HTTP</b>, URL:<br><code>${esc(url)}</code><br>
         <button type="button" class="btn" data-mv="copiar">Copiar URL</button><br>TrackerID: <b>${esc(tid)}</b>, seguimiento en <b>Move</b>.</p></details>`;
@@ -203,6 +216,8 @@
   host.addEventListener("click", e => { const b = e.target.closest("[data-mvsi]"); if (!b) return; const k = b.dataset.mvsi, v = b.dataset.v === "1";
     pre[k] = v; for (const x of b.parentNode.children) x.setAttribute("aria-pressed", x === b);
     if (k === "fugas") { const t = host.querySelector("[name=fdesc]"); t.hidden = !v; if (v) t.focus(); } });
+  // Enter in the sign-in fields signs in instead of sending the predeberes
+  host.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.closest?.(".mvlogin")) { e.preventDefault(); host.querySelector("[data-mv=preentrar]")?.click(); } });
   host.addEventListener("submit", async e => { const f = e.target.closest("[data-mvform]"); if (!f) return; e.preventDefault();
     const m = st.get(), c = sb(), bt = f.querySelector("button:not([type])"), out = f.querySelector(".mvmsg");
     if (!c || bt.disabled) return;
@@ -222,7 +237,9 @@
   host.addEventListener("click", async e => {
     const el = e.target.closest("[data-mv]"); if (!el || ocupado) return;
     const acc = el.dataset.mv, m = st.get(); ultimoMsg = "";
-    if (acc === "cerrar") { aviso = ""; return pintar(); }
+    if (acc === "cerrar") { aviso = ""; pidiendo = false; parar(); return pintar(); }
+    if (acc === "escanear") return escanear(el);
+    if (acc === "cerrarscan") { parar(); el.closest(".mvscan")?.remove(); if (!st.get()) { pidiendo = false; pintar(); } return; }
     if (acc === "ocultar") { oculto = true; return pintar(); }
     if (acc === "copiar") { const u = config(m).url;
       try { await navigator.clipboard.writeText(u); el.textContent = "✓ Copiada"; }
@@ -232,6 +249,18 @@
       pre = {abierto:true, resp:{}, perfil:await cargarPerfil(), msg:"", fugas:false, apto:true, municipio:mun}; pintar(ultimoMsg);
       host.querySelector("[data-mvform]")?.scrollIntoView({behavior:"smooth", block:"start"}); return; }
     if (acc === "precerrar") { pre = {...pre, abierto:false, msg:"", resp:{}, fugas:false, apto:true}; return pintar(ultimoMsg); }
+    if (acc === "prelogin") { const box = host.querySelector(".mvlogin"); if (!box || box.firstChild) return;
+      box.innerHTML = `<input type="email" name="lgemail" autocomplete="username" placeholder="Correo">
+        <input type="password" name="lgpw" autocomplete="current-password" placeholder="Contraseña">
+        <button type="button" class="btn new" data-mv="preentrar">Entrar</button><span class="mvlmsg" role="status"></span>`;
+      box.querySelector("input").focus(); return; }
+    if (acc === "preentrar") { const box = host.querySelector(".mvlogin"), msg = box.querySelector(".mvlmsg");
+      const email = box.querySelector("[name=lgemail]").value.trim(), pw = box.querySelector("[name=lgpw]").value;
+      if (!email || !pw) { msg.textContent = "Escriba correo y contraseña."; return; }
+      msg.textContent = "Entrando…"; el.disabled = true;
+      try { await IncStore.signIn(email, pw); }
+      catch (err) { el.disabled = false; msg.textContent = /invalid/i.test(err.message) ? "Correo o contraseña incorrectos." : "No se pudo entrar: " + err.message; return; }
+      pre.perfil = await cargarPerfil(); host.querySelector("[data-mvform]")?.remove(); pintar(ultimoMsg); return; }
     if (acc === "precambiar") { pre.perfil = {...pre.perfil, docnum:""}; const f = host.querySelector("[data-mvform]"); f?.remove(); pintar(ultimoMsg); return; }
     if (acc === "olvidar") { if (confirm(`¿Quitar ${m.n} de este celular? Para volver a usarlo escanee su código QR.`)) { st.del(); pintar(); } return; }
     ocupado = true;
@@ -263,8 +292,43 @@
       }
     } finally { ocupado = false; }
   });
-  btn?.addEventListener("click", () => { if (!st.get()) return;
+  btn?.addEventListener("click", () => { if (!st.get()) { if (app) { pidiendo = true; pintar(); host.scrollIntoView({behavior:"smooth", block:"start"}); } return; }
     oculto = false; pintar(); host.scrollIntoView({behavior:"smooth", block:"start"}); });
+  // 📷 the vehicle's QR read with the camera, inside the page (for the home-screen app, which camera scans can't reach)
+  const parar = () => { cam?.getTracks().forEach(t => t.stop()); cam = null; };
+  const cargarJsqr = () => window.jsQR ? Promise.resolve() : new Promise((ok, no) => {
+    const sc = document.createElement("script"); sc.src = "vendor/jsqr-1.4.0/jsQR.js"; sc.onload = ok; sc.onerror = no; document.head.append(sc); });
+  const leerQr = txt => { try { const u = new URL(txt, location.href), p = new URLSearchParams(u.hash.slice(1));
+    return valida(p.get("k")) ? {n:p.get("n") || "Vehículo", k:p.get("k"), t:p.get("t") || ""} : null; } catch { return null; } };
+  async function escanear(el){
+    parar();
+    let box = host.querySelector(".mvscan");
+    if (!box) { box = document.createElement("div"); box.className = "mvscan"; el.closest("p, .mvd, section")?.after(box); }
+    box.innerHTML = `<video playsinline muted></video><p class="mvhint">Apunte al código QR del vehículo.</p><button type="button" class="btn" data-mv="cerrarscan">Cancelar</button>`;
+    const vid = box.querySelector("video"), out = box.querySelector("p");
+    try { cam = await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}, audio:false}); }
+    catch { out.textContent = "No se pudo abrir la cámara. Dé permiso de cámara a esta app (Ajustes) e intente otra vez."; return; }
+    vid.srcObject = cam; await vid.play().catch(() => {});
+    let det = null;
+    try { if ("BarcodeDetector" in window && (await BarcodeDetector.getSupportedFormats()).includes("qr_code")) det = new BarcodeDetector({formats:["qr_code"]}); } catch {}
+    if (!det) { try { await cargarJsqr(); } catch { out.textContent = "No se pudo cargar el lector de QR. Revise la conexión."; parar(); return; } }
+    const cv = document.createElement("canvas"), cx = cv.getContext("2d", {willReadFrequently:true});
+    const paso = async () => {
+      if (!cam || !vid.isConnected) return parar();
+      let txt = null;
+      if (vid.videoWidth) {
+        if (det) { try { txt = (await det.detect(vid))[0]?.rawValue || null; } catch {} }
+        else { const w = Math.min(640, vid.videoWidth), h = Math.round(vid.videoHeight * w / vid.videoWidth); cv.width = w; cv.height = h;
+          cx.drawImage(vid, 0, 0, w, h); txt = jsQR(cx.getImageData(0, 0, w, h).data, w, h, {inversionAttempts:"dontInvert"})?.data || null; }
+      }
+      if (txt) { const v = leerQr(txt);
+        if (v) { parar(); pidiendo = false; box.remove(); window.MiVehiculo.usar(v.n, v.k, v.t); return; }
+        out.textContent = "Ese código no es el QR de un vehículo del tablero (🚑 Vehículos > Código QR)."; }
+      setTimeout(paso, 150);
+    };
+    paso();
+  }
+  addEventListener("pagehide", parar);
   // 🚑 Vehículos > Código QR > "Usar este celular" (signed in): same as scanning the QR, without leaving the app
   window.MiVehiculo = { ITEMS, usar(n, k, t){ if (!valida(k)) return; const prev = st.get();
     st.set(prev?.k === k ? {...prev, n, t} : {n, k, t:t || "", c:0, e:""}); sv = null; info = null; pre = {abierto:false, resp:{}, perfil:null, msg:"", fugas:false, apto:true}; oculto = false; aviso = ""; ultimoMsg = "";
