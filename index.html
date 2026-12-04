@@ -205,6 +205,9 @@ th .ic{margin-right:3px}
 .srctag.davis{background:#efe6f7;color:#4b2a7a}
 .dvdrop{position:relative;display:block}.dvdrop i{position:absolute;right:-6px;top:-4px;font:800 8px/12px var(--sans);font-style:normal;width:12px;height:12px;border-radius:50%;background:#6a3d9a;color:#fff;text-align:center;box-shadow:0 0 0 1px #fff}
 .dvold{color:#9a4b00;font-weight:600;margin:3px 0}
+.cortpin{display:block;width:18px;height:18px;border-radius:4px;background:#1b7a43;color:#fff;font:800 11px/18px var(--sans);text-align:center;box-shadow:0 0 0 1.5px #fff,0 1px 3px #0006}.cortpin.off{background:#8a968f}
+.airepin{display:block;width:30px;height:30px;border-radius:50%;color:#1a1a1a;font:800 11px/30px var(--sans);text-align:center;box-shadow:0 0 0 2px #fff,0 1px 4px #0007}.airetag{padding:0 5px;border-radius:3px;color:#1a1a1a;font-weight:700}
+.srctag.cortolima{background:#e3f2e8;color:#1b5e33}.srctag.sisaire{background:#fdeee0;color:#8a4b0b}
 .emm{display:inline-block;min-width:40px;text-align:center;padding:3px 5px;border-radius:11px;border:2px solid #fff;box-shadow:0 0 0 1px #0007;color:#fff;font:700 11px/1 var(--sans);white-space:nowrap}
 .vlvl{display:inline-block;padding:2px 7px;border-radius:9px;font:700 12px/1.4 var(--sans);margin:3px 0;white-space:nowrap}
 .fwdays{display:flex;gap:4px;flex-wrap:wrap}
@@ -2970,7 +2973,7 @@ function shareFilterLayers(groups, hl, adds = []){
 const SH_SRC = {dep:"Límites: shapefile del Tolima (MAGNA-SIRGAS), simplificado", mun:"Límites: shapefile del Tolima (MAGNA-SIRGAS), simplificado",
   ver:"Veredas: DANE 2020", eq:"Sismos: USGS (catálogo FDSN, M3.5+)", movmasa:"Movimientos en masa: SGC (SIMMA)",
   volc:"Alerta volcánica: SGC", ...Object.fromEntries(SEG_AT.map(a => [a.lid, `Seguridad: Defensoría del Pueblo, ${a.id}`])), est:"Estaciones: IDEAM (datos.gov.co)", alert:"Umbrales de nivel: IDEAM (FEWS)",
-  davis:"Estaciones Davis: WeatherLink", emb:"Embalses: XM", focos:"Focos de calor: GWIS / NASA FIRMS", fwi:"Peligro de incendio: GWIS (Copernicus)",
+  davis:"Estaciones Davis: WeatherLink", cort:"Estaciones Cortolima: cma-tolima.com (con retraso)", aire:"Calidad del aire: IDEAM SISAIRE", emb:"Embalses: XM", focos:"Focos de calor: GWIS / NASA FIRMS", fwi:"Peligro de incendio: GWIS (Copernicus)",
   relieve:"Relieve: modelo digital de elevación (38 m)", spi:"SPI-3: lluvia CHIRPS (UCSB), cálculo propio", fc:"Pronóstico: Open-Meteo", suelo:"Humedad del suelo: Open-Meteo", slide:"Riesgo orientativo: Open-Meteo (cálculo propio)", glofas:"Caudales: GloFAS (Copernicus)",
   salud:"Prestadores de salud: REPS (MinSalud)", vias:"Vías: © colaboradores de OpenStreetMap (ODbL); rutas nacionales: INVÍAS", cierres:"Cierres viales: INVÍAS / Policía Nacional (Estado de las vías)", imgsat:"Imágenes satelitales: Vantor Open Data / Planet Disaster Data (CC BY-NC 4.0)", inc:"Eventos: registros de Cruz Roja Tolima", cam:"Cámaras: SGC"};
 const shDate = d => d.toLocaleString("es-CO", {timeZone:"America/Bogota", day:"numeric", month:"long", year:"numeric", hour:"numeric", minute:"2-digit"});
@@ -4168,6 +4171,112 @@ function buildDavisLayer(){
   g.on("add", () => setTimeout(draw)); g.on("remove", () => { g.clearLayers(); box.hidden = true; });
   return g;
 }
+// ---- Estaciones CORTOLIMA (Centro de Monitoreo del Agua, www.cma-tolima.com). The site has no CORS header and uploads its
+// station files by hand every few weeks, so .github/workflows/cortolima.yml summarizes them twice a day into cortolima.json on
+// the branch cortolima-datos. The data are NOT real time: each popup says how old the last reading is.
+const CORT_URL = "https://raw.githubusercontent.com/jack49morgan/cruzrojatolima/cortolima-datos/cortolima.json";
+let CORT = null;
+const cortDate = f => f ? new Date(f.replace(" ", "T") + ":00-05:00") : null;   // station times are Colombia local time
+function cortChart(st){   // last 7 days with data: rain per hour (bars) or level / flow (line)
+  const k = st.serie?.lluvia ? "lluvia" : st.serie?.nivel ? "nivel" : st.serie?.q ? "q" : null;
+  const a = k && st.serie[k].filter(([, v]) => v != null); if (!a || a.length < 2) return "";
+  const W = 230, H = 52, t = a.map(([h]) => cortDate(h + ":00").getTime()), t0 = t[0], t1 = t[t.length - 1], sx = x => (x - t0) / Math.max(1, t1 - t0) * W;
+  const vs = a.map(([, v]) => v), lab = k === "lluvia" ? "mm/h" : k === "nivel" ? "m" : "m³/s";
+  let g;
+  if (k === "lluvia") { const mx = Math.max(2, ...vs), bw = Math.max(1, W / 170);
+    g = a.map(([, v], i) => v > 0 ? `<rect x="${sx(t[i]).toFixed(1)}" y="${(H - 12 - v / mx * (H - 16)).toFixed(1)}" width="${bw.toFixed(1)}" height="${(v / mx * (H - 16)).toFixed(1)}" fill="#2a63b0"/>` : "").join("")
+      + `<text x="2" y="9" font-size="9" fill="#5c6b80">máx. ${fmtN(Math.max(...vs), 1)} ${lab} · total ${fmtN(vs.reduce((x, y) => x + y, 0), 1)} mm</text>`; }
+  else { const mn = Math.min(...vs), mx = Math.max(...vs), sy = v => H - 12 - (v - mn) / Math.max(1e-6, mx - mn) * (H - 18);
+    g = `<polyline fill="none" stroke="#1f6f8b" stroke-width="1.5" points="${a.map(([, v], i) => `${sx(t[i]).toFixed(1)},${sy(v).toFixed(1)}`).join(" ")}"/>`
+      + `<text x="2" y="9" font-size="9" fill="#5c6b80">${fmtN(mn, 2)}–${fmtN(mx, 2)} ${lab}</text>`; }
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" role="img" aria-label="Últimos 7 días con datos">${g}
+    <line x1="0" x2="${W}" y1="${H - 12}" y2="${H - 12}" stroke="#9aa7b8" stroke-width="1"/>
+    <text x="2" y="${H - 2}" font-size="9" fill="#5c6b80">${esc(a[0][0].slice(5, 10))}</text><text x="${W - 2}" y="${H - 2}" font-size="9" fill="#5c6b80" text-anchor="end">${esc(a[a.length - 1][0].slice(5, 10))} (último dato)</text></svg>`;
+}
+function cortPopup(st){
+  const V = CORT?.variables || {}, fin = cortDate(st.fin), age = fin ? (Date.now() - fin) / 864e5 : null;
+  const val = k => { const u = st.ult?.[k]; if (!u || u[1] == null) return "";
+    const [lab, un] = V[k] || [k, ""], d = k === "nivel" || k === "q" ? 2 : 1;
+    return `${esc(lab)}: <b>${k === "dir" ? `${fmtN(u[1], 0)}° (${cardinal(u[1])})` : `${fmtN(u[1], d)} ${esc(un)}`}</b>${u[0] !== st.fin ? ` <span class="sub">(${esc(u[0])})</span>` : ""}<br>`; };
+  const est = st.estado && st.estado !== "Activa" ? `<div class="dvold">Estado según Cortolima: ${esc(st.estado)}</div>` : "";
+  return `<div class="flpop"><b>${esc(st.n)}</b> <span class="sub">${esc(st.mun || "")}${st.vereda ? " · " + esc(st.vereda) : ""}</span><br>
+    <span class="sub">Fuente: ${srcTag("Cortolima")} estación ${esc((st.tipo || "").toLowerCase())}${st.corriente ? " · " + esc(st.corriente) : ""}</span><br>${est}
+    ${fin ? `<div class="dvold">⚠ Último dato: ${esc(st.fin)} (${davisAgo(age * 86400)}). Cortolima publica estos datos con retraso; no son en tiempo real.</div>` : `<div class="dvold">Cortolima no publica datos de esta estación.</div>`}
+    ${(st.vars || []).map(val).join("")}
+    ${cortChart(st)}
+    <div class="sub">${st.ini ? `Serie desde ${esc(st.ini)}. ` : ""}${st.publicado ? `Archivo publicado por Cortolima el ${esc(st.publicado)}. ` : ""}<a href="https://www.cma-tolima.com/" target="_blank" rel="noopener">cma-tolima.com</a></div></div>`;
+}
+function buildCortLayer(){
+  const g = L.layerGroup();
+  const icon = st => { const hid = /hidr/i.test(st.tipo || ""), off = !st.fin || st.estado && st.estado !== "Activa";
+    return L.divIcon({className:"", iconSize:[18, 18], iconAnchor:[9, 9],
+      html:`<span class="cortpin${off ? " off" : ""}" title="">${hid ? "≈" : "C"}</span>`}); };
+  function draw(){
+    g.clearLayers(); if (!CORT || !map?.hasLayer(g)) return;
+    for (const st of CORT.est || []) { if (!isFinite(st.lat) || !isFinite(st.lon)) continue;
+      const m = L.marker([st.lat, st.lon], {icon:icon(st), keyboard:true, title:`${st.n} (Cortolima)`, zIndexOffset:150});
+      if (HOVER) m.bindTooltip(`<b>${esc(st.n)}</b><br>${esc(st.mun || "")} · Cortolima<br>Último dato: ${st.fin ? esc(st.fin) : "sin datos"}`);
+      m.bindPopup(() => cortPopup(st), {maxWidth:Math.min(270, innerWidth - 80)}).addTo(g); }
+  }
+  async function load(){ if (CORT) return draw();
+    try { const r = await fetch(CORT_URL + "?t=" + Math.floor(Date.now() / 36e5)); if (r.ok) CORT = await r.json(); } catch (e) {}
+    draw(); }
+  g.on("add", () => setTimeout(load)); g.on("remove", () => g.clearLayers());
+  return g;
+}
+// ---- Calidad del aire, IDEAM SISAIRE. No API: .github/workflows/sisaire.yml fills SISAIRE's public query form once a day in a
+// headless browser and publishes aire.json (daily averages, last year with data) on the branch aire-datos. Validated data,
+// published months late, so the popup always says the date of the last value.
+const AIRE_URL = "https://raw.githubusercontent.com/jack49morgan/cruzrojatolima/aire-datos/aire.json";
+// Índice de calidad del aire (ICA), Resolución 2254 de 2017 (MinAmbiente), µg/m³ promedio 24 h; norma diaria PM10 75, PM2.5 37
+const ICA = {PM10:[[54, "Buena", "#00e400"], [154, "Aceptable", "#ffff00"], [254, "Dañina para grupos sensibles", "#ff7e00"], [354, "Dañina para la salud", "#ff0000"], [424, "Muy dañina", "#8f3f97"], [1e9, "Peligrosa", "#7e0023"]],
+  "PM2.5":[[12, "Buena", "#00e400"], [37, "Aceptable", "#ffff00"], [55, "Dañina para grupos sensibles", "#ff7e00"], [150, "Dañina para la salud", "#ff0000"], [250, "Muy dañina", "#8f3f97"], [1e9, "Peligrosa", "#7e0023"]]};
+const AIRE_NORMA = {PM10:75, "PM2.5":37};
+const icaOf = (c, v) => v == null || !ICA[c] ? null : ICA[c].find(([mx]) => v <= mx);
+let AIRE = null;
+function aireChart(c, serie){
+  const a = serie.filter(([, v]) => v != null); if (a.length < 2) return "";
+  const W = 240, H = 64, day = d => new Date(d + "T12:00:00-05:00").getTime(), t0 = day(a[0][0]), t1 = day(a[a.length - 1][0]);
+  const nrm = AIRE_NORMA[c], mx = Math.max(nrm || 0, ...a.map(([, v]) => v)) * 1.1, sx = d => (day(d) - t0) / Math.max(1, t1 - t0) * (W - 4) + 2, sy = v => H - 12 - v / mx * (H - 18);
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" role="img" aria-label="${esc(c)} promedio diario">
+    ${nrm ? `<line x1="0" x2="${W}" y1="${sy(nrm).toFixed(1)}" y2="${sy(nrm).toFixed(1)}" stroke="#c8102e" stroke-dasharray="3 2" stroke-width="1"/><text x="${W - 2}" y="${(sy(nrm) - 2).toFixed(1)}" font-size="8" fill="#c8102e" text-anchor="end">norma 24 h: ${nrm}</text>` : ""}
+    ${a.map(([d, v]) => `<circle cx="${sx(d).toFixed(1)}" cy="${sy(v).toFixed(1)}" r="1.6" fill="${icaOf(c, v)?.[2] === "#ffff00" ? "#c9b800" : icaOf(c, v)?.[2] || "#555"}"/>`).join("")}
+    <line x1="0" x2="${W}" y1="${H - 12}" y2="${H - 12}" stroke="#9aa7b8" stroke-width="1"/>
+    <text x="2" y="${H - 2}" font-size="9" fill="#5c6b80">${esc(a[0][0])}</text><text x="${W - 2}" y="${H - 2}" font-size="9" fill="#5c6b80" text-anchor="end">${esc(a[a.length - 1][0])}</text></svg>`;
+}
+function airePopup(st){
+  const ps = Object.entries(st.params || {}), act = ps.filter(([, i]) => i.serie?.length), hist = ps.filter(([, i]) => !i.serie?.length);
+  const block = ([c, i]) => { const [d, v] = i.serie[i.serie.length - 1], k = icaOf(c, v), age = (Date.now() - new Date(d + "T12:00:00-05:00")) / 864e5;
+    const vs = i.serie.map(([, x]) => x), nrm = AIRE_NORMA[c], over = nrm ? vs.filter(x => x > nrm).length : 0, mean = vs.reduce((x, y) => x + y, 0) / vs.length;
+    return `<div style="margin-top:4px"><b>${esc(c)}</b> (promedio de 24 h): <b>${fmtN(v, 1)} µg/m³</b> el ${esc(d)}${k ? ` · <span class="airetag" style="background:${k[2]}">${esc(k[1])}</span>` : ""}<br>
+      <div class="dvold">⚠ Último dato publicado hace ${Math.round(age)} días. SISAIRE publica datos validados con meses de retraso; no son en tiempo real.</div>
+      <span class="sub">${vs.length} días con medición entre ${esc(i.serie[0][0])} y ${esc(d)} · promedio ${fmtN(mean, 1)} µg/m³${nrm ? ` · ${over} día${over === 1 ? "" : "s"} sobre la norma de ${nrm}` : ""}</span>
+      ${aireChart(c, i.serie)}</div>`; };
+  return `<div class="flpop"><b>${esc(st.n.replace(/^P_/, ""))}</b> <span class="sub">${esc(st.sitio || "")}</span><br>
+    <span class="sub">Fuente: ${srcTag("SISAIRE")} IDEAM, red de calidad del aire de Cortolima</span>
+    ${act.map(block).join("") || `<div class="dvold">Esta estación no tiene datos en los últimos dos años.</div>`}
+    ${hist.length ? `<div class="sub" style="margin-top:4px">Mediciones antiguas: ${hist.map(([c, i]) => `${esc(c)} (${esc(i.desde.slice(0, 4))}–${esc(i.hasta.slice(0, 4))})`).join(", ")}.</div>` : ""}
+    <div class="sub">${st.aprox ? "Ubicación aproximada: SISAIRE no publica las coordenadas. " : ""}<a href="https://sisaire.ideam.gov.co/ideam-sisaire-web/consultas.xhtml" target="_blank" rel="noopener">Consultar en SISAIRE</a></div></div>`;
+}
+function buildAireLayer(){
+  const g = L.layerGroup();
+  function draw(){
+    g.clearLayers(); if (!AIRE || !map?.hasLayer(g)) return;
+    for (const st of AIRE.est || []) { if (!isFinite(st.lat) || !isFinite(st.lon)) continue;
+      const act = Object.entries(st.params || {}).find(([, i]) => i.serie?.length);
+      if (!act) continue;   // only stations that measured in the last two years
+      const [c, i] = act, [d, v] = i.serie[i.serie.length - 1], k = icaOf(c, v);
+      const m = L.marker([st.lat, st.lon], {keyboard:true, title:`${st.n} (SISAIRE)`, zIndexOffset:160,
+        icon:L.divIcon({className:"", iconSize:[30, 30], iconAnchor:[15, 15], html:`<span class="airepin" style="background:${k ? k[2] : "#aaa"}">${fmtN(v, 0)}</span>`})});
+      if (HOVER) m.bindTooltip(`<b>${esc(st.n.replace(/^P_/, ""))}</b><br>${esc(c)}: ${fmtN(v, 1)} µg/m³ (${esc(d)})${k ? `<br>${esc(k[1])}` : ""}`);
+      m.bindPopup(() => airePopup(st), {maxWidth:Math.min(290, innerWidth - 80)}).addTo(g); }
+  }
+  async function load(){ if (AIRE) return draw();
+    try { const r = await fetch(AIRE_URL + "?t=" + Math.floor(Date.now() / 36e5)); if (r.ok) AIRE = await r.json(); } catch (e) {}
+    draw(); }
+  g.on("add", () => setTimeout(load)); g.on("remove", () => g.clearLayers());
+  return g;
+}
 const INFO = {
   clima: ["Histórico climático (CHIRPS, El Niño / La Niña)",
     `<p>Muestra cuánto ha llovido cada mes desde 1981 en el municipio elegido (o en todo el Tolima) y si fue más o menos de lo normal. <b>Lo normal</b> es el promedio de ese mismo mes entre 1991 y 2020, el periodo de referencia de la Organización Meteorológica Mundial.</p>
@@ -4194,6 +4303,14 @@ const INFO = {
   ungrd: ["Emergencias reportadas a la UNGRD",
     `<p>Son las emergencias que los municipios reportan a la <b>Unidad Nacional para la Gestión del Riesgo de Desastres</b> (UNGRD), según sus datos abiertos en datos.gov.co (consolidados de 2019 a 2025). Cada barra cuenta las emergencias de un mes, por tipo, y la línea azul es la lluvia de ese mes según CHIRPS, para ver si las inundaciones y los deslizamientos llegan con los meses más lluviosos.</p>
      <p>Los incendios forestales incluyen los incendios de cobertura vegetal. “Otros” reúne incendios estructurales, accidentes, colapsos, sismos y demás. Un evento que afecta a varios municipios aparece una vez en cada uno. Los años anteriores a 2019 (DesInventar) se pueden añadir más adelante.</p>`],
+  aire: ["Calidad del aire (IDEAM SISAIRE)",
+    `<p>Material particulado <b>PM10</b> medido en Ibagué por la red de calidad del aire de Cortolima y publicado por el IDEAM en <a href="https://sisaire.ideam.gov.co/ideam-sisaire-web/consultas.xhtml" target="_blank" rel="noopener">SISAIRE</a>. El número del círculo es el promedio de 24 horas del último día publicado, en µg/m³, y el color es el índice de calidad del aire (ICA) de la Resolución 2254 de 2017: verde buena (0–54), amarillo aceptable (55–154), naranja dañina para grupos sensibles (155–254), rojo dañina (255–354), morado muy dañina (355–424), granate peligrosa (425 o más). La norma colombiana de 24 horas para PM10 es 75 µg/m³ (línea roja del gráfico).</p>
+     <p><b>No son datos en tiempo real.</b> SISAIRE publica datos validados con meses de retraso (en diciembre de 2026 el último dato del Tolima es del 31 de agosto). Hoy solo dos estaciones del Tolima tienen datos recientes: Cortolima y Policía de Carreteras, ambas en Ibagué; las demás (Líbano, Payandé, Clínica Tolima…) dejaron de medir hace años. SISAIRE no publica las coordenadas de las estaciones, así que la de la Policía de Carreteras está en una ubicación aproximada.</p>
+     <p>SISAIRE no tiene servicio de datos abierto: GitHub llena una vez al día su formulario público de consulta, como lo haría una persona, y publica el promedio diario del último año con datos.</p>`],
+  cortolima: ["Estaciones Cortolima (Centro de Monitoreo del Agua)",
+    `<p>Estaciones meteorológicas (<b>C</b>) e hidrométricas (<b>≈</b>, nivel o caudal de ríos) de <b>CORTOLIMA</b>, tomadas del geovisor del Centro de Monitoreo del Agua (<a href="https://www.cma-tolima.com/" target="_blank" rel="noopener">cma-tolima.com</a>, Cortolima, Waterlab y Universidad del Tolima).</p>
+     <p><b>No son datos en tiempo real.</b> Cortolima sube los archivos de cada estación a mano cada cierto tiempo (la copia del 8 de noviembre de 2026 llega hasta el 27 de octubre). Cada ventana dice la fecha del último dato y muestra los últimos 7 días que tienen datos: lluvia por hora o nivel del río. Un símbolo gris es una estación que Cortolima marca en mantenimiento o suspendida, o que no tiene datos publicados.</p>
+     <p>El sitio no permite leerlo directamente desde el navegador, así que GitHub lo revisa dos veces al día y publica un resumen. Estas estaciones no cuentan para las alertas de lluvia.</p>`],
   davis: ["Estaciones Davis (WeatherLink)",
     `<p>Estaciones meteorológicas <b>Davis</b> de la cuenta <b>WeatherLink</b> de la Cruz Roja Tolima, además de las del IDEAM. En el mapa se dibujan con la misma gota que las del IDEAM, coloreada según la lluvia caída hoy desde las 0:00, con una pequeña <b>D</b> morada para distinguirlas. Una ✕ es una estación que no ha enviado datos en las últimas 2 horas. En la tabla de estaciones aparecen con la fuente <b>Davis</b>.</p>
      <p>Toque una estación para ver la lluvia de hoy, de las últimas 24 y 72 horas, la intensidad, la temperatura, la humedad, el viento, la presión y la hora del último dato, con un gráfico de la lluvia por hora del último día.</p>
@@ -4513,13 +4630,15 @@ function renderMap(){
         [`Veredas (DANE 2020) ${infoBtn("veredas", "veredas")}`, verL, "ver"]]],
       ["Estaciones meteorológicas", [["Estaciones IDEAM", layer, "est"],
         [`Estaciones Davis (WeatherLink) ${infoBtn("davis", "estaciones Davis")}`, davisL, "davis"],
+        [`Estaciones Cortolima (con retraso) ${infoBtn("cortolima", "estaciones Cortolima")}`, buildCortLayer(), "cort"],
         [`Nivel de ríos: alertas IDEAM ${infoBtn("umbrales", "umbrales de nivel")}`, alertLayer, "alert"]]],
       ["Clima actual", [
         [`Alertas oficiales IDEAM (CAP) ${infoBtn("cap", "alertas CAP del IDEAM")}`, buildCapLayer(), "cap"],
         ...["glm", "acum", "ir", "geo", "imerg"].filter(k => SAT[k]).map(satL),
         [`Embalses: volumen útil (XM) ${infoBtn("embalses", "embalses")}`, buildEmbLayer(), "emb"],
         [`Focos de calor, 7 días (GWIS) ${infoBtn("focos", "focos de calor")}`, buildHotspotLayer(), "focos"],
-        [`Cámaras web de volcanes (SGC) ${infoBtn("camaras", "cámaras web")}`, camLayer, "cam"]]],
+        [`Cámaras web de volcanes (SGC) ${infoBtn("camaras", "cámaras web")}`, camLayer, "cam"],
+        [`Calidad del aire PM10 (IDEAM SISAIRE, con retraso) ${infoBtn("aire", "calidad del aire")}`, buildAireLayer(), "aire"]]],
       ["Pronósticos", [
         [`Lluvia pronosticada 24 h · mapa del IDEAM ${infoBtn("idf", "pronóstico IDEAM")}`, buildIdeamFcLayer(), "idf"],
         [`Lluvia pronosticada 24 h por municipio ${infoBtn("pronostico", "pronóstico")}`, buildFcLayer(TOLIMA_GEO.mun), "fc"],

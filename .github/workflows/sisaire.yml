@@ -1,0 +1,43 @@
+name: Calidad del aire (IDEAM SISAIRE)
+# Once a day: fills SISAIRE's public query form (consultas.xhtml) in a headless browser for the Tolima stations and publishes
+# their daily averages of the last year with data as aire.json on the branch "aire-datos" (one commit, replaced each run).
+# The map reads https://raw.githubusercontent.com/<repo>/aire-datos/aire.json. SISAIRE publishes validated data months late.
+on:
+  schedule:
+    - cron: "23 12 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/sisaire.yml
+      - tools/sisaire.py
+permissions:
+  contents: write
+concurrency:
+  group: sisaire
+  cancel-in-progress: false
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Leer la copia anterior
+        run: |
+          git fetch --depth=1 origin aire-datos 2>/dev/null && git show FETCH_HEAD:aire.json > "$RUNNER_TEMP/anterior.json" || echo '{}' > "$RUNNER_TEMP/anterior.json"
+      - name: Instalar navegador
+        run: pip install -q playwright && python -m playwright install --with-deps chromium > /dev/null
+      - name: Consultar SISAIRE
+        run: python3 tools/sisaire.py "$RUNNER_TEMP/anterior.json" "$RUNNER_TEMP/salida/aire.json"
+      - name: Publicar en la rama aire-datos
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP/salida"
+          [ -f aire.json ] || { echo "Nada que publicar."; exit 0; }
+          git init -q -b aire-datos
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add aire.json
+          git commit -q -m "Calidad del aire Tolima (SISAIRE)"
+          git push -q -f "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" aire-datos

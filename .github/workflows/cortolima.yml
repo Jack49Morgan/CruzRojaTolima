@@ -1,0 +1,42 @@
+name: Estaciones Cortolima (CMA)
+# Twice a day: reads the stations of CORTOLIMA's Centro de Monitoreo del Agua (www.cma-tolima.com) and publishes a small
+# summary as cortolima.json on the branch "cortolima-datos" (one commit, replaced each run, so main's history and the
+# Pages deploys are not touched). The map reads https://raw.githubusercontent.com/<repo>/cortolima-datos/cortolima.json.
+# cma-tolima.com uploads its files by hand every few weeks, so the data are not real time; only changed files are downloaded.
+on:
+  schedule:
+    - cron: "37 11,23 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/cortolima.yml
+      - tools/cortolima.py
+permissions:
+  contents: write
+concurrency:
+  group: cortolima
+  cancel-in-progress: false
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Leer la copia anterior
+        run: |
+          git fetch --depth=1 origin cortolima-datos 2>/dev/null && git show FETCH_HEAD:cortolima.json > "$RUNNER_TEMP/anterior.json" || echo '{}' > "$RUNNER_TEMP/anterior.json"
+      - name: Consultar cma-tolima.com
+        run: python3 tools/cortolima.py "$RUNNER_TEMP/anterior.json" "$RUNNER_TEMP/salida/cortolima.json"
+      - name: Publicar en la rama cortolima-datos
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP/salida"
+          [ -f cortolima.json ] || { echo "Nada que publicar."; exit 0; }
+          git init -q -b cortolima-datos
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add cortolima.json
+          git commit -q -m "Estaciones Cortolima (cma-tolima.com)"
+          git push -q -f "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" cortolima-datos
