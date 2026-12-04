@@ -13,7 +13,7 @@
 <script src="vendor/supabase-2.118.0.min.js"></script>
 <script src="incstore.js?v=38"></script>
 <script src="reporte-salida.js?v=5"></script>
-<script src="calpersonas.js?v=4"></script>
+<script src="calpersonas.js?v=5"></script>
 <style>
 :root{
   --bg:#f4f6f5; --panel:#fff; --fg:#17221f; --muted:#5c6b66; --line:#d6dcda; --soft:#eef1f0;
@@ -62,6 +62,12 @@ main{max-width:1180px;margin:0 auto;padding:14px max(14px,env(safe-area-inset-le
 .act .when{font-size:13px;color:var(--muted);margin:2px 0 4px}
 .act .when b{color:var(--fg);font-weight:600}
 .tags{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}
+.pers{margin:6px 0;display:grid;grid-template-columns:auto 1fr;gap:3px 10px;font-size:13.5px;align-items:baseline}
+.pers dt{font-weight:700;color:var(--muted);white-space:nowrap}.pers dd{margin:0}.pers .open{color:#b83a3a;font-style:italic}
+.quien{font-size:12px;color:var(--muted);margin-top:4px}
+.fmt{font-size:12px;color:var(--muted);margin-top:2px;min-height:15px}
+.vis{display:flex;flex-direction:column;gap:6px;margin:6px 0 10px}.vis .opts{margin:0}.vis small{color:var(--muted)}
+#verdlg{width:min(640px,calc(100vw - 16px))}#verdlg .vb{padding:16px}#verdlg h2{margin:4px 0}
 .tag{font-size:12px;padding:2px 8px;border-radius:99px;border:1px solid var(--line);background:var(--bg)}
 .tag.vol{border-color:var(--navy);color:var(--navy);font-weight:600}
 .tag.veh{border-color:var(--red);color:var(--red);font-weight:600}
@@ -179,12 +185,12 @@ legend{font-size:12.5px;font-weight:600;color:var(--muted);padding:0 4px}
     </div>
     <label class="f"><span>Título *</span><input name="titulo" required maxlength="200" placeholder="Ej. Cubrimiento media maratón"></label>
     <div class="three">
-      <label class="f"><span>Fecha *</span><input name="fecha" type="date" required></label>
+      <label class="f"><span>Fecha *</span><input name="fecha" type="date" required><span class="fmt" data-fmt="fecha"></span></label>
       <label class="f"><span>Hora de inicio</span><input name="hora_inicio" type="time"></label>
       <label class="f"><span>Salida de sede</span><input name="hora_salida" type="time"></label>
     </div>
     <div class="two">
-      <label class="f"><span>Día de regreso</span><input name="fecha_regreso" type="date"></label>
+      <label class="f"><span>Día de regreso</span><input name="fecha_regreso" type="date"><span class="fmt" data-fmt="fecha_regreso"></span></label>
       <label class="f"><span>Hora de regreso</span><input name="hora_regreso" type="time"></label>
     </div>
     <div class="opts"><label><input type="checkbox" id="mismodia"> 🔙 Vuelve el mismo día</label><button class="btn sm" type="button" id="ahora" hidden>🕐 Empieza ahora (fecha y hora de inicio)</button></div>
@@ -194,6 +200,9 @@ legend{font-size:12.5px;font-weight:600;color:var(--muted);padding:0 4px}
       <div class="pick"><span class="cpwrap"><input id="funcin" placeholder="Buscar funcionario"></span><button class="btn sm" type="button" id="funcadd">＋ Agregar</button></div>
       <div class="tags" id="funcs"></div>
     </fieldset>
+    <div class="vis"><div class="opts">
+      <label><input type="radio" name="vis" value="externa"> 🌐 Externa</label><label><input type="radio" name="vis" value="interna"> 🔒 Interna</label></div>
+      <small id="vistxt"></small></div>
     <fieldset id="persset">
       <legend>Personal requerido (solo si se necesita)</legend>
       <div class="quick" id="quick"></div>
@@ -234,6 +243,7 @@ legend{font-size:12.5px;font-weight:600;color:var(--muted);padding:0 4px}
   </form>
 </dialog>
 
+<dialog id="verdlg"><div class="vb" id="verbody"></div></dialog>
 <dialog id="perfdlg">
   <form id="pfrm" method="dialog">
     <h2>👤 Mi perfil</h2>
@@ -312,6 +322,7 @@ const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")
 const parse = s => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
 const hora = t => { if (!t) return ""; let [h, m] = t.split(":").map(Number); const ap = h < 12 ? "a. m." : "p. m."; h = h % 12 || 12; return `${h}:${String(m).padStart(2, "0")} ${ap}`; };
 const fechaLarga = s => parse(s).toLocaleDateString("es-CO", {weekday:"long", day:"numeric", month:"long", year:"numeric"});
+const fechaDM = s => s ? s.split("-").reverse().join("/") : "";
 const cortaF = s => parse(s).toLocaleDateString("es-CO", {weekday:"short", day:"numeric", month:"short"});
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 const sb = () => IncStore.client;
@@ -349,7 +360,7 @@ const S = {
     try { return !!ok(await sb().rpc("puede_calendario")); } catch { return false; }
   },
   async list(){
-    if ((await S.modo()) === "local") return local.all().filter(a => IncStore.user() || !SECCIONAL.includes(a.tipo));
+    if ((await S.modo()) === "local") return local.all().filter(a => IncStore.user() || !esInterna(a));
     // the public may not read the saved reporte (supabase/calendario-salidas.sql): ask for named columns, "*" for the team
     const q = cols => sb().from("actividades").select(cols).order("fecha").order("hora_inicio", {nullsFirst:true});
     if (IncStore.user()) return ok(await q("*"));
@@ -359,7 +370,8 @@ const S = {
   },
   async save(a){
     if ((await S.modo()) === "local") { const l = local.all().filter(x => x.id !== a.id); l.push(a); local.put(l); return; }
-    const r = await sb().from("actividades").upsert(a);
+    let r = await sb().from("actividades").upsert(a);
+    if (r.error && /interna/.test(r.error.message)) { const {interna, ...b} = a; b.detalles = {...(b.detalles || {}), interna}; r = await sb().from("actividades").upsert(b); }
     if (r.error && /detalles/.test(r.error.message)) throw new Error("falta correr supabase/calendario-personas.sql en Supabase");
     if (r.error && /regreso/.test(r.error.message)) throw new Error("falta correr supabase/perfiles.sql en Supabase");
     if (r.error && /tipo|reporte/.test(r.error.message)) throw new Error("falta correr supabase/calendario-salidas.sql en Supabase");
@@ -424,7 +436,7 @@ function pintarMes(){
     const evs = delDia(k), b = document.createElement("button");
     b.type = "button"; b.className = "day" + (d.getMonth() !== ver.getMonth() ? " out" : "") + (k === hoy ? " today" : "") + (k === sel ? " sel" : "");
     b.setAttribute("aria-label", `${d.getDate()} de ${MESES[d.getMonth()]}, ${evs.length} actividad(es)`);
-    b.innerHTML = `<span class="n">${d.getDate()}</span>` + evs.slice(0, 3).map(a => `<span class="ev" title="${esc(a.titulo)}">${horaChip(a, k)}${esc(a.titulo)}</span>`).join("")
+    b.innerHTML = `<span class="n">${d.getDate()}</span>` + evs.slice(0, 3).map(a => `<span class="ev" title="${esc(a.titulo)}">${TIPOS[tipoDe(a)][0]} ${horaChip(a, k)}${esc(a.titulo.replace(/^⚽\s*/, ""))}</span>`).join("")
       + (evs.length > 3 ? `<span class="more">+${evs.length - 3} más</span>` : "");
     b.onclick = () => { sel = sel === k ? null : k; pintar(); if (sel && innerWidth <= 860) $("ltit").scrollIntoView({behavior:"smooth"}); };
     g.appendChild(b);
@@ -438,24 +450,65 @@ function miniatura(a){
   if (p && (ESCUDOS[p.local] || ESCUDOS[p.visit])) return `<div class="ph duo" aria-hidden="true">${escudo(p.local, "") || "⚽"}${escudo(p.visit, "") || "⚽"}</div>`;
   return `<div class="ph" aria-hidden="true">${TIPOS[tipoDe(a)][0]}</div>`;
 }
-function tarjeta(a){
-  const vehs = (a.roles || []).filter(r => r.veh).map(r => `<span class="tag veh">🚑 ${esc(r.nombre || r.rol)}</span>`).join("");
-  const gente = (a.roles || []).filter(r => r.vol || r.func).map(r => `<span class="tag ${r.func ? "func" : "vol2"}">${r.func ? "🧑‍💼" : "⛑️"} ${esc(r.nombre)}</span>`).join("");
+// people grouped by role: Coordinador first, then the other roles, funcionarios, vehicles, and voluntarios always last
+const VEHEMO = {camioneta:"🚙", pickup:"🛻", ambulancia:"🚑", bicicleta:"🚲"};
+const vehEmoji = r => VEHEMO[r.clase] || (/ambulan/i.test(r.nombre || "") ? "🚑" : "🚙");
+function persHtml(a){
+  const R = a.roles || [], filas = [], esC = r => /^coordinador/i.test(r.rol || "");
+  const otros = R.filter(r => !r.veh && !r.vol && !r.func);
+  const grupo = l => { const m = new Map(); for (const r of l) { const k = r.rol || "Otro"; if (!m.has(k)) m.set(k, []); m.get(k).push(r.nombre); } return m; };
+  const nombres = l => l.map(n => n ? esc(n) : `<span class="open">por asignar</span>`).join(", ");
+  for (const [k, l] of grupo(otros.filter(esC))) filas.push([`⭐ ${esc(k)}`, nombres(l)]);
+  for (const [k, l] of grupo(otros.filter(r => !esC(r)))) filas.push([esc(k) + (l.length > 1 ? ` (${l.length})` : ""), nombres(l)]);
+  const fu = R.filter(r => r.func).map(r => r.nombre); if (fu.length) filas.push([`🧑‍💼 Funcionario${fu.length > 1 ? "s" : ""}`, nombres(fu)]);
+  const ve = R.filter(r => r.veh); if (ve.length) filas.push([`Vehículo${ve.length > 1 ? "s" : ""}`, ve.map(r => `${vehEmoji(r)} ${esc(r.nombre)}`).join(" · ")]);
+  const vo = R.filter(r => r.vol).map(r => r.nombre), nv = Math.max(vo.length, +a.voluntarios || 0);
+  if (nv) filas.push([`⛑️ Voluntarios (${nv})`, vo.length ? nombres(vo) : ""]);
+  return filas.length ? `<dl class="pers">${filas.map(([t, d]) => `<dt>${t}</dt><dd>${d}</dd>`).join("")}</dl>` : "";
+}
+const esInterna = a => !!(a.interna || a.detalles?.interna) || SECCIONAL.includes(a.tipo);
+const conReporte = a => ["salida", "emergencias"].includes(a.tipo);
+function detalleHtml(a, completo){
   const det = a.detalles || {}, rn = det.reunion;
   const reu = tipoDe(a) === "reunion" && rn ? `<div class="tags">${rn.nivel ? `<span class="tag">${NIVEL[rn.nivel]}</span>` : ""}${rn.modo ? `<span class="tag">${rn.modo === "virtual" ? "💻 Virtual" : "🏢 Presencial"}</span>` : ""}${(rn.inst || []).map(n => `<span class="tag">${instBadge(n)} ${esc(n)}</span>`).join("")}${rn.otra ? `<span class="tag">${esc(rn.otra)}</span>` : ""}</div>` : "";
-  const docs = (det.archivos || []).length && editor !== null && IncStore.user() ? `<div class="tags">${det.archivos.map((d, i) => `<span class="tag"><a href="#" data-doc="${esc(a.id)}:${i}">📎 ${esc(d.nombre)}</a></span>`).join("")}</div>` : "";
-  const tagR = r => `<span class="tag${r.nombre ? "" : " open"}" title="${r.nombre ? "" : "Sin asignar"}">${esc(r.rol)}${r.nombre ? ": " + esc(r.nombre) : ""}</span>`;
-  const otros = (a.roles || []).filter(r => !r.veh && !r.vol && !r.func), esC = r => /^coordinador/i.test(r.rol || "");
-  const roles = otros.filter(esC).map(tagR).join("") + vehs + gente + otros.filter(r => !esC(r)).map(tagR).join("");
-  const vol = a.voluntarios > 0 ? `<span class="tag vol">👥 ${a.voluntarios} voluntario${a.voluntarios == 1 ? "" : "s"}</span>` : "";
+  const docs = (det.archivos || []).length && IncStore.user() ? `<div class="tags">${det.archivos.map((d, i) => `<span class="tag"><a href="#" data-doc="${esc(a.id)}:${i}">📎 ${esc(d.nombre)}</a></span>`).join("")}</div>` : "";
   const reg = a.fecha_regreso || a.hora_regreso ? `Regreso <b>${a.fecha_regreso && a.fecha_regreso !== a.fecha ? esc(cortaF(a.fecha_regreso)) + " " : ""}${hora(a.hora_regreso)}</b>` : "";
   const horas = [a.hora_salida && `Salida de sede <b>${hora(a.hora_salida)}</b>`, a.hora_inicio && `Inicio <b>${hora(a.hora_inicio)}</b>`, reg].filter(Boolean).join(" · ");
+  const quien = a.autor ? `Creada por ${esc(a.autor)}` : "";
+  return `<span class="tag cat">${TIPOS[tipoDe(a)][0]} ${esc(TIPOS[tipoDe(a)][1])}</span>${esInterna(a) ? ` <span class="tag">🔒 Interna</span>` : ""}<h3>${tituloHtml(a.titulo)}</h3>
+    <div class="when">${esc(cap(fechaLarga(a.fecha)))} (${fechaDM(a.fecha)})${horas ? "<br>" + horas : ""}${a.lugar ? "<br>📍 " + esc(a.lugar) : ""}</div>
+    ${reu}${persHtml(a)}${docs}
+    ${completo && a.descripcion ? `<p style="white-space:pre-wrap">${esc(a.descripcion)}</p>` : ""}
+    ${det.evento && IncStore.user() ? `<div class="quien"><a href="incidente.html?id=${encodeURIComponent(det.evento)}">🔗 Ver el evento</a></div>` : ""}
+    ${quien ? `<div class="quien">${quien}</div>` : ""}`;
+}
+function tarjeta(a){
   return `<article class="act">${miniatura(a)}
-    <div class="b"><span class="tag cat">${TIPOS[tipoDe(a)][0]} ${esc(TIPOS[tipoDe(a)][1])}</span><h3>${tituloHtml(a.titulo)}</h3>
-    <div class="when">${esc(cap(fechaLarga(a.fecha)))}${horas ? "<br>" + horas : ""}${a.lugar ? "<br>📍 " + esc(a.lugar) : ""}</div>
-    ${reu}${roles || vol ? `<div class="tags">${roles}${vol}</div>` : ""}${docs}
-    ${a.descripcion ? `<p>${esc(a.descripcion)}</p>` : ""}
-    <div class="row"><button class="btn sm" data-share="${esc(a.id)}" type="button">📤 Compartir</button>${editor && a.tipo === "salida" ? `<button class="btn sm" data-reporte="${esc(a.id)}" type="button">📝 Reporte de salida${a.reporte ? " ✓" : ""}</button>` : ""}${editor ? `<button class="btn sm" data-edit="${esc(a.id)}" type="button">✏️ Editar</button>` : ""}</div></div></article>`;
+    <div class="b">${detalleHtml(a, false)}
+    <div class="row"><button class="btn sm" data-ver="${esc(a.id)}" type="button">👁️ Ver</button>${editor && conReporte(a) ? `<button class="btn sm" data-reporte="${esc(a.id)}" type="button">📝 Reporte de salida${a.reporte ? " ✓" : ""}</button>` : ""}${editor ? `<button class="btn sm" data-edit="${esc(a.id)}" type="button">✏️ Editar</button>` : ""}</div></div></article>`;
+}
+// Eventos → "📅 Agregar al calendario": a new Emergencia filled with the event (calendario.html?evento=ID)
+async function desdeEvento(){
+  const id = new URLSearchParams(location.search).get("evento"); if (!id) return;
+  history.replaceState(null, "", location.pathname);
+  if (!editor) return aviso("Inicie sesión para agregar el evento al calendario.");
+  const ya = items.find(x => x.detalles?.evento === id); if (ya) { aviso("Este evento ya está en el calendario."); return verAct(ya); }
+  let ev; try { ev = await IncStore.get(id); } catch {} if (!ev) return aviso("No se encontró el evento.");
+  const [d, h] = String(ev.fecha || "").split("T");
+  const desc = [ev.descripcion, ev.respcrdesc && "Respuesta Cruz Roja: " + ev.respcrdesc].filter(Boolean).join("\n\n");
+  abrir(null, d || hoy);
+  Object.assign(edit, {detalles:{evento:id}});
+  const f = $("frm"); $("tipo").value = "emergencias";
+  f.elements.titulo.value = ev.titulo || ""; f.elements.hora_inicio.value = (h || "").slice(0, 5);
+  f.elements.lugar.value = [ev.lugar, ev.municipio].filter(x => x && !/desconoce/i.test(x)).join(", ");
+  f.elements.descripcion.value = desc;
+  for (const n of ev.voluntarios_cr || []) filaRol({rol:"Voluntario", nombre:n});
+  verTipo();
+}
+function verAct(a){
+  $("verbody").innerHTML = `${a.foto ? `<img src="${esc(S.url(a.foto))}" alt="" style="width:100%;max-height:220px;object-fit:cover;border-radius:12px;margin-bottom:8px">` : ""}${detalleHtml(a, true)}
+    <div class="acts" style="margin-top:12px"><button class="btn sm l" type="button" data-share="${esc(a.id)}">📤 Enviar por WhatsApp</button>${editor && conReporte(a) ? `<button class="btn sm" data-reporte="${esc(a.id)}" type="button">📝 Reporte</button>` : ""}${editor ? `<button class="btn sm" data-edit="${esc(a.id)}" type="button">✏️ Editar</button>` : ""}<button class="btn sm red" type="button" data-cerrarver>Cerrar</button></div>`;
+  $("verdlg").showModal();
 }
 
 function pintarLista(){
@@ -491,16 +544,16 @@ function aviso(t){ $("aviso").hidden = !t; $("aviso").textContent = t || ""; }
 let edit = null, fotoNueva = null, fotoQuitada = false;
 $("quick").innerHTML = ROLES.map(r => `<button class="btn sm" type="button" data-rol="${esc(r)}">＋ ${esc(r)}</button>`).join("") + `<button class="btn sm" type="button" data-rol="">＋ Otro</button>`;
 // vehicles: the team's list from the Vehículos panel (supabase vehiculos(), signed-in only); stored by name inside roles {veh:true}
-let vehAsig = [], vehLista = null;
+let vehAsig = [], vehLista = null; const vehClase = {};
 async function cargarVehiculos(){
   if (vehLista) return pintarVehSel();
-  try { vehLista = (ok(await sb().rpc("vehiculos")) || []).filter(v => v.activo !== false).map(v => v.nombre); } catch { vehLista = []; }
+  try { const l = (ok(await sb().rpc("vehiculos")) || []).filter(v => v.activo !== false); for (const v of l) vehClase[v.nombre] = v.clase; vehLista = l.map(v => v.nombre); } catch { vehLista = []; }
   if (!vehLista.length) vehLista = ["Móvil 20", "Móvil 42", "Móvil 45", "Ambulancia", "Móvil 6000"];
   pintarVehSel();
 }
 function pintarVehSel(){
   const l = [...new Set([...(vehLista || []), ...vehAsig])];
-  $("vehs").innerHTML = l.map(n => `<label><input type="checkbox" value="${esc(n)}" ${vehAsig.includes(n) ? "checked" : ""}>🚑 ${esc(n)}</label>`).join("") || `<span class="small">Cargando vehículos…</span>`;
+  $("vehs").innerHTML = l.map(n => `<label><input type="checkbox" value="${esc(n)}" ${vehAsig.includes(n) ? "checked" : ""}>${vehEmoji({nombre:n, clase:vehClase[n]})} ${esc(n)}</label>`).join("") || `<span class="small">Cargando vehículos…</span>`;
 }
 const verVehs = pintarVehSel;
 $("vehs").onchange = e => { const n = e.target.value; if (e.target.checked) { if (!vehAsig.includes(n)) vehAsig.push(n); } else vehAsig = vehAsig.filter(x => x !== n); };
@@ -546,6 +599,12 @@ function verTipo(){
   $("doclbl").firstChild.textContent = t === "reunion" ? "📎 Lista de asistencia (PDF o imagen)" : t === "salida" ? "📎 Itinerario u otro documento (PDF o imagen)" : "📎 Adjuntar PDF o imagen";
   $("docs").hidden = !SECCIONAL.includes(t);
   $("ahora").hidden = t !== "emergencias";
+  const sec = SECCIONAL.includes(t), fv = $("frm").querySelector("[name=vis][value=externa]");
+  fv.disabled = sec; if (sec) $("frm").querySelector("[name=vis][value=interna]").checked = true;
+  const vi = $("frm").querySelector("[name=vis]:checked")?.value;
+  $("vistxt").textContent = sec ? "🔒 Las reuniones y salidas siempre son internas: solo las ve el equipo con sesión iniciada."
+    : vi === "interna" ? "🔒 Interna: solo la ve el equipo con sesión iniciada." : "🌐 Externa: la ve cualquiera que abra el calendario, sin iniciar sesión.";
+  for (const el of document.querySelectorAll("[data-fmt]")) { const v = $("frm").elements[el.dataset.fmt].value; el.textContent = v ? cap(cortaF(v)) + " · " + fechaDM(v) : ""; }
 }
 $("instlist").innerHTML = INST.map(([n]) => `<label><input type="checkbox" value="${esc(n)}">${instBadge(n)} ${esc(n)}</label>`).join("");
 $("nivel").onchange = verTipo;
@@ -561,7 +620,9 @@ $("funcadd").onclick = () => agregar("funcin", funcAsig);
 $("funcin").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); $("funcadd").click(); } };
 // "vuelve el mismo día": the return date is the activity date
 function verMismo(){ const f = $("frm"), m = $("mismodia").checked; f.elements.fecha_regreso.disabled = m; if (m) f.elements.fecha_regreso.value = f.elements.fecha.value; }
-$("mismodia").onchange = verMismo;
+$("mismodia").onchange = () => { verMismo(); verTipo(); };
+for (const i of $("frm").querySelectorAll("[name=vis]")) i.onchange = verTipo;
+for (const k of ["fecha", "fecha_regreso"]) $("frm").elements[k].addEventListener("input", verTipo);
 $("frm").elements.fecha.addEventListener("change", verMismo);
 $("ahora").onclick = () => { const f = $("frm"), d = new Date(), p = n => String(n).padStart(2, "0");
   f.elements.fecha.value = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; f.elements.hora_inicio.value = `${p(d.getHours())}:${p(d.getMinutes())}`; verMismo(); };
@@ -595,6 +656,7 @@ function abrir(a, fecha){
   f.elements.hora_salida.value = (edit.hora_salida || "").slice(0, 5);
   f.elements.fecha_regreso.value = edit.fecha_regreso || "";
   $("mismodia").checked = !!edit.fecha_regreso && edit.fecha_regreso === edit.fecha; verMismo();
+  for (const i of f.querySelectorAll("[name=vis]")) i.checked = i.value === (esInterna(edit) ? "interna" : "externa");
   f.elements.hora_regreso.value = (edit.hora_regreso || "").slice(0, 5);
   $("roles").innerHTML = ""; (edit.roles || []).filter(r => !r.veh && !r.func).map(r => r.vol ? {rol:"Voluntario", nombre:r.nombre} : r).forEach(filaRol); resumen();
   funcAsig = (edit.roles || []).filter(r => r.func).map(r => r.nombre);
@@ -626,10 +688,11 @@ $("frm").onsubmit = async e => {
       lugar:f.elements.lugar.value.trim() || null, descripcion:f.elements.descripcion.value.trim() || null,
       voluntarios:Math.max(0, parseInt(f.elements.voluntarios.value, 10) || 0),
       roles:[...$("roles").querySelectorAll(".rrow")].map(d => { const [r, n] = d.querySelectorAll("input"); const rol = (r?.value || "").trim(), nombre = (n?.value || "").trim() || undefined;
-          return esVol(rol) ? {rol:"Voluntario", nombre, vol:true} : {rol, nombre}; }).filter(r => r.rol && (!r.vol || r.nombre)).concat(vehAsig.map(n => ({rol:"Vehículo", nombre:n, veh:true})),
+          return esVol(rol) ? {rol:"Voluntario", nombre, vol:true} : {rol, nombre}; }).filter(r => r.rol && (!r.vol || r.nombre)).concat(vehAsig.map(n => ({rol:"Vehículo", nombre:n, veh:true, clase:vehClase[n] || (/ambulan/i.test(n) ? "ambulancia" : undefined)})),
         SECCIONAL.includes($("tipo").value) ? funcAsig.map(n => ({rol:"Funcionario", nombre:n, func:true})) : []),
-      autor:IncStore.handle?.() || IncStore.user(), actualizado:new Date().toISOString()};
-    a.roles = coordPrimero(a.roles);
+      autor:edit.autor || IncStore.handle?.() || IncStore.user(), actualizado:new Date().toISOString()};
+    a.roles = coordPrimero(a.roles).sort((x, y) => (x.vol ? 1 : 0) - (y.vol ? 1 : 0));   // voluntarios always last
+    a.interna = SECCIONAL.includes($("tipo").value) || f.querySelector("[name=vis]:checked")?.value === "interna";
     if ($("tipo").value || a.tipo) a.tipo = $("tipo").value || null;
     if (a.tipo === "reunion") { if ($("tipo").value === "reunion" && $("persset").hidden) { a.roles = a.roles.filter(r => r.veh || r.func); a.voluntarios = 0; } }
     const nivel = f.querySelector("[name=nivel]:checked")?.value, modoR = f.querySelector("[name=modo]:checked")?.value;
@@ -756,8 +819,11 @@ document.addEventListener("click", e => {
   const dd = e.target.closest("[data-doc]");
   if (dd) { e.preventDefault(); const [id, i] = dd.dataset.doc.split(":"), d = items.find(x => x.id === id)?.detalles?.archivos?.[+i];
     if (d) { const w = open("", "_blank"); S.docUrl(d.ruta).then(u => { if (w) w.location = u; else location.href = u; }, err => { w?.close(); aviso("No se pudo abrir: " + err.message); }); } return; }
-  const t = e.target.closest("[data-edit],[data-share],[data-nuevo],[data-todas],[data-reporte]"); if (!t) return;
-  const a = items.find(x => x.id === (t.dataset.edit || t.dataset.share || t.dataset.reporte));
+  if (e.target.closest("[data-cerrarver]")) return $("verdlg").close();
+  const t = e.target.closest("[data-edit],[data-share],[data-nuevo],[data-todas],[data-reporte],[data-ver]"); if (!t) return;
+  const a = items.find(x => x.id === (t.dataset.edit || t.dataset.share || t.dataset.reporte || t.dataset.ver));
+  if (t.closest("#verdlg") && !t.dataset.share) $("verdlg").close();
+  if (t.dataset.ver && a) return verAct(a);
   if (t.dataset.reporte && a) return reporte(a);
   if (t.dataset.edit && a) abrir(a);
   else if (t.dataset.share && a) compartir(a);
@@ -805,6 +871,7 @@ $("lfrm").onsubmit = async e => {
 (async () => {
   if (typeof IncStore !== "undefined") await IncStore.ready().catch(() => {});
   await Promise.all([cargar(), cargarEscudos()]); await sesion();
+  desdeEvento();
   if (modo === "nube") sb().channel("actividades").on("postgres_changes", {event:"*", schema:"public", table:"actividades"}, () => cargar()).subscribe();
 })();
 })();

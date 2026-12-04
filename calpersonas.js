@@ -6,6 +6,7 @@ const CalPersonas = (() => {
   const LKEY = "sat-personas-local";
   const ROLES = ["Coordinador", "Voluntario", "Aux. de enfermería", "Médico", "Conductor"];
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const dm = s => s ? s.split("-").reverse().join("/") : "";   // day first: 04/12/2026
   const norm = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
   let lista = [], modo = null, sb = null, uid = null;
   const local = { all: () => { try { return JSON.parse(localStorage.getItem(LKEY) || "[]"); } catch { return []; } },
@@ -108,8 +109,8 @@ const CalPersonas = (() => {
     for (const a of delMes) {
       const d = duracion(a);
       for (const p of participantes(a)) {
-        det.push([a.fecha, a.titulo, tipoNombre(a), p.nombre, p.tipo === "funcionario" ? "Funcionario" : "Voluntario", p.rol || "", f2(d.inicio), f2(d.fin), d.horas, d.nota || ""]);
-        if (p.tipo === "funcionario") fun.push([p.nombre, a.fecha, a.titulo, tipoNombre(a), p.rol || "", d.horas]);
+        det.push([dm(a.fecha), a.titulo, tipoNombre(a), p.nombre, p.tipo === "funcionario" ? "Funcionario" : "Voluntario", p.rol || "", f2(d.inicio), f2(d.fin), d.horas, d.nota || ""]);
+        if (p.tipo === "funcionario") fun.push([p.nombre, dm(a.fecha), a.titulo, tipoNombre(a), p.rol || "", d.horas]);
         else { const k = norm(p.nombre), v = vol.get(k) || {nombre:p.nombre, doc:p.persona?.docnum || "", n:0, h:0}; v.n++; v.h += d.horas; vol.set(k, v); }
       }
     }
@@ -129,9 +130,9 @@ const CalPersonas = (() => {
     inp.insertAdjacentElement("afterend", box); inp.parentElement.classList.add("cpwrap");
     const pintar = () => {
       const q = norm(inp.value);
-      const l = lista.filter(p => p.activo !== false && (!tipo || p.tipo === tipo) && (!q || norm(p.nombre).includes(q) || String(p.docnum || "").includes(q)))
+      const l = lista.filter(p => p.activo !== false && (!tipo || p.tipo === tipo) && (!q || norm(p.nombre).includes(q) || String(p.docnum || "").includes(q) || norm(p.carne).includes(q)))
         .sort((a, b) => (norm(a.nombre).startsWith(q) ? 0 : 1) - (norm(b.nombre).startsWith(q) ? 0 : 1) || a.nombre.localeCompare(b.nombre)).slice(0, 8);
-      box.innerHTML = l.map(p => `<button type="button" data-n="${esc(p.nombre)}">${p.tipo === "funcionario" ? "🧑‍💼" : "⛑️"} ${esc(p.nombre)}${p.docnum ? `<small> · ${esc(p.docnum)}</small>` : ""}</button>`).join("")
+      box.innerHTML = l.map(p => `<button type="button" data-n="${esc(p.nombre)}">${p.tipo === "funcionario" ? "🧑‍💼" : "⛑️"} ${esc(p.nombre)}${p.carne ? `<small> · N° ${p.tipo === "funcionario" ? "carné" : "voluntario"} ${esc(p.carne)}</small>` : ""}</button>`).join("")
         || (q ? `<div class="cpnone">No está en la lista de voluntarios</div>` : "");
       box.hidden = !box.innerHTML || document.activeElement !== inp || l.some(p => norm(p.nombre) === q);
     };
