@@ -1,5 +1,5 @@
 name: Alertas de lluvia
-# Every 15 minutes: sums each IDEAM station's rain (24 h / 72 h) and sends a push to the subscribed phones
+# Backup of the Supabase function alertas-lluvia (which runs every 10 min). Every 15 minutes: sums each IDEAM station's rain (24 h / 72 h) and sends a push to the subscribed phones
 # when a threshold in data/umbrales-lluvia.json is passed. Secrets (Settings > Secrets and variables > Actions):
 # VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, SUPABASE_SERVICE_ROLE_KEY. GitHub can run scheduled jobs a few minutes late.
 on:
