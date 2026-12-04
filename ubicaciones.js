@@ -443,7 +443,7 @@ function llenarDirecciones(){
     direccion(lat, lon).then(t => { el.textContent = t || `${lat.toFixed(5)}, ${lon.toFixed(5)}`; }); }
 }
 /* ---------------- Ficha (placa, SOAT, tecnomecánica, aceite), predeberes and expiry warnings (supabase/predeberes.sql) ---------------- */
-let fichas = {}, ficha = null, pdb = {desde:"", hasta:"", msg:""};
+let fichas = {}, ficha = null;
 const fechaCorta = iso => new Date(iso + "T12:00:00Z").toLocaleDateString("es-CO", {day:"numeric", month:"short", timeZone:"UTC"});
 const avisoTxt = a => `${a.que} ${a.dias < 0 ? `vencido desde el ${fechaCorta(a.hasta)}` : a.dias === 0 ? "vence hoy" : `vence en ${a.dias} día${a.dias === 1 ? "" : "s"}`}`;
 async function cargarFichas(){
@@ -480,44 +480,6 @@ function fichaHtml(v){
       <p><button class="btn new">Guardar</button> <button type="button" class="btn" data-vback>Volver</button></p>
     </form>`;
 }
-function predeberesHtml(){
-  if (!admin) return "";
-  if (!pdb.desde) { pdb.hasta = hoyCO(); pdb.desde = addDays(pdb.hasta, -6); }
-  return `<h4 class="infh">📋 Predeberes</h4>
-    <div class="infq"><label>Desde <input type="date" id="pdbd" value="${pdb.desde}"></label><label>Hasta <input type="date" id="pdbh" value="${pdb.hasta}"></label></div>
-    <div class="infq"><button type="button" class="btn new" data-pdb="xls">⬇ Descargar para Excel</button></div>
-    ${pdb.msg ? `<p>${pdb.msg}</p>` : ""}
-    <p class="sub">Una fila por inspección, con las mismas columnas del formulario de Google que se usaba antes.</p>`;
-}
-async function descargarPredeberes(){
-  const {data, error} = await sb.rpc("predeberes_lista", {desde:pdb.desde, hasta:pdb.hasta});
-  if (error) { pdb.msg = `<span class="err">${/predeberes_lista|function|schema cache/i.test(error.message) ? "Falta correr supabase/predeberes.sql." : esc(error.message)}</span>`; return renderVeh(); }
-  if (!data.length) { pdb.msg = "No hay predeberes en esas fechas."; return renderVeh(); }
-  pdb.msg = "";
-  // 📷 photos (supabase/predeberes-fotos.sql): links valid 30 days; before that SQL is run the column stays empty
-  const fotos = {};
-  const fr = await sb.rpc("predeberes_fotos", {desde:pdb.desde, hasta:pdb.hasta});
-  if (!fr.error && fr.data?.length) { const rutas = fr.data.flatMap(f => f.rutas);
-    const {data:su} = await sb.storage.from("predeberes").createSignedUrls(rutas, 30 * 86400);
-    const url = Object.fromEntries((su || []).filter(x => x.signedUrl).map(x => [x.path, x.signedUrl]));
-    for (const f of fr.data) fotos[f.predeber] = f.rutas.map(r => url[r]).filter(Boolean); }
-  // same columns as the Google Forms sheet used before ("Formato de inspección pre operacional vehicular"), then document and phone
-  const items = window.MiVehiculo?.ITEMS || [];
-  const q = v => v == null ? "" : /[;"\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v);
-  const co = (iso, o) => new Date(iso).toLocaleString("es-CO", {timeZone:"America/Bogota", hour12:false, ...o});
-  const lines = [["Marca temporal", "NOMBRE DEL CONDUCTOR", "FECHA", "HORA", "MUNICIPIO", "TIPO DE VEHICULO", "No. DE PLACA", "No. DE MOVIL", "KILOMETRAJE",
-      ...items.map(i => i[1]), "FUGAS O FALLAS MECANICAS", 'SI LA RESPUESTA ANTERIOR FUE "SI" DESCRIBA LA SITUACIÓN', "CONCEPTO OPERACIONAL",
-      "DESCRIBA LAS NOVEDADES IDENTIFICADAS", "TIPO DE DOCUMENTO", "DOCUMENTO", "CELULAR", "FOTOS (enlaces por 30 días)"].map(q).join(";"),
-    ...data.map(r => [co(r.creado, {day:"2-digit", month:"2-digit", year:"numeric", hour:"2-digit", minute:"2-digit", second:"2-digit"}).replace(",", ""),
-      r.conductor, r.dia.split("-").reverse().join("/"), co(r.creado, {hour:"2-digit", minute:"2-digit"}), r.municipio, r.tipo, r.placa, r.movil,
-      r.km != null ? Math.round(r.km) : "",
-      ...items.map(([id]) => ({ok:"Cumple", mal:"No cumple"})[r.respuestas?.[id]] || ""), r.fugas ? "SI" : "NO", r.fugas_desc,
-      r.apto === false ? "No Apto para operar" : "Apto para operar", r.observaciones, r.doctipo, r.docnum, r.cel, (fotos[r.id] || []).join(" ")].map(q).join(";"))];
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob(["﻿" + lines.join("\r\n") + "\r\n"], {type:"text/csv;charset=utf-8"}));
-  a.download = `predeberes-${pdb.desde}-a-${pdb.hasta}.csv`; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-  renderVeh();
-}
 async function renderVeh(){
   const [{data, error}, ad] = await Promise.all([sb.rpc("vehiculos"), sb.rpc("es_admin"), cargarFichas()]);
   if (error) { vbody().innerHTML = `<p class="err">${/vehiculos|function|schema cache/i.test(error.message) ? "Falta correr la última versión de supabase/ubicaciones.sql." : esc(error.message)}</p>`; return; }
@@ -540,8 +502,7 @@ async function renderVeh(){
       <button type="button" class="btn del" data-vdel="${v.id}">🗑 Eliminar</button></span>` : ""}</li>`).join("") || "<li>Aún no hay vehículos.</li>"}</ul>
     ${ed ? "" : `<p class="sub">Cada vehículo tiene su código QR: el conductor lo escanea con su celular y desde ese momento el celular envía la ubicación como ese vehículo.</p>
     ${historialHtml()}
-    ${informeHtml()}
-    ${predeberesHtml()}`}`;
+    ${informeHtml()}`}`;
   llenarDirecciones();
 }
 // under the status: predeberes of today, km and the warnings of the ficha
@@ -624,11 +585,12 @@ function historialHtml(){
 function informeHtml(){
   const t = inf.filas ? tablaKm(inf.filas, inf.desde, inf.hasta) : null;
   const head = t ? t.cols.map(c => `<th>${t.porSemana ? "sem. " + diaCorto(c) : diaCorto(c)}</th>`).join("") : "";
-  return `<h4 class="infh">📊 Kilómetros por semana</h4>
+  return `<h4 class="infh">📊 Kilómetros e informe en Excel</h4>
     <div class="infq"><label>Desde <input type="date" id="infd" value="${inf.desde}"></label><label>Hasta <input type="date" id="infh" value="${inf.hasta}"></label></div>
     <div class="infq"><button type="button" class="btn" data-inf="esta">Esta semana</button><button type="button" class="btn" data-inf="pasada">Semana pasada</button>
-      <button type="button" class="btn" data-inf="ver">Ver</button><button type="button" class="btn new" data-inf="xls"${t?.list.length ? "" : " disabled"}>⬇ Descargar para Excel</button></div>
-    ${inf.msg ? `<p>${inf.msg}</p>` : ""}
+      <button type="button" class="btn" data-inf="ver">Ver</button><button type="button" class="btn new" data-inf="xls">⬇ Descargar Excel</button></div>
+    <p class="sub">Un solo archivo de Excel con el resumen, los km por semana${admin ? " y la ficha de cada vehículo: cada predeberes (cumple / no cumple), las novedades con su hora y las fotos" : ""}.</p>
+    <p class="infmsg">${inf.msg || ""}</p>
     ${t ? t.list.length ? `<div class="inft"><table><thead><tr><th>Vehículo</th>${head}<th>Total</th></tr></thead><tbody>
       ${t.list.map(v => `<tr><th>${esc(v.nombre)}</th>${t.cols.map(c => `<td>${v.km[c] ? nf(v.km[c]) : "–"}</td>`).join("")}<td><b>${nf(v.total)}</b></td></tr>`).join("")}
       </tbody></table></div><p class="sub">Km medidos por el GPS del celular de cada vehículo (hora Colombia).</p>`
@@ -640,15 +602,16 @@ async function cargarInforme(){
   inf.filas = error ? null : data; inf.msg = error ? `<span class="err">${/km_por_dia|function|schema cache/i.test(error.message) ? "Falta correr la última versión de supabase/ubicaciones.sql." : esc(error.message)}</span>` : "";
   await renderVeh();
 }
-function descargarInforme(){
-  const t = tablaKm(inf.filas || [], inf.desde, inf.hasta), n = v => String(Math.round(v * 10) / 10).replace(".", ",");
-  const lines = [`Kilómetros por vehículo;${inf.desde} a ${inf.hasta}`, "",
-    ["Vehículo", ...t.cols.map(c => (t.porSemana ? "Semana del " : "") + c), "Total km"].join(";"),
-    ...t.list.map(v => [`"${v.nombre.replace(/"/g, '""')}"`, ...t.cols.map(c => v.km[c] ? n(v.km[c]) : "0"), n(v.total)].join(";")),
-    ["Total", ...t.cols.map(c => n(t.list.reduce((a, v) => a + (v.km[c] || 0), 0))), n(t.list.reduce((a, v) => a + v.total, 0))].join(";")];
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob(["﻿" + lines.join("\r\n") + "\r\n"], {type:"text/csv;charset=utf-8"}));   // BOM + ";" = columns in Excel in Spanish
-  a.download = `km-vehiculos-${inf.desde}-a-${inf.hasta}.csv`; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+async function descargarInforme(){
+  const out = () => vbody().querySelector(".infmsg"), b = vbody().querySelector("[data-inf=xls]");
+  if (b) b.disabled = true;
+  try {
+    if (!window.InformeVehiculos) throw new Error("Recargue la página e intente otra vez.");
+    const r = await InformeVehiculos.descargar({sb, desde:inf.desde, hasta:inf.hasta, admin, vehs, fichas, items:window.MiVehiculo?.ITEMS || [], tablaKm,
+      onProgress:t => { const o = out(); if (o) o.textContent = t; }});
+    inf.msg = `✓ Excel descargado: ${r.vehiculos} vehículos${admin ? `, ${r.predeberes} predeberes, ${r.fotos} fotos` : ""}.`;
+  } catch (x) { inf.msg = `<span class="err">No se pudo hacer el Excel: ${esc(x.message || String(x))}</span>`; }
+  const o = out(); if (o) o.innerHTML = inf.msg; if (b) b.disabled = false;
 }
 if (vbtn) {
   vbtn.addEventListener("click", () => openVeh());
@@ -692,9 +655,6 @@ if (vbtn) {
       const v = vehs.find(x => String(x.id) === hist.v); if (!v) return;
       vdlg().close(); document.getElementById("map")?.scrollIntoView({behavior:"smooth", block:"center"});
       showTrail("d:" + v.id, hist.desde, hist.hasta, v.nombre); return; }
-    if (b.dataset.pdb) { pdb.desde = vbody().querySelector("#pdbd").value || pdb.desde; pdb.hasta = vbody().querySelector("#pdbh").value || pdb.hasta;
-      if (pdb.hasta < pdb.desde) [pdb.desde, pdb.hasta] = [pdb.hasta, pdb.desde];
-      return descargarPredeberes(); }
     if (b.dataset.vficha) { ficha = +b.dataset.vficha; vmsg = ""; return renderVeh(); }
     if (b.dataset.vqr) showQr(+b.dataset.vqr);
     else if (b.dataset.vnew) showQr(+b.dataset.vnew, true);
