@@ -260,11 +260,13 @@ enviado muestra los cambios. Al compartir ese enlace, WhatsApp y otras aplicacio
 
 # Revisar la lluvia cada 10 minutos (Supabase Cron)
 
-GitHub atrasa muchas horas las acciones programadas, así que Supabase dispara "Alertas de lluvia" cada 10 minutos:
+GitHub atrasa muchas horas las acciones programadas, así que la revisión de la lluvia corre dentro de Supabase cada 10 minutos
+(función `alertas-lluvia`). La acción de GitHub "Alertas de lluvia" queda como respaldo y para la prueba.
 
-1. **GitHub** > foto de perfil > **Settings** > **Developer settings** > **Personal access tokens** > **Fine-grained tokens** >
-   **Generate new token**. Nombre `alertas-lluvia`, vencimiento 1 año, **Only select repositories** > `CruzRojaTolima`,
-   **Permissions** > **Actions: Read and write**. Genere y copie el token (`github_pat_…`).
-2. Abra [`cron-lluvia.sql`](cron-lluvia.sql), cambie `PEGUE_AQUI_EL_TOKEN` por el token, péguelo en **SQL Editor** y pulse **Run**.
-3. A los 10 minutos, en **GitHub** > **Actions** > **Alertas de lluvia** deben aparecer corridas nuevas (evento `workflow_dispatch`).
-Cuando el token venza, repita los pasos 1 y 2.
+1. **Edge Functions** > **Deploy a new function** > **Via Editor**. Nombre `alertas-lluvia`. Borre el ejemplo, pegue
+   [`functions/alertas-lluvia/index.ts`](functions/alertas-lluvia/index.ts) y pulse **Deploy function**.
+2. En la función, **Details** (o **Settings**): apague **Verify JWT with legacy secret** (o "Enforce JWT verification") y guarde.
+   Usa las llaves VAPID que ya están en **Edge Functions** > **Secrets**.
+3. Pegue [`cron-lluvia-supabase.sql`](cron-lluvia-supabase.sql) en **SQL Editor** y pulse **Run**. Esto también borra la tarea anterior con token de GitHub.
+4. A los 15 minutos, en la función > **Logs** deben verse corridas cada 10 minutos ("IDEAM: datos hasta …").
+Para cambiar los umbrales siga editando `data/umbrales-lluvia.json` en GitHub: la función lo lee de ahí.
