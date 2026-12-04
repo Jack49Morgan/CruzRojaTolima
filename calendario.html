@@ -13,7 +13,7 @@
 <script src="vendor/supabase-2.118.0.min.js"></script>
 <script src="incstore.js?v=38"></script>
 <script src="reporte-salida.js?v=3"></script>
-<script src="calpersonas.js?v=2"></script>
+<script src="calpersonas.js?v=3"></script>
 <style>
 :root{
   --bg:#f4f6f5; --panel:#fff; --fg:#17221f; --muted:#5c6b66; --line:#d6dcda; --soft:#eef1f0;
@@ -90,8 +90,9 @@ textarea{min-height:64px;resize:vertical}
 fieldset{border:1px solid var(--line);border-radius:10px;padding:8px 10px 10px;margin:0}
 legend{font-size:12.5px;font-weight:600;color:var(--muted);padding:0 4px}
 .quick{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:6px}
-.rrow{display:grid;grid-template-columns:1fr 1fr auto;gap:6px;margin-top:6px}
+.rrow{display:grid;grid-template-columns:1fr 1fr auto;gap:6px;margin-top:6px;align-items:start}
 .rrow input:invalid{border-color:#c8102e}
+.cpwrap{display:block;min-width:0}.cpwrap input{width:100%;box-sizing:border-box}.pick .cpwrap{flex:1}
 .resumen{margin-top:8px;font-size:14px;font-weight:600;color:var(--muted)}
 .photo{display:flex;gap:10px;align-items:center}
 .photo img{width:80px;height:80px;border-radius:9px;object-fit:cover}
@@ -189,7 +190,7 @@ legend{font-size:12.5px;font-weight:600;color:var(--muted);padding:0 4px}
     <label class="f"><span>Lugar</span><input name="lugar" maxlength="200" placeholder="Ej. Parque Murillo Toro, Ibagué"></label>
     <fieldset id="funcset" hidden>
       <legend>🧑‍💼 Funcionario(s) que va(n)</legend>
-      <div class="pick"><input id="funcin" list="dl-func" placeholder="Nombre del funcionario"><button class="btn sm" type="button" id="funcadd">＋ Agregar</button></div>
+      <div class="pick"><span class="cpwrap"><input id="funcin" placeholder="Buscar funcionario"></span><button class="btn sm" type="button" id="funcadd">＋ Agregar</button></div>
       <div class="tags" id="funcs"></div>
     </fieldset>
     <fieldset id="persset">
@@ -500,9 +501,9 @@ $("vehs").onclick = e => { const b = e.target.closest("[data-vq]"); if (b) { veh
 const esVol = rol => /^voluntari/i.test((rol || "").trim());
 function filaRol(r = {}){
   const d = document.createElement("div"); d.className = "rrow";
-  d.innerHTML = `<input placeholder="Rol" maxlength="60" value="${esc(r.rol || "")}" aria-label="Rol"><input maxlength="80" list="dl-personas" autocomplete="off" value="${esc(r.nombre || "")}" aria-label="Nombre asignado"><button class="btn sm" type="button" aria-label="Quitar">✕</button>`;
-  const [ri, ni] = d.querySelectorAll("input");
-  const req = () => { const v = esVol(ri.value); ni.required = v; ni.placeholder = v ? "Nombre (obligatorio)" : "Nombre (opcional)"; };
+  d.innerHTML = `<input placeholder="Rol" maxlength="60" value="${esc(r.rol || "")}" aria-label="Rol"><span class="cpwrap"><input maxlength="80" autocomplete="off" value="${esc(r.nombre || "")}" aria-label="Nombre asignado"></span><button class="btn sm" type="button" aria-label="Quitar">✕</button>`;
+  const [ri, ni] = d.querySelectorAll("input"); CalPersonas.buscador(ni);
+  const req = () => { const v = esVol(ri.value); ni.required = v; ni.placeholder = v ? "Buscar voluntario (obligatorio)" : "Buscar nombre (opcional)"; };
   ri.oninput = () => { req(); resumen(); }; req();
   d.querySelector("button").onclick = () => { d.remove(); resumen(); };
   $("roles").appendChild(d); resumen(); return d;
@@ -510,7 +511,7 @@ function filaRol(r = {}){
 // counts come from the rows: "3 voluntarios · 1 médico · 1 conductor"
 function resumen(){
   const c = new Map();
-  for (const i of $("roles").querySelectorAll(".rrow input:first-child")) { const k = i.value.trim(); if (k) c.set(k, (c.get(k) || 0) + 1); }
+  for (const i of $("roles").querySelectorAll(".rrow > input:first-child")) { const k = i.value.trim(); if (k) c.set(k, (c.get(k) || 0) + 1); }
   const nv = [...c].filter(([k]) => esVol(k)).reduce((s, [, n]) => s + n, 0);
   $("frm").elements.voluntarios.value = nv;
   const PL = {"médico":"médicos", "conductor":"conductores", "coordinador":"coordinadores"};
@@ -546,6 +547,7 @@ function verGente(){
   $("doclist").innerHTML = docsAsig.map((d, i) => `<span class="tag">📎 ${esc(d.nombre)} <button type="button" class="x" data-dx="${i}" aria-label="Quitar">✕</button></span>`).join("");
 }
 const agregar = (inp, arr) => { const n = $(inp).value.trim(); if (n && !arr.includes(n)) arr.push(n); $(inp).value = ""; verGente(); };
+CalPersonas.buscador($("funcin"), {tipo:"funcionario"});
 $("funcadd").onclick = () => agregar("funcin", funcAsig);
 $("funcin").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); $("funcadd").click(); } };
 $("frm").addEventListener("click", e => { const b = e.target.closest("[data-vx],[data-fx],[data-dx]"); if (!b) return;

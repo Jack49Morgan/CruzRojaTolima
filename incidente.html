@@ -22,7 +22,7 @@
 <script src="https://unpkg.com/shpjs@4.0.4/dist/shp.min.js"></script>
 <script src="vendor/supabase-2.118.0.min.js"></script>
 <script src="incstore.js?v=38"></script>
-<script src="calpersonas.js?v=2"></script>
+<script src="calpersonas.js?v=3"></script>
 <script src="modelos3d.js?v=3"></script>
 <script src="enviar-alerta.js?v=2" defer></script>
 <style>
@@ -149,7 +149,7 @@ label.chk{display:flex;gap:8px;align-items:flex-start;font-size:14px}
 /* iOS/iPadOS 26+ pinta una franja difuminada bajo la barra de estado en apps de pantalla de inicio: bajar los controles */
 .ios-app .wrap{padding-top:max(calc(env(safe-area-inset-top) + 22px),64px)}
 #volcrbox{margin-top:10px}#volcrbox .vlab{display:block;font-size:13px;font-weight:600;margin-bottom:4px}
-.vrow{display:flex;gap:6px;margin-bottom:6px}.vrow input{flex:1}.vrow input:invalid{border-color:#c8102e}.vcount{font-size:13px;font-weight:600;opacity:.75}
+.vrow{display:flex;gap:6px;margin-bottom:6px;align-items:flex-start}.vrow input{flex:1}.vrow input:invalid{border-color:#c8102e}.vcount{font-size:13px;font-weight:600;opacity:.75}
 </style>
 </head>
 <body>
@@ -419,8 +419,8 @@ function showRespCR(){ $("#respcrbox").hidden = $("#volcrbox").hidden = f.respcr
 // ---- voluntarios who responded (only when Respuesta Cruz Roja = Sí): the name is required and autocompletes from 👥 Voluntarios
 function volFila(n = ""){
   const d = document.createElement("div"); d.className = "vrow";
-  d.innerHTML = `<input list="dl-vol" autocomplete="off" required maxlength="80" placeholder="Nombre del voluntario (obligatorio)" aria-label="Nombre del voluntario"><button type="button" class="btn" aria-label="Quitar">✕</button>`;
-  d.querySelector("input").value = n; d.querySelector("button").onclick = () => { d.remove(); volCuenta(); };
+  d.innerHTML = `<span class="cpwrap" style="flex:1"><input autocomplete="off" required maxlength="80" placeholder="Buscar voluntario (obligatorio)" aria-label="Nombre del voluntario" style="width:100%;box-sizing:border-box"></span><button type="button" class="btn" aria-label="Quitar">✕</button>`;
+  d.querySelector("input").value = n; if (typeof CalPersonas !== "undefined") CalPersonas.buscador(d.querySelector("input")); d.querySelector("button").onclick = () => { d.remove(); volCuenta(); };
   $("#volcr").append(d); volCuenta(); return d;
 }
 function volCuenta(){ const n = $("#volcr").children.length; $("#vcount").textContent = n ? `${n} voluntario${n === 1 ? "" : "s"}` : ""; }
