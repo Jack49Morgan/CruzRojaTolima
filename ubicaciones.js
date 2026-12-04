@@ -176,9 +176,20 @@ const AMBU = `<svg viewBox="0 0 48 30" width="44" height="27.5" aria-hidden="tru
   <rect x="43" y="19.4" width="3.4" height="2.2" rx=".6" fill="#8a97a8"/><rect x="43.4" y="13.8" width="2" height="2" rx=".5" fill="#f2b13a"/>
   <circle cx="11.5" cy="23" r="4.6" fill="#1d2430"/><circle cx="11.5" cy="23" r="1.9" fill="#c9cfd8"/>
   <circle cx="37.5" cy="23" r="4.6" fill="#1d2430"/><circle cx="37.5" cy="23" r="1.9" fill="#c9cfd8"/></svg>`;
-const ICONS = {camioneta:CAR, pickup:PICKUP, ambulancia:AMBU, bicicleta:BIKE};
+// white box truck (Móvil 22): cab on the right, cargo box with a red cross, dual rear wheels
+const CAMION = `<svg viewBox="0 0 48 30" width="44" height="27.5" aria-hidden="true">
+  <rect x="2.5" y="3" width="29" height="18.6" rx="1.4" fill="#fff" stroke="#0b2a5b" stroke-width="1.4"/>
+  <path d="M31.6 8.4H38.6L43.2 14.2H44.4Q45.8 14.6 45.8 16.2V21.4Q45.8 22.8 44.4 22.8H31.6Z" fill="#fff" stroke="#0b2a5b" stroke-width="1.4" stroke-linejoin="round"/>
+  <path d="M33.6 10.2H38L41.4 14.2H33.6Z" fill="#5b7fa6"/>
+  <path d="M12.6 8.6H16V5.2H19.4V8.6H22.8V12H19.4V15.4H16V12H12.6Z" fill="#c8102e"/>
+  <path d="M2.6 17H31.4" stroke="#c8102e" stroke-width="1.6"/>
+  <rect x="43.2" y="19.4" width="3" height="2.2" rx=".6" fill="#8a97a8"/><rect x="43.6" y="15.6" width="1.8" height="1.8" rx=".5" fill="#f2b13a"/>
+  <circle cx="9" cy="23.4" r="4.4" fill="#1d2430"/><circle cx="9" cy="23.4" r="1.8" fill="#c9cfd8"/>
+  <circle cx="17.4" cy="23.4" r="4.4" fill="#1d2430"/><circle cx="17.4" cy="23.4" r="1.8" fill="#c9cfd8"/>
+  <circle cx="38.4" cy="23.4" r="4.4" fill="#1d2430"/><circle cx="38.4" cy="23.4" r="1.8" fill="#c9cfd8"/></svg>`;
+const ICONS = {camioneta:CAR, pickup:PICKUP, ambulancia:AMBU, camion:CAMION, bicicleta:BIKE};
 // vehicle types offered in the panel: [clase, emoji, name]
-const CLASES = [["camioneta", "🚙", "Camioneta"], ["pickup", "🛻", "Pickup"], ["ambulancia", "🚑", "Ambulancia"], ["bicicleta", "🚲", "Bicicleta"]];
+const CLASES = [["camioneta", "🚙", "Camioneta"], ["pickup", "🛻", "Pickup"], ["ambulancia", "🚑", "Ambulancia"], ["camion", "🚚", "Camión"], ["bicicleta", "🚲", "Bicicleta"]];
 const shape = r => ICONS[r?.clase] || CAR;
 // unit number shown on the marker: "Móvil 20" -> "20", "MOVIL 007" -> "007"
 const unidad = n => (String(n || "").match(/(\d+)(?!.*\d)/) || [])[1] || "";

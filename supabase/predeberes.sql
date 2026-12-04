@@ -107,7 +107,7 @@ begin
   insert into public.predeberes (dispositivo, user_id, conductor, doctipo, docnum, cel, vehiculo, placa, movil, tipo, municipio, km,
     respuestas, malos, fugas, fugas_desc, apto, observaciones)
   values (d.id, auth.uid(), nom, left(dt, 10), left(dn, 20), left(c, 20), v, d.placa, substring(v from '\d+'),
-    case d.clase when 'ambulancia' then 'Ambulancia' when 'bicicleta' then 'Bicicleta' else 'Camioneta' end,
+    case d.clase when 'ambulancia' then 'Ambulancia' when 'camion' then 'Camión' when 'bicicleta' then 'Bicicleta' else 'Camioneta' end,
     nullif(left(trim(municipio), 60), ''), public.km_vehiculo(d.id), respuestas, n, coalesce(fugas, false),
     case when fugas then nullif(left(trim(fugas_desc), 1000), '') end, coalesce(apto, true), nullif(left(trim(observaciones), 1000), ''))
   returning predeberes.id into id;
@@ -175,9 +175,53 @@ end $$;
 revoke all on function public.fijar_odometro(text, double precision) from public, anon;
 grant execute on function public.fijar_odometro(text, double precision) to authenticated;
 
+-- ---- Tipo "Camión" (ícono 🚚): crear_vehiculo y clase_vehiculo lo aceptan (igual que en ubicaciones.sql)
+create or replace function public.crear_vehiculo(nombre text, clase text default 'camioneta') returns bigint
+language plpgsql security definer set search_path = public, extensions as $$
+#variable_conflict use_column
+declare k text := encode(extensions.gen_random_bytes(18), 'hex'); n text := left(trim(crear_vehiculo.nombre), 40); i bigint;
+begin
+  if auth.uid() is null then raise exception 'Inicie sesión'; end if;
+  if not public.es_admin() then raise exception 'Solo un administrador puede editar los vehículos'; end if;
+  if coalesce(n, '') = '' then raise exception 'Escriba el nombre del vehículo, por ejemplo Móvil 20'; end if;
+  if crear_vehiculo.clase not in ('camioneta', 'pickup', 'ambulancia', 'camion', 'bicicleta') then raise exception 'Clase de vehículo no válida'; end if;
+  if exists (select 1 from public.dispositivos d left join public.ubicaciones_nombres un on un.clave = 'd:' || d.id
+             where d.tipo <> 'servidor' and lower(coalesce(un.nombre, d.nombre)) = lower(n)) then
+    raise exception 'Ya existe un vehículo llamado %. Use su Código QR o elija otro nombre.', n;
+  end if;
+  insert into public.dispositivos (nombre, tipo, clave_hash, clave_qr, clase)
+  values (n, 'vehiculo', encode(extensions.digest(k, 'sha256'), 'hex'), k, crear_vehiculo.clase) returning id into i;
+  return i;
+end $$;
+create or replace function public.clase_vehiculo(id bigint, clase text) returns void
+language plpgsql security definer set search_path = public as $$
+#variable_conflict use_column
+begin
+  if auth.uid() is null then raise exception 'Inicie sesión'; end if;
+  if not public.es_admin() then raise exception 'Solo un administrador puede editar los vehículos'; end if;
+  if clase_vehiculo.clase not in ('camioneta', 'pickup', 'ambulancia', 'camion', 'bicicleta') then raise exception 'Clase de vehículo no válida'; end if;
+  update public.dispositivos set clase = clase_vehiculo.clase where dispositivos.id = clase_vehiculo.id;
+  update public.ubicaciones set clase = clase_vehiculo.clase where clave = 'd:' || clase_vehiculo.id;
+end $$;
+
+-- ---- Móviles 11, 17 y 22 (del formulario anterior): se crean si no existen, cada uno con su clave para el código QR
+do $$
+declare v record; k text;
+begin
+  for v in select * from (values ('Móvil 11', 'camioneta'), ('Móvil 17', 'camioneta'), ('Móvil 22', 'camion')) as t(nombre, clase) loop
+    if not exists (select 1 from public.dispositivos d left join public.ubicaciones_nombres n on n.clave = 'd:' || d.id
+                   where d.tipo <> 'servidor' and lower(coalesce(n.nombre, d.nombre)) = lower(v.nombre)) then
+      k := encode(extensions.gen_random_bytes(18), 'hex');
+      insert into public.dispositivos (nombre, tipo, clave_hash, clave_qr, clase)
+      values (v.nombre, 'vehiculo', encode(extensions.digest(k, 'sha256'), 'hex'), k, v.clase);
+    end if;
+  end loop;
+end $$;
+
 -- ---- Placas y kilometraje de la flota, tomados de las respuestas del formulario anterior (última respuesta de cada móvil,
 -- hasta el 4 de diciembre de 2026). Solo se llenan si están vacíos, así que correr esto otra vez no cambia lo que se haya editado.
-with f(nombre, placa, km) as (values ('Móvil 20', 'HTY684', 201555), ('Móvil 42', 'DXK501', 222347), ('Móvil 45', 'GLW802', 68420)),
+with f(nombre, placa, km) as (values ('Móvil 20', 'HTY684', 201555), ('Móvil 42', 'DXK501', 222347), ('Móvil 45', 'GLW802', 68420),
+  ('Móvil 11', 'MWQ506', 166162), ('Móvil 17', 'ICN417', 237876), ('Móvil 22', 'BIR122', 204259)),
 v as (select d.id, f.placa, f.km from public.dispositivos d left join public.ubicaciones_nombres n on n.clave = 'd:' || d.id
       join f on lower(coalesce(n.nombre, d.nombre)) = lower(f.nombre) where d.tipo <> 'servidor'),
 p as (update public.dispositivos d set placa = v.placa from v where d.id = v.id and d.placa is null returning d.id),

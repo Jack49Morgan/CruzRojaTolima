@@ -451,7 +451,7 @@ function miniatura(a){
   return `<div class="ph" aria-hidden="true">${TIPOS[tipoDe(a)][0]}</div>`;
 }
 // people grouped by role: Coordinador first, then the other roles, funcionarios, vehicles, and voluntarios always last
-const VEHEMO = {camioneta:"🚙", pickup:"🛻", ambulancia:"🚑", bicicleta:"🚲"};
+const VEHEMO = {camioneta:"🚙", pickup:"🛻", ambulancia:"🚑", camion:"🚚", bicicleta:"🚲"};
 // the vehicle's own type (its profile in 🚑 Vehículos) wins; activities saved earlier carry the type they had then
 const vehEmoji = r => VEHEMO[vehClase[r.nombre] || r.clase] || (/ambulan/i.test(r.nombre || "") ? "🚑" : "🚙");
 function persHtml(a){

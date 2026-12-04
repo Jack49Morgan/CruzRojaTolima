@@ -21,7 +21,7 @@ create table if not exists public.dispositivos (
 alter table public.dispositivos enable row level security;
 -- clave del vehículo guardada para su código QR (solo se lee con vehiculo_qr(), con sesión del equipo)
 alter table public.dispositivos add column if not exists clave_qr text;
--- clase de vehículo para su ícono en el mapa: camioneta | pickup | ambulancia | bicicleta
+-- clase de vehículo para su ícono en el mapa: camioneta | pickup | ambulancia | camion | bicicleta
 alter table public.dispositivos add column if not exists clase text not null default 'camioneta';
 -- sin políticas: la página no puede leer las claves
 
@@ -326,7 +326,7 @@ begin
   if auth.uid() is null then raise exception 'Inicie sesión'; end if;
   if not public.es_admin() then raise exception 'Solo un administrador puede editar los vehículos'; end if;
   if coalesce(n, '') = '' then raise exception 'Escriba el nombre del vehículo, por ejemplo Móvil 20'; end if;
-  if crear_vehiculo.clase not in ('camioneta', 'pickup', 'ambulancia', 'bicicleta') then raise exception 'Clase de vehículo no válida'; end if;
+  if crear_vehiculo.clase not in ('camioneta', 'pickup', 'ambulancia', 'camion', 'bicicleta') then raise exception 'Clase de vehículo no válida'; end if;
   if exists (select 1 from public.dispositivos d left join public.ubicaciones_nombres un on un.clave = 'd:' || d.id
              where d.tipo <> 'servidor' and lower(coalesce(un.nombre, d.nombre)) = lower(n)) then
     raise exception 'Ya existe un vehículo llamado %. Use su Código QR o elija otro nombre.', n;
@@ -393,7 +393,7 @@ language plpgsql security definer set search_path = public as $$
 begin
   if auth.uid() is null then raise exception 'Inicie sesión'; end if;
   if not public.es_admin() then raise exception 'Solo un administrador puede editar los vehículos'; end if;
-  if clase_vehiculo.clase not in ('camioneta', 'pickup', 'ambulancia', 'bicicleta') then raise exception 'Clase de vehículo no válida'; end if;
+  if clase_vehiculo.clase not in ('camioneta', 'pickup', 'ambulancia', 'camion', 'bicicleta') then raise exception 'Clase de vehículo no válida'; end if;
   update public.dispositivos set clase = clase_vehiculo.clase where dispositivos.id = clase_vehiculo.id;
   update public.ubicaciones set clase = clase_vehiculo.clase where clave = 'd:' || clase_vehiculo.id;
 end $$;
