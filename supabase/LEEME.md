@@ -22,6 +22,11 @@ del equipo puede agregarle actualizaciones mientras está en curso. Supabase es 
    (así nadie más puede crearse una cuenta).
 2. **Authentication** > **Users** > **Add user** > **Create new user**: correo y contraseña de cada persona,
    con **Auto Confirm User** marcado. Empiece por la suya.
+3. **Authentication** > **URL Configuration** (para que funcionen los enlaces de "restablecer contraseña"):
+   - **Site URL**: `https://jack49morgan.github.io/cruzrojatolima/` (no `http://localhost:3000`).
+   - **Redirect URLs** > **Add URL**: `https://jack49morgan.github.io/cruzrojatolima/**`
+   Los enlaces del correo llegan a `clave.html`, que pide la contraseña nueva. Cualquiera puede pedir el
+   enlace con **¿Olvidó su contraseña?** debajo del botón Entrar, o desde `clave.html`.
 
 ## 4. Pasar los datos de conexión
 
