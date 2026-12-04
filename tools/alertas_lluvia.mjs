@@ -1,3 +1,4 @@
+// The main copy now runs in Supabase every 10 min: supabase/functions/alertas-lluvia/index.ts (keep both in step). This one is the GitHub backup.
 // Rain alerts: sums each Tolima IDEAM station's rain (and each Davis/WeatherLink station's, see below) over the windows in data/umbrales-lluvia.json and,
 // when a station passes its threshold, sends a web push to every phone subscribed in Supabase.
 // It alerts once per crossing: the station must drop below 90 % of the threshold before it can alert again.
