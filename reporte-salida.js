@@ -193,7 +193,6 @@ function abrir(o){
     <div class="rsb">${html()}</div><div class="msg"></div>
     <div class="rsf"><button class="btn sm l" type="button" data-pdf>👁️ Ver PDF</button>
       <button class="btn sm" type="button" data-share>📤 Compartir PDF</button>
-      <button class="btn sm" type="button" data-mail>✉️ Enviar a mi correo</button>
       <button class="btn red" type="button" data-guardar>💾 Guardar</button></div></div>`;
   document.body.appendChild(dlg);
   filas(); firmaPad();
@@ -260,12 +259,13 @@ async function conPdf(b, fn){
   finally { b.disabled = false; b.textContent = t; }
 }
 
-// ---------- the printed form (two letter pages) ----------
+// ---------- the printed form (one letter page) ----------
 const X = v => v ? "X" : "";
 const HEAD = `<table class="hd"><tr><td class="lg" rowspan="2"><span class="cruz"></span><span class="crn">Cruz Roja Colombiana</span></td>
   <td class="tt" rowspan="2">SOCIEDAD NACIONAL DE LA CRUZ ROJA<br>COLOMBIANA<br>Reporte de Salida a Misión</td><td class="cd">Código:GR-DSN-FO(003)</td></tr><tr><td class="cd">Versión: 1</td></tr></table>`;
 const FORM_CSS = `
 .rsp{width:816px;height:1056px;background:#fff;color:#000;font-family:Cambria,"Times New Roman",Georgia,serif;font-size:12.6px;line-height:1.18;padding:38px 46px;box-sizing:border-box;position:relative}
+.rsp.uno{height:auto;min-height:1056px}
 .rsp table{border-collapse:collapse;width:100%;table-layout:fixed}
 .rsp td{border:1px solid #000;padding:1px 4px;vertical-align:top;overflow-wrap:anywhere}
 .rsp td.c{text-align:center}
@@ -295,7 +295,9 @@ function paginas(r){
   const npers = r.npers || "";
   const pers = r.personal.filter(p => p.nombre || p.doc);
   const ext = r.externos.filter(p => p.nombre || p.doc);
-  const p1 = `<div class="rsp">${HEAD}<div style="height:20px"></div>
+  // boxes are small and grow only when the text needs it (about 16 px per line), so the report fits on one page
+  const h = (txt, min) => Math.max(min, String(txt || "").split("\n").reduce((n, l) => n + Math.max(1, Math.ceil(l.length / 70)), 0) * 16 + 6);
+  const p1 = `<div class="rsp uno">${HEAD}<div style="height:20px"></div>
 <table>
 <colgroup><col style="width:22%"><col style="width:23%"><col style="width:25%"><col style="width:30%"></colgroup>
 <tr><td class="c sm">SECCIONAL/ SEDE NACIONAL<br>/SNP/FICR:</td><td class="c" colspan="2">${D(r.seccional)}</td><td class="c">RH</td></tr>
@@ -311,7 +313,7 @@ function paginas(r){
 <tr><td class="c">Fecha Salida</td><td class="c">Fecha Retorno</td><td class="c" colspan="10">Sistemas de Comunicación</td></tr>
 <tr><td class="c">${fmtF(r.fsal)}</td><td class="c">${fmtF(r.fret)}</td><td class="c">HF</td><td class="c">${X(cm.hf)}</td><td class="c">VHF</td><td class="c">${X(cm.vhf)}</td><td class="c">Celular</td><td class="c">${X(cm.celular)}</td><td class="c">Satelital</td><td class="c">${X(cm.satelital)}</td><td class="c">Fijo</td><td class="c">${X(cm.fijo)}</td></tr>
 <tr><td class="c">Destino final</td><td class="c">Origen</td><td class="c" colspan="10">Destinos Intermedios</td></tr>
-<tr><td class="c" style="height:330px">${D(r.destino)}</td><td class="c">${D(r.origen)}</td><td class="pre" colspan="10" style="font-size:13.5px">${D(r.intermedios)}</td></tr></table>
+<tr><td class="c" style="height:${h(r.intermedios, 70)}px">${D(r.destino)}</td><td class="c">${D(r.origen)}</td><td class="pre" colspan="10" style="font-size:13.5px">${D(r.intermedios)}</td></tr></table>
 <table><colgroup><col style="width:13%"><col style="width:13%"><col style="width:19%"><col style="width:13.5%"><col style="width:13.5%"><col style="width:28%"></colgroup>
 <tr><td class="c" colspan="3">Lugar de Actividades</td><td>Corregimiento</td><td>Municipio</td><td>Departamento</td></tr>
 <tr><td class="c" colspan="3">${D(r.lugar)}</td><td class="c">${D(r.correg)}</td><td class="c">${D(r.municipio)}</td><td class="c">${D(r.depto)}</td></tr>
@@ -325,8 +327,7 @@ function paginas(r){
 <tr><td style="vertical-align:middle">Externo</td><td class="c" style="vertical-align:middle">${D(t.externo)}</td><td style="vertical-align:middle">C. Gases</td><td class="c" colspan="2" style="vertical-align:middle">${X(t.gases)}</td><td>Aut. Capitanía</td><td class="c" colspan="2">${X(t.autcap)}</td><td class="c" colspan="3" style="vertical-align:middle">Estatal</td><td class="c" colspan="2">${X(t.estatalA)}</td></tr>
 <tr><td></td><td></td><td>Seguros</td><td class="c" colspan="2">${X(t.seguros)}</td><td>Seguros</td><td class="c" colspan="2">${X(t.aseguros)}</td><td>Helicóptero</td><td class="c">${X(t.helicoptero)}</td><td class="c">Avión</td><td class="c" colspan="2">${X(t.avion)}</td></tr>
 <tr><td class="c" style="vertical-align:middle">Estatal</td><td class="c" style="vertical-align:middle">${D(t.estatal)}</td><td>Uso Emblema</td>${em(t.emblema)}<td style="vertical-align:middle">Uso Emblema</td>${em(t.aemblema)}<td class="c" colspan="3" style="vertical-align:middle">Uso Emblema</td><td class="c ${t.aeremblema === "si" ? "blk" : ""}">si</td><td class="c ${t.aeremblema === "no" ? "blk" : ""}">no</td></tr>
-</table></div>`;
-  const p2 = `<div class="rsp">${HEAD}<div style="height:20px"></div>
+</table>
 <table><colgroup><col style="width:10%"><col style="width:9%"><col style="width:8.5%"><col style="width:9%"><col style="width:9.5%"><col style="width:9.5%"><col style="width:9.5%"><col style="width:9.5%"><col style="width:7.5%"><col style="width:18%"></colgroup>
 <tr><td></td><td></td><td></td><td>Salida</td><td>${D(t.sal)}</td><td>Salida</td><td>${D(t.asal)}</td><td>Salida</td><td>${D(t.vsal)}</td><td rowspan="2">Vuelo No ${D(t.vuelo1)}</td></tr>
 <tr><td>Comercial</td><td>Seccional${t.seccional ? " " + D(t.seccional) : ""}</td><td>Proyecto${t.proyecto ? " " + D(t.proyecto) : ""}</td><td>llegada</td><td>${D(t.sallleg)}</td><td>llegada</td><td>${D(t.alleg)}</td><td>llegada</td><td>${D(t.vlleg)}</td></tr>
@@ -337,7 +338,7 @@ function paginas(r){
 <tr><td>No. Personas que participarán en la misión:</td><td>${D(npers)}</td><td>Directivo</td><td>${D(r.directivo)}</td><td>Empleado</td><td>${D(r.empleado)}</td><td>Voluntario</td><td>${D(r.voluntario)}</td></tr></table>
 <table><colgroup><col style="width:47%"><col style="width:53%"></colgroup>
 <tr><td class="c">Lugar donde se alojarán</td><td class="c">Teléfonos</td></tr>
-<tr><td class="c pre" style="height:120px;text-align:center">${D(r.alojamiento)}</td><td class="c pre" style="text-align:center">${D(r.telefonos)}</td></tr></table>
+<tr><td class="c pre" style="height:${h(r.alojamiento + "\n" + r.telefonos, 40)}px;text-align:center">${D(r.alojamiento)}</td><td class="c pre" style="text-align:center">${D(r.telefonos)}</td></tr></table>
 <div class="sec">DATOS DEL PERSONAL PARTICIPANTE</div>
 <table><colgroup><col style="width:44.5%"><col style="width:19.5%"><col style="width:30%"><col style="width:6%"></colgroup>
 <tr><td class="c" colspan="4">PERSONAL CRUZ ROJA</td></tr>
@@ -349,7 +350,7 @@ ${(ext.length ? ext : [{}]).map(p => `<tr><td class="c">${D(p.nombre)}&nbsp;</td
 </table>
 <div class="sig"><div>Firma: <span class="ln">${r.firma ? `<img src="${r.firma}" alt="">` : ""}</span><br>Nombre: ${D(r.firmaNombre)}<div class="pre">${D(r.firmaCargo)}</div></div>
 <div>Vo. Bo. <span class="ln" style="font-style:italic;line-height:60px">${D(r.vobo)}</span></div></div></div>`;
-  return [p1, p2];
+  return [p1];
 }
 function h24(s){ const m = /(\d{1,2})(?::(\d{2}))?\s*([ap])\.?\s*m/i.exec(s || ""); if (!m) return /^\d{1,2}:\d{2}$/.test(s || "") ? s : ""; let h = +m[1] % 12; if (/p/i.test(m[3])) h += 12; return `${String(h).padStart(2, "0")}:${m[2] || "00"}`; }
 
@@ -366,7 +367,9 @@ async function pdf(r){
     for (let i = 0; i < pages.length; i++) {
       const cv = await html2canvas(pages[i], {scale:2, backgroundColor:"#fff", logging:false});
       if (i) doc.addPage("letter");
-      doc.addImage(cv.toDataURL("image/jpeg", .9), "JPEG", 0, 0, 612, 792);
+      // one letter page: if the content is taller than the page, shrink it to fit (centred)
+      let w = 612, hh = cv.height * 612 / cv.width; if (hh > 792) { w = w * 792 / hh; hh = 792; }
+      doc.addImage(cv.toDataURL("image/jpeg", .9), "JPEG", (612 - w) / 2, 0, w, hh);
     }
     return doc.output("blob");
   } finally { host.remove(); }
