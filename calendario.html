@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap">
 <script src="vendor/supabase-2.118.0.min.js"></script>
 <script src="incstore.js?v=38"></script>
-<script src="reporte-salida.js?v=5"></script>
+<script src="reporte-salida.js?v=6"></script>
 <script src="calpersonas.js?v=5"></script>
 <style>
 :root{
@@ -452,7 +452,8 @@ function miniatura(a){
 }
 // people grouped by role: Coordinador first, then the other roles, funcionarios, vehicles, and voluntarios always last
 const VEHEMO = {camioneta:"🚙", pickup:"🛻", ambulancia:"🚑", bicicleta:"🚲"};
-const vehEmoji = r => VEHEMO[r.clase] || (/ambulan/i.test(r.nombre || "") ? "🚑" : "🚙");
+// the vehicle's own type (its profile in 🚑 Vehículos) wins; activities saved earlier carry the type they had then
+const vehEmoji = r => VEHEMO[vehClase[r.nombre] || r.clase] || (/ambulan/i.test(r.nombre || "") ? "🚑" : "🚙");
 function persHtml(a){
   const R = a.roles || [], filas = [], esC = r => /^coordinador/i.test(r.rol || "");
   const otros = R.filter(r => !r.veh && !r.vol && !r.func);
@@ -544,10 +545,13 @@ function aviso(t){ $("aviso").hidden = !t; $("aviso").textContent = t || ""; }
 let edit = null, fotoNueva = null, fotoQuitada = false;
 $("quick").innerHTML = ROLES.map(r => `<button class="btn sm" type="button" data-rol="${esc(r)}">＋ ${esc(r)}</button>`).join("") + `<button class="btn sm" type="button" data-rol="">＋ Otro</button>`;
 // vehicles: the team's list from the Vehículos panel (supabase vehiculos(), signed-in only); stored by name inside roles {veh:true}
-let vehAsig = [], vehLista = null; const vehClase = {};
+// placa: from the vehicle's ficha (supabase/predeberes.sql fichas_vehiculos()); saved with the activity and used by the Reporte de salida
+let vehAsig = [], vehLista = null; const vehClase = {}, vehPlaca = {};
 async function cargarVehiculos(){
   if (vehLista) return pintarVehSel();
-  try { const l = (ok(await sb().rpc("vehiculos")) || []).filter(v => v.activo !== false); for (const v of l) vehClase[v.nombre] = v.clase; vehLista = l.map(v => v.nombre); } catch { vehLista = []; }
+  try { const l = (ok(await sb().rpc("vehiculos")) || []).filter(v => v.activo !== false); for (const v of l) vehClase[v.nombre] = v.clase; vehLista = l.map(v => v.nombre);
+    try { const f = ok(await sb().rpc("fichas_vehiculos")) || []; for (const v of l) { const x = f.find(y => y.id === v.id); if (x?.placa) vehPlaca[v.nombre] = x.placa; } } catch { /* before predeberes.sql */ }
+  } catch { vehLista = []; }
   if (!vehLista.length) vehLista = ["Móvil 20", "Móvil 42", "Móvil 45", "Ambulancia", "Móvil 6000"];
   pintarVehSel();
 }
@@ -688,7 +692,7 @@ $("frm").onsubmit = async e => {
       lugar:f.elements.lugar.value.trim() || null, descripcion:f.elements.descripcion.value.trim() || null,
       voluntarios:Math.max(0, parseInt(f.elements.voluntarios.value, 10) || 0),
       roles:[...$("roles").querySelectorAll(".rrow")].map(d => { const [r, n] = d.querySelectorAll("input"); const rol = (r?.value || "").trim(), nombre = (n?.value || "").trim() || undefined;
-          return esVol(rol) ? {rol:"Voluntario", nombre, vol:true} : {rol, nombre}; }).filter(r => r.rol && (!r.vol || r.nombre)).concat(vehAsig.map(n => ({rol:"Vehículo", nombre:n, veh:true, clase:vehClase[n] || (/ambulan/i.test(n) ? "ambulancia" : undefined)})),
+          return esVol(rol) ? {rol:"Voluntario", nombre, vol:true} : {rol, nombre}; }).filter(r => r.rol && (!r.vol || r.nombre)).concat(vehAsig.map(n => ({rol:"Vehículo", nombre:n, veh:true, clase:vehClase[n] || (/ambulan/i.test(n) ? "ambulancia" : undefined), placa:vehPlaca[n] || undefined})),
         SECCIONAL.includes($("tipo").value) ? funcAsig.map(n => ({rol:"Funcionario", nombre:n, func:true})) : []),
       autor:edit.autor || IncStore.handle?.() || IncStore.user(), actualizado:new Date().toISOString()};
     a.roles = coordPrimero(a.roles).sort((x, y) => (x.vol ? 1 : 0) - (y.vol ? 1 : 0));   // voluntarios always last
@@ -725,7 +729,8 @@ $("borrar").onclick = async () => {
 
 // ---- Reporte de salida a misión (reporte-salida.js), saved in actividades.reporte
 async function reporte(a){
-  ReporteSalida.abrir({actividad:a, correo:IncStore.user(), perfil:await Perfil.get(), personas:CalPersonas.lista,
+  await cargarVehiculos().catch(() => {});
+  ReporteSalida.abrir({actividad:a, correo:IncStore.user(), perfil:await Perfil.get(), personas:CalPersonas.lista, placas:vehPlaca,
     guardar: async rep => { const n = {...a, reporte:rep, actualizado:new Date().toISOString()}; delete n.creado; delete n.creado_por; await S.save(n); Object.assign(a, n); pintarLista(); },
     enviar: async body => {
       if ((await S.modo()) === "local") throw new Error("El envío por correo funciona cuando el calendario está conectado a Supabase. Use «Compartir PDF» mientras tanto.");
@@ -806,7 +811,7 @@ async function compartir(a){
   if (a.hora_inicio) L.push(`⏰ Inicio: ${hora(a.hora_inicio)}`);
   if (a.fecha_regreso || a.hora_regreso) L.push(`🔙 Regreso: ${a.fecha_regreso && a.fecha_regreso !== a.fecha ? cap(fechaLarga(a.fecha_regreso)) + " " : ""}${hora(a.hora_regreso)}`.trim());
   if (a.lugar) L.push(`📍 ${a.lugar}`);
-  const r = coordPrimero(a.roles).map(x => x.veh ? `• 🚑 ${x.nombre}` : `• ${x.rol}${x.nombre ? ": " + x.nombre : " (por asignar)"}`);
+  const r = coordPrimero(a.roles).map(x => x.veh ? `• ${vehEmoji(x)} ${x.nombre}${x.placa ? ` (${x.placa})` : ""}` : `• ${x.rol}${x.nombre ? ": " + x.nombre : " (por asignar)"}`);
   if (r.length || a.voluntarios) L.push("", "*Personal*", ...r, ...(a.voluntarios ? [`• ${a.voluntarios} voluntario(s)`] : []));
   if (a.descripcion) L.push("", a.descripcion);
   L.push("", new URL("calendario.html", location.href).href);
@@ -871,6 +876,7 @@ $("lfrm").onsubmit = async e => {
 (async () => {
   if (typeof IncStore !== "undefined") await IncStore.ready().catch(() => {});
   await Promise.all([cargar(), cargarEscudos()]); await sesion();
+  if (typeof IncStore !== "undefined" && IncStore.user()) cargarVehiculos().then(() => pintar()).catch(() => {});   // the emoji of each vehicle from its profile
   desdeEvento();
   if (modo === "nube") sb().channel("actividades").on("postgres_changes", {event:"*", schema:"public", table:"actividades"}, () => cargar()).subscribe();
 })();

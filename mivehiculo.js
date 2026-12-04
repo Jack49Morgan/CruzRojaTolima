@@ -5,7 +5,10 @@
    The panel always shows while a vehicle is remembered: "Ocultar" only lasts until the page or app is opened again.
    An installed home-screen app keeps its own storage (iPhone): there the vehicle is loaded from 🚑 Vehículos >
    Código QR > "Usar este celular" (MiVehiculo.usar), since a QR scanned with the camera opens Safari instead.
-   The key travels after "#", which the browser never sends to any server. Works signed in or not. */
+   The key travels after "#", which the browser never sends to any server. Works signed in or not.
+   📋 Predeberes (supabase/predeberes.sql): the daily pre-operational check, inside this same box. Everything that can be
+   automatic is: the driver comes from 👤 Mi perfil, the vehicle, placa and kilometraje from the dashboard; every point starts
+   as "Bien" and the driver only taps what is wrong. Saved with the vehicle's key (mi_vehiculo / guardar_predeber). */
 (() => {
   const KEY = "crt-mi-vehiculo";
   const st = { get(){ try { return JSON.parse(localStorage.getItem(KEY)) || null; } catch { return null; } },
@@ -50,6 +53,65 @@
   const hace = ms => { const min = Math.round(ms / 60e3);
     return min < 1 ? "hace menos de 1 min" : min < 60 ? `hace ${min} min` : min < 1440 ? `hace ${Math.floor(min / 60)} h ${min % 60} min` : `hace ${Math.floor(min / 1440)} d`; };
 
+  // ---- 📋 Predeberes: the questions of the "Formato de inspección pre operacional vehicular" used until now (Google Forms),
+  // in its order, so the download has the same columns. [id, label as in the form, short text on the phone]
+  const ITEMS = [["luces", "LUCES Y DIRECCIONALES", "Luces y direccionales"], ["frenos", "SISTEMA DE FRENOS", "Sistema de frenos"],
+    ["llantas", "SUSPENSIÓN Y LLANTAS", "Suspensión y llantas"], ["niveles", "NIVELES DE LIQUIDOS", "Niveles de líquidos"],
+    ["bateria", "ESTADO DE BATERIA", "Estado de batería"], ["cabina", "CABINA Y TABLERO", "Cabina y tablero"],
+    ["cinturones", "CINTURONES DE SEGURIDAD", "Cinturones de seguridad"], ["comunicaciones", "EQUIPO DE COMUNICACIONES", "Equipo de comunicaciones"],
+    ["herramientas", "KIT DE HERRAMIENTAS", "Kit de herramientas"], ["carretera", "KIT DE CARRETERA", "Kit de carretera"],
+    ["extintor", "EXTINTOR VIGENTE", "Extintor vigente"], ["botiquin", "BOTIQUÍN", "Botiquín"],
+    ["documentos", "SOAT-TECNOMECANICA-TARJETA PROPIEDAD", "SOAT, tecnomecánica y tarjeta de propiedad"]];
+  const BICI = ["luces", "frenos", "llantas", "comunicaciones", "herramientas", "botiquin"];
+  const items = clase => clase === "bicicleta" ? ITEMS.filter(([id]) => BICI.includes(id)) : ITEMS;
+  const sb = () => typeof IncStore !== "undefined" && IncStore.remote ? IncStore.client : null;   // a global const, not on window
+  const PKEY = "sat-reporte-perfil";   // 👤 Mi perfil (calendario.html) on this phone
+  const perfilLocal = () => { try { return JSON.parse(localStorage.getItem(PKEY) || "{}") || {}; } catch { return {}; } };
+  const nf = v => Number(v).toLocaleString("es-CO", {maximumFractionDigits:0});
+  const fecha = iso => new Date(iso + "T12:00:00Z").toLocaleDateString("es-CO", {day:"numeric", month:"short", timeZone:"UTC"});
+  // info = what the dashboard knows of this vehicle (mi_vehiculo); null before the answer or before the SQL is run
+  let info = null, infoDe = "", pre = {abierto:false, resp:{}, perfil:null, msg:"", fugas:false, apto:true};
+  async function cargarInfo(){
+    const m = st.get(), c = sb(); if (!m?.k || !c) return;
+    const {data, error} = await c.rpc("mi_vehiculo", {clave:m.k});
+    if (!error) { info = data; infoDe = m.k; } else if (/no válida|eliminado/.test(error.message)) { info = null; infoDe = m.k; }
+  }
+  async function cargarPerfil(){
+    let p = perfilLocal(); const c = sb();
+    if (c && IncStore.user()) { try { const {data} = await c.from("perfiles").select("nombre,doctipo,docnum,cel").maybeSingle(); if (data) p = {...p, ...Object.fromEntries(Object.entries(data).filter(([, v]) => v))}; } catch {} }
+    return p;
+  }
+  const avisosHtml = () => (info?.avisos || []).map(a => `<p class="mvav${a.dias < 0 ? " mal" : ""}">⚠ ${esc(a.que)} ${a.dias < 0 ? `vencido desde el ${fecha(a.hasta)}` : a.dias === 0 ? "vence hoy" : `vence en ${a.dias} día${a.dias === 1 ? "" : "s"} (${fecha(a.hasta)})`}</p>`).join("");
+  function predHtml(){
+    const m = st.get(); if (!info || infoDe !== m.k) return "";
+    if (info.hoy && !pre.abierto) return `<p class="mvpre ok">📋 Predeberes de hoy hechos a las ${hora(info.hoy.hora)} por ${esc(info.hoy.conductor)}${info.hoy.apto === false ? " · <b>⛔ No apto para operar</b>" : ""}${info.hoy.malos ? ` · <b>⚠ ${info.hoy.malos} no cumple${info.hoy.malos === 1 ? "" : "n"}</b>` : " · todo cumple"}
+      <button type="button" class="btn" data-mv="preabrir">Hacer otros</button></p>${pre.msg ? `<p class="mvmsg">${pre.msg}</p>` : ""}`;
+    if (!pre.abierto) return `<button type="button" class="mvbig pre" data-mv="preabrir">📋 Hacer los predeberes de hoy</button>`;
+    const p = pre.perfil || {}, tiene = !!(p.nombre && p.docnum);
+    return `<form class="mvform" data-mvform>
+      <h3>📋 Predeberes · ${esc(info.nombre)}</h3>
+      <p class="mvauto">${info.placa ? `Placa <b>${esc(info.placa)}</b> · ` : ""}${info.km != null ? `Kilometraje <b>${nf(info.km)} km</b>` : "Kilometraje: aún sin datos"}</p>
+      ${tiene ? `<p class="mvauto">Conductor <b>${esc(p.nombre)}</b> · ${esc(p.doctipo || "C.C.")} ${esc(p.docnum)}${p.cel ? ` · ${esc(p.cel)}` : ""}
+          <button type="button" class="mvlink" data-mv="precambiar">cambiar</button></p>`
+        : `<div class="mvcond"><input name="nombre" placeholder="Nombre del conductor" value="${esc(p.nombre || "")}" required autocomplete="name">
+          <input name="docnum" placeholder="Cédula" inputmode="numeric" value="${esc(p.docnum || "")}" required>
+          <input name="cel" placeholder="Celular" inputmode="tel" value="${esc(p.cel || "")}" autocomplete="tel"></div>
+          <p class="mvhint">Queda guardado en este celular. Con sesión iniciada sale solo de 👤 Mi perfil.</p>`}
+      <p class="mvauto"><label>Municipio <input name="municipio" class="mvmun" value="${esc(pre.municipio || "")}" required></label></p>
+      <p class="mvhint"><b>Todo empieza en ✓ Cumple.</b> Toque solo lo que no cumpla.</p>
+      <div class="mvits">${items(info.clase).map(([id, , t]) => { const mal = pre.resp[id] === "mal";
+        return `<button type="button" class="mvit${mal ? " mal" : ""}" data-mvit="${id}" aria-pressed="${mal}"><span>${esc(t)}</span><b>${mal ? "✗ No cumple" : "✓ Cumple"}</b></button>`; }).join("")}</div>
+      <h4>¿Fugas o fallas mecánicas?</h4>
+      <div class="mvseg"><button type="button" data-mvsi="fugas" data-v="0" aria-pressed="${!pre.fugas}">No</button><button type="button" data-mvsi="fugas" data-v="1" aria-pressed="${pre.fugas}">Sí</button></div>
+      <textarea name="fdesc" rows="2" maxlength="1000" placeholder="Describa la situación"${pre.fugas ? "" : " hidden"}></textarea>
+      <h4>Concepto operacional</h4>
+      <div class="mvseg"><button type="button" data-mvsi="apto" data-v="1" aria-pressed="${pre.apto}">Apto para operar</button><button type="button" data-mvsi="apto" data-v="0" aria-pressed="${!pre.apto}">No apto</button></div>
+      <textarea name="obs" rows="2" maxlength="1000" placeholder="Novedades identificadas (opcional)"></textarea>
+      <p class="mvmsg">${pre.msg}</p>
+      <div class="mvrow"><button type="button" class="mvbig cancel" data-mv="precerrar">Cancelar</button><button class="mvbig run">Guardar predeberes</button></div>
+    </form>`;
+  }
+
   function pintar(msg = ""){
     const m = st.get();
     if (!m?.k) { host.hidden = true; if (btn) btn.hidden = true;
@@ -79,10 +141,13 @@
           Revise que tenga permiso de ubicación <b>${ios ? "Siempre" : "Permitir todo el tiempo"}</b> y que esté en modo <b>Move</b>.
           Si sigue igual, toque el botón de arriba otra vez y acepte la configuración.`
       : `Toque <b>Conectar a OwnTracks</b> para que este celular envíe la ubicación como <b>${esc(m.n)}</b>.`) + (svMsg ? `<br>${svMsg}` : "");
+    const abierto = pre.abierto ? host.querySelector("[data-mvform]") : null;
     host.innerHTML = `
       <div class="mvhd"><img src="mi-vehiculo-180.png" alt="" width="44" height="44">
-        <div class="mvt"><span class="mvk">Mi vehículo</span><b>${esc(m.n)}</b>${estado}</div>
+        <div class="mvt"><span class="mvk">Mi vehículo${info && infoDe === m.k && info.placa ? " · " + esc(info.placa) : ""}</span><b>${esc(m.n)}</b>${estado}</div>
         <button type="button" class="btn" data-mv="ocultar" title="Ocultar (vuelve con 🚑 Mi vehículo arriba)">▾ Ocultar</button></div>
+      ${info && infoDe === m.k ? avisosHtml() : ""}
+      <div id="mvpre"></div>
       <a class="mvbig go ${boton[0]}" href="${link}" data-mv="conectar">${boton[1]}</a>
       <div class="mvrow">
         <button type="button" class="mvbig pause" data-mv="pausa"${activo && est !== "pausa" && est !== "fin" ? "" : " disabled"}>⏸ Pausar</button>
@@ -99,6 +164,8 @@
         <button type="button" class="btn" data-mv="olvidar">Quitar ${esc(m.n)} de este celular</button></p></details>
       <details class="mvd"><summary>Configurar a mano</summary><p>Modo <b>HTTP</b>, URL:<br><code>${esc(url)}</code><br>
         <button type="button" class="btn" data-mv="copiar">Copiar URL</button><br>TrackerID: <b>${esc(tid)}</b>, seguimiento en <b>Move</b>.</p></details>`;
+    const box = host.querySelector("#mvpre");
+    if (abierto) box.append(abierto); else box.innerHTML = predHtml();
   }
 
   // asks the server; repaints only when nothing is being tapped, keeping any message on screen
@@ -113,6 +180,7 @@
         // the server's word wins over what was tapped here (e.g. the trip was ended from the map)
         if (sv.estado === "fin" && m.c) st.set({...m, c:0, e:"fin"}); }
     } catch { /* offline: keep what we had */ }
+    await cargarInfo().catch(() => {});
     if (!ocupado) pintar(ultimoMsg);
   }
   setInterval(revisar, 30e3);
@@ -127,6 +195,30 @@
   const msg = h => { const p = host.querySelector(".mvmsg"); if (p) p.innerHTML = h; };
   const fijar = h => { ultimoMsg = h; pintar(h); };
   const err = (txt, e) => `<span class="mverr">${txt}: ${esc(e.message)}</span>`;
+  // a point of the checklist: ✓ Bien <-> ✗ Mal
+  host.addEventListener("click", e => { const it = e.target.closest("[data-mvit]"); if (!it) return;
+    const mal = pre.resp[it.dataset.mvit] !== "mal"; pre.resp[it.dataset.mvit] = mal ? "mal" : "ok";
+    it.classList.toggle("mal", mal); it.setAttribute("aria-pressed", mal); it.querySelector("b").textContent = mal ? "✗ No cumple" : "✓ Cumple"; });
+  // Sí / No and Apto / No apto
+  host.addEventListener("click", e => { const b = e.target.closest("[data-mvsi]"); if (!b) return; const k = b.dataset.mvsi, v = b.dataset.v === "1";
+    pre[k] = v; for (const x of b.parentNode.children) x.setAttribute("aria-pressed", x === b);
+    if (k === "fugas") { const t = host.querySelector("[name=fdesc]"); t.hidden = !v; if (v) t.focus(); } });
+  host.addEventListener("submit", async e => { const f = e.target.closest("[data-mvform]"); if (!f) return; e.preventDefault();
+    const m = st.get(), c = sb(), bt = f.querySelector("button:not([type])"), out = f.querySelector(".mvmsg");
+    if (!c || bt.disabled) return;
+    const p = {...pre.perfil}; for (const k of ["nombre", "docnum", "cel"]) if (f[k]) p[k] = f[k].value.trim();
+    const resp = Object.fromEntries(items(info.clase).map(([id]) => [id, pre.resp[id] === "mal" ? "mal" : "ok"]));
+    const obs = f.obs.value.trim(), fdesc = f.fdesc.value.trim(), mun = f.municipio.value.trim();
+    if (pre.fugas && !fdesc) { out.innerHTML = `<span class="mverr">Describa las fugas o fallas mecánicas.</span>`; f.fdesc.focus(); return; }
+    bt.disabled = true; out.textContent = "Guardando…";
+    const {data, error} = await c.rpc("guardar_predeber", {clave:m.k, respuestas:resp, observaciones:obs || null,
+      conductor:p.nombre || null, doctipo:p.doctipo || "C.C.", docnum:p.docnum || null, cel:p.cel || null,
+      municipio:mun || null, fugas:pre.fugas, fugas_desc:pre.fugas ? fdesc : null, apto:pre.apto});
+    if (error) { bt.disabled = false; out.innerHTML = `<span class="mverr">No se pudo guardar: ${esc(/guardar_predeber|function|schema cache/i.test(error.message) ? "falta correr supabase/predeberes.sql" : error.message)}</span>`; return; }
+    try { localStorage.setItem("crt-municipio", mun); localStorage.setItem(PKEY, JSON.stringify({...perfilLocal(), ...Object.fromEntries(Object.entries(p).filter(([k, v]) => v && ["nombre", "doctipo", "docnum", "cel"].includes(k)))})); } catch {}
+    pre = {abierto:false, resp:{}, perfil:null, fugas:false, apto:true, msg:!pre.apto ? `<span class="mverr">Quedó registrado: <b>no apto para operar</b>. Avise al coordinador.</span>`
+      : data.malos || pre.fugas ? `<span class="mverr">Quedó registrado con novedades. Avise al coordinador antes de salir.</span>` : "✓ Predeberes guardados. Buen viaje."};
+    await cargarInfo(); pintar(ultimoMsg); });
   host.addEventListener("click", async e => {
     const el = e.target.closest("[data-mv]"); if (!el || ocupado) return;
     const acc = el.dataset.mv, m = st.get(); ultimoMsg = "";
@@ -136,6 +228,11 @@
       try { await navigator.clipboard.writeText(u); el.textContent = "✓ Copiada"; }
       catch { const r = document.createRange(); r.selectNodeContents(host.querySelector(".mvd code")); getSelection().removeAllRanges(); getSelection().addRange(r); el.textContent = "Seleccionada: copie con el menú"; }
       return; }
+    if (acc === "preabrir") { let mun = "Ibagué"; try { mun = localStorage.getItem("crt-municipio") || mun; } catch {}
+      pre = {abierto:true, resp:{}, perfil:await cargarPerfil(), msg:"", fugas:false, apto:true, municipio:mun}; pintar(ultimoMsg);
+      host.querySelector("[data-mvform]")?.scrollIntoView({behavior:"smooth", block:"start"}); return; }
+    if (acc === "precerrar") { pre = {...pre, abierto:false, msg:"", resp:{}, fugas:false, apto:true}; return pintar(ultimoMsg); }
+    if (acc === "precambiar") { pre.perfil = {...pre.perfil, docnum:""}; const f = host.querySelector("[data-mvform]"); f?.remove(); pintar(ultimoMsg); return; }
     if (acc === "olvidar") { if (confirm(`¿Quitar ${m.n} de este celular? Para volver a usarlo escanee su código QR.`)) { st.del(); pintar(); } return; }
     ocupado = true;
     try {
@@ -169,8 +266,8 @@
   btn?.addEventListener("click", () => { if (!st.get()) return;
     oculto = false; pintar(); host.scrollIntoView({behavior:"smooth", block:"start"}); });
   // 🚑 Vehículos > Código QR > "Usar este celular" (signed in): same as scanning the QR, without leaving the app
-  window.MiVehiculo = { usar(n, k, t){ if (!valida(k)) return; const prev = st.get();
-    st.set(prev?.k === k ? {...prev, n, t} : {n, k, t:t || "", c:0, e:""}); sv = null; oculto = false; aviso = ""; ultimoMsg = "";
+  window.MiVehiculo = { ITEMS, usar(n, k, t){ if (!valida(k)) return; const prev = st.get();
+    st.set(prev?.k === k ? {...prev, n, t} : {n, k, t:t || "", c:0, e:""}); sv = null; info = null; pre = {abierto:false, resp:{}, perfil:null, msg:"", fugas:false, apto:true}; oculto = false; aviso = ""; ultimoMsg = "";
     pintar(); revisar(); host.scrollIntoView({behavior:"smooth", block:"start"}); } };
   addEventListener("storage", e => { if (e.key === KEY) pintar(); });
   pintar(); revisar();

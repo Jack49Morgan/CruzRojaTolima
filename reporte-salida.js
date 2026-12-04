@@ -39,7 +39,7 @@ function nuevo(a, perfil){
     destino:"", origen:"Ibagué", intermedios:a.descripcion || "",
     lugar:a.lugar || "", correg:"", municipio:"", depto:"Tolima", zona:"urbano", veredas:"", barrios:"",
     t:{...clase(veh), externo:"", estatal:"", comercial:"", seccional:"", proyecto:"", particular:"", cicr:"",
-       movil, vehiculo:veh, placa:(leer(PLACAS) || {})[veh] || "", tprop:"X", gases:"X", seguros:"X", emblema:"si",
+       movil, vehiculo:veh, placa:(a.roles || []).find(r => r.veh && r.nombre === veh)?.placa || ctx?.placas?.[veh] || (leer(PLACAS) || {})[veh] || "", tprop:"X", gases:"X", seguros:"X", emblema:"si",
        amovil:"", motores:"", atprop:"", autcap:"", aseguros:"", aemblema:"",
        aerotipo:"", empresa:"", particularA:"", estatalA:"", helicoptero:"", avion:"", aeremblema:"",
        sal:fmtH(a.hora_salida), sallleg:"", ret:fmtH(a.hora_regreso), retlleg:"", horas:"",
@@ -187,6 +187,7 @@ function abrir(o){
   css(); ctx = o;
   R = structuredClone(o.actividad.reporte || nuevo(o.actividad, o.perfil));
   R.personal ||= []; R.externos ||= []; R.t ||= {}; R.com ||= {}; R.coord ||= {};
+  if (R.t.vehiculo && !R.t.placa) R.t.placa = o.placas?.[R.t.vehiculo] || "";   // placa from the vehicle's profile (🚑 Vehículos > Ficha)
   // a saved report keeps its own data; only empty coordinator fields are taken from the profile
   if (o.actividad.reporte && o.perfil) { const n = nuevo(o.actividad, o.perfil).coord; for (const k in n) if (!R.coord[k] && n[k]) R.coord[k] = n[k]; }
   dlg?.remove();
@@ -215,7 +216,7 @@ function abrir(o){
       R.personal.push({nombre:n, doc:q.docnum || g.doc || "", carne:q.carne || g.carne || "", rh:q.rh || g.rh || ""}); filas(); return; }
     if (e.target.dataset.k) set(e.target.dataset.k, e.target.type === "checkbox" ? e.target.checked : e.target.value);
     if (e.target.dataset.k === "t.vehiculo") { const v = e.target.value; Object.assign(R.t, clase(v), {movil:(v.match(/\d+/) || [""])[0]});
-      const pl = (leer(PLACAS) || {})[v]; if (pl && !R.t.placa) { R.t.placa = pl; dlg.querySelector('[data-k="t.placa"]').value = pl; } }
+      const pl = ctx?.placas?.[v] || (leer(PLACAS) || {})[v]; if (pl && !R.t.placa) { R.t.placa = pl; dlg.querySelector('[data-k="t.placa"]').value = pl; } }
   });
   dlg.addEventListener("click", async e => {
     const b = e.target.closest("button"); if (!b) return;

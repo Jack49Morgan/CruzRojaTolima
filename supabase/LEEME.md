@@ -107,6 +107,15 @@ Con sesión iniciada, el botón **🚑 Vehículos** del tablero:
   El botón se pone verde (**✓ Conectado a OwnTracks**) solo cuando el tablero recibió una ubicación de ese vehículo en los
   últimos 15 minutos (lo pregunta cada 30 s con `?clave=…&estado=1`). Si se tocó Conectar pero no llega nada, queda naranja
   (**⏳ Esperando ubicación**) con los pasos para revisar OwnTracks. Requiere la versión actual de la función `ubicacion`.
+- **📋 Predeberes** (corra [`predeberes.sql`](predeberes.sql)): en el panel Mi vehículo, el conductor toca **Hacer los predeberes
+  de hoy**. Las preguntas son las del formulario de Google que se usaba (Cumple / No cumple, fugas, concepto operacional,
+  novedades). Todo empieza en Cumple. El conductor sale de 👤 Mi perfil si tiene sesión (si no, lo escribe una vez y queda en
+  el celular), y la placa, el móvil y el kilometraje salen del tablero. En **🚑 Vehículos** los coordinadores descargan los
+  predeberes con las mismas columnas del formulario.
+- **Ficha del vehículo** (✏ Editar > 📋 Ficha, solo coordinadores = `public.admins`): placa, SOAT vigente hasta,
+  tecnomecánica vigente hasta, último cambio de aceite y kilometraje a mano. Cuando faltan 2 semanas o ya venció (aceite: cada
+  3 meses) aparece un aviso arriba en el tablero, en la lista de vehículos y en el panel Mi vehículo. Poner el kilometraje a
+  mano (antes "Odómetro" en el mapa) ahora es solo para coordinadores. La placa también llega al Calendario y al Reporte de salida.
 - **🗑 Eliminar**: borra el vehículo (pide confirmación); su QR deja de servir. Sus km de días pasados siguen en el informe semanal.
 - Vehículos creados antes con `nuevo_dispositivo()` no tienen la clave guardada: el panel ofrece darles una clave
   nueva para hacer su QR (el celular que usaba la clave anterior debe escanear el QR nuevo).
