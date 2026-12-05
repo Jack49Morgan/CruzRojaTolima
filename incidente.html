@@ -22,7 +22,8 @@
 <script src="https://unpkg.com/shpjs@4.0.4/dist/shp.min.js"></script>
 <script src="vendor/supabase-2.118.0.min.js"></script>
 <script src="incstore.js?v=39"></script>
-<script src="calpersonas.js?v=5"></script>
+<script src="voluntario-cr.js?v=1"></script>
+<script src="calpersonas.js?v=6"></script>
 <script src="modelos3d.js?v=3"></script>
 <script src="enviar-alerta.js?v=2" defer></script>
 <style>
@@ -424,7 +425,7 @@ function persCR(c){
   const P = c.personal_cr || (c.voluntarios_cr || []).map(nombre => ({rol:"Voluntario", nombre})), g = new Map();
   for (const r of P) { if (!g.has(r.rol)) g.set(r.rol, []); g.get(r.rol).push(r.nombre); }
   const ord = [...g].sort(([a], [b]) => (a === "Coordinador" ? -1 : a === "Voluntario" ? 1 : 0) - (b === "Coordinador" ? -1 : b === "Voluntario" ? 1 : 0));
-  const filas = ord.map(([k, l]) => `<br><b>${esc(k)}${l.length > 1 ? ` (${l.length})` : ""}:</b> ${IncStore.user() ? l.map(esc).join(", ") : l.length}`);
+  const filas = ord.map(([k, l]) => `<br><b>${k === "Voluntario" ? volIco() + " " : ""}${esc(k)}${l.length > 1 ? ` (${l.length})` : ""}:</b> ${IncStore.user() ? l.map(esc).join(", ") : l.length}`);
   const v = c.vehiculos_cr || []; if (v.length) filas.push(`<br><b>Vehículos:</b> ${v.map(x => `${VEHEMO[x.clase] || (/ambulan/i.test(x.nombre) ? "🚑" : "🚙")} ${esc(x.nombre)}`).join(" · ")}`);
   return filas.join("");
 }

@@ -51,7 +51,7 @@ const OP_CATS = [
     {k:"cr_veh",  n:"Camioneta · Cruz Roja", g:"point", c:"#c8102e", s:"rec", inst:"cr", v:"camioneta", rn:"Camioneta"},
     {k:"cr_pick", n:"Pickup · Cruz Roja", g:"point", c:"#c8102e", s:"rec", inst:"cr", v:"pickup", rn:"Pickup"},
     {k:"cr_cam",  n:"Camión · Cruz Roja", g:"point", c:"#c8102e", s:"rec", inst:"cr", v:"camion", rn:"Camión"},
-    {k:"cr_per",  n:"Voluntarios · Cruz Roja", g:"point", c:"#c8102e", s:"rec", inst:"cr", e:"⛑️", rn:"Equipo de voluntarios"},
+    {k:"cr_per",  n:"Voluntarios · Cruz Roja", g:"point", c:"#c8102e", s:"rec", inst:"cr", e:"⛑️", ico:"vol", rn:"Equipo de voluntarios"},
   ]},
   {grupo:"Recursos · Defensa Civil", items:[
     {k:"dc_veh",  n:"Vehículo · Defensa Civil", g:"point", c:"#f47b20", s:"rec", inst:"dc", e:"🚙", rn:"Vehículo"},
@@ -93,7 +93,7 @@ function opSymbol(cat, size = 30, txt){
       : cat.inst === "dc" ? `<circle cx="24.2" cy="24.2" r="5.4" fill="#f47b20" stroke="#fff" stroke-width=".8"/><path d="M24.2 20.6 L27.5 26.4 H20.9 Z" fill="#1d4f9c"/>`
       : `<circle cx="24.2" cy="24.2" r="5.4" fill="#b71c1c" stroke="#fff" stroke-width=".8"/><text x="24.2" y="26.9" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="700" font-size="7.4" fill="#fff">B</text>`;
     body = cat.v ? `<svg x="0" y="5.6" width="30" height="18.75" viewBox="0 0 48 30">${OP_VEH[cat.v]}</svg>`
-      : `<rect x="1.6" y="1.6" width="26.8" height="26.8" rx="6" fill="#fff" stroke="${I.c}" stroke-width="2.8"/><text x="13.6" y="19.6" text-anchor="middle" font-size="15.5">${cat.e}</text>${sello}`; }
+      : `<rect x="1.6" y="1.6" width="26.8" height="26.8" rx="6" fill="#fff" stroke="${I.c}" stroke-width="2.8"/>${cat.ico === "vol" && typeof volSvg === "function" ? volSvg(3.4, 3, 21) : `<text x="13.6" y="19.6" text-anchor="middle" font-size="15.5">${cat.e}</text>`}${sello}`; }
   else body = `<circle cx="15" cy="15" r="13" fill="${cat.c}" stroke="#fff" stroke-width="2"/><text x="15" y="20.2" text-anchor="middle" font-size="14">${cat.e || ""}</text>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${S}" height="${S}" viewBox="0 0 30 30">${body}</svg>`;
 }

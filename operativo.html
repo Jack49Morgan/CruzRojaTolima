@@ -20,7 +20,8 @@
 <script src="vendor/proj4-2.15.0/proj4.js" data-export="drop"></script>
 <script src="mapadd.js?v=2" data-export="drop"></script>
 <script src="vendor/geotiff-2.1.3/geotiff.js" data-export="inline"></script>
-<script src="operativo.js?v=8" data-export="inline"></script>
+<script src="voluntario-cr.js?v=1" data-export="inline"></script>
+<script src="operativo.js?v=9" data-export="inline"></script>
 <script src="opdem.js?v=1" data-export="inline"></script>
 <script src="opexport.js?v=5" data-export="inline"></script>
 <style>
@@ -804,7 +805,7 @@ function arrows(pts, color){
 }
 function popup(e, at){
   const cat = catOf(e), m = measure(e);
-  const html = `<div class="pt">${cat.e || ""} ${esc(elemLabel(e))}</div><div class="muted small">${esc(cat.n)}${m ? " · " + esc(m) : ""}</div>
+  const html = `<div class="pt">${cat.ico === "vol" ? volIco() : cat.e || ""} ${esc(elemLabel(e))}</div><div class="muted small">${esc(cat.n)}${m ? " · " + esc(m) : ""}</div>
     ${e.resp ? `<div class="small"><b>Responsable:</b> ${esc(e.resp)}</div>` : ""}${e.nota ? `<div style="white-space:pre-wrap;margin-top:4px">${esc(e.nota)}</div>` : ""}
     ${e.g.t === "pt" ? `<div class="muted small" style="font-family:var(--mono)">${e.g.c[0].toFixed(6)}, ${e.g.c[1].toFixed(6)}</div>` : ""}
     ${canEdit ? `<div class="pb"><button class="btn sm" data-a="ed">✏️ Datos</button>${e.g.t !== "pt" ? `<button class="btn sm" data-a="sh">⬠ Forma</button>` : ""}<button class="btn sm" data-a="rm">🗑️</button></div>` : ""}`;
