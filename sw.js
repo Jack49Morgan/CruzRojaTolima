@@ -26,7 +26,7 @@ self.addEventListener("notificationclick", e => {
 });
 
 // ---- Planificación de operativo without signal ----
-const OP_CACHE = "operativo-v9", OP_TILES = "operativo-mapas-v1", OP_MAX_TILES = 3000;
+const OP_CACHE = "operativo-v10", OP_TILES = "operativo-mapas-v1", OP_MAX_TILES = 3000;
 const isPlannerAsset = u => u.origin === self.location.origin && /\/(operativo\.html|operativo\.js|opexport\.js|opdem\.js|mapadd\.js|incstore\.js|voluntario-cr\.js|icon-192\.png|veredas\.js|vendor\/(supabase|leaflet-geoman|proj4|geotiff)[^/]*\/?.*)$/.test(u.pathname);
 const isPlanFile = u => /\/storage\/v1\/object\/sign\/operativos\//.test(u.pathname);
 const isLib = u => u.host === "cdnjs.cloudflare.com" && /\/leaflet\//.test(u.pathname);

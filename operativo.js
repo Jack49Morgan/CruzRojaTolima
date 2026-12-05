@@ -113,6 +113,8 @@ function campoSymbol(tipo, size = 30){
     : tipo === "dano_total" ? house("#d62828", `<path d="M10.5 14.5 L19.5 23.5 M19.5 14.5 L10.5 23.5" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>`)
     : tipo === "foto" ? `<circle cx="15" cy="15" r="13" fill="#0e7c86" stroke="#fff" stroke-width="2"/><rect x="7.5" y="10.5" width="15" height="10.5" rx="2" fill="#fff"/><rect x="11.5" y="8.5" width="7" height="3" rx="1" fill="#fff"/><circle cx="15" cy="15.8" r="3.2" fill="#0e7c86"/><circle cx="15" cy="15.8" r="1.6" fill="#fff"/>`
     : tipo === "waypoint" ? `<path d="M9 27 V4.5" stroke="#000" stroke-width="2" stroke-linecap="round"/><path d="M9.6 4.6 H24.5 L21 9.2 L24.5 13.8 H9.6 Z" fill="#7b2cbf" stroke="#000" stroke-width="1.1" stroke-linejoin="round"/><circle cx="9" cy="27" r="2.2" fill="#7b2cbf" stroke="#fff" stroke-width="1"/>`
+    : tipo === "ubicacion" && typeof volSvg === "function"   // ubicación en vivo de un integrante: el icono de voluntario Cruz Roja
+      ? `<circle cx="15" cy="15" r="13.6" fill="#fff" stroke="#1a73e8" stroke-width="2.4"/>${volSvg(4.6, 4, 21)}`
     : `<circle cx="15" cy="15" r="9" fill="#1a73e8" stroke="#fff" stroke-width="3"/>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 30 30">${b}</svg>`;
 }
