@@ -160,12 +160,12 @@ leg.addTo(map);
 // buildings: density squares far away, outlines from zoom 15 (inside the analysed area in red)
 const dens = L.layerGroup(); let densBuilt = false;
 const DENS = [[1, "#fde0c5"], [5, "#facba6"], [15, "#f59e72"], [40, "#e8605a"], [100, "#c8102e"], [250, "#7a0a1c"]];
-function buildDens(){ if (densBuilt) return; densBuilt = true;
+function buildDens(){ if (densBuilt || !S.res) return; densBuilt = true;
   for (const [i, j, n] of S.res.c) { let col = DENS[0][1]; for (const [t, c] of DENS) if (n >= t) col = c;
     L.rectangle([[i / 100, j / 100], [(i + 1) / 100, (j + 1) / 100]], {renderer:rEdif, stroke:false, fillColor:col, fillOpacity:.62, interactive:false}).addTo(dens); } }
 const shown = new Map(); let edifTimer = 0;
 async function drawEdif(){
-  const g = LAY.edif.g; if (!map.hasLayer(g)) return;
+  const g = LAY.edif.g; if (!map.hasLayer(g) || !S.res) return;
   if (map.getZoom() < 15) { for (const [, l] of shown) g.removeLayer(l); shown.clear(); buildDens(); if (!g.hasLayer(dens)) g.addLayer(dens); legend(); return; }
   g.removeLayer(dens);
   const b = map.getBounds(), keys = tileKeys({s:b.getSouth(), n:b.getNorth(), w:b.getWest(), e:b.getEast()}).slice(0, 30);
@@ -188,7 +188,7 @@ function legend(){ const d = $("#leg"); if (!d) return; const rows = [];
 
 // places, events, vehicles, landslides
 const pin = (e, c, s = 22) => L.divIcon({className:"", html:`<div class="pin" style="width:${s}px;height:${s}px;background:${c};font-size:${s * .52}px">${e}</div>`, iconSize:[s, s], iconAnchor:[s / 2, s / 2]});
-function drawLug(){ const g = LAY.lug.g; g.clearLayers(); if (map.getZoom() < 12) return;
+function drawLug(){ const g = LAY.lug.g; g.clearLayers(); if (map.getZoom() < 12 || !S.osm) return;
   for (const p of S.osm.p) { if (!S.catOn.has(p[2])) continue; const c = CAT[p[2]];
     L.circleMarker([p[0], p[1]], {renderer:rPts, radius:5.5, weight:1.5, color:"#fff", fillColor:c[2], fillOpacity:.95})
       .bindTooltip(`${c[1]} <b>${esc(p[3] || c[0])}</b><br><span class="hint">${esc(c[0])}${p[4] ? " · " + esc(p[4]) : ""}</span>`, {className:"an"}).addTo(g); } }
@@ -205,7 +205,7 @@ function drawMun(){ const g = LAY.mun.g; g.clearLayers();
   S.lim.mun.forEach(([n, , gj], i) => L.polygon(gjToPolys(gj), {pane:"unid", weight:1.2, color:"#0b2a5b", opacity:.55, fill:true, fillOpacity:0, dashArray:"4 3"})
     .bindTooltip(`<b>${esc(n)}</b>`, {sticky:true, className:"an"}).on("click", () => { if (!S.draw) pickUnidad("m", i); }).addTo(g)); }
 const verLayers = []; let verBuilt = false;
-function drawVer(){ const g = LAY.ver.g; if (!map.hasLayer(g)) return;
+function drawVer(){ const g = LAY.ver.g; if (!map.hasLayer(g) || !S.lim) return;
   if (map.getZoom() < 11) { g.clearLayers(); verBuilt = false; return; }
   if (verBuilt) return; verBuilt = true;
   S.lim.v.forEach((f, vi) => L.polygon(f[2].map(p => p.map(decPoly)), {pane:"unid", weight:.8, color:"#2e7d32", opacity:.7, fillOpacity:0})
@@ -239,31 +239,32 @@ function render(r){
   const ppl = r.edif.n ? r.edif.p / r.edif.n : 0;
   $("#res").innerHTML = `
     <div class="res-h"><div class="tt"><h2 title="${esc(z.label)}">${esc(z.label)}</h2>
-      <div class="hint">${z.sub ? esc(z.sub) + " · " : ""}${fmtArea(r.area)} · ${r.motor === "postgis" ? "calculado en PostGIS" : "calculado en el navegador"}${r.aprox ? " (aproximado, área muy grande)" : ""}</div></div>
+      <div class="hint">${z.sub ? esc(z.sub) + " · " : ""}${r.motor === "postgis" ? "calculado en PostGIS" : "calculado en el navegador"}${r.aprox ? " (aproximado, área muy grande)" : ""}</div></div>
       <button type="button" class="btn sm" id="clr" title="Quitar el área">✕</button></div>
     <div class="kpis">
-      <div class="kpi big"><span class="e">👥</span><div class="v">${fmt(r.edif.p)}</div><div class="l">personas estimadas (GHS-POP 2025)</div></div>
-      <div class="kpi red"><span class="e">🏠</span><div class="v">${fmt(r.edif.n)}</div><div class="l">edificaciones (techos)</div></div>
-      <div class="kpi"><span class="e">📐</span><div class="v">${fmtArea(r.edif.a)}</div><div class="l">de techos${r.edif.n ? ` · ${fmt1(ppl)} pers./edif.` : ""}</div></div>
-      <div class="kpi"><span class="e">🛣️</span><div class="v">${fmt1(viaKm)} km</div><div class="l">de vías${r.vias[0] + r.vias[1] ? ` · ${fmt1((r.vias[0] + r.vias[1]) / 1000)} km principales` : ""}</div></div>
-      <div class="kpi"><span class="e">⛰️</span><div class="v">${fmt(r.mm.length)}</div><div class="l">movimientos en masa históricos</div></div>
+      <div class="kpi big"><span class="e">👥</span><div class="v">${fmt(r.edif.p)}</div><div class="l">personas estimadas en el área${r.edif.n ? ` · ${fmt1(ppl)} personas por edificación` : ""}</div><div class="fu">GHS-POP 2025 (JRC, Comisión Europea)</div></div>
+      <div class="kpi red"><span class="e">🏠</span><div class="v">${fmt(r.edif.n)}</div><div class="l">edificaciones (techos detectados)</div><div class="fu">Google Open Buildings</div></div>
+      <div class="kpi"><span class="e">🗺️</span><div class="v">${fmtArea(r.area)}</div><div class="l">tamaño del área analizada</div><div class="fu">${z.unidad ? "Límite DANE" : "Área elegida"}</div></div>
+      <div class="kpi"><span class="e">📐</span><div class="v">${fmtArea(r.edif.a)}</div><div class="l">área construida: suma de todos los techos${r.area ? ` (${fmt1(100 * r.edif.a / r.area)} % del área)` : ""}</div><div class="fu">Google Open Buildings</div></div>
+      <div class="kpi"><span class="e">🛣️</span><div class="v">${fmt1(viaKm)} km</div><div class="l">de vías${r.vias[0] + r.vias[1] ? `, de ellos ${fmt1((r.vias[0] + r.vias[1]) / 1000)} km primarias y secundarias` : ""}</div><div class="fu">OpenStreetMap · INVÍAS</div></div>
+      <div class="kpi"><span class="e">⛰️</span><div class="v">${fmt(r.mm.length)}</div><div class="l">movimientos en masa ya registrados en el área</div><div class="fu">SGC · inventario SIMMA</div></div>
     </div>
-    <h3>Lugares importantes <span style="text-transform:none;font-weight:400">(${fmt(r.lug.length)})</span></h3>
+    <h3>Lugares importantes <span class="src2">(${fmt(r.lug.length)}) · Fuente: OpenStreetMap</span></h3>
     ${order.length ? `<div class="chips" id="rchips">${order.map(k => `<button type="button" class="chip" data-c="${k}"><span class="d" style="background:${CAT[k][2]}">${CAT[k][1]}</span>${esc(CAT[k][0])} <b>${cats[k].length}</b></button>`).join("")}</div><div class="list" id="rlist" hidden></div>`
       : `<div class="hint">OpenStreetMap no tiene lugares marcados en esta área.</div>`}
-    <h3>Veredas y sectores</h3>
+    <h3>Veredas y sectores <span class="src2">· Límites DANE 2020 · personas GHS-POP</span></h3>
     ${unid.length ? unid.slice(0, 12).map(u => `<div class="bar"><span class="nm">${esc(u.v)} <span class="hint">· ${esc(u.m)}</span></span><span class="nb">${fmt(u.n)} edif. · ${fmt(u.p)} p.</span><div class="tr"><i style="width:${Math.max(2, 100 * u.n / maxU)}%"></i></div></div>`).join("")
       + (unid.length > 12 ? `<div class="hint">…y ${unid.length - 12} más (todas en el Excel)</div>` : "") : `<div class="hint">${r.aprox ? "No disponible para áreas tan grandes; use municipio o vereda." : "Sin edificaciones detectadas."}</div>`}
-    <h3>Eventos registrados en el área</h3>
+    <h3>Eventos registrados en el área <span class="src2">· Base de datos del SAT</span></h3>
     ${r.ev.length ? `<div class="list">${r.ev.map((e, i) => `<div class="li" data-ev="${i}"><span class="pin" style="width:20px;height:20px;background:${EST_COL[e.estado] || "#c8102e"};font-size:10px">🚨</span><span class="n">${esc(e.titulo || INC_TIPOS[e.tipo]?.[0] || "Evento")}</span><span class="s">${esc(INC_ESTADOS[e.estado] || "")} · ${esc(fechaEv(e))}</span></div>`).join("")}</div>`
       : `<div class="hint">Ningún evento del SAT tiene su punto dentro del área.</div>`}
-    ${r.veh.length ? `<h3>Vehículos más cercanos</h3><div class="list">${r.veh.map((v, i) => `<div class="li" data-veh="${i}"><span class="pin" style="width:20px;height:20px;background:#0b2a5b;font-size:10px">🚑</span><span class="n">${esc(v.nombre)}</span><span class="s">${fmtDist(v.d)} en línea recta · hace ${hace(v.creado)}</span></div>`).join("")}</div>` : ""}
+    ${r.veh.length ? `<h3>Vehículos más cercanos <span class="src2">· GPS en vivo del SAT</span></h3><div class="list">${r.veh.map((v, i) => `<div class="li" data-veh="${i}"><span class="pin" style="width:20px;height:20px;background:#0b2a5b;font-size:10px">🚑</span><span class="n">${esc(v.nombre)}</span><span class="s">${fmtDist(v.d)} en línea recta · hace ${hace(v.creado)}</span></div>`).join("")}</div>` : ""}
     <div class="actions">
       <button type="button" class="btn red" id="xls">⬇ Excel (EDAN)</button>
       <button type="button" class="btn" id="cpy">📋 Copiar resumen</button>
       <button type="button" class="btn" id="gjs">🗺️ Área (GeoJSON)</button>
     </div>
-    <div class="note">Cifras estimadas. Las edificaciones son techos detectados por Google en imágenes de satélite (no dicen si son viviendas, y en zonas rurales con árboles faltan algunas). La población es GHS-POP 2025 de cada vereda y cabecera repartida según el área de techos. Úselas para dimensionar, no como censo.</div>`;
+    <div class="note"><b>Fuentes:</b> edificaciones: Google Open Buildings v3 (CC BY 4.0), techos detectados en imágenes de satélite; no dicen si son viviendas y en zonas rurales con árboles faltan algunas. Personas: GHS-POP 2025 (JRC) de cada vereda y cabecera, repartida según el área de techos. Lugares y vías: © colaboradores de OpenStreetMap (ODbL). Límites: DANE. Movimientos en masa: SGC (SIMMA). Son estimaciones para dimensionar, no un censo.</div>`;
   $("#clr").onclick = () => { setZona(null); S.result = null; $("#res").innerHTML = `<div class="empty"><div class="big">🧭</div><div>Elija una herramienta para analizar otra área.</div></div>`; };
   $$("#rchips .chip").forEach(b => b.onclick = () => {
     const on = !b.classList.contains("on"); $$("#rchips .chip").forEach(x => x.classList.remove("on")); const l = $("#rlist");
@@ -280,12 +281,12 @@ function render(r){
 }
 function resumenTexto(r){
   const cats = {}; for (const p of r.lug) cats[p[2]] = (cats[p[2]] || 0) + 1;
-  return [`📊 *Análisis SAT Tolima: ${r.zona.label}*`, `Área: ${fmtArea(r.area)}`,
-    `🏠 Edificaciones: ${fmt(r.edif.n)}`, `👥 Personas estimadas: ${fmt(r.edif.p)}`,
+  return [`📊 *Análisis SAT Tolima: ${r.zona.label}*`,
+    `🗺️ Tamaño del área: ${fmtArea(r.area)}`, `🏠 Edificaciones: ${fmt(r.edif.n)}`, `👥 Personas estimadas: ${fmt(r.edif.p)}`,
     `🛣️ Vías: ${fmt1(r.vias.reduce((s, x) => s + x, 0) / 1000)} km`, `⛰️ Movimientos en masa históricos: ${r.mm.length}`,
     ...Object.keys(CAT).filter(k => cats[k]).map(k => `${CAT[k][1]} ${CAT[k][0]}: ${cats[k]}`),
     r.ev.length ? `🚨 Eventos en el área: ${r.ev.length}` : "",
-    `_Estimaciones: Google Open Buildings, GHS-POP 2025, OpenStreetMap._`].filter(Boolean).join("\n"); }
+    `_Fuentes: Google Open Buildings (edificaciones), GHS-POP 2025 (personas), OpenStreetMap (lugares y vías), DANE (límites), SGC SIMMA (movimientos en masa). Son estimaciones._`].filter(Boolean).join("\n"); }
 const archivo = s => "analisis-" + String(s).normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^\w]+/g, "-").replace(/^-|-$/g, "").toLowerCase().slice(0, 60);
 function descargar(blob, name){ const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); }
 function toast(t){ const d = document.createElement("div"); d.className = "toast"; d.textContent = t; document.body.append(d); setTimeout(() => d.remove(), 3500); }
@@ -306,7 +307,7 @@ async function exportXlsx(r){
   w0.addRow([`Generado ${new Date().toLocaleString("es-CO")}`]);
   w0.addRow([]);
   for (const [k, v] of [["Área analizada (km²)", +(r.area / 1e6).toFixed(3)], ["Edificaciones (techos)", r.edif.n], ["Personas estimadas", Math.round(r.edif.p)],
-    ["Área de techos (m²)", Math.round(r.edif.a)], ["Vías (km)", +(r.vias.reduce((s, x) => s + x, 0) / 1000).toFixed(2)],
+    ["Área construida: suma de techos (m²)", Math.round(r.edif.a)], ["Vías (km)", +(r.vias.reduce((s, x) => s + x, 0) / 1000).toFixed(2)],
     ...VIA_N.map((n, i) => ["   " + n + " (km)", +(r.vias[i] / 1000).toFixed(2)]), ["Movimientos en masa históricos (SIMMA)", r.mm.length],
     ["Lugares de OpenStreetMap", r.lug.length], ["Eventos del SAT en el área", r.ev.length]]) { const row = w0.addRow([k, v]); row.getCell(1).font = {bold:!k.startsWith("   ")}; row.getCell(2).numFmt = "#,##0.##"; }
   w0.addRow([]); w0.addRow(["Fuentes: Google Open Buildings v3 (CC BY 4.0), GHS-POP 2025 (JRC), OpenStreetMap (ODbL), DANE, SGC."]).font = {italic:true, size:9};
@@ -405,9 +406,9 @@ async function deslizamientos(m, mun){
   for (const r of rows) L.circleMarker([r.pt[0], r.pt[1]], {pane:"zona", radius:Math.min(22, 5 + 1.6 * Math.sqrt(r.n)), color:"#fff", weight:1.5, fillColor:"#c8102e", fillOpacity:.75}).bindTooltip(`<b>${esc(r.pt[3])}</b> · ${esc(r.pt[5])}<br>${fmt(r.n)} edificaciones · ${fmt(r.p)} personas a menos de ${m} m`, {className:"an"}).addTo(G.zona);
   if (rows.length) map.fitBounds(L.latLngBounds(rows.map(r => [r.pt[0], r.pt[1]])), {padding:[30, 30], maxZoom:14});
   $("#res").innerHTML = `<div class="res-h"><div class="tt"><h2>Cerca de deslizamientos${mun ? " · " + esc(mun) : ""}</h2><div class="hint">A menos de ${m} m de un movimiento en masa del SIMMA · ${S.motor === "postgis" && res ? "PostGIS" : "navegador"}</div></div></div>
-    <div class="kpis"><div class="kpi red"><span class="e">🏠</span><div class="v">${fmt(tot[0])}</div><div class="l">edificaciones cerca</div></div>
-      <div class="kpi big" style="grid-column:auto"><span class="e">👥</span><div class="v">${fmt(tot[1])}</div><div class="l">personas estimadas</div></div>
-      <div class="kpi" style="grid-column:1/-1"><span class="e">⛰️</span><div class="v">${fmt(rows.length)} <span style="font-size:14px;font-weight:500">de ${fmt(pts.length)}</span></div><div class="l">puntos con edificaciones cerca (círculos rojos: más grandes = más edificaciones)</div></div></div>
+    <div class="kpis"><div class="kpi red"><span class="e">🏠</span><div class="v">${fmt(tot[0])}</div><div class="l">edificaciones cerca</div><div class="fu">Google Open Buildings</div></div>
+      <div class="kpi big" style="grid-column:auto"><span class="e">👥</span><div class="v">${fmt(tot[1])}</div><div class="l">personas estimadas</div><div class="fu">GHS-POP 2025</div></div>
+      <div class="kpi" style="grid-column:1/-1"><span class="e">⛰️</span><div class="v">${fmt(rows.length)} <span style="font-size:14px;font-weight:500">de ${fmt(pts.length)}</span></div><div class="l">puntos con edificaciones cerca (círculos rojos: más grandes = más edificaciones)</div><div class="fu">SGC · inventario SIMMA</div></div></div>
     <h3>Por municipio</h3>${mu.map(([n, x]) => `<div class="bar"><span class="nm">${esc(n)} <span class="hint">· ${x.k} puntos</span></span><span class="nb">${fmt(x.n)} edif. · ${fmt(x.p)} p.</span><div class="tr"><i style="width:${Math.max(2, 100 * x.n / maxN)}%"></i></div></div>`).join("") || `<div class="hint">Ninguna edificación cerca.</div>`}
     <h3>Puntos con más edificaciones cerca</h3><div class="list">${rows.slice(0, 40).map((r, i) => `<div class="li" data-i="${i}"><span class="pin" style="width:18px;height:18px;background:${MM_COL[r.pt[2]] || "#8d5524"};font-size:9px">⛰️</span><span class="n">${esc(r.pt[3])} · ${esc(r.pt[5])}</span><span class="s">${fmt(r.n)} edif.</span></div>`).join("")}</div>
     <div class="actions"><button type="button" class="btn red" id="dx">⬇ Excel</button></div>
