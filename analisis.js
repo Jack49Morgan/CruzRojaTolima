@@ -69,10 +69,11 @@ const fmtArea = m2 => m2 < 1e6 ? `${fmt(m2 / 1e4 < 10 ? m2 : m2 / 1e4)} ${m2 / 1
 
 // ---------- data ----------
 const getJSON = async u => { const r = await fetch(u); if (!r.ok) throw new Error(u + ": " + r.status); return r.json(); };
+const TILE_OK = new Map();   // tiles already loaded, for finding the building under a tap
 async function tile(key){
   if (S.tiles.has(key)) return S.tiles.get(key);
   const p = getJSON(`${D}edif/${key}.json`).then(d => { const [i, j] = key.split("_").map(Number);
-    return d.b.map(b => ({lat:(i * 50000 + b[0]) / 1e6, lon:(j * 50000 + b[1]) / 1e6, a:b[2], p:b[3] / 10, m:b[4], v:b[5], r:b[6], f:b[7] || 0})); })
+    const bs = d.b.map(b => ({lat:(i * 50000 + b[0]) / 1e6, lon:(j * 50000 + b[1]) / 1e6, a:b[2], p:b[3] / 10, m:b[4], v:b[5], r:b[6], f:b[7] || 0})); TILE_OK.set(key, bs); return bs; })
     .catch(e => { S.tiles.delete(key); throw e; });
   S.tiles.set(key, p); return p; }
 function ringOf(b){ const out = []; let x = Math.round(b.lon * 1e6), y = Math.round(b.lat * 1e6);
@@ -159,8 +160,8 @@ const LAY = {
   ver:{n:"Veredas", d:"DANE 2020 · se ven desde zoom 11", e:"🌾", on:false, g:L.layerGroup()},
   mm:{n:"Movimientos en masa", d:"SGC · inventario SIMMA", e:"⛰️", on:false, g:L.layerGroup()},
   via:{n:"Vías", d:"OpenStreetMap · desde zoom 10", e:"🛣️", on:false, g:L.layerGroup()},
-  col:{n:"Sedes educativas", d:"MinEducación · con matrícula", e:"🏫", on:false, g:L.layerGroup()},
-  sal:{n:"Salud", d:"REPS · Minsalud", e:"🏥", on:false, g:L.layerGroup()},
+  col:{n:"Sedes educativas", d:"MinEducación · solo las de ubicación exacta", e:"🏫", on:false, g:L.layerGroup()},
+  sal:{n:"Salud", d:"REPS · Minsalud · solo los de ubicación exacta", e:"🏥", on:false, g:L.layerGroup()},
   cob:{n:"Cobertura del suelo", d:"ESA WorldCover 10 m · celdas de 1 km²", e:"🌳", on:false, g:L.layerGroup()},
   zppa:{n:"Protección producción de alimentos", d:"UPRA · ZPPA", e:"🛡️", on:false, g:L.layerGroup()},
 };
@@ -186,6 +187,10 @@ async function drawEdif(){
         L.polygon(ringOf(b), {renderer:rEdif, weight:ins ? 1 : .6, dashArray:b.f ? "3 2" : null, color:ins ? "#8a0b20" : "#0b2a5b", fillColor:ins ? "#e53950" : "#3a6db5", fillOpacity:ins ? .75 : .45, interactive:false}).addTo(lg); } })
       .catch(() => {}); }
   legend(); }
+const popEdif = (b, ins) => popCard("🏠 Edificación", ins ? "Dentro del área analizada" : "", [popRow("Área del techo", `${fmt(b.a)} m²`),
+  popRow("Altura estimada (3D)", `${fmt1(altura(b.a))} m`), popRow("Personas estimadas", fmt1(b.p)), popRow("Municipio", esc(munName(b.m))),
+  popRow("Vereda", esc(b.v >= 0 ? verName(b.v) : "Cabecera o centro poblado")), popRow("Coordenadas", `${b.lat.toFixed(6)}, ${b.lon.toFixed(6)}`)],
+  `Fuente: ${["Google Open Buildings", "Microsoft (vía Overture Maps)", "OpenStreetMap (vía Overture Maps)", "Esri (vía Overture Maps)"][b.f || 0]} · personas: GHS-POP 2025, repartidas por área de techo`);
 const redrawEdif = () => { for (const [, l] of shown) LAY.edif.g.removeLayer(l); shown.clear(); drawEdif(); };
 let lugZ = null;
 map.on("moveend zoomend", () => { clearTimeout(edifTimer); edifTimer = setTimeout(() => { drawEdif(); drawVer(); drawVias(); const z = map.getZoom() >= 12; if (z !== lugZ) { lugZ = z; drawLug(); } }, 120); });
@@ -195,34 +200,53 @@ function legend(){ const d = $("#leg"); if (!d) return; const rows = [];
   d.innerHTML = rows.join(""); d.hidden = !rows.length; }
 
 // places, events, vehicles, landslides
+// Popups: every feature opens a small card when tapped (not while drawing an area); built when tapped.
+const popRow = (k, v) => v === "" || v == null ? "" : `<div class="pr"><span>${k}</span><b>${v}</b></div>`;
+const popCard = (t, sub, rows, src) => `<div class="pc"><div class="pt">${t}</div>${sub ? `<div class="ps">${sub}</div>` : ""}${rows.join("")}${src ? `<div class="pf">${src}</div>` : ""}</div>`;
+function abrirPop(ll, html){ L.popup({className:"an", maxWidth:300, autoPanPadding:[24, 24]}).setLatLng(ll).setContent(typeof html === "function" ? html() : html).openOn(map); }
+function pop(layer, html){ layer.on("click", e => { if (S.draw) return; L.DomEvent.stopPropagation(e); abrirPop(layer.getLatLng ? layer.getLatLng() : e.latlng, html); }); return layer; }
 const pin = (e, c, s = 22) => L.divIcon({className:"", html:`<div class="pin" style="width:${s}px;height:${s}px;background:${c};font-size:${s * .52}px">${e}</div>`, iconSize:[s, s], iconAnchor:[s / 2, s / 2]});
 function drawLug(){ const g = LAY.lug.g; g.clearLayers(); if (map.getZoom() < 12 || !S.osm) return;
   for (const p of S.osm.p) { if (!S.catOn.has(p[2])) continue; const c = CAT[p[2]];
-    L.circleMarker([p[0], p[1]], {renderer:rPts, radius:5.5, weight:1.5, color:"#fff", fillColor:c[2], fillOpacity:.95})
-      .bindTooltip(`${c[1]} <b>${esc(p[3] || c[0])}</b><br><span class="hint">${esc(c[0])}${p[4] ? " · " + esc(p[4]) : ""}</span>`, {className:"an"}).addTo(g); } }
+    pop(L.circleMarker([p[0], p[1]], {renderer:rPts, radius:5.5, weight:1.5, color:"#fff", fillColor:c[2], fillOpacity:.95}), () => popLug(p)).addTo(g); } }
+const popLug = p => { const c = CAT[p[2]]; return popCard(`${c[1]} ${esc(p[3] || c[0])}`, esc(c[0]), [popRow("Etiqueta", esc(p[4])), popRow("Coordenadas", `${p[0].toFixed(5)}, ${p[1].toFixed(5)}`)],
+  `Fuente: <a href="https://www.openstreetmap.org/${esc(p[5])}" target="_blank" rel="noopener">OpenStreetMap</a>`); };
 function drawEv(){ const g = LAY.ev.g; g.clearLayers();
-  for (const e of S.eventos) if (Array.isArray(e.punto)) L.marker(e.punto, {icon:pin("🚨", EST_COL[e.estado] || "#c8102e", 24)})
-    .bindTooltip(`<b>${esc(e.titulo || "Evento")}</b><br>${esc(INC_TIPOS[e.tipo]?.[0] || "")} · ${esc(INC_ESTADOS[e.estado] || e.estado || "")}<br><span class="hint">${esc(e.municipio || "")} ${esc(fechaEv(e))}</span>`, {className:"an"}).addTo(g); }
+  for (const e of S.eventos) if (Array.isArray(e.punto)) pop(L.marker(e.punto, {icon:pin("🚨", EST_COL[e.estado] || "#c8102e", 24)}), () => popEv(e)).addTo(g); }
+const popEv = e => popCard(`🚨 ${esc(e.titulo || "Evento")}`, esc(INC_TIPOS[e.tipo]?.[0] || e.tipo || ""), [popRow("Estado", esc(INC_ESTADOS[e.estado] || e.estado || "")),
+  popRow("Municipio", esc(e.municipio || "")), popRow("Fecha", esc(fechaEv(e))), `<a class="pl" href="incidente.html?id=${encodeURIComponent(e.id)}" target="_blank" rel="noopener">Abrir el evento ↗</a>`], "Fuente: base de datos del SAT");
 function drawVeh(){ const g = LAY.veh.g; g.clearLayers();
-  for (const v of S.vehiculos) L.marker([v.lat, v.lon], {icon:pin("🚑", "#0b2a5b", 26)})
-    .bindTooltip(`<b>${esc(v.nombre)}</b><br><span class="hint">Hace ${hace(v.creado)}</span>`, {className:"an"}).addTo(g); }
+  for (const v of S.vehiculos) pop(L.marker([v.lat, v.lon], {icon:pin("🚑", "#0b2a5b", 26)}), () => popCard(`🚑 ${esc(v.nombre)}`, "Vehículo en vivo",
+    [popRow("Última posición", "hace " + hace(v.creado)), popRow("Coordenadas", `${(+v.lat).toFixed(5)}, ${(+v.lon).toFixed(5)}`)], "Fuente: GPS del SAT")).addTo(g); }
 function drawMM(){ const g = LAY.mm.g; g.clearLayers();
-  for (const m of S.lim.mm) L.circleMarker([m[0], m[1]], {renderer:rPts, radius:4.5, weight:1, color:"#fff", fillColor:MM_COL[m[2]] || "#8d5524", fillOpacity:.9})
-    .bindTooltip(`<b>${esc(m[3])}</b><br>${esc(m[5])} · SIMMA ${esc(m[4])}`, {className:"an"}).addTo(g); }
+  for (const m of S.lim.mm) pop(L.circleMarker([m[0], m[1]], {renderer:rPts, radius:4.5, weight:1, color:"#fff", fillColor:MM_COL[m[2]] || "#8d5524", fillOpacity:.9}),
+    () => popCard(`⛰️ ${esc(m[3])}`, esc(m[2] || "Movimiento en masa"), [popRow("Municipio", esc(m[5])), popRow("Código SIMMA", esc(m[4]))], "Fuente: SGC · inventario SIMMA")).addTo(g); }
 function drawMun(){ const g = LAY.mun.g; g.clearLayers();
-  S.lim.mun.forEach(([n, , gj], i) => L.polygon(gjToPolys(gj), {pane:"unid", weight:1.2, color:"#0b2a5b", opacity:.55, fill:true, fillOpacity:0, dashArray:"4 3"})
-    .bindTooltip(`<b>${esc(n)}</b>`, {sticky:true, className:"an"}).on("click", () => { if (!S.draw) pickUnidad("m", i); }).addTo(g)); }
+  S.lim.mun.forEach(([n, , gj], i) => L.polygon(gjToPolys(gj), {pane:"unid", weight:1.2, color:"#0b2a5b", opacity:.55, fill:false, dashArray:"4 3", interactive:false})
+    .addTo(g)); }
 const verLayers = []; let verBuilt = false;
 function drawVer(){ const g = LAY.ver.g; if (!map.hasLayer(g) || !S.lim) return;
   if (map.getZoom() < 11) { g.clearLayers(); verBuilt = false; return; }
   if (verBuilt) return; verBuilt = true;
-  S.lim.v.forEach((f, vi) => L.polygon(f[2].map(p => p.map(decPoly)), {pane:"unid", weight:.8, color:"#2e7d32", opacity:.7, fillOpacity:0})
-    .bindTooltip(`<b>${esc(f[1])}</b><br>${esc(S.lim.vm[f[0]])}`, {sticky:true, className:"an"}).on("click", () => { if (!S.draw) pickUnidad("v", vi); }).addTo(g)); }
+  S.lim.v.forEach((f, vi) => L.polygon(f[2].map(p => p.map(decPoly)), {pane:"unid", weight:.8, color:"#2e7d32", opacity:.7, fill:false, interactive:false}).addTo(g)); }
+// A tap that no point or road took: the building under it, else a UPRA zone or land-cover cell (when those layers are on),
+// else the vereda (layer on, zoom 11+) or municipio under it, which is then analysed.
+let VER_T = null;
+function tapMapa(ll){
+  const [la, lo] = ll;
+  if (map.hasLayer(LAY.edif.g) && map.getZoom() >= 15) for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) {
+    const bs = TILE_OK.get(`${Math.floor(la * 20) + di}_${Math.floor(lo * 20) + dj}`); if (!bs) continue;
+    for (const b of bs) if (Math.abs(b.lat - la) < .0006 && Math.abs(b.lon - lo) < .0006 && inRing(la, lo, ringOf(b))) return abrirPop(ll, popEdif(b, !!(S.zona && makeTest(S.zona)(b.lat, b.lon)))); }
+  if (tapAbiertos(ll)) return;
+  if (map.hasLayer(LAY.ver.g) && map.getZoom() >= 11) { VER_T ||= S.lim.v.map(f => makeTest({polys:f[2].map(p => p.map(decPoly))}));
+    const vi = VER_T.findIndex(t => t(la, lo)); if (vi >= 0) return pickUnidad("v", vi); }
+  if (map.hasLayer(LAY.mun.g) && AB.munTests) { const mi = AB.munAt(ll); if (mi >= 0) return pickUnidad("m", mi); } }
 let viasBuilt = false;
 async function drawVias(){ const g = LAY.via.g; if (!map.hasLayer(g)) return;
   if (map.getZoom() < 10) { g.clearLayers(); viasBuilt = false; return; }
   if (viasBuilt) return; viasBuilt = true; await vias();
-  for (const v of S.vias) if (v.c < 3 || map.getZoom() >= 12) L.polyline(v.pts, {renderer:rPts, color:VIA_C[v.c], weight:[3, 2.4, 1.4, 1][v.c], opacity:.9, interactive:false}).addTo(g); }
+  for (const v of S.vias) if (v.c < 3 || map.getZoom() >= 12) { const l = L.polyline(v.pts, {renderer:rPts, color:VIA_C[v.c], weight:[3, 2.4, 1.4, 1][v.c], opacity:.9});
+    l.on("click", e => { if (S.draw) return; L.DomEvent.stopPropagation(e); abrirPop(e.latlng, popCard(`🛣️ ${esc(v.n || VIA_N[v.c])}`, `Vía ${esc(VIA_N[v.c].toLowerCase())}`, [], "Fuente: OpenStreetMap · INVÍAS")); }); l.addTo(g); } }
 function hace(t){ const m = Math.round((Date.now() - new Date(t)) / 60000); return m < 60 ? `${m} min` : m < 1440 ? `${Math.round(m / 60)} h` : `${Math.round(m / 1440)} días`; }
 
 // ---------- zone + results ----------
@@ -282,8 +306,8 @@ function render(r){
     b.classList.add("on"); const ps = cats[b.dataset.c]; l.hidden = false;
     l.innerHTML = ps.map((p, i) => `<div class="li" data-i="${i}"><span class="n">${esc(p[3] || CAT[p[2]][0])}</span><span class="s">${esc(p[4] || "")}</span></div>`).join("");
     G.sel.clearLayers(); ps.forEach(p => L.circleMarker([p[0], p[1]], {radius:9, weight:3, color:CAT[p[2]][2], fill:false}).addTo(G.sel));
-    l.querySelectorAll(".li").forEach(x => x.onclick = () => { const p = ps[x.dataset.i]; map.setView([p[0], p[1]], Math.max(map.getZoom(), 17)); }); });
-  $$("#res [data-ev]").forEach(x => x.onclick = () => map.setView(r.ev[x.dataset.ev].punto, Math.max(map.getZoom(), 16)));
+    l.querySelectorAll(".li").forEach(x => x.onclick = () => { const p = ps[x.dataset.i]; map.setView([p[0], p[1]], Math.max(map.getZoom(), 17)); abrirPop([p[0], p[1]], popLug(p)); }); });
+  $$("#res [data-ev]").forEach(x => x.onclick = () => { const e = r.ev[x.dataset.ev]; map.setView(e.punto, Math.max(map.getZoom(), 16)); abrirPop(e.punto, popEv(e)); });
   $$("#res [data-veh]").forEach(x => x.onclick = () => { const v = r.veh[x.dataset.veh]; map.setView([v.lat, v.lon], Math.max(map.getZoom(), 14)); });
   $("#xls").onclick = () => exportXlsx(r).catch(e => toast(e.message));
   $("#cpy").onclick = () => navigator.clipboard.writeText(resumenTexto(r)).then(() => toast("Resumen copiado. Péguelo en WhatsApp o en un informe."), () => toast("No se pudo copiar."));
@@ -390,7 +414,7 @@ function paint(){ const d = S.draw; G.draw.clearLayers(); if (!d) return;
   const f = $("#fin"); if (f) f.disabled = d.pts.length < 3; }
 function finish(){ const d = S.draw; if (!d || d.pts.length < 3) return; const pts = d.pts; stopDraw();
   setZona({polys:[[pts]], label:"Área dibujada", sub:`${pts.length} vértices`}); }
-map.on("click", e => { const d = S.draw; if (!d) return; const ll = [e.latlng.lat, e.latlng.lng];
+map.on("click", e => { const d = S.draw; if (!d) return tapMapa([e.latlng.lat, e.latlng.lng]); const ll = [e.latlng.lat, e.latlng.lng];
   if (d.kind === "pt") return d.cb(ll);
   if (d.kind === "cir") { const m = +$("#dr").value; stopDraw(); setZona({polys:[[circle(ll, m)]], label:"Círculo dibujado", sub:`Radio ${fmtDist(m)}`}); return; }
   d.pts.push(ll);
@@ -416,7 +440,7 @@ async function deslizamientos(m, mun){
   const byMun = {}; for (const r of rows) { const x = byMun[r.pt[5]] ||= {n:0, p:0, k:0}; x.n += r.n; x.p += r.p; x.k++; }
   const mu = Object.entries(byMun).sort((a, b) => b[1].n - a[1].n), maxN = mu[0]?.[1].n || 1, tot = rows.reduce((s, r) => [s[0] + r.n, s[1] + r.p], [0, 0]);
   G.zona.clearLayers();
-  for (const r of rows) L.circleMarker([r.pt[0], r.pt[1]], {pane:"zona", radius:Math.min(22, 5 + 1.6 * Math.sqrt(r.n)), color:"#fff", weight:1.5, fillColor:"#c8102e", fillOpacity:.75}).bindTooltip(`<b>${esc(r.pt[3])}</b> · ${esc(r.pt[5])}<br>${fmt(r.n)} edificaciones · ${fmt(r.p)} personas a menos de ${m} m`, {className:"an"}).addTo(G.zona);
+  for (const r of rows) L.circleMarker([r.pt[0], r.pt[1]], {pane:"zona", radius:Math.min(22, 5 + 1.6 * Math.sqrt(r.n)), color:"#fff", weight:1.5, fillColor:"#c8102e", fillOpacity:.75}).on("click", e => { L.DomEvent.stopPropagation(e); abrirPop([r.pt[0], r.pt[1]], popCard(`⛰️ ${esc(r.pt[3])}`, esc(r.pt[5]), [popRow("Edificaciones a menos de " + m + " m", fmt(r.n)), popRow("Personas estimadas", fmt(r.p)), popRow("Código SIMMA", esc(r.pt[4]))], "Fuentes: SGC SIMMA · Google, Microsoft y OSM · GHS-POP")); }).addTo(G.zona);
   if (rows.length) map.fitBounds(L.latLngBounds(rows.map(r => [r.pt[0], r.pt[1]])), {padding:[30, 30], maxZoom:14});
   $("#res").innerHTML = `<div class="res-h"><div class="tt"><h2>Cerca de deslizamientos${mun ? " · " + esc(mun) : ""}</h2><div class="hint">A menos de ${m} m de un movimiento en masa del SIMMA · ${S.motor === "postgis" && res ? "PostGIS" : "navegador"}</div></div></div>
     <div class="kpis"><div class="kpi red"><span class="e">🏠</span><div class="v">${fmt(tot[0])}</div><div class="l">edificaciones cerca</div><div class="fu">Google · Microsoft · OSM</div></div>

@@ -139,6 +139,16 @@ select,input[type=number],input[type=text]{font:inherit;font-size:14px;padding:8
 .legend .r{display:flex;align-items:center;gap:6px}
 .legend i{width:12px;height:12px;border-radius:3px;display:inline-block}
 .leaflet-tooltip.an{font:12.5px/1.35 var(--sans);border-radius:8px}
+.leaflet-popup.an .leaflet-popup-content-wrapper{border-radius:12px;background:var(--panel);color:var(--fg)}
+.leaflet-popup.an .leaflet-popup-tip{background:var(--panel)}
+.leaflet-popup.an .leaflet-popup-content{margin:11px 13px;font:13px/1.4 var(--sans);min-width:190px}
+.pc .pt{font-weight:700;font-size:14px;line-height:1.3;padding-right:12px}
+.pc .ps{color:var(--muted);font-size:12px;margin:2px 0 6px}
+.pc .pr{display:flex;justify-content:space-between;gap:12px;padding:3px 0;border-top:1px solid var(--line);font-size:12.5px}
+.pc .pr span{color:var(--muted)} .pc .pr b{font-weight:600;text-align:right}
+.pc .pf{font-size:10.5px;color:var(--muted);margin-top:6px}
+.pc .pl{display:inline-block;margin-top:6px;font-weight:600;color:#c8102e}
+.li.nx{cursor:default;opacity:.8}
 .pin{display:grid;place-items:center;border-radius:50%;color:#fff;font-size:12px;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35)}
 .mapwrap{position:relative;min-height:0}
 .mapwrap #map{position:absolute;inset:0}
@@ -220,7 +230,7 @@ select,input[type=number],input[type=text]{font:inherit;font-size:14px;padding:8
       <div class="v3bar"><button type="button" class="btn" id="v3x">← Volver a 2D</button><span class="v3t">🧊 Vista 3D</span></div>
       <div class="v3foot"><div class="chips" id="v3s"></div><div id="v3n" class="v3n"></div></div></div></div>
 </div>
-<script src="analisis-abiertos.js?v=2"></script>
-<script src="analisis.js?v=8"></script>
+<script src="analisis-abiertos.js?v=3"></script>
+<script src="analisis.js?v=9"></script>
 </body>
 </html>
