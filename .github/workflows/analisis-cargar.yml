@@ -1,0 +1,42 @@
+name: Cargar datos de análisis (PostGIS)
+# Llena las tablas de supabase/analisis.sql (edificaciones, lugares de OSM, municipios y veredas) desde data/analisis/.
+# Antes, corra supabase/analisis.sql en Supabase > SQL Editor. Con "reconstruir" marcado, primero vuelve a descargar
+# Google Open Buildings y OpenStreetMap, rehace data/analisis/ y lo guarda en el repositorio.
+on:
+  workflow_dispatch:
+    inputs:
+      reconstruir:
+        description: "Volver a descargar Google Open Buildings y OpenStreetMap (tarda unos 10 minutos)"
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+    paths:
+      - data/analisis/resumen.json
+permissions:
+  contents: write
+jobs:
+  cargar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install --quiet shapely numpy pyarrow
+      - name: Reconstruir data/analisis
+        if: inputs.reconstruir
+        run: |
+          mkdir -p /tmp/gob /tmp/osm
+          for t in 8e3 8e5; do curl -sSf -o /tmp/gob/$t.csv.gz https://storage.googleapis.com/open-buildings-data/v3/polygons_s2_level_4_gzip/${t}_buildings.csv.gz; done
+          for l in education_facilities health_facilities points_of_interest airports populated_places; do
+            curl -sSf -o /tmp/osm/$l.parquet https://production-raw-data-api.s3.amazonaws.com/ISO3/COL/_layers/osm/$l.parquet; done
+          python3 tools/analisis_gob_bbox.py /tmp/gob/tolima.csv /tmp/gob/8e3.csv.gz /tmp/gob/8e5.csv.gz
+          python3 tools/analisis_datos.py /tmp/gob/tolima.csv /tmp/osm data/analisis
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A data/analisis
+          git diff --cached --quiet || (git commit -m "Actualizar datos de análisis (Google Open Buildings, OSM)" && git push)
+      - name: Cargar en Supabase
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          if [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then echo "Falta el secreto SUPABASE_SERVICE_ROLE_KEY"; exit 1; fi
+          python3 tools/analisis_cargar.py
