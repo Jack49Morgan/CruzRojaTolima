@@ -302,3 +302,8 @@ Para cambiar los umbrales siga editando `data/umbrales-lluvia.json` en GitHub: l
 3. Edge Functions > Secrets: `SMTP_USER` = ese Gmail, `SMTP_PASS` = la contraseña de aplicación (opcional `SMTP_FROM_NAME`).
 4. Edge Functions > Deploy a new function > nombre `enviar-reporte`, pegar `functions/enviar-reporte/index.ts`, dejar **Verify JWT activado**.
 El correo llega a la dirección con la que la persona inició sesión, con el PDF adjunto.
+
+## QGIS: administrar los datos desde el escritorio
+1. SQL Editor: correr [`qgis.sql`](qgis.sql) (usuario `qgis` y capas del esquema `qgis`).
+2. SQL Editor, aparte: `alter role qgis with password '…';` con una clave larga; luego borre esa consulta.
+3. Seguir la guía [`QGIS.md`](QGIS.md) (conexión por *Session pooler*, usuario `qgis.<ref del proyecto>`, SSL require).
