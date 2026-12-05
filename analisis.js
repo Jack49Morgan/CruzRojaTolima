@@ -131,25 +131,24 @@ const normMun = s => ({"san sebastián de mariquita":"mariquita", "armero":"arme
 
 // ---------- map ----------
 const map = L.map("map", {zoomControl:true, preferCanvas:true, zoomSnap:1}).setView([4.05, -75.25], 8);
-// Base map styles, shared by the 2D map (raster tiles) and the 3D view (MapLibre: CARTO's vector styles, the rest raster).
+// Base maps (same as before: Esri and OpenStreetMap), shared by the 2D map and the 3D view (as raster tiles).
 const OSM_A = '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>';
-const CARTO_A = '© <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a> ' + OSM_A;
+const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/";
 const STYLES = [
-  {n:"CARTO claro", t:"https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", a:CARTO_A, gl:"https://basemaps.cartocdn.com/gl/positron-gl-style/style.json"},
-  {n:"CARTO oscuro", t:"https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", a:CARTO_A, gl:"https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json", dark:true},
-  {n:"CARTO Voyager", t:"https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", a:CARTO_A, gl:"https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json"},
-  {n:"Esri satélite", t:"https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", a:"Imagen: Esri, Maxar", dark:true},
-  {n:"Esri topográfico", t:"https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}", a:"Mapa base: Esri"},
+  {n:"Topográfico", t:ESRI + "World_Topo_Map/MapServer/tile/{z}/{y}/{x}", a:"Mapa base: Esri", z:19},
+  {n:"Satélite", t:ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}", a:"Imagen: Esri, Maxar", z:19},
+  {n:"Calles (OSM)", t:"https://tile.openstreetmap.org/{z}/{x}/{y}.png", a:OSM_A, z:19},
+  {n:"Claro", t:ESRI + "Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", a:"Mapa base: Esri", z:16},
 ];
-const BASES = Object.fromEntries(STYLES.map(st => [st.n, L.tileLayer(st.t, {maxZoom:19, subdomains:"abcd", attribution:st.a})]));
-let styleN = matchMedia("(prefers-color-scheme: dark)").matches ? "CARTO oscuro" : "CARTO claro";
+const BASES = Object.fromEntries(STYLES.map(st => [st.n, L.tileLayer(st.t, {maxZoom:19, maxNativeZoom:st.z, attribution:st.a})]));
+let styleN = "Claro";
 let base = BASES[styleN].addTo(map);
 map.attributionControl.setPrefix(false);
 map.createPane("unid").style.zIndex = 380; map.createPane("edif").style.zIndex = 390; map.createPane("zona").style.zIndex = 420;
 const rEdif = L.canvas({pane:"edif", padding:.3}), rPts = L.canvas({padding:.3});
 const G = {zona:L.layerGroup().addTo(map), sel:L.layerGroup().addTo(map), draw:L.layerGroup().addTo(map)};
 const LAY = {
-  edif:{n:"Edificaciones", d:"Google Open Buildings", e:"🏠", on:true, g:L.layerGroup()},
+  edif:{n:"Edificaciones", d:"Google Open Buildings · desde zoom 15", e:"🏠", on:true, g:L.layerGroup()},
   lug:{n:"Lugares", d:"OpenStreetMap · desde zoom 12", e:"🏫", on:true, g:L.layerGroup()},
   ev:{n:"Eventos", d:"Base de datos del SAT (Postgres)", e:"🚨", on:true, g:L.layerGroup()},
   veh:{n:"Vehículos en vivo", d:"Base de datos del SAT (Postgres)", e:"🚑", on:true, g:L.layerGroup()},
@@ -166,17 +165,11 @@ const leg = L.control({position:"bottomright"});
 leg.onAdd = () => { const d = L.DomUtil.create("div", "legend"); d.id = "leg"; return d; };
 leg.addTo(map);
 
-// buildings: density squares far away, outlines from zoom 15 (inside the analysed area in red)
-const dens = L.layerGroup(); let densBuilt = false;
-const DENS = [[1, "#fde0c5"], [5, "#facba6"], [15, "#f59e72"], [40, "#e8605a"], [100, "#c8102e"], [250, "#7a0a1c"]];
-function buildDens(){ if (densBuilt || !S.res) return; densBuilt = true;
-  for (const [i, j, n] of S.res.c) { let col = DENS[0][1]; for (const [t, c] of DENS) if (n >= t) col = c;
-    L.rectangle([[i / 100, j / 100], [(i + 1) / 100, (j + 1) / 100]], {renderer:rEdif, stroke:false, fillColor:col, fillOpacity:.62, interactive:false}).addTo(dens); } }
+// buildings: outlines from zoom 15 (inside the analysed area in red); nothing further out
 const shown = new Map(); let edifTimer = 0;
 async function drawEdif(){
   const g = LAY.edif.g; if (!map.hasLayer(g) || !S.res) return;
-  if (map.getZoom() < 15) { for (const [, l] of shown) g.removeLayer(l); shown.clear(); buildDens(); if (!g.hasLayer(dens)) g.addLayer(dens); legend(); return; }
-  g.removeLayer(dens);
+  if (map.getZoom() < 15) { for (const [, l] of shown) g.removeLayer(l); shown.clear(); legend(); return; }
   const b = map.getBounds(), keys = tileKeys({s:b.getSouth(), n:b.getNorth(), w:b.getWest(), e:b.getEast()}).slice(0, 30);
   for (const [k, l] of shown) if (!keys.includes(k)) { g.removeLayer(l); shown.delete(k); }
   const test = S.zona ? makeTest(S.zona) : null;
@@ -190,9 +183,7 @@ const redrawEdif = () => { for (const [, l] of shown) LAY.edif.g.removeLayer(l);
 let lugZ = null;
 map.on("moveend zoomend", () => { clearTimeout(edifTimer); edifTimer = setTimeout(() => { drawEdif(); drawVer(); drawVias(); const z = map.getZoom() >= 12; if (z !== lugZ) { lugZ = z; drawLug(); } }, 120); });
 function legend(){ const d = $("#leg"); if (!d) return; const rows = [];
-  if (map.hasLayer(LAY.edif.g)) rows.push(map.getZoom() < 15
-    ? `<b>Edificaciones por km²</b>` + DENS.map(([t, c], i) => `<div class="r"><i style="background:${c}"></i>${t}${DENS[i + 1] ? "–" + (DENS[i + 1][0] - 1) : "+"}</div>`).join("") + `<div class="hint" style="font-size:11px">Acérquese para ver cada techo</div>`
-    : `<b>Edificaciones</b><div class="r"><i style="background:#3a6db5"></i>Techo (Google)</div>${S.zona ? `<div class="r"><i style="background:#e53950"></i>Dentro del área</div>` : ""}`);
+  if (map.hasLayer(LAY.edif.g)) if (map.getZoom() >= 15) rows.push(`<b>Edificaciones</b><div class="r"><i style="background:#3a6db5"></i>Techo (Google)</div>${S.zona ? `<div class="r"><i style="background:#e53950"></i>Dentro del área</div>` : ""}`);
   d.innerHTML = rows.join(""); d.hidden = !rows.length; }
 
 // places, events, vehicles, landslides
@@ -440,7 +431,7 @@ const TERRAIN = {type:"raster-dem", tiles:["https://s3.amazonaws.com/elevation-t
   attribution:'Relieve: <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Mapzen/AWS Terrain Tiles</a>'};
 const V3 = {map:null, data:null,
   styleObj(){ const st = STYLES.find(x => x.n === styleN);
-    return st.gl || {version:8, glyphs:"https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf", sources:{base:{type:"raster", tiles:[st.t.replace("{s}", "a").replace("{r}", "@2x")], tileSize:256, attribution:st.a, maxzoom:19}}, layers:[{id:"base", type:"raster", source:"base"}]}; },
+    return {version:8, glyphs:"https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf", sources:{base:{type:"raster", tiles:[st.t], tileSize:256, attribution:st.a, maxzoom:st.z}}, layers:[{id:"base", type:"raster", source:"base"}]}; },
   style(){ this.map.setStyle(this.styleObj()); this.map.once("styledata", () => this.layers()); $$("#v3s button").forEach(x => x.classList.toggle("on", x.dataset.s === styleN)); },
   layers(){ const m = this.map; if (!m.isStyleLoaded()) return m.once("idle", () => this.layers());
     if (!m.getSource("dem")) { m.addSource("dem", TERRAIN); m.setTerrain({source:"dem", exaggeration:1.4}); }
