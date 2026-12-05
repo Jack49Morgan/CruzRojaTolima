@@ -46,10 +46,27 @@ const OP_CATS = [
     {k:"agua",     n:"Agua / hidrante", g:"point", c:"#1f6fb2", e:"💧"},
     {k:"texto",    n:"Texto en el mapa", g:"point", c:"#111111", e:"🏷️", label:true},
   ]},
+  {grupo:"Recursos · Cruz Roja", items:[
+    {k:"cr_amb",  n:"Ambulancia · Cruz Roja", g:"point", c:"#c8102e", s:"rec", inst:"cr", e:"🚑", rn:"Ambulancia"},
+    {k:"cr_veh",  n:"Vehículo · Cruz Roja", g:"point", c:"#c8102e", s:"rec", inst:"cr", e:"🚙", rn:"Vehículo"},
+    {k:"cr_per",  n:"Equipo / voluntarios · Cruz Roja", g:"point", c:"#c8102e", s:"rec", inst:"cr", e:"👥", rn:"Equipo de voluntarios"},
+  ]},
+  {grupo:"Recursos · Defensa Civil", items:[
+    {k:"dc_veh",  n:"Vehículo · Defensa Civil", g:"point", c:"#f47b20", s:"rec", inst:"dc", e:"🚙", rn:"Vehículo"},
+    {k:"dc_per",  n:"Equipo / voluntarios · Defensa Civil", g:"point", c:"#f47b20", s:"rec", inst:"dc", e:"👥", rn:"Equipo de voluntarios"},
+    {k:"dc_bote", n:"Embarcación · Defensa Civil", g:"point", c:"#f47b20", s:"rec", inst:"dc", e:"🚤", rn:"Embarcación"},
+  ]},
+  {grupo:"Recursos · Bomberos", items:[
+    {k:"bom_maq", n:"Máquina extintora · Bomberos", g:"point", c:"#b71c1c", s:"rec", inst:"bom", e:"🚒", rn:"Máquina extintora"},
+    {k:"bom_veh", n:"Vehículo de rescate · Bomberos", g:"point", c:"#b71c1c", s:"rec", inst:"bom", e:"🚙", rn:"Vehículo de rescate"},
+    {k:"bom_per", n:"Equipo de bomberos", g:"point", c:"#b71c1c", s:"rec", inst:"bom", e:"👥", rn:"Equipo de bomberos"},
+  ]},
   {grupo:"Medición", items:[
     {k:"volumen",  n:"Volumen (corte y relleno)", g:"polygon", c:"#7b2cbf", f:.06, d:"5 4", w:2.5, desc:"Dibuje el contorno sobre un modelo de elevación (DSM/DTM) para medir el volumen de escombro, derrumbe o hundimiento"},
   ]},
 ];
+// instituciones de los recursos: color del borde y sello en la esquina del símbolo
+const OP_INST = {cr:{n:"Cruz Roja", c:"#c8102e"}, dc:{n:"Defensa Civil", c:"#f47b20"}, bom:{n:"Bomberos", c:"#b71c1c"}};
 // a point symbol as SVG (the map, the legend and the GeoPDF all draw the same picture). txt: the helipunto number
 function opSymbol(cat, size = 30, txt){
   const S = size, t = txt || cat.t || "", fs = t.length > 2 ? 9.6 : t.length > 1 ? 12.5 : 15.5;
@@ -63,6 +80,11 @@ function opSymbol(cat, size = 30, txt){
     <path d="M15 5.4 L24.4 22.4 H5.6 Z" fill="#f4efe4" stroke="#333" stroke-width="1.3" stroke-linejoin="round"/>
     <path d="M15 18.4 L12.9 22.4 H17.1 Z" fill="#333"/>
     <path d="M13.7 10.4h2.6v2.5h2.5v2.6h-2.5v2.5h-2.6v-2.5h-2.5v-2.6h2.5z" fill="#e4002b"/>`;
+  else if (cat.s === "rec") { const I = OP_INST[cat.inst] || {c:cat.c};
+    const sello = cat.inst === "cr" ? `<circle cx="24.2" cy="24.2" r="5.4" fill="#fff" stroke="#c8102e" stroke-width="1"/><path d="M23.1 21.1h2.2v2h2v2.2h-2v2h-2.2v-2h-2v-2.2h2z" fill="#c8102e"/>`
+      : cat.inst === "dc" ? `<circle cx="24.2" cy="24.2" r="5.4" fill="#f47b20" stroke="#fff" stroke-width=".8"/><path d="M24.2 20.6 L27.5 26.4 H20.9 Z" fill="#1d4f9c"/>`
+      : `<circle cx="24.2" cy="24.2" r="5.4" fill="#b71c1c" stroke="#fff" stroke-width=".8"/><text x="24.2" y="26.9" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="700" font-size="7.4" fill="#fff">B</text>`;
+    body = `<rect x="1.6" y="1.6" width="26.8" height="26.8" rx="6" fill="#fff" stroke="${I.c}" stroke-width="2.8"/><text x="13.6" y="19" text-anchor="middle" font-size="14">${cat.e}</text>${sello}`; }
   else body = `<circle cx="15" cy="15" r="13" fill="${cat.c}" stroke="#fff" stroke-width="2"/><text x="15" y="20.2" text-anchor="middle" font-size="14">${cat.e || ""}</text>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${S}" height="${S}" viewBox="0 0 30 30">${body}</svg>`;
 }
