@@ -20,7 +20,7 @@
 <script src="vendor/proj4-2.15.0/proj4.js" data-export="drop"></script>
 <script src="mapadd.js?v=2" data-export="drop"></script>
 <script src="vendor/geotiff-2.1.3/geotiff.js" data-export="inline"></script>
-<script src="operativo.js?v=7" data-export="inline"></script>
+<script src="operativo.js?v=8" data-export="inline"></script>
 <script src="opdem.js?v=1" data-export="inline"></script>
 <script src="opexport.js?v=5" data-export="inline"></script>
 <style>
@@ -192,8 +192,55 @@ dialog .ft{display:flex;gap:8px;justify-content:flex-end;padding:10px 14px;borde
 .links .l{border:1px solid var(--line);border-radius:8px;padding:7px 9px;font-size:13px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .links .l code{font:12px var(--mono);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
+/* evento vinculado: tarjeta a la izquierda del panel */
+#evbox{width:310px;flex:none;border-left:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0;--c:#616161}
+#evbox .evh{padding:9px 12px 10px;border-top:5px solid var(--c);border-bottom:1px solid var(--line);flex:none}
+#evbox .evk{display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--red);margin-bottom:4px}
+#evbox .evk span{flex:1}
+#evbox .evk .btn{padding:1px 8px;font-size:13px}
+#evbox .evn{display:flex;gap:8px;align-items:flex-start}
+#evbox .evn b{flex:1;font-size:15.5px;line-height:1.25}
+.evst{flex:none;font-size:11px;font-weight:600;padding:2px 8px;border-radius:99px;color:#fff;background:#757575}
+.evst.st-activo{background:var(--red)} .evst.st-controlado{background:#0b2a5b} .evst.st-cerrado{background:#757575} .evst.st-imp{background:#e65100}
+#evbox .evt{color:var(--c);font-weight:700}
+#evbox .evemo{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px;font-size:15px}#evbox .evemo b{font-size:13px;margin-left:2px}
+#evbox .evb{overflow:auto;padding:10px 12px;flex:1;min-height:0;-webkit-overflow-scrolling:touch}
+#evbox .evb h4{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--red);margin:12px 0 6px}
+#evbox .evb h4:first-child{margin-top:0}
+#evbox .evdesc{margin:0 0 8px;white-space:pre-wrap;font-size:13.5px}
+#evbox .evimp{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px}
+#evbox ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+#evbox li{border-left:3px solid var(--line);padding:3px 0 3px 8px;font-size:13.5px}
+#evbox li time{display:block;font-size:11.5px;font-weight:600;color:var(--muted)}
+#evbox li .um{display:block;font-size:12px;color:var(--muted)}
+#evbox li.nuevo{border-left-color:var(--red);background:#c8102e14;animation:evnew 2s ease-out 3}
+@keyframes evnew{50%{background:#c8102e30}}
+#evbox .evfotos{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}
+#evbox .evfotos img{width:58px;height:58px;object-fit:cover;border-radius:6px;cursor:zoom-in;display:block;background:var(--bg)}
+#evbox .evbt{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+#evbox .evq textarea{min-height:52px;font-size:13.5px}
+#evbox .evq .r{display:flex;gap:6px;align-items:center;margin-top:5px}
+#evbox .evpie{font-size:11.5px;color:var(--muted);padding:6px 12px;border-top:1px solid var(--line);flex:none;display:flex;gap:6px;align-items:center}
+#evbox .evpie i{width:8px;height:8px;border-radius:50%;background:#2f8f6b;flex:none}#evbox .evpie i.off{background:#9a6400}
+#evbox.min{width:42px;cursor:pointer}
+#evbox.min .evb,#evbox.min .evpie,#evbox.min .evh>*:not(.evk){display:none}
+#evbox.min .evh{border-bottom:0;padding:8px 4px;flex:1}
+#evbox.min .evk{flex-direction:column;gap:10px}#evbox.min .evk span{writing-mode:vertical-rl;transform:rotate(180deg);flex:none;white-space:nowrap;color:var(--fg);text-transform:none;letter-spacing:0;font-size:13px}
+.evlist{display:grid;gap:6px;max-height:55vh;overflow:auto;margin-top:8px}
+.evlist button{font:inherit;text-align:left;border:1px solid var(--line);border-left:5px solid var(--c);border-radius:8px;background:var(--bg);color:var(--fg);padding:7px 9px;cursor:pointer;display:grid;gap:2px}
+.evlist button.on{outline:3px solid var(--navy)}
+.evlist button small{color:var(--muted)}
+.evpin{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--c);border:3px solid #fff;box-shadow:0 1px 5px #0008;font-size:15px}
+
 body.ro .ed{display:none!important}
 body:not(.ro) .roonly{display:none!important}
+@media (max-width:900px){
+  #evbox{width:auto;border-left:0;border-top:1px solid var(--line);max-height:36vh}
+  #evbox.min{width:auto;max-height:none}
+  #evbox.min .evh{padding:6px 12px}
+  #evbox.min .evk{flex-direction:row}#evbox.min .evk span{writing-mode:initial;transform:none;flex:1;overflow:hidden;text-overflow:ellipsis}
+}
+@media print{#evbox{display:none!important}}
 #sidetg{display:none}
 @media (max-width:900px){
   .stage{flex-direction:column}
@@ -246,6 +293,7 @@ dl.info>div{display:contents}
   <div class="t"><h1 id="title">🧭 Planificación de operativo</h1><div class="sub" id="sub">Cruz Roja Colombiana · Seccional Tolima</div></div>
   <span class="chip hide-s" id="saved" hidden></span>
   <button class="btn ed" id="sharebtn" type="button" hidden title="Enlace o archivo para que otros vean este plan sin cuenta">🔗 Compartir</button>
+  <button class="btn ed" id="evbtn" type="button" hidden title="Vincular un evento del SAT y ver sus actualizaciones al lado del plan">🚨 Evento</button>
   <button class="btn" id="dlbtn" type="button" hidden title="GeoPDF, GeoTIFF y KML para usar en el terreno (QField, QGIS, Google Earth)">⬇ Mapa</button>
   <button class="btn hide-s" id="printbtn" type="button" hidden title="Imprimir el mapa y la información del operativo">🖨️</button>
   <button class="btn" id="loginbtn" type="button" hidden>Entrar (equipo)</button>
@@ -270,6 +318,7 @@ dl.info>div{display:contents}
   <div id="cola" hidden></div>
   <button type="button" id="cnombre" hidden title="Cambiar su nombre"></button>
   <div id="quick" class="ed"></div></div>
+  <aside id="evbox" hidden></aside>
   <aside id="side">
     <div class="tabs">
       <button type="button" data-tab="zonas" class="on">Mapa</button>
@@ -418,9 +467,10 @@ function openPlan(){
   lgd = L.control({position:"bottomleft"}); lgd.onAdd = () => { const c = L.DomUtil.create("div", "lgd" + (matchMedia("(max-width:900px)").matches ? " min" : "")); L.DomEvent.disableClickPropagation(c); L.DomEvent.disableScrollPropagation(c); return c; }; lgd.addTo(map);
   if (d.vista) map.setView(d.vista.c, d.vista.z); else fitAll(true);
   if (canEdit) { map.on("moveend", () => { d.vista = {c:[+map.getCenter().lat.toFixed(6), +map.getCenter().lng.toFixed(6)], z:map.getZoom()}; save(); }); initDraw(); }
-  drawOrthos(); drawVectors(); drawElems(); drawFotos(); panes(); campoStart(); altReadout();
+  drawOrthos(); drawVectors(); drawElems(); drawFotos(); panes(); campoStart(); altReadout(); evStart();
   $$(".tabs [data-tab]").forEach(b => b.onclick = () => { $$(".tabs [data-tab]").forEach(x => x.classList.toggle("on", x === b));
-    $$(".pane").forEach(p => p.hidden = p.id !== "p-" + b.dataset.tab); $("#side").classList.remove("min"); setTimeout(() => map.invalidateSize(), 50); });
+    $$(".pane").forEach(p => p.hidden = p.id !== "p-" + b.dataset.tab); $("#side").classList.remove("min"); $("#sidetg").textContent = "▾";
+    if (matchMedia("(max-width:900px)").matches && !$("#evbox").hidden && !$("#evbox").classList.contains("min")) { $("#evbox").classList.add("min"); evDraw(); } setTimeout(() => map.invalidateSize(), 50); });
   $("#sidetg").onclick = () => { const s = $("#side"); s.classList.toggle("min"); $("#sidetg").textContent = s.classList.contains("min") ? "▴" : "▾"; setTimeout(() => map.invalidateSize(), 50); };
 }
 function setTitle(){
@@ -704,7 +754,7 @@ function measure(e){
   return "";
 }
 function pinIcon(cat, e){
-  const sz = 32, num = symText(cat, e), lbl = e.nombre && !cat.label && e.nombre !== num ? `<div class="plbl">${esc(e.nombre)}</div>` : "";
+  const sz = 32, num = symText(cat, e), tx = [e.nombre !== num && e.nombre, cat.inst && e.cant > 1 && "×" + e.cant].filter(Boolean).join(" "), lbl = tx && !cat.label ? `<div class="plbl">${esc(tx)}</div>` : "";
   if (cat.label) return L.divIcon({className:"", html:`<div class="ptext">${esc(e.nombre || "Texto")}</div>`, iconSize:[0, 0]});
   return L.divIcon({className:"", iconSize:[sz, sz], iconAnchor:[sz / 2, sz / 2], html:`<div class="sym">${opSymbol(cat, sz, num)}</div>${lbl}`});
 }
@@ -786,10 +836,13 @@ function eraseTool(){
 function editElem(e, isNew){
   if (e.cat === "volumen") return volDialog(e);
   const kind = c => ({polygon:"pg", line:"ln", free:"ln", point:"pt", rings:"rings"})[c.g];
-  const cat = catOf(e), same = Object.values(OP_CAT).filter(c => kind(c) === kind(cat) && c.k !== "volumen");
+  const cat = catOf(e), same = Object.values(OP_CAT).filter(c => kind(c) === kind(cat) && c.k !== "volumen" && !c.inst === !cat.inst);
   dialog(isNew ? "Nuevo: " + cat.n : "Editar", `
-    <label class="f"><span>Nombre${cat.label ? " (texto que se ve en el mapa)" : ""}</span><input id="enom" value="${esc(e.nombre || "")}" placeholder="${esc(cat.n)}"></label>
+    <label class="f"><span>Nombre${cat.label ? " (texto que se ve en el mapa)" : ""}</span><input id="enom" value="${esc(e.nombre || "")}" placeholder="${esc(cat.inst ? "Móvil 20, Máquina 3, Grupo USAR…" : cat.n)}"></label>
     ${same.length > 1 ? `<label class="f"><span>Tipo</span><select id="ecat">${same.map(c => `<option value="${c.k}" ${c.k === e.cat ? "selected" : ""}>${esc(c.n)}</option>`).join("")}</select></label>` : ""}
+    ${cat.inst ? `<div style="display:grid;grid-template-columns:1fr 1fr 1.4fr;gap:8px"><label class="f"><span>Cantidad</span><input id="ecant" type="number" min="1" inputmode="numeric" value="${esc(e.cant || 1)}"></label>
+      <label class="f"><span>Personas</span><input id="epers" type="number" min="0" inputmode="numeric" value="${esc(e.pers || "")}" placeholder="—"></label>
+      <label class="f"><span>Estado (SCI)</span><select id="eest">${SCI_EST.map(x => `<option ${x === (e.est || "Asignado") ? "selected" : ""}>${x}</option>`).join("")}</select></label></div>` : ""}
     ${e.cat === "resaltar" ? resControls(e.st || resPref()) : ""}
     ${e.cat === "anillos" ? `<label class="f"><span>Radios en metros (caliente, tibia, fría)</span><input id="erad" inputmode="numeric" value="${esc((e.radios || []).join(", "))}"></label>` : ""}
     <label class="f"><span>Responsable / a cargo</span><input id="eresp" value="${esc(e.resp || "")}"></label>
@@ -804,6 +857,7 @@ function editElem(e, isNew){
     undoStack.push(before); undoBtn();
     e.nombre = $("#enom").value.trim(); e.resp = $("#eresp").value.trim(); e.nota = $("#enota").value.trim();
     if ($("#ecat")) e.cat = $("#ecat").value;
+    if ($("#ecant")) { e.cant = Math.max(1, Math.round(+$("#ecant").value || 1)); e.pers = Math.max(0, Math.round(+$("#epers").value || 0)) || null; e.est = $("#eest").value; }
     if ($("#erad")) { const r = $("#erad").value.split(/[,; ]+/).map(Number).filter(x => x > 0).slice(0, 5); if (r.length) e.radios = r; }
     if (e.cat === "resaltar") resPref(e.st);
     $("#dlg").close(); save(); drawElems(); panes(); };
@@ -1248,7 +1302,22 @@ function sci201Data(){
   const secs = SCI201.map(s => ({t:s.t, rows:s.f.filter(([k]) => i[k] || (k === "area" && m.zonas.length)).map(([k, n, t]) => [n, k === "area" && !i[k] ? m.zonas.map(z => z.join(": ")).join("\n") : val(k, t)])}));
   secs.splice(2, 0, {t:"Instalaciones y rutas (del mapa)", rows:[...m.inst.map(([a, b]) => [a, b]), ...m.rutas]});
   const org = Object.fromEntries(SCI_ORG.map(([k]) => [k, i[k] || ""]));
-  return {secs:secs.filter(s => s.rows.length), org, recursos:(i.recursosT || []).filter(r => r.r)};
+  const res = recMapa();
+  if (res.length) secs.splice(3, 0, {t:"Recursos en el mapa", rows:recResumen(res)});
+  return {secs:secs.filter(s => s.rows.length), org, recursos:[...res.map(e => recFila(e)), ...(i.recursosT || []).filter(r => r.r)]};
+}
+// recursos de Cruz Roja, Defensa Civil y Bomberos puestos en el mapa: van solos al registro SCI 211 y al resumen
+const recMapa = () => D().elementos.filter(e => OP_CAT[e.cat]?.inst);
+function recFila(e){ const c = OP_CAT[e.cat];
+  return {r:[e.nombre || c.rn, e.cant > 1 ? "×" + e.cant : "", e.pers ? e.pers + " personas" : ""].filter(Boolean).join(" · "), cat:c.rn,
+    inst:OP_INST[c.inst].n, asig:[e.resp, (e.nota || "").split("\n")[0]].filter(Boolean).join(" · "), est:e.est || "Asignado", mapa:true}; }
+const recPlural = (n, c) => { if (c < 2) return n; const [a, ...b] = n.split(" de ");
+  return [a.split(" ").map(w => /[aeiouáéó]$/.test(w) ? w + "s" : w.replace(/ón$/, "on") + "es").join(" "), ...b].join(" de "); };
+function recResumen(res){
+  return Object.entries(OP_INST).map(([k, I]) => { const xs = res.filter(e => OP_CAT[e.cat].inst === k); if (!xs.length) return null;
+    const by = {}; xs.forEach(e => { const n = OP_CAT[e.cat].rn; by[n] = (by[n] || 0) + (e.cant || 1); });
+    const pers = xs.reduce((s, e) => s + (e.pers || 0), 0);
+    return [I.n, Object.entries(by).map(([n, c]) => `${c} ${recPlural(n.toLowerCase(), c)}`).join(" · ") + (pers ? ` · ${pers} personas` : "")]; }).filter(Boolean);
 }
 function orgHtml(org){
   const box = (k, n) => `<div class="ob${org[k] ? "" : " empty"}"><span>${esc(n)}</span><b>${esc(org[k] || "—")}</b></div>`;
@@ -1286,12 +1355,12 @@ function paneInfo(){
       + (n === 0 ? `<h3>Instalaciones y rutas (del mapa)</h3>${m.inst.length || m.rutas.length ? `<dl class="info small">${[...m.inst, ...m.rutas].map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join("")}</dl>` : `<div class="muted small">Dibuje el PC, el Área de espera y las rutas de ingreso y egreso en la pestaña Mapa.</div>`}` : "")
       + (n === 2 ? `<button class="btn sm" type="button" id="clima">🌦️ Traer pronóstico</button>` : "")
       + (n === 2 ? `<h3>Organización</h3>${SCI_ORG.map(([k, nm]) => inp([k, nm, "input"])).join("")}
-        <h3>Recursos (registro SCI 211)</h3><div id="recs"></div><button class="btn sm" type="button" id="recadd">＋ Recurso</button>` : "")).join("");
+        <h3>Recursos (registro SCI 211)</h3>${recMapa().length ? `<div class="small muted" style="margin-bottom:4px">Del mapa (se editan tocando su símbolo):</div>${recHtml(recMapa().map(recFila))}<div class="small muted" style="margin:8px 0 4px">Otros recursos:</div>` : `<div class="small muted" style="margin-bottom:6px">Los recursos de Cruz Roja, Defensa Civil y Bomberos que ponga en el mapa aparecen aquí solos.</div>`}<datalist id="instl"><option>Cruz Roja</option><option>Defensa Civil</option><option>Bomberos</option><option>Policía</option><option>Ejército</option><option>Alcaldía / CMGRD</option></datalist><div id="recs"></div><button class="btn sm" type="button" id="recadd">＋ Recurso</button>` : "")).join("");
   p.querySelectorAll("[data-k]").forEach(el => el.oninput = () => { if (el.dataset.k === "__titulo") plan.titulo = el.value.trim() || "Plan de operativo"; else i[el.dataset.k] = el.value; setTitle(); save(); printInfo(); });
   const recs = () => { const box = $("#recs");
     box.innerHTML = i.recursosT.map((r, n) => `<div class="recrow" data-n="${n}">
       <input data-f="r" placeholder="Recurso (Móvil 20, equipo USAR…)" value="${esc(r.r || "")}" style="grid-column:1/3">
-      <input data-f="inst" placeholder="Institución" value="${esc(r.inst || "")}"><input data-f="asig" placeholder="Asignación / ubicación" value="${esc(r.asig || "")}">
+      <input data-f="inst" list="instl" placeholder="Institución" value="${esc(r.inst || "")}"><input data-f="asig" placeholder="Asignación / ubicación" value="${esc(r.asig || "")}">
       <input data-f="sol" type="time" title="Hora solicitado" value="${esc(r.sol || "")}"><input data-f="arr" type="time" title="Hora de llegada" value="${esc(r.arr || "")}">
       <select data-f="cat" title="Categoría del recurso"><option value="">Categoría…</option>${SCI_RCAT.map(x => `<option ${x === r.cat ? "selected" : ""}>${x}</option>`).join("")}</select>
       <select data-f="est">${[...SCI_EST, ...(r.est && !SCI_EST.includes(r.est) ? [r.est] : [])].map(x => `<option ${x === r.est ? "selected" : ""}>${x}</option>`).join("")}</select><button class="btn sm" type="button" data-rm title="Quitar">🗑️</button></div>`).join("");
@@ -1733,6 +1802,142 @@ function askBox(msg, {input, value = "", ok = "Aceptar", cancel = true} = {}){
 const ask = msg => askBox(msg, {ok:"Sí, borrar"});
 const askText = (msg, value) => askBox(msg, {input:" ", value});
 const aviso = msg => askBox(msg, {cancel:false});
+// ---------- evento vinculado (Eventos del SAT): tarjeta a la izquierda del panel, con sus actualizaciones en vivo ----------
+// plan.incidente_id = el evento; D().evento = la última copia (para el archivo web, el enlace sin señal y quien no puede leerlo)
+let EV = null, evFotos = [], evSeen = null, evLayer = null, evBusy = false, evT = null;
+const evHay = () => typeof IncStore !== "undefined" && !EMBED;
+const evWhen = s => s ? new Date(s).toLocaleString("es-CO", {timeZone:"America/Bogota", day:"numeric", month:"short", hour:"2-digit", minute:"2-digit"}) : "";
+const evAgo = s => { const m = Math.round((Date.now() - new Date(s)) / 6e4); return m < 1 ? "ahora" : m < 60 ? `hace ${m} min` : m < 1440 ? `hace ${Math.round(m / 60)} h` : evWhen(s); };
+function evVista(inc, ups){
+  const [tn, tc] = INC_TIPOS[inc.tipo] || INC_TIPOS.otro;
+  return {id:inc.id, titulo:inc.titulo || "Evento", tipoN:tn, color:inc.estado === "cerrado" ? "#8a8f8d" : tc, estado:inc.estado || "activo",
+    estadoN:INC_ESTADOS[inc.estado] || inc.estado || "", municipio:inc.municipio || "", lugar:inc.lugar || "", fecha:inc.fecha || null,
+    desc:inc.descripcion || "", aff:IncUtil.afectIconos(inc), imp:IncUtil.impacto(inc), resp:IncUtil.respCR(inc), registra:IncUtil.registra(inc) || "",
+    punto:inc.punto || null, geo:inc.geo || null, practica:!!inc.practica, actualizado:inc.actualizado || null,
+    ups:[...ups].sort((a, b) => a.creado < b.creado ? 1 : -1).map(u => ({id:u.id, creado:u.creado, texto:u.texto || "",
+      estadoN:u.estado ? INC_ESTADOS[u.estado] || u.estado : "", afect:u.afectados ? IncUtil.afect(u.afectados) : "", autor:u.autor ? IncUtil.autor(u.autor) : ""}))};
+}
+function evStart(){
+  if (canEdit) { $("#evbtn").hidden = false; $("#evbtn").onclick = () => plan.incidente_id ? evMin(!$("#evbox").classList.contains("min")) : evElegir(); }
+  const box = $("#evbox");
+  box.addEventListener("click", e => { if (box.classList.contains("min") && !e.target.closest("button")) evMin(false); });
+  if (matchMedia("(max-width:900px)").matches) box.classList.add("min");
+  evCargar();
+  if (!evHay()) return;
+  IncStore.onChange?.(() => { clearTimeout(evT); evT = setTimeout(evCargar, 1200); });
+  setInterval(() => { if (document.visibilityState === "visible") evCargar(); }, 30e3);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") evCargar(); });
+}
+async function evCargar(){
+  const id = plan.incidente_id;
+  if (!id) { EV = null; evSeen = null; return evDraw(); }
+  if (evBusy) return; evBusy = true;
+  const copia = D().evento && D().evento.id === id ? D().evento : null;
+  try {
+    if (!evHay() || OFFLINE) throw new Error("sin conexión");
+    const [inc, ups] = await Promise.all([IncStore.get(id), IncStore.updates(id)]);
+    if (!inc) { EV = copia ? {...copia, gone:true} : {id, titulo:"Evento no disponible", ups:[], gone:true}; }
+    else {
+      const v = evVista(inc, ups);
+      const nuevos = evSeen ? v.ups.filter(u => !evSeen.has(u.id)) : [];
+      evSeen = new Set(v.ups.map(u => u.id));
+      evFotos = IncStore.user() ? await IncStore.media(id).catch(() => []) : [];
+      if (canEdit && JSON.stringify(v) !== JSON.stringify(D().evento)) { D().evento = v; save(); }
+      EV = {...v, live:new Date().toISOString(), nuevos:new Set(nuevos.map(u => u.id))};
+      if (nuevos.length) toast(`🚨 Nueva actualización del evento: ${esc((nuevos[0].texto || nuevos[0].estadoN || nuevos[0].afect).slice(0, 90))}`);
+    }
+  } catch { EV = copia ? {...copia, stale:true} : {id, titulo:"Evento vinculado", ups:[], stale:true}; }
+  finally { evBusy = false; }
+  evDraw();
+}
+function evMin(on){ $("#evbox").classList.toggle("min", on);
+  // en el celular hay poco alto: el evento abierto recoge el panel del plan
+  if (!on && matchMedia("(max-width:900px)").matches) { $("#side").classList.add("min"); $("#sidetg").textContent = "▴"; }
+  evDraw(); setTimeout(() => map.invalidateSize(), 60); }
+function evDraw(){
+  const box = $("#evbox"), was = box.hidden;
+  if (!evLayer) evLayer = L.layerGroup().addTo(map);
+  evLayer.clearLayers();
+  box.hidden = !EV;
+  $("#evbtn").classList.toggle("on", !!EV);
+  if (was !== box.hidden) setTimeout(() => map.invalidateSize(), 60);
+  if (!EV) return;
+  const v = EV, min = box.classList.contains("min");
+  box.style.setProperty("--c", v.color || "#616161");
+  // en el mapa: el área del evento y su punto
+  if (v.geo) try { L.geoJSON(v.geo, {pane:"vector", interactive:false, style:{color:v.color, weight:2.5, dashArray:"6 4", fillColor:v.color, fillOpacity:.08}}).addTo(evLayer); } catch {}
+  if (v.punto) L.marker(v.punto, {pane:"lineas", title:v.titulo, bubblingMouseEvents:true, icon:L.divIcon({className:"", html:`<div class="evpin" style="--c:${esc(v.color)}">🚨</div>`, iconSize:[30, 30], iconAnchor:[15, 15]})})
+    .bindTooltip("Evento: " + esc(v.titulo)).on("click", () => { if (!drawing) evMin(false); }).addTo(evLayer);
+  const fotosDe = updId => evFotos.filter(m => (m.updId || null) === updId && /^image\//.test(m.type || "image/") && m.url)
+    .map(m => `<a href="${esc(m.url)}" target="_blank" rel="noopener"><img src="${esc(m.url)}" alt="" loading="lazy"></a>`).join("");
+  const propias = fotosDe(null);
+  const editor = evHay() && IncStore.user() && !v.gone && !OFFLINE;
+  box.innerHTML = `<div class="evh">
+      <div class="evk">🚨<span>${min ? esc(v.titulo) : "Evento vinculado"}</span><button class="btn sm" type="button" data-ev="min" title="${min ? "Mostrar el evento" : "Ocultar a un lado"}">${min ? (matchMedia("(max-width:900px)").matches ? "▴" : "◂") : (matchMedia("(max-width:900px)").matches ? "▾" : "▸")}</button></div>
+      <div class="evn"><b>${esc(v.titulo)}</b>${v.estadoN ? `<span class="evst st-${esc(v.estado)}">${esc(v.estadoN)}</span>` : ""}</div>
+      ${v.tipoN ? `<div class="small muted"><span class="evt">${esc(v.tipoN)}</span>${v.municipio ? " · " + esc(v.municipio) : ""}${v.lugar ? " · " + esc(v.lugar) : ""}<br>${esc(evWhen(v.fecha))}${v.registra ? " · " + esc(v.registra) : ""}${v.practica ? " · 🧪 Práctica" : ""}</div>` : ""}
+      ${v.aff?.length ? `<div class="evemo">${v.aff.map(a => `<span title="${esc(a.t)}">${a.e}${a.n != null ? `<b>${esc(a.n.toLocaleString("es-CO"))}</b>` : ""}</span>`).join("")}</div>` : ""}
+    </div>
+    <div class="evb">
+      ${v.gone ? `<div class="note" style="border-left-color:var(--bad)">Este evento ya no se puede ver (lo borraron o es una práctica solo para el equipo).${v.tipoN ? " Abajo, la última copia guardada." : ""}</div>` : ""}
+      ${v.desc ? `<p class="evdesc">${esc(v.desc)}</p>` : ""}
+      ${v.imp?.length || v.resp ? `<div class="evimp">${(v.imp || []).map(t => `<span class="evst st-imp">${esc(t)}</span>`).join("")}</div>${v.resp ? `<div class="small">${esc(v.resp)}</div>` : ""}` : ""}
+      ${propias ? `<div class="evfotos">${propias}</div>` : ""}
+      <h4>Actualizaciones${v.ups?.length ? ` (${v.ups.length})` : ""}</h4>
+      ${editor ? `<form class="evq"><textarea name="t" maxlength="4000" placeholder="Escriba una actualización del evento…"></textarea><div class="r"><button class="btn sm red" type="submit">Publicar</button><span class="small muted" data-ev="msg"></span></div></form>` : ""}
+      ${v.ups?.length ? `<ul>${v.ups.map(u => `<li class="${v.nuevos?.has(u.id) ? "nuevo" : ""}"><time title="${esc(evWhen(u.creado))}">${esc(evWhen(u.creado))}</time>${esc(u.texto || (u.estadoN ? "Estado: " + u.estadoN : u.afect))}
+        ${u.autor || (u.texto && (u.estadoN || u.afect)) ? `<span class="um">${esc([u.autor, u.texto && u.estadoN, u.texto && u.afect].filter(Boolean).join(" · "))}</span>` : ""}${fotosDe(u.id) ? `<div class="evfotos">${fotosDe(u.id)}</div>` : ""}</li>`).join("")}</ul>` : `<div class="small muted">Todavía no hay actualizaciones.</div>`}
+      <div class="evbt">
+        ${evHay() && !v.gone ? `<a class="btn sm" href="incidente.html?id=${encodeURIComponent(v.id)}" target="_blank" rel="noopener">Abrir evento ↗</a>` : ""}
+        ${v.punto || v.geo ? `<button class="btn sm" type="button" data-ev="mapa">📍 Ver en el mapa</button>` : ""}
+        ${canEdit ? `<button class="btn sm" type="button" data-ev="cambiar">Cambiar evento</button><button class="btn sm" type="button" data-ev="quitar">Quitar vínculo</button>` : ""}
+      </div>
+    </div>
+    <div class="evpie"><i class="${v.live ? "" : "off"}"></i>${v.live ? `En vivo · revisado ${esc(evAgo(v.live))}${v.actualizado ? ` · evento actualizado ${esc(evAgo(v.actualizado))}` : ""}` : `Copia guardada${v.actualizado ? " · evento actualizado " + esc(evWhen(v.actualizado)) : ""}`}</div>`;
+  box.querySelector("[data-ev=min]").onclick = e => { e.stopPropagation(); evMin(!min); };
+  box.querySelector("[data-ev=mapa]")?.addEventListener("click", () => { const b = L.latLngBounds([]);
+    if (v.geo) try { b.extend(L.geoJSON(v.geo).getBounds()); } catch {}
+    if (v.punto) b.extend(v.punto);
+    if (b.isValid()) map.fitBounds(b.pad(.3), {maxZoom:18}); });
+  box.querySelector("[data-ev=cambiar]")?.addEventListener("click", evElegir);
+  box.querySelector("[data-ev=quitar]")?.addEventListener("click", async () => {
+    if (!await askBox(`¿Quitar el vínculo con «${v.titulo}»? El evento no se borra.`, {ok:"Quitar vínculo"})) return;
+    plan.incidente_id = null; delete D().evento; save(true); evCargar(); });
+  const fm = box.querySelector(".evq");
+  if (fm) fm.onsubmit = async e => { e.preventDefault(); const t = fm.t.value.trim(), msg = fm.querySelector("[data-ev=msg]"); if (!t) return fm.t.focus();
+    fm.querySelector("button").disabled = true; msg.textContent = "Publicando…";
+    try { await IncStore.addUpdate(v.id, {texto:t}); fm.t.value = ""; await evCargar(); }
+    catch (err) { msg.textContent = "No se pudo publicar: " + err.message; fm.querySelector("button").disabled = false; } };
+}
+async function evElegir(){
+  dialog("🚨 Vincular un evento", `<p class="small" style="margin-top:0">El evento queda al lado del plan, con sus actualizaciones en vivo. También lo ve quien abre el enlace del plan.</p>
+    <input id="evq" placeholder="Buscar por nombre, municipio o tipo…" style="width:100%"><label class="small" style="display:flex;gap:6px;align-items:center;margin-top:6px"><input type="checkbox" id="evcer"> Mostrar también los cerrados</label>
+    <div class="evlist" id="evl"><div class="muted small">Cargando eventos…</div></div>`, [["Cancelar"]]);
+  let list = [];
+  try { list = await IncStore.list(); } catch (e) { $("#evl").innerHTML = `<div class="bad small">No se pudieron leer los eventos: ${esc(e.message)}</div>`; return; }
+  const norm = t => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  const draw = () => { const q = norm($("#evq").value), cer = $("#evcer").checked;
+    const rows = list.filter(i => (cer || i.estado !== "cerrado" || i.id === plan.incidente_id) && (!q || norm([i.titulo, i.municipio, i.lugar, (INC_TIPOS[i.tipo] || INC_TIPOS.otro)[0]].join(" ")).includes(q)));
+    $("#evl").innerHTML = rows.length ? rows.map(i => { const [tn, tc] = INC_TIPOS[i.tipo] || INC_TIPOS.otro;
+      return `<button type="button" data-id="${esc(i.id)}" class="${i.id === plan.incidente_id ? "on" : ""}" style="--c:${i.estado === "cerrado" ? "#8a8f8d" : tc}"><b>${esc(i.titulo)}</b>
+        <small>${esc(tn)} · ${esc(i.municipio || "")} · ${esc(evWhen(i.fecha))} · ${esc(INC_ESTADOS[i.estado] || i.estado || "")}${i.practica ? " · 🧪 Práctica" : ""}</small></button>`; }).join("")
+      : `<div class="muted small">${list.length ? "Ningún evento coincide." : "Todavía no hay eventos registrados."}</div>`;
+    $$("#evl [data-id]").forEach(b => b.onclick = () => evVincular(list.find(i => i.id === b.dataset.id))); };
+  $("#evq").oninput = draw; $("#evcer").onchange = draw; draw();
+}
+function evVincular(inc){
+  $("#dlg").close();
+  plan.incidente_id = inc.id; delete D().evento; evSeen = null;
+  // datos que faltan en el SCI 201, tomados del evento
+  const i = D().info, [tn] = INC_TIPOS[inc.tipo] || INC_TIPOS.otro;
+  if (!i.tipo) i.tipo = tn;
+  if (!i.lugar) i.lugar = [inc.lugar, inc.municipio].filter(Boolean).join(", ");
+  setTitle(); paneInfo(); printInfo(); save(true);
+  $("#evbox").classList.remove("min");
+  // un plan todavía vacío se centra en el evento
+  if (inc.punto && !D().elementos.length && !D().capas.length && !D().vectores.length) map.setView(inc.punto, 16);
+  evCargar();
+}
 function dialog(title, body, btns){
   $("#dlgt").textContent = title; $("#dlgb").innerHTML = body;
   $("#dlgf").innerHTML = btns.map(([t, cls, v]) => `<button class="btn ${cls || ""}" ${v ? `data-v="${v}" type="button"` : `value="cancel" formnovalidate`}>${esc(t)}</button>`).join("");
