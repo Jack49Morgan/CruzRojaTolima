@@ -40,7 +40,6 @@ jobs:
         id: build
         env:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          MAPBOX_TOKEN: ${{ secrets.MAPBOX_TOKEN }}
         run: |
           npm i --no-save --no-audit --no-fund html-minifier-terser@7.2.0 terser@5.31.0
           node tools/build_site.mjs

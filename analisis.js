@@ -132,27 +132,16 @@ const normMun = s => ({"san sebastián de mariquita":"mariquita", "armero":"arme
 // ---------- map ----------
 const map = L.map("map", {zoomControl:true, preferCanvas:true, zoomSnap:1}).setView([4.05, -75.25], 8);
 // Base map styles, shared by the 2D map (raster tiles) and the 3D view (MapLibre: CARTO's vector styles, the rest raster).
-// Mapbox: the token is not kept in the repository (GitHub blocks it). tools/build_site.mjs writes it here when it publishes,
-// from the repository secret MAPBOX_TOKEN; without it the Mapbox styles are hidden. Mapbox bills that token's account,
-// so use a public token restricted to the site's address (account.mapbox.com/access-tokens).
-const MAPBOX_TOKEN = "__MAPBOX_TOKEN__";
-const HAY_MAPBOX = /^pk\./.test(MAPBOX_TOKEN);
 const OSM_A = '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>';
 const CARTO_A = '© <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a> ' + OSM_A;
-const MB_A = '© <a href="https://www.mapbox.com/about/maps/" target="_blank" rel="noopener">Mapbox</a> ' + OSM_A;
-const mbTiles = id => `https://api.mapbox.com/styles/v1/mapbox/${id}/tiles/512/{z}/{x}/{y}@2x?access_token=${MAPBOX_TOKEN}`;
 const STYLES = [
   {n:"CARTO claro", t:"https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", a:CARTO_A, gl:"https://basemaps.cartocdn.com/gl/positron-gl-style/style.json"},
   {n:"CARTO oscuro", t:"https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", a:CARTO_A, gl:"https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json", dark:true},
   {n:"CARTO Voyager", t:"https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", a:CARTO_A, gl:"https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json"},
-  {n:"Mapbox calles", t:mbTiles("streets-v12"), a:MB_A, mb:true},
-  {n:"Mapbox exterior", t:mbTiles("outdoors-v12"), a:MB_A, mb:true},
-  {n:"Mapbox satélite", t:mbTiles("satellite-streets-v12"), a:MB_A, mb:true, dark:true},
   {n:"Esri satélite", t:"https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", a:"Imagen: Esri, Maxar", dark:true},
   {n:"Esri topográfico", t:"https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}", a:"Mapa base: Esri"},
 ];
-if (!HAY_MAPBOX) for (let i = STYLES.length - 1; i >= 0; i--) if (STYLES[i].mb) STYLES.splice(i, 1);
-const BASES = Object.fromEntries(STYLES.map(st => [st.n, L.tileLayer(st.t, st.mb ? {maxZoom:20, tileSize:512, zoomOffset:-1, attribution:st.a} : {maxZoom:19, subdomains:"abcd", attribution:st.a})]));
+const BASES = Object.fromEntries(STYLES.map(st => [st.n, L.tileLayer(st.t, {maxZoom:19, subdomains:"abcd", attribution:st.a})]));
 let styleN = matchMedia("(prefers-color-scheme: dark)").matches ? "CARTO oscuro" : "CARTO claro";
 let base = BASES[styleN].addTo(map);
 map.attributionControl.setPrefix(false);
@@ -451,7 +440,7 @@ const TERRAIN = {type:"raster-dem", tiles:["https://s3.amazonaws.com/elevation-t
   attribution:'Relieve: <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Mapzen/AWS Terrain Tiles</a>'};
 const V3 = {map:null, data:null,
   styleObj(){ const st = STYLES.find(x => x.n === styleN);
-    return st.gl || {version:8, glyphs:"https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf", sources:{base:{type:"raster", tiles:[st.t.replace("{s}", "a").replace("{r}", "@2x")], tileSize:st.mb ? 512 : 256, attribution:st.a, maxzoom:st.mb ? 20 : 19}}, layers:[{id:"base", type:"raster", source:"base"}]}; },
+    return st.gl || {version:8, glyphs:"https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf", sources:{base:{type:"raster", tiles:[st.t.replace("{s}", "a").replace("{r}", "@2x")], tileSize:256, attribution:st.a, maxzoom:19}}, layers:[{id:"base", type:"raster", source:"base"}]}; },
   style(){ this.map.setStyle(this.styleObj()); this.map.once("styledata", () => this.layers()); $$("#v3s button").forEach(x => x.classList.toggle("on", x.dataset.s === styleN)); },
   layers(){ const m = this.map; if (!m.isStyleLoaded()) return m.once("idle", () => this.layers());
     if (!m.getSource("dem")) { m.addSource("dem", TERRAIN); m.setTerrain({source:"dem", exaggeration:1.4}); }
