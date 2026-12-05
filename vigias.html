@@ -1,0 +1,463 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="copyright" content="© 2026 Cruz Roja Colombiana, Seccional Tolima. Todos los derechos reservados.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Vigías comunitarios · Reporte por radio</title>
+<meta name="theme-color" content="#c8102e">
+<meta name="robots" content="noindex">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="vendor/supabase-2.118.0.min.js"></script>
+<script src="incstore.js?v=39"></script>
+<style>
+:root{
+  --bg:#f4f6f5; --panel:#fff; --fg:#17221f; --muted:#5c6b66; --line:#d6dcda;
+  --red:#c8102e; --navy:#0b2a5b; --ok:#2f8f6b; --bad:#b83a3a;
+  --n0:#2e9d5b; --n1:#e2b100; --n2:#f07c00; --n3:#d0021b; --nx:#9aa5a1;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif; --mono:"IBM Plex Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root{--bg:#101615; --panel:#18201e; --fg:#e6ece9; --muted:#9aaaa4; --line:#2f3b38; --navy:#8fb0e8; --ok:#4fbf92; --bad:#ef7b7b; color-scheme:dark}
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.4 var(--sans);display:flex;flex-direction:column;overflow:hidden}
+header{background:var(--red);color:#fff;padding:max(8px,env(safe-area-inset-top)) 12px 8px;border-bottom:4px solid #0b2a5b;display:flex;gap:8px;align-items:center;flex:none}
+header .t{min-width:0;flex:1}
+header h1{margin:0;font-size:17px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header .sub{font-size:12.5px;opacity:.92}
+header .btn{background:rgba(255,255,255,.15);border-color:rgba(255,255,255,.5);color:#fff}
+.chip{font-size:12px;padding:3px 8px;border-radius:99px;background:rgba(255,255,255,.2);white-space:nowrap}
+.btn{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--panel);color:var(--fg);border-radius:8px;padding:7px 11px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+.btn.red{background:var(--red);border-color:var(--red);color:#fff}
+.btn.sm{font-size:13px;padding:4px 8px}
+.btn:disabled{opacity:.5;cursor:default}
+.muted{color:var(--muted)} .small{font-size:13px}
+input,textarea,select{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:7px 9px;max-width:100%}
+textarea{width:100%;min-height:52px;resize:vertical}
+.note{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--n1);border-radius:8px;padding:9px 12px;font-size:13.5px;margin:0 0 12px}
+#authbox{padding:16px;overflow:auto;flex:1}
+.stage{flex:1;min-height:0;display:flex}
+#map{flex:1;min-width:0;background:#dfe5e3}
+#side{width:440px;flex:none;border-left:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0}
+.tabs{display:flex;border-bottom:1px solid var(--line);flex:none}
+.tabs button{flex:1;font:inherit;font-size:13.5px;font-weight:600;padding:10px 4px;border:0;background:none;color:var(--muted);cursor:pointer;border-bottom:3px solid transparent}
+.tabs button.on{color:var(--fg);border-bottom-color:var(--red)}
+.pane{overflow:auto;padding:12px;flex:1;-webkit-overflow-scrolling:touch}
+@media (max-width:820px){
+  .stage{flex-direction:column} #map{flex:none;height:30vh} #side{width:auto;min-width:0;border-left:0;border-top:1px solid var(--line);flex:1}
+  header .sub,header .chip{display:none} .leg{font-size:10.5px;line-height:1.35;padding:4px 7px} .tabs button{font-size:12.5px}
+  .blk h4{flex-wrap:wrap} .blk h4 .say{margin-left:0;flex-basis:100%}
+}
+
+/* report form: one block per spoken word, in the order the vigía says them */
+.who{display:flex;gap:8px;align-items:center;margin-bottom:10px}
+.who select{flex:1;min-width:0;width:100%;font-weight:600}
+.emer{border:2px solid var(--n3);color:var(--n3);background:transparent;font-weight:700}
+.emer.on{background:var(--n3);color:#fff}
+.blk{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:8px}
+.blk h4{margin:0 0 6px;font-size:13px;letter-spacing:.05em;display:flex;align-items:center;gap:6px}
+.blk h4 .n{width:20px;height:20px;border-radius:50%;background:var(--navy);color:#fff;font-size:12px;display:inline-grid;place-items:center}
+@media (prefers-color-scheme: dark){ .blk h4 .n{color:#0b1a33} }
+.blk h4 .say{font-weight:400;font-size:12px;color:var(--muted);letter-spacing:0;margin-left:auto;font-style:italic}
+.opts{display:flex;flex-wrap:wrap;gap:5px}
+.opts button{font:inherit;font-size:13.5px;padding:6px 10px;border-radius:99px;border:1px solid var(--line);background:var(--bg);color:var(--fg);cursor:pointer;display:inline-flex;align-items:center;gap:5px}
+.opts button i{width:9px;height:9px;border-radius:50%;display:inline-block}
+.opts button.on{border-color:var(--fg);background:var(--fg);color:var(--panel);font-weight:600}
+.extra{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;align-items:center;font-size:13px;color:var(--muted)}
+.extra input{width:76px;padding:5px 7px}
+.extra input.wide{width:190px}
+.res{position:sticky;bottom:-12px;background:var(--panel);border-top:1px solid var(--line);margin:8px -12px -12px;padding:10px 12px 12px}
+.lvl{display:flex;flex-wrap:wrap;white-space:nowrap;align-items:center;gap:8px;font-weight:700;font-size:14px;margin-bottom:6px}
+.lvl b{padding:3px 10px;border-radius:6px;color:#fff}
+.read{font-size:13.5px;background:var(--bg);border-radius:8px;padding:8px 10px;margin:0 0 8px;border-left:4px solid var(--navy)}
+.read .k{font-size:11.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;display:block;margin-bottom:2px}
+.acts{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.msg{font-size:13px}
+
+/* pase de lista */
+.roll{display:flex;flex-direction:column;gap:6px}
+.r{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:7px 9px}
+.r .dot{width:14px;height:14px;border-radius:50%;flex:none}
+.r .t{flex:1;min-width:0}
+.r .t b{display:block;font-size:14px}
+.r .t span{font-size:12px;color:var(--muted)}
+.r .bs{display:flex;gap:4px}
+.bar{height:8px;border-radius:99px;background:var(--line);overflow:hidden;display:flex;margin:6px 0 10px}
+.bar i{display:block;height:100%}
+.call{font-size:13px;background:var(--bg);border-radius:8px;padding:8px 10px;margin-bottom:10px}
+
+/* reportes */
+.rep{border:1px solid var(--line);border-left:5px solid var(--nx);border-radius:8px;padding:7px 10px;margin-bottom:6px;cursor:pointer;font-size:13.5px}
+.rep .h{display:flex;gap:6px;font-size:12.5px;color:var(--muted)}
+.rep .h b{color:var(--fg)}
+
+/* tarjeta del vigía (also what gets printed) */
+.card{border:2px solid var(--red);border-radius:12px;padding:12px 14px;font-size:13.5px;background:#fff;color:#17221f}
+.card h3{margin:0;color:#c8102e;font-size:16px}
+.card .s{color:#5c6b66;font-size:12px;margin-bottom:8px}
+.card ol{margin:6px 0 8px;padding-left:20px}
+.card li{margin:3px 0}
+.card .w{font-weight:700;color:#0b2a5b}
+.card .sec{font-weight:700;font-size:12px;letter-spacing:.06em;color:#0b2a5b;margin:10px 0 4px;text-transform:uppercase}
+.card .ex{background:#f2f4f7;border-radius:8px;padding:7px 9px;font-style:italic}
+.card table{border-collapse:collapse;width:100%;font-size:12.5px}
+.card td{border-top:1px solid #e1e5e8;padding:3px 4px;vertical-align:top}
+.card td:first-child{font-weight:700;white-space:nowrap;color:#0b2a5b}
+.card .ya{border:2px solid #d0021b;border-radius:8px;padding:6px 9px;margin-top:8px}
+.card .ya b{color:#d0021b}
+
+/* map */
+.vm{width:30px;height:30px;border-radius:50%;background:#fff;border:4px solid var(--nx);display:grid;place-items:center;font-size:15px;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+.leg{background:var(--panel);color:var(--fg);padding:6px 9px;border-radius:8px;font-size:12px;line-height:1.6;box-shadow:0 1px 4px rgba(0,0,0,.3)}
+.leg i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.leaflet-popup-content{font:13px/1.4 var(--sans)}
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--fg);max-width:min(440px,94vw)}
+dialog label{display:block;margin-bottom:8px;font-size:12.5px;font-weight:600;color:var(--muted)}
+dialog label input{display:block;width:100%;margin-top:3px;color:var(--fg)}
+
+@media print{
+  @page{size:A4 portrait;margin:12mm}
+  body{display:block;overflow:visible;height:auto;background:#fff}
+  header,#map,.tabs,#authbox,.noprint,.pane:not(#p-guion){display:none!important}
+  .stage,#side{display:block;border:0;width:auto;height:auto;overflow:visible}
+  #p-guion{display:block!important;overflow:visible;padding:0;height:auto}
+  #cards{display:flex;gap:5mm;align-items:flex-start}
+  .card{break-inside:avoid;flex:1;min-width:0;font-size:8.4pt;padding:3mm 3.5mm}
+  .card h3{font-size:11pt} .card .s,.card table{font-size:7.6pt} .card .sec{font-size:7.8pt;margin:2.2mm 0 1mm} .card li{margin:.6mm 0}
+}
+</style>
+</head>
+<body>
+<header>
+  <img src="icon-192.png" alt="" width="30" height="30" style="border-radius:6px;background:#fff">
+  <div class="t"><h1>📻 Vigías comunitarios · Reporte por radio</h1><div class="sub">Cruz Roja Colombiana · Seccional Tolima</div></div>
+  <span class="chip" title="Solo cuentas autorizadas">En prueba · acceso restringido</span>
+  <a class="btn sm" href="index.html">← Tablero</a>
+</header>
+<div id="authbox" hidden></div>
+<div class="stage" id="stage" hidden>
+  <div id="map"></div>
+  <aside id="side">
+    <div class="tabs">
+      <button type="button" data-tab="reporte" class="on">📝 Reporte</button>
+      <button type="button" data-tab="pase">✅ Pase de lista</button>
+      <button type="button" data-tab="lista">🕘 Reportes</button>
+      <button type="button" data-tab="guion">📖 Guion</button>
+    </div>
+
+    <div class="pane" id="p-reporte">
+      <div class="who">
+        <select id="vsel" aria-label="Vigía que reporta"></select>
+        <button class="btn emer" id="emer" type="button" title="El vigía abrió con «Emergencia, emergencia, emergencia»">🚨 Emergencia</button>
+      </div>
+      <div class="extra" style="margin:-4px 0 10px"><span>Oído al aire a las</span><input type="time" id="hora" style="width:110px"></div>
+      <div id="blocks"></div>
+      <label class="small muted" for="nota">Algo más que dijo</label>
+      <textarea id="nota" maxlength="600" placeholder="Ej.: «El agua viene con olor a barro y se oyen piedras.»"></textarea>
+      <div class="res">
+        <div class="lvl">Nivel del reporte: <b id="lvl">VERDE</b><span class="muted small" id="lvlwhy" style="font-weight:400;white-space:normal"></span></div>
+        <div class="read"><span class="k">🔁 Léale de vuelta (colación)</span><span id="colacion"></span></div>
+        <div class="acts">
+          <button class="btn red" id="save" type="button">Guardar reporte</button>
+          <button class="btn" id="copy" type="button" title="Texto para WhatsApp o para registrar un Evento">📋 Copiar</button>
+          <a class="btn" href="incidente.html" target="_blank" rel="noopener" title="Registrar un Evento con este reporte (pegue el texto copiado)">＋ Evento</a>
+          <button class="btn sm" id="clear" type="button">Limpiar</button>
+          <span class="msg" id="msg" role="status"></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="pane" id="p-pase" hidden>
+      <div style="display:flex;align-items:baseline;gap:8px"><b id="pasetit" style="flex:1">Pase de lista</b><span class="small muted" id="pasecount"></span></div>
+      <div class="bar" id="pasebar"></div>
+      <div class="call"><b>La base dice:</b> «Base Tolima llamando a <span class="w" id="pasecall">Vigía …</span>, ¿cómo me copia? Cambio.»<br>
+        <b>El vigía contesta:</b> «Aquí Vigía …, lo copio fuerte y claro, <i>sin novedad</i>. Cambio.» — si tiene algo que contar, pulse <b>Con novedad</b> y llene el reporte.</div>
+      <div class="roll" id="roll"></div>
+      <div class="acts" style="margin-top:10px"><button class="btn sm" id="addv" type="button">＋ Vigía</button><span class="small muted">Toque el mapa para ubicarlo.</span></div>
+    </div>
+
+    <div class="pane" id="p-lista" hidden>
+      <div class="small muted" style="margin-bottom:8px">Últimos 7 días. Toque uno para verlo en el mapa.</div>
+      <div id="reps"></div>
+    </div>
+
+    <div class="pane" id="p-guion" hidden>
+      <div class="acts noprint" style="margin-bottom:10px"><button class="btn" type="button" onclick="print()">🖨️ Imprimir tarjetas</button>
+        <span class="small muted">Dos tarjetas por hoja: una para el vigía (junto al radio) y una para la base.</span></div>
+      <div id="cards"></div>
+    </div>
+  </aside>
+</div>
+
+<dialog id="vdlg"><form method="dialog" id="vform">
+  <h3 style="margin:0 0 10px">Vigía</h3>
+  <label>Indicativo (como se llama al aire)<input name="indicativo" required placeholder="Vigía Juntas"></label>
+  <label>Nombre de quien tiene el radio<input name="nombre" required></label>
+  <label>Municipio<input name="municipio" required></label>
+  <label>Vereda<input name="vereda" required></label>
+  <label>Canal del radio<input name="canal" placeholder="Canal 1"></label>
+  <label>Celular de respaldo<input name="telefono" inputmode="tel"></label>
+  <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" name="pluviometro" style="width:auto;margin:0"> Tiene pluviómetro</label>
+  <div class="small muted" id="vpos" style="margin-bottom:8px"></div>
+  <div class="acts"><button class="btn red" value="ok">Guardar</button><button class="btn" value="no" formnovalidate>Cancelar</button></div>
+</form></dialog>
+
+<script>
+"use strict";
+const $ = s => document.querySelector(s), esc = IncUtil.esc;
+const NIV = [["VERDE","var(--n0)","#2e9d5b"],["AMARILLO","var(--n1)","#e2b100"],["NARANJA","var(--n2)","#f07c00"],["ROJO","var(--n3)","#d0021b"]];
+
+// ---- The format: five words, always in this order. Each option has a level (0 verde … 3 rojo) and the words the
+// base reads back. The vigía only has to remember the order: LLUVIA, QUEBRADA, TIERRA, VÍA, GENTE.
+const F = [
+  {k:"lluvia", t:"LLUVIA", say:"«Lluvia: fuerte, tres horas, pluviómetro tres-ocho»", o:[
+    ["nada","No llueve",0,"no llueve"],["suave","Suave",0,"suave"],["moderada","Moderada",1,"moderada"],
+    ["fuerte","Fuerte",2,"fuerte"],["aguacero","Aguacero",3,"aguacero"]]},
+  {k:"quebrada", t:"QUEBRADA / RÍO", say:"«Quebrada: crecida, turbia, con ruido»", o:[
+    ["normal","Normal",0,"normal"],["crecida","Crecida",2,"crecida"],["desbordada","Desbordada",3,"desbordada"],
+    ["bajo","Bajó de golpe",3,"bajó de golpe (posible represamiento)"]],
+    multi:{k:"senales", o:[["turbia","Turbia / otro color",1,"turbia"],["palos","Palos y piedras",2,"con palos y piedras"],
+      ["ruido","Ruido / retumbo",2,"con ruido"],["olor","Olor a barro",1,"con olor a barro"]]}},
+  {k:"tierra", t:"TIERRA", say:"«Tierra: sin novedad» o «grietas en el potrero»", o:[
+    ["sin","Sin novedad",0,"sin novedad"],["grietas","Grietas",1,"grietas"],["arboles","Árboles / postes inclinados",1,"árboles o postes inclinados"],
+    ["derrumbe","Derrumbe pequeño",2,"derrumbe pequeño"],["grande","Derrumbe grande",3,"derrumbe grande"]]},
+  {k:"via", t:"VÍA", say:"«Vía: libre», «solo a pie» o «cerrada»", o:[
+    ["libre","Libre",0,"libre"],["a_pie","Solo a pie",1,"solo a pie"],["cerrada","Cerrada",2,"cerrada"]]},
+  {k:"gente", t:"GENTE", say:"«Gente: sin novedad» o «cuatro familias evacuando»", o:[
+    ["sin","Sin novedad",0,"sin novedad"],["afectados","Afectados",2,"afectados"],["evacuar","Evacuando",3,"evacuando"],
+    ["heridos","Heridos",3,"heridos"],["desaparecidos","Desaparecidos",3,"desaparecidos"]]},
+];
+const DIG = ["cero","uno","dos","tres","cuatro","cinco","seis","siete","ocho","nueve"];
+const digitos = n => String(n).split("").map(c => c === "." || c === "," ? "punto" : DIG[+c] ?? c).join("-");   // numbers said digit by digit on the air
+const opt = (b, v) => b.o.find(x => x[0] === v);
+
+let R = {};   // the report being filled in
+function nivelDe(r){
+  let n = 0, why = [];
+  const up = (v, w) => { if (v > n) { n = v; why = [w]; } else if (v === n && v > 0) why.push(w); };
+  for (const b of F) { const o = opt(b, r[b.k]); if (o) up(o[2], b.t.split(" ")[0].toLowerCase());
+    if (b.multi) for (const s of r[b.multi.k] || []) { const m = opt(b.multi, s); if (m) up(m[2], m[3]); } }
+  if (+r.mm >= 50) up(3, "≥ 50 mm"); else if (+r.mm >= 30) up(2, "≥ 30 mm"); else if (+r.mm >= 15) up(1, "≥ 15 mm");
+  if (r.emergencia) up(3, "emergencia");
+  return {n, why};
+}
+function frase(r, v){
+  const p = [];
+  const l = opt(F[0], r.lluvia);
+  if (l || r.mm) p.push("lluvia: " + [l?.[3], r.horas ? `hace ${r.horas} ${+r.horas === 1 ? "hora" : "horas"}` : "",
+    r.mm !== "" && r.mm != null ? `pluviómetro ${digitos(r.mm)} milímetros` : ""].filter(Boolean).join(", "));
+  const q = opt(F[1], r.quebrada), ss = (r.senales || []).map(s => opt(F[1].multi, s)?.[3]).filter(Boolean);
+  if (q || ss.length) p.push(`${r.rio || "quebrada"}: ${[q?.[3], ...ss].filter(Boolean).join(", ")}`);
+  for (const b of F.slice(2)) { const o = opt(b, r[b.k]); if (o) p.push(`${b.t.toLowerCase()}: ${o[3]}${b.k === "gente" && r.n ? ` (${digitos(r.n)})` : ""}`); }
+  const who = v ? v.indicativo : "Vigía";
+  return p.length ? `Copiado ${who}: ${p.join("; ")}. Nivel ${NIV[nivelDe(r).n][0].toLowerCase()}. Cambio.` : `Adelante ${who}, lo escucho. Cambio.`;
+}
+
+// ---- Data (Supabase, tables in supabase/vigias.sql; the database only answers to accounts in vigias_acceso)
+const sb = () => IncStore.client;
+const ok = ({data, error}) => { if (error) throw new Error(error.message); return data; };
+const DB = {
+  puede: async () => { const {data, error} = await sb().rpc("puede_vigias"); return !error && !!data; },
+  vigias: async () => ok(await sb().from("vigias").select("*").eq("activo", true).order("municipio").order("indicativo")),
+  reportes: async () => ok(await sb().from("vigias_reportes").select("*").gte("hora", new Date(Date.now() - 7 * 864e5).toISOString()).order("hora", {ascending:false})),
+  guardar: async row => ok(await sb().from("vigias_reportes").insert(row).select().single()),
+  vigia: async row => ok(await sb().from("vigias").insert(row).select().single()),
+};
+let VIG = [], REP = [], map, layer, marks = new Map();
+const byId = id => VIG.find(v => v.id === id);
+const hoy = iso => new Date(iso).toLocaleDateString("es-CO", {timeZone:"America/Bogota"}) === new Date().toLocaleDateString("es-CO", {timeZone:"America/Bogota"});
+const horaBog = iso => new Date(iso).toLocaleTimeString("es-CO", {timeZone:"America/Bogota", hour:"2-digit", minute:"2-digit"});
+// today's state of a vigía: its worst report today, or the roll call answer
+function estado(v){
+  const mine = REP.filter(r => r.vigia_id === v.id && hoy(r.hora));
+  const reps = mine.filter(r => r.tipo === "reporte"), pase = mine.find(r => r.tipo === "pase");
+  if (reps.length) return {c:NIV[Math.max(...reps.map(r => r.nivel))][2], t:"Reportó hoy", last:mine[0]};
+  if (pase) return pase.datos?.contesto === false ? {c:"#5c6b66", t:"No contestó", sin:true, last:pase} : {c:NIV[0][2], t:"Contestó sin novedad", last:pase};
+  const any = REP.find(r => r.vigia_id === v.id);
+  return {c:"#c3cac7", t:any ? "Sin contacto hoy" : "Sin contacto", pend:true, last:any};
+}
+
+// ---- Report form
+function drawForm(){
+  $("#blocks").innerHTML = F.map((b, i) => `<div class="blk" data-k="${b.k}"><h4><span class="n">${i + 1}</span>${b.t}<span class="say">${esc(b.say)}</span></h4>
+    <div class="opts">${b.o.map(o => `<button type="button" data-v="${o[0]}"><i style="background:${NIV[o[2]][1]}"></i>${esc(o[1])}</button>`).join("")}</div>
+    ${b.k === "lluvia" ? `<div class="extra">Pluviómetro <input id="mm" type="number" min="0" max="500" step="0.5" inputmode="decimal"> mm · desde hace <input id="horas" type="number" min="0" max="72" inputmode="numeric"> h</div>` : ""}
+    ${b.multi ? `<div class="opts" data-multi="${b.multi.k}" style="margin-top:6px">${b.multi.o.map(o => `<button type="button" data-v="${o[0]}"><i style="background:${NIV[o[2]][1]}"></i>${esc(o[1])}</button>`).join("")}</div>
+      <div class="extra">¿Cuál? <input id="rio" class="wide" maxlength="60" placeholder="Quebrada La Tigrera"></div>` : ""}
+    ${b.k === "gente" ? `<div class="extra">¿Cuántas personas o familias? <input id="ngente" type="number" min="0" inputmode="numeric"></div>` : ""}</div>`).join("");
+  $("#blocks").onclick = e => {
+    const btn = e.target.closest("button[data-v]"); if (!btn) return;
+    const multi = btn.parentElement.dataset.multi, k = btn.closest(".blk").dataset.k;
+    if (multi) { const s = new Set(R[multi] || []); s.has(btn.dataset.v) ? s.delete(btn.dataset.v) : s.add(btn.dataset.v); R[multi] = [...s]; }
+    else R[k] = R[k] === btn.dataset.v ? undefined : btn.dataset.v;
+    sync();
+  };
+  for (const [id, k] of [["mm","mm"],["horas","horas"],["rio","rio"],["ngente","n"],["nota","nota"]]) $("#" + id).oninput = e => { R[k] = e.target.value; sync(); };
+  $("#emer").onclick = () => { R.emergencia = !R.emergencia; sync(); };
+  $("#vsel").onchange = () => { const v = byId(+$("#vsel").value); const last = REP.find(r => r.vigia_id === v?.id && r.datos?.rio);
+    if (last && !R.rio) { R.rio = last.datos.rio; $("#rio").value = R.rio; } sync(); };
+  $("#clear").onclick = reset; $("#save").onclick = save; $("#copy").onclick = copy;
+}
+function sync(){
+  document.querySelectorAll(".blk").forEach(el => {
+    const k = el.dataset.k;
+    el.querySelectorAll(".opts:not([data-multi]) button").forEach(b => b.classList.toggle("on", R[k] === b.dataset.v));
+    el.querySelectorAll(".opts[data-multi] button").forEach(b => b.classList.toggle("on", (R[b.parentElement.dataset.multi] || []).includes(b.dataset.v)));
+  });
+  $("#emer").classList.toggle("on", !!R.emergencia);
+  const {n, why} = nivelDe(R), l = $("#lvl");
+  l.textContent = NIV[n][0]; l.style.background = NIV[n][1]; l.style.color = n === 1 ? "#17221f" : "#fff";
+  $("#lvlwhy").textContent = why.length ? "por " + [...new Set(why)].join(", ") : "";
+  $("#colacion").textContent = frase(R, byId(+$("#vsel").value));
+}
+function reset(){ R = {}; for (const id of ["mm","horas","rio","ngente","nota"]) $("#" + id).value = "";
+  $("#hora").value = horaBog(new Date().toISOString()); $("#msg").textContent = ""; sync(); }
+function texto(r, v, nivel){
+  const lv = NIV[nivel][0];
+  return `${r.emergencia ? "🚨 EMERGENCIA · " : ""}📻 Reporte por radio · ${v ? `${v.indicativo} (${v.vereda}, ${v.municipio})` : "Vigía"} · ${$("#hora").value || horaBog(new Date().toISOString())}\n`
+    + `Nivel: ${lv}\n` + frase(r, v).replace(/^Copiado [^:]+: /, "").replace(/ Nivel .*$/, "") + (r.nota ? `\nNota: ${r.nota}` : "");
+}
+async function save(){
+  const v = byId(+$("#vsel").value), m = $("#msg");
+  if (!v) { m.textContent = "Elija el vigía."; return; }
+  const {n} = nivelDe(R), [hh, mi] = ($("#hora").value || "").split(":");
+  const t = new Date(); if (hh) { const bog = new Date(t.toLocaleString("en-US", {timeZone:"America/Bogota"})); t.setTime(t.getTime() + ((+hh - bog.getHours()) * 60 + (+mi - bog.getMinutes())) * 60e3); }
+  const datos = Object.fromEntries(Object.entries(R).filter(([, x]) => x !== undefined && x !== "" && !(Array.isArray(x) && !x.length)));
+  m.textContent = "Guardando…";
+  try { REP.unshift(await DB.guardar({vigia_id:v.id, tipo:"reporte", hora:t.toISOString(), nivel:n, datos}));
+    m.textContent = "✓ Guardado"; refresh(); setTimeout(reset, 1500); }
+  catch (e) { m.textContent = "No se pudo guardar: " + e.message; }
+}
+async function copy(){
+  const v = byId(+$("#vsel").value);
+  try { await navigator.clipboard.writeText(texto(R, v, nivelDe(R).n)); $("#msg").textContent = "✓ Copiado"; } catch { $("#msg").textContent = "No se pudo copiar"; }
+}
+
+// ---- Pase de lista
+function drawRoll(){
+  const st = VIG.map(v => ({v, e:estado(v)})), done = st.filter(x => !x.e.pend).length, sin = st.filter(x => x.e.sin).length;
+  $("#pasetit").textContent = "Pase de lista · " + new Date().toLocaleDateString("es-CO", {timeZone:"America/Bogota", weekday:"long", day:"numeric", month:"long"});
+  $("#pasecount").textContent = `${done - sin} de ${VIG.length} con comunicación${sin ? ` · ${sin} sin respuesta` : ""}`;
+  $("#pasebar").innerHTML = st.map(x => `<i style="flex:1;background:${x.e.c};margin-right:1px"></i>`).join("");
+  const next = st.find(x => x.e.pend); $("#pasecall").textContent = next ? next.v.indicativo : "Vigía …";
+  $("#roll").innerHTML = st.map(({v, e}) => `<div class="r"><span class="dot" style="background:${e.c}"></span>
+    <div class="t"><b>${esc(v.indicativo)}</b><span>${esc(v.nombre)} · ${esc(v.vereda)}, ${esc(v.municipio)} · ${esc(v.canal || "")}${e.last ? ` · último ${IncUtil.ago(e.last.hora)}` : ""}<br>${esc(e.t)}</span></div>
+    <div class="bs"><button class="btn sm" data-p="${v.id}" data-c="1" title="Contestó sin novedad">✓</button><button class="btn sm" data-p="${v.id}" data-c="0" title="No contestó">✗</button>
+    <button class="btn sm" data-r="${v.id}" title="Contestó con novedad: llenar reporte">Con novedad</button></div></div>`).join("");
+}
+async function pase(id, contesto){
+  try { REP.unshift(await DB.guardar({vigia_id:id, tipo:"pase", nivel:0, datos:{contesto}})); refresh(); }
+  catch (e) { $("#pasecount").textContent = "No se pudo guardar: " + e.message; }
+}
+
+// ---- Reports list
+function drawReps(){
+  $("#reps").innerHTML = REP.filter(r => r.tipo === "reporte").map(r => { const v = byId(r.vigia_id);
+    return `<div class="rep" data-id="${r.id}" style="border-left-color:${NIV[r.nivel][2]}"><div class="h"><b>${esc(v?.indicativo || "Vigía")}</b><span>${esc(v ? v.municipio : "")}</span>
+      <span style="margin-left:auto">${IncUtil.when(r.hora)}</span></div>${r.datos?.emergencia ? "🚨 " : ""}${esc(frase(r.datos || {}, v).replace(/^Copiado [^:]+: /, "").replace(/ Cambio\.$/, ""))}${r.datos?.nota ? `<div class="muted">${esc(r.datos.nota)}</div>` : ""}</div>`; }).join("")
+    || `<div class="muted small">Aún no hay reportes.</div>`;
+}
+
+// ---- Tarjeta del vigía (printed and kept next to the radio)
+function drawCards(){
+  const card = `<div class="card"><h3>📻 Tarjeta del vigía comunitario</h3><div class="s">Cruz Roja Colombiana · Seccional Tolima · Sistema de Alerta Temprana</div>
+    <div class="sec">1. Llamar</div><div class="ex">«Base Tolima, Base Tolima, aquí <b>Vigía [su vereda]</b>. Cambio.»</div>
+    <div class="small" style="margin-top:3px">Espere: «Adelante, Vigía…». Hable despacio, a un palmo del radio, y suelte el botón al terminar.</div>
+    <div class="sec">2. Reportar: cinco palabras, siempre en este orden</div>
+    <ol><li><span class="w">LLUVIA</span>: no llueve · suave · moderada · fuerte · aguacero. Desde hace cuántas horas. Si tiene pluviómetro, los milímetros número por número («tres-ocho»).</li>
+    <li><span class="w">QUEBRADA</span>: normal · crecida · desbordada · <b>bajó de golpe</b>. Diga si viene turbia, con palos y piedras, con ruido u olor a barro.</li>
+    <li><span class="w">TIERRA</span>: sin novedad · grietas · árboles o postes inclinados · derrumbe pequeño · derrumbe grande.</li>
+    <li><span class="w">VÍA</span>: libre · solo a pie · cerrada.</li>
+    <li><span class="w">GENTE</span>: sin novedad · afectados · evacuando · heridos · desaparecidos. Cuántas personas o familias.</li></ol>
+    <div class="ex">«Lluvia: fuerte, hace tres horas, pluviómetro tres-ocho. Quebrada: crecida, turbia, con ruido. Tierra: sin novedad. Vía: libre. Gente: sin novedad. Cambio.»</div>
+    <div class="sec">3. Escuchar la colación</div><div>La base repite lo que entendió. Si está bien: «Correcto. Cambio y fuera.» Si no: «Negativo, corrijo…».</div>
+    <div class="ya"><b>🚨 Llame YA, sin esperar el pase de lista, y empiece con «Emergencia, emergencia, emergencia» si:</b> la quebrada bajó de golpe o se secó · suena como trueno o retumbo · baja con palos y piedras · se abren grietas o se inclinan árboles · hay heridos o gente atrapada. <b>Primero póngase a salvo.</b></div>
+    <div class="sec">Palabras de radio</div>
+    <table><tr><td>Cambio</td><td>Terminé, le toca a usted.</td></tr><tr><td>Fuera</td><td>Terminamos la comunicación.</td></tr>
+    <tr><td>Copiado</td><td>Entendí.</td></tr><tr><td>Repita</td><td>No entendí, dígalo otra vez.</td></tr>
+    <tr><td>Sin novedad</td><td>Todo normal (respuesta al pase de lista de la mañana).</td></tr>
+    <tr><td>Silencio en la red</td><td>Hay una emergencia: solo hablan la base y quien la reporta.</td></tr></table></div>`;
+  $("#cards").innerHTML = card + `<div class="noprint" style="height:10px"></div>` + card.replace("Tarjeta del vigía comunitario", "Tarjeta del vigía · copia para la base");
+}
+
+// ---- Map
+function drawMap(){
+  if (!map) {
+    map = L.map("map", {zoomControl:true}).setView([4.0, -75.25], 8);
+    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}", {maxZoom:18, attribution:"Esri"}).addTo(map);
+    layer = L.layerGroup().addTo(map);
+    const leg = L.control({position:"bottomleft"});
+    leg.onAdd = () => { const d = L.DomUtil.create("div", "leg");
+      d.innerHTML = `<b>Hoy</b><br>${NIV.map(n => `<i style="background:${n[2]}"></i>Reporte ${n[0].toLowerCase()}`).join("<br>").replace("Reporte verde", "Sin novedad")}<br><i style="background:#5c6b66"></i>No contestó<br><i style="background:#c3cac7"></i>Sin contacto aún`;
+      return d; };
+    leg.addTo(map);
+    map.on("click", e => { if (pick) pick(e.latlng); });
+  }
+  layer.clearLayers(); marks.clear();
+  for (const v of VIG) {
+    const e = estado(v), last = REP.find(r => r.vigia_id === v.id && r.tipo === "reporte");
+    const m = L.marker([v.lat, v.lon], {icon:L.divIcon({className:"", html:`<div class="vm" style="border-color:${e.c}">📻</div>`, iconSize:[30, 30], iconAnchor:[15, 15]})})
+      .bindTooltip(v.indicativo, {direction:"top", offset:[0, -14]})
+      .bindPopup(`<b>${esc(v.indicativo)}</b><br>${esc(v.nombre)}<br>${esc(v.vereda)}, ${esc(v.municipio)} · ${esc(v.canal || "")}${v.pluviometro ? " · 🌧 pluviómetro" : ""}
+        <br><span style="color:${e.c};font-weight:700">● ${esc(e.t)}</span>${e.last ? ` (${IncUtil.ago(e.last.hora)})` : ""}
+        ${last ? `<hr style="border:0;border-top:1px solid #ddd"><b style="color:${NIV[last.nivel][2]}">${NIV[last.nivel][0]}</b> · ${horaBog(last.hora)}<br>${esc(frase(last.datos || {}, v).replace(/^Copiado [^:]+: /, "").replace(/ Nivel .*$/, ""))}` : ""}
+        <br><button class="btn sm" style="margin-top:6px" onclick="nuevo(${v.id})">📝 Nuevo reporte</button>`)
+      .addTo(layer);
+    marks.set(v.id, m);
+  }
+}
+window.nuevo = id => { tab("reporte"); reset(); $("#vsel").value = id; $("#vsel").onchange(); map.closePopup(); };
+
+let pick = null;
+function addVigia(){
+  const d = $("#vdlg"), f = $("#vform"); f.reset(); let pos = null;
+  $("#vpos").textContent = "Cierre esto, toque el mapa donde está el radio y vuelva a pulsar «＋ Vigía».";
+  if (addVigia.pos) { pos = addVigia.pos; $("#vpos").textContent = `Ubicación: ${pos.lat.toFixed(5)}, ${pos.lng.toFixed(5)}`; }
+  else { pick = ll => { addVigia.pos = ll; pick = null; L.popup().setLatLng(ll).setContent("📍 Aquí. Pulse «＋ Vigía» otra vez.").openOn(map); }; }
+  d.showModal();
+  d.onclose = async () => {
+    if (d.returnValue !== "ok" || !pos) return;
+    const x = Object.fromEntries(new FormData(f)); x.pluviometro = !!x.pluviometro; x.lat = pos.lat; x.lon = pos.lng;
+    try { VIG.push(await DB.vigia(x)); addVigia.pos = null; refresh(); } catch (e) { $("#pasecount").textContent = "No se pudo guardar el vigía: " + e.message; }
+  };
+}
+
+function tab(t){ document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === t));
+  document.querySelectorAll(".pane").forEach(p => p.hidden = p.id !== "p-" + t); }
+function refresh(){
+  const cur = $("#vsel").value;
+  $("#vsel").innerHTML = `<option value="">— ¿Quién llama? —</option>` + VIG.map(v => `<option value="${v.id}">${esc(v.indicativo)} · ${esc(v.nombre)} · ${esc(v.canal || "")}</option>`).join("");
+  $("#vsel").value = cur; drawRoll(); drawReps(); drawMap(); sync();
+}
+
+async function main(){
+  await IncStore.ready().catch(() => {});
+  const box = $("#authbox");
+  if (!IncStore.remote) { box.hidden = false; box.innerHTML = `<div class="note">No hay conexión con el servidor. Esta página necesita internet.</div>`; return; }
+  if (!IncStore.user()) { box.hidden = false; return incLoginBox(box, () => location.reload(), "Vigías comunitarios está en prueba. Inicie sesión."); }
+  if (!(await DB.puede())) { box.hidden = false;
+    box.innerHTML = `<div class="note" style="max-width:560px"><b>Vigías comunitarios</b> está en prueba y por ahora no está abierto para esta cuenta.</div><a class="btn" href="index.html">← Volver al tablero</a>`; return; }
+  $("#stage").hidden = false;
+  document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => { tab(b.dataset.tab); if (b.dataset.tab === "pase" || b.dataset.tab === "lista") map.invalidateSize(); });
+  $("#roll").onclick = e => { const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.p) pase(+b.dataset.p, b.dataset.c === "1"); else if (b.dataset.r) nuevo(+b.dataset.r); };
+  $("#reps").onclick = e => { const el = e.target.closest(".rep"); const r = el && REP.find(x => x.id === el.dataset.id); const m = r && marks.get(r.vigia_id);
+    if (m) { map.setView(m.getLatLng(), 12); m.openPopup(); } };
+  $("#addv").onclick = addVigia;
+  drawForm(); drawCards();
+  try { [VIG, REP] = await Promise.all([DB.vigias(), DB.reportes()]); }
+  catch (e) { $("#p-reporte").insertAdjacentHTML("afterbegin", `<div class="note">No se pudieron leer los vigías (${esc(e.message)}). ¿Ya se corrió <code>supabase/vigias.sql</code>?</div>`); }
+  reset(); refresh();
+  if (VIG.length) map.fitBounds(L.latLngBounds(VIG.map(v => [v.lat, v.lon])).pad(0.15));
+}
+main();
+</script>
+</body>
+</html>

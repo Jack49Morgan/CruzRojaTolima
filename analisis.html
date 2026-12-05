@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="copyright" content="© 2026 Cruz Roja Colombiana, Seccional Tolima. Todos los derechos reservados.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Análisis espacial · SAT Tolima</title>
+<meta property="og:title" content="📊 Análisis espacial · Cruz Roja Tolima">
+<meta name="theme-color" content="#c8102e">
+<meta name="robots" content="noindex">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="vendor/supabase-2.118.0.min.js"></script>
+<script src="incstore.js?v=39"></script>
+<script src="mapadd.js?v=3"></script>
+<link rel="stylesheet" href="vendor/maplibre-gl-5.24.1/maplibre-gl.css">
+<script src="vendor/maplibre-gl-5.24.1/maplibre-gl.js" defer></script>
+<style>
+:root{
+  --bg:#f3f5f7; --panel:#fff; --fg:#16212b; --muted:#5f6c78; --line:#dde3e8; --soft:#f0f3f6; --soft2:#e7ecf1;
+  --red:#c8102e; --navy:#0b2a5b; --ok:#2e7d32; --warn:#9a6400; --shadow:0 1px 2px rgba(16,33,43,.06),0 4px 14px rgba(16,33,43,.06);
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root{--bg:#0f1418; --panel:#171e24; --fg:#e5ebf0; --muted:#98a6b3; --line:#2b3640; --soft:#1d262e; --soft2:#26313b; --navy:#8fb0e8; --warn:#e0b050; --shadow:none; color-scheme:dark}
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:14.5px/1.42 var(--sans);display:flex;flex-direction:column}
+header{background:var(--red);color:#fff;padding:max(9px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) 9px max(14px,env(safe-area-inset-left));border-bottom:4px solid #0b2a5b;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+header .t{flex:1;min-width:200px}
+header h1{margin:0;font-size:18px;font-weight:600;letter-spacing:.1px}
+header .sub{font-size:12.5px;opacity:.92}
+.btn{font:inherit;font-size:13.5px;border:1px solid var(--line);background:var(--panel);color:var(--fg);border-radius:9px;padding:7px 11px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn:hover{background:var(--soft)}
+.btn:disabled{opacity:.5;cursor:default}
+.btn.red{background:var(--red);border-color:var(--red);color:#fff}
+.btn.navy{background:#0b2a5b;border-color:#0b2a5b;color:#fff}
+.btn.sm{font-size:12.5px;padding:4px 9px;border-radius:8px}
+.btn.on{outline:2px solid var(--red);outline-offset:-1px}
+header .btn{background:rgba(255,255,255,.15);border-color:rgba(255,255,255,.55);color:#fff}
+.badge{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:600;border-radius:99px;padding:2px 9px;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.5)}
+.badge i{width:7px;height:7px;border-radius:50%;background:#ffd54f;display:inline-block}
+.badge.pg i{background:#69f0ae}
+.wrap{flex:1;min-height:0;display:grid;grid-template-columns:400px minmax(0,1fr)}
+@media (max-width:900px){ .wrap{grid-template-columns:1fr;grid-template-rows:52vh auto} #map{order:-1} body{height:auto;min-height:100%} }
+#map{min-height:300px;background:#dfe6ea}
+aside{background:var(--bg);border-right:1px solid var(--line);overflow:auto;padding:12px 12px 30px;display:flex;flex-direction:column;gap:12px}
+.tabs{display:flex;background:var(--soft2);border-radius:11px;padding:3px;gap:3px;position:sticky;top:-12px;z-index:5;margin:-12px -12px 0;border-radius:0;padding:8px 12px;background:var(--bg);border-bottom:1px solid var(--line)}
+.tabs button{flex:1;font:inherit;font-size:13.5px;font-weight:600;border:0;border-radius:8px;padding:7px 4px;background:transparent;color:var(--muted);cursor:pointer}
+.tabs button.on{background:var(--panel);color:var(--fg);box-shadow:var(--shadow)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:13px;box-shadow:var(--shadow)}
+.card h2{margin:0 0 3px;font-size:15.5px}
+.card h3{margin:14px 0 7px;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600}
+.hint{font-size:12.5px;color:var(--muted)}
+.tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.tool{font:inherit;border:1px solid var(--line);background:var(--panel);color:var(--fg);border-radius:12px;padding:10px 6px 9px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;font-size:12.5px;line-height:1.2;font-weight:500;transition:transform .08s,border-color .15s}
+.tool:hover{border-color:var(--red)}
+.tool .ic{font-size:22px;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--soft)}
+.tool.on{border-color:var(--red);background:linear-gradient(180deg,rgba(200,16,46,.06),transparent)}
+.tool.on .ic{background:var(--red);color:#fff}
+.form{display:grid;gap:9px;margin-top:12px;padding-top:12px;border-top:1px dashed var(--line)}
+.form label{font-size:12.5px;font-weight:600;color:var(--muted);display:grid;gap:4px}
+select,input[type=number],input[type=text]{font:inherit;font-size:14px;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--panel);color:var(--fg);width:100%}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.seg button{font:inherit;font-size:13px;border:0;background:var(--panel);color:var(--fg);padding:6px 10px;cursor:pointer;border-right:1px solid var(--line)}
+.seg button:last-child{border-right:0}
+.seg button.on{background:var(--navy);color:#fff}
+@media (prefers-color-scheme: dark){ .seg button.on{background:#2c4f8c} }
+.res-h{display:flex;gap:8px;align-items:flex-start}
+.res-h .tt{flex:1;min-width:0}
+.res-h .tt h2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:11px}
+.kpi{background:var(--soft);border-radius:12px;padding:10px 11px;position:relative;overflow:hidden}
+.kpi .v{font-size:23px;font-weight:700;letter-spacing:-.3px;line-height:1.1}
+.kpi .l{font-size:12px;color:var(--muted);margin-top:2px}
+.kpi .fu{font-size:10.5px;opacity:.7;margin-top:4px;letter-spacing:.01em}
+.card h3 .src2{text-transform:none;letter-spacing:0;font-weight:400}
+.kpi .e{position:absolute;right:8px;top:7px;font-size:17px;opacity:.85}
+.kpi.big{grid-column:1/-1;background:linear-gradient(135deg,#0b2a5b,#16437f);color:#fff}
+.kpi.big .l{color:rgba(255,255,255,.8)}
+.kpi.red{background:linear-gradient(135deg,#c8102e,#9e0c24);color:#fff}
+.kpi.red .l{color:rgba(255,255,255,.85)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font:inherit;font-size:12.5px;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:99px;padding:4px 10px 4px 4px;background:var(--panel);color:var(--fg);cursor:pointer}
+.chip .d{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12px;color:#fff}
+.chip b{font-weight:700}
+.chip.on{background:var(--soft2)}
+.list{display:grid;gap:2px;max-height:260px;overflow:auto;margin-top:6px}
+.li{display:flex;gap:8px;align-items:center;padding:6px 7px;border-radius:8px;cursor:pointer;font-size:13px}
+.li:hover{background:var(--soft)}
+.li .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.li .s{font-size:12px;color:var(--muted);white-space:nowrap}
+.bar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;align-items:center;font-size:13px;margin:3px 0}
+.bar .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar .tr{height:8px;background:var(--soft2);border-radius:5px;overflow:hidden;grid-column:1/-1}
+.bar .tr i{display:block;height:100%;background:linear-gradient(90deg,#0b2a5b,#3a6db5);border-radius:5px}
+.bar .nb{text-align:right;font-variant-numeric:tabular-nums;color:var(--muted);font-size:12px}
+.note{font-size:12px;color:var(--muted);background:var(--soft);border-radius:9px;padding:8px 10px;margin-top:10px}
+.actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}
+.empty{display:grid;place-items:center;text-align:center;gap:6px;padding:20px 8px;color:var(--muted)}
+.empty .big{font-size:36px}
+.spin{width:16px;height:16px;border:2px solid var(--line);border-top-color:var(--red);border-radius:50%;animation:sp .8s linear infinite;display:inline-block;vertical-align:-3px}
+@keyframes sp{to{transform:rotate(360deg)}}
+.lay{display:flex;align-items:center;gap:9px;padding:7px 4px;border-top:1px solid var(--line);font-size:13.5px}
+.lay:first-of-type{border-top:0}
+.lay .sw{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;font-size:14px;flex:none;background:var(--soft)}
+.lay .tx{flex:1;min-width:0}
+.lay .tx small{display:block;color:var(--muted);font-size:11.5px}
+.sw2{position:relative;width:36px;height:21px;flex:none}
+.sw2 input{opacity:0;width:0;height:0}
+.sw2 span{position:absolute;inset:0;background:var(--soft2);border-radius:99px;cursor:pointer;transition:.15s}
+.sw2 span:before{content:"";position:absolute;width:15px;height:15px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.15s;box-shadow:0 1px 2px rgba(0,0,0,.3)}
+.sw2 input:checked+span{background:var(--red)}
+.sw2 input:checked+span:before{transform:translateX(15px)}
+.src{font-size:12.5px;padding:8px 0;border-top:1px solid var(--line)}
+.src:first-of-type{border-top:0}
+.src b{display:block;font-size:13.5px}
+.gate{max-width:420px;margin:40px auto;padding:20px}
+.maphint{position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:800;background:rgba(11,42,91,.94);color:#fff;font-size:13px;padding:7px 12px;border-radius:99px;box-shadow:0 3px 12px rgba(0,0,0,.25);display:flex;gap:8px;align-items:center;white-space:nowrap}
+.maphint .btn{padding:3px 9px;font-size:12.5px;background:#fff;color:#0b2a5b;border-color:#fff}
+.legend{background:var(--panel);color:var(--fg);border-radius:10px;padding:7px 9px;font-size:11.5px;box-shadow:0 2px 8px rgba(0,0,0,.18);line-height:1.5}
+.legend .r{display:flex;align-items:center;gap:6px}
+.legend i{width:12px;height:12px;border-radius:3px;display:inline-block}
+.leaflet-tooltip.an{font:12.5px/1.35 var(--sans);border-radius:8px}
+.pin{display:grid;place-items:center;border-radius:50%;color:#fff;font-size:12px;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35)}
+.mapwrap{position:relative;min-height:0}
+.mapwrap #map{position:absolute;inset:0}
+@media (max-width:900px){ .mapwrap{order:-1;height:52vh} }
+.btn3d{font:700 13px var(--sans);width:34px;height:34px;border-radius:6px;border:2px solid rgba(0,0,0,.2);background:#0b2a5b;color:#fff;cursor:pointer;background-clip:padding-box}
+#v3{position:absolute;inset:0;z-index:1100;background:#0b1220}
+#v3map{position:absolute;inset:0}
+.v3bar{position:absolute;left:10px;top:10px;display:flex;gap:8px;align-items:center;z-index:2}
+.v3bar .btn{box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.v3t{background:rgba(11,42,91,.92);color:#fff;font-weight:600;font-size:13px;padding:6px 11px;border-radius:99px}
+.v3foot{position:absolute;left:10px;right:10px;bottom:10px;z-index:2;display:grid;gap:6px;pointer-events:none}
+.v3foot .chips{pointer-events:auto}
+.v3foot .chip{box-shadow:0 2px 6px rgba(0,0,0,.2)}
+.v3n{background:rgba(255,255,255,.92);color:#16212b;font-size:12px;padding:5px 10px;border-radius:8px;justify-self:start;max-width:100%}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#16212b;color:#fff;padding:9px 14px;border-radius:10px;font-size:13.5px;z-index:2000;box-shadow:0 6px 20px rgba(0,0,0,.3)}
+</style>
+</head>
+<body>
+<header>
+  <div class="t">
+    <h1>📊 Análisis espacial</h1>
+    <div class="sub">Edificaciones, población, lugares, vías y eventos del Tolima en cualquier área</div>
+  </div>
+  <span class="badge" id="motor" title="Dónde se hacen los cálculos"><i></i><span>Cargando…</span></span>
+  <a class="btn" href="index.html">← Tablero</a>
+</header>
+
+<div class="gate card" id="gate" hidden></div>
+
+<div class="wrap" id="app" hidden>
+  <aside>
+    <div class="tabs" role="tablist">
+      <button type="button" class="on" data-tab="an">Analizar</button>
+      <button type="button" data-tab="cp">Capas</button>
+      <button type="button" data-tab="dt">Datos</button>
+    </div>
+
+    <section data-pane="an">
+      <div class="card">
+        <h2>¿Qué área quiere analizar?</h2>
+        <div class="hint">Elija una herramienta. Los resultados aparecen abajo y el área se marca en el mapa.</div>
+        <div class="tools" id="tools">
+          <button type="button" class="tool" data-t="dibujar"><span class="ic">✏️</span>Dibujar un área</button>
+          <button type="button" class="tool" data-t="unidad"><span class="ic">🗺️</span>Municipio o vereda</button>
+          <button type="button" class="tool" data-t="evento"><span class="ic">🚨</span>Alrededor de un evento</button>
+          <button type="button" class="tool" data-t="punto"><span class="ic">📍</span>Alrededor de un punto</button>
+          <button type="button" class="tool" data-t="desliz"><span class="ic">⛰️</span>Cerca de deslizamientos</button>
+          <button type="button" class="tool" data-t="archivo"><span class="ic">📂</span>Desde un archivo</button>
+        </div>
+        <div class="form" id="form" hidden></div>
+      </div>
+      <div class="card" id="res" style="margin-top:12px">
+        <div class="empty"><div class="big">🧭</div><div>Elija una herramienta para empezar.<br>Por ejemplo, <b>Municipio o vereda</b> o <b>Dibujar un área</b>.</div></div>
+      </div>
+    </section>
+
+    <section data-pane="cp" hidden>
+      <div class="card">
+        <h2>Capas del mapa</h2>
+        <div class="hint">Las edificaciones se dibujan con su forma al acercarse (zoom 15+); de lejos se ve su densidad.</div>
+        <div id="layers" style="margin-top:8px"></div>
+        <h3>Lugares de OpenStreetMap</h3>
+        <div class="chips" id="catchips"></div>
+        <h3>Mapa base</h3>
+        <div class="chips" id="bases"></div>
+      </div>
+    </section>
+
+    <section data-pane="dt" hidden>
+      <div class="card">
+        <h2>Fuentes y motor de cálculo</h2>
+        <div id="motorinfo" class="hint" style="margin:6px 0 4px"></div>
+        <div id="sources"></div>
+      </div>
+    </section>
+  </aside>
+  <div class="mapwrap"><div id="map"></div>
+    <div id="v3" hidden><div id="v3map"></div>
+      <div class="v3bar"><button type="button" class="btn" id="v3x">← Volver a 2D</button><span class="v3t">🧊 Vista 3D</span></div>
+      <div class="v3foot"><div class="chips" id="v3s"></div><div id="v3n" class="v3n"></div></div></div></div>
+</div>
+<script src="analisis.js?v=4"></script>
+</body>
+</html>
