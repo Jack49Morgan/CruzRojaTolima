@@ -23,7 +23,13 @@ const COL_C = {O:"#1565c0", N:"#7e57c2"};
 const SAL_C = {pub:["Hospital o centro de salud público", "#c8102e"], ips:["IPS privada", "#1565c0"], tep:["Transporte de pacientes (ambulancias)", "#ef6c00"], osd:["Otro prestador", "#6d7b8d"]};
 const salKind = r => r.c === "ips" ? (r.n === "Priv" ? "ips" : "pub") : r.c;
 const SAL_UB = ["ubicación según OpenStreetMap", "ubicación aproximada: centro de la vereda", "ubicación aproximada: cabecera municipal"];
-const COL_UB = ["ubicación según OpenStreetMap", "ubicación aproximada (MinEducación redondea a ±600 m)", "sin coordenada"];
+const COL_UB = ["ubicación según OpenStreetMap", "sin ubicación exacta (MinEducación redondea a ±600 m)", "sin coordenada"];
+// Only sites with an exact position go on the map (Jack 2026-12-05); the rest are listed by name in the results.
+const colExacta = c => c[8] === 0, salExacta = s => !!(s.u && s.u[2] === 0);
+const popCol = c => popCard(`🏫 ${esc(c[2])}`, esc(c[3]), [popRow("Sector", c[4] === "O" ? "Oficial" : "Privado"), popRow("Zona", c[5] === "U" ? "Urbana" : "Rural"),
+  popRow("Matrícula 2019", fmt(c[6]) + " estudiantes"), popRow("Barrio o vereda", esc(c[9])), popRow("Municipio", esc(munName(c[7])))], "Fuente: MinEducación · ubicación: OpenStreetMap");
+const popSal = s => { const tel = s.t ? String(s.t).split(/\s*[-\/,;]\s*(?=\d{7})/).map(n => `<a href="tel:${esc(n.replace(/[^\d+]/g, ""))}">${esc(n)}</a>`).join(" · ") : "";
+  return popCard(`🏥 ${esc(s.s)}`, esc(SAL_C[salKind(s)][0]), [popRow("Prestador", esc(s.p)), popRow("Dirección", esc(s.a)), popRow("Teléfono", tel), popRow("Código REPS", esc(s.k))], "Fuente: REPS, Minsalud · ubicación: OpenStreetMap"); };
 
 // ---------- analysis: called from analizar(z, test, out) ----------
 async function analizarAbiertos(z, test, out){
@@ -55,18 +61,18 @@ function htmlAbiertos(r){
   const cs = [...r.col].sort((a, b) => b[6] - a[6]);
   h.push(`<h3>🏫 Sedes educativas <span class="src2">(${fmt(r.col.length)}) · Fuente: MinEducación</span></h3>`);
   h.push(r.col.length ? `<div class="mini"><b>${fmt(mat)}</b> estudiantes matriculados · ${fmt(of)} sedes oficiales, ${fmt(r.col.length - of)} privadas · ${fmt(r.col.filter(c => c[5] === "R").length)} rurales</div>
-    <div class="list">${cs.slice(0, 40).map((c, i) => `<div class="li"${c[0] != null ? ` data-col="${i}"` : ""}><span class="pin" style="width:18px;height:18px;background:${COL_C[c[4]]};font-size:9px">🏫</span><span class="n" title="${esc(c[3])}">${esc(c[2])}</span><span class="s">${fmt(c[6])} est.${c[8] ? " · ≈" : ""}</span></div>`).join("")}</div>
+    <div class="list">${cs.slice(0, 40).map((c, i) => `<div class="li${colExacta(c) ? "" : " nx"}"${colExacta(c) ? ` data-col="${i}"` : ""}><span class="pin" style="width:18px;height:18px;background:${COL_C[c[4]]};font-size:9px">🏫</span><span class="n" title="${esc(c[3])}">${esc(c[2])}</span><span class="s">${fmt(c[6])} est.${colExacta(c) ? " · 📍" : ""}</span></div>`).join("")}</div>
     ${cs.length > 40 ? `<div class="hint">…y ${cs.length - 40} más (todas en el Excel)</div>` : ""}
-    <div class="fu2">${esc(F.col)}. Matrícula 2019. ≈ = ubicación aproximada (±600 m).</div>`
+    <div class="fu2">${esc(F.col)}. Matrícula 2019. 📍 = en el mapa (ubicación exacta de OpenStreetMap; tóquela para verla). Las demás no tienen coordenada exacta (MinEducación las publica redondeadas a ±600 m), así que solo se listan aquí${r.zona.unidad?.t === "m" ? "" : "; se cuentan en el área por esa ubicación aproximada"}.</div>`
     : `<div class="hint">No hay sedes educativas registradas en el área.</div>`);
   // health
   const sk = {}; for (const s of r.sal) (sk[salKind(s)] ||= []).push(s);
   const ss = [...r.sal].sort((a, b) => (salKind(a) === "pub" ? 0 : 1) - (salKind(b) === "pub" ? 0 : 1) || a.s.localeCompare(b.s));
   h.push(`<h3>🏥 Prestadores de salud <span class="src2">(${fmt(r.sal.length)}) · Fuente: REPS, Minsalud</span></h3>`);
   h.push(r.sal.length ? `<div class="mini">${Object.keys(SAL_C).filter(k => sk[k]).map(k => `<span class="dot" style="background:${SAL_C[k][1]}"></span>${esc(SAL_C[k][0])}: <b>${sk[k].length}</b>`).join(" · ")}</div>
-    <div class="list">${ss.slice(0, 40).map((s, i) => `<div class="li"${s.u ? ` data-sal="${i}"` : ""}><span class="pin" style="width:18px;height:18px;background:${SAL_C[salKind(s)][1]};font-size:10px">✚</span><span class="n" title="${esc(s.p)}">${esc(s.s)}</span><span class="s">${s.u && s.u[2] ? "≈ ubic. aprox." : ""}</span></div>`).join("")}</div>
+    <div class="list">${ss.slice(0, 40).map((s, i) => `<div class="li${salExacta(s) ? "" : " nx"}"${salExacta(s) ? ` data-sal="${i}"` : ""}><span class="pin" style="width:18px;height:18px;background:${SAL_C[salKind(s)][1]};font-size:10px">✚</span><span class="n" title="${esc(s.p)}">${esc(s.s)}</span><span class="s">${salExacta(s) ? "📍" : ""}</span></div>`).join("")}</div>
     ${ss.length > 40 ? `<div class="hint">…y ${ss.length - 40} más (todos en el Excel)</div>` : ""}
-    <div class="fu2">REPS (Minsalud) en datos.gov.co, corte ${esc(AB.repsCorte)}. ≈ = ubicación aproximada: muchos prestadores solo tienen dirección y quedan en la cabecera${r.zona.unidad?.t === "m" ? "" : ", así que en un área dibujada pueden faltar algunos"}.</div>`
+    <div class="fu2">REPS (Minsalud) en datos.gov.co, corte ${esc(AB.repsCorte)}. 📍 = en el mapa (ubicación exacta de OpenStreetMap). Los demás solo tienen dirección, así que no se dibujan y solo se listan aquí${r.zona.unidad?.t === "m" ? "" : "; en un área dibujada se cuentan por su vereda o cabecera, y pueden faltar algunos"}.</div>`
     : `<div class="hint">Ningún prestador de salud registrado tiene su ubicación en el área.</div>`);
   // land cover
   if (r.cob) { const cl = AB.cob.clases, ord = cl.map((c, k) => [k, r.cob[k]]).filter(x => x[1] >= .5).sort((a, b) => b[1] - a[1]);
@@ -94,8 +100,8 @@ function htmlAbiertos(r){
 function bindAbiertos(r){
   const cs = [...r.col].sort((a, b) => b[6] - a[6]);
   const ss = [...r.sal].sort((a, b) => (salKind(a) === "pub" ? 0 : 1) - (salKind(b) === "pub" ? 0 : 1) || a.s.localeCompare(b.s));
-  $$("#res [data-col]").forEach(x => x.onclick = () => { const c = cs[x.dataset.col]; G.sel.clearLayers(); L.circleMarker([c[0], c[1]], {radius:10, weight:3, color:"#1565c0", fill:false}).addTo(G.sel); map.setView([c[0], c[1]], Math.max(map.getZoom(), 16)); });
-  $$("#res [data-sal]").forEach(x => x.onclick = () => { const s = ss[x.dataset.sal]; G.sel.clearLayers(); L.circleMarker([s.u[0], s.u[1]], {radius:10, weight:3, color:"#c8102e", fill:false}).addTo(G.sel); map.setView([s.u[0], s.u[1]], Math.max(map.getZoom(), 16)); }); }
+  $$("#res [data-col]").forEach(x => x.onclick = () => { const c = cs[x.dataset.col]; G.sel.clearLayers(); L.circleMarker([c[0], c[1]], {radius:10, weight:3, color:"#1565c0", fill:false, interactive:false}).addTo(G.sel); map.setView([c[0], c[1]], Math.max(map.getZoom(), 16)); abrirPop([c[0], c[1]], popCol(c)); });
+  $$("#res [data-sal]").forEach(x => x.onclick = () => { const s = ss[x.dataset.sal]; G.sel.clearLayers(); L.circleMarker([s.u[0], s.u[1]], {radius:10, weight:3, color:"#c8102e", fill:false, interactive:false}).addTo(G.sel); map.setView([s.u[0], s.u[1]], Math.max(map.getZoom(), 16)); abrirPop([s.u[0], s.u[1]], popSal(s)); }); }
 function textoAbiertos(r){
   const l = [`🏫 Sedes educativas: ${r.col.length} (${fmt(r.col.reduce((s, c) => s + c[6], 0))} estudiantes)`, `🏥 Prestadores de salud (REPS): ${r.sal.length}`];
   if (r.cob) { const cl = AB.cob.clases; l.push("🌳 Cobertura: " + cl.map((c, k) => [c[1], r.cob[k]]).filter(x => x[1] >= 1).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([n, p]) => `${n} ${fmt(p)} %`).join(", ")); }
@@ -119,14 +125,19 @@ function excelAbiertos(wb, head, r){
 
 // ---------- map layers ----------
 function drawCol(){ const g = LAY.col.g; g.clearLayers(); if (!AB.ab) return;
-  for (const c of AB.ab.col) if (c[0] != null) L.circleMarker([c[0], c[1]], {renderer:rPts, radius:c[6] > 500 ? 6 : 4.5, weight:1, color:"#fff", fillColor:COL_C[c[4]], fillOpacity:.9})
-    .bindTooltip(`<b>${esc(c[2])}</b><br>${esc(c[3])}<br>${c[4] === "O" ? "Oficial" : "Privado"} · ${c[5] === "U" ? "urbana" : "rural"} · ${fmt(c[6])} estudiantes<br><span class="hint">${esc(COL_UB[c[8]])} · MinEducación</span>`, {className:"an"}).addTo(g); }
+  for (const c of AB.ab.col) if (colExacta(c)) pop(L.circleMarker([c[0], c[1]], {renderer:rPts, radius:c[6] > 500 ? 6.5 : 5, weight:1, color:"#fff", fillColor:COL_C[c[4]], fillOpacity:.9}), () => popCol(c)).addTo(g); }
 function drawSal(){ const g = LAY.sal.g; g.clearLayers(); if (!AB.reps) return;
-  for (const s of AB.reps) if (s.u) { const k = salKind(s); L.circleMarker([s.u[0], s.u[1]], {renderer:rPts, radius:k === "pub" ? 6 : 4.5, weight:1, color:"#fff", fillColor:SAL_C[k][1], fillOpacity:.9})
-    .bindTooltip(`<b>${esc(s.s)}</b><br>${esc(SAL_C[k][0])}<br><span class="hint">${esc(SAL_UB[s.u[2]])} · REPS</span>`, {className:"an"}).addTo(g); } }
+  for (const s of AB.reps) if (salExacta(s)) { const k = salKind(s); pop(L.circleMarker([s.u[0], s.u[1]], {renderer:rPts, radius:k === "pub" ? 6.5 : 5, weight:1, color:"#fff", fillColor:SAL_C[k][1], fillOpacity:.9}), () => popSal(s)).addTo(g); } }
 function drawZppa(){ const g = LAY.zppa.g; g.clearLayers(); if (!AB.zppa) return;
-  for (const z of AB.zppa.z) L.polygon(z[2].map(r => r.map(([x, y]) => [y, x])), {renderer:rPts, weight:1, color:"#2e7d32", fillColor:"#66bb6a", fillOpacity:.35})
-    .bindTooltip(`<b>Zona de protección para la producción de alimentos</b><br>${esc(munName(z[0]))} · ${fmt1(z[1])} ha<br><span class="hint">UPRA</span>`, {sticky:true, className:"an"}).addTo(g); }
+  for (const z of AB.zppa.z) L.polygon(z[2].map(r => r.map(([x, y]) => [y, x])), {pane:"unid", weight:1, color:"#2e7d32", fillColor:"#66bb6a", fillOpacity:.35, interactive:false}).addTo(g); }
+// taps that reach the map (see tapMapa in analisis.js): UPRA zone, then land-cover cell
+function tapAbiertos(ll){ const [la, lo] = ll;
+  if (map.hasLayer(LAY.zppa.g) && AB.zppa) for (const z of AB.zppa.z) {
+    if (!z.t) z.t = makeTest({polys:z[2].map(r => [r.map(([x, y]) => [y, x])])});
+    if (z.t(la, lo)) { abrirPop(ll, popCard("🛡️ Zona de protección para la producción de alimentos", "ZPPA", [popRow("Municipio", esc(munName(z[0]))), popRow("Área", `${fmt1(z[1])} ha`)], "Fuente: UPRA (datos.gov.co enwm-c2z6)")); return true; } }
+  if (map.hasLayer(LAY.cob.g) && AB.cob) { const c = AB.cobIdx.get(Math.floor(la * 100) + "_" + Math.floor(lo * 100)); if (c) { const cl = AB.cob.clases;
+    abrirPop(ll, popCard("🌳 Cobertura del suelo", "En este km²", cl.map((q, n) => [q, c[2 + n]]).filter(x => x[1] >= 5).sort((a, b) => b[1] - a[1]).map(([q, v]) => popRow(`<span class="dot" style="background:${q[2]}"></span>${esc(q[1])}`, `${fmt1(v / 10)} %`)), "Fuente: ESA WorldCover 2021, 10 m")); return true; } }
+  return false; }
 function drawCob(){ const g = LAY.cob.g; g.clearLayers(); if (!AB.cob) return; const cl = AB.cob.clases;
   for (const c of AB.cob.c) { let k = 0; for (let q = 1; q < cl.length; q++) if (c[2 + q] > c[2 + k]) k = q;
     L.rectangle([[c[0] / 100, c[1] / 100], [(c[0] + 1) / 100, (c[1] + 1) / 100]], {renderer:rEdif, stroke:false, fillColor:cl[k][2], fillOpacity:.55, interactive:false}).addTo(g); } }
