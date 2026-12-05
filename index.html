@@ -681,6 +681,8 @@ body.sprint #shbar{display:flex} #shbar b{margin-right:auto} #shbar .btn[aria-pr
       <button class="btn" id="archbtn" type="button" aria-haspopup="dialog" hidden>📁 Mapas guardados</button>
       <a class="btn" href="calendario.html">📅 Calendario</a>
       <a class="btn" id="planbtn" href="operativo.html" hidden title="En prueba: solo administradores">🧭 Planificación</a>
+      <a class="btn" id="anbtn" href="analisis.html?v=1" hidden title="En prueba: solo cuentas autorizadas">📊 Análisis</a>
+      <a class="btn" id="vigbtn" href="vigias.html" hidden title="En prueba: acceso restringido">📻 Vigías</a>
     </div>
   </header>
 
@@ -3303,6 +3305,14 @@ function shareBuilder(){
   // Planificación de operativo: in trial, administrators only (operativo.html checks again)
   const pb = document.getElementById("planbtn"), showPlan = () => IncStore.esAdmin().then(a => { pb.hidden = !a; }, () => {});
   if (pb) { IncStore.ready().then(showPlan, () => {}); IncStore.onAuth(showPlan); }
+  // Análisis espacial: in trial, only accounts in public.analistas (supabase/analisis.sql; analisis.html checks again)
+  const ab = document.getElementById("anbtn"), showAn = () => { if (!IncStore.remote || !IncStore.user()) { ab.hidden = true; return; }
+    IncStore.client.rpc("puede_analizar").then(({data}) => { ab.hidden = data !== true; }, () => {}); };
+  if (ab) { IncStore.ready().then(showAn, () => {}); IncStore.onAuth(showAn); }
+  // Vigías comunitarios (reporte por radio): in trial, only accounts in public.vigias_acceso (vigias.html and the database check again)
+  const vb = document.getElementById("vigbtn"), showVig = () => !IncStore.user() || !IncStore.client ? (vb.hidden = true)
+    : IncStore.client.rpc("puede_vigias").then(({data, error}) => { vb.hidden = !!error || !data; }, () => {});
+  if (vb) { IncStore.ready().then(showVig, () => {}); IncStore.onAuth(showVig); }
   const dlg = document.createElement("dialog"); dlg.id = "mapdlg"; dlg.setAttribute("aria-labelledby", "mdl_t");
   document.body.appendChild(dlg);
   // highlight groups, each with its colour and an optional name; sel: municipio -> Set of vereda names ("*" = the whole municipio)
