@@ -31,7 +31,9 @@ for await (const file of walk(SRC)) {
       minifyCSS:true, minifyJS:{format:{comments:false, preamble:`/* ${NOTICE} */`}}, keepClosingSlash:true});
     await fs.writeFile(dest, out); before += src.length; after += out.length; n++;
   } else if (rel.endsWith(".js") && !vendored) {
-    const src = await fs.readFile(file, "utf8");
+    let src = await fs.readFile(file, "utf8");
+    // analisis.js: the Mapbox token comes from the repository secret MAPBOX_TOKEN (GitHub does not let it be committed)
+    if (rel === "analisis.js" && process.env.MAPBOX_TOKEN) src = src.replace("__MAPBOX_TOKEN__", process.env.MAPBOX_TOKEN.trim());
     const out = (await minJs(src, {compress:true, mangle:true, format:{comments:false, preamble:`/* ${NOTICE} */`}})).code;
     await fs.writeFile(dest, out); before += src.length; after += out.length; n++;
   } else await fs.copyFile(file, dest);

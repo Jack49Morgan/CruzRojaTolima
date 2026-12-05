@@ -131,13 +131,30 @@ const normMun = s => ({"san sebastián de mariquita":"mariquita", "armero":"arme
 
 // ---------- map ----------
 const map = L.map("map", {zoomControl:true, preferCanvas:true, zoomSnap:1}).setView([4.05, -75.25], 8);
-const BASES = {
-  "Topográfico":L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}", {maxZoom:19, attribution:"Mapa base: Esri"}),
-  "Satélite":L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {maxZoom:19, attribution:"Imagen: Esri, Maxar"}),
-  "Calles (OSM)":L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {maxZoom:19, attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'}),
-  "Claro":L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", {maxZoom:16, attribution:"Mapa base: Esri"}),
-};
-let base = BASES["Claro"].addTo(map);
+// Base map styles, shared by the 2D map (raster tiles) and the 3D view (MapLibre: CARTO's vector styles, the rest raster).
+// Mapbox: the token is not kept in the repository (GitHub blocks it). tools/build_site.mjs writes it here when it publishes,
+// from the repository secret MAPBOX_TOKEN; without it the Mapbox styles are hidden. Mapbox bills that token's account,
+// so use a public token restricted to the site's address (account.mapbox.com/access-tokens).
+const MAPBOX_TOKEN = "__MAPBOX_TOKEN__";
+const HAY_MAPBOX = /^pk\./.test(MAPBOX_TOKEN);
+const OSM_A = '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>';
+const CARTO_A = '© <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a> ' + OSM_A;
+const MB_A = '© <a href="https://www.mapbox.com/about/maps/" target="_blank" rel="noopener">Mapbox</a> ' + OSM_A;
+const mbTiles = id => `https://api.mapbox.com/styles/v1/mapbox/${id}/tiles/512/{z}/{x}/{y}@2x?access_token=${MAPBOX_TOKEN}`;
+const STYLES = [
+  {n:"CARTO claro", t:"https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", a:CARTO_A, gl:"https://basemaps.cartocdn.com/gl/positron-gl-style/style.json"},
+  {n:"CARTO oscuro", t:"https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", a:CARTO_A, gl:"https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json", dark:true},
+  {n:"CARTO Voyager", t:"https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", a:CARTO_A, gl:"https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json"},
+  {n:"Mapbox calles", t:mbTiles("streets-v12"), a:MB_A, mb:true},
+  {n:"Mapbox exterior", t:mbTiles("outdoors-v12"), a:MB_A, mb:true},
+  {n:"Mapbox satélite", t:mbTiles("satellite-streets-v12"), a:MB_A, mb:true, dark:true},
+  {n:"Esri satélite", t:"https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", a:"Imagen: Esri, Maxar", dark:true},
+  {n:"Esri topográfico", t:"https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}", a:"Mapa base: Esri"},
+];
+if (!HAY_MAPBOX) for (let i = STYLES.length - 1; i >= 0; i--) if (STYLES[i].mb) STYLES.splice(i, 1);
+const BASES = Object.fromEntries(STYLES.map(st => [st.n, L.tileLayer(st.t, st.mb ? {maxZoom:20, tileSize:512, zoomOffset:-1, attribution:st.a} : {maxZoom:19, subdomains:"abcd", attribution:st.a})]));
+let styleN = matchMedia("(prefers-color-scheme: dark)").matches ? "CARTO oscuro" : "CARTO claro";
+let base = BASES[styleN].addTo(map);
 map.attributionControl.setPrefix(false);
 map.createPane("unid").style.zIndex = 380; map.createPane("edif").style.zIndex = 390; map.createPane("zona").style.zIndex = 420;
 const rEdif = L.canvas({pane:"edif", padding:.3}), rPts = L.canvas({padding:.3});
@@ -153,6 +170,9 @@ const LAY = {
   via:{n:"Vías", d:"OpenStreetMap · desde zoom 10", e:"🛣️", on:false, g:L.layerGroup()},
 };
 for (const k in LAY) if (LAY[k].on) LAY[k].g.addTo(map);
+const b3 = L.control({position:"topleft"});
+b3.onAdd = () => { const d = L.DomUtil.create("button", "btn3d"); d.type = "button"; d.textContent = "3D"; d.title = "Ver en 3D (relieve y edificaciones)"; L.DomEvent.disableClickPropagation(d); d.onclick = () => V3.open(); return d; };
+b3.addTo(map);
 const leg = L.control({position:"bottomright"});
 leg.onAdd = () => { const d = L.DomUtil.create("div", "legend"); d.id = "leg"; return d; };
 leg.addTo(map);
@@ -262,6 +282,7 @@ function render(r){
     <div class="actions">
       <button type="button" class="btn red" id="xls">⬇ Excel (EDAN)</button>
       <button type="button" class="btn" id="cpy">📋 Copiar resumen</button>
+      <button type="button" class="btn navy" id="v3b">🧊 Ver en 3D</button>
       <button type="button" class="btn" id="gjs">🗺️ Área (GeoJSON)</button>
     </div>
     <div class="note"><b>Fuentes:</b> edificaciones: Google Open Buildings v3 (CC BY 4.0), techos detectados en imágenes de satélite; no dicen si son viviendas y en zonas rurales con árboles faltan algunas. Personas: GHS-POP 2025 (JRC) de cada vereda y cabecera, repartida según el área de techos. Lugares y vías: © colaboradores de OpenStreetMap (ODbL). Límites: DANE. Movimientos en masa: SGC (SIMMA). Son estimaciones para dimensionar, no un censo.</div>`;
@@ -277,6 +298,7 @@ function render(r){
   $$("#res [data-veh]").forEach(x => x.onclick = () => { const v = r.veh[x.dataset.veh]; map.setView([v.lat, v.lon], Math.max(map.getZoom(), 14)); });
   $("#xls").onclick = () => exportXlsx(r).catch(e => toast(e.message));
   $("#cpy").onclick = () => navigator.clipboard.writeText(resumenTexto(r)).then(() => toast("Resumen copiado. Péguelo en WhatsApp o en un informe."), () => toast("No se pudo copiar."));
+  $("#v3b").onclick = () => V3.open();
   $("#gjs").onclick = () => descargar(new Blob([JSON.stringify({type:"Feature", properties:{nombre:z.label}, geometry:polysToGj(z.polys)})], {type:"application/geo+json"}), archivo(z.label) + ".geojson");
 }
 function resumenTexto(r){
@@ -420,6 +442,52 @@ async function deslizamientos(m, mun){
     for (const r of rows) ws.addRow([r.pt[4], r.pt[2], r.pt[3], r.pt[5], r.pt[0], r.pt[1], r.n, Math.round(r.p)]);
     descargar(new Blob([await wb.xlsx.writeBuffer()]), archivo("deslizamientos-" + (mun || "tolima") + "-" + m + "m") + ".xlsx"); }; }
 
+function setStyle(n){ styleN = n; map.removeLayer(base); base = BASES[n].addTo(map); $$("#bases button").forEach(x => x.classList.toggle("on", x.dataset.s === n)); if (V3.map) V3.style(); }
+
+// ---------- 3D view (MapLibre GL): terrain + buildings raised to an estimated height ----------
+// Heights are estimates (Google Open Buildings has no height): from roof area, 3 m to 10 m.
+const altura = a => a < 40 ? 3 : a < 120 ? 4.5 : a < 400 ? 7 : 10;
+const TERRAIN = {type:"raster-dem", tiles:["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"], encoding:"terrarium", tileSize:256, maxzoom:14,
+  attribution:'Relieve: <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Mapzen/AWS Terrain Tiles</a>'};
+const V3 = {map:null, data:null,
+  styleObj(){ const st = STYLES.find(x => x.n === styleN);
+    return st.gl || {version:8, glyphs:"https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf", sources:{base:{type:"raster", tiles:[st.t.replace("{s}", "a").replace("{r}", "@2x")], tileSize:st.mb ? 512 : 256, attribution:st.a, maxzoom:st.mb ? 20 : 19}}, layers:[{id:"base", type:"raster", source:"base"}]}; },
+  style(){ this.map.setStyle(this.styleObj()); this.map.once("styledata", () => this.layers()); $$("#v3s button").forEach(x => x.classList.toggle("on", x.dataset.s === styleN)); },
+  layers(){ const m = this.map; if (!m.isStyleLoaded()) return m.once("idle", () => this.layers());
+    if (!m.getSource("dem")) { m.addSource("dem", TERRAIN); m.setTerrain({source:"dem", exaggeration:1.4}); }
+    if (!m.getSource("hs")) { m.addSource("hs", TERRAIN); m.addLayer({id:"hs", type:"hillshade", source:"hs", paint:{"hillshade-exaggeration":.35, "hillshade-shadow-color":"#3a2f26"}}); }
+    if (!m.getSource("edif")) m.addSource("edif", {type:"geojson", data:this.data || {type:"FeatureCollection", features:[]}});
+    if (!m.getLayer("edif")) m.addLayer({id:"edif", type:"fill-extrusion", source:"edif", paint:{"fill-extrusion-color":["case", ["get", "in"], "#e53950", "#4f7fc4"],
+      "fill-extrusion-height":["get", "h"], "fill-extrusion-base":0, "fill-extrusion-opacity":.92}});
+    if (S.zona) { const z = {type:"Feature", geometry:polysToGj(S.zona.polys)};
+      if (!m.getSource("zona")) m.addSource("zona", {type:"geojson", data:z}); else m.getSource("zona").setData(z);
+      if (!m.getLayer("zona")) { m.addLayer({id:"zonaf", type:"fill", source:"zona", paint:{"fill-color":"#c8102e", "fill-opacity":.08}}); m.addLayer({id:"zona", type:"line", source:"zona", paint:{"line-color":"#c8102e", "line-width":3}}); } } },
+  async open(){
+    const box = $("#v3"); box.hidden = false;
+    const z = S.zona, c = map.getCenter();
+    if (!this.map) {
+      this.map = new maplibregl.Map({container:"v3map", style:this.styleObj(), center:[c.lng, c.lat], zoom:Math.max(map.getZoom() - .5, 12), pitch:62, bearing:-20, maxPitch:80, attributionControl:{compact:true}});
+      this.map.addControl(new maplibregl.NavigationControl({visualizePitch:true}), "top-right");
+      this.map.on("load", () => this.layers());
+      $("#v3s").innerHTML = STYLES.map(st => `<button type="button" class="chip${st.n === styleN ? " on" : ""}" data-s="${esc(st.n)}">${esc(st.n)}</button>`).join("");
+      $$("#v3s button").forEach(b => b.onclick = () => setStyle(b.dataset.s));
+    } else { this.map.resize(); this.map.jumpTo({center:[c.lng, c.lat], zoom:Math.max(map.getZoom() - .5, 12), pitch:62}); }
+    // buildings: the analysed area (plus 300 m around), else the 2D map's view
+    let b; if (z) { const q = zoneBox(z), d = .003; b = {s:q.s - d, n:q.n + d, w:q.w - d, e:q.e + d}; } else { const v = map.getBounds(); b = {s:v.getSouth(), n:v.getNorth(), w:v.getWest(), e:v.getEast()}; }
+    const keys = tileKeys(b), test = z ? makeTest(z) : null, feats = [];
+    $("#v3n").textContent = keys.length > 40 ? "Área muy grande para 3D: acérquese o elija un área más pequeña (se muestran los techos del centro)." : "Cargando techos…";
+    for (const bs of await Promise.all(keys.slice(0, 40).map(tile))) for (const x of bs) {
+      if (x.lat < b.s || x.lat > b.n || x.lon < b.w || x.lon > b.e) continue;
+      feats.push({type:"Feature", properties:{h:altura(x.a), in:!!(test && test(x.lat, x.lon))}, geometry:{type:"Polygon", coordinates:[[...ringOf(x), ringOf(x)[0]].map(([a, o]) => [o, a])]}});
+      if (feats.length > 60000) break; }
+    this.data = {type:"FeatureCollection", features:feats};
+    if (this.map.getSource("edif")) this.map.getSource("edif").setData(this.data);
+    if (this.map.isStyleLoaded()) this.layers();
+    if (z) this.map.fitBounds([[b.w, b.s], [b.e, b.n]], {padding:40, pitch:62, bearing:-20, duration:0});
+    $("#v3n").textContent = `${fmt(feats.length)} techos en 3D · altura estimada (3 a 10 m según el tamaño del techo; Google no publica alturas) · relieve exagerado 1,4×`; },
+  close(){ $("#v3").hidden = true; },
+};
+
 // ---------- panels ----------
 $$(".tabs button").forEach(b => b.onclick = () => { $$(".tabs button").forEach(x => x.classList.toggle("on", x === b)); $$("[data-pane]").forEach(p => p.hidden = p.dataset.pane !== b.dataset.tab); });
 function panels(){
@@ -428,8 +496,8 @@ function panels(){
   const cnt = {}; for (const p of S.osm.p) cnt[p[2]] = (cnt[p[2]] || 0) + 1;
   $("#catchips").innerHTML = Object.keys(CAT).filter(k => cnt[k]).map(k => `<button type="button" class="chip${S.catOn.has(k) ? " on" : ""}" data-c="${k}"><span class="d" style="background:${CAT[k][2]}">${CAT[k][1]}</span>${esc(CAT[k][0])} <b>${cnt[k]}</b></button>`).join("");
   $$("#catchips .chip").forEach(b => b.onclick = () => { const k = b.dataset.c; S.catOn.has(k) ? S.catOn.delete(k) : S.catOn.add(k); b.classList.toggle("on"); drawLug(); });
-  $("#bases").innerHTML = Object.keys(BASES).map(n => `<button type="button" class="${BASES[n] === base ? "on" : ""}">${n}</button>`).join("");
-  $$("#bases button").forEach(b => b.onclick = () => { map.removeLayer(base); base = BASES[b.textContent].addTo(map); $$("#bases button").forEach(x => x.classList.toggle("on", x === b)); });
+  $("#bases").innerHTML = STYLES.map(st => `<button type="button" class="chip${st.n === styleN ? " on" : ""}" data-s="${esc(st.n)}">${esc(st.n)}</button>`).join("");
+  $$("#bases button").forEach(b => b.onclick = () => setStyle(b.dataset.s));
   const t = S.res.total;
   $("#sources").innerHTML = [
     ["🏠 Edificaciones", `Google Open Buildings v3 (CC BY 4.0 / ODbL): ${fmt(t[0])} techos en el Tolima con confianza ≥ ${S.res.conf}. Detectados con inteligencia artificial en imágenes de satélite.`],
@@ -457,7 +525,7 @@ async function start(){
     if (st === null) { gate.innerHTML = `<h2>📊 Análisis espacial</h2><div id="lb"></div>`; incLoginBox($("#lb"), () => location.reload(), "Inicie sesión para usar Análisis."); }
     else gate.innerHTML = `<h2>📊 Análisis espacial</h2><p>${st === "sql" ? "Falta activar Análisis en la base de datos: corra <b>supabase/analisis.sql</b> en Supabase &gt; SQL Editor." : "Por ahora Análisis está disponible solo para algunas cuentas del equipo."}</p><a class="btn" href="index.html">← Volver al tablero</a>`;
     $("#motor").hidden = true; return; }
-  $("#app").hidden = false; map.invalidateSize();
+  $("#app").hidden = false; map.invalidateSize(); $("#v3x").onclick = () => V3.close();
   [S.lim, S.res, S.osm] = await Promise.all(["limites", "resumen", "osm"].map(n => getJSON(`${D}${n}.json`)));
   S.tileSet = new Set(S.res.teselas);
   // PostGIS when its tables are loaded

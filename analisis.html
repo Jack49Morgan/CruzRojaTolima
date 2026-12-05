@@ -16,6 +16,8 @@
 <script src="vendor/supabase-2.118.0.min.js"></script>
 <script src="incstore.js?v=39"></script>
 <script src="mapadd.js?v=3"></script>
+<link rel="stylesheet" href="vendor/maplibre-gl-5.24.1/maplibre-gl.css">
+<script src="vendor/maplibre-gl-5.24.1/maplibre-gl.js" defer></script>
 <style>
 :root{
   --bg:#f3f5f7; --panel:#fff; --fg:#16212b; --muted:#5f6c78; --line:#dde3e8; --soft:#f0f3f6; --soft2:#e7ecf1;
@@ -130,6 +132,16 @@ select,input[type=number],input[type=text]{font:inherit;font-size:14px;padding:8
 .mapwrap{position:relative;min-height:0}
 .mapwrap #map{position:absolute;inset:0}
 @media (max-width:900px){ .mapwrap{order:-1;height:52vh} }
+.btn3d{font:700 13px var(--sans);width:34px;height:34px;border-radius:6px;border:2px solid rgba(0,0,0,.2);background:#0b2a5b;color:#fff;cursor:pointer;background-clip:padding-box}
+#v3{position:absolute;inset:0;z-index:1100;background:#0b1220}
+#v3map{position:absolute;inset:0}
+.v3bar{position:absolute;left:10px;top:10px;display:flex;gap:8px;align-items:center;z-index:2}
+.v3bar .btn{box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.v3t{background:rgba(11,42,91,.92);color:#fff;font-weight:600;font-size:13px;padding:6px 11px;border-radius:99px}
+.v3foot{position:absolute;left:10px;right:10px;bottom:10px;z-index:2;display:grid;gap:6px;pointer-events:none}
+.v3foot .chips{pointer-events:auto}
+.v3foot .chip{box-shadow:0 2px 6px rgba(0,0,0,.2)}
+.v3n{background:rgba(255,255,255,.92);color:#16212b;font-size:12px;padding:5px 10px;border-radius:8px;justify-self:start;max-width:100%}
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#16212b;color:#fff;padding:9px 14px;border-radius:10px;font-size:13.5px;z-index:2000;box-shadow:0 6px 20px rgba(0,0,0,.3)}
 </style>
 </head>
@@ -180,7 +192,7 @@ select,input[type=number],input[type=text]{font:inherit;font-size:14px;padding:8
         <h3>Lugares de OpenStreetMap</h3>
         <div class="chips" id="catchips"></div>
         <h3>Mapa base</h3>
-        <div class="seg" id="bases"></div>
+        <div class="chips" id="bases"></div>
       </div>
     </section>
 
@@ -192,8 +204,11 @@ select,input[type=number],input[type=text]{font:inherit;font-size:14px;padding:8
       </div>
     </section>
   </aside>
-  <div class="mapwrap"><div id="map"></div></div>
+  <div class="mapwrap"><div id="map"></div>
+    <div id="v3" hidden><div id="v3map"></div>
+      <div class="v3bar"><button type="button" class="btn" id="v3x">← Volver a 2D</button><span class="v3t">🧊 Vista 3D</span></div>
+      <div class="v3foot"><div class="chips" id="v3s"></div><div id="v3n" class="v3n"></div></div></div></div>
 </div>
-<script src="analisis.js?v=2"></script>
+<script src="analisis.js?v=3"></script>
 </body>
 </html>
