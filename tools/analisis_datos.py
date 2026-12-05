@@ -14,6 +14,10 @@
 #      https://production-raw-data-api.s3.amazonaws.com/ISO3/COL/_layers/osm/<layer>.parquet
 #      layers: education_facilities health_facilities points_of_interest airports populated_places
 #   3. output folder (data/analisis)
+#   4. (optional) gap-filling buildings: CSV(.gz) dataset,height,floors,wkt of Overture Maps buildings whose source is
+#      not Google (Microsoft ML Buildings, OpenStreetMap, Esri Community Maps; ODbL), e.g. from
+#      `overturemaps download --bbox=-76.2,2.8,-74.3,5.4 -f geoparquet --type=building`. Only those that touch no
+#      Google building are added; their record gets an 8th field with the source (1 Microsoft, 2 OSM, 3 Esri).
 # Boundaries and population (GHS-POP 2025 per municipio and vereda) come from index.html, so the numbers
 # agree with the rest of SAT: each vereda's population is spread over its buildings by roof area, and each
 # municipio's population outside its veredas (cabecera) over its buildings outside the veredas.
@@ -23,6 +27,8 @@ from shapely.geometry import Polygon, MultiPolygon
 
 csv.field_size_limit(10**8)
 gob_csv, osm_dir, out = sys.argv[1:4]
+extra_csv = sys.argv[4] if len(sys.argv) > 4 else None
+SRC = {"Microsoft ML Buildings": 1, "OpenStreetMap": 2, "Esri Community Maps": 3}
 MIN_CONF = 0.75     # Google: 0.75+ keeps most real buildings with few false ones in rural Colombia
 HERE = os.path.dirname(os.path.abspath(__file__))
 src = open(os.path.join(HERE, "..", "index.html"), encoding="utf8").read().split("\n")
@@ -67,6 +73,32 @@ idx = np.nonzero(inside)[0]
 print("buildings ≥ conf", len(lat), "in Tolima", len(idx))
 lat, lon, area = lat[idx], lon[idx], area[idx]
 wkt = [wkt[i] for i in idx]
+polys = shapely.from_wkt(wkt)
+bsrc = np.zeros(len(lat), dtype=np.int8)
+if extra_csv:
+    import gzip
+    tree = shapely.STRtree(polys); KG, KS, KA, KX, KY = [], [], [], [], []
+    rd = csv.DictReader(gzip.open(extra_csv, "rt") if extra_csv.endswith(".gz") else open(extra_csv))
+    tot = 0
+    while True:      # in chunks, to keep memory low
+        rows = [r for _, r in zip(range(100000), rd)]
+        if not rows: break
+        rows = [r for r in rows if r["dataset"] in SRC]; tot += len(rows)
+        eg = shapely.from_wkt([r["wkt"] for r in rows]); es = np.array([SRC[r["dataset"]] for r in rows], dtype=np.int8)
+        ok = shapely.is_valid(eg) & ~shapely.is_empty(eg); eg, es = eg[ok], es[ok]
+        ec = shapely.centroid(eg); ex, ey = shapely.get_x(ec), shapely.get_y(ec)
+        keep = shapely.contains_xy(dep, ex, ey)
+        hit = np.zeros(len(eg), bool); a_, _ = tree.query(eg, predicate="intersects"); hit[a_] = True
+        keep &= ~hit
+        # metres² from degrees² at this latitude
+        ea = shapely.area(eg) * (111320 * np.cos(np.radians(ey))) * 110574
+        keep &= ea >= 6
+        KG.append(eg[keep]); KS.append(es[keep]); KA.append(ea[keep]); KX.append(ex[keep]); KY.append(ey[keep])
+    eg, es, ea, ex, ey = (np.concatenate(x) for x in (KG, KS, KA, KX, KY))
+    keep = np.ones(len(eg), bool)
+    print("gap buildings", tot, "kept", len(eg), {k: int((es == v).sum()) for k, v in SRC.items()})
+    lat = np.concatenate([lat, ey[keep]]); lon = np.concatenate([lon, ex[keep]]); area = np.concatenate([area, ea[keep]])
+    polys = np.concatenate([polys, eg[keep]]); bsrc = np.concatenate([bsrc, es[keep]])
 pts = shapely.points(lon, lat)
 def assign(geoms):
     a = np.full(len(pts), -1, dtype=np.int32)
@@ -94,7 +126,6 @@ pob[urb] = upop[bm[urb]] * area[urb] / np.maximum(ua[bm[urb]], 1e-9)
 print("population on buildings", round(pob.sum()), "of", sum(v[2] for v in MUNPOP.values()))
 
 # ---- tiles
-polys = shapely.from_wkt(wkt)
 os.makedirs(os.path.join(out, "edif"), exist_ok=True)
 for f in os.listdir(os.path.join(out, "edif")): os.remove(os.path.join(out, "edif", f))
 tiles = collections.defaultdict(list)
@@ -109,7 +140,9 @@ for k in range(len(pts)):
     for x, y in ring:
         qx, qy = round(x * 1e6), round(y * 1e6)
         r += [qx - px, qy - py]; px, py = qx, qy
-    tiles[(i, j)].append([cy - i * 50000, cx - j * 50000, round(area[k]), round(pob[k] * 10), int(bm[k]), int(bv[k]), r])
+    rec = [cy - i * 50000, cx - j * 50000, round(area[k]), round(pob[k] * 10), int(bm[k]), int(bv[k]), r]
+    if bsrc[k]: rec.append(int(bsrc[k]))
+    tiles[(i, j)].append(rec)
 size = 0
 for (i, j), b in tiles.items():
     s = json.dumps({"b": b}, separators=(",", ":"))
@@ -127,7 +160,9 @@ def tot(a, n):
     for k in range(len(pts)):
         if a[k] >= 0: t = r[a[k]]; t[0] += 1; t[1] += area[k]; t[2] += pob[k]
     return [[t[0], round(t[1]), round(t[2])] for t in r]
-res = {"fuente": "Google Open Buildings v3 (CC BY 4.0 / ODbL), confianza ≥ %.2f; población GHS-POP 2025 (JRC) repartida por área de techo" % MIN_CONF,
+res = {"fuente": "Google Open Buildings v3 (CC BY 4.0 / ODbL), confianza ≥ %.2f%s; población GHS-POP 2025 (JRC) repartida por área de techo" % (MIN_CONF,
+           ", más edificaciones de Microsoft y OpenStreetMap (Overture Maps, ODbL) donde Google no tiene" if extra_csv else ""),
+       "fuentes": [int((bsrc == v).sum()) for v in range(4)],
        "conf": MIN_CONF, "celda": 0.01, "mun": MUNS, "teselas": sorted(f"{i}_{j}" for i, j in tiles),
        "c": [[i, j, c[0], round(c[1]), round(c[2], 1)] for (i, j), c in sorted(cell.items())],
        "tm": tot(bm, len(MUNS)), "tv": tot(bv, len(ver_g)), "total": [len(pts), round(float(area.sum())), round(float(pob.sum()))]}

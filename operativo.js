@@ -47,19 +47,20 @@ const OP_CATS = [
     {k:"texto",    n:"Texto en el mapa", g:"point", c:"#111111", e:"🏷️", label:true},
   ]},
   {grupo:"Recursos · Cruz Roja", items:[
-    {k:"cr_amb",  n:"Ambulancia · Cruz Roja", g:"point", c:"#c8102e", s:"rec", inst:"cr", e:"🚑", rn:"Ambulancia"},
-    {k:"cr_veh",  n:"Vehículo · Cruz Roja", g:"point", c:"#c8102e", s:"rec", inst:"cr", e:"🚙", rn:"Vehículo"},
-    {k:"cr_per",  n:"Equipo / voluntarios · Cruz Roja", g:"point", c:"#c8102e", s:"rec", inst:"cr", e:"👥", rn:"Equipo de voluntarios"},
+    {k:"cr_amb",  n:"Ambulancia · Cruz Roja", g:"point", c:"#c8102e", s:"rec", inst:"cr", v:"ambulancia", rn:"Ambulancia"},
+    {k:"cr_veh",  n:"Camioneta · Cruz Roja", g:"point", c:"#c8102e", s:"rec", inst:"cr", v:"camioneta", rn:"Camioneta"},
+    {k:"cr_pick", n:"Pickup · Cruz Roja", g:"point", c:"#c8102e", s:"rec", inst:"cr", v:"pickup", rn:"Pickup"},
+    {k:"cr_cam",  n:"Camión · Cruz Roja", g:"point", c:"#c8102e", s:"rec", inst:"cr", v:"camion", rn:"Camión"},
+    {k:"cr_per",  n:"Voluntarios · Cruz Roja", g:"point", c:"#c8102e", s:"rec", inst:"cr", e:"⛑️", rn:"Equipo de voluntarios"},
   ]},
   {grupo:"Recursos · Defensa Civil", items:[
     {k:"dc_veh",  n:"Vehículo · Defensa Civil", g:"point", c:"#f47b20", s:"rec", inst:"dc", e:"🚙", rn:"Vehículo"},
-    {k:"dc_per",  n:"Equipo / voluntarios · Defensa Civil", g:"point", c:"#f47b20", s:"rec", inst:"dc", e:"👥", rn:"Equipo de voluntarios"},
-    {k:"dc_bote", n:"Embarcación · Defensa Civil", g:"point", c:"#f47b20", s:"rec", inst:"dc", e:"🚤", rn:"Embarcación"},
+    {k:"dc_per",  n:"Voluntarios · Defensa Civil", g:"point", c:"#f47b20", s:"rec", inst:"dc", e:"🦺", rn:"Equipo de voluntarios"},
   ]},
   {grupo:"Recursos · Bomberos", items:[
-    {k:"bom_maq", n:"Máquina extintora · Bomberos", g:"point", c:"#b71c1c", s:"rec", inst:"bom", e:"🚒", rn:"Máquina extintora"},
-    {k:"bom_veh", n:"Vehículo de rescate · Bomberos", g:"point", c:"#b71c1c", s:"rec", inst:"bom", e:"🚙", rn:"Vehículo de rescate"},
-    {k:"bom_per", n:"Equipo de bomberos", g:"point", c:"#b71c1c", s:"rec", inst:"bom", e:"👥", rn:"Equipo de bomberos"},
+    {k:"bom_maq", n:"Máquina de bomberos", g:"point", c:"#b71c1c", s:"rec", inst:"bom", e:"🚒", rn:"Máquina de bomberos"},
+    {k:"bom_per", n:"Bomberos (personal)", g:"point", c:"#b71c1c", s:"rec", inst:"bom", e:"🧑‍🚒", rn:"Equipo de bomberos"},
+    {k:"bom_veh", n:"Vehículo de rescate · Bomberos", g:"point", c:"#b71c1c", s:"rec", inst:"bom", e:"🚑", rn:"Vehículo de rescate"},
   ]},
   {grupo:"Medición", items:[
     {k:"volumen",  n:"Volumen (corte y relleno)", g:"polygon", c:"#7b2cbf", f:.06, d:"5 4", w:2.5, desc:"Dibuje el contorno sobre un modelo de elevación (DSM/DTM) para medir el volumen de escombro, derrumbe o hundimiento"},
@@ -67,6 +68,13 @@ const OP_CATS = [
 ];
 // instituciones de los recursos: color del borde y sello en la esquina del símbolo
 const OP_INST = {cr:{n:"Cruz Roja", c:"#c8102e"}, dc:{n:"Defensa Civil", c:"#f47b20"}, bom:{n:"Bomberos", c:"#b71c1c"}};
+// vehículos de la Cruz Roja Tolima: los mismos dibujos de los móviles en el mapa en vivo (ubicaciones.js), viewBox 0 0 48 30
+const OP_VEH = {
+  camioneta:`<path d="M3 9.5Q3 6 6.5 6H30.5L35.5 12.2H42.5Q45.5 12.6 45.5 16V21.5Q45.5 23 44 23H4.5Q3 23 3 21.5Z" fill="#fff" stroke="#0b2a5b" stroke-width="1.4" stroke-linejoin="round"/> <path d="M5.6 8.2H11.4V12.6H5.6ZM13.2 8.2H20.6V12.6H13.2ZM22.4 8.2H29.6L33.4 12.6H22.4Z" fill="#5b7fa6"/> <path d="M33.2 12.4V8.6Q33.2 7.4 34.4 7.4" fill="none" stroke="#0b2a5b" stroke-width="1.3" stroke-linecap="round"/> <rect x="43" y="19.2" width="3.4" height="2.4" rx=".6" fill="#8a97a8"/><rect x="43.4" y="14" width="2" height="2" rx=".5" fill="#f2b13a"/> <path d="M18.4 15.2H21V12.6H23.6V15.2H26.2V17.8H23.6V20.4H21V17.8H18.4Z" fill="#c8102e"/> <circle cx="11.5" cy="23" r="4.6" fill="#1d2430"/><circle cx="11.5" cy="23" r="1.9" fill="#c9cfd8"/> <circle cx="36.5" cy="23" r="4.6" fill="#1d2430"/><circle cx="36.5" cy="23" r="1.9" fill="#c9cfd8"/>`,
+  pickup:`<path d="M3 12.6H15.6V8.2Q15.6 6 17.8 6H31L36.2 12.6H42.5Q45.5 13 45.5 16V21.5Q45.5 23 44 23H4.5Q3 23 3 21.5Z" fill="#fff" stroke="#0b2a5b" stroke-width="1.4" stroke-linejoin="round"/> <path d="M17.6 7.8H24.6V12.4H17.6ZM26.2 7.8H30.4L34 12.4H26.2Z" fill="#5b7fa6"/> <path d="M4 14.6H14.8" stroke="#0b2a5b" stroke-width="1.1" stroke-linecap="round"/> <path d="M15.6 12.6V21M25.4 12.6V20.6" stroke="#0b2a5b" stroke-width="1" stroke-linecap="round"/> <rect x="43" y="19.2" width="3.4" height="2.4" rx=".6" fill="#8a97a8"/><rect x="43.4" y="14.4" width="2" height="2" rx=".5" fill="#f2b13a"/> <path d="M16.8 16H19.3V13.5H21.9V16H24.4V18.6H21.9V21.1H19.3V18.6H16.8Z" fill="#c8102e"/> <circle cx="11.5" cy="23" r="4.6" fill="#1d2430"/><circle cx="11.5" cy="23" r="1.9" fill="#c9cfd8"/> <circle cx="37.5" cy="23" r="4.6" fill="#1d2430"/><circle cx="37.5" cy="23" r="1.9" fill="#c9cfd8"/>`,
+  ambulancia:`<rect x="25.5" y=".6" width="6.4" height="2.6" rx="1" fill="#c8102e" stroke="#0b2a5b" stroke-width=".8"/><rect x="27.2" y="1.2" width="1.4" height="1.4" rx=".4" fill="#ffb3bd"/> <path d="M3 5.2Q3 3 5.2 3H31.4Q33 3 33.8 4.6L38.8 12.4H42.5Q45.5 12.8 45.5 16V21.5Q45.5 23 44 23H4.5Q3 23 3 21.5Z" fill="#fff" stroke="#0b2a5b" stroke-width="1.4" stroke-linejoin="round"/> <path d="M33.6 6.8L37.2 12.4H33.6Z" fill="#5b7fa6"/> <path d="M3.7 16.4H44.8V18.2H3.7Z" fill="#c8102e"/> <path d="M12.6 8H16V4.6H19.4V8H22.8V11.4H19.4V14.8H16V11.4H12.6Z" fill="#c8102e"/> <path d="M32.6 5V20.6" stroke="#0b2a5b" stroke-width="1" stroke-linecap="round"/> <rect x="43" y="19.4" width="3.4" height="2.2" rx=".6" fill="#8a97a8"/><rect x="43.4" y="13.8" width="2" height="2" rx=".5" fill="#f2b13a"/> <circle cx="11.5" cy="23" r="4.6" fill="#1d2430"/><circle cx="11.5" cy="23" r="1.9" fill="#c9cfd8"/> <circle cx="37.5" cy="23" r="4.6" fill="#1d2430"/><circle cx="37.5" cy="23" r="1.9" fill="#c9cfd8"/>`,
+  camion:`<rect x="2.5" y="3" width="29" height="18.6" rx="1.4" fill="#fff" stroke="#0b2a5b" stroke-width="1.4"/> <path d="M31.6 8.4H38.6L43.2 14.2H44.4Q45.8 14.6 45.8 16.2V21.4Q45.8 22.8 44.4 22.8H31.6Z" fill="#fff" stroke="#0b2a5b" stroke-width="1.4" stroke-linejoin="round"/> <path d="M33.6 10.2H38L41.4 14.2H33.6Z" fill="#5b7fa6"/> <path d="M12.6 8.6H16V5.2H19.4V8.6H22.8V12H19.4V15.4H16V12H12.6Z" fill="#c8102e"/> <path d="M2.6 17H31.4" stroke="#c8102e" stroke-width="1.6"/> <rect x="43.2" y="19.4" width="3" height="2.2" rx=".6" fill="#8a97a8"/><rect x="43.6" y="15.6" width="1.8" height="1.8" rx=".5" fill="#f2b13a"/> <circle cx="9" cy="23.4" r="4.4" fill="#1d2430"/><circle cx="9" cy="23.4" r="1.8" fill="#c9cfd8"/> <circle cx="17.4" cy="23.4" r="4.4" fill="#1d2430"/><circle cx="17.4" cy="23.4" r="1.8" fill="#c9cfd8"/> <circle cx="38.4" cy="23.4" r="4.4" fill="#1d2430"/><circle cx="38.4" cy="23.4" r="1.8" fill="#c9cfd8"/>`,
+};
 // a point symbol as SVG (the map, the legend and the GeoPDF all draw the same picture). txt: the helipunto number
 function opSymbol(cat, size = 30, txt){
   const S = size, t = txt || cat.t || "", fs = t.length > 2 ? 9.6 : t.length > 1 ? 12.5 : 15.5;
@@ -84,7 +92,8 @@ function opSymbol(cat, size = 30, txt){
     const sello = cat.inst === "cr" ? `<circle cx="24.2" cy="24.2" r="5.4" fill="#fff" stroke="#c8102e" stroke-width="1"/><path d="M23.1 21.1h2.2v2h2v2.2h-2v2h-2.2v-2h-2v-2.2h2z" fill="#c8102e"/>`
       : cat.inst === "dc" ? `<circle cx="24.2" cy="24.2" r="5.4" fill="#f47b20" stroke="#fff" stroke-width=".8"/><path d="M24.2 20.6 L27.5 26.4 H20.9 Z" fill="#1d4f9c"/>`
       : `<circle cx="24.2" cy="24.2" r="5.4" fill="#b71c1c" stroke="#fff" stroke-width=".8"/><text x="24.2" y="26.9" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="700" font-size="7.4" fill="#fff">B</text>`;
-    body = `<rect x="1.6" y="1.6" width="26.8" height="26.8" rx="6" fill="#fff" stroke="${I.c}" stroke-width="2.8"/><text x="13.6" y="19" text-anchor="middle" font-size="14">${cat.e}</text>${sello}`; }
+    body = cat.v ? `<svg x="0" y="5.6" width="30" height="18.75" viewBox="0 0 48 30">${OP_VEH[cat.v]}</svg>`
+      : `<rect x="1.6" y="1.6" width="26.8" height="26.8" rx="6" fill="#fff" stroke="${I.c}" stroke-width="2.8"/><text x="13.6" y="19.6" text-anchor="middle" font-size="15.5">${cat.e}</text>${sello}`; }
   else body = `<circle cx="15" cy="15" r="13" fill="${cat.c}" stroke="#fff" stroke-width="2"/><text x="15" y="20.2" text-anchor="middle" font-size="14">${cat.e || ""}</text>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${S}" height="${S}" viewBox="0 0 30 30">${body}</svg>`;
 }
