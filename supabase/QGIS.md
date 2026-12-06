@@ -35,7 +35,7 @@ INVÍAS, población, histórico…). Ver la sección 7.
 2. Pestaña **Connection String** > **Method: Session pooler** (funciona con cualquier internet;
    la "Direct connection" solo sirve en redes con IPv6).
 3. Anote, de lo que muestra:
-   - **host**: algo como `aws-0-us-east-1.pooler.supabase.com` (el de su proyecto)
+   - **host**: cópielo exacto (algo como `aws-N-región.pooler.supabase.com`; el número y la región cambian por proyecto, no lo adivine)
    - **port**: `5432`
    - **database**: `postgres`
    - **user**: allí dice `postgres.hxwntvubhxahzsfhxgav`. **Cámbielo** por
@@ -177,7 +177,7 @@ Así la página pública no puede leerlos.
 
 | Mensaje | Qué hacer |
 |---|---|
-| `Tenant or user not found` | El usuario debe ser `qgis.hxwntvubhxahzsfhxgav` (con el punto y el código del proyecto), y el host el del *Session pooler*. |
+| `Tenant or user not found` | Casi siempre es el host: cópielo exacto del panel Connect > Session pooler. Además, el usuario debe ser `qgis.hxwntvubhxahzsfhxgav` (con el punto y el código del proyecto), y el host el del *Session pooler*. |
 | `password authentication failed` | Vuelva a poner la clave con `alter role qgis with password '…'`. |
 | `could not translate host name` o se queda esperando | Está usando la *Direct connection* (solo IPv6). Use el host del *Session pooler*. |
 | La capa abre sin puntos | Esos registros no tienen ubicación (un evento sin punto). Véalos en la tabla de atributos. |
