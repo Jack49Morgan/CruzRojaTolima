@@ -114,7 +114,7 @@ textarea{width:100%;min-height:52px;resize:vertical}
 .card .ya b{color:#d0021b}
 
 /* map */
-.vm{width:30px;height:30px;border-radius:50%;background:#fff;border:4px solid var(--nx);display:grid;place-items:center;font-size:15px;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+.vm{width:30px;height:30px;border-radius:50%;background:#fff;border:4px solid var(--nx);display:grid;place-items:center;font-size:17px;color:#0b2a5b;box-shadow:0 1px 4px rgba(0,0,0,.4)}
 .leg{background:var(--panel);color:var(--fg);padding:6px 9px;border-radius:8px;font-size:12px;line-height:1.6;box-shadow:0 1px 4px rgba(0,0,0,.3)}
 .leg i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
 .leaflet-popup-content{font:13px/1.4 var(--sans)}
@@ -137,7 +137,7 @@ dialog label input{display:block;width:100%;margin-top:3px;color:var(--fg)}
 <body>
 <header>
   <img src="icon-192.png" alt="" width="30" height="30" style="border-radius:6px;background:#fff">
-  <div class="t"><h1>📻 Vigías comunitarios · Reporte por radio</h1><div class="sub">Cruz Roja Colombiana · Seccional Tolima</div></div>
+  <div class="t"><h1><svg class="wt" viewBox="0 0 24 24" width="1.1em" height="1.1em" aria-hidden="true" style="vertical-align:-.18em;flex:none"><rect x="7" y="0.8" width="2.4" height="7.5" rx="1.2" fill="currentColor"/><rect x="12.6" y="4.2" width="2.6" height="3.4" rx=".6" fill="currentColor"/><rect x="3.4" y="11" width="2" height="5.5" rx=".7" fill="currentColor"/><path fill="currentColor" fill-rule="evenodd" d="M7.5 7h7A2.5 2.5 0 0 1 17 9.5v11a2.5 2.5 0 0 1-2.5 2.5h-7A2.5 2.5 0 0 1 5 20.5v-11A2.5 2.5 0 0 1 7.5 7zM7.6 9.6h6.8v4H7.6zM7.6 15.4h6.8v1.1H7.6zM7.6 17.6h6.8v1.1H7.6zM7.6 19.8h6.8v1.1H7.6z"/></svg> Vigías comunitarios · Reporte por radio</h1><div class="sub">Cruz Roja Colombiana · Seccional Tolima</div></div>
   <span class="chip" title="Solo cuentas autorizadas">En prueba · acceso restringido</span>
   <a class="btn sm" href="index.html">← Tablero</a>
 </header>
@@ -212,6 +212,8 @@ dialog label input{display:block;width:100%;margin-top:3px;color:var(--fg)}
 <script>
 "use strict";
 const $ = s => document.querySelector(s), esc = IncUtil.esc;
+// walkie-talkie icon (there is no walkie-talkie emoji); plain text such as WhatsApp keeps 📻
+const WT = `<svg class="wt" viewBox="0 0 24 24" width="1.1em" height="1.1em" aria-hidden="true" style="vertical-align:-.18em;flex:none"><rect x="7" y="0.8" width="2.4" height="7.5" rx="1.2" fill="currentColor"/><rect x="12.6" y="4.2" width="2.6" height="3.4" rx=".6" fill="currentColor"/><rect x="3.4" y="11" width="2" height="5.5" rx=".7" fill="currentColor"/><path fill="currentColor" fill-rule="evenodd" d="M7.5 7h7A2.5 2.5 0 0 1 17 9.5v11a2.5 2.5 0 0 1-2.5 2.5h-7A2.5 2.5 0 0 1 5 20.5v-11A2.5 2.5 0 0 1 7.5 7zM7.6 9.6h6.8v4H7.6zM7.6 15.4h6.8v1.1H7.6zM7.6 17.6h6.8v1.1H7.6zM7.6 19.8h6.8v1.1H7.6z"/></svg>`;
 const NIV = [["VERDE","var(--n0)","#2e9d5b"],["AMARILLO","var(--n1)","#e2b100"],["NARANJA","var(--n2)","#f07c00"],["ROJO","var(--n3)","#d0021b"]];
 
 // ---- The format: five words, always in this order. Each option has a level (0 verde … 3 rojo) and the words the
@@ -367,7 +369,7 @@ function drawReps(){
 
 // ---- Tarjeta del vigía (printed and kept next to the radio)
 function drawCards(){
-  const card = `<div class="card"><h3>📻 Tarjeta del vigía comunitario</h3><div class="s">Cruz Roja Colombiana · Seccional Tolima · Sistema de Alerta Temprana</div>
+  const card = `<div class="card"><h3>${WT} Tarjeta del vigía comunitario</h3><div class="s">Cruz Roja Colombiana · Seccional Tolima · Sistema de Alerta Temprana</div>
     <div class="sec">1. Llamar</div><div class="ex">«Base Tolima, Base Tolima, aquí <b>Vigía [su vereda]</b>. Cambio.»</div>
     <div class="small" style="margin-top:3px">Espere: «Adelante, Vigía…». Hable despacio, a un palmo del radio, y suelte el botón al terminar.</div>
     <div class="sec">2. Reportar: cinco palabras, siempre en este orden</div>
@@ -403,7 +405,7 @@ function drawMap(){
   layer.clearLayers(); marks.clear();
   for (const v of VIG) {
     const e = estado(v), last = REP.find(r => r.vigia_id === v.id && r.tipo === "reporte");
-    const m = L.marker([v.lat, v.lon], {icon:L.divIcon({className:"", html:`<div class="vm" style="border-color:${e.c}">📻</div>`, iconSize:[30, 30], iconAnchor:[15, 15]})})
+    const m = L.marker([v.lat, v.lon], {icon:L.divIcon({className:"", html:`<div class="vm" style="border-color:${e.c}">${WT}</div>`, iconSize:[30, 30], iconAnchor:[15, 15]})})
       .bindTooltip(v.indicativo, {direction:"top", offset:[0, -14]})
       .bindPopup(`<b>${esc(v.indicativo)}</b><br>${esc(v.nombre)}<br>${esc(v.vereda)}, ${esc(v.municipio)} · ${esc(v.canal || "")}${v.pluviometro ? " · 🌧 pluviómetro" : ""}
         <br><span style="color:${e.c};font-weight:700">● ${esc(e.t)}</span>${e.last ? ` (${IncUtil.ago(e.last.hora)})` : ""}
