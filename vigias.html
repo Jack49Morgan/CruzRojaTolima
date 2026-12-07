@@ -14,7 +14,6 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="vendor/supabase-2.118.0.min.js"></script>
 <script src="incstore.js?v=41"></script>
-<script src="incexport.js?v=41"></script>
 <style>
 :root{
   --bg:#f4f6f5; --panel:#fff; --fg:#17221f; --muted:#5c6b66; --line:#d6dcda;
@@ -373,19 +372,29 @@ async function excelVigias(){
     const desde = new Date(Date.now() - dias * 864e5).toISOString();
     const l = ok(await sb().from("vigias_reportes").select("*").gte("hora", desde).order("hora", {ascending:true}));
     const V = id => byId(id) || {};
+    const nm = x => { if (x === undefined || x === null || x === "") return ""; const n = +String(x).replace(",", "."); return Number.isFinite(n) ? n : String(x); };   // "2-3" stays as text
     const rep = [["Fecha y hora", "Indicativo", "Vigía", "Vereda", "Municipio", "Canal", "Nivel", "Emergencia", "Reporte", "Lluvia (mm)", "Hace (horas)", "Quebrada / río", "Personas", "Nota", "Latitud", "Longitud"],
       ...l.filter(r => r.tipo === "reporte").map(r => { const v = V(r.vigia_id), d = r.datos || {};
         return [IncUtil.dma(r.hora), v.indicativo || "", v.nombre || "", v.vereda || "", v.municipio || "", v.canal || "", NIV[r.nivel]?.[0] || "", d.emergencia ? "Sí" : "",
-          frase(d, v.id ? v : null).replace(/^Copiado [^:]+: /, "").replace(/ Nivel .*$/, "").replace(/^Adelante .*$/, ""), d.mm !== undefined && d.mm !== "" ? +d.mm : "", d.horas ? +d.horas : "", d.rio || "", d.n ? +d.n : "", d.nota || "",
+          frase(d, v.id ? v : null).replace(/^Copiado [^:]+: /, "").replace(/ Nivel .*$/, "").replace(/^Adelante .*$/, ""), nm(d.mm), nm(d.horas), d.rio || "", nm(d.n), d.nota || "",
           v.lat ?? "", v.lon ?? ""]; })];
     const pas = [["Fecha y hora", "Indicativo", "Vigía", "Vereda", "Municipio", "Contestó"],
       ...l.filter(r => r.tipo === "pase").map(r => { const v = V(r.vigia_id); return [IncUtil.dma(r.hora), v.indicativo || "", v.nombre || "", v.vereda || "", v.municipio || "", r.datos?.contesto ? "Sí" : "No"]; })];
-    const blob = await IncExport.xlsx(rep, [17, 18, 22, 18, 14, 10, 10, 10, 70, 10, 10, 18, 9, 40, 11, 11], "Reportes");
-    const blob2 = pas.length > 1 ? await IncExport.xlsx(pas, [17, 18, 22, 18, 14, 9], "Pase de lista") : null;
+    // one file with two sheets (Reportes first); ExcelJS from vendor/
+    if (!window.ExcelJS) await new Promise((res, rej) => { const sc = document.createElement("script"); sc.src = "vendor/exceljs-4.4.0/exceljs.min.js"; sc.onload = res; sc.onerror = () => rej(new Error("no se pudo cargar el generador de Excel")); document.head.append(sc); });
+    const wb = new ExcelJS.Workbook(); wb.creator = "Cruz Roja Colombiana · Seccional Tolima";
+    const hoja = (nombre, filas, anchos) => { const ws = wb.addWorksheet(nombre, {views:[{state:"frozen", ySplit:1}]});
+      ws.columns = anchos.map(w => ({width:w}));
+      // numbers only when they really are numbers (a typed "2-3" would otherwise break the file)
+      for (const f of filas) ws.addRow(f.map(v => typeof v === "number" && !Number.isFinite(v) ? "" : v));
+      const h = ws.getRow(1); h.font = {bold:true, color:{argb:"FFFFFFFF"}}; h.fill = {type:"pattern", pattern:"solid", fgColor:{argb:"FFC8102E"}};
+      ws.autoFilter = {from:{row:1, column:1}, to:{row:1, column:anchos.length}}; ws.getColumn(9).alignment = {wrapText:true, vertical:"top"}; };
+    hoja("Reportes", rep, [17, 18, 22, 18, 14, 10, 10, 10, 70, 10, 10, 18, 9, 40, 11, 11]);
+    hoja("Pase de lista", pas, [17, 18, 22, 18, 14, 9]);
+    const blob = new Blob([await wb.xlsx.writeBuffer()], {type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
     const hoy = new Date().toLocaleDateString("es-CO", {timeZone:"America/Bogota", day:"2-digit", month:"2-digit", year:"numeric"}).replace(/\//g, "-");
-    const bajar = (b, n) => { const a = Object.assign(document.createElement("a"), {href:URL.createObjectURL(b), download:n}); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 30000); };
-    bajar(blob, `vigias-reportes_${dias}-dias_${hoy}.xlsx`); if (blob2) setTimeout(() => bajar(blob2, `vigias-pase-de-lista_${dias}-dias_${hoy}.xlsx`), 600);
-    m.textContent = `✓ ${rep.length - 1} reporte(s)${blob2 ? ` y ${pas.length - 1} pase(s) de lista` : ""}.`;
+    const a = Object.assign(document.createElement("a"), {href:URL.createObjectURL(blob), download:`vigias-reportes_${dias}-dias_${hoy}.xlsx`}); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+    m.textContent = `✓ ${rep.length - 1} reporte(s) y ${pas.length - 1} pase(s) de lista.`;
   } catch (e) { m.textContent = "No se pudo: " + e.message; }
 }
 $("#xvig").onclick = excelVigias;
