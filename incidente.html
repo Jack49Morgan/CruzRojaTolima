@@ -21,9 +21,9 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://unpkg.com/shpjs@4.0.4/dist/shp.min.js"></script>
 <script src="vendor/supabase-2.118.0.min.js"></script>
-<script src="incstore.js?v=39"></script>
+<script src="incstore.js?v=40"></script>
 <script src="voluntario-cr.js?v=1"></script>
-<script src="calpersonas.js?v=6"></script>
+<script src="calpersonas.js?v=7"></script>
 <script src="modelos3d.js?v=3"></script>
 <script src="enviar-alerta.js?v=2" defer></script>
 <style>
@@ -55,6 +55,7 @@ legend{font-weight:600;color:var(--navy);padding:0 4px}
 .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px}
 label{display:grid;gap:4px;font-size:13px;font-weight:500;color:var(--muted)}
 label.req>span::after{content:" *";color:var(--red)}
+.horarow{display:flex;gap:6px}.horarow>*{flex:1}.horarow input[hidden]{display:none}
 input,select,textarea{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;width:100%;min-width:0}
 textarea{min-height:90px;resize:vertical}
 .hint{font-size:12px;color:var(--muted)}
@@ -230,12 +231,17 @@ label.chk{display:flex;gap:8px;align-items:flex-start;font-size:14px}
       </div>
       <label class="req"><span>Título</span><input name="titulo" required maxlength="120" placeholder="Ej.: Creciente del río Combeima en Juntas"></label>
       <div class="row">
-        <label class="req"><span>Fecha y hora (hora Colombia)</span><input type="datetime-local" name="fecha" required></label>
-        <label class="req"><span>Municipio</span><select name="municipio" required><option value="">Elija…</option></select></label>
+        <label class="req"><span>Fecha del evento</span><input type="date" name="fecha" required></label>
+        <label><span>Hora (hora Colombia)</span><span class="horarow"><select name="franja" aria-label="Hora exacta o parte del día">
+          <option value="">Hora exacta</option><option value="manana">Mañana (AM)</option><option value="tarde">Tarde (PM)</option><option value="noche">Noche</option><option value="sd">No se sabe</option>
+        </select><input type="time" name="hora" aria-label="Hora exacta"></span></label>
       </div>
+      <p class="hint" style="margin:-4px 0 8px">Cuándo ocurrió el evento; puede ser distinto del día en que se registra. Si no se sabe la hora exacta, elija mañana, tarde o noche.</p>
+      <label class="req"><span>Municipio</span><select name="municipio" required><option value="">Elija…</option></select></label>
       <label><span>Lugar (vereda)</span><select name="lugar"></select></label>
       <label><span>Descripción</span><textarea name="descripcion" maxlength="4000" placeholder="Qué pasó, situación actual, necesidades"></textarea></label>
       <label><span>Acciones de otras entidades</span><textarea name="acciones" maxlength="4000" placeholder="Bomberos, Defensa Civil, alcaldía, UNGRD: qué hicieron"></textarea></label>
+      <label><span>📰 Fuente o noticia (enlace)</span><textarea name="noticias" rows="2" maxlength="2000" inputmode="url" placeholder="Pegue el enlace de la noticia (https://…). Varios: uno por línea"></textarea></label>
     </fieldset>
 
     <fieldset>
@@ -355,8 +361,8 @@ $("#note").textContent = IncStore.remote
 
 // ---- map: Tolima municipalities, a point and the uploaded boundary
 const map = L.map("map", {zoomSnap:0.5});
-L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}",
-  {maxZoom:17, attribution:"Tiles © Esri"}).addTo(map);
+L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+  {maxZoom:19, attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'}).addTo(map);
 const mun = L.geoJSON(TOLIMA_GEO.mun, {style:{color:"#3d4a46", weight:0.8, opacity:0.7, fill:true, fillOpacity:0},
   onEachFeature:(x, l) => l.bindTooltip(x.properties.n, {sticky:true})}).addTo(map);
 L.geoJSON(TOLIMA_GEO.dep, {interactive:false, style:{color:"#17221f", weight:2.5, fill:false}}).addTo(map);
@@ -584,9 +590,10 @@ function drawSummary(){
   $("#sum").innerHTML = `<a class="btn sm backtop" href="${esc($("#back").getAttribute("href"))}">← Volver al tablero</a>${cur.practica ? `<div class="pracbar">🧪 PRÁCTICA / SIMULACRO · solo visible para el equipo</div>` : ""}<h2>${esc(cur.titulo)}</h2>
     <div><span class="chip st-${esc(cur.estado)}">${esc(INC_ESTADOS[cur.estado] || cur.estado)}</span></div>${IncUtil.afectIconos(cur).length ? `<div class="incaffs">${IncUtil.afectIconos(cur).map(a => `<span><i>${a.e}</i>${a.n != null ? a.n + " " : ""}${esc(a.t)}</span>`).join("")}</div>` : ""}
     <div class="sub">${esc(tname)} · ${esc(cur.municipio)}${cur.lugar ? " · " + esc(cur.lugar) : ""}<br>
-    Inicio: ${esc((cur.fecha || "").replace("T", " "))}${IncUtil.registra(cur) ? ` · Registrado por ${esc(IncUtil.registra(cur))}` : ""}${cur.actualizado ? ` · Última actualización ${esc(IncUtil.ago(cur.actualizado))}` : ""}</div>
+    Fecha del evento: <b>${esc(IncUtil.fechaEv(cur))}</b>${cur.creado ? ` · Registrado el ${esc(IncUtil.dma(cur.creado))}` : ""}${IncUtil.registra(cur) ? ` por ${esc(IncUtil.registra(cur))}` : ""}${cur.actualizado ? ` · Última actualización ${esc(IncUtil.ago(cur.actualizado))}` : ""}</div>
     ${cur.respcr ? `<div class="sub"><span class="chip ${cur.respcr === "si" ? "cr" : "crno"}">Respuesta Cruz Roja: ${cur.respcr === "si" ? "Sí" : "No"}</span>${cur.respcr === "si" && cur.respcrdesc ? ` ${esc(cur.respcrdesc)}` : ""}${cur.respcr === "si" ? persCR(cur) : ""}</div>` : ""}
     ${cur.acciones ? `<div class="sub"><b>Acciones de otras entidades:</b> ${esc(cur.acciones)}</div>` : ""}
+    ${IncUtil.noticias(cur).length ? `<div class="sub">📰 <b>Fuente:</b> ${IncUtil.noticias(cur).map(u => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(IncUtil.sitio(u))} ↗</a>`).join(" · ")}</div>` : ""}
     <div class="sumbtns"><a class="btn wa" id="wabtn" target="_blank" rel="noopener" href="${esc(waLink())}"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.6.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 0 0 1.8-1.2 2.2 2.2 0 0 0 .1-1.3c0-.1-.2-.2-.5-.3z"/></svg> WhatsApp</a>
     ${cur.respcr === "si" && IncStore.user() ? `<a class="btn" href="calendario.html?evento=${encodeURIComponent(cur.id)}">📅 Agregar al calendario</a>` : ""}
     ${navigator.share ? `<button type="button" class="btn" id="sharebtn">Compartir</button>` : `<button type="button" class="btn" id="copybtn">Copiar enlace</button>`}
@@ -631,7 +638,7 @@ function openAlertBox(note = ""){
 const pubLink = () => location.origin + location.pathname + "?id=" + encodeURIComponent(cur.id);
 function shareText(){
   const [tname] = INC_TIPOS[cur.tipo] || INC_TIPOS.otro;
-  return `${cur.practica ? "🧪 *PRÁCTICA / SIMULACRO (no es real)*\n" : ""}🚨 *Alerta Nuevo Evento*\n*${cur.titulo}*\n${tname} · ${cur.municipio}${cur.lugar ? " · " + cur.lugar : ""}\nEstado: ${INC_ESTADOS[cur.estado] || cur.estado}${IncUtil.afectLineas(cur).length ? "\n" + IncUtil.afectLineas(cur).join("\n") : ""}${IncUtil.registra(cur) ? "\nRegistrado por: " + IncUtil.registra(cur) : ""}\nSeguimiento en línea:`;
+  return `${cur.practica ? "🧪 *PRÁCTICA / SIMULACRO (no es real)*\n" : ""}🚨 *Alerta Nuevo Evento*\n*${cur.titulo}*\n${tname} · ${cur.municipio}${cur.lugar ? " · " + cur.lugar : ""}\nFecha: ${IncUtil.fechaEv(cur)}\nEstado: ${INC_ESTADOS[cur.estado] || cur.estado}${IncUtil.afectLineas(cur).length ? "\n" + IncUtil.afectLineas(cur).join("\n") : ""}${IncUtil.registra(cur) ? "\nRegistrado por: " + IncUtil.registra(cur) : ""}\nSeguimiento en línea:`;
 }
 const waLink = () => "https://wa.me/?text=" + encodeURIComponent(shareText() + " " + pubLink());
 // "Guardar en PDF": the browser's print dialog, where "Guardar como PDF" is a destination (on iPhone: Compartir > Imprimir > Compartir > Guardar en Archivos)
@@ -697,13 +704,19 @@ async function refreshCur(){
 
 // ---- load, save, delete
 const nowLocal = () => new Date(Date.now() - 5 * 3600e3).toISOString().slice(0, 16);
+// exact time, or only the part of the day (mañana / tarde / noche / no se sabe): the time box shows only for the exact time
+function syncHora(){ const ex = !f.franja.value; f.hora.hidden = !ex; f.hora.required = ex; }
+f.franja.addEventListener("change", () => { syncHora(); if (!f.franja.value && !f.hora.value) f.hora.focus(); });
+// "fecha" keeps the date and a time (the part of the day gets a fixed time, for sorting); "franja" says it is approximate
+const fechaForm = () => f.fecha.value + "T" + (f.franja.value ? INC_FRANJAS[f.franja.value].h : f.hora.value || "00:00");
+const noticiasForm = () => [...new Set(f.noticias.value.split(/\s+/).map(u => u.trim()).filter(u => /^https?:\/\/\S+$/i.test(u)))].slice(0, 10);
 async function fillPick(){
   const all = await IncStore.list(), p = $("#pick");
   const open = all.filter(i => i.estado !== "cerrado"), closed = all.filter(i => i.estado === "cerrado");
   p.length = 1; [...p.querySelectorAll("optgroup")].forEach(g => g.remove());
   for (const [name, list] of [["En curso", open], ["Cerrados", closed]]) { if (!list.length) continue;
     const g = document.createElement("optgroup"); g.label = name;
-    for (const i of list) g.append(new Option(`${(i.fecha || "").replace("T", " ")} · ${i.titulo}`, i.id));
+    for (const i of list) g.append(new Option(`${IncUtil.fechaEv(i)} · ${i.titulo}`, i.id));
     p.append(g); }
   p.value = cur?.id || "";
 }
@@ -765,7 +778,10 @@ async function load(id, pre){
   f.reset(); uf.reset(); delu = null; $("#volcr").innerHTML = ""; vehSel = []; pintarVehCR(); volCuenta();
   for (const el of ["#smsg", "#mmsg", "#bmsg", "#umsg", "#ummsg"]) setMsg($(el), "");
   if (cur) {
-    for (const k of ["tipo", "estado", "titulo", "fecha", "municipio", "descripcion", "acciones"]) f[k].value = cur[k] ?? "";
+    for (const k of ["tipo", "estado", "titulo", "municipio", "descripcion", "acciones"]) f[k].value = cur[k] ?? "";
+    f.fecha.value = String(cur.fecha || "").slice(0, 10); f.franja.value = INC_FRANJAS[cur.franja] ? cur.franja : "";
+    f.hora.value = f.franja.value ? "" : String(cur.fecha || "").slice(11, 16); syncHora();
+    f.noticias.value = IncUtil.noticias(cur).join("\n");
     f.ha.value = +cur.ha || ""; f.via.value = IncUtil.cuenta(cur.via) || ""; f.puente.value = IncUtil.cuenta(cur.puente) || ""; f.practica.checked = !!cur.practica;
     for (const r of f.respcr) r.checked = r.value === cur.respcr; f.respcrdesc.value = cur.respcrdesc || ""; showRespCR();
     $("#volcr").innerHTML = ""; (cur.personal_cr || (cur.voluntarios_cr || []).map(nombre => ({rol:"Voluntario", nombre}))).forEach(r => volFila(r.nombre, r.rol)); volCuenta();
@@ -781,7 +797,7 @@ async function load(id, pre){
     drawTimeline(medP, updP);
     medP.then(med => { if (cur?.id !== loadedId) return;
       media = med.filter(m => !m.updId).map(m => ({...m, isNew:false})); drawThumbs(); }).catch(() => {});
-  } else { if (drawing) stopDraw(); f.fecha.value = nowLocal(); f.estado.value = "activo"; fillLugar(""); setPoint(null); setGeo(null, "", false); }
+  } else { if (drawing) stopDraw(); f.fecha.value = nowLocal().slice(0, 10); f.hora.value = nowLocal().slice(11, 16); f.franja.value = ""; syncHora(); f.estado.value = "activo"; fillLugar(""); setPoint(null); setGeo(null, "", false); }
   $("#seg").hidden = !cur;
   drawModels();
   $("#edit").open = !cur; $("#edit").classList.toggle("nosum", !cur);
@@ -805,7 +821,7 @@ f.addEventListener("submit", async e => {
   const n = k => f[k].value === "" ? null : Math.max(0, Math.round(+f[k].value));
   const isNew = !cur;
   const inc = {...(cur || {id:IncStore.uid()}),
-    tipo:f.tipo.value, estado:f.estado.value, titulo:f.titulo.value.trim(), fecha:f.fecha.value, municipio:f.municipio.value,
+    tipo:f.tipo.value, estado:f.estado.value, titulo:f.titulo.value.trim(), fecha:fechaForm(), franja:f.franja.value || null, noticias:noticiasForm(), municipio:f.municipio.value,
     lugar:f.lugar.value.trim(), descripcion:f.descripcion.value.trim(), acciones:f.acciones.value.trim(),
     practica:f.practica.checked, via:n("via") || 0, puente:n("puente") || 0, ha:f.tipo.value === "incendio" && +f.ha.value > 0 ? Math.round(+f.ha.value * 10) / 10 : 0, respcr:f.respcr.value || null, respcrdesc:f.respcr.value === "si" ? f.respcrdesc.value.trim() : "", voluntarios_cr:f.respcr.value === "si" ? volNombres() : [], personal_cr:f.respcr.value === "si" ? volPersonal().filter(r => r.nombre) : [], vehiculos_cr:f.respcr.value === "si" ? vehSel : [],
     afectados:Object.fromEntries(INC_AFECT_KEYS.map(k => [k, n(k)])),

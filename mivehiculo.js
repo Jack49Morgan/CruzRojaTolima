@@ -174,7 +174,7 @@
     const boton = on ? ["ok", "✓ Conectado a OwnTracks"] : esperando ? ["wa", "⏳ Esperando ubicación… tocar otra vez"] : ["", "Conectar a OwnTracks"];
     const activo = on || tocado;                                    // Pausar / Terminar make sense once connecting started
     const texto = msg || (est === "pausa" ? "El vehículo queda fijo en el mapa. Toque <b>Reiniciar</b> al seguir."
-      : on ? `Este celular envía la ubicación como <b>${esc(m.n)}</b>. <b>Pausar</b> para una parada (almuerzo, atención); <b>Terminar recorrido</b> al dejar el vehículo.`
+      : on ? `Este celular envía la ubicación como <b>${esc(m.n)}</b>. <b>Pausar</b> para una parada (almuerzo, atención); <b>Terminar recorrido</b> al dejar el vehículo; <b>Desvincular</b> si este celular ya no lo va a usar.`
       : esperando ? `<b>OwnTracks todavía no envía la ubicación.</b> Abra OwnTracks y toque la flecha de publicar (⇧).
           Revise que tenga permiso de ubicación <b>${ios ? "Siempre" : "Permitir todo el tiempo"}</b> y que esté en modo <b>Move</b>.
           Si sigue igual, toque el botón de arriba otra vez y acepte la configuración.`
@@ -191,6 +191,7 @@
         <button type="button" class="mvbig pause" data-mv="pausa"${activo && est !== "pausa" && est !== "fin" ? "" : " disabled"}>⏸ Pausar</button>
         <button type="button" class="mvbig run" data-mv="reiniciar"${est === "pausa" ? "" : " disabled"}>▶ Reiniciar</button></div>
       <button type="button" class="mvbig end" data-mv="fin"${(activo || est === "pausa") && est !== "fin" ? "" : " disabled"}>🅿 Terminar recorrido</button>
+      <button type="button" class="mvbig unlink" data-mv="desvincular" title="Este celular deja de ser ${esc(m.n)}">🔓 Desvincular de ${esc(m.n)}</button>
       <p class="mvmsg" aria-live="polite">${texto}</p>
       <details class="mvd"${on || est ? "" : " open"}><summary>Primera vez en este celular</summary><ol>
         <li>Instale OwnTracks: <a href="https://apps.apple.com/app/owntracks/id692424691">iPhone</a> · <a href="https://play.google.com/store/apps/details?id=org.owntracks.android">Android</a>.</li>
@@ -274,7 +275,7 @@
     await cargarInfo(); pintar(ultimoMsg); });
   host.addEventListener("click", async e => {
     const el = e.target.closest("[data-mv]"); if (!el || ocupado) return;
-    const acc = el.dataset.mv, m = st.get(); ultimoMsg = "";
+    let acc = el.dataset.mv; const m = st.get(); ultimoMsg = "";
     if (acc === "cerrar") { aviso = ""; pidiendo = false; parar(); return pintar(); }
     if (acc === "escanear") return escanear(el);
     if (acc === "cerrarscan") { parar(); el.closest(".mvscan")?.remove(); if (!st.get()) { pidiendo = false; pintar(); } return; }
@@ -300,7 +301,22 @@
       catch (err) { el.disabled = false; msg.textContent = /invalid/i.test(err.message) ? "Correo o contraseña incorrectos." : "No se pudo entrar: " + err.message; return; }
       pre.perfil = await cargarPerfil(); host.querySelector("[data-mvform]")?.remove(); pintar(ultimoMsg); return; }
     if (acc === "precambiar") { pre.perfil = {...pre.perfil, docnum:""}; const f = host.querySelector("[data-mvform]"); f?.remove(); pintar(ultimoMsg); return; }
-    if (acc === "olvidar") { if (confirm(`¿Quitar ${m.n} de este celular? Para volver a usarlo escanee su código QR.`)) { st.del(); pintar(); } return; }
+    if (acc === "olvidar") acc = "desvincular";
+    if (acc === "desvincular") {
+      // two taps (no browser confirm box): the first one arms the button for 4 s
+      if (el.dataset.armado !== "1") { el.dataset.armado = "1"; el.textContent = "Toque otra vez para desvincular"; el.classList.add("armed");
+        setTimeout(() => { if (el.isConnected) { el.dataset.armado = ""; el.classList.remove("armed"); el.textContent = `🔓 Desvincular de ${m.n}`; } }, 4000); return; }
+      // the trip still running: end it first (the vehicle parks on the map) and put OwnTracks to sleep
+      const viaje = !!m.c && (sv ? sv.estado !== "fin" : m.e !== "fin");
+      el.disabled = true; msg(viaje ? "Terminando el recorrido…" : "Desvinculando…");
+      if (viaje) try { const c = await aqui(); await post("&fin=1" + pos(c)); } catch {}
+      st.del(); sv = null; pre = {...pre, abierto:false}; oculto = false;
+      if (btn) btn.textContent = "🚑 Mi vehículo";
+      host.hidden = false;
+      host.innerHTML = `<div class="mvhd"><b>🚑 Mi vehículo</b><button type="button" class="btn" data-mv="cerrar">✕</button></div>
+        <p class="mvmsg"><b>Listo: este celular ya no está vinculado a ${esc(m.n)}.</b>${viaje ? " El recorrido quedó terminado." : ""} Para usar un vehículo otra vez, escanee su código QR.</p>`;
+      if (viaje) location.href = config(m).quiet;   // OwnTracks opens and stops sending
+      return; }
     ocupado = true;
     try {
       if (acc === "conectar") {

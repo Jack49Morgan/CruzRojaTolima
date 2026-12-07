@@ -1,6 +1,6 @@
 // 📊 Análisis espacial (analisis.html): pick an area (drawn, municipio/vereda, around an event or a point, a file) and
 // see what is inside: buildings (Google Open Buildings, gaps filled with Microsoft and OSM via Overture Maps), estimated population (GHS-POP 2025 spread over roofs),
-// places from OpenStreetMap, roads, historical landslides (SGC SIMMA), SAT events and the nearest vehicle.
+// places from OpenStreetMap, roads, historical landslides (SGC SIMMA) and SAT events.
 // Data: data/analisis/ (tools/analisis_datos.py). When supabase/analisis.sql is installed and loaded, building counts
 // come from PostGIS (rpc analisis_area); otherwise they are computed here in the browser from the same tiles.
 // Access: only accounts in public.analistas (puede_analizar()); for now, only Jack.
@@ -29,7 +29,7 @@ const VIA_C = ["#d50000", "#ff8f00", "#7b4a2a", "#a1887f"];
 const MM_COL = {"Deslizamiento":"#8d5524", "Caida":"#e0a100", "Flujo":"#00897b", "Reptación":"#7cb342"};
 const EST_COL = {activo:"#c8102e", controlado:"#f39c12", cerrado:"#8a8f94"};
 
-const S = {lim:null, res:null, osm:null, vias:null, tiles:new Map(), tileSet:null, eventos:[], vehiculos:[], motor:"navegador",
+const S = {lim:null, res:null, osm:null, vias:null, tiles:new Map(), tileSet:null, eventos:[], motor:"navegador",
   zona:null, result:null, tool:null, draw:null, catOn:new Set(CAT_ON)};
 
 // ---------- geometry ----------
@@ -88,7 +88,7 @@ const verName = i => i >= 0 ? S.lim.v[i][1] : "";
 // ---------- engine ----------
 async function analizar(z){
   const t0 = performance.now(), test = makeTest(z), area = zoneArea(z);
-  const out = {zona:z, area, edif:{n:0, a:0, p:0}, fu:null, unid:new Map(), lug:[], ev:[], mm:[], vias:[0, 0, 0, 0], veh:null, lista:null, aprox:false, motor:"navegador"};
+  const out = {zona:z, area, edif:{n:0, a:0, p:0}, fu:null, unid:new Map(), lug:[], ev:[], mm:[], vias:[0, 0, 0, 0], lista:null, aprox:false, motor:"navegador"};
   const keys = tileKeys(test.box);
   const big = keys.length > 140;
   // buildings: PostGIS when it is there and loaded, else the tiles here
@@ -125,12 +125,11 @@ async function analizar(z){
     if (test((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)) out.vias[v.c] += dist(a, b); }
   await analizarAbiertos(z, test, out);
   const c = centroid(z);
-  out.veh = S.vehiculos.map(v => ({...v, d:dist(c, [v.lat, v.lon])})).sort((a, b) => a.d - b.d).slice(0, 3);
   out.ms = Math.round(performance.now() - t0);
   return out; }
 const FU_N = ["Google", "Microsoft", "OpenStreetMap", "Esri"];
 const fuEdif = r => r.fu && (r.fu[1] + r.fu[2] + r.fu[3]) ? `Google ${fmt(r.fu[0])} · Microsoft ${fmt(r.fu[1])} · OSM ${fmt(r.fu[2])}` : "Google · Microsoft · OpenStreetMap";
-const fechaEv = e => String(e.fecha || e.creado || "").slice(0, 10).split("-").reverse().join("/");
+const fechaEv = e => e.fecha ? IncUtil.fechaEv(e) : String(e.creado || "").slice(0, 10).split("-").reverse().join("/");
 const normMun = s => ({"san sebastián de mariquita":"mariquita", "armero":"armero (guayabal)"}[String(s).toLowerCase()] || String(s).toLowerCase());
 
 // ---------- map ----------
@@ -145,7 +144,7 @@ const STYLES = [
   {n:"Claro", t:ESRI + "Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", a:"Mapa base: Esri", z:16},
 ];
 const BASES = Object.fromEntries(STYLES.map(st => [st.n, L.tileLayer(st.t, {maxZoom:19, maxNativeZoom:st.z, attribution:st.a})]));
-let styleN = "Claro";
+let styleN = "Calles (OSM)";
 let base = BASES[styleN].addTo(map);
 map.attributionControl.setPrefix(false);
 map.createPane("unid").style.zIndex = 380; map.createPane("edif").style.zIndex = 390; map.createPane("zona").style.zIndex = 420;
@@ -155,7 +154,6 @@ const LAY = {
   edif:{n:"Edificaciones", d:"Google, Microsoft y OpenStreetMap · desde zoom 15", e:"🏠", on:true, g:L.layerGroup()},
   lug:{n:"Lugares", d:"OpenStreetMap · desde zoom 12", e:"🏫", on:true, g:L.layerGroup()},
   ev:{n:"Eventos", d:"Base de datos del SAT (Postgres)", e:"🚨", on:true, g:L.layerGroup()},
-  veh:{n:"Vehículos en vivo", d:"Base de datos del SAT (Postgres)", e:"🚑", on:true, g:L.layerGroup()},
   mun:{n:"Municipios", d:"DANE", e:"🗺️", on:true, g:L.layerGroup()},
   ver:{n:"Veredas", d:"DANE 2020 · se ven desde zoom 11", e:"🌾", on:false, g:L.layerGroup()},
   mm:{n:"Movimientos en masa", d:"SGC · inventario SIMMA", e:"⛰️", on:false, g:L.layerGroup()},
@@ -199,7 +197,7 @@ function legend(){ const d = $("#leg"); if (!d) return; const rows = [];
   legendAbiertos(rows);
   d.innerHTML = rows.join(""); d.hidden = !rows.length; }
 
-// places, events, vehicles, landslides
+// places, events, landslides
 // Popups: every feature opens a small card when tapped (not while drawing an area); built when tapped.
 const popRow = (k, v) => v === "" || v == null ? "" : `<div class="pr"><span>${k}</span><b>${v}</b></div>`;
 const popCard = (t, sub, rows, src) => `<div class="pc"><div class="pt">${t}</div>${sub ? `<div class="ps">${sub}</div>` : ""}${rows.join("")}${src ? `<div class="pf">${src}</div>` : ""}</div>`;
@@ -215,9 +213,6 @@ function drawEv(){ const g = LAY.ev.g; g.clearLayers();
   for (const e of S.eventos) if (Array.isArray(e.punto)) pop(L.marker(e.punto, {icon:pin("🚨", EST_COL[e.estado] || "#c8102e", 24)}), () => popEv(e)).addTo(g); }
 const popEv = e => popCard(`🚨 ${esc(e.titulo || "Evento")}`, esc(INC_TIPOS[e.tipo]?.[0] || e.tipo || ""), [popRow("Estado", esc(INC_ESTADOS[e.estado] || e.estado || "")),
   popRow("Municipio", esc(e.municipio || "")), popRow("Fecha", esc(fechaEv(e))), `<a class="pl" href="incidente.html?id=${encodeURIComponent(e.id)}" target="_blank" rel="noopener">Abrir el evento ↗</a>`], "Fuente: base de datos del SAT");
-function drawVeh(){ const g = LAY.veh.g; g.clearLayers();
-  for (const v of S.vehiculos) pop(L.marker([v.lat, v.lon], {icon:pin("🚑", "#0b2a5b", 26)}), () => popCard(`🚑 ${esc(v.nombre)}`, "Vehículo en vivo",
-    [popRow("Última posición", "hace " + hace(v.creado)), popRow("Coordenadas", `${(+v.lat).toFixed(5)}, ${(+v.lon).toFixed(5)}`)], "Fuente: GPS del SAT")).addTo(g); }
 function drawMM(){ const g = LAY.mm.g; g.clearLayers();
   for (const m of S.lim.mm) pop(L.circleMarker([m[0], m[1]], {renderer:rPts, radius:4.5, weight:1, color:"#fff", fillColor:MM_COL[m[2]] || "#8d5524", fillOpacity:.9}),
     () => popCard(`⛰️ ${esc(m[3])}`, esc(m[2] || "Movimiento en masa"), [popRow("Municipio", esc(m[5])), popRow("Código SIMMA", esc(m[4]))], "Fuente: SGC · inventario SIMMA")).addTo(g); }
@@ -291,7 +286,6 @@ function render(r){
     ${r.ev.length ? `<div class="list">${r.ev.map((e, i) => `<div class="li" data-ev="${i}"><span class="pin" style="width:20px;height:20px;background:${EST_COL[e.estado] || "#c8102e"};font-size:10px">🚨</span><span class="n">${esc(e.titulo || INC_TIPOS[e.tipo]?.[0] || "Evento")}</span><span class="s">${esc(INC_ESTADOS[e.estado] || "")} · ${esc(fechaEv(e))}</span></div>`).join("")}</div>`
       : `<div class="hint">Ningún evento del SAT tiene su punto dentro del área.</div>`}
     ${htmlAbiertos(r)}
-    ${r.veh.length ? `<h3>Vehículos más cercanos <span class="src2">· GPS en vivo del SAT</span></h3><div class="list">${r.veh.map((v, i) => `<div class="li" data-veh="${i}"><span class="pin" style="width:20px;height:20px;background:#0b2a5b;font-size:10px">🚑</span><span class="n">${esc(v.nombre)}</span><span class="s">${fmtDist(v.d)} en línea recta · hace ${hace(v.creado)}</span></div>`).join("")}</div>` : ""}
     <div class="actions">
       <button type="button" class="btn red" id="xls">⬇ Excel (EDAN)</button>
       <button type="button" class="btn" id="cpy">📋 Copiar resumen</button>
@@ -308,7 +302,6 @@ function render(r){
     G.sel.clearLayers(); ps.forEach(p => L.circleMarker([p[0], p[1]], {radius:9, weight:3, color:CAT[p[2]][2], fill:false}).addTo(G.sel));
     l.querySelectorAll(".li").forEach(x => x.onclick = () => { const p = ps[x.dataset.i]; map.setView([p[0], p[1]], Math.max(map.getZoom(), 17)); abrirPop([p[0], p[1]], popLug(p)); }); });
   $$("#res [data-ev]").forEach(x => x.onclick = () => { const e = r.ev[x.dataset.ev]; map.setView(e.punto, Math.max(map.getZoom(), 16)); abrirPop(e.punto, popEv(e)); });
-  $$("#res [data-veh]").forEach(x => x.onclick = () => { const v = r.veh[x.dataset.veh]; map.setView([v.lat, v.lon], Math.max(map.getZoom(), 14)); });
   $("#xls").onclick = () => exportXlsx(r).catch(e => toast(e.message));
   $("#cpy").onclick = () => navigator.clipboard.writeText(resumenTexto(r)).then(() => toast("Resumen copiado. Péguelo en WhatsApp o en un informe."), () => toast("No se pudo copiar."));
   $("#v3b").onclick = () => V3.open();
@@ -523,7 +516,7 @@ function panels(){
     ["🛣️ Vías", "OpenStreetMap (ODbL) e INVÍAS, la misma capa Vías del tablero."],
     ["🗺️ Límites", "Municipios y veredas DANE 2020, los del tablero."],
     ["⛰️ Movimientos en masa", `Inventario SIMMA del Servicio Geológico Colombiano (${S.lim.mm.length} puntos en el Tolima).`],
-    ["🚨 Eventos y 🚑 vehículos", "Base de datos del SAT (Supabase / PostgreSQL), en vivo."],
+    ["🚨 Eventos", "Base de datos del SAT (Supabase / PostgreSQL), en vivo."],
     ...(AB.ab ? FUENTES_ABIERTOS() : []),
   ].map(([a, b]) => `<div class="src"><b>${a}</b>${esc(b)}</div>`).join("");
   $("#motorinfo").innerHTML = S.motor === "postgis"
@@ -551,7 +544,6 @@ async function start(){
   drawMun(); drawLug(); drawMM(); drawEdif(); panels(); legend();
   AB.load().then(panels).catch(e => console.warn("datos abiertos", e));
   IncStore.list().then(l => { S.eventos = l; drawEv(); }).catch(() => {});
-  if (IncStore.remote) IncStore.client.from("ubicaciones").select("clave,tipo,nombre,lat,lon,creado").eq("tipo", "vehiculo").then(({data}) => { S.vehiculos = data || []; drawVeh(); });
   map.fitBounds(L.geoJSON(S.lim.dep).getBounds(), {padding:[10, 10]});
 }
 start();

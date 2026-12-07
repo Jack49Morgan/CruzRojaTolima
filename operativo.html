@@ -16,7 +16,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" data-export="inline"></script>
 <script src="vendor/leaflet-geoman-2.17.0/leaflet-geoman.min.js" data-export="drop"></script>
 <script src="vendor/supabase-2.118.0.min.js" data-export="drop"></script>
-<script src="incstore.js?v=39" data-export="drop"></script>
+<script src="incstore.js?v=40" data-export="drop"></script>
 <script src="vendor/proj4-2.15.0/proj4.js" data-export="drop"></script>
 <script src="mapadd.js?v=2" data-export="drop"></script>
 <script src="vendor/geotiff-2.1.3/geotiff.js" data-export="inline"></script>
@@ -165,6 +165,16 @@ body.campo .leaflet-bottom.leaflet-left{bottom:96px}
 .sw.sy svg{display:block}
 .pin{display:grid;place-items:center;border-radius:50%;border:2px solid #fff;box-shadow:0 1px 4px #0007;color:#fff;font:700 11px/1 var(--sans)}
 .pin.e{font-size:15px}
+.sym.fase-plan{opacity:.6;filter:saturate(.6)}
+.sym.fase-ret{opacity:.4;filter:grayscale(1)}.sym.fase-sitio::after{content:"";position:absolute;right:-3px;top:-3px;width:10px;height:10px;border-radius:50%;background:#2f8f6b;border:2px solid #fff}
+.sym.fase-plan,.sym.fase-ret,.sym.fase-sitio{position:relative}
+.fase{display:inline-block;font-size:11.5px;font-weight:700;padding:1px 8px;border-radius:99px;color:#fff;background:#757575;white-space:nowrap}
+.fase.plan{background:#1d4e89}.fase.sitio{background:#2f8f6b}.fase.ret{background:#8a8f8d}.fase.tarde{background:#c8102e}
+.prog{display:grid;gap:6px;margin:4px 0 10px}
+.prog .pr{display:grid;grid-template-columns:auto 1fr auto;gap:2px 8px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:6px 8px;cursor:pointer;background:var(--bg)}
+.prog .pr .sw{grid-row:span 2}
+.prog .pr small{grid-column:2/4;color:var(--muted)}
+.lugbtns{display:flex;gap:6px;flex-wrap:wrap;margin:-2px 0 8px}
 .plbl{font:600 12px/1.15 var(--sans);color:#111;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 2px #fff;white-space:nowrap;transform:translate(-50%,0);position:absolute;left:50%;top:100%;margin-top:2px;pointer-events:none}
 .ptext{font:700 14px/1.15 var(--sans);color:#111;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff;white-space:nowrap;transform:translate(-50%,-50%);position:absolute;pointer-events:auto}
 .arrow{width:0;height:0;border-left:8px solid transparent;border-right:8px solid transparent;border-bottom:16px solid currentColor;transform-origin:50% 60%}
@@ -224,6 +234,16 @@ dialog .ft{display:flex;gap:8px;justify-content:flex-end;padding:10px 14px;borde
 #evbox .evpie{font-size:11.5px;color:var(--muted);padding:6px 12px;border-top:1px solid var(--line);flex:none;display:flex;gap:6px;align-items:center}
 #evbox .evpie i{width:8px;height:8px;border-radius:50%;background:#2f8f6b;flex:none}#evbox .evpie i.off{background:#9a6400}
 #evbox.min{width:42px;cursor:pointer}
+#evbox .evc{border-left:4px solid var(--c);background:var(--bg);border-radius:8px;padding:8px 10px;margin-bottom:10px}
+#evbox .evch{display:flex;gap:6px;align-items:flex-start}
+#evbox .evch .evn{flex:1}
+#evbox .evch .btn{padding:1px 8px;flex:none}
+#evbox .evnum{flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--c);color:#fff;font-weight:700;font-size:12.5px}
+#evbox .evc.cerr .evemo{margin-bottom:0}
+#evbox .evcb{margin-top:6px}
+#evbox .evadd{width:100%;justify-content:center}
+.evpin i{position:absolute;right:-7px;top:-7px;font-style:normal;background:#fff;color:#111;border:2px solid var(--c);border-radius:50%;width:17px;height:17px;display:grid;place-items:center;font:700 10.5px/1 var(--sans)}
+.evpin{position:relative}
 #evbox.min .evb,#evbox.min .evpie,#evbox.min .evh>*:not(.evk){display:none}
 #evbox.min .evh{border-bottom:0;padding:8px 4px;flex:1}
 #evbox.min .evk{flex-direction:column;gap:10px}#evbox.min .evk span{writing-mode:vertical-rl;transform:rotate(180deg);flex:none;white-space:nowrap;color:var(--fg);text-transform:none;letter-spacing:0;font-size:13px}
@@ -242,12 +262,19 @@ body:not(.ro) .roonly{display:none!important}
   #evbox.min .evk{flex-direction:row}#evbox.min .evk span{writing-mode:initial;transform:none;flex:1;overflow:hidden;text-overflow:ellipsis}
 }
 @media print{#evbox{display:none!important}}
-#sidetg{display:none}
+#sidetg{flex:none !important;width:38px;font-size:15px}
+@media (min-width:901px){
+  #side.min{width:40px}
+  #side.min .pane{display:none}
+  #side.min .tabs{flex-direction:column-reverse;justify-content:flex-end;border-bottom:0;flex:1}
+  #side.min .tabs button{flex:none;writing-mode:vertical-rl;padding:12px 4px;border-bottom:0;border-left:3px solid transparent}
+  #side.min .tabs button.on{border-left-color:var(--red)}
+  #side.min #sidetg{writing-mode:initial;width:auto}
+}
 @media (max-width:900px){
   .stage{flex-direction:column}
   #side{width:auto;border-left:0;border-top:1px solid var(--line);height:44vh;flex:none}
   #side.min{height:auto} #side.min .pane{display:none}
-  #sidetg{display:block}
   header .sub{display:none}
   header .hide-s{display:none}
   #quick{left:50px;max-width:calc(100% - 60px)}
@@ -436,7 +463,7 @@ $("#newplan").onclick = async () => {
   const titulo = await askText("Nombre del plan (por ejemplo: Colapso estructural Calle 77A)", "");
   if (titulo === null) return;
   const p = {id:OpUtil.uid(), titulo:titulo.trim() || "Plan de operativo", autor:OpStore.who(), creado:new Date().toISOString(),
-    datos:{base:"sat", info:{inicio:new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 16)}, capas:[], fotos:[], elementos:[], vista:null}};
+    datos:{base:"osm", info:{inicio:new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 16)}, capas:[], fotos:[], elementos:[], vista:null}};
   try { await OpStore.save(p); location.href = "?id=" + encodeURIComponent(p.id); } catch (e) { aviso("No se pudo crear: " + e.message); }
 };
 
@@ -470,15 +497,19 @@ function openPlan(){
   if (canEdit) { map.on("moveend", () => { d.vista = {c:[+map.getCenter().lat.toFixed(6), +map.getCenter().lng.toFixed(6)], z:map.getZoom()}; save(); }); initDraw(); }
   drawOrthos(); drawVectors(); drawElems(); drawFotos(); panes(); campoStart(); altReadout(); evStart();
   $$(".tabs [data-tab]").forEach(b => b.onclick = () => { $$(".tabs [data-tab]").forEach(x => x.classList.toggle("on", x === b));
-    $$(".pane").forEach(p => p.hidden = p.id !== "p-" + b.dataset.tab); $("#side").classList.remove("min"); $("#sidetg").textContent = "▾";
+    $$(".pane").forEach(p => p.hidden = p.id !== "p-" + b.dataset.tab); $("#side").classList.remove("min"); sideTxt();
     if (matchMedia("(max-width:900px)").matches && !$("#evbox").hidden && !$("#evbox").classList.contains("min")) { $("#evbox").classList.add("min"); evDraw(); } setTimeout(() => map.invalidateSize(), 50); });
-  $("#sidetg").onclick = () => { const s = $("#side"); s.classList.toggle("min"); $("#sidetg").textContent = s.classList.contains("min") ? "▴" : "▾"; setTimeout(() => map.invalidateSize(), 50); };
+  $("#sidetg").onclick = () => { $("#side").classList.toggle("min"); sideTxt(); setTimeout(() => map.invalidateSize(), 50); };
+  sideTxt(); matchMedia("(max-width:900px)").addEventListener?.("change", sideTxt);
 }
 function setTitle(){
   $("#title").textContent = "🧭 " + plan.titulo;
   const i = D().info;
   $("#sub").textContent = [i.tipo, i.lugar, i.inicio && fmtWhen(i.inicio)].filter(Boolean).join(" · ") || "Planificación de operativo · Cruz Roja Colombiana, Seccional Tolima";
 }
+// ▾/▴ on the phone (panel below the map), ▸/◂ on the computer (panel at the right); the panel keeps its tabs when it is collapsed
+function sideTxt(){ const min = $("#side").classList.contains("min"), movil = matchMedia("(max-width:900px)").matches, b = $("#sidetg");
+  b.textContent = movil ? (min ? "▴" : "▾") : (min ? "◂" : "▸"); b.title = min ? "Mostrar el panel" : "Recoger el panel (más mapa)"; }
 const fmtWhen = s => { const d = new Date(s); return isNaN(d) ? s : d.toLocaleString("es-CO", {day:"numeric", month:"short", year:"numeric", hour:"2-digit", minute:"2-digit"}); };
 function setBase(id){
   const b = BASES.find(x => x.id === id) || BASES[0];
@@ -757,7 +788,8 @@ function measure(e){
 function pinIcon(cat, e){
   const sz = 32, num = symText(cat, e), tx = [e.nombre !== num && e.nombre, cat.inst && e.cant > 1 && "×" + e.cant].filter(Boolean).join(" "), lbl = tx && !cat.label ? `<div class="plbl">${esc(tx)}</div>` : "";
   if (cat.label) return L.divIcon({className:"", html:`<div class="ptext">${esc(e.nombre || "Texto")}</div>`, iconSize:[0, 0]});
-  return L.divIcon({className:"", iconSize:[sz, sz], iconAnchor:[sz / 2, sz / 2], html:`<div class="sym">${opSymbol(cat, sz, num)}</div>${lbl}`});
+  const fz = cat.inst && e.fase ? " fase-" + e.fase : "", hl = cat.inst && e.fase === "plan" && e.prev ? `<div class="plbl" style="top:auto;bottom:100%;margin:0 0 2px;color:${tarde(e) ? "#c8102e" : "#1d4e89"}">🕒 ${esc(hCorta(e.prev))}</div>` : "";
+  return L.divIcon({className:"", iconSize:[sz, sz], iconAnchor:[sz / 2, sz / 2], html:`<div class="sym${fz}">${opSymbol(cat, sz, num)}</div>${lbl}${hl}`});
 }
 // the helipunto shows its own number (H1, H2…; old plans used H-1)
 const symText = (cat, e) => cat.num && /^H-?\d+$/.test(e?.nombre || "") ? e.nombre.replace("-", "") : cat.t;
@@ -806,14 +838,16 @@ function arrows(pts, color){
 function popup(e, at){
   const cat = catOf(e), m = measure(e);
   const html = `<div class="pt">${cat.ico === "vol" ? volIco() : cat.e || ""} ${esc(elemLabel(e))}</div><div class="muted small">${esc(cat.n)}${m ? " · " + esc(m) : ""}</div>
+    ${e.fase ? `<div class="small" style="margin:3px 0">${faseChip(e)} ${esc(faseTxt(e))}</div>` : ""}
     ${e.resp ? `<div class="small"><b>Responsable:</b> ${esc(e.resp)}</div>` : ""}${e.nota ? `<div style="white-space:pre-wrap;margin-top:4px">${esc(e.nota)}</div>` : ""}
     ${e.g.t === "pt" ? `<div class="muted small" style="font-family:var(--mono)">${e.g.c[0].toFixed(6)}, ${e.g.c[1].toFixed(6)}</div>` : ""}
-    ${canEdit ? `<div class="pb"><button class="btn sm" data-a="ed">✏️ Datos</button>${e.g.t !== "pt" ? `<button class="btn sm" data-a="sh">⬠ Forma</button>` : ""}<button class="btn sm" data-a="rm">🗑️</button></div>` : ""}`;
+    ${canEdit ? `<div class="pb">${faseBtns(e)}<button class="btn sm" data-a="ed">✏️ Datos</button>${e.g.t !== "pt" ? `<button class="btn sm" data-a="sh">⬠ Forma</button>` : ""}<button class="btn sm" data-a="rm">🗑️</button></div>` : ""}`;
   if (e.cat === "volumen" && !at) { const bb = L.latLngBounds(geomPts(e)); at = [bb.getNorth(), bb.getCenter().lng]; }   // above it, so the cut and fill show
   const pp = L.popup({maxWidth:290, autoPanPaddingTopLeft:[10, 100]}).setLatLng(at || (e.g.t === "pt" ? e.g.c : L.latLngBounds(geomPts(e)).getCenter())).setContent(e.cat === "volumen" ? volPopupHtml(e) : html).openOn(map);
   const el = pp.getElement();
   if (e.cat === "volumen") volPopupBind(e, pp);
   el.querySelector("[data-a=ed]")?.addEventListener("click", () => { map.closePopup(); editElem(e); });
+  el.querySelector("[data-fase]")?.addEventListener("click", ev => { map.closePopup(); faseSet(e, ev.currentTarget.dataset.fase); });
   el.querySelector("[data-a=sh]")?.addEventListener("click", () => { map.closePopup(); editShape(e); });
   el.querySelector("[data-a=rm]")?.addEventListener("click", () => { map.closePopup(); removeElem(e); });
 }
@@ -843,7 +877,14 @@ function editElem(e, isNew){
     ${same.length > 1 ? `<label class="f"><span>Tipo</span><select id="ecat">${same.map(c => `<option value="${c.k}" ${c.k === e.cat ? "selected" : ""}>${esc(c.n)}</option>`).join("")}</select></label>` : ""}
     ${cat.inst ? `<div style="display:grid;grid-template-columns:1fr 1fr 1.4fr;gap:8px"><label class="f"><span>Cantidad</span><input id="ecant" type="number" min="1" inputmode="numeric" value="${esc(e.cant || 1)}"></label>
       <label class="f"><span>Personas</span><input id="epers" type="number" min="0" inputmode="numeric" value="${esc(e.pers || "")}" placeholder="—"></label>
-      <label class="f"><span>Estado (SCI)</span><select id="eest">${SCI_EST.map(x => `<option ${x === (e.est || "Asignado") ? "selected" : ""}>${x}</option>`).join("")}</select></label></div>` : ""}
+      <label class="f"><span>Estado (SCI)</span><select id="eest">${SCI_EST.map(x => `<option ${x === (e.est || "Asignado") ? "selected" : ""}>${x}</option>`).join("")}</select></label></div>
+      <fieldset class="progf" style="border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:0 0 8px"><legend class="small" style="font-weight:700;padding:0 4px">🕒 Programación</legend>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          <label class="f"><span>Seguimiento</span><select id="efase"><option value="">Sin programar</option>${Object.entries(FASES).map(([k, n]) => `<option value="${k}" ${k === e.fase ? "selected" : ""}>${n}</option>`).join("")}</select></label>
+          <label class="f"><span>Debe estar a las</span><input id="eprev" type="datetime-local" value="${esc(e.prev || "")}"></label></div>
+        <label class="f"><span>Dónde debe estar</span><input id="elug" list="eluglist" value="${esc(e.lug || "")}" placeholder="Elija o escriba el lugar"><datalist id="eluglist">${lugaresRec().map(x => `<option value="${esc(x)}">`).join("")}</datalist></label>
+        ${e.lleg || e.sal ? `<div class="small muted">${e.lleg ? "Llegó: " + esc(hCorta(e.lleg)) : ""}${e.sal ? " · Salió: " + esc(hCorta(e.sal)) : ""}</div>` : ""}
+      </fieldset>` : ""}
     ${e.cat === "resaltar" ? resControls(e.st || resPref()) : ""}
     ${e.cat === "anillos" ? `<label class="f"><span>Radios en metros (caliente, tibia, fría)</span><input id="erad" inputmode="numeric" value="${esc((e.radios || []).join(", "))}"></label>` : ""}
     <label class="f"><span>Responsable / a cargo</span><input id="eresp" value="${esc(e.resp || "")}"></label>
@@ -858,7 +899,9 @@ function editElem(e, isNew){
     undoStack.push(before); undoBtn();
     e.nombre = $("#enom").value.trim(); e.resp = $("#eresp").value.trim(); e.nota = $("#enota").value.trim();
     if ($("#ecat")) e.cat = $("#ecat").value;
-    if ($("#ecant")) { e.cant = Math.max(1, Math.round(+$("#ecant").value || 1)); e.pers = Math.max(0, Math.round(+$("#epers").value || 0)) || null; e.est = $("#eest").value; }
+    if ($("#ecant")) { e.cant = Math.max(1, Math.round(+$("#ecant").value || 1)); e.pers = Math.max(0, Math.round(+$("#epers").value || 0)) || null; e.est = $("#eest").value;
+      const f = $("#efase").value || undefined; if (f !== e.fase) { if (f === "sitio" && !e.lleg) e.lleg = ahoraLocal(); if (f === "ret" && !e.sal) e.sal = ahoraLocal(); if (f === "plan") { delete e.lleg; delete e.sal; } }
+      e.fase = f; e.prev = $("#eprev").value || undefined; e.lug = $("#elug").value.trim() || undefined; }
     if ($("#erad")) { const r = $("#erad").value.split(/[,; ]+/).map(Number).filter(x => x > 0).slice(0, 5); if (r.length) e.radios = r; }
     if (e.cat === "resaltar") resPref(e.st);
     $("#dlg").close(); save(); drawElems(); panes(); };
@@ -1078,13 +1121,16 @@ function legend(){
 function panes(){ paneZonas(); paneCapas(); paneFotos(); paneInfo(); legend(); printInfo(); }
 function paneZonas(){
   const p = $("#p-zonas"), els = D().elementos;
-  p.innerHTML = (canEdit ? OP_CATS.map(g => `<h3>${esc(g.grupo)}</h3><div class="pal">${g.items.map(c => `<button type="button" data-k="${c.k}" title="${esc(c.desc || c.n)}">${swatch(c)}<span>${esc(c.n)}</span></button>`).join("")}</div>`).join("") : "")
+  p.innerHTML = progPane() + (canEdit ? OP_CATS.map(g => `<h3>${esc(g.grupo)}</h3><div class="pal">${g.items.map(c => `<button type="button" data-k="${c.k}" title="${esc(c.desc || c.n)}">${swatch(c)}<span>${esc(c.n)}</span></button>`).join("")}</div>`).join("") : "")
     + `<h3>En este plan (${els.length})</h3>` + (els.length ? `<div class="items">${els.map(e => `<div class="it" data-id="${e.id}">${swatch(catOf(e))}<span class="nm">${esc(elemLabel(e))}</span><span class="ms">${esc(measure(e).split(" · ")[0])}</span>${canEdit ? `<button type="button" class="del" data-del="${e.id}" title="Borrar">🗑️</button>` : ""}</div>`).join("")}</div>`
       + (canEdit && els.filter(e => e.cat === "resaltar").length > 1 ? `<button class="btn sm" type="button" id="delres" style="margin-top:6px">🗑️ Borrar todo lo resaltado (${els.filter(e => e.cat === "resaltar").length})</button>` : "")
       : `<div class="muted small">${canEdit ? "Escoja una herramienta y dibuje en el mapa." : "Este plan no tiene zonas ni puntos."}</div>`)
     + campoPane()
     + `<div style="margin-top:10px"><button class="btn sm" type="button" id="fitall">🔍 Ver todo</button> <button class="btn sm" type="button" id="miub">📍 Mi ubicación</button></div>`;
   campoBind(p);
+  p.querySelectorAll(".prog .pr").forEach(r => { const e = els.find(x => x.id === r.dataset.pr);
+    r.onclick = ev => { if (ev.target.closest("[data-fase]")) { ev.stopPropagation(); faseSet(e, ev.target.closest("[data-fase]").dataset.fase); return; }
+      map.setView(e.g.c, Math.max(map.getZoom(), 17)); setTimeout(() => popup(e), 300); }; });
   p.querySelectorAll(".pal button").forEach(b => b.onclick = () => { startTool(b.dataset.k); if (matchMedia("(max-width:900px)").matches) $("#side").classList.add("min"); setTimeout(() => map.invalidateSize(), 50); });
   p.querySelectorAll("[data-del]").forEach(b => b.onclick = ev => { ev.stopPropagation(); removeElem(els.find(x => x.id === b.dataset.del)); });
   $("#delres")?.addEventListener("click", () => { snap(); D().elementos = D().elementos.filter(e => e.cat !== "resaltar"); save(); drawElems(); panes(); toast("Se borró todo lo resaltado", true); });
@@ -1092,6 +1138,15 @@ function paneZonas(){
     if (e.g.t === "pt") map.setView(e.g.c, Math.max(map.getZoom(), 18)); else map.fitBounds(L.latLngBounds(geomPts(e)).pad(.3), {maxZoom:20});
     setTimeout(() => popup(e), 300); });
   $("#fitall").onclick = () => fitAll(); $("#miub").onclick = myPlace;
+}
+// recursos con programación, en orden de hora prevista: quién debe llegar, quién ya está y quién se fue
+function progPane(){
+  const xs = D().elementos.filter(e => catOf(e).inst && e.fase);
+  if (!xs.length) return "";
+  const ord = {plan:0, sitio:1, ret:2};
+  xs.sort((a, b) => ord[a.fase] - ord[b.fase] || String(a.prev || "9").localeCompare(String(b.prev || "9")));
+  return `<h3>Recursos programados (${xs.length})</h3><div class="prog" style="margin-bottom:14px">${xs.map(e => `<div class="pr" data-pr="${e.id}">${swatch(catOf(e))}<b>${esc(elemLabel(e))}</b>${faseChip(e)}
+    <small>${esc(faseTxt(e))}</small>${faseBtns(e) ? `<div style="grid-column:2/4">${faseBtns(e)}</div>` : ""}</div>`).join("")}</div>`;
 }
 // ---------- my location: live GPS dot that follows the phone (works without signal: GPS needs no data) ----------
 let gps = null;   // {watch, dot, acc, follow, first}
@@ -1134,7 +1189,8 @@ function paneCapas(){
     <h3>Capas importadas (KML, SHP)</h3>${d.vectores.map(v => `<div class="lay vec" data-id="${v.id}"><div class="hd"><input type="checkbox" ${v.visible !== false ? "checked" : ""} title="Mostrar"><span class="sw" style="background:${v.c}55;border-color:${v.c}"></span><b>${esc(v.n)}</b><button class="btn sm" data-a="z" type="button" title="Acercar">🔍</button>${canEdit ? `<button class="btn sm ed" data-a="st" type="button" title="Color y etiquetas">🎨</button><button class="btn sm ed" data-a="rm" type="button" title="Quitar">🗑️</button>` : ""}</div>
       <div class="muted small">${vecResumen(v)}${v.origen ? " · " + esc(v.origen) : ""}</div></div>`).join("") || `<div class="muted small">Sin capas importadas.</div>`}
     ${canEdit ? `<label class="btn ed mfile" style="margin-top:6px">📂 Importar KML, KMZ, SHP o GeoJSON<input type="file" id="vecfile" multiple hidden accept=".kml,.kmz,.zip,.shp,.dbf,.prj,.cpg,.shx,.geojson,.json"></label>
-      <div class="muted small ed">Shapefile: el .zip completo, o el .shp junto con el .dbf y el .prj.</div>` : ""}
+      <div class="muted small ed">Shapefile: el .zip completo, o el .shp junto con el .dbf y el .prj.</div>
+      <button class="btn ed" type="button" id="tabcapas" style="margin-top:6px">🗺️ Traer capas del tablero (Vías, salud, cierres)</button>` : ""}
     <h3>Mostrar</h3><label class="small" style="display:block"><input type="checkbox" id="vz" ${map.hasLayer(elemGroup) ? "checked" : ""}> Zonas, puntos y rutas</label>
     <label class="small" style="display:block"><input type="checkbox" id="vf" ${map.hasLayer(fotoGroup) ? "checked" : ""}> Fotos</label>
     ${campoOn() ? `<label class="small" style="display:block"><input type="checkbox" id="vc2" ${map.hasLayer(campoGroup) ? "checked" : ""}> Aportes de campo</label>` : ""}
@@ -1156,6 +1212,7 @@ function paneCapas(){
     el.querySelector("[data-a=st]")?.addEventListener("click", () => vecDialog(v));
     el.querySelector("[data-a=rm]")?.addEventListener("click", async () => { if (!await ask(`¿Quitar la capa "${v.n}"?`)) return;
       d.vectores = d.vectores.filter(x => x !== v); save(); drawVectors(); panes(); }); });
+  $("#tabcapas")?.addEventListener("click", tableroDialog);
   $("#vecfile")?.addEventListener("change", ev => { const fs = [...ev.target.files]; ev.target.value = ""; if (fs.length) importVec(fs); });
   $("#vz").onchange = ev => ev.target.checked ? elemGroup.addTo(map) : map.removeLayer(elemGroup);
   $("#vf").onchange = ev => ev.target.checked ? fotoGroup.addTo(map) : map.removeLayer(fotoGroup);
@@ -1184,6 +1241,42 @@ function drawVectors(){
         L.popup({maxWidth:300}).setLatLng(ev.latlng).setContent(`<div class="pt">${esc(f.n || v.n)}</div><div class="muted small">Capa: ${esc(v.n)}</div>${at ? `<dl class="info small">${at}</dl>` : ""}`).openOn(map); });
       l.addTo(g); }
     lyrVec[v.id] = g; g.addTo(vecGroup); }
+}
+// ---------- capas del tablero principal: se copian al plan solo en la zona que se ve en el mapa (así el plan no pesa de más) ----------
+const TAB_VIA = [["Vías primarias", "#d50000", 4], ["Vías secundarias", "#ff8f00", 3], ["Vías terciarias o veredales", "#7b4a2a", 2], ["Caminos o trochas", "#a1887f", 1.5]];
+const TAB_CAPAS = {
+  vias:{n:"🛣️ Vías (OpenStreetMap / INVÍAS)", d:"Primarias, secundarias, terciarias y caminos, cada clase como una capa", async make(bb){
+    const D = await (await fetch("data/vias-tolima.json")).json(), dec = a => { const o = []; let x = 0, y = 0; for (let i = 0; i < a.length; i += 2) { x += a[i]; y += a[i + 1]; o.push([y / 1e5, x / 1e5]); } return o; };
+    const SURF = {a:"pavimentada (asfalto)", c:"pavimentada (concreto)", d:"destapada"};
+    const by = [[], [], [], []];
+    for (const r of D.v) { const ll = dec(r[6]); if (!ll.some(q => bb.contains(q))) continue;
+      const ru = r[4] >= 0 ? D.rutas[r[4]] : null, a = {Clase:["Vía primaria", "Vía secundaria", "Vía terciaria o veredal", "Camino o trocha"][r[0]]};
+      if (ru) a["Ruta nacional"] = ru[0] + (ru[2] ? " · " + ru[2] : ""); if (SURF[r[2]]) a.Superficie = SURF[r[2]]; a.Municipio = D.mun[r[3]] || "";
+      by[r[0]].push({t:"l", n:r[1] || "", g:[ll], a}); }
+    return by.map((f, k) => f.length ? {n:TAB_VIA[k][0], c:TAB_VIA[k][1], w:TAB_VIA[k][2], o:.2, lb:false, f, origen:"Tablero · OSM (ODbL)"} : null).filter(Boolean); }},
+  salud:{n:"🏥 Hospitales y centros de salud (REPS)", d:"Sedes del REPS con ubicación", async make(bb){
+    const D = await (await fetch("data/salud-reps.json")).json();
+    const f = D.r.filter(r => r.u && bb.contains([r.u[0], r.u[1]])).map(r => ({t:"p", n:r.s, g:[r.u[0], r.u[1]], a:{Prestador:r.p, Dirección:r.a, Teléfono:r.t}}));
+    return f.length ? [{n:"Salud (REPS)", c:"#0077b6", w:2, o:.2, lb:f.length <= 25, f, origen:"Tablero · REPS"}] : []; }},
+  cierres:{n:"🚧 Cierres viales (INVÍAS / Policía)", d:"Cierres publicados ahora", async make(bb){
+    const D = await (await fetch("data/cierres-viales.json", {cache:"no-cache"})).json();
+    const f = (D.cierres || []).filter(c => Array.isArray(c.ll) && bb.contains(c.ll)).map(c => ({t:"p", n:`${c.cond || "Cierre"}: ${c.via || ""}`, g:c.ll, a:{Vía:c.via, Kilómetro:c.km, Motivo:c.motivo, Alterna:c.alterna}}));
+    return f.length ? [{n:"Cierres viales", c:"#d00000", w:2, o:.2, lb:true, f, origen:"Tablero · INVÍAS"}] : []; }},
+};
+function tableroDialog(){
+  dialog("🗺️ Traer capas del tablero", `<p class="small" style="margin-top:0">Se copian al plan solo los elementos de la <b>zona que se ve ahora en el mapa</b> (acerque o aleje el mapa antes si hace falta). Después se pueden ocultar, cambiar de color o quitar como cualquier capa importada.</p>
+    ${Object.entries(TAB_CAPAS).map(([k, c]) => `<label style="display:flex;gap:8px;align-items:flex-start;margin:6px 0"><input type="checkbox" value="${k}" ${k === "vias" ? "checked" : ""}><span><b>${c.n}</b><br><span class="small muted">${esc(c.d)}</span></span></label>`).join("")}
+    <div class="small" id="tabmsg"></div>`, [["Cancelar"], ["Traer", "red", "ok"]]);
+  $("#dlgf [data-v=ok]").onclick = async ev => { ev.preventDefault();
+    const ks = $$("#dlgb input:checked").map(x => x.value); if (!ks.length) return;
+    const bb = map.getBounds().pad(.1), btn = ev.currentTarget; btn.disabled = true; $("#tabmsg").textContent = "Copiando…";
+    let n = 0;
+    try { for (const k of ks) for (const v of await TAB_CAPAS[k].make(bb)) {
+        D().vectores = D().vectores.filter(x => !(x.tablero && x.n === v.n));   // traerla otra vez reemplaza la copia anterior
+        D().vectores.push({id:OpUtil.uid(), visible:true, campos:null, nameField:null, tablero:true, ...v}); n += v.f.length; }
+    } catch (e) { $("#tabmsg").textContent = "No se pudo traer: " + e.message; btn.disabled = false; return; }
+    $("#dlg").close(); save(true); drawVectors(); panes();
+    toast(n ? `Se trajeron ${n.toLocaleString("es-CO")} elementos del tablero` : "No hay elementos de esas capas en la zona que se ve"); };
 }
 async function importVec(files){
   let r; try { r = await MapAdd.readFiles(files); } catch (e) { aviso("No se pudo leer el archivo: " + e.message); return; }
@@ -1286,6 +1379,25 @@ const SCI_ORG = [["ci", "Comandante del Incidente"], ["of_seguridad", "Oficial d
   ["operaciones", "Sección de Operaciones"], ["planificacion", "Sección de Planificación"], ["logistica", "Sección de Logística"], ["admin", "Sección de Administración y Finanzas"]];
 // estados de los recursos según el manual SCI (se registran en el Formulario SCI 211)
 const SCI_EST = ["Asignado", "Disponible", "No disponible"];
+// seguimiento de cada recurso: planificado (con la hora y el lugar donde debe estar) → en sitio (hora de llegada) → retirado (hora de salida)
+const FASES = {plan:"Planificado", sitio:"En sitio", ret:"Retirado"};
+const ahoraLocal = () => new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
+const hCorta = s => { if (!s) return ""; s = String(s); if (s.length <= 5) return s; return (s.slice(0, 10) === ahoraLocal().slice(0, 10) ? "" : `${s.slice(8, 10)}/${s.slice(5, 7)} `) + s.slice(11, 16); };
+const tarde = e => e.fase === "plan" && e.prev && e.prev < ahoraLocal();
+const faseChip = e => e.fase ? `<span class="fase ${tarde(e) ? "tarde" : e.fase}">${tarde(e) ? "⏰ Atrasado" : FASES[e.fase]}</span>` : "";
+const faseTxt = e => e.fase === "plan" ? `Debe estar${e.prev ? " a las " + hCorta(e.prev) : ""}${e.lug ? " en " + e.lug : ""}`
+  : e.fase === "sitio" ? `En sitio${e.lleg ? " desde las " + hCorta(e.lleg) : ""}${e.lug ? " · " + e.lug : ""}`
+  : e.fase === "ret" ? `Se retiró${e.sal ? " a las " + hCorta(e.sal) : ""}${e.lleg ? " (llegó " + hCorta(e.lleg) + ")" : ""}` : "";
+// one tap from the popup or the list: llegó → en sitio, se fue → retirado (the time is written down)
+function faseSet(e, f){ snap(); e.fase = f || undefined;
+  if (f === "sitio") { e.lleg = ahoraLocal(); delete e.sal; } if (f === "ret") e.sal = ahoraLocal();
+  save(); drawElems(); panes(); toast(`${esc(elemLabel(e))}: ${f ? FASES[f] : "sin programar"}`, true); }
+const faseBtns = e => !canEdit || !catOf(e).inst ? "" : e.fase === "plan" ? `<button class="btn sm" type="button" data-fase="sitio">✅ Llegó · en sitio</button>`
+  : e.fase === "sitio" ? `<button class="btn sm" type="button" data-fase="ret">↩ Se retiró</button>`
+  : e.fase === "ret" ? `<button class="btn sm" type="button" data-fase="sitio">↺ Volvió · en sitio</button>` : "";
+// lugares para los recursos: el del plan, el de cada evento y las instalaciones dibujadas
+const lugaresRec = () => [D().info.lugar, ...EVS.map((v, k) => evLugar(v) && `Evento ${k + 1}: ${evLugar(v)}`),
+  ...D().elementos.filter(x => INST.includes(x.cat)).map(x => OP_CAT[x.cat].n + (x.nombre && x.nombre !== OP_CAT[x.cat].t ? " · " + x.nombre : ""))].filter(Boolean);
 const SCI_RCAT = ["Recurso simple", "Fuerza de tarea", "Equipo de intervención"];
 const INST = ["pc", "espera", "acv", "base", "campamento", "helibase", "helipunto"];
 const llTxt = c => `${c[0].toFixed(5)}, ${c[1].toFixed(5)}`;
@@ -1311,7 +1423,8 @@ function sci201Data(){
 const recMapa = () => D().elementos.filter(e => OP_CAT[e.cat]?.inst);
 function recFila(e){ const c = OP_CAT[e.cat];
   return {r:[e.nombre || c.rn, e.cant > 1 ? "×" + e.cant : "", e.pers ? e.pers + " personas" : ""].filter(Boolean).join(" · "), cat:c.rn,
-    inst:OP_INST[c.inst].n, asig:[e.resp, (e.nota || "").split("\n")[0]].filter(Boolean).join(" · "), est:e.est || "Asignado", mapa:true}; }
+    inst:OP_INST[c.inst].n, asig:[e.lug, e.resp, (e.nota || "").split("\n")[0]].filter(Boolean).join(" · "), est:[e.fase && FASES[e.fase], e.est || "Asignado"].filter(Boolean).join(" · "),
+    sol:e.prev ? "Previsto " + hCorta(e.prev) : "", arr:[e.lleg && hCorta(e.lleg), e.sal && "salió " + hCorta(e.sal)].filter(Boolean).join(" · "), mapa:true}; }
 const recPlural = (n, c) => { if (c < 2) return n; const [a, ...b] = n.split(" de ");
   return [a.split(" ").map(w => /[aeiouáéó]$/.test(w) ? w + "s" : w.replace(/ón$/, "on") + "es").join(" "), ...b].join(" de "); };
 function recResumen(res){
@@ -1328,7 +1441,7 @@ function orgHtml(org){
 }
 function recHtml(rs){
   return rs.length ? `<table class="rec"><thead><tr><th>Recurso</th><th>Categoría</th><th>Institución</th><th>Solicitado</th><th>Llegada</th><th>Asignación</th><th>Estado</th></tr></thead>
-    <tbody>${rs.map(r => `<tr><td>${esc(r.r)}</td><td>${esc(r.cat || "")}</td><td>${esc(r.inst || "")}</td><td>${esc(r.sol || "")}</td><td>${esc(r.arr || "")}</td><td>${esc(r.asig || "")}</td><td>${esc(r.est || "")}</td></tr>`).join("")}</tbody></table>` : "";
+    <tbody>${rs.map(r => `<tr><td>${esc(r.r)}</td><td>${esc(r.cat || "")}</td><td>${esc(r.inst || "")}</td><td>${esc(r.sol || "")}</td><td>${esc(r.arr || "")}</td><td>${esc(r.asig || "")}</td><td>${esc(r.mapa ? r.est || "" : [r.fase, r.est].filter(Boolean).join(" · "))}</td></tr>`).join("")}</tbody></table>` : "";
 }
 function sci201Html(){
   const d = sci201Data();
@@ -1352,7 +1465,6 @@ function paneInfo(){
   p.innerHTML = `<div class="muted small" style="margin-bottom:8px">Formulario <b>SCI 201</b> · Resumen del incidente. Las instalaciones y rutas se toman del mapa.</div>
     <label class="f"><span>Nombre del incidente</span><input data-k="__titulo" value="${esc(plan.titulo)}"></label>`
     + SCI201.map((s, n) => `<h3>${esc(s.t)}</h3>` + s.f.map(inp).join("")
-      + (n === 0 ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px"><button class="btn sm" type="button" id="lugarb">📍 Lugar desde el mapa</button></div>` : "")
       + (n === 0 ? `<h3>Instalaciones y rutas (del mapa)</h3>${m.inst.length || m.rutas.length ? `<dl class="info small">${[...m.inst, ...m.rutas].map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join("")}</dl>` : `<div class="muted small">Dibuje el PC, el Área de espera y las rutas de ingreso y egreso en la pestaña Mapa.</div>`}` : "")
       + (n === 2 ? `<button class="btn sm" type="button" id="clima">🌦️ Traer pronóstico</button>` : "")
       + (n === 2 ? `<h3>Organización</h3>${SCI_ORG.map(([k, nm]) => inp([k, nm, "input"])).join("")}
@@ -1364,9 +1476,12 @@ function paneInfo(){
       <input data-f="inst" list="instl" placeholder="Institución" value="${esc(r.inst || "")}"><input data-f="asig" placeholder="Asignación / ubicación" value="${esc(r.asig || "")}">
       <input data-f="sol" type="time" title="Hora solicitado" value="${esc(r.sol || "")}"><input data-f="arr" type="time" title="Hora de llegada" value="${esc(r.arr || "")}">
       <select data-f="cat" title="Categoría del recurso"><option value="">Categoría…</option>${SCI_RCAT.map(x => `<option ${x === r.cat ? "selected" : ""}>${x}</option>`).join("")}</select>
+      <select data-f="fase" title="Seguimiento"><option value="">Seguimiento…</option>${Object.values(FASES).map(x => `<option ${x === r.fase ? "selected" : ""}>${x}</option>`).join("")}</select>
       <select data-f="est">${[...SCI_EST, ...(r.est && !SCI_EST.includes(r.est) ? [r.est] : [])].map(x => `<option ${x === r.est ? "selected" : ""}>${x}</option>`).join("")}</select><button class="btn sm" type="button" data-rm title="Quitar">🗑️</button></div>`).join("");
     box.querySelectorAll(".recrow").forEach(row => { const r = i.recursosT[+row.dataset.n];
-      row.querySelectorAll("[data-f]").forEach(el => el.oninput = el.onchange = () => { r[el.dataset.f] = el.value; save(); printInfo(); });
+      row.querySelectorAll("[data-f]").forEach(el => el.oninput = el.onchange = () => { r[el.dataset.f] = el.value;
+        if (el.dataset.f === "fase" && el.value === "En sitio" && !r.arr) { r.arr = new Date().toTimeString().slice(0, 5); row.querySelector('[data-f="arr"]').value = r.arr; }
+        save(); printInfo(); });
       row.querySelector("[data-rm]").onclick = () => { i.recursosT.splice(+row.dataset.n, 1); save(); recs(); }; }); };
   recs();
   $("#recadd").onclick = () => { i.recursosT.push({r:"", est:"Disponible", sol:new Date().toTimeString().slice(0, 5)}); recs(); $("#recs .recrow:last-child input").focus(); };
@@ -1375,10 +1490,22 @@ function paneInfo(){
       const h = r.hourly, sum = h.precipitation.reduce((a, b) => a + b, 0), pmax = Math.max(...h.precipitation_probability), wmax = Math.max(...h.wind_speed_10m);
       const t = `Próximas 12 h (Open-Meteo, ${new Date().toLocaleString("es-CO", {hour:"2-digit", minute:"2-digit"})}): lluvia ${sum.toFixed(1).replace(".", ",")} mm, probabilidad máx. ${pmax} %, viento hasta ${Math.round(wmax)} km/h, ${Math.round(Math.min(...h.temperature_2m))}–${Math.round(Math.max(...h.temperature_2m))} °C.`;
       i.clima = (i.clima ? i.clima + "\n" : "") + t; save(); paneInfo(); } catch (e) { aviso("No se pudo traer el pronóstico: " + e.message); } };
-  $("#lugarb").onclick = async () => { const c = map.getCenter();
-    if (!window.incVeredaAt) await new Promise(r => { const s = document.createElement("script"); s.src = "veredas.js"; s.onload = r; s.onerror = r; document.head.append(s); });
-    const v = window.incVeredaAt?.(c.lat, c.lng);
-    i.lugar = v ? `Vereda ${v.name}, ${v.mun}` : `${c.lat.toFixed(5)}, ${c.lng.toFixed(5)} (casco urbano o fuera de las veredas)`; setTitle(); save(); paneInfo(); };
+  // right under Lugar: use the lugar of Evento 1, 2…
+  if (EVS.some(evLugar)) p.querySelector('[data-k="lugar"]')?.closest("label").insertAdjacentHTML("afterend", `<div class="lugbtns"><span class="small muted" style="align-self:center">Usar el lugar de:</span>${EVS.map((v, k) => evLugar(v) ? `<button class="btn sm" type="button" data-lug="${k}" title="${esc(evLugar(v))}">🚨 Evento ${k + 1}${EVS.length > 1 ? "" : ": " + esc(evLugar(v).slice(0, 40))}</button>` : "").join("")}</div>`);
+  p.querySelectorAll("[data-lug]").forEach(b => b.onclick = () => { i.lugar = evLugar(EVS[+b.dataset.lug]); setTitle(); save(); paneInfo(); printInfo(); });
+  // Lugar: write it, or choose a vereda or municipio of the Tolima from the list
+  const lin = p.querySelector('[data-k="lugar"]'); if (lin) { lin.setAttribute("list", "luglist"); lin.placeholder = "Escriba o elija una vereda o un municipio";
+    lin.addEventListener("focus", lugaresLista, {once:true}); }
+}
+// list of veredas (DANE 2020) and municipios for the Lugar boxes (veredas.js is loaded the first time it is needed)
+async function lugaresLista(){
+  if ($("#luglist")) return;
+  const dl = document.createElement("datalist"); dl.id = "luglist"; document.body.append(dl);
+  if (!window.INC_VEREDAS && !window.incVeredasOf) await new Promise(r => { const sc = document.createElement("script"); sc.src = "veredas.js"; sc.onload = r; sc.onerror = r; document.head.append(sc); });
+  let V = null; try { V = INC_VEREDAS; } catch {}
+  if (!V) return;
+  const opts = [...V.m.map(m => `${m} (casco urbano)`), ...V.f.map(f => `Vereda ${f[1]}, ${V.m[f[0]]}`)];
+  dl.innerHTML = opts.map(o => `<option value="${esc(o)}">`).join("");
 }
 function printInfo(){
   $("#printinfo").innerHTML = `<h2 style="margin:0 0 2px">SCI 201 · Resumen del incidente</h2><div style="margin:0 0 8px;font-size:15px"><b>${esc(plan.titulo)}</b></div>${sci201Html()}`;
@@ -1404,7 +1531,7 @@ function campoStart(){
   if (EMBED || (!canEdit && !TOKEN)) return;
   if (TOKEN && APORTES) { document.body.classList.add("campo"); $("#campo").hidden = false;
     // on a phone the map gets the whole screen; the panel opens with ▴
-    if (matchMedia("(max-width:900px)").matches) { $("#side").classList.add("min"); $("#sidetg").textContent = "▴"; setTimeout(() => map.invalidateSize(), 50); }
+    if (matchMedia("(max-width:900px)").matches) { $("#side").classList.add("min"); sideTxt(); setTimeout(() => map.invalidateSize(), 50); }
     $$("#campo .cs").forEach(i => i.innerHTML = campoSymbol(i.dataset.s, 26));
     $$("#campo [data-t]").forEach(b => b.onclick = () => b.dataset.t === "foto" ? $("#cfoto").click() : b.dataset.t === "ubicacion" ? compartirUbic() : campoMarcar(b.dataset.t));
     $("#cfoto").onchange = ev => { const f = ev.target.files[0]; ev.target.value = ""; if (f) campoFoto(f); };
@@ -1803,23 +1930,34 @@ function askBox(msg, {input, value = "", ok = "Aceptar", cancel = true} = {}){
 const ask = msg => askBox(msg, {ok:"Sí, borrar"});
 const askText = (msg, value) => askBox(msg, {input:" ", value});
 const aviso = msg => askBox(msg, {cancel:false});
-// ---------- evento vinculado (Eventos del SAT): tarjeta a la izquierda del panel, con sus actualizaciones en vivo ----------
-// plan.incidente_id = el evento; D().evento = la última copia (para el archivo web, el enlace sin señal y quien no puede leerlo)
-let EV = null, evFotos = [], evSeen = null, evLayer = null, evBusy = false, evT = null;
+// ---------- eventos vinculados (Eventos del SAT): tarjetas a la izquierda del panel, una debajo de otra, con sus actualizaciones en vivo ----------
+// D().eventos_ids = los eventos en orden (Evento 1, 2…); plan.incidente_id = el primero (columna de la base de datos);
+// D().evcopias[id] = la última copia de cada uno (para el archivo web, el enlace sin señal y quien no puede leerlos)
+let EVS = [], evBusy = false, evT = null, evLayer = null;
+const evSeen = new Map(), evFotos = new Map(), evCerr = new Set();
 const evHay = () => typeof IncStore !== "undefined" && !EMBED;
-const evWhen = s => s ? new Date(s).toLocaleString("es-CO", {timeZone:"America/Bogota", day:"numeric", month:"short", hour:"2-digit", minute:"2-digit"}) : "";
+const sitioDe = u => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return u; } };
+const evIds = () => Array.isArray(D().eventos_ids) ? D().eventos_ids.filter(Boolean) : plan.incidente_id ? [plan.incidente_id] : [];
+function evSetIds(ids){ ids = [...new Set(ids)]; D().eventos_ids = ids; plan.incidente_id = ids[0] || null;
+  const c = D().evcopias || {}; D().evcopias = Object.fromEntries(Object.entries(c).filter(([k]) => ids.includes(k))); delete D().evento; }
+const evCopia = id => D().evcopias?.[id] || (D().evento?.id === id ? D().evento : null);
+const evWhen = s => s ? new Date(s).toLocaleString("es-CO", {timeZone:"America/Bogota", day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit", hour12:false}).replace(",", "") : "";
+const evFecha = v => v.fechaTxt || (v.fecha ? String(v.fecha).slice(0, 10).split("-").reverse().join("/") + (String(v.fecha).length > 10 ? " " + String(v.fecha).slice(11, 16) : "") : "");
 const evAgo = s => { const m = Math.round((Date.now() - new Date(s)) / 6e4); return m < 1 ? "ahora" : m < 60 ? `hace ${m} min` : m < 1440 ? `hace ${Math.round(m / 60)} h` : evWhen(s); };
+// "Evento 2: vereda La Linda, Ibagué" (for the lugar of the plan and of the recursos)
+const evLugar = v => [v.lugar, v.municipio].filter(Boolean).join(", ");
 function evVista(inc, ups){
   const [tn, tc] = INC_TIPOS[inc.tipo] || INC_TIPOS.otro;
   return {id:inc.id, titulo:inc.titulo || "Evento", tipoN:tn, color:inc.estado === "cerrado" ? "#8a8f8d" : tc, estado:inc.estado || "activo",
-    estadoN:INC_ESTADOS[inc.estado] || inc.estado || "", municipio:inc.municipio || "", lugar:inc.lugar || "", fecha:inc.fecha || null,
+    estadoN:INC_ESTADOS[inc.estado] || inc.estado || "", municipio:inc.municipio || "", lugar:inc.lugar || "", fecha:inc.fecha || null, fechaTxt:IncUtil.fechaEv ? IncUtil.fechaEv(inc) : "",
     desc:inc.descripcion || "", aff:IncUtil.afectIconos(inc), imp:IncUtil.impacto(inc), resp:IncUtil.respCR(inc), registra:IncUtil.registra(inc) || "",
+    noticias:IncUtil.noticias ? IncUtil.noticias(inc) : [],
     punto:inc.punto || null, geo:inc.geo || null, practica:!!inc.practica, actualizado:inc.actualizado || null,
     ups:[...ups].sort((a, b) => a.creado < b.creado ? 1 : -1).map(u => ({id:u.id, creado:u.creado, texto:u.texto || "",
       estadoN:u.estado ? INC_ESTADOS[u.estado] || u.estado : "", afect:u.afectados ? IncUtil.afect(u.afectados) : "", autor:u.autor ? IncUtil.autor(u.autor) : ""}))};
 }
 function evStart(){
-  if (canEdit) { $("#evbtn").hidden = false; $("#evbtn").onclick = () => plan.incidente_id ? evMin(!$("#evbox").classList.contains("min")) : evElegir(); }
+  if (canEdit) { $("#evbtn").hidden = false; $("#evbtn").onclick = () => evIds().length ? evMin(!$("#evbox").classList.contains("min")) : evElegir(); }
   const box = $("#evbox");
   box.addEventListener("click", e => { if (box.classList.contains("min") && !e.target.closest("button")) evMin(false); });
   if (matchMedia("(max-width:900px)").matches) box.classList.add("min");
@@ -1829,114 +1967,134 @@ function evStart(){
   setInterval(() => { if (document.visibilityState === "visible") evCargar(); }, 30e3);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") evCargar(); });
 }
-async function evCargar(){
-  const id = plan.incidente_id;
-  if (!id) { EV = null; evSeen = null; return evDraw(); }
-  if (evBusy) return; evBusy = true;
-  const copia = D().evento && D().evento.id === id ? D().evento : null;
+async function evUno(id){
+  const copia = evCopia(id);
   try {
     if (!evHay() || OFFLINE) throw new Error("sin conexión");
     const [inc, ups] = await Promise.all([IncStore.get(id), IncStore.updates(id)]);
-    if (!inc) { EV = copia ? {...copia, gone:true} : {id, titulo:"Evento no disponible", ups:[], gone:true}; }
-    else {
-      const v = evVista(inc, ups);
-      const nuevos = evSeen ? v.ups.filter(u => !evSeen.has(u.id)) : [];
-      evSeen = new Set(v.ups.map(u => u.id));
-      evFotos = IncStore.user() ? await IncStore.media(id).catch(() => []) : [];
-      if (canEdit && JSON.stringify(v) !== JSON.stringify(D().evento)) { D().evento = v; save(); }
-      EV = {...v, live:new Date().toISOString(), nuevos:new Set(nuevos.map(u => u.id))};
-      if (nuevos.length) toast(`🚨 Nueva actualización del evento: ${esc((nuevos[0].texto || nuevos[0].estadoN || nuevos[0].afect).slice(0, 90))}`);
-    }
-  } catch { EV = copia ? {...copia, stale:true} : {id, titulo:"Evento vinculado", ups:[], stale:true}; }
+    if (!inc) return copia ? {...copia, gone:true} : {id, titulo:"Evento no disponible", ups:[], gone:true};
+    const v = evVista(inc, ups), seen = evSeen.get(id);
+    const nuevos = seen ? v.ups.filter(u => !seen.has(u.id)) : [];
+    evSeen.set(id, new Set(v.ups.map(u => u.id)));
+    evFotos.set(id, IncStore.user() ? await IncStore.media(id).catch(() => []) : []);
+    let cambio = false;
+    if (canEdit && JSON.stringify(v) !== JSON.stringify(D().evcopias?.[id])) { (D().evcopias ||= {})[id] = v; cambio = true; }
+    if (nuevos.length) toast(`🚨 ${esc(v.titulo)}: ${esc((nuevos[0].texto || nuevos[0].estadoN || nuevos[0].afect).slice(0, 90))}`);
+    return {...v, live:new Date().toISOString(), nuevos:new Set(nuevos.map(u => u.id)), cambio};
+  } catch { return copia ? {...copia, stale:true} : {id, titulo:"Evento vinculado", ups:[], stale:true}; }
+}
+async function evCargar(){
+  const ids = evIds();
+  if (!ids.length) { EVS = []; evSeen.clear(); return evDraw(); }
+  if (evBusy) return; evBusy = true;
+  try { EVS = await Promise.all(ids.map(evUno));
+    if (canEdit && (EVS.some(v => v.cambio) || D().evento)) { delete D().evento; save(); } }
   finally { evBusy = false; }
   evDraw();
 }
 function evMin(on){ $("#evbox").classList.toggle("min", on);
-  // en el celular hay poco alto: el evento abierto recoge el panel del plan
-  if (!on && matchMedia("(max-width:900px)").matches) { $("#side").classList.add("min"); $("#sidetg").textContent = "▴"; }
+  // en el celular hay poco alto: los eventos abiertos recogen el panel del plan
+  if (!on && matchMedia("(max-width:900px)").matches) { $("#side").classList.add("min"); sideTxt(); }
   evDraw(); setTimeout(() => map.invalidateSize(), 60); }
 function evDraw(){
-  const box = $("#evbox"), was = box.hidden;
+  const box = $("#evbox"), was = box.hidden, movil = matchMedia("(max-width:900px)").matches;
   if (!evLayer) evLayer = L.layerGroup().addTo(map);
   evLayer.clearLayers();
-  box.hidden = !EV;
-  $("#evbtn").classList.toggle("on", !!EV);
+  box.hidden = !EVS.length;
+  $("#evbtn").classList.toggle("on", !!EVS.length);
+  $("#evbtn").textContent = EVS.length > 1 ? `🚨 Eventos (${EVS.length})` : "🚨 Evento";
   if (was !== box.hidden) setTimeout(() => map.invalidateSize(), 60);
-  if (!EV) return;
-  const v = EV, min = box.classList.contains("min");
-  box.style.setProperty("--c", v.color || "#616161");
-  // en el mapa: el área del evento y su punto
-  if (v.geo) try { L.geoJSON(v.geo, {pane:"vector", interactive:false, style:{color:v.color, weight:2.5, dashArray:"6 4", fillColor:v.color, fillOpacity:.08}}).addTo(evLayer); } catch {}
-  if (v.punto) L.marker(v.punto, {pane:"lineas", title:v.titulo, bubblingMouseEvents:true, icon:L.divIcon({className:"", html:`<div class="evpin" style="--c:${esc(v.color)}">🚨</div>`, iconSize:[30, 30], iconAnchor:[15, 15]})})
-    .bindTooltip("Evento: " + esc(v.titulo)).on("click", () => { if (!drawing) evMin(false); }).addTo(evLayer);
-  const fotosDe = updId => evFotos.filter(m => (m.updId || null) === updId && /^image\//.test(m.type || "image/") && m.url)
-    .map(m => `<a href="${esc(m.url)}" target="_blank" rel="noopener"><img src="${esc(m.url)}" alt="" loading="lazy"></a>`).join("");
-  const propias = fotosDe(null);
-  const editor = evHay() && IncStore.user() && !v.gone && !OFFLINE;
-  box.innerHTML = `<div class="evh">
-      <div class="evk">🚨<span>${min ? esc(v.titulo) : "Evento vinculado"}</span><button class="btn sm" type="button" data-ev="min" title="${min ? "Mostrar el evento" : "Ocultar a un lado"}">${min ? (matchMedia("(max-width:900px)").matches ? "▴" : "◂") : (matchMedia("(max-width:900px)").matches ? "▾" : "▸")}</button></div>
-      <div class="evn"><b>${esc(v.titulo)}</b>${v.estadoN ? `<span class="evst st-${esc(v.estado)}">${esc(v.estadoN)}</span>` : ""}</div>
-      ${v.tipoN ? `<div class="small muted"><span class="evt">${esc(v.tipoN)}</span>${v.municipio ? " · " + esc(v.municipio) : ""}${v.lugar ? " · " + esc(v.lugar) : ""}<br>${esc(evWhen(v.fecha))}${v.registra ? " · " + esc(v.registra) : ""}${v.practica ? " · 🧪 Práctica" : ""}</div>` : ""}
+  if (!EVS.length) return;
+  const min = box.classList.contains("min"), varios = EVS.length > 1;
+  box.style.setProperty("--c", varios ? "var(--red)" : EVS[0].color || "#616161");
+  EVS.forEach((v, n) => {
+    // en el mapa: el área de cada evento y su punto, con su número
+    if (v.geo) try { L.geoJSON(v.geo, {pane:"vector", interactive:false, style:{color:v.color, weight:2.5, dashArray:"6 4", fillColor:v.color, fillOpacity:.08}}).addTo(evLayer); } catch {}
+    if (v.punto) L.marker(v.punto, {pane:"lineas", title:v.titulo, bubblingMouseEvents:true, icon:L.divIcon({className:"", html:`<div class="evpin" style="--c:${esc(v.color)}">🚨${varios ? `<i>${n + 1}</i>` : ""}</div>`, iconSize:[30, 30], iconAnchor:[15, 15]})})
+      .bindTooltip(`Evento ${varios ? n + 1 + ": " : ""}${esc(v.titulo)}`).on("click", () => { if (drawing) return; evCerr.delete(v.id); evMin(false);
+        setTimeout(() => $(`#evbox [data-evid="${CSS.escape(v.id)}"]`)?.scrollIntoView({block:"start", behavior:"smooth"}), 80); }).addTo(evLayer);
+  });
+  const editor = evHay() && IncStore.user() && !OFFLINE;
+  const tarjeta = (v, n) => {
+    const fotosDe = updId => (evFotos.get(v.id) || []).filter(m => (m.updId || null) === updId && /^image\//.test(m.type || "image/") && m.url)
+      .map(m => `<a href="${esc(m.url)}" target="_blank" rel="noopener"><img src="${esc(m.url)}" alt="" loading="lazy"></a>`).join("");
+    const propias = fotosDe(null), cerr = evCerr.has(v.id);
+    return `<section class="evc${cerr ? " cerr" : ""}" data-evid="${esc(v.id)}" style="--c:${esc(v.color || "#616161")}">
+      <div class="evch">${varios ? `<span class="evnum">${n + 1}</span>` : ""}<div class="evn"><b>${esc(v.titulo)}</b>${v.estadoN ? `<span class="evst st-${esc(v.estado)}">${esc(v.estadoN)}</span>` : ""}</div>
+        <button class="btn sm" type="button" data-ev="tg" title="${cerr ? "Mostrar todo" : "Recoger"}">${cerr ? "▸" : "▾"}</button></div>
+      ${v.tipoN ? `<div class="small muted"><span class="evt">${esc(v.tipoN)}</span>${v.municipio ? " · " + esc(v.municipio) : ""}${v.lugar ? " · " + esc(v.lugar) : ""}<br>${esc(evFecha(v))}${v.registra ? " · " + esc(v.registra) : ""}${v.practica ? " · 🧪 Práctica" : ""}</div>` : ""}
       ${v.aff?.length ? `<div class="evemo">${v.aff.map(a => `<span title="${esc(a.t)}">${a.e}${a.n != null ? `<b>${esc(a.n.toLocaleString("es-CO"))}</b>` : ""}</span>`).join("")}</div>` : ""}
-    </div>
-    <div class="evb">
+      ${cerr ? "" : `<div class="evcb">
       ${v.gone ? `<div class="note" style="border-left-color:var(--bad)">Este evento ya no se puede ver (lo borraron o es una práctica solo para el equipo).${v.tipoN ? " Abajo, la última copia guardada." : ""}</div>` : ""}
       ${v.desc ? `<p class="evdesc">${esc(v.desc)}</p>` : ""}
       ${v.imp?.length || v.resp ? `<div class="evimp">${(v.imp || []).map(t => `<span class="evst st-imp">${esc(t)}</span>`).join("")}</div>${v.resp ? `<div class="small">${esc(v.resp)}</div>` : ""}` : ""}
+      ${v.noticias?.length ? `<div class="small">📰 ${v.noticias.map(u => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(sitioDe(u))} ↗</a>`).join(" · ")}</div>` : ""}
       ${propias ? `<div class="evfotos">${propias}</div>` : ""}
       <h4>Actualizaciones${v.ups?.length ? ` (${v.ups.length})` : ""}</h4>
-      ${editor ? `<form class="evq"><textarea name="t" maxlength="4000" placeholder="Escriba una actualización del evento…"></textarea><div class="r"><button class="btn sm red" type="submit">Publicar</button><span class="small muted" data-ev="msg"></span></div></form>` : ""}
+      ${editor && !v.gone ? `<form class="evq"><textarea name="t" maxlength="4000" placeholder="Escriba una actualización del evento…"></textarea><div class="r"><button class="btn sm red" type="submit">Publicar</button><span class="small muted" data-ev="msg"></span></div></form>` : ""}
       ${v.ups?.length ? `<ul>${v.ups.map(u => `<li class="${v.nuevos?.has(u.id) ? "nuevo" : ""}"><time title="${esc(evWhen(u.creado))}">${esc(evWhen(u.creado))}</time>${esc(u.texto || (u.estadoN ? "Estado: " + u.estadoN : u.afect))}
         ${u.autor || (u.texto && (u.estadoN || u.afect)) ? `<span class="um">${esc([u.autor, u.texto && u.estadoN, u.texto && u.afect].filter(Boolean).join(" · "))}</span>` : ""}${fotosDe(u.id) ? `<div class="evfotos">${fotosDe(u.id)}</div>` : ""}</li>`).join("")}</ul>` : `<div class="small muted">Todavía no hay actualizaciones.</div>`}
       <div class="evbt">
         ${evHay() && !v.gone ? `<a class="btn sm" href="incidente.html?id=${encodeURIComponent(v.id)}" target="_blank" rel="noopener">Abrir evento ↗</a>` : ""}
         ${v.punto || v.geo ? `<button class="btn sm" type="button" data-ev="mapa">📍 Ver en el mapa</button>` : ""}
-        ${canEdit ? `<button class="btn sm" type="button" data-ev="cambiar">Cambiar evento</button><button class="btn sm" type="button" data-ev="quitar">Quitar vínculo</button>` : ""}
-      </div>
+        ${canEdit ? `<button class="btn sm" type="button" data-ev="quitar">Quitar vínculo</button>` : ""}
+      </div></div>`}
+    </section>`; };
+  const v0 = EVS[0], live = EVS.every(v => v.live);
+  box.innerHTML = `<div class="evh">
+      <div class="evk">🚨<span>${min ? (varios ? `${EVS.length} eventos` : esc(v0.titulo)) : varios ? `Eventos vinculados (${EVS.length})` : "Evento vinculado"}</span><button class="btn sm" type="button" data-ev="min" title="${min ? "Mostrar los eventos" : "Ocultar a un lado"}">${min ? (movil ? "▴" : "◂") : (movil ? "▾" : "▸")}</button></div>
     </div>
-    <div class="evpie"><i class="${v.live ? "" : "off"}"></i>${v.live ? `En vivo · revisado ${esc(evAgo(v.live))}${v.actualizado ? ` · evento actualizado ${esc(evAgo(v.actualizado))}` : ""}` : `Copia guardada${v.actualizado ? " · evento actualizado " + esc(evWhen(v.actualizado)) : ""}`}</div>`;
+    <div class="evb">${EVS.map(tarjeta).join("")}
+      ${canEdit ? `<button class="btn sm evadd" type="button" data-ev="add">＋ Vincular otro evento</button>` : ""}</div>
+    <div class="evpie"><i class="${live ? "" : "off"}"></i>${live ? `En vivo · revisado ${esc(evAgo(v0.live))}` : `Copia guardada${EVS.some(v => v.live) ? " de algunos eventos" : ""}`}</div>`;
   box.querySelector("[data-ev=min]").onclick = e => { e.stopPropagation(); evMin(!min); };
-  box.querySelector("[data-ev=mapa]")?.addEventListener("click", () => { const b = L.latLngBounds([]);
-    if (v.geo) try { b.extend(L.geoJSON(v.geo).getBounds()); } catch {}
-    if (v.punto) b.extend(v.punto);
-    if (b.isValid()) map.fitBounds(b.pad(.3), {maxZoom:18}); });
-  box.querySelector("[data-ev=cambiar]")?.addEventListener("click", evElegir);
-  box.querySelector("[data-ev=quitar]")?.addEventListener("click", async () => {
-    if (!await askBox(`¿Quitar el vínculo con «${v.titulo}»? El evento no se borra.`, {ok:"Quitar vínculo"})) return;
-    plan.incidente_id = null; delete D().evento; save(true); evCargar(); });
-  const fm = box.querySelector(".evq");
-  if (fm) fm.onsubmit = async e => { e.preventDefault(); const t = fm.t.value.trim(), msg = fm.querySelector("[data-ev=msg]"); if (!t) return fm.t.focus();
-    fm.querySelector("button").disabled = true; msg.textContent = "Publicando…";
-    try { await IncStore.addUpdate(v.id, {texto:t}); fm.t.value = ""; await evCargar(); }
-    catch (err) { msg.textContent = "No se pudo publicar: " + err.message; fm.querySelector("button").disabled = false; } };
+  box.querySelector("[data-ev=add]")?.addEventListener("click", evElegir);
+  box.querySelectorAll(".evc").forEach(sec => { const v = EVS.find(x => x.id === sec.dataset.evid); if (!v) return;
+    sec.querySelector("[data-ev=tg]").onclick = e => { e.stopPropagation(); evCerr.has(v.id) ? evCerr.delete(v.id) : evCerr.add(v.id); evDraw(); };
+    sec.querySelector("[data-ev=mapa]")?.addEventListener("click", () => { const b = L.latLngBounds([]);
+      if (v.geo) try { b.extend(L.geoJSON(v.geo).getBounds()); } catch {}
+      if (v.punto) b.extend(v.punto);
+      if (b.isValid()) map.fitBounds(b.pad(.3), {maxZoom:18}); });
+    sec.querySelector("[data-ev=quitar]")?.addEventListener("click", async () => {
+      if (!await askBox(`¿Quitar el vínculo con «${v.titulo}»? El evento no se borra.`, {ok:"Quitar vínculo"})) return;
+      evSetIds(evIds().filter(x => x !== v.id)); evSeen.delete(v.id); save(true); paneInfo(); evCargar(); });
+    const fm = sec.querySelector(".evq");
+    if (fm) fm.onsubmit = async e => { e.preventDefault(); const t = fm.t.value.trim(), msg = fm.querySelector("[data-ev=msg]"); if (!t) return fm.t.focus();
+      fm.querySelector("button").disabled = true; msg.textContent = "Publicando…";
+      try { await IncStore.addUpdate(v.id, {texto:t}); fm.t.value = ""; await evCargar(); }
+      catch (err) { msg.textContent = "No se pudo publicar: " + err.message; fm.querySelector("button").disabled = false; } };
+  });
 }
 async function evElegir(){
-  dialog("🚨 Vincular un evento", `<p class="small" style="margin-top:0">El evento queda al lado del plan, con sus actualizaciones en vivo. También lo ve quien abre el enlace del plan.</p>
+  dialog("🚨 Vincular eventos", `<p class="small" style="margin-top:0">Los eventos quedan al lado del plan, uno debajo de otro (Evento 1, 2…), con sus actualizaciones en vivo. También los ve quien abre el enlace del plan.</p>
     <input id="evq" placeholder="Buscar por nombre, municipio o tipo…" style="width:100%"><label class="small" style="display:flex;gap:6px;align-items:center;margin-top:6px"><input type="checkbox" id="evcer"> Mostrar también los cerrados</label>
-    <div class="evlist" id="evl"><div class="muted small">Cargando eventos…</div></div>`, [["Cancelar"]]);
+    <div class="evlist" id="evl"><div class="muted small">Cargando eventos…</div></div>`, [["Listo"]]);
   let list = [];
   try { list = await IncStore.list(); } catch (e) { $("#evl").innerHTML = `<div class="bad small">No se pudieron leer los eventos: ${esc(e.message)}</div>`; return; }
   const norm = t => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-  const draw = () => { const q = norm($("#evq").value), cer = $("#evcer").checked;
-    const rows = list.filter(i => (cer || i.estado !== "cerrado" || i.id === plan.incidente_id) && (!q || norm([i.titulo, i.municipio, i.lugar, (INC_TIPOS[i.tipo] || INC_TIPOS.otro)[0]].join(" ")).includes(q)));
-    $("#evl").innerHTML = rows.length ? rows.map(i => { const [tn, tc] = INC_TIPOS[i.tipo] || INC_TIPOS.otro;
-      return `<button type="button" data-id="${esc(i.id)}" class="${i.id === plan.incidente_id ? "on" : ""}" style="--c:${i.estado === "cerrado" ? "#8a8f8d" : tc}"><b>${esc(i.titulo)}</b>
-        <small>${esc(tn)} · ${esc(i.municipio || "")} · ${esc(evWhen(i.fecha))} · ${esc(INC_ESTADOS[i.estado] || i.estado || "")}${i.practica ? " · 🧪 Práctica" : ""}</small></button>`; }).join("")
+  const draw = () => { const q = norm($("#evq").value), cer = $("#evcer").checked, ids = evIds();
+    const rows = list.filter(i => (cer || i.estado !== "cerrado" || ids.includes(i.id)) && (!q || norm([i.titulo, i.municipio, i.lugar, (INC_TIPOS[i.tipo] || INC_TIPOS.otro)[0]].join(" ")).includes(q)));
+    $("#evl").innerHTML = rows.length ? rows.map(i => { const [tn, tc] = INC_TIPOS[i.tipo] || INC_TIPOS.otro, k = ids.indexOf(i.id);
+      return `<button type="button" data-id="${esc(i.id)}" class="${k >= 0 ? "on" : ""}" style="--c:${i.estado === "cerrado" ? "#8a8f8d" : tc}"><b>${k >= 0 ? `✓ Evento ${k + 1}: ` : ""}${esc(i.titulo)}</b>
+        <small>${esc(tn)} · ${esc(i.municipio || "")} · ${esc(IncUtil.fechaEv ? IncUtil.fechaEv(i) : evWhen(i.fecha))} · ${esc(INC_ESTADOS[i.estado] || i.estado || "")}${i.practica ? " · 🧪 Práctica" : ""}${k >= 0 ? " · toque para quitarlo" : ""}</small></button>`; }).join("")
       : `<div class="muted small">${list.length ? "Ningún evento coincide." : "Todavía no hay eventos registrados."}</div>`;
-    $$("#evl [data-id]").forEach(b => b.onclick = () => evVincular(list.find(i => i.id === b.dataset.id))); };
+    $$("#evl [data-id]").forEach(b => b.onclick = () => { const inc = list.find(i => i.id === b.dataset.id);
+      if (evIds().includes(inc.id)) { evSetIds(evIds().filter(x => x !== inc.id)); save(true); paneInfo(); evCargar(); } else evVincular(inc, true);
+      draw(); }); };
   $("#evq").oninput = draw; $("#evcer").onchange = draw; draw();
 }
-function evVincular(inc){
-  $("#dlg").close();
-  plan.incidente_id = inc.id; delete D().evento; evSeen = null;
-  // datos que faltan en el SCI 201, tomados del evento
+function evVincular(inc, seguir){
+  if (!seguir) $("#dlg").close();
+  const primero = !evIds().length;
+  evSetIds([...evIds(), inc.id]); evSeen.delete(inc.id); evCerr.delete(inc.id);
+  // datos que faltan en el SCI 201, tomados del primer evento
   const i = D().info, [tn] = INC_TIPOS[inc.tipo] || INC_TIPOS.otro;
   if (!i.tipo) i.tipo = tn;
   if (!i.lugar) i.lugar = [inc.lugar, inc.municipio].filter(Boolean).join(", ");
   setTitle(); paneInfo(); printInfo(); save(true);
   $("#evbox").classList.remove("min");
   // un plan todavía vacío se centra en el evento
-  if (inc.punto && !D().elementos.length && !D().capas.length && !D().vectores.length) map.setView(inc.punto, 16);
+  if (primero && inc.punto && !D().elementos.length && !D().capas.length && !D().vectores.length) map.setView(inc.punto, 16);
   evCargar();
 }
 function dialog(title, body, btns){

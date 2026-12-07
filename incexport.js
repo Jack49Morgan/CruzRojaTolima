@@ -46,7 +46,7 @@ const IncExport = (() => {
 
   // ---- eventos -> rows ----
   const bog = iso => { if (!iso) return ""; const d = new Date(iso); if (isNaN(d)) return String(iso).replace("T", " ");
-    return d.toLocaleString("sv-SE", {timeZone:"America/Bogota", hour12:false}).slice(0, 16); };
+    return IncUtil.dma(iso); };   // dd/mm/aaaa hh:mm
   const num = v => v == null || v === "" ? "" : +v;
   const COLS = [
     ["Título", 34, i => i.titulo],
@@ -57,7 +57,8 @@ const IncExport = (() => {
     ["Latitud", 11, i => i.punto ? +(+i.punto[0]).toFixed(6) : ""],
     ["Longitud", 11, i => i.punto ? +(+i.punto[1]).toFixed(6) : ""],
     ["Estado", 12, i => INC_ESTADOS[i.estado] || i.estado],
-    ["Inicio (hora Colombia)", 18, i => String(i.fecha || "").replace("T", " ").slice(0, 16)],
+    ["Fecha del evento", 12, i => { const f = String(i.fecha || "").slice(0, 10); return f ? f.split("-").reverse().join("/") : ""; }],
+    ["Hora del evento", 16, i => INC_FRANJAS[i.franja] ? INC_FRANJAS[i.franja].t : String(i.fecha || "").slice(11, 16)],
     ["Registrado (hora Colombia)", 18, i => bog(i.creado)],
     ["Última actualización", 18, i => bog(i.actualizado)],
     ["Fallecidos", 10, i => num(i.afectados?.fallecidos)],
@@ -71,6 +72,7 @@ const IncExport = (() => {
     ["Descripción Respuesta Cruz Roja", 40, i => i.respcr === "si" ? i.respcrdesc : ""],
     ["Descripción", 50, i => i.descripcion],
     ["Acciones de otras entidades", 40, i => i.acciones],
+    ["Fuente / noticia", 40, i => IncUtil.noticias(i).join(" ")],
     ["Registrado por", 18, i => IncUtil.registra(i)],
     ["Enlace de seguimiento", 50, i => new URL("incidente.html?id=" + encodeURIComponent(i.id), location.href).href],
   ];

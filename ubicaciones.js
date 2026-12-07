@@ -195,13 +195,13 @@ const shape = r => ICONS[r?.clase] || CAR;
 const unidad = n => (String(n || "").match(/(\d+)(?!.*\d)/) || [])[1] || "";
 const icon = r => { const a = ageMin(r.creado), cls = r.estado === "fin" ? " parked" : r.estado === "pausa" ? " paused" : a > OLD_MIN ? " old" : a > STALE_MIN ? " stale" : "";
   if (r.tipo === "vehiculo") {
-    // the truck faces the way it is going (left or right); the small arrow gives the exact heading
+    // the truck faces the way it is going (left or right); the small green arrow (only while it moves) gives the exact heading
     const west = r.rumbo != null && r.rumbo > 180 && r.rumbo < 360, num = unidad(r.nombre);
     const moving = !r.estado && r.rumbo != null && (r.velocidad == null || r.velocidad >= 3);
     return L.divIcon({className:"locpin car" + cls, iconSize:[48, 34], iconAnchor:[24, 30], popupAnchor:[0, -26],
       html:`<span class="body${west ? " west" : ""}">${shape(r)}</span>${num ? `<b class="num">${esc(num)}</b>` : ""}`
         + (r.estado === "fin" ? `<i class="pk" title="Estacionado">P</i>` : r.estado === "pausa" ? `<i class="pk pa" title="En pausa">❚❚</i>` : "")
-        + (moving ? `<i class="hd" title="Rumbo ${Math.round(r.rumbo)}°"><svg viewBox="0 0 16 16" width="16" height="16" style="transform:rotate(${Math.round(r.rumbo)}deg)"><circle cx="8" cy="8" r="7.2" fill="#0b2a5b" stroke="#fff" stroke-width="1.5"/><path d="M8 3.2L11.6 12 8 10 4.4 12Z" fill="#fff"/></svg></i>` : "")});
+        + (moving ? `<i class="hd" title="Rumbo ${Math.round(r.rumbo)}°"><svg viewBox="0 0 16 16" width="16" height="16" style="transform:rotate(${Math.round(r.rumbo)}deg)"><circle cx="8" cy="8" r="7.2" fill="#1e8e3e" stroke="#fff" stroke-width="1.5"/><path d="M8 3.2L11.6 12 8 10 4.4 12Z" fill="#fff"/></svg></i>` : "")});
   }
   return L.divIcon({className:"locpin" + cls, iconSize:[30, 30], iconAnchor:[15, 15], popupAnchor:[0, -14],
     html:`<span class="dotp" style="--c:${COLORS[r.tipo] || "#616161"}">🧍</span>`}); };
