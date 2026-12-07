@@ -92,7 +92,7 @@ const OpExport = (() => {
       path(z.pts); ctx.lineWidth = 3.5 * k; ctx.strokeStyle = z.c; ctx.stroke(); }
     // aportes de campo (fotos, fallecidos, daños)
     for (const c of plan._campo || []) { const [a, b] = px([c.lat, c.lon]), S = 26 * k;
-      try { ctx.drawImage(await svgImg(campoSymbol(c.tipo, Math.round(S))), a - S / 2, b - S / 2, S, S); } catch {} }
+      try { ctx.drawImage(await svgImg(campoSymbol(c.tipo, Math.round(S), c.autor)), a - S / 2, b - S / 2, S, S); } catch {} }
     ctx.restore();
     return {nw:[latOf(Y1), lonOf(X0)], se:[latOf(Y1 - h * mpp), lonOf(X0 + w * mpp)], baseOk, baseFail};
   }

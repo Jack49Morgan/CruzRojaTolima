@@ -683,7 +683,7 @@ body.sprint #shbar{display:flex} #shbar b{margin-right:auto} #shbar .btn[aria-pr
       <a class="btn" href="calendario.html">📅 Calendario</a>
       <a class="btn" id="planbtn" href="operativo.html" hidden title="En prueba: solo administradores">🧭 Planificación</a>
       <a class="btn" id="anbtn" href="analisis.html?v=7" hidden title="En prueba: solo cuentas autorizadas">📊 Análisis</a>
-      <a class="btn" id="vigbtn" href="vigias.html" hidden title="En prueba: acceso restringido">📻 Vigías</a>
+      <a class="btn" id="vigbtn" href="vigias.html" hidden title="En prueba: acceso restringido"><svg class="wt" viewBox="0 0 24 24" width="1.1em" height="1.1em" aria-hidden="true" style="vertical-align:-.18em;flex:none"><rect x="7" y="0.8" width="2.4" height="7.5" rx="1.2" fill="currentColor"/><rect x="12.6" y="4.2" width="2.6" height="3.4" rx=".6" fill="currentColor"/><rect x="3.4" y="11" width="2" height="5.5" rx=".7" fill="currentColor"/><path fill="currentColor" fill-rule="evenodd" d="M7.5 7h7A2.5 2.5 0 0 1 17 9.5v11a2.5 2.5 0 0 1-2.5 2.5h-7A2.5 2.5 0 0 1 5 20.5v-11A2.5 2.5 0 0 1 7.5 7zM7.6 9.6h6.8v4H7.6zM7.6 15.4h6.8v1.1H7.6zM7.6 17.6h6.8v1.1H7.6zM7.6 19.8h6.8v1.1H7.6z"/></svg> Vigías</a>
     </div>
   </header>
 
@@ -880,8 +880,8 @@ const fmtPeople = n => n == null ? "sin dato" : n < 10 ? "menos de 10" : "~" + (
   </form>
 </dialog>
 <script src="vendor/supabase-2.118.0.min.js"></script>
-<script src="incstore.js?v=40"></script>
-<script src="incexport.js?v=40"></script>
+<script src="incstore.js?v=41"></script>
+<script src="incexport.js?v=41"></script>
 <script src="mapexport.js?v=jpg1"></script>
 <script src="mapadd.js?v=1"></script>
 <script src="alertas.js?v=4" defer></script>
@@ -1268,7 +1268,7 @@ function renderStatus(){
   const ageH = (Date.now() - latest.getTime())/3600e3;
   const cls = ageH < 3 ? "ok" : ageH < 30 ? "warn" : "bad";
   const age = ageH < 48 ? `hace ${Math.round(ageH)} h` : `hace ${Math.round(ageH/24)} días`;
-  const now = fmtLocal(new Date());
+  const now = fmtDMY(new Date());
   const off = stations.filter(s => s.status === "off").length;
   const al = alertSummary();
   const worst = ["roja","naranja","amarilla"].find(k => al[k].length);
@@ -2167,7 +2167,7 @@ function buildCierresLayer(){
       + `<button type="button" class="iropen" title="Mostrar leyenda de cierres">Cierres viales</button>`
       + `<div class="hd">Cierres viales (INVÍAS) ${infoBtn("cierres", "cierres viales")}</div>`
       + `<div class="r">${icon(true).options.html}<span>Cierre total</span></div><div class="r">${icon(false).options.html}<span>Cierre parcial u obras</span></div>`
-      + (!D ? `<div class="ft">Cargando…</div>` : `<div class="ft">${D.cierres.length} vigente${D.cierres.length === 1 ? "" : "s"} en el Tolima. Último cambio: ${fmtLocal(new Date(D.actualizado))}.</div>`)
+      + (!D ? `<div class="ft">Cargando…</div>` : `<div class="ft">${D.cierres.length} vigente${D.cierres.length === 1 ? "" : "s"} en el Tolima. Último cambio: ${fmtDMY(new Date(D.actualizado))}.</div>`)
       + (sin.length ? `<details class="cierresin"><summary>${sin.length} sin ubicar en el mapa</summary>${sin.map(c => `<div>${card(c)}</div>`).join("")}</details>` : "");
     d.querySelector(".irx").onclick = () => d.classList.add("min");
     d.querySelector(".iropen").onclick = () => d.classList.remove("min");
@@ -2239,7 +2239,7 @@ function buildImgSatLayer(){
       + (shown.size ? `<label class="ft">Transparencia de las imágenes<input type="range" min="20" max="100" value="${opac * 100}" class="isop"></label>`
         + `<button type="button" class="isv isall">Quitar todas las imágenes</button>` : "")
       + (err ? `<div class="ft" style="color:#b71c1c">${err}</div>` : "")
-      + (D ? `<div class="ft">Revisado: ${fmtLocal(new Date(D.actualizado))}. Uso no comercial (CC BY-NC 4.0).</div>` : "");
+      + (D ? `<div class="ft">Revisado: ${fmtDMY(new Date(D.actualizado))}. Uso no comercial (CC BY-NC 4.0).</div>` : "");
     d.querySelector(".irx").onclick = () => d.classList.add("min");
     d.querySelector(".iropen").onclick = () => d.classList.remove("min");
     d.addEventListener("click", e => { const b = e.target.closest("[data-isk]"); if (!b) return;
@@ -2301,12 +2301,12 @@ function buildImgSatLayer(){
   g.on("remove", () => { leg.remove(); for (const {gl} of shown.values()) map.removeLayer(gl); shown.clear(); });
   return g;
 }
-// Earthquakes M3.5+ in and around Tolima over the last year, from the USGS FDSN service.
+// Earthquakes M4+ in and around Tolima over the last year, from the USGS FDSN service.
 // (The SGC feed at archive.sgc.gov.co only answers its own website, so a browser page elsewhere cannot read it.)
 // Date range chosen under the map (local dates, YYYY-MM-DD); defaults to the last 365 days
 const eqYmd = d => fmtLocal(d).slice(0, 10);
 const EQ_RANGE = {from: null, to: null};
-const EQ_URL = () => "https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&minmagnitude=3.5&orderby=time&limit=2000"
+const EQ_URL = () => "https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&minmagnitude=4&orderby=time&limit=2000"
   + "&minlatitude=2&maxlatitude=6.5&minlongitude=-77&maxlongitude=-73"
   + "&starttime=" + EQ_RANGE.from + "T05:00:00&endtime=" + new Date(Date.parse(EQ_RANGE.to + "T05:00:00Z") + 864e5).toISOString().slice(0, 19);
 const eqAge = t => { const h = (Date.now() - t) / 36e5; return h < 24 ? ["#ffd21f", "últimas 24 h"] : h < 24*7 ? ["#ff8a3d", "última semana"] : h < 24*30 ? ["#c77dff", "último mes"] : ["#b0b7c3", "último año"]; };
@@ -2317,7 +2317,7 @@ function buildEqLayer(){
   EQ_RANGE.to = eqYmd(new Date()); EQ_RANGE.from = eqYmd(new Date(Date.now() - 365*864e5));
   if (SHARE?.eq) { EQ_RANGE.from = SHARE.eq.f; EQ_RANGE.to = SHARE.eq.t; }
   const PRE = [[30, "30 días"], [90, "3 meses"], [365, "1 año"], [365*5, "5 años"], [365*20, "20 años"]];
-  box.innerHTML = `<div class="eqctl"><b>Sismos M3.5+ · fechas:</b>
+  box.innerHTML = `<div class="eqctl"><b>Sismos M4+ · fechas:</b>
     <label>desde <input type="date" id="eqfrom"></label><label>hasta <input type="date" id="eqto"></label>
     ${PRE.map(([d, t]) => `<button type="button" class="eqbtn" data-eqd="${d}" aria-pressed="${d === 365}">${t}</button>`).join("")}</div><span class="eqlist"></span>`;
   const fIn = box.querySelector("#eqfrom"), tIn = box.querySelector("#eqto"), list = box.querySelector(".eqlist");
@@ -2341,15 +2341,15 @@ function buildEqLayer(){
         const m = L.marker([lat, lon], {zIndexOffset:Math.round(p.time / 6e4) - 2.9e7, keyboard:false,
             icon:L.divIcon({className:"eqm", iconSize:[d, d], iconAnchor:[d/2, d/2],
               html:`<span style="width:${d}px;height:${d}px;background:${col}">${p.mag.toFixed(1)}</span>`})})
-          .bindTooltip(`M ${p.mag.toFixed(1)} · ${fmtLocal(new Date(p.time))} · ${esc(p.place || "")}`, {direction:"top"})
+          .bindTooltip(`M ${p.mag.toFixed(1)} · ${fmtDMY(new Date(p.time))} · ${esc(p.place || "")}`, {direction:"top"})
           .bindPopup(`<b>Sismo M ${p.mag.toFixed(1)}</b> <span class="sub">(${esc(p.magType)})</span><br>${esc(p.place || "")}<br>
-            ${fmtLocal(new Date(p.time))} hora Colombia (${age})<br>Profundidad: ${dep.toFixed(0)} km${dep <= 30 ? " (superficial)" : ""}<br>
+            ${fmtDMY(new Date(p.time))} hora Colombia (${age})<br>Profundidad: ${dep.toFixed(0)} km${dep <= 30 ? " (superficial)" : ""}<br>
             <a href="${esc(p.url)}" target="_blank" rel="noopener">Detalle en USGS</a> · <a href="https://www.sgc.gov.co/sismos" target="_blank" rel="noopener">Visor de sismos del SGC</a>`)
           .addTo(g);
         marks.unshift([m, p, lat, lon]);
       }
-      list.innerHTML = `<span>${j.features.length} ${j.features.length === 1 ? "sismo" : "sismos"} M3.5+ entre el ${fmtD(EQ_RANGE.from)} y el ${fmtD(EQ_RANGE.to)}${j.features.length >= 2000 ? " (se muestran los 2000 más recientes)" : ""}.${j.features.length ? " Más recientes:" : ""}</span>`
-        + marks.slice(0, 6).map(([m, p], k) => `<button type="button" class="eqbtn" data-eq="${k}">M ${p.mag.toFixed(1)} · ${fmtLocal(new Date(p.time)).slice(5)} · ${esc((p.place || "").replace(/, Colombia$/, ""))}</button>`).join("");
+      list.innerHTML = `<span>${j.features.length} ${j.features.length === 1 ? "sismo" : "sismos"} M4+ entre el ${fmtD(EQ_RANGE.from)} y el ${fmtD(EQ_RANGE.to)}${j.features.length >= 2000 ? " (se muestran los 2000 más recientes)" : ""}.${j.features.length ? " Más recientes:" : ""}</span>`
+        + marks.slice(0, 6).map(([m, p], k) => `<button type="button" class="eqbtn" data-eq="${k}">M ${p.mag.toFixed(1)} · ${fmtDMY(new Date(p.time)).slice(0, 5) + fmtDMY(new Date(p.time)).slice(10)} · ${esc((p.place || "").replace(/, Colombia$/, ""))}</button>`).join("");
       box.hidden = false;
     } catch (e) { list.textContent = "No se pudieron cargar los sismos del USGS."; box.hidden = false; }
   }
@@ -3045,7 +3045,7 @@ function shareFilterLayers(groups, hl, adds = []){
 }
 
 const SH_SRC = {dep:"Límites: shapefile del Tolima (MAGNA-SIRGAS), simplificado", mun:"Límites: shapefile del Tolima (MAGNA-SIRGAS), simplificado",
-  ver:"Veredas: DANE 2020", eq:"Sismos: USGS (catálogo FDSN, M3.5+)", movmasa:"Movimientos en masa: SGC (SIMMA)",
+  ver:"Veredas: DANE 2020", eq:"Sismos: USGS (catálogo FDSN, M4+)", movmasa:"Movimientos en masa: SGC (SIMMA)",
   volc:"Alerta volcánica: SGC", ...Object.fromEntries(SEG_AT.map(a => [a.lid, `Seguridad: Defensoría del Pueblo, ${a.id}`])), est:"Estaciones: IDEAM (datos.gov.co)", alert:"Umbrales de nivel: IDEAM (FEWS)",
   davis:"Estaciones Davis: WeatherLink", emb:"Embalses: XM", focos:"Focos de calor: GWIS / NASA FIRMS", fwi:"Peligro de incendio: GWIS (Copernicus)",
   relieve:"Relieve: modelo digital de elevación (38 m)", spi:"SPI-3: lluvia CHIRPS (UCSB), cálculo propio", fc:"Pronóstico: Open-Meteo", suelo:"Humedad del suelo: Open-Meteo", slide:"Riesgo orientativo: Open-Meteo (cálculo propio)", glofas:"Caudales: GloFAS (Copernicus)",
@@ -3103,7 +3103,7 @@ function shareAfterMap({ctrl, hl, adds = []}){
     ver:() => `<div>${sw("transparent", "#9a7b4f", "border-width:0 0 1px;border-radius:0;height:8px")}Veredas (DANE 2020)</div>`,
     cierres:() => `<div><span class="shdot" style="background:#b71c1c"></span>Cierre total</div><div><span class="shdot" style="background:#ef6c00"></span>Cierre parcial u obras (INVÍAS)</div>`,
     vias:() => VIA_CLS.map(k => `<div><svg width="22" height="10" viewBox="0 0 22 10" aria-hidden="true"><path d="M1 5H21" stroke="${k.c}" stroke-width="${Math.max(1.5, k.w[1])}"${k.dash ? ` stroke-dasharray="${k.dash}"` : ""}/></svg>${k.n}</div>`).join(""),
-    eq:() => `<div class="shlg-eq"><b>Sismos M3.5+</b> <span class="sub">(número = magnitud; ${S.eq ? `${shDay(S.eq.f)} a ${shDay(S.eq.t)}` : "último año"})</span><br>`
+    eq:() => `<div class="shlg-eq"><b>Sismos M4+</b> <span class="sub">(número = magnitud; ${S.eq ? `${shDay(S.eq.f)} a ${shDay(S.eq.t)}` : "último año"})</span><br>`
       + [["#ffd21f", "24 h"], ["#ff8a3d", "semana"], ["#c77dff", "mes"], ["#b0b7c3", "más antiguo"]].map(([c, t]) => `<span><span class="shdot" style="background:${c}"></span>${t}</span>`).join("") + `</div>`,
   };
   S.hg.forEach((g, i) => { const c = g.c || SH_COLORS[0][0]; items2[i ? "hl" + i : "hl"] = () => `<div>${sw(c + "61", c, "border-width:2.5px")}${esc(shGName(S, i))}</div>`; });
@@ -3971,8 +3971,8 @@ function buildHotspotLayer(){
       g.clearLayers();
       for (const p of pts) { const [, col, lab] = AGE.find(a => p.h < a[0]);
         L.circleMarker([p.lat, p.lon], {radius:5, color:"#fff", weight:1.2, fillColor:col, fillOpacity:0.95})
-          .bindTooltip(`Foco de calor · ${esc(munName(p.m))} · ${fmtLocal(p.t)}`, {direction:"top"})
-          .bindPopup(`<div class="flpop"><b>Foco de calor</b> · ${esc(munName(p.m))}<br>Detectado ${fmtLocal(p.t)} (${lab})
+          .bindTooltip(`Foco de calor · ${esc(munName(p.m))} · ${fmtDMY(p.t)}`, {direction:"top"})
+          .bindPopup(`<div class="flpop"><b>Foco de calor</b> · ${esc(munName(p.m))}<br>Detectado ${fmtDMY(p.t)} (${lab})
             <div class="sub">Punto caliente visto por satélite (MODIS, VIIRS o Sentinel-3). Puede ser un incendio forestal, una quema agrícola o una fuente industrial; confirme en terreno.</div></div>`,
             {maxWidth:Math.min(240, innerWidth - 80)}).addTo(g); }
       const d1 = pts.filter(p => p.h < 24).length, byM = {};
@@ -4209,7 +4209,7 @@ function davisPopup(s, now){
     ${row("Viento", s.v != null ? `${fmtN(s.v, 0)} km/h${s.dir != null && s.v > 0 ? ` del ${cardinal(s.dir)}` : ""}${s.raf != null ? ` (ráfaga ${fmtN(s.raf, 0)} km/h)` : ""}` : null)}
     ${row("Presión", s.p != null ? `${fmtN(s.p, 0)} hPa` : null)}
     ${davisBars(s, now)}
-    <div class="sub">Último dato: ${s.ts ? `${fmtLocal(new Date(s.ts * 1000))} (${davisAgo(age)})` : "sin dato"}. Se actualiza cada 15 minutos.</div></div>`;
+    <div class="sub">Último dato: ${s.ts ? `${fmtDMY(new Date(s.ts * 1000))} (${davisAgo(age)})` : "sin dato"}. Se actualiza cada 15 minutos.</div></div>`;
 }
 function openDavisPop(d){   // from a table row: show the map and open the station's popup
   if (!map || !isFinite(d.lat)) return;
@@ -4376,8 +4376,8 @@ const INFO = {
      <p><b>Cómo la construye el JRC:</b> toma la población de los censos por unidad administrativa (para Colombia, del DANE, proyectada al año pedido) y la reparte dentro de cada unidad en proporción al área y volumen construido que se detecta en imágenes de satélite (Landsat y Sentinel-2). Por eso la gente queda donde hay construcciones.</p>
      <p><b>Cómo se calcula aquí:</b> se descargó la malla de 100 m del Tolima y se sumaron, una sola vez, las celdas cuyo centro cae dentro de cada municipio (límites del shapefile del Tolima) y de cada vereda (DANE 2020, simplificadas). Los totales van guardados en la página, así que no hay que descargar la malla.</p>
      <p><b>Límites:</b> las casas aisladas que el satélite no detecta pueden quedar sin población, así que algunas veredas muy dispersas salen con cifras bajas o “menos de 10”, y su gente aparece en la vereda vecina más construida. Las veredas no incluyen los cascos urbanos, por eso su suma es menor que la del municipio. Las cifras se redondean para no dar una falsa precisión; para decisiones finas, contraste con el DANE o con el conocimiento local.</p>`],
-  sismos: ["Sismos de magnitud 3.5 o más",
-    `<p>Sismos de magnitud 3.5 o mayor en el Tolima y alrededores (unos 150 km a la redonda), según el catálogo del <b>Servicio Geológico de Estados Unidos (USGS)</b>, que se actualiza minutos después de cada sismo. La capa se revisa cada 10 minutos.</p>
+  sismos: ["Sismos de magnitud 4 o más",
+    `<p>Sismos de magnitud 4 o mayor en el Tolima y alrededores (unos 150 km a la redonda), según el catálogo del <b>Servicio Geológico de Estados Unidos (USGS)</b>, que se actualiza minutos después de cada sismo. La capa se revisa cada 10 minutos.</p>
      <p><b>Fechas:</b> bajo el mapa puede elegir el periodo (desde / hasta) o usar los atajos de 30 días a 20 años. Por defecto muestra el último año.</p>
      <p>Cada círculo lleva escrita su magnitud y crece con ella. Bajo el mapa aparece la lista de los sismos más recientes; tóquelos para ir a cada uno. El color indica cuándo ocurrió: <span style="color:#e0b000">●</span> últimas 24 horas · <span style="color:#ff8a3d">●</span> última semana · <span style="color:#c77dff">●</span> último mes · <span style="color:#8a93a3">●</span> último año.</p>
      <p>La red oficial de Colombia es la del <b>Servicio Geológico Colombiano</b>. Su visor no permite que otras páginas lean sus datos, así que aquí se usa el USGS; la magnitud puede diferir unas décimas de la del SGC, y el USGS casi no registra sismos colombianos de menos de magnitud 4, que sí aparecen en el visor del SGC. Cada sismo tiene un enlace al <a href="https://www.sgc.gov.co/sismos" target="_blank" rel="noopener">visor de sismos del SGC</a>.</p>`],
@@ -4492,7 +4492,7 @@ function openStationPop(s, extra){
     + (s.hum != null ? row("Humedad", fmt(s.hum,0) + " %") : "")
     + (s.wind != null ? row("Viento", fmt(s.wind) + " m/s") : "")
     + (s.level != null ? row("Nivel del río", fmt(s.level,2) + " m") : "")
-    + row("Último dato", s.last ? fmtLocal(s.last) : "sin datos recientes")
+    + row("Último dato", s.last ? fmtDMY(s.last) : "sin datos recientes")
     + `</table>${extra ? `<div class="al">${extra}</div>` : ""}<div class="mu">Gráficas de esta estación más abajo.</div></div>`;
   L.popup({maxWidth: Math.min(280, innerWidth - 60), autoPanPadding:[12,12]}).setLatLng([s.lat, s.lon]).setContent(html).openOn(map);
   loadDetail(s.id);
@@ -4621,7 +4621,7 @@ function renderMap(){
       ["Terreno", [
         [`Relieve (sombreado) ${infoBtn("altitud", "relieve y altitud")}`, buildReliefLayer(), "relieve"]]],
       ["Investigación", [
-        [`Sismos M3.5+ (elija las fechas) ${infoBtn("sismos", "sismos")}`, buildEqLayer(), "eq"],
+        [`Sismos M4+ (elija las fechas) ${infoBtn("sismos", "sismos")}`, buildEqLayer(), "eq"],
         [`Movimientos en masa (SGC, ${MOVMASA.length}) ${infoBtn("movmasa", "movimientos en masa")}`, buildMovLayer(), "movmasa"],
         [`Alerta volcánica (SGC) ${infoBtn("volcanes", "alerta volcánica")}`, buildVolcLayer(), "volc"],
         [`Clima histórico por municipio (CHIRPS desde 1981) ${infoBtn("clima", "clima histórico")}`, buildClimaLayer(), "clima"],
@@ -4690,7 +4690,7 @@ function renderMap(){
       + `<br>${VARS.map(([v,l]) => icon(v, s.has[v], l)).join(" ")}`
       + `<br>Lluvia últimas 24 h: <b>${s.today != null ? fmt(s.today) + " mm" : "sin dato"}</b>`
       + (s.rain != null ? `<br>Lluvia en la ventana (${hours === 168 ? "7 días" : hours + " h"}): ${fmt(s.rain)} mm<br>Temp: ${fmt(s.temp)} °C · HR: ${fmt(s.hum,0)} %` : "")
-      + (s.last ? `<br>Último dato: ${fmtLocal(s.last)}` : `<br>Sin datos en la ventana`);
+      + (s.last ? `<br>Último dato: ${fmtDMY(s.last)}` : `<br>Sin datos en la ventana`);
     let m;
     if (s.status === "off") {
       m = L.marker([s.lat, s.lon], {icon: L.divIcon({className:"", html:`<span class="xmark big${s.id===sel?" sel":""}">✕</span>`, iconSize:[20,20], iconAnchor:[10,10]})});
@@ -4710,7 +4710,7 @@ function renderMap(){
   for (const u of Object.values(al).flat()) {
     const st = stations.find(s => sid(s.id) === u.id);
     const tip = `<b>${esc(u.name)}</b> · río ${esc(u.rio)}<br>${esc(u.mun)}<br><b>${ALERTS[u.alert]}</b>`
-      + (u.level != null ? `<br>Nivel: ${fmt(u.level,2)} m (${fmtLocal(toDate(u.t))})` : "")
+      + (u.level != null ? `<br>Nivel: ${fmt(u.level,2)} m (${fmtDMY(toDate(u.t))})` : "")
       + `<br>Umbrales IDEAM: amarilla ${fmt(u.a,2)} · naranja ${fmt(u.n,2)} · roja ${fmt(u.r,2)} m`;
     const lat = st && isFinite(st.lat) ? st.lat : u.lat, lon = st && isFinite(st.lon) ? st.lon : u.lon;
     const m = L.marker([lat, lon], {zIndexOffset:500, icon: L.divIcon({className:"",
@@ -4741,7 +4741,7 @@ function renderTable(){
     if (s.status !== "ok") { const b = document.createElement("span"); b.className = "badge " + STATUS[s.status][0]; b.textContent = STATUS[s.status][1]; b.title = STATUS[s.status][1]; b.dataset.s = STATUS[s.status][2]; tdN.appendChild(b); }
     tdN.appendChild(document.createTextNode(s.name)); tr.appendChild(tdN);
     const tdM = document.createElement("td"); tdM.textContent = s.mun; tdM.title = s.mun; tr.appendChild(tdM);
-    const tdL = document.createElement("td"); tdL.textContent = s.last ? fmtLocal(s.last).slice(5) : "sin datos"; tdL.className = "num" + (stale ? " stale" : ""); tr.appendChild(tdL);
+    const tdL = document.createElement("td"); tdL.textContent = s.last ? fmtDMY(s.last).slice(0, 5) + fmtDMY(s.last).slice(10) : "sin datos"; tdL.className = "num" + (stale ? " stale" : ""); tr.appendChild(tdL);
     const tdI = document.createElement("td"); tdI.innerHTML = `<span class="icons">${VARS.map(([v,l]) => icon(v, s.has[v], l + (s.has[v] ? "" : ": sin datos"))).join("")}</span>`; tr.appendChild(tdI);
     const cells = [fmt(s.rain), fmt(s.temp), fmt(s.hum,0), fmt(s.wind), fmt(s.level,2)];
     cells.forEach((c,i) => {
@@ -4816,7 +4816,7 @@ function draw(cv, type, data, color, unit, o={}){
   // axis labels: "24 oct" for short daily ranges, "oct 26" otherwise; tooltips keep the full date
   const tfmt = v => { if (!o.period) return null; const s = fmtLocal(new Date(v)), m = MES[+s.slice(5,7)-1];
     return o.period === "day" && span <= 150*86400e3 ? `${+s.slice(8,10)} ${m}` : `${m} ${s.slice(2,4)}`; };
-  const tfull = v => { const s = fmtLocal(new Date(v)); return o.period === "month" ? s.slice(0,7) : o.period ? s.slice(0,10) : s; };
+  const tfull = v => { const s = fmtLocal(new Date(v)); return o.period === "month" ? `${s.slice(5,7)}/${s.slice(0,4)}` : o.period ? `${s.slice(8,10)}/${s.slice(5,7)}/${s.slice(0,4)}` : fmtDMY(new Date(v)); };
   charts[cv] = new Chart(document.getElementById(cv), {
     type,
     data: {datasets: [{label: o.label || unit, data, borderColor: color, backgroundColor: o.barColors || (type === "bar" ? color : color + "22"),
@@ -4831,7 +4831,7 @@ function draw(cv, type, data, color, unit, o={}){
         label: it => (showLegend ? it.dataset.label + ": " : "") + `${fmt(it.parsed.y, dp)} ${unit}` + (o.tipExtra ? o.tipExtra(it) : "")}}},
       scales: {
         x: {type:"linear", min:t0 - step/2, max:t1 + step/2, grid:{color:grid}, ticks:{display: data.length > 0, color:muted, maxTicksLimit:6, maxRotation:0,
-            callback: v => { const p = tfmt(v); if (p) return p; const s = fmtLocal(new Date(v)); if (o.fc) return `${+s.slice(8,10)} · ${s.slice(11,13)}h`; return hours > 24 ? s.slice(5,13)+"h" : s.slice(11,16); }}},
+            callback: v => { const p = tfmt(v); if (p) return p; const s = fmtLocal(new Date(v)); if (o.fc) return `${+s.slice(8,10)} · ${s.slice(11,13)}h`; return hours > 24 ? `${s.slice(8,10)}/${s.slice(5,7)} ${s.slice(11,13)}h` : s.slice(11,16); }}},
         y: {beginAtZero: type === "bar", grid:{color:grid}, ticks:{display: data.length > 0, color:muted}}
       }
     }
@@ -4929,7 +4929,7 @@ async function loadHist(id){
   // summary line
   const tot = rr.reduce((a,p) => a + p.y, 0);
   const wettest = rr.reduce((a,p) => !a || p.y > a.y ? p : a, null);
-  const lab = p => monthly ? fmtLocal(new Date(p.x)).slice(0,7) : fmtLocal(new Date(p.x)).slice(0,10);
+  const lab = p => monthly ? fmtDMY(new Date(p.x)).slice(3,10) : fmtDMY(new Date(p.x)).slice(0,10);
   const bits = [`${from} a ${to}`];
   if (rr.length) bits.push(`${fmt(tot)} mm en ${rr.length} ${monthly ? "meses" : "días"} con datos de lluvia`, `máximo ${fmt(wettest.y)} mm (${lab(wettest)})`);
   else bits.push("sin datos de lluvia en el periodo");
@@ -5169,7 +5169,7 @@ function clRender(){
   clEvents(S);
   clForest();
   document.getElementById("ccsv").disabled = false;
-  document.getElementById("csrc").innerHTML = `Fuentes: ${esc(R.fuente)}. ${CL.ev ? esc(CL.ev.fuente) + "." : ""} ${CL.bos ? "Bosque: " + esc(CL.bos.fuente) + "." : ""} Actualizado ${esc((R.actualizado || "").slice(0, 10))}. `
+  document.getElementById("csrc").innerHTML = `Fuentes: ${esc(R.fuente)}. ${CL.ev ? esc(CL.ev.fuente) + "." : ""} ${CL.bos ? "Bosque: " + esc(CL.bos.fuente) + "." : ""} Actualizado ${esc((R.actualizado || "").slice(0, 10).split("-").reverse().join("/"))}. `
     + `CHIRPS combina satélite y estaciones en celdas de unos 5 km; en zonas de montaña puede diferir de las estaciones del IDEAM.`;
 }
 function clClim(S){

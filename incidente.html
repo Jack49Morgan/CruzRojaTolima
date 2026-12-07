@@ -9,6 +9,7 @@
 <title>🚨 Alerta Nuevo Evento</title>
 <meta property="og:title" content="🚨 Alerta Nuevo Evento">
 <meta property="og:description" content="Cruz Roja Colombiana · Seccional Tolima · Seguimiento del evento">
+<meta property="og:image" content="https://jack49morgan.github.io/cruzrojatolima/icon-512.png">
 <meta name="theme-color" content="#c8102e">
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -21,9 +22,10 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://unpkg.com/shpjs@4.0.4/dist/shp.min.js"></script>
 <script src="vendor/supabase-2.118.0.min.js"></script>
-<script src="incstore.js?v=40"></script>
-<script src="voluntario-cr.js?v=1"></script>
-<script src="calpersonas.js?v=7"></script>
+<script src="incstore.js?v=41"></script>
+<script src="voluntario-cr.js?v=2"></script>
+<script src="incexport.js?v=41"></script>
+<script src="calpersonas.js?v=8"></script>
 <script src="modelos3d.js?v=3"></script>
 <script src="enviar-alerta.js?v=2" defer></script>
 <style>
@@ -431,7 +433,7 @@ function persCR(c){
   const P = c.personal_cr || (c.voluntarios_cr || []).map(nombre => ({rol:"Voluntario", nombre})), g = new Map();
   for (const r of P) { if (!g.has(r.rol)) g.set(r.rol, []); g.get(r.rol).push(r.nombre); }
   const ord = [...g].sort(([a], [b]) => (a === "Coordinador" ? -1 : a === "Voluntario" ? 1 : 0) - (b === "Coordinador" ? -1 : b === "Voluntario" ? 1 : 0));
-  const filas = ord.map(([k, l]) => `<br><b>${k === "Voluntario" ? volIco() + " " : ""}${esc(k)}${l.length > 1 ? ` (${l.length})` : ""}:</b> ${IncStore.user() ? l.map(esc).join(", ") : l.length}`);
+  const filas = ord.map(([k, l]) => `<br><b>${k === "Voluntario" && !IncStore.user() ? volIco() + " " : ""}${esc(k)}${l.length > 1 ? ` (${l.length})` : ""}:</b> ${IncStore.user() ? l.map(n => k === "Voluntario" && typeof volIco === "function" ? `<span style="white-space:nowrap">${volIco(0, n)} ${esc(n)}</span>` : esc(n)).join(", ") : l.length}`);
   const v = c.vehiculos_cr || []; if (v.length) filas.push(`<br><b>Vehículos:</b> ${v.map(x => `${VEHEMO[x.clase] || (/ambulan/i.test(x.nombre) ? "🚑" : "🚙")} ${esc(x.nombre)}`).join(" · ")}`);
   return filas.join("");
 }
@@ -598,6 +600,8 @@ function drawSummary(){
     ${cur.respcr === "si" && IncStore.user() ? `<a class="btn" href="calendario.html?evento=${encodeURIComponent(cur.id)}">📅 Agregar al calendario</a>` : ""}
     ${navigator.share ? `<button type="button" class="btn" id="sharebtn">Compartir</button>` : `<button type="button" class="btn" id="copybtn">Copiar enlace</button>`}
     <button type="button" class="btn" id="pdfbtn">Guardar en PDF</button>
+    ${IncStore.user() || !IncStore.remote ? `<button type="button" class="btn${cur.estado === "cerrado" ? " navy" : ""}" id="xlsbtn" title="Excel con todos los detalles (ficha, actualizaciones, personal, coordenadas y fotos) para el informe oficial">📊 ${cur.estado === "cerrado" ? "Informe final (Excel)" : "Excel del evento"}</button>` : ""}
+    <button type="button" class="btn" id="planopbtn" hidden title="Crear (o abrir) el plan de operativo de este evento en Planificación">🧭 Crear planificación</button>
     ${IncStore.remote && IncStore.user() ? `<button type="button" class="btn" id="m3dbtn">🧊 Modelos 3D</button>` : ""}
     ${IncStore.remote && IncStore.user() && !cur.practica ? `<button type="button" class="btn red" id="alertsum">📣 Enviar como alerta</button>` : ""}
     ${!IncStore.remote || IncStore.user() ? `<span class="delrow"><button type="button" class="btn danger" id="delsum">Eliminar evento</button> <span class="msg" id="dmsg" role="status"></span></span>` : ""}</div>
@@ -606,8 +610,16 @@ function drawSummary(){
   if ($("#m3dbtn")) $("#m3dbtn").onclick = () => goModels(true);
   const b = $("#delsum"); if (b) b.onclick = () => delEvent(b, "Eliminar evento", $("#dmsg"), true);
   $("#pdfbtn").onclick = savePdf;
+  if ($("#xlsbtn")) $("#xlsbtn").onclick = async () => { const b = $("#xlsbtn"), t = b.textContent; b.disabled = true;
+    try { await IncExport.informeEvento(cur, m => { b.textContent = m || t; }); } catch (e) { b.textContent = "⚠️ No se pudo crear el Excel: " + e.message; await new Promise(r => setTimeout(r, 4000)); }
+    setTimeout(() => { b.textContent = t; b.disabled = false; }, 1500); };
+  // Planificación de operativo is for administrators (puede_planificar); the planner makes the plan linked to this event and opens it
+  if (IncStore.user() || !IncStore.remote) IncStore.esAdmin().then(a => { const b = $("#planopbtn"); if (!a || !b) return; b.hidden = false;
+    b.onclick = () => { location.href = "operativo.html?evento=" + encodeURIComponent(cur.id); }; }).catch(() => {});
+  $("#wabtn").addEventListener("click", ev => { if (navigator.canShare && matchMedia("(pointer:coarse)").matches) { ev.preventDefault(); compartirConFoto(); } });
   $("#sum .backtop").addEventListener("click", toBoard);
-  if ($("#sharebtn")) $("#sharebtn").onclick = () => navigator.share({title:"🚨 Alerta Nuevo Evento", text:shareText(), url:pubLink()}).catch(() => {});
+  if ($("#sharebtn")) $("#sharebtn").onclick = () => compartirConFoto();
+  if (navigator.canShare) prepararFoto();
   if ($("#copybtn")) $("#copybtn").onclick = async () => { try { await navigator.clipboard.writeText(pubLink()); $("#copybtn").textContent = "Enlace copiado"; } catch { prompt("Copie el enlace:", pubLink()); } };
 }
 // "📣 Enviar como alerta" checkboxes on the event and update forms: after saving, the alert box opens
@@ -637,8 +649,27 @@ function openAlertBox(note = ""){
 // sharing: the public follow-up link (readable without signing in) plus a one-line summary
 const pubLink = () => location.origin + location.pathname + "?id=" + encodeURIComponent(cur.id);
 function shareText(){
-  const [tname] = INC_TIPOS[cur.tipo] || INC_TIPOS.otro;
-  return `${cur.practica ? "🧪 *PRÁCTICA / SIMULACRO (no es real)*\n" : ""}🚨 *Alerta Nuevo Evento*\n*${cur.titulo}*\n${tname} · ${cur.municipio}${cur.lugar ? " · " + cur.lugar : ""}\nFecha: ${IncUtil.fechaEv(cur)}\nEstado: ${INC_ESTADOS[cur.estado] || cur.estado}${IncUtil.afectLineas(cur).length ? "\n" + IncUtil.afectLineas(cur).join("\n") : ""}${IncUtil.registra(cur) ? "\nRegistrado por: " + IncUtil.registra(cur) : ""}\nSeguimiento en línea:`;
+  const [tname] = INC_TIPOS[cur.tipo] || INC_TIPOS.otro, P = cur.personal_cr || (cur.voluntarios_cr || []).map(nombre => ({rol:"Voluntario", nombre})), V = cur.vehiculos_cr || [];
+  const L = [cur.practica ? "🧪 *PRÁCTICA / SIMULACRO (no es real)*" : "", "🚨 *Alerta Nuevo Evento*", `*${cur.titulo}*`,
+    `${IncUtil.tipoEmoji(cur.tipo)} ${tname}`, `📍 ${cur.municipio}${cur.lugar ? " · " + cur.lugar : ""}`, `📅 Fecha: ${IncUtil.fechaEv(cur)}`,
+    `${IncUtil.estadoEmoji(cur.estado)} Estado: ${INC_ESTADOS[cur.estado] || cur.estado}`, ...IncUtil.afectLineas(cur),
+    cur.respcr === "si" ? `⛑️ Respuesta Cruz Roja: Sí${P.length ? ` · ${P.length} persona${P.length === 1 ? "" : "s"}` : ""}${V.length ? ` · ${V.map(v => (VEHEMO[v.clase] || (/ambulan/i.test(v.nombre) ? "🚑" : "🚙")) + " " + v.nombre).join(", ")}` : ""}` : "",
+    ...IncUtil.noticias(cur).slice(0, 2).map(u => `📰 Fuente: ${u}`),
+    IncUtil.registra(cur) ? `✍️ Registrado por: ${IncUtil.registra(cur)}` : "", "🔗 Seguimiento en línea:"];
+  return L.filter(Boolean).join("\n");
+}
+// on a phone: the first photo of the event goes with the message (WhatsApp sends it as a picture with the text as its caption)
+// the photo is fetched ahead (when the summary is drawn), so the share sheet opens right away on the tap
+let fotoShare = null;
+function prepararFoto(){ const id = cur?.id; if (!id || !navigator.canShare) return fotoShare = Promise.resolve(null);
+  return fotoShare = IncStore.media(id).then(async l => { const m = l.find(x => /^image\//.test(x.type || "") || /\.(jpe?g|png|webp)$/i.test(x.name || ""));
+    if (!m) return null; const b = await (await fetch(m.url)).blob(); return new File([b], "evento.jpg", {type:b.type || "image/jpeg"}); }).catch(() => null); }
+async function compartirConFoto(){
+  const text = shareText() + " " + pubLink();
+  let files = [];
+  try { const f = await (fotoShare || prepararFoto()); if (f && navigator.canShare?.({files:[f], text})) files = [f]; } catch {}
+  try { await navigator.share(files.length ? {files, text} : {title:"🚨 Alerta Nuevo Evento", text}); }
+  catch (e) { if (e.name !== "AbortError") open(waLink(), "_blank", "noopener"); }
 }
 const waLink = () => "https://wa.me/?text=" + encodeURIComponent(shareText() + " " + pubLink());
 // "Guardar en PDF": the browser's print dialog, where "Guardar como PDF" is a destination (on iPhone: Compartir > Imprimir > Compartir > Guardar en Archivos)
