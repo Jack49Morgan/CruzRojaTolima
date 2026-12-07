@@ -842,7 +842,7 @@ body.sprint #shbar{display:flex} #shbar b{margin-right:auto} #shbar .btn[aria-pr
     El color se calcula aquí comparando el último nivel publicado con esos umbrales; no es el boletín oficial del IDEAM, que puede diferir.
     El IDEAM no publica umbrales de lluvia por estación: sus alertas por lluvia se emiten por subzona hidrográfica en FEWS.
     Los niveles también son datos crudos: un pico aislado (por ejemplo, más de 16 m en La Mora a finales de 2025) suele ser un error del sensor, así que conviene confirmarlo antes de leerlo como crecida.
-    Mapa: cada gota es una estación, y su color y tamaño indican la lluvia acumulada desde las 0:00 de hoy; los botones 24 h / 72 h / 7 días cambian la tabla, los indicadores y los gráficos.
+    Mapa: cada gota es una estación, y su color y tamaño indican la lluvia acumulada en las últimas 24 horas (ventana móvil hasta el último dato publicado, no se reinicia a medianoche); los botones 24 h / 72 h / 7 días cambian la tabla, los indicadores y los gráficos.
     Límites municipales: shapefile del Tolima suministrado (MAGNA-SIRGAS / Origen Nacional, simplificado a unos 150 m).
     Población por municipio y vereda: GHS-POP R2023A 2025, JRC – Comisión Europea, malla de 100 m <button type="button" class="info" data-info="poblacion" aria-label="Fuente y metodología de la población">i</button>.
   </p>
@@ -1213,9 +1213,9 @@ async function load(){
       latestPer("hum", latest),
       latestPer("wind", latest),
       latestPer("level", latest),
-      // accumulated rain since 00:00 today (Colombia), for the IDEAM-style map symbols
-      q(TODAY, {select:"codigoestacion,sum(valorobservado) as s", group:"codigoestacion", limit:"1000",
-        where:`${DEP} AND codigosensor='${SENS.rain}' AND fechaobservacion>='${fmtLocal(new Date()).slice(0,10)}T00:00:00'`}).catch(() => []),
+      // rain accumulated over the last 24 h (rolling, up to the newest published reading), for the map symbols
+      both("rain", {select:"codigoestacion,sum(valorobservado) as s", group:"codigoestacion", limit:"1000"},
+        `${DEP} AND fechaobservacion>'${soqlTime(new Date(latest.getTime() - 24*3600e3))}' AND fechaobservacion<='${soqlTime(latest)}'`).catch(() => []),
       // active IDEAM stations with telemetry: these should be reporting
       q(CATALOG, {select:"codigo,nombre,municipio,latitud,longitud,categoria", limit:"1000",
         where:"departamento='Tolima' AND estado='Activa' AND tecnologia like '%con Telemetr%' AND entidad like 'INSTITUTO DE HIDROLOG%'"}).catch(() => []),
@@ -1230,7 +1230,7 @@ async function load(){
     for (const s of Object.values(byId)) {
       s.temp = t[s.id]?.v ?? null; s.hum = h[s.id]?.v ?? null; s.wind = w[s.id]?.v ?? null; s.level = lv[s.id]?.v ?? null;
     }
-    const todayBy = {}; for (const r of today) todayBy[r.codigoestacion] = +r.s;
+    const todayBy = {}; for (const r of today) todayBy[r.codigoestacion] = (todayBy[r.codigoestacion] || 0) + +r.s;
     for (const s of Object.values(byId)) s.today = s.id in todayBy ? todayBy[s.id] : null;
     levelNow = {};
     for (const [id, x] of Object.entries(lv)) levelNow[sid(id)] = x;
@@ -1340,7 +1340,7 @@ function renderKpis(){
 }
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 
-// Rain accumulated since 00:00 today (mm), same five classes, drawn as raindrops on a white-to-navy ramp
+// Rain accumulated over the last 24 h (mm), same five classes, drawn as raindrops on a white-to-navy ramp
 // (blue keeps clear of the red used for river alerts and incidents; the drop also grows with the class)
 const RBINS = [
   {max:0,        color:"#ffffff", size:13, label:"Sin lluvia", short:"0"},
@@ -4226,20 +4226,20 @@ function buildDavisLayer(){
     const now = Date.now() / 1000; let fresh = 0; const wet = [];
     for (const s of est) {
       const old = !s.ts || now - s.ts > DAVIS_OLD; if (!old) fresh++;
-      let html, sz;
+      let html, sz; s.l24 = davisWin(s, 24, now) ?? s.hoy ?? null;   // last 24 h, rolling (falls back to the day total)
       if (old) { sz = 20; html = `<span class="xmark big">✕</span>`; }
-      else { const b = s.hoy != null ? rbin(s.hoy) : null; sz = b ? b.size + 3 : 16;
+      else { const b = s.l24 != null ? rbin(s.l24) : null; sz = b ? b.size + 3 : 16;
         html = b ? triSvg(b.color, sz, b.max === 0 ? "#6b7a8c" : "#fff", 1.4) : triSvg("#ffffffcc", sz, "#6b7a8c", 1.4, "2 1.5"); }
       const m = L.marker([s.lat, s.lon], {zIndexOffset:200, keyboard:true, title:`${s.n} (Davis)`,
         icon:L.divIcon({className:"", html:`<span class="tri dvdrop">${html}<i>D</i></span>`, iconSize:[sz, sz], iconAnchor:old ? [sz/2, sz/2] : [sz/2, sz*0.7]})});
-      if (HOVER) m.bindTooltip(`<b>${esc(s.n)}</b><br>${esc(s.ciudad || "")} · Fuente: Davis<br>Lluvia hoy desde 0:00: <b>${s.hoy != null ? fmtN(s.hoy) + " mm" : "sin dato"}</b>${s.t != null ? `<br>Temp: ${fmtN(s.t)} °C · HR: ${fmtN(s.hr, 0)} %` : ""}${old ? "<br><b>Sin transmisión</b>" : ""}`);
+      if (HOVER) m.bindTooltip(`<b>${esc(s.n)}</b><br>${esc(s.ciudad || "")} · Fuente: Davis<br>Lluvia últimas 24 h: <b>${s.l24 != null ? fmtN(s.l24) + " mm" : "sin dato"}</b>${s.t != null ? `<br>Temp: ${fmtN(s.t)} °C · HR: ${fmtN(s.hr, 0)} %` : ""}${old ? "<br><b>Sin transmisión</b>" : ""}`);
       m.bindPopup(() => davisPopup(s, Date.now() / 1000), {maxWidth:Math.min(260, innerWidth - 80)}).addTo(g);
       davisMarks[s.id] = m;
-      if (!old && s.hoy > 0) wet.push(s);
+      if (!old && s.l24 > 0) wet.push(s);
     }
-    wet.sort((a, b) => b.hoy - a.hoy);
+    wet.sort((a, b) => b.l24 - a.l24);
     box.innerHTML = `<span><b>Estaciones Davis</b> (WeatherLink) <span class="dvdrop" style="display:inline-block;vertical-align:-2px;margin-right:4px">${triSvg("#6fa8dc", 14, "#fff", 1.4)}<i>D</i></span>: ${fresh} de ${est.length} transmitiendo.`
-      + (wet.length ? ` Lluvia hoy: ${wet.slice(0, 5).map(s => `${esc(s.n)} <b>${fmtN(s.hoy)} mm</b>`).join(" · ")}.` : fresh ? " Sin lluvia hoy." : "")
+      + (wet.length ? ` Lluvia últimas 24 h: ${wet.slice(0, 5).map(s => `${esc(s.n)} <b>${fmtN(s.l24)} mm</b>`).join(" · ")}.` : fresh ? " Sin lluvia en las últimas 24 h." : "")
       + `</span>${infoBtn("davis", "estaciones Davis")}`;
     box.hidden = false;
   }
@@ -4278,7 +4278,7 @@ const INFO = {
     `<p>Son las emergencias que los municipios reportan a la <b>Unidad Nacional para la Gestión del Riesgo de Desastres</b> (UNGRD), según sus datos abiertos en datos.gov.co (consolidados de 2019 a 2025). Cada barra cuenta las emergencias de un mes, por tipo, y la línea azul es la lluvia de ese mes según CHIRPS, para ver si las inundaciones y los deslizamientos llegan con los meses más lluviosos.</p>
      <p>Los incendios forestales incluyen los incendios de cobertura vegetal. “Otros” reúne incendios estructurales, accidentes, colapsos, sismos y demás. Un evento que afecta a varios municipios aparece una vez en cada uno. Los años anteriores a 2019 (DesInventar) se pueden añadir más adelante.</p>`],
   davis: ["Estaciones Davis (WeatherLink)",
-    `<p>Estaciones meteorológicas <b>Davis</b> de la cuenta <b>WeatherLink</b> de la Cruz Roja Tolima, además de las del IDEAM. En el mapa se dibujan con la misma gota que las del IDEAM, coloreada según la lluvia caída hoy desde las 0:00, con una pequeña <b>D</b> morada para distinguirlas. Una ✕ es una estación que no ha enviado datos en las últimas 2 horas. En la tabla de estaciones aparecen con la fuente <b>Davis</b>.</p>
+    `<p>Estaciones meteorológicas <b>Davis</b> de la cuenta <b>WeatherLink</b> de la Cruz Roja Tolima, además de las del IDEAM. En el mapa se dibujan con la misma gota que las del IDEAM, coloreada según la lluvia de las últimas 24 horas, con una pequeña <b>D</b> morada para distinguirlas. Una ✕ es una estación que no ha enviado datos en las últimas 2 horas. En la tabla de estaciones aparecen con la fuente <b>Davis</b>.</p>
      <p>Toque una estación para ver la lluvia de hoy, de las últimas 24 y 72 horas, la intensidad, la temperatura, la humedad, el viento, la presión y la hora del último dato, con un gráfico de la lluvia por hora del último día.</p>
      <p>WeatherLink exige una llave secreta, así que el sitio la consulta cada 15 minutos desde GitHub y publica solo las lecturas; la llave nunca llega a la página. La lluvia de 72 horas y de 7 días se calcula con esas consultas, así que aparece cuando el sistema lleve ese tiempo recogiendo datos. Estas estaciones también cuentan para las alertas de lluvia al celular, con los mismos umbrales que las del IDEAM.</p>`],
   embalses: ["Embalses (XM)",
@@ -4299,9 +4299,9 @@ const INFO = {
      <p>El color indica cuándo se detectó: <span style="color:#e3001b">●</span> últimas 24 horas · <span style="color:#ff7a00">●</span> 1 a 3 días · <span style="color:#f2c200">●</span> 3 a 7 días.</p>
      <p>Un foco de calor no siempre es un incendio forestal: también pueden ser quemas agrícolas, de basuras o fuentes industriales. Las nubes ocultan los fuegos, y los incendios pequeños pueden no detectarse. La posición tiene un error de unos 375 m (VIIRS) a 1 km (MODIS).</p>`],
   lluvia: ["Lluvia acumulada hoy",
-    `<p>Cada gota es una estación automática del IDEAM. El color y el tamaño indican cuánta lluvia ha registrado desde las 0:00 de hoy (hora Colombia): cuanto más oscura y grande, más lluvia.</p>
+    `<p>Cada gota es una estación automática del IDEAM. El color y el tamaño indican cuánta lluvia ha registrado en las <b>últimas 24 horas</b>, contadas hacia atrás desde el último dato publicado (no se reinicia a medianoche): cuanto más oscura y grande, más lluvia.</p>
      <p>blanca = sin lluvia (0 mm) · azul claro = baja (hasta 10 mm) · azul medio = moderada (10.1–30 mm) · azul = alta (30.1–50 mm) · azul marino = muy alta (más de 50 mm).</p>
-     <p>Una gota con borde punteado significa que la estación no ha enviado datos de lluvia hoy. Los datos llegan con 1 a 2 horas de retraso y son crudos, sin revisión.</p>`],
+     <p>Una gota con borde punteado significa que la estación no ha enviado datos de lluvia en las últimas 24 horas. Los datos llegan con 1 a 2 horas de retraso y son crudos, sin revisión.</p>`],
   secas: ["Estaciones sin lluvia",
     `<p>Cuenta las estaciones del IDEAM en el Tolima que <b>no han registrado lluvia</b> (ningún registro de 10 minutos por encima de 0 mm) en el periodo, contado hacia atrás desde el último dato publicado.</p>
      <p><b>15 días o más:</b> ninguna lluvia en los últimos 15 días; incluye las que llevan 30 días o más. <b>30 días o más:</b> ninguna lluvia en los últimos 30 días (el IDEAM permite consultar más atrás, pero aquí se cuenta hasta 30 para que la página cargue rápido).</p>
@@ -4484,7 +4484,7 @@ function openStationPop(s, extra){
   const row = (l, v) => `<tr><td>${l}</td><td><b>${v}</b></td></tr>`;
   const stt = s.status === "ok" ? `<span class="badge ok">Transmitiendo</span>` : `<span class="badge ${STATUS[s.status][0]}">${STATUS[s.status][1]}</span>`;
   const html = `<div class="stpop"><b class="nm">${esc(s.name)}</b><div class="mu">${esc(s.mun)} · cód. ${esc(String(s.id).replace(/^0+(?=\d)/,""))} · Fuente: ${srcTag("IDEAM")}</div>${stt}<table>`
-    + row("Lluvia hoy (desde 0:00)", s.today != null ? fmt(s.today) + " mm" : "sin dato")
+    + row("Lluvia últimas 24 h", s.today != null ? fmt(s.today) + " mm" : "sin dato")
     + row("Lluvia últimas 24 h", s.rain != null ? fmt(s.rain) + " mm" : "sin dato")
     + row("Días sin lluvia", dryText(s))
     + (s.temp != null ? row("Temperatura", fmt(s.temp) + " °C") : "")
@@ -4671,12 +4671,12 @@ function renderMap(){
     }
     const lg = L.control({position:"bottomleft"});
     lg.onAdd = () => { const d = L.DomUtil.create("div", "maplegend");
-      d.innerHTML = `<div class="hd">Lluvia hoy <span>mm desde las 0:00</span></div><div class="scale">`
+      d.innerHTML = `<div class="hd">Lluvia últimas 24 h <span>mm</span></div><div class="scale">`
         + RBINS.map(b => `<div class="st"><span class="dr">${triSvg(b.color, b.size, b.max === 0 ? "#8a97a8" : "#0b2a5b", 1.2)}</span><b>${b.short}</b><span class="lg-l">${b.label}</span></div>`).join("") + `</div>`;
       L.DomEvent.disableClickPropagation(d); return d; };
     if (!SHARE || SHARE.L.includes("est")) lg.addTo(map);
     if (SHARE) shareAfterMap({ctrl, hl:shHl, adds:shAdd});
-    document.getElementById("legend").innerHTML = `<span>${triSvg("#fff", 14, "#9e9e9e", 1.5, "2 2")}Sin dato de lluvia hoy</span>`
+    document.getElementById("legend").innerHTML = `<span>${triSvg("#fff", 14, "#9e9e9e", 1.5, "2 2")}Sin dato de lluvia en 24 h</span>`
       + `<span><span class="xmark">✕</span>Sin transmisión${infoBtn("offline")}</span><span>${triSvg("#fff", 14, css("--warn"), 3)}Datos dudosos o incompletos (borde naranja)${infoBtn("dudosos")}</span>`
       + `<span style="flex-basis:100%;height:0"></span><span>Nivel del río vs. umbral IDEAM${infoBtn("umbrales")}:</span>`
       + ["verde","amarilla","naranja","roja","na"].map(k => `<span><span class="al-dot al-${k}"></span>${k === "verde" ? "Verde (sin alerta)" : k === "na" ? "Sin dato" : ALERTS[k]}</span>`).join("");
@@ -4687,7 +4687,7 @@ function renderMap(){
     if (!isFinite(s.lat) || !isFinite(s.lon)) continue;
     const tip = `<b>${esc(s.name)}</b><br>${esc(s.mun)}` + (s.status !== "ok" ? `<br><b>${STATUS[s.status][1]}</b>` : "")
       + `<br>${VARS.map(([v,l]) => icon(v, s.has[v], l)).join(" ")}`
-      + `<br>Lluvia hoy desde 0:00: <b>${s.today != null ? fmt(s.today) + " mm" : "sin dato"}</b>`
+      + `<br>Lluvia últimas 24 h: <b>${s.today != null ? fmt(s.today) + " mm" : "sin dato"}</b>`
       + (s.rain != null ? `<br>Lluvia en la ventana (${hours === 168 ? "7 días" : hours + " h"}): ${fmt(s.rain)} mm<br>Temp: ${fmt(s.temp)} °C · HR: ${fmt(s.hum,0)} %` : "")
       + (s.last ? `<br>Último dato: ${fmtLocal(s.last)}` : `<br>Sin datos en la ventana`);
     let m;
@@ -4718,7 +4718,7 @@ function renderMap(){
     if (st) m.on("click", () => openStationPop(st, tip));
     m.addTo(alertLayer);
   }
-  document.getElementById("maptitle").textContent = `Lluvia acumulada hoy desde las 0:00 (hora Colombia) · ${fmtLocal(new Date()).slice(0,10)}`;
+  document.getElementById("maptitle").textContent = `Lluvia acumulada en las últimas 24 h (hasta el último dato: ${latest ? fmtLocal(latest) : "…"} hora Colombia)`;
 }
 
 const sortVal = (s, k) => k === "src" ? (s.src || "IDEAM") : s[k];
