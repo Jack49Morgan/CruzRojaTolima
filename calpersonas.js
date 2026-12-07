@@ -1,7 +1,9 @@
 // Calendario: people database (voluntarios + funcionarios, table public.personas, supabase/calendario-personas.sql),
 // the "👥 Personas" manager, hours of service per activity and the monthly Excel workbook.
 // Before the SQL is run, people are kept in this browser (localStorage).
+// voluntario icon: the custom Cruz Roja one where voluntario-cr.js is loaded (Eventos); ⛑️ elsewhere (Calendario, Jack 2026-12-05)
 "use strict";
+const CP_VI = () => typeof volIco === "function" ? volIco() : "⛑️";
 const CalPersonas = (() => {
   const LKEY = "sat-personas-local";
   const ROLES = ["Coordinador", "Voluntario", "Aux. de enfermería", "Médico", "Conductor"];
@@ -132,7 +134,7 @@ const CalPersonas = (() => {
       const q = norm(inp.value);
       const l = lista.filter(p => p.activo !== false && (!tipo || p.tipo === tipo) && (!q || norm(p.nombre).includes(q) || String(p.docnum || "").includes(q) || norm(p.carne).includes(q)))
         .sort((a, b) => (norm(a.nombre).startsWith(q) ? 0 : 1) - (norm(b.nombre).startsWith(q) ? 0 : 1) || a.nombre.localeCompare(b.nombre)).slice(0, 8);
-      box.innerHTML = l.map(p => `<button type="button" data-n="${esc(p.nombre)}">${p.tipo === "funcionario" ? "🧑‍💼" : volIco()} ${esc(p.nombre)}${p.carne ? `<small> · N° ${p.tipo === "funcionario" ? "carné" : "voluntario"} ${esc(p.carne)}</small>` : ""}</button>`).join("")
+      box.innerHTML = l.map(p => `<button type="button" data-n="${esc(p.nombre)}">${p.tipo === "funcionario" ? "🧑‍💼" : CP_VI()} ${esc(p.nombre)}${p.carne ? `<small> · N° ${p.tipo === "funcionario" ? "carné" : "voluntario"} ${esc(p.carne)}</small>` : ""}</button>`).join("")
         || (q ? `<div class="cpnone">No está en la lista de voluntarios</div>` : "");
       box.hidden = !box.innerHTML || document.activeElement !== inp || l.some(p => norm(p.nombre) === q);
     };
@@ -165,11 +167,11 @@ const CalPersonas = (() => {
     dlg = document.createElement("dialog"); dlg.id = "cpdlg"; document.body.appendChild(dlg);
     const pintar = () => {
       const l = lista.filter(p => !filtro || norm(p.nombre).includes(norm(filtro)));
-      dlg.innerHTML = `<div class="cpb"><div class="cph"><h2>${volIco()} Voluntarios y funcionarios</h2><button class="btn sm" data-x type="button">✕ Cerrar</button></div>
+      dlg.innerHTML = `<div class="cpb"><div class="cph"><h2>${CP_VI()} Voluntarios y funcionarios</h2><button class="btn sm" data-x type="button">✕ Cerrar</button></div>
         <p class="small" style="margin:0;color:var(--muted)">Los voluntarios se agregan aquí. Los funcionarios con cuenta aparecen solos al llenar su 👤 Mi perfil. ${modo === "local" ? "<b>Falta correr supabase/calendario-personas.sql:</b> por ahora se guardan solo en este dispositivo." : ""}</p>
         ${ed ? formulario(ed) : `<div class="cph"><input data-q placeholder="Buscar nombre…" value="${esc(filtro)}" style="flex:1"><button class="btn sm red" data-nuevo type="button">＋ Voluntario</button></div>
         <div class="cpl">${l.length ? l.map(p => `<div class="cpr"><div class="n"><b>${esc(p.nombre)} ${p.activo === false ? '<span class="pill">inactivo</span>' : ""}</b>
-          <span>${p.tipo === "funcionario" ? "🧑‍💼 Funcionario" : volIco() + " Voluntario"}${p.docnum ? " · " + esc(p.doctipo || "") + " " + esc(p.docnum) : ""}${p.rh ? " · RH " + esc(p.rh) : ""}${p.roles?.length ? " · " + esc(p.roles.join(", ")) : ""}</span></div>
+          <span>${p.tipo === "funcionario" ? "🧑‍💼 Funcionario" : CP_VI() + " Voluntario"}${p.docnum ? " · " + esc(p.doctipo || "") + " " + esc(p.docnum) : ""}${p.rh ? " · RH " + esc(p.rh) : ""}${p.roles?.length ? " · " + esc(p.roles.join(", ")) : ""}</span></div>
           <button class="btn sm" data-ed="${esc(p.id)}" type="button">✏️</button></div>`).join("") : `<div class="cpr"><span class="small" style="color:var(--muted)">Aún no hay personas.</span></div>`}</div>`}
         <div class="err" data-err></div></div>`;
       const q = dlg.querySelector("[data-q]"); if (q) { q.oninput = () => { filtro = q.value; const p = q.selectionStart; pintar(); const n = dlg.querySelector("[data-q]"); n.focus(); n.setSelectionRange(p, p); }; }
