@@ -144,7 +144,7 @@ const STYLES = [
   {n:"Claro", t:ESRI + "Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", a:"Mapa base: Esri", z:16},
 ];
 const BASES = Object.fromEntries(STYLES.map(st => [st.n, L.tileLayer(st.t, {maxZoom:19, maxNativeZoom:st.z, attribution:st.a})]));
-let styleN = "Claro";
+let styleN = "Calles (OSM)";
 let base = BASES[styleN].addTo(map);
 map.attributionControl.setPrefix(false);
 map.createPane("unid").style.zIndex = 380; map.createPane("edif").style.zIndex = 390; map.createPane("zona").style.zIndex = 420;

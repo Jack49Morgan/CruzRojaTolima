@@ -436,7 +436,7 @@ $("#newplan").onclick = async () => {
   const titulo = await askText("Nombre del plan (por ejemplo: Colapso estructural Calle 77A)", "");
   if (titulo === null) return;
   const p = {id:OpUtil.uid(), titulo:titulo.trim() || "Plan de operativo", autor:OpStore.who(), creado:new Date().toISOString(),
-    datos:{base:"sat", info:{inicio:new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 16)}, capas:[], fotos:[], elementos:[], vista:null}};
+    datos:{base:"osm", info:{inicio:new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 16)}, capas:[], fotos:[], elementos:[], vista:null}};
   try { await OpStore.save(p); location.href = "?id=" + encodeURIComponent(p.id); } catch (e) { aviso("No se pudo crear: " + e.message); }
 };
 

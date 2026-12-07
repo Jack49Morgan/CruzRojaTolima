@@ -391,7 +391,7 @@ function drawCards(){
 function drawMap(){
   if (!map) {
     map = L.map("map", {zoomControl:true}).setView([4.0, -75.25], 8);
-    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}", {maxZoom:18, attribution:"Esri"}).addTo(map);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {maxZoom:19, attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'}).addTo(map);
     layer = L.layerGroup().addTo(map);
     const leg = L.control({position:"bottomleft"});
     leg.onAdd = () => { const d = L.DomUtil.create("div", "leg");

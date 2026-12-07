@@ -3998,8 +3998,7 @@ const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/";
 const OSM_ATTR = '© colaboradores de <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>';
 // dark: imagery, where borders and roads switch to light lines with a dark casing
 const BASEMAPS = [
-  // Esri World Topo is the default: it also works when the page is opened as a local file
-  // (the OSM tile servers refuse requests that carry no Referer)
+  // OpenStreetMap is the default (Jack, 2026-12-07); Esri World Topo stays as an option
   {id:"topo", name:"Topográfico (Esri)", short:"Topográfico", src:"Esri World Topo Map",
    make:() => L.tileLayer(ESRI + "World_Topo_Map/MapServer/tile/{z}/{y}/{x}",
      {maxZoom:17, attribution:"Tiles © Esri — Esri, HERE, Garmin, USGS, NGA, OpenStreetMap contributors"})},
@@ -4022,9 +4021,9 @@ const BASEMAPS = [
     {id:"ghyb", name:"Google · Híbrido", short:"Google Híbrido", src:"Google", dark:true, make:() => googleBase("satellite", ["layerRoadmap"])},
     {id:"gter", name:"Google · Relieve", short:"Google Relieve", src:"Google", make:() => googleBase("terrain", ["layerRoadmap"])}] : [])];
 // a base map id from a shared link or a saved choice; Google ones fall back to Esri when no key is set
-const baseOf = id => BASEMAPS.find(b => b.id === id) || BASEMAPS.find(b => b.id === (/^g(sat|hyb)$/.test(id || "") ? "sat" : "topo"));
+const baseOf = id => BASEMAPS.find(b => b.id === id) || BASEMAPS.find(b => b.id === (/^g(sat|hyb)$/.test(id || "") ? "sat" : "osm"));
 const BASE_PREF = "satTolima.base";
-let CUR_BASE = "topo", setBase = () => {};
+let CUR_BASE = "osm", setBase = () => {};
 // Google Map Tiles API: one session per map type (valid about two weeks), tiles from /v1/2dtiles, and the credits
 // for the visible area from /tile/v1/viewport, which must be shown together with the Google logo.
 function googleBase(mapType, layerTypes){

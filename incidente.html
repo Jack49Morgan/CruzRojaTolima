@@ -355,8 +355,8 @@ $("#note").textContent = IncStore.remote
 
 // ---- map: Tolima municipalities, a point and the uploaded boundary
 const map = L.map("map", {zoomSnap:0.5});
-L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}",
-  {maxZoom:17, attribution:"Tiles © Esri"}).addTo(map);
+L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+  {maxZoom:19, attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'}).addTo(map);
 const mun = L.geoJSON(TOLIMA_GEO.mun, {style:{color:"#3d4a46", weight:0.8, opacity:0.7, fill:true, fillOpacity:0},
   onEachFeature:(x, l) => l.bindTooltip(x.properties.n, {sticky:true})}).addTo(map);
 L.geoJSON(TOLIMA_GEO.dep, {interactive:false, style:{color:"#17221f", weight:2.5, fill:false}}).addTo(map);
