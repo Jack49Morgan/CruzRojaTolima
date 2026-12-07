@@ -78,6 +78,7 @@ header button:focus-visible{outline-color:#fff}
   font:inherit;font-weight:700;font-size:18px;color:#fff;text-decoration:none;cursor:pointer;background:var(--navy)}
 .miveh .mvbig.go{background:var(--red);transition:background .2s}.miveh .mvbig.go.ok{background:#1e8e3e}.miveh .mvbig.go.wa{background:#e68a00;font-size:16px}
 .miveh .mvbig.pause{background:#e68a00}.miveh .mvbig.run{background:#1e8e3e}
+.miveh .mvbig.unlink{background:#fff;color:var(--navy);border:2px solid var(--navy);font-size:16px;padding:11px}.miveh .mvbig.unlink.armed{background:var(--red);border-color:var(--red);color:#fff}
 .miveh .mvbig:disabled{opacity:.35;cursor:default}
 .miveh .mvrow{display:flex;gap:8px}.miveh .mvrow .mvbig{flex:1}
 .miveh .mvmsg{font-size:13px;color:var(--muted);margin:10px 0 4px}
@@ -886,8 +887,8 @@ const fmtPeople = n => n == null ? "sin dato" : n < 10 ? "menos de 10" : "~" + (
 <script src="alertas.js?v=4" defer></script>
 <script src="enviar-alerta.js?v=2" defer></script>
 <script src="informe-vehiculos.js?v=1"></script>
-<script src="ubicaciones.js?v=26"></script>
-<script src="mivehiculo.js?v=6"></script>
+<script src="ubicaciones.js?v=27"></script>
+<script src="mivehiculo.js?v=7"></script>
 <script>
 
 // Incidents on the dashboard: a pane with one card per incident and a map layer with markers and boundaries.
