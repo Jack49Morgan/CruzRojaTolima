@@ -24,6 +24,7 @@
 <script src="operativo.js?v=11" data-export="inline"></script>
 <script src="opdem.js?v=1" data-export="inline"></script>
 <script src="opexport.js?v=6" data-export="inline"></script>
+<script src="incexport.js?v=42" data-export="drop"></script>
 <style>
 :root{
   --bg:#f4f6f5; --panel:#fff; --fg:#17221f; --muted:#5c6b66; --line:#d6dcda;
@@ -324,6 +325,7 @@ dl.info>div{display:contents}
   <button class="btn ed" id="sharebtn" type="button" hidden title="Enlace o archivo para que otros vean este plan sin cuenta">🔗 Compartir</button>
   <button class="btn ed" id="seguirbtn" type="button" hidden title="Enviar un enlace a alguien en el terreno para ver su ubicación y su recorrido por GPS en este mapa">📡 Seguir en campo</button>
   <button class="btn ed" id="evbtn" type="button" hidden title="Vincular un evento del SAT y ver sus actualizaciones al lado del plan">🚨 Evento</button>
+  <button class="btn ed" id="xlsbtn" type="button" hidden title="Excel con el plan (SCI 201, recursos con horas, elementos y recorridos con coordenadas) y el informe de cada evento vinculado">📊 Excel</button>
   <button class="btn" id="dlbtn" type="button" hidden title="GeoPDF, GeoTIFF y KML para usar en el terreno (QField, QGIS, Google Earth)">⬇ Mapa</button>
   <button class="btn hide-s" id="printbtn" type="button" hidden title="Imprimir el mapa y la información del operativo">🖨️</button>
   <button class="btn" id="loginbtn" type="button" hidden>Entrar (equipo)</button>
@@ -488,7 +490,7 @@ const lyrOrtho = {}, lyrElem = {}, lyrFoto = {}, lyrVec = {};
 function openPlan(){
   document.body.classList.toggle("ro", !canEdit);
   $("#stage").hidden = false; $("#printbtn").hidden = false;
-  if (canEdit) { $("#sharebtn").hidden = false; $("#seguirbtn").hidden = false; $("#saved").hidden = false; setSaved("Guardado" + (modo === "local" ? " en este navegador" : "")); }
+  if (canEdit) { $("#sharebtn").hidden = false; $("#seguirbtn").hidden = false; $("#xlsbtn").hidden = false; $("#saved").hidden = false; setSaved("Guardado" + (modo === "local" ? " en este navegador" : "")); }
   else { $("#back")?.remove(); $("#logo").hidden = false; }
   const d = D(); d.info ||= {}; d.capas ||= []; d.fotos ||= []; d.elementos ||= []; d.vectores ||= [];
   document.title = plan.titulo + " · Planificación de operativo";
@@ -1921,6 +1923,45 @@ $("#seguirbtn").onclick = async () => {
       if ($("#sgsh")) $("#sgsh").onclick = () => navigator.share({text:txt}).catch(() => {});
     } catch (e) { aviso("No se pudo crear: " + (/aportes/.test(e.message) ? "falta correr supabase/operativos-campo.sql en Supabase." : e.message)); }
     b.disabled = false; };
+};
+
+// ---------- 📊 Excel del plan: Plan (SCI 201), Recursos, Elementos del mapa, Recorridos y aportes, then each linked Evento (E1, E2…) ----------
+$("#xlsbtn").onclick = async () => {
+  const b = $("#xlsbtn"), t0 = b.textContent, msg = m => { b.textContent = m || t0; }; b.disabled = true;
+  try {
+    msg("Preparando…");
+    const X = IncExport, wb = await X.libro(), sub = plan.titulo, d = sci201Data();
+    const ll = c => [+(+c[0]).toFixed(6), +(+c[1]).toFixed(6)];
+    // 1. Plan: every SCI 201 section, then the linked events
+    const filas = d.secs.flatMap(sc => sc.rows.map(([k, v]) => [sc.t, k, String(v ?? "")]));
+    evIds().forEach((id, k) => { const v = EVS.find(x => x.id === id) || evCopia(id) || {}; filas.push(["Eventos vinculados", `Evento ${k + 1}`, v.titulo || id]); });
+    X.tabla(wb, "Plan", "Plan de operativo (SCI 201)", sub, ["Sección", "Campo", "Valor"], filas, [26, 30, 80], [3]);
+    // 2. Recursos with their times (map symbols + other recursos)
+    const rec = [...recMapa().map(e => { const f = recFila(e), c = e.g?.t === "pt" ? ll(e.g.c) : ["", ""];
+        return [f.r, f.cat, f.inst, e.lug || "", e.resp || "", e.fase ? FASES[e.fase] : "", e.est || "Asignado", e.prev ? hCorta(e.prev) : "", e.lleg ? hCorta(e.lleg) : "", e.sal ? hCorta(e.sal) : "", (e.nota || "").trim(), c[0], c[1]]; }),
+      ...(D().info.recursosT || []).filter(r => r.r).map(r => [r.r, r.cat || "", r.inst || "", r.asig || "", "", r.fase || "", r.est || "", r.sol || "", r.arr || "", "", "", "", ""])];
+    X.tabla(wb, "Recursos", "Recursos (registro SCI 211)", sub, ["Recurso", "Categoría", "Institución", "Lugar / asignación", "Responsable", "Seguimiento", "Estado", "Previsto / solicitado", "Llegó", "Se retiró", "Nota", "Latitud", "Longitud"],
+      rec, [30, 18, 16, 30, 18, 14, 12, 14, 12, 12, 30, 11, 11], [4, 11]);
+    // 3. Everything drawn on the map, with coordinates and WKT (lon lat)
+    const wktEl = g => { const p = q => `${(+q[1]).toFixed(6)} ${(+q[0]).toFixed(6)}`;
+      return g.t === "pt" ? `POINT (${p(g.c)})` : g.t === "ln" ? `LINESTRING (${g.c.map(p).join(", ")})` : `POLYGON ((${[...g.c, g.c[0]].map(p).join(", ")}))`; };
+    X.tabla(wb, "Elementos del mapa", "Elementos dibujados en el plan", sub, ["Tipo", "Nombre", "Responsable", "Nota", "Medida", "Latitud", "Longitud", "WKT (WGS84)"],
+      D().elementos.map(e => { const g = e.g, c = g.t === "pt" ? ll(g.c) : ll(g.c[0]);
+        const med = g.t === "ln" ? OpUtil.fmtM(OpUtil.length(g.c)) : g.t === "pg" || g.t === "pl" ? OpUtil.fmtA(OpUtil.area(g.c)) : "";
+        return [catOf(e).n, e.nombre || "", e.resp || "", (e.nota || "").trim(), med, c[0], c[1], wktEl(g)]; }), [26, 26, 18, 36, 12, 11, 11, 60], [4]);
+    // 4. Routes (recorridos) and field contributions
+    const rows = [...[...trazas].filter(([, p]) => p.length).map(([id, p]) => { let km = 0; for (let k = 1; k < p.length; k++) km += OpUtil.dist([p[k - 1].lat, p[k - 1].lon], [p[k].lat, p[k].lon]);
+        return ["Recorrido", persona(id).autor || "Integrante", IncUtil.dma(new Date(p[0].t).toISOString()), IncUtil.dma(new Date(p.at(-1).t).toISOString()), p.length + " puntos · " + OpUtil.fmtM(km), +p.at(-1).lat.toFixed(6), +p.at(-1).lon.toFixed(6), "Última posición"]; }),
+      ...campoList().map(a => [OP_CAMPO[a.tipo]?.n || a.tipo, a.autor || "", IncUtil.dma(a.creado), a.tipo === "ubicacion" ? IncUtil.dma(a.actualizado) : "", a.precision_m ? `± ${Math.round(a.precision_m)} m` : "", +(+a.lat).toFixed(6), +(+a.lon).toFixed(6), a.nota || ""])];
+    X.tabla(wb, "Recorridos y campo", "Recorridos y aportes de campo", sub, ["Tipo", "Persona", "Inicio / fecha", "Fin / última vez", "Detalle", "Latitud", "Longitud", "Nota"], rows, [22, 24, 18, 18, 22, 11, 11, 40], [8]);
+    // 5. Each linked Evento, with all its sheets (needs a session to read the events)
+    const ids = evIds();
+    for (const [k, id] of ids.entries()) { msg(`Evento ${k + 1} de ${ids.length}…`);
+      let inc = null; try { inc = IncStore.user() ? await IncStore.get(id) : null; } catch {}
+      inc ||= evCopia(id); if (inc) await X.hojasEvento(wb, {...inc, id}, `E${k + 1} `, msg); }
+    await X.guardarLibro(wb, X.nombreArchivo("plan-operativo", plan.titulo, new Date().toLocaleDateString("es-CO", {timeZone:"America/Bogota", day:"2-digit", month:"2-digit", year:"numeric"}).replace(/\//g, "-")), msg);
+  } catch (e) { msg("⚠️ " + e.message); console.error(e); await new Promise(r => setTimeout(r, 4000)); }
+  setTimeout(() => { b.textContent = t0; b.disabled = false; }, 1500);
 };
 
 // ---------- downloads for the field: GeoPDF, GeoTIFF, KML ----------
