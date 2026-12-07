@@ -129,7 +129,7 @@ async function analizar(z){
   return out; }
 const FU_N = ["Google", "Microsoft", "OpenStreetMap", "Esri"];
 const fuEdif = r => r.fu && (r.fu[1] + r.fu[2] + r.fu[3]) ? `Google ${fmt(r.fu[0])} · Microsoft ${fmt(r.fu[1])} · OSM ${fmt(r.fu[2])}` : "Google · Microsoft · OpenStreetMap";
-const fechaEv = e => String(e.fecha || e.creado || "").slice(0, 10).split("-").reverse().join("/");
+const fechaEv = e => e.fecha ? IncUtil.fechaEv(e) : String(e.creado || "").slice(0, 10).split("-").reverse().join("/");
 const normMun = s => ({"san sebastián de mariquita":"mariquita", "armero":"armero (guayabal)"}[String(s).toLowerCase()] || String(s).toLowerCase());
 
 // ---------- map ----------
