@@ -106,7 +106,7 @@ const OP_CAMPO = {
   waypoint:    {n:"Waypoint (dónde estaba a esa hora)", c:"#7b2cbf"},
   ubicacion:   {n:"Ubicación de integrante", c:"#1a73e8"},
 };
-function campoSymbol(tipo, size = 30){
+function campoSymbol(tipo, size = 30, nombre){
   const house = (fill, extra) => `<path d="M15 4.5 L26 13.5 H23 V25.5 H7 V13.5 H4 Z" fill="${fill}" stroke="#000" stroke-width="1.4" stroke-linejoin="round"/>${extra}`;
   const b = tipo === "fallecido" ? `<circle cx="15" cy="15" r="13.4" fill="#111" stroke="#fff" stroke-width="1.6"/><path d="M13.4 6.5h3.2v5h5v3.2h-5v9.8h-3.2v-9.8h-5v-3.2h5z" fill="#fff"/>`
     : tipo === "dano_parcial" ? house("#f4a300", `<path d="M15.5 13 L13 17 L16 19 L13.5 24" fill="none" stroke="#000" stroke-width="1.6" stroke-linejoin="round"/>`)
@@ -114,7 +114,7 @@ function campoSymbol(tipo, size = 30){
     : tipo === "foto" ? `<circle cx="15" cy="15" r="13" fill="#0e7c86" stroke="#fff" stroke-width="2"/><rect x="7.5" y="10.5" width="15" height="10.5" rx="2" fill="#fff"/><rect x="11.5" y="8.5" width="7" height="3" rx="1" fill="#fff"/><circle cx="15" cy="15.8" r="3.2" fill="#0e7c86"/><circle cx="15" cy="15.8" r="1.6" fill="#fff"/>`
     : tipo === "waypoint" ? `<path d="M9 27 V4.5" stroke="#000" stroke-width="2" stroke-linecap="round"/><path d="M9.6 4.6 H24.5 L21 9.2 L24.5 13.8 H9.6 Z" fill="#7b2cbf" stroke="#000" stroke-width="1.1" stroke-linejoin="round"/><circle cx="9" cy="27" r="2.2" fill="#7b2cbf" stroke="#fff" stroke-width="1"/>`
     : tipo === "ubicacion" && typeof volSvg === "function"   // ubicación en vivo de un integrante: el icono de voluntario Cruz Roja
-      ? `<circle cx="15" cy="15" r="13.6" fill="#fff" stroke="#1a73e8" stroke-width="2.4"/>${volSvg(4.6, 4, 21)}`
+      ? `<circle cx="15" cy="15" r="13.6" fill="#fff" stroke="#1a73e8" stroke-width="2.4"/>${volSvg(4.6, 4, 21, nombre)}`
     : `<circle cx="15" cy="15" r="9" fill="#1a73e8" stroke="#fff" stroke-width="3"/>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 30 30">${b}</svg>`;
 }

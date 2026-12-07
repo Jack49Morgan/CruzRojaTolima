@@ -105,9 +105,106 @@ const IncExport = (() => {
         if (!desde || !hasta || desde > hasta) { msg.textContent = "Revise las fechas: “desde” debe ser anterior a “hasta”."; return; } }
       else desde = RANGOS[sel.value][1]();
       msg.textContent = "Preparando…";
-      try { const n = await exportar(desde, hasta); msg.textContent = n ? `${n} evento(s) exportados (${desde} a ${hasta}).` : `No hay eventos entre ${desde} y ${hasta}; el archivo solo trae los títulos.`; }
+      const dm = f => f.split("-").reverse().join("/");   // day first
+      try { const n = await exportar(desde, hasta); msg.textContent = n ? `${n} evento(s) exportados (${dm(desde)} a ${dm(hasta)}).` : `No hay eventos entre ${dm(desde)} y ${dm(hasta)}; el archivo solo trae los títulos.`; }
       catch (e) { msg.textContent = "No se pudo exportar: " + (e.message || e); }
     };
   }
-  return {mount, exportar, xlsx};
+  // ---- one event, all its details, for informes oficiales (ExcelJS, vendor/exceljs-4.4.0): Ficha, Actualizaciones,
+  // Personal y vehículos, Para el mapa (lat/lon + WKT for QGIS/ArcGIS/Google Earth) and Fotos (embedded pictures)
+  let cargando = null;
+  const cargarLib = () => window.ExcelJS ? Promise.resolve() : cargando ||= new Promise((ok, no) => {
+    const sc = document.createElement("script"); sc.src = "vendor/exceljs-4.4.0/exceljs.min.js"; sc.onload = ok;
+    sc.onerror = () => { cargando = null; no(new Error("No se pudo cargar el generador de Excel. Revise la conexión.")); }; document.head.append(sc); });
+  async function imagen(src, max = 700){
+    const blob = await (await fetch(src)).blob(), bm = await createImageBitmap(blob), k = Math.min(1, max / Math.max(bm.width, bm.height));
+    const cv = document.createElement("canvas"); cv.width = Math.round(bm.width * k); cv.height = Math.round(bm.height * k);
+    const cx = cv.getContext("2d"); cx.fillStyle = "#fff"; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(bm, 0, 0, cv.width, cv.height); bm.close?.();
+    return {base64:cv.toDataURL("image/jpeg", .8), w:cv.width, h:cv.height};
+  }
+  const dms = (v, pos, neg) => { const a = Math.abs(v), g = Math.floor(a), m = Math.floor((a - g) * 60), s = ((a - g) * 60 - m) * 60;
+    return `${g}° ${m}' ${s.toFixed(1)}" ${v >= 0 ? pos : neg}`; };
+  const wkt = g => { if (!g) return ""; const c = p => `${(+p[0]).toFixed(6)} ${(+p[1]).toFixed(6)}`, r = l => `(${l.map(c).join(", ")})`;
+    const t = g.type, k = g.coordinates;
+    return t === "Point" ? `POINT (${c(k)})` : t === "LineString" ? `LINESTRING ${r(k)}` : t === "Polygon" ? `POLYGON (${k.map(r).join(", ")})`
+      : t === "MultiPolygon" ? `MULTIPOLYGON (${k.map(pg => `(${pg.map(r).join(", ")})`).join(", ")})` : ""; };
+  const geoms = g => !g ? [] : g.type === "FeatureCollection" ? g.features.map(f => f.geometry).filter(Boolean) : g.type === "Feature" ? [g.geometry] : [g];
+  async function informeEvento(inc, msg = () => {}){
+    msg("Preparando el Excel…");
+    await cargarLib();
+    const [ups, med] = await Promise.all([IncStore.updates(inc.id).catch(() => []), IncStore.media(inc.id).catch(() => [])]);
+    const wb = new ExcelJS.Workbook(); wb.creator = "Cruz Roja Colombiana · Seccional Tolima"; wb.created = new Date();
+    const ROJO = "FFC8102E", NAVY = "FF0B2A5B";
+    const titulo = (ws, t, cols) => { ws.mergeCells(1, 1, 1, cols); const c = ws.getCell(1, 1); c.value = t;
+      c.font = {bold:true, size:14, color:{argb:"FFFFFFFF"}}; c.fill = {type:"pattern", pattern:"solid", fgColor:{argb:ROJO}}; c.alignment = {vertical:"middle"}; ws.getRow(1).height = 28;
+      ws.mergeCells(2, 1, 2, cols); ws.getCell(2, 1).value = `${inc.titulo} · Cruz Roja Colombiana, Seccional Tolima · generado el ${IncUtil.dma(new Date().toISOString())}`;
+      ws.getCell(2, 1).font = {italic:true, color:{argb:"FF555555"}}; };
+    const encab = (ws, r, l) => { l.forEach((t, i) => { const c = ws.getCell(r, i + 1); c.value = t; c.font = {bold:true, color:{argb:"FFFFFFFF"}};
+      c.fill = {type:"pattern", pattern:"solid", fgColor:{argb:NAVY}}; c.alignment = {wrapText:true, vertical:"middle"}; }); ws.views = [{state:"frozen", ySplit:r}]; };
+    const enlace = (t, u) => ({text:t, hyperlink:u});
+    const link = new URL("incidente.html?id=" + encodeURIComponent(inc.id), location.href).href;
+    const p = inc.punto ? [+inc.punto[0], +inc.punto[1]] : null;
+
+    // 1. Ficha
+    const F = wb.addWorksheet("Ficha del evento"); F.columns = [{width:32}, {width:90}];
+    titulo(F, `${inc.estado === "cerrado" ? "Informe final" : "Informe"} del evento`, 2); encab(F, 3, ["Campo", "Valor"]);
+    const filas = COLS.filter(c => !["Latitud", "Longitud", "Enlace de seguimiento"].includes(c[0])).map(c => [c[0], c[2](inc) ?? ""]);
+    if (p) filas.push(["Latitud (WGS84)", +p[0].toFixed(6)], ["Longitud (WGS84)", +p[1].toFixed(6)], ["Coordenadas (grados, minutos, segundos)", `${dms(p[0], "N", "S")}, ${dms(p[1], "E", "O")}`],
+      ["Ver en el mapa (OpenStreetMap)", enlace("Abrir mapa", `https://www.openstreetmap.org/?mlat=${p[0]}&mlon=${p[1]}#map=16/${p[0]}/${p[1]}`)],
+      ["Ver en Google Maps", enlace("Abrir en Google Maps", `https://www.google.com/maps?q=${p[0]},${p[1]}`)]);
+    const P = inc.personal_cr || (inc.voluntarios_cr || []).map(nombre => ({rol:"Voluntario", nombre}));
+    if (P.length) filas.push(["Personal Cruz Roja", P.map(r => `${r.rol}: ${r.nombre}`).join("; ")]);
+    if ((inc.vehiculos_cr || []).length) filas.push(["Vehículos Cruz Roja", inc.vehiculos_cr.map(v => v.nombre).join(", ")]);
+    filas.push(["Número de actualizaciones", ups.length], ["Fotos y videos", med.length], ["Seguimiento en línea", enlace(link, link)]);
+    filas.forEach((f, i) => { const r = F.getRow(4 + i); r.values = f; r.getCell(1).font = {bold:true}; r.getCell(2).alignment = {wrapText:true, vertical:"top"};
+      if (f[1]?.hyperlink) r.getCell(2).font = {color:{argb:"FF1A5FB4"}, underline:true}; });
+
+    // 2. Actualizaciones (oldest first)
+    const A = wb.addWorksheet("Actualizaciones"); A.columns = [{width:18}, {width:18}, {width:13}, {width:70}, {width:10}, {width:9}, {width:11}, {width:11}, {width:10}];
+    titulo(A, "Línea de tiempo del evento", 9); encab(A, 3, ["Fecha y hora", "Autor", "Estado", "Novedad", "Fallecidos", "Heridos", "Personas afectadas", "Viviendas afectadas", "Fotos / videos"]);
+    const porUpd = {}; for (const m of med) if (m.updId) porUpd[m.updId] = (porUpd[m.updId] || 0) + 1;
+    ups.forEach((u, i) => { const a = u.afectados || {}, r = A.getRow(4 + i);
+      r.values = [IncUtil.dma(u.creado), IncUtil.autor(u.autor), INC_ESTADOS[u.estado] || u.estado || "", u.texto || "", num(a.fallecidos), num(a.heridos), num(a.personas), num(a.viviendas), porUpd[u.id] || ""];
+      r.getCell(4).alignment = {wrapText:true, vertical:"top"}; });
+    if (!ups.length) A.getRow(4).values = ["Sin actualizaciones"];
+
+    // 3. Personal y vehículos
+    const V = wb.addWorksheet("Personal y vehículos"); V.columns = [{width:16}, {width:26}, {width:40}];
+    titulo(V, "Respuesta Cruz Roja", 3); encab(V, 3, ["Tipo", "Rol", "Nombre"]);
+    [...P.map(r => ["Personal", r.rol, r.nombre]), ...(inc.vehiculos_cr || []).map(v => ["Vehículo", v.clase || "", v.nombre])].forEach((f, i) => V.getRow(4 + i).values = f);
+    if (!P.length && !(inc.vehiculos_cr || []).length) V.getRow(4).values = [inc.respcr === "si" ? "Sin personal registrado" : "Sin respuesta Cruz Roja registrada"];
+
+    // 4. Para el mapa: one row per geometry, WKT in WGS84 (EPSG:4326), opens in QGIS as "texto delimitado"
+    const M = wb.addWorksheet("Para el mapa"); M.columns = [{width:34}, {width:16}, {width:12}, {width:12}, {width:80}];
+    titulo(M, "Ubicación (WGS84, EPSG:4326) para el mapa del informe", 5); encab(M, 3, ["Nombre", "Elemento", "Latitud", "Longitud", "WKT"]);
+    let fila = 4;
+    if (p) M.getRow(fila++).values = [inc.titulo, "Punto del evento", +p[0].toFixed(6), +p[1].toFixed(6), `POINT (${p[1].toFixed(6)} ${p[0].toFixed(6)})`];
+    for (const g of geoms(inc.geo)) M.getRow(fila++).values = [inc.titulo, "Área afectada", "", "", wkt(g)];
+    M.getRow(fila + 1).values = ["En QGIS: Capa › Añadir capa › Texto delimitado, geometría WKT (columna E) o X = Longitud, Y = Latitud."];
+    M.getRow(fila + 1).font = {italic:true, color:{argb:"FF555555"}};
+
+    // 5. Fotos (embedded, up to 30)
+    const fotos = med.filter(m => /^image\//.test(m.type || "") || /\.(jpe?g|png|webp)$/i.test(m.name || "")).slice(0, 30);
+    if (fotos.length) {
+      const W = wb.addWorksheet("Fotos"); W.columns = [{width:20}, {width:40}, {width:62}];
+      titulo(W, "Registro fotográfico", 3); encab(W, 3, ["Fecha y hora", "Novedad", "Foto"]);
+      const upd = Object.fromEntries(ups.map(u => [u.id, u]));
+      let r = 4;
+      for (const [k, m] of fotos.entries()) { msg(`Agregando fotos ${k + 1} de ${fotos.length}…`);
+        try { const im = await imagen(m.url), kk = Math.min(1, 420 / im.w, 300 / im.h), h = Math.round(im.h * kk), u = upd[m.updId];
+          W.getRow(r).values = [IncUtil.dma(u?.creado || inc.creado), u ? (u.texto || "").slice(0, 300) : "Evento registrado"]; W.getRow(r).height = h * .76 + 6;
+          W.getRow(r).getCell(2).alignment = {wrapText:true, vertical:"top"};
+          W.addImage(wb.addImage({base64:im.base64, extension:"jpeg"}), {tl:{col:2.05, row:r - 1 + .05}, ext:{width:Math.round(im.w * kk), height:h}, editAs:"oneCell"}); r++; }
+        catch { W.getRow(r++).values = ["", "", "(no se pudo cargar: " + (m.name || "foto") + ")"]; } }
+    }
+    msg("Guardando…");
+    const buf = await wb.xlsx.writeBuffer(), blob = new Blob([buf], {type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+    const f = String(inc.fecha || "").slice(0, 10).split("-").reverse().join("-");
+    const nombre = `informe-evento_${(inc.titulo || "evento").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\w]+/g, "-").replace(/^-|-$/g, "").slice(0, 50)}_${f}.xlsx`;
+    const file = new File([blob], nombre, {type:blob.type});
+    if (/iP(hone|ad)|Macintosh.*Mobile/.test(navigator.userAgent) && navigator.canShare?.({files:[file]})) { try { await navigator.share({files:[file], title:nombre}); msg(""); return; } catch {} }
+    const a = Object.assign(document.createElement("a"), {href:URL.createObjectURL(blob), download:nombre}); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+    msg(`✓ Listo: ${nombre}`);
+  }
+  return {mount, exportar, xlsx, informeEvento};
 })();

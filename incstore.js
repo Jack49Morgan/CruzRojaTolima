@@ -31,7 +31,7 @@ const INC_ESTADOS = {activo:"Activo", controlado:"Controlado", cerrado:"Cerrado"
 Object.defineProperty(INC_ESTADOS, "atencion", {value:"En atención", enumerable:false});
 const INC_AFECT_KEYS = ["fallecidos", "heridos", "personas", "viviendas"];   // "familias" dropped 2026-11-23   // counts kept on each incident
 const INC_MAX_MB = 50;
-const INC_VERSION = 40;   // bump with each change to the incident pages, so phones load the new page instead of a cached copy   // Supabase free plan: 50 MB per file
+const INC_VERSION = 41;   // bump with each change to the incident pages, so phones load the new page instead of a cached copy   // Supabase free plan: 50 MB per file
 
 // Common interface (both stores):
 //   remote, ready(), user(), handle(), setHandle(name), signIn(email, pw), signOut(), onAuth(fn), sendAlert({title, body, url, tag}), smsInfo(), sendSms({texto, prueba}), smsStatus(jobId)
@@ -53,7 +53,12 @@ const INC_AFECT_ICONOS = [
 ];
 // general time of day for an event whose exact time is not known (datos.franja); h = the time stored in "fecha" for sorting
 const INC_FRANJAS = {manana:{t:"Mañana (AM)", h:"09:00"}, tarde:{t:"Tarde (PM)", h:"15:00"}, noche:{t:"Noche", h:"21:00"}, sd:{t:"Hora sin precisar", h:"12:00"}};
+const INC_TIPO_EMOJI = {inundacion:"🌊", avenida:"🌊", deslizamiento:"⛰️", vendaval:"🌪️", incendio:"🔥", incendio_estructural:"🏚️", colapso:"🏚️", volcan:"🌋",
+  sismo:"🫨", accidente:"🚗", desaparecido:"🔎", conflicto:"⚠️", otro:"❗"};
 const IncUtil = {
+  // emoji for the event type and status (WhatsApp message, ficha)
+  tipoEmoji: t => INC_TIPO_EMOJI[t] || "❗",
+  estadoEmoji: e => ({activo:"🔴", controlado:"🟠", cerrado:"⚪", atencion:"🟡"})[e] || "🔴",
   // date of the event, day before month: "07/12/2026 14:30", or "07/12/2026 · Tarde (PM)" when only the part of the day is known.
   // fecha is "YYYY-MM-DDTHH:MM" in Colombia time; anio:false leaves out the year
   fechaEv: (inc, anio = true) => { const f = String(inc?.fecha || ""); if (!f) return "";
