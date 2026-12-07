@@ -1158,6 +1158,7 @@ const fmtLocal = d => { // render in Colombia time
   const c = new Date(d.getTime() - 5*3600e3);
   return c.toISOString().slice(0,16).replace("T"," ");
 };
+const fmtDMY = d => { const f = fmtLocal(d); return `${f.slice(8, 10)}/${f.slice(5, 7)}/${f.slice(0, 4)} ${f.slice(11)}`; };   // dd/mm/aaaa hh:mm (Colombia)
 const soqlTime = d => new Date(d.getTime() - 5*3600e3).toISOString().slice(0,19);
 const fmt = (v, dp=1) => v == null || isNaN(v) ? "—" : (+v).toFixed(dp);
 const cleanName = s => s.replace(/\s*\[\d+\]\s*$/,"").replace(/\s+/g," ").trim();
@@ -1273,7 +1274,7 @@ function renderStatus(){
   const worst = ["roja","naranja","amarilla"].find(k => al[k].length);
   const alPill = worst ? `<span class="pill alert al-${worst}">${ALERTS[worst]} de nivel: ${al[worst].map(u => esc(u.name)).join(", ")}</span>`
     : `<span class="pill ok">Ningún río sobre umbral de alerta IDEAM</span>`;
-  setStatus(`<span class="pill ${cls}">Último dato publicado: ${fmtLocal(latest)} (${age})</span> ${alPill}
+  setStatus(`<span class="pill ${cls}">Último dato publicado: ${fmtDMY(latest)} (${age})</span> ${alPill}
     <span>${stations.length - off} estaciones transmitiendo · <b class="offtxt">${off} sin transmisión</b></span>
     <span>Consultado ${now} hora Colombia · se actualiza cada ${REFRESH_MIN} min</span>`);
 }
@@ -4718,7 +4719,7 @@ function renderMap(){
     if (st) m.on("click", () => openStationPop(st, tip));
     m.addTo(alertLayer);
   }
-  document.getElementById("maptitle").textContent = `Lluvia acumulada en las últimas 24 h (hasta el último dato: ${latest ? fmtLocal(latest) : "…"} hora Colombia)`;
+  document.getElementById("maptitle").textContent = `Lluvia acumulada en las últimas 24 h (hasta el último dato: ${latest ? fmtDMY(latest) : "…"} hora Colombia)`;
 }
 
 const sortVal = (s, k) => k === "src" ? (s.src || "IDEAM") : s[k];
