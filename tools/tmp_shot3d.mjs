@@ -6,10 +6,13 @@ const log = [];
 async function run(name, vp, lat, lon, z, base, mobile){
   const p = await b.newPage({viewport:vp, deviceScaleFactor:mobile ? 2 : 1, isMobile:!!mobile, hasTouch:!!mobile});
   p.on("console", m => log.push(`[${name}] ${m.type()}: ${m.text()}`)); p.on("pageerror", e => log.push(`[${name}] ERR ${e.message}`));
+  await p.route("**/index.html", async r => { const res = await r.fetch(); let t = await res.text();
+    t = t.replace('chart.umd.min.js"></script>', 'chart.umd.min.js"></script><script>L.Map.addInitHook(function(){ if (this.getContainer().id === "map") window.__m = this; });</script>');
+    await r.fulfill({response:res, body:t}); });
   await p.goto("http://localhost:8080/index.html", {waitUntil:"load"});
-  await p.waitForFunction(() => typeof map !== "undefined" && map && window.Edif3D, null, {timeout:60000});
+  await p.waitForFunction(() => window.__m && window.Edif3D, null, {timeout:60000});
   if (base) await p.evaluate(v => localStorage.setItem("satTolima.base3d", v), base);
-  await p.evaluate(([a, o, z]) => { document.getElementById("map").scrollIntoView(); map.setView([a, o], z, {animate:false}); }, [lat, lon, z]);
+  await p.evaluate(([a, o, z]) => { document.getElementById("map").scrollIntoView(); __m.setView([a, o], z, {animate:false}); }, [lat, lon, z]);
   await p.waitForTimeout(3000);
   await p.screenshot({path:`shots3d/${name}-2d.png`});
   await p.click(".l3d a");
