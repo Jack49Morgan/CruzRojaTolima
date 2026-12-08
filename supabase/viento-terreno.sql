@@ -1,6 +1,6 @@
 -- SAT Tolima: viento en el terreno (WindNinja) y riesgo de propagación para Eventos "Incendio forestal".
 -- Pegue todo este archivo en Supabase > SQL Editor > New query y pulse "Run". Se puede correr más de una vez.
--- Requiere schema.sql y practica.sql (función es_practica).
+-- Requiere schema.sql (tabla incidentes).
 --
 -- Una fila por evento. El tablero la crea o la marca "pendiente" (botón 🌬 Viento en el terreno); el GitHub Action
 -- "Viento en el terreno (WindNinja)" la recoge, corre WindNinja y escribe el resultado. Mientras el evento siga Activo,
@@ -18,6 +18,14 @@ create table if not exists public.viento_terreno (
   mensaje      text,                                  -- error, si lo hubo
   resultado    jsonb                                  -- flechas, riesgo por hora, pendiente, combustible (≈ 250 KB)
 );
+
+-- ¿el evento es de práctica? (la misma función de practica.sql; se crea aquí por si esa no se ha corrido)
+create or replace function public.es_practica(inc_id text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce((select (datos->>'practica')::boolean from public.incidentes where id = inc_id), false);
+$$;
+revoke all on function public.es_practica(text) from public;
+grant execute on function public.es_practica(text) to anon, authenticated;
 
 alter table public.viento_terreno enable row level security;
 drop policy if exists "equipo lee" on public.viento_terreno;
