@@ -30,6 +30,8 @@
 .firms .fbtn[aria-pressed=true]{background:#c8102e;color:#fff;border-color:#c8102e}.firms .frange{flex:1;min-width:140px;accent-color:#c8102e}
 .firms .fwhen{font-weight:600}.firms .fchk{display:inline-flex;gap:3px;align-items:center}.firms .sub{opacity:.75}
 .firms .fkey i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-left:4px}.firms .fsq{display:inline-block;width:8px;height:8px;border:2px dashed #e3001b;vertical-align:middle}
+.fcnt span{display:inline-block;min-width:20px;padding:0 5px;border-radius:10px;color:#fff;font:700 13px/20px system-ui,sans-serif;text-align:center;box-shadow:0 0 0 2px #fff,0 1px 3px rgba(0,0,0,.4);text-shadow:0 0 2px rgba(0,0,0,.6)}
+.fdet{border-collapse:collapse;font-size:11px;width:100%}.fdet th,.fdet td{border-bottom:1px solid #ddd;padding:1px 4px;text-align:left;white-space:nowrap;vertical-align:top}.fdet td:last-child{white-space:normal}
 .firms .fx{margin-left:auto;border:0;background:none;font-size:18px;line-height:1;cursor:pointer;color:inherit}
 .firmsctl{background:#fff;color:#222;padding:8px 10px;max-width:min(440px,calc(100vw - 30px));max-height:45vh;overflow:auto;box-shadow:0 1px 6px rgba(0,0,0,.3)}
 .firmsctl.fmin .fbody{display:none}
@@ -45,17 +47,25 @@
     cache = j; cacheAt = Date.now(); return j;
   }
 
-  function popupHtml(p, opt, ref){
+  // every detection (any satellite) inside the clicked spot: the GOES 2 km pixel, or about 1 km around a VIIRS/MODIS point
+  function detList(p, sel){
+    const d = p.sat === "G19" ? .0095 : .006;
+    const near = sel.filter(q => Math.abs(q.lat - p.lat) <= d && Math.abs(q.lon - p.lon) <= d).sort((a, b) => b.ms - a.ms);
+    if (near.length < 2) return "";
+    const rows = near.slice(0, 60).map(q => `<tr><td>${fmtS(q.ms)}</td><td>${esc(SAT[q.sat]?.s === "GOES" ? "GOES-19" : SAT[q.sat]?.n || q.sat)}</td><td>${frpTxt(q.frp)}</td><td>${esc(confTxt(q.r))}</td></tr>`).join("");
+    return `<div style="margin-top:4px"><b>${near.length} detecciones en este punto</b> (ventana elegida, la más reciente arriba):</div>
+      <div style="max-height:180px;overflow:auto"><table class="fdet"><tr><th>Hora</th><th>Satélite</th><th>FRP</th><th>Confianza</th></tr>${rows}</table></div>${near.length > 60 ? `<div class="sub">Se muestran las 60 más recientes.</div>` : ""}`;
+  }
+  function popupHtml(p, opt, ref, sel){
     const s = SAT[p.sat] || {n:p.sat, res:""}, mun = opt.munName ? opt.munName(p.lon, p.lat) : null;
-    const rep = p.n > 1 ? `<div><b>Visto ${p.n} veces</b> entre ${fmt(p.first)} y ${fmt(p.ms)} · FRP máximo ${frpTxt(p.frpMax)}</div>` : "";
+    const rep = p.n > 1 ? `<div><b>Visto ${p.n} veces</b> entre ${fmt(p.first)} y ${fmt(p.ms)} · FRP máximo ${frpTxt(p.frpMax)}</div>` : "", lst = sel ? detList(p, sel) : "";
     return `<div class="flpop"><b>🔥 Foco de calor</b>${mun ? ` · ${esc(mun)}` : ""}
       <div><b>Satélite:</b> ${esc(s.n)} (píxel de ${s.res})</div>
-      <div><b>Detectado:</b> ${fmt(p.ms)} hora Colombia (${ago((ref - p.ms) / 36e5)})</div>${rep}
+      <div><b>${p.n > 1 ? "Última detección" : "Detectado"}:</b> ${fmt(p.ms)} hora Colombia (${ago((ref - p.ms) / 36e5)})</div>${rep}
       <div><b>FRP (potencia radiativa):</b> ${frpTxt(p.frp)}</div>
       <div><b>Confianza:</b> ${esc(confTxt(p.r))}</div>
-      ${p.dn ? `<div><b>Pasada:</b> ${p.dn === "D" ? "de día" : "de noche"}</div>` : ""}
-      <div class="sub">${p.lat.toFixed(4)}, ${p.lon.toFixed(4)} · <a href="https://firms.modaps.eosdis.nasa.gov/map/#d:24hrs;@${p.lon.toFixed(3)},${p.lat.toFixed(3)},12.0z" target="_blank" rel="noopener">Ver en NASA FIRMS</a></div>
-      <div class="sub">Un foco de calor no siempre es un incendio: también puede ser una quema agrícola, una fuente industrial o el volcán. Confirme en terreno.</div></div>`;
+      ${p.dn ? `<div><b>Pasada:</b> ${p.dn === "D" ? "de día" : "de noche"}</div>` : ""}${lst}
+      <div class="sub">${p.lat.toFixed(4)}, ${p.lon.toFixed(4)} · <a href="https://firms.modaps.eosdis.nasa.gov/map/#d:24hrs;@${p.lon.toFixed(3)},${p.lat.toFixed(3)},12.0z" target="_blank" rel="noopener">Ver en NASA FIRMS</a></div></div>`;
   }
 
   // layer(map, opt): opt.box = element for the controls (else a Leaflet control is added), opt.munName(lon, lat) -> name,
@@ -119,10 +129,15 @@
           ? L.rectangle([[p.lat - .009, p.lon - .009], [p.lat + .009, p.lon + .009]], {renderer:rend, color:col, weight:2, fillColor:col, fillOpacity:.25, dashArray:"3 2"})
           : L.circleMarker([p.lat, p.lon], {renderer:rend, radius:rad, color:"#fff", weight:1.2, fillColor:col, fillOpacity:.95});
         m.bindTooltip(`${esc(SAT[p.sat]?.n || p.sat)} · ${fmtS(p.ms)} · FRP ${frpTxt(p.frp)}`, {direction:"top"})
-          .bindPopup(() => popupHtml(p, opt, Date.now()), {maxWidth:Math.min(280, innerWidth - 60)}).addTo(g);
+          .bindPopup(() => popupHtml(p, opt, Date.now(), sel), {maxWidth:Math.min(340, innerWidth - 50)}).addTo(g);
+        // several detections at the same spot: number on top (GOES pixel seen again, or several satellites)
+        const nAt = p.sat === "G19" ? sel.filter(q => Math.abs(q.lat - p.lat) <= .0095 && Math.abs(q.lon - p.lon) <= .0095).length : 0;
+        if (nAt > 1) L.marker([p.lat + .009, p.lon + .009], {pane:"focos", interactive:false, keyboard:false,
+          icon:L.divIcon({className:"fcnt", iconSize:[26, 20], iconAnchor:[13, 10], html:`<span style="background:${col}">${nAt}</span>`})}).addTo(g);
       }
       const inside = opt.onlyIn ? all.filter(p => opt.onlyIn(p.lat, p.lon)) : all, by = {};
       inside.forEach(p => by[p.fam] = (by[p.fam] || 0) + 1);
+      const gDet = inside.filter(p => p.sat === "G19").reduce((a, p) => a + p.n, 0);
       const frpMax = inside.reduce((a, p) => Math.max(a, p.frpMax ?? p.frp ?? 0), 0);
       let top = "";
       if (opt.munName && inside.length) { const bm = {}; inside.forEach(p => { const n = opt.munName(p.lon, p.lat); if (n) bm[n] = (bm[n] || 0) + 1; });
@@ -132,7 +147,7 @@
         : `Ningún foco${opt.onlyIn ? " en la zona" : ""} en esta ventana.`;
       // always show every sensor, also with 0, so "no GOES detections" is not mistaken for "GOES missing"
       const gh = data.fuentes?.goes_hasta ? Date.parse(data.fuentes.goes_hasta) : null;
-      sum.innerHTML += `<br>${FAM.filter(([k]) => st.fams[k]).map(([k]) => `${k}: <b>${by[k] || 0}</b>`).join(" · ")}`
+      sum.innerHTML += `<br>${FAM.filter(([k]) => st.fams[k]).map(([k]) => `${k}: <b>${by[k] || 0}</b>${k === "GOES" && gDet > (by.GOES || 0) ? ` ${by.GOES === 1 ? "píxel" : "píxeles"} (${gDet} detecciones)` : ""}`).join(" · ")}`
         + ` <span class="sub">· FIRMS leído a las ${fmtS(Date.parse(data.gen))}${gh ? ` · última imagen GOES ${fmtS(gh)}` : ""}.</span>`
         + (st.fams.GOES && !by.GOES ? `<br><span class="sub">GOES-19 revisa cada 10 minutos, pero solo ve fuegos grandes o muy calientes (píxel de 2 km); con lluvia y quemas pequeñas es normal que no marque nada.</span>` : "");
     }
