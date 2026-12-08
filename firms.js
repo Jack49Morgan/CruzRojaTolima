@@ -128,9 +128,13 @@
       if (opt.munName && inside.length) { const bm = {}; inside.forEach(p => { const n = opt.munName(p.lon, p.lat); if (n) bm[n] = (bm[n] || 0) + 1; });
         top = Object.entries(bm).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([n, k]) => `${esc(n)} (${k})`).join(", "); }
       sum.innerHTML = inside.length
-        ? `<b>${inside.length}</b> ${inside.length === 1 ? "foco" : "focos"}${opt.onlyIn ? " en la zona" : ""}: ${FAM.filter(([k]) => by[k]).map(([k]) => `${k} ${by[k]}`).join(" · ")}${frpMax ? ` · FRP máx. ${frpTxt(frpMax)}` : ""}${top ? `. Más focos: ${top}` : ""}.`
+        ? `<b>${inside.length}</b> ${inside.length === 1 ? "foco" : "focos"}${opt.onlyIn ? " en la zona" : ""}${frpMax ? ` · FRP máx. ${frpTxt(frpMax)}` : ""}${top ? `. Más focos: ${top}` : ""}.`
         : `Ningún foco${opt.onlyIn ? " en la zona" : ""} en esta ventana.`;
-      sum.innerHTML += ` <span class="sub">Datos de las ${fmtS(Date.parse(data.gen))}.</span>`;
+      // always show every sensor, also with 0, so "no GOES detections" is not mistaken for "GOES missing"
+      const gh = data.fuentes?.goes_hasta ? Date.parse(data.fuentes.goes_hasta) : null;
+      sum.innerHTML += `<br>${FAM.filter(([k]) => st.fams[k]).map(([k]) => `${k}: <b>${by[k] || 0}</b>`).join(" · ")}`
+        + ` <span class="sub">· FIRMS leído a las ${fmtS(Date.parse(data.gen))}${gh ? ` · última imagen GOES ${fmtS(gh)}` : ""}.</span>`
+        + (st.fams.GOES && !by.GOES ? `<br><span class="sub">GOES-19 revisa cada 10 minutos, pero solo ve fuegos grandes o muy calientes (píxel de 2 km); con lluvia y quemas pequeñas es normal que no marque nada.</span>` : "");
     }
     async function refresh(force){
       try { data = await load(force); if (box && !box.querySelector(".firms")) ui(); else if (box) { const rg = box.querySelector(".frange"); rg.max = Math.ceil(Date.now() / 6e5) * 6e5; if (st.live) rg.value = rg.max; } draw(); }
