@@ -1,0 +1,9 @@
+[ibague] warning: GoTrueClient@sat-tolima-auth:0 (2.118.0) 2026-12-08T17:14:52.397Z The "lock" option is deprecated and will be removed in v3. The client now coordinates session refreshes without a lock, so most apps can drop the option. See https://github.com/supabase/supabase-js/blob/master/packages/core/auth-js/migrations/lockless-coordination.md
+[ibague] error: Failed to load resource: the server responded with a status of 404 ()
+[ibague-claro] warning: GoTrueClient@sat-tolima-auth:0 (2.118.0) 2026-12-08T17:15:30.588Z The "lock" option is deprecated and will be removed in v3. The client now coordinates session refreshes without a lock, so most apps can drop the option. See https://github.com/supabase/supabase-js/blob/master/packages/core/auth-js/migrations/lockless-coordination.md
+[ibague-claro] error: Failed to load resource: the server responded with a status of 404 ()
+[ibague-claro] error: Failed to load resource: net::ERR_TIMED_OUT
+[cajamarca-sat] warning: GoTrueClient@sat-tolima-auth:0 (2.118.0) 2026-12-08T17:16:10.136Z The "lock" option is deprecated and will be removed in v3. The client now coordinates session refreshes without a lock, so most apps can drop the option. See https://github.com/supabase/supabase-js/blob/master/packages/core/auth-js/migrations/lockless-coordination.md
+[cajamarca-sat] error: Failed to load resource: the server responded with a status of 404 ()
+[ibague-movil] warning: GoTrueClient@sat-tolima-auth:0 (2.118.0) 2026-12-08T17:16:50.256Z The "lock" option is deprecated and will be removed in v3. The client now coordinates session refreshes without a lock, so most apps can drop the option. See https://github.com/supabase/supabase-js/blob/master/packages/core/auth-js/migrations/lockless-coordination.md
+[ibague-movil] error: Failed to load resource: the server responded with a status of 404 ()
