@@ -1,8 +1,9 @@
-// 🌬 Viento en el terreno (WindNinja) y riesgo de propagación para Eventos "Incendio forestal".
-// El cálculo lo hace el GitHub Action "Viento en el terreno (WindNinja)" (tools/viento_terreno.py) y queda en la tabla
-// public.viento_terreno de Supabase (supabase/viento-terreno.sql). Este archivo lo dibuja en el mapa Leaflet:
-// flechas de viento coloreadas por velocidad, colores de riesgo de propagación, un selector de hora y una ventana al
-// tocar un punto. Necesita Leaflet e IncStore (incstore.js). Lo usa index.html.
+// 🔥 Análisis de incendio en la Planificación de operativo: viento en el terreno (WindNinja), pendiente, orientación al
+// sol, combustible (cobertura) y riesgo de propagación, cada capa por separado.
+// El cálculo lo hace el GitHub Action "Viento en el terreno (WindNinja)" (tools/viento_terreno.py) para el centro del
+// mapa y queda en la tabla public.viento_terreno de Supabase (supabase/viento-terreno.sql), una fila por plan
+// (clave "op-<id del plan>"). Este archivo lo dibuja en el mapa Leaflet con un selector de hora y una ventana al tocar
+// un punto. Necesita Leaflet e IncStore (incstore.js). Lo usa operativo.html.
 // © 2026 Cruz Roja Colombiana, Seccional Tolima.
 "use strict";
 
@@ -16,18 +17,22 @@ window.VientoTerreno = (() => {
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;"})[c]);
   const horaTxt = t => { const [d, h] = t.split("T"); const [y, m, dd] = d.split("-"); return `${dd}/${m} ${h}`; };
 
-  let map = null, actual = null, capa = null, ctl = null, hora = 0, verFlechas = true, verRiesgo = true, sondeo = null, opac = 0.55, mini = innerWidth < 600;   // en celulares el panel empieza pequeño
+  // capas que se pueden prender una por una
+  const CAPAS = [
+    {k:"flechas", n:"🌬 Viento (flechas)"}, {k:"riesgo", n:"🔥 Riesgo de propagación"}, {k:"pend", n:"⛰️ Pendiente"},
+    {k:"sol", n:"☀️ Orientación al sol"}, {k:"cob", n:"🌳 Combustible (cobertura)"}];
+  const PEND = [[5, "#f7f4e9"], [15, "#f2d59a"], [25, "#e9a45f"], [35, "#d3633c"], [45, "#a8322d"], [Infinity, "#6d1a26"]];   // grados
+  const COB_COLOR = {Bosque:"#2f7d32", Arbustal:"#a3a33a", "Pastizal / potrero":"#e8d26a", Cultivos:"#f0a35e", "Zona construida":"#c0392b",
+    "Suelo desnudo":"#b8a58b", "Nieve / hielo":"#eef4f7", Agua:"#2e86c1", Humedal:"#48a999", Manglar:"#1f6f5c", "Musgo / líquenes":"#cfc59a"};
+  let map = null, actual = null, capa = null, ctl = null, hora = 0, sondeo = null, opac = 0.55, mini = innerWidth < 600, pos = "topright";   // en celulares el panel empieza pequeño
+  const ver = {flechas:true, riesgo:true, pend:false, sol:false, cob:false};
 
-  function init(m){
-    map = m;
+  function init(m, opciones = {}){
+    map = m; pos = opciones.posicion || pos;
     let zPrev = null;
     map.on("zoomend", () => { const z = map.getZoom() >= 14; if (actual?.r?.resultado && z !== zPrev) dibujar(); zPrev = z; });
     if (!map.getPane("viento")) { map.createPane("viento").style.zIndex = 420; map.createPane("vientoflechas").style.zIndex = 425; }
   }
-
-  // botón para la tarjeta de un evento (solo Incendio forestal)
-  const boton = inc => inc && inc.tipo === "incendio"
-    ? `<button type="button" class="btn sm" data-viento="${esc(inc.id)}" title="Viento en el terreno (WindNinja) y riesgo de propagación del fuego">🌬 Viento</button>` : "";
 
   async function leer(id, conResultado = true){
     const sb = IncStore.client;
@@ -38,7 +43,7 @@ window.VientoTerreno = (() => {
 
   async function pedir(inc, ll, radio){
     const sb = IncStore.client;
-    const fila = {incidente_id:inc.id, lat:+ll[0], lon:+ll[1], radio_km:radio || 5, estado:"pendiente", pedido:new Date().toISOString(),
+    const fila = {incidente_id:inc.id, lat:+ll[0], lon:+ll[1],   // incidente_id = clave: "op-<plan>" radio_km:radio || 5, estado:"pendiente", pedido:new Date().toISOString(),
       pedido_por:IncStore.handle?.() || IncStore.user?.() || null};
     const {error} = await sb.from("viento_terreno").upsert(fila, {onConflict:"incidente_id"});
     if (error) throw new Error(error.message);
@@ -91,6 +96,24 @@ window.VientoTerreno = (() => {
     actual = null;
   }
 
+  // ---------- sol: qué tanto le pega el sol a cada ladera a esa hora (elevación y azimut aproximados) ----------
+  function solDe(H){
+    const t = new Date(H.t + ":00-05:00"), R = actual.r.resultado;
+    const doy = Math.floor((t - new Date(Date.UTC(t.getUTCFullYear(), 0, 0))) / 864e5), rad = Math.PI / 180;
+    const decl = -23.44 * Math.cos(2 * Math.PI / 365 * (doy + 10)) * rad;
+    const hUTC = t.getUTCHours() + t.getUTCMinutes() / 60, ha = (hUTC + R.lon / 15 - 12) * 15 * rad, la = R.lat * rad;
+    const sinEl = Math.sin(la) * Math.sin(decl) + Math.cos(la) * Math.cos(decl) * Math.cos(ha);
+    const el = Math.asin(sinEl), az = Math.atan2(Math.sin(ha), Math.cos(ha) * Math.sin(la) - Math.tan(decl) * Math.cos(la)) + Math.PI;
+    return {el, az, nubes:H.nubes};
+  }
+  // amarillo/naranja = laderas de frente al sol a esa hora; azul = de espaldas al sol; de noche no hay
+  function solColor(so, orient, pend){
+    if (so.el <= 0) return "#3d4b6b";
+    const z = Math.PI / 2 - so.el, p = pend * Math.PI / 180, o = orient * Math.PI / 180;
+    const cosi = Math.cos(z) * Math.cos(p) + Math.sin(z) * Math.sin(p) * Math.cos(so.az - o), d = cosi - Math.cos(z);
+    return d > .25 ? "#e8590c" : d > .08 ? "#f59f00" : d > -.08 ? "#ffe8a3" : d > -.25 ? "#9ec5e8" : "#4a78b5";
+  }
+
   // ---------- dibujo ----------
   function dibujar(){
     if (capa) { map.removeLayer(capa); capa = null; }
@@ -98,20 +121,25 @@ window.VientoTerreno = (() => {
     const H = R.horas[Math.min(hora, R.horas.length - 1)];
     capa = L.layerGroup();
     const g = R.grilla;
-    if (verRiesgo) {
+    // una imagen por capa de colores (un píxel por celda de 100 m)
+    const raster = colorDe => {
       const cv = document.createElement("canvas"); cv.width = g.nx; cv.height = g.ny;
       const cx = cv.getContext("2d"), img = cx.createImageData(g.nx, g.ny);
       for (let i = 0; i < g.nx * g.ny; i++) {
-        const c = RIESGO[+H.riesgo[i]]?.[1]; if (!c) continue;
+        const c = colorDe(i); if (!c) continue;
         img.data[i * 4] = parseInt(c.slice(1, 3), 16); img.data[i * 4 + 1] = parseInt(c.slice(3, 5), 16); img.data[i * 4 + 2] = parseInt(c.slice(5, 7), 16);
         img.data[i * 4 + 3] = 255; }
       cx.putImageData(img, 0, 0);
       L.imageOverlay(cv.toDataURL(), [[g.s, g.w], [g.n, g.e]], {pane:"viento", opacity:opac, interactive:false, className:"vtpix"}).addTo(capa);
-    }
+    };
+    if (ver.cob) raster(i => COB_COLOR[R.cob_leyenda[R.cob[i]]?.[0]]);
+    if (ver.pend) raster(i => PEND.find(([m]) => R.pend[i] < m)[1]);
+    if (ver.sol) { const so = solDe(H); raster(i => R.pend[i] < 3 ? null : solColor(so, R.orient[i], R.pend[i])); }
+    if (ver.riesgo) raster(i => RIESGO[+H.riesgo[i]]?.[1]);
     // el área calculada recibe los toques (así no se abren a la vez las ventanas de municipio/vereda de abajo)
     L.rectangle([[g.s, g.w], [g.n, g.e]], {pane:"vientoflechas", color:"#0b2a5b", weight:1.5, dashArray:"5 4", fill:true, fillOpacity:0,
       bubblingMouseEvents:false}).on("click", e => { L.DomEvent.stop(e); puntoInfo(e.latlng); }).addTo(capa);
-    if (verFlechas) {
+    if (ver.flechas) {
       const f = R.flechas, dx = (f.e - f.w) / f.nx, dy = (f.n - f.s) / f.ny, porColor = {};
       const kx = 1 / Math.cos(R.lat * Math.PI / 180);
       const paso = map.getZoom() >= 15 ? 1 : map.getZoom() >= 14 ? 1 : 2;     // menos flechas cuando el área se ve pequeña
@@ -156,7 +184,7 @@ window.VientoTerreno = (() => {
   function panel(){
     if (!actual) return;
     if (!ctl) {
-      ctl = L.control({position:"bottomleft"});
+      ctl = L.control({position:pos});
       ctl.onAdd = () => { const d = L.DomUtil.create("div", "vtpanel"); L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d); return d; };
       ctl.addTo(map);
       const el = ctl.getContainer();
@@ -164,13 +192,13 @@ window.VientoTerreno = (() => {
         if (e.target.name === "h") { hora = +e.target.value; dibujar(); panel(); }
         if (e.target.name === "op") { opac = +e.target.value; map.getPane("viento").querySelectorAll(".vtpix").forEach(x => x.style.opacity = opac); }
       });
-      el.addEventListener("change", e => { if (e.target.name === "fl") { verFlechas = e.target.checked; dibujar(); } if (e.target.name === "ri") { verRiesgo = e.target.checked; dibujar(); } });
+      el.addEventListener("change", e => { if (e.target.name in ver) { ver[e.target.name] = e.target.checked; dibujar(); panel(); } });
       el.addEventListener("click", async e => {
         const b = e.target.closest("button"); if (!b) return;
         if (b.dataset.vt === "x") { cerrar(); return; }
         if (b.dataset.vt === "min") { mini = !mini; panel(); return; }
         if (b.dataset.vt === "calc") {
-          if (!actual.ll) { setMsg("El evento no tiene ubicación.", true); return; }
+          const c = map.getCenter(); actual.ll = [c.lat, c.lng];        // el cálculo es para el centro del mapa
           b.disabled = true; setMsg("Enviando el pedido…");
           try { actual.aviso = await pedir(actual.inc, actual.ll, +(el.querySelector("[name=rad]")?.value || 5));
             actual.r = {...(actual.r || {}), estado:"pendiente", pedido:new Date().toISOString(), mensaje:null}; panel(); vigilar(); }
@@ -186,26 +214,29 @@ window.VientoTerreno = (() => {
       : r.estado === "error" ? `⚠️ El último cálculo falló: ${r.mensaje || ""}` : "";
     ctl.getContainer().classList.toggle("min", mini && !!R);
     ctl.getContainer().innerHTML = `
-      <div class="vthd"><b>🌬 Viento en el terreno</b><span>${R ? `<button type="button" class="vtx" data-vt="min" aria-label="${mini ? "Mostrar más" : "Mostrar menos"}" title="${mini ? "Mostrar leyenda y datos" : "Achicar el panel"}">${mini ? "▴" : "▾"}</button> ` : ""}<button type="button" class="vtx" data-vt="x" aria-label="Cerrar">✕</button></span></div>
+      <div class="vthd"><b>🔥 Análisis de incendio</b><span>${R ? `<button type="button" class="vtx" data-vt="min" aria-label="${mini ? "Mostrar más" : "Mostrar menos"}" title="${mini ? "Mostrar leyenda y datos" : "Achicar el panel"}">${mini ? "▴" : "▾"}</button> ` : ""}<button type="button" class="vtx" data-vt="x" aria-label="Cerrar">✕</button></span></div>
       <div class="sub">${esc(actual.inc.titulo || "")}</div>
       ${est ? `<div class="vtest">${esc(est)}</div>` : ""}
       ${R ? `
         <label class="vth">Hora: <b>${esc(horaTxt(H.t))}</b><input type="range" name="h" min="0" max="${R.horas.length - 1}" value="${hora}" step="1"></label>
         <div class="vtclima">Viento general ${Math.round(H.vel0)} km/h del ${card(H.dir0)} · en el terreno hasta <b>${Math.round(H.vmax)} km/h</b><br>
           ${H.temp} °C · humedad ${H.hr} % · nubes ${H.nubes} % · ${R.sin_lluvia} día(s) sin llover · ${R.lluvia7} mm en 7 días</div>
-        <div class="vtchk"><label><input type="checkbox" name="fl"${verFlechas ? " checked" : ""}> Flechas</label>
-          <label><input type="checkbox" name="ri"${verRiesgo ? " checked" : ""}> Riesgo de propagación</label>
-          <label title="Transparencia de los colores de riesgo">◐<input type="range" name="op" min="0.15" max="0.9" step="0.05" value="${opac}"></label></div>
-        <div class="vtleg">${VEL.map(([m, c], i) => `<span><i style="background:${c}"></i>${i ? VEL[i - 1][0] : 0}${m === Infinity ? "+" : "–" + m}</span>`).join("")} <span class="sub">km/h</span></div>
-        <div class="vtleg">${RIESGO.slice(1).map(([n, c]) => `<span><i style="background:${c}"></i>${n}</span>`).join("")}</div>
+        <div class="vtcapas">${CAPAS.map(c => `<label><input type="checkbox" name="${c.k}"${ver[c.k] ? " checked" : ""}> ${c.n}</label>`).join("")}
+          <label title="Transparencia de los colores">◐ Transparencia <input type="range" name="op" min="0.15" max="0.9" step="0.05" value="${opac}"></label></div>
+        ${ver.flechas ? `<div class="vtleg"><b>Viento</b> ${VEL.map(([m, c], i) => `<span><i style="background:${c}"></i>${i ? VEL[i - 1][0] : 0}${m === Infinity ? "+" : "–" + m}</span>`).join("")} <span class="sub">km/h</span></div>` : ""}
+        ${ver.riesgo ? `<div class="vtleg"><b>Riesgo</b> ${RIESGO.slice(1).map(([n, c]) => `<span><i style="background:${c}"></i>${n}</span>`).join("")}</div>` : ""}
+        ${ver.pend ? `<div class="vtleg"><b>Pendiente</b> ${PEND.map(([m, c], i) => `<span><i style="background:${c}"></i>${i ? PEND[i - 1][0] : 0}${m === Infinity ? "+" : "–" + m}°</span>`).join("")}</div>` : ""}
+        ${ver.sol ? `<div class="vtleg"><b>Sol a esta hora</b> <span><i style="background:#e8590c"></i>De frente</span><span><i style="background:#ffe8a3"></i>De lado</span><span><i style="background:#4a78b5"></i>De espaldas</span><span><i style="background:#3d4b6b"></i>Noche</span></div>` : ""}
+        ${ver.cob ? `<div class="vtleg"><b>Cobertura</b> ${Object.entries(COB_COLOR).filter(([n]) => R.cob && Object.values(R.cob_leyenda).some(v => v[0] === n)).map(([n, c]) => `<span><i style="background:${c}"></i>${n}</span>`).join("")}</div>` : ""}
         <div class="sub vtfuente">Toque el área para ver un punto. Riesgo orientativo (pendiente, sol en cada ladera, combustible, sequedad y viento): no reemplaza la evaluación en campo.</div>
         <details class="sub vtfuente"><summary>Fuentes y hora del cálculo</summary>Calculado ${new Date(R.calculado).toLocaleString("es-CO", {day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit"})} · ${esc(R.modelo)} · DEM ${esc(R.dem)} · viento inicial ${esc(R.fuente_viento)} · combustible ${esc(R.combustible)}</details>` : ""}
-      ${puede ? `<div class="vtbtns"><button type="button" class="btn sm redbtn" data-vt="calc"${r && ["pendiente", "corriendo"].includes(r.estado) ? " disabled" : ""}>${R ? "↻ Volver a calcular" : "Calcular ahora"}</button>
+      ${puede ? `<div class="sub">Se calcula para el <b>centro del mapa</b>: ubique el incendio en el centro antes de pulsar.</div>
+        <div class="vtbtns"><button type="button" class="btn sm red redbtn" data-vt="calc"${r && ["pendiente", "corriendo"].includes(r.estado) ? " disabled" : ""}>${R ? "↻ Volver a calcular" : "Calcular ahora"}</button>
         <label class="sub">Área <select name="rad">${[3, 5, 8].map(k => `<option value="${k}"${(r?.radio_km || 5) == k ? " selected" : ""}>${2 * k}×${2 * k} km</option>`).join("")}</select></label></div>
-        ${r && r.estado === "listo" ? `<div class="sub">Mientras el evento siga Activo se recalcula solo cada 3 h.</div>` : ""}`
+        ${r && r.estado === "listo" ? `<div class="sub">Durante 24 h después de pedirlo se recalcula solo cada 3 h con el pronóstico nuevo.</div>` : ""}`
         : !R ? `<div class="sub">Inicie sesión (equipo) para pedir el cálculo.</div>` : ""}
       <div class="vtmsg sub" role="status"></div>`;
   }
 
-  return {init, boton, abrir, cerrar};
+  return {init, abrir, cerrar, abierto:() => !!actual};
 })();

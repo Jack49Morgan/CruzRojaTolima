@@ -1,13 +1,14 @@
--- SAT Tolima: viento en el terreno (WindNinja) y riesgo de propagación para Eventos "Incendio forestal".
+-- SAT Tolima: análisis de incendio (viento en el terreno con WindNinja, pendiente, sol, combustible, riesgo de propagación)
+-- en la Planificación de operativo.
 -- Pegue todo este archivo en Supabase > SQL Editor > New query y pulse "Run". Se puede correr más de una vez.
 -- Requiere schema.sql (tabla incidentes).
 --
--- Una fila por evento. El tablero la crea o la marca "pendiente" (botón 🌬 Viento en el terreno); el GitHub Action
--- "Viento en el terreno (WindNinja)" la recoge, corre WindNinja y escribe el resultado. Mientras el evento siga Activo,
--- el Action la vuelve a calcular cada 3 h con el pronóstico nuevo.
+-- Una fila por plan (columna incidente_id = "op-<id del plan>"). La Planificación la crea o la marca "pendiente"
+-- (🔥 Análisis de incendio > Calcular); el GitHub Action "Viento en el terreno (WindNinja)" la recoge, corre WindNinja y
+-- escribe el resultado, y la vuelve a calcular cada 3 h durante las 24 h siguientes.
 
 create table if not exists public.viento_terreno (
-  incidente_id text primary key references public.incidentes(id) on delete cascade,
+  incidente_id text primary key,                     -- clave: "op-<id del plan>"
   lat          double precision not null,
   lon          double precision not null,
   radio_km     real not null default 5,               -- área de 2×radio de lado
@@ -27,6 +28,9 @@ $$;
 revoke all on function public.es_practica(text) from public;
 grant execute on function public.es_practica(text) to anon, authenticated;
 
+-- si ya corrió la versión anterior (una fila por evento), la clave deja de apuntar a la tabla incidentes
+alter table public.viento_terreno drop constraint if exists viento_terreno_incidente_id_fkey;
+
 alter table public.viento_terreno enable row level security;
 drop policy if exists "equipo lee" on public.viento_terreno;
 drop policy if exists "equipo pide" on public.viento_terreno;
@@ -35,7 +39,7 @@ drop policy if exists "publico lee" on public.viento_terreno;
 create policy "equipo lee" on public.viento_terreno for select to authenticated using (true);
 create policy "equipo pide" on public.viento_terreno for insert to authenticated with check (estado = 'pendiente');
 create policy "equipo vuelve a pedir" on public.viento_terreno for update to authenticated using (true) with check (estado = 'pendiente');
--- la vista pública ve el viento de los eventos reales (no los de práctica), igual que los eventos
+-- un plan compartido por enlace (sin sesión) también ve el análisis; nunca el de un evento de práctica
 create policy "publico lee" on public.viento_terreno for select to anon using (not public.es_practica(incidente_id));
 
 -- el equipo solo escribe el pedido; el resultado lo escribe el Action (llave de servicio)
