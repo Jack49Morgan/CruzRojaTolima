@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Viento en el terreno (WindNinja) + riesgo de propagación de incendios, para Eventos "Incendio forestal".
+"""Viento en el terreno (WindNinja) + riesgo de propagación de incendios, para la Planificación de operativo.
 
 Corre en GitHub Actions (.github/workflows/viento-terreno.yml). Para cada pedido pendiente en la tabla
-public.viento_terreno (supabase/viento-terreno.sql), y cada 3 h para los incendios que siguen Activos:
+public.viento_terreno (supabase/viento-terreno.sql; clave "op-<plan>"), y cada 3 h durante las 24 h siguientes:
   1. recorta el DEM alrededor del evento (Copernicus GLO-30 por defecto; otro DEM con VIENTO_DEM_URL),
   2. pide a Open-Meteo el pronóstico por hora (viento 10 m, temperatura, humedad, nubes) y la lluvia de los últimos 30 días,
   3. corre WindNinja (solucionador de masa conservada, con vientos diurnos de ladera por el sol) para la hora actual y las 12 siguientes,
@@ -283,20 +283,27 @@ def sb(path, method="GET", body=None, prefer=None):
 
 
 def pendientes():
-    rows = sb("viento_terreno?select=incidente_id,lat,lon,radio_km,estado,corrido") or []
+    """filas por calcular: las pedidas ("pendiente") y, cada 3 h, las de las últimas 24 h (planes) o de eventos que siguen Activos"""
+    rows = sb("viento_terreno?select=incidente_id,lat,lon,radio_km,estado,pedido,corrido") or []
     if not rows:
         return []
-    ids = ",".join('"' + r["incidente_id"].replace('"', "") + '"' for r in rows)
-    est = {r["id"]: r["estado"] for r in (sb(f"incidentes?select=id,estado&id=in.({urllib.parse.quote(ids)})") or [])}
-    limite = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=REFRESCO_H, minutes=-10)).isoformat()
+    evs = [r["incidente_id"] for r in rows if not r["incidente_id"].startswith("op-")]
+    est = {}
+    if evs:
+        ids = ",".join('"' + i.replace('"', "") + '"' for i in evs)
+        est = {r["id"]: r["estado"] for r in (sb(f"incidentes?select=id,estado&id=in.({urllib.parse.quote(ids)})") or [])}
+    ahora = dt.datetime.now(dt.timezone.utc)
+    limite = (ahora - dt.timedelta(hours=REFRESCO_H, minutes=-10)).isoformat()
+    hace24 = (ahora - dt.timedelta(hours=24)).isoformat()
     out = []
     for r in rows:
-        if r["incidente_id"] not in est:
-            continue
+        clave = r["incidente_id"]
         if r["estado"] == "pendiente":
             out.append(r)
-        elif est[r["incidente_id"]] == "activo" and r["estado"] in ("listo", "error") and (r["corrido"] or "") < limite:
-            out.append(r)      # incendio todavía activo: pronóstico nuevo cada 3 h
+        elif r["estado"] in ("listo", "error") and (r["corrido"] or "") < limite:
+            vigente = (r["pedido"] or "") > hace24 if clave.startswith("op-") else est.get(clave) == "activo"
+            if vigente:
+                out.append(r)      # pronóstico nuevo cada 3 h
     return out
 
 

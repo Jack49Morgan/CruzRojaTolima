@@ -25,6 +25,8 @@
 <script src="opdem.js?v=1" data-export="inline"></script>
 <script src="opexport.js?v=6" data-export="inline"></script>
 <script src="incexport.js?v=42" data-export="drop"></script>
+<script src="vientoterreno.js?v=2" data-export="drop"></script>
+<script src="edif3d.js?v=1" data-export="drop" defer></script>
 <style>
 :root{
   --bg:#f4f6f5; --panel:#fff; --fg:#17221f; --muted:#5c6b66; --line:#d6dcda;
@@ -314,6 +316,32 @@ dl.info>div{display:contents}
 .ios-app header{padding-top:max(calc(env(safe-area-inset-top) + 22px),64px)}
 /* iPhone Safari: keep map tiles clipped inside the map box (otherwise they can paint over the page after scrolling or zooming) */
 .leaflet-container{isolation:isolate;contain:paint;-webkit-transform:translateZ(0);transform:translateZ(0)}
+/* 🔥 Análisis de incendio (vientoterreno.js) */
+.vtpanel{background:var(--panel);color:var(--fg);border-radius:10px;box-shadow:0 2px 10px #0004;padding:8px 10px;width:300px;max-width:calc(100vw - 30px);max-height:60vh;overflow:auto;font:12.5px/1.35 var(--sans)}
+.vtpanel .vthd{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:14px}
+.vtpanel .vtx{border:1px solid #0002;background:#fff;border-radius:50%;width:24px;height:24px;cursor:pointer;color:#333}
+.vtpanel .vtx:hover{background:#c8102e;color:#fff}
+.vtpanel .vtest{margin:6px 0;padding:5px 7px;border-radius:6px;background:#e6ecf6;color:#0b2a5b}
+.vtpanel .vth{display:block;margin:6px 0 2px}.vtpanel .vth input{width:100%}
+.vtpanel .vtclima{margin:3px 0 5px;color:var(--muted)}
+.vtpanel .vtchk{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin:3px 0}
+.vtpanel .vtchk input[type=range]{width:70px;vertical-align:middle}
+.vtpanel .vtleg{display:flex;flex-wrap:wrap;gap:2px 8px;margin:3px 0;font-size:11.5px}
+.vtpanel .vtleg i{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:3px;vertical-align:-1px}
+.vtpanel .vtfuente{margin-top:5px;font-size:10.5px}
+.vtpanel .vtbtns{display:flex;gap:8px;align-items:center;margin-top:6px}
+.vtpanel .vtmsg.bad{color:var(--bad)}
+.vtpanel.min .vtclima,.vtpanel.min .vtchk,.vtpanel.min .vtleg,.vtpanel.min .vtfuente,.vtpanel.min>.sub:not(.vtmsg){display:none}
+.vtpop div{margin-top:2px}
+.vtpix{image-rendering:pixelated}
+body.sprint .vtpanel .vtbtns,body.sprint .vtpanel .vtx,body.sprint .vtpanel .vth input,body.sprint .vtpanel .vtchk{display:none}
+.vtpanel .vtcapas{display:flex;flex-direction:column;gap:2px;margin:4px 0}
+.vtpanel .vtcapas input[type=range]{width:90px;vertical-align:middle}
+.vtpanel .vtleg b{margin-right:2px}
+.vtpanel .sub{color:var(--muted);font-size:12px}
+.vtpanel.min .vtcapas{display:none}
+.lbtn3d a{font:800 12px/30px system-ui,sans-serif!important;color:#0b2a5b!important;letter-spacing:-.3px}
+.lbtnfire a{font-size:16px!important;line-height:30px!important}
 </style>
 </head>
 <body>
@@ -505,6 +533,7 @@ function openPlan(){
   setBase(d.base || "sat");
   L.control.scale({imperial:false, maxWidth:160}).addTo(map);
   gpsControl();
+  analisisControl();
   $("#dlbtn").hidden = false;
   if (OFFLINE) { $("#saved").hidden = false; setSaved("Sin señal · copia guardada en este celular"); }
   const north = L.control({position:"topright"}); north.onAdd = () => L.DomUtil.create("div", "north"); north.addTo(map);
@@ -1194,6 +1223,29 @@ function gpsControl(){
   c.addTo(map);
   map.on("dragstart", () => { if (gps) { gps.follow = false; document.querySelector(".gpsbtn")?.classList.add("half"); } });
 }
+// ---------- 🏙️ edificaciones en 3D y 🔥 análisis de incendio (WindNinja, pendiente, sol, combustible, riesgo) ----------
+function abrir3D(){
+  if (map.getZoom() < 13) { aviso("🏙️ Acérquese a un casco urbano o vereda (zoom 13 o más) para ver las edificaciones en 3D."); return; }
+  if (window.Edif3D) Edif3D.open(map, D().base);
+}
+function abrirIncendio(){
+  if (!window.VientoTerreno) return;
+  if (VientoTerreno.abierto()) { VientoTerreno.cerrar(); return; }
+  VientoTerreno.abrir({id:"op-" + plan.id, titulo:plan.titulo || "Plan"}, null);
+  if (matchMedia("(max-width:900px)").matches) $("#side")?.classList.add("min");
+}
+function analisisControl(){
+  if (window.VientoTerreno) VientoTerreno.init(map, {posicion:"topright"});
+  const c = L.control({position:"topleft"});
+  c.onAdd = () => { const d = L.DomUtil.create("div", "leaflet-bar lbtn3d"),
+      a = L.DomUtil.create("a", "", d), f = L.DomUtil.create("a", "lbtnfire", d);
+    a.href = f.href = "#"; a.setAttribute("role", "button"); f.setAttribute("role", "button");
+    a.textContent = "3D"; a.title = "Ver las edificaciones en 3D"; f.textContent = "🔥"; f.title = "Análisis de incendio: viento en el terreno, pendiente, sol, combustible y riesgo";
+    L.DomEvent.on(a, "click", e => { L.DomEvent.stop(e); abrir3D(); });
+    L.DomEvent.on(f, "click", e => { L.DomEvent.stop(e); abrirIncendio(); });
+    L.DomEvent.disableClickPropagation(d); return d; };
+  c.addTo(map);
+}
 function paneCapas(){
   const p = $("#p-capas"), d = D();
   p.innerHTML = `<h3>Mapa base</h3><div class="bases">${BASES.map(b => `<label><input type="radio" name="base" value="${b.id}" ${b.id === d.base ? "checked" : ""}>${esc(b.n)}</label>`).join("")}</div>
@@ -1208,6 +1260,8 @@ function paneCapas(){
     ${canEdit ? `<label class="btn ed mfile" style="margin-top:6px">📂 Importar KML, KMZ, SHP o GeoJSON<input type="file" id="vecfile" multiple hidden accept=".kml,.kmz,.zip,.shp,.dbf,.prj,.cpg,.shx,.geojson,.json"></label>
       <div class="muted small ed">Shapefile: el .zip completo, o el .shp junto con el .dbf y el .prj.</div>
       <button class="btn ed" type="button" id="tabcapas" style="margin-top:6px">🗺️ Traer capas del tablero (Vías, salud, cierres)</button>` : ""}
+    <h3>Análisis del terreno</h3><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm" type="button" id="an3d">🏙️ Edificaciones en 3D</button><button class="btn sm" type="button" id="anfire">🔥 Incendio: viento, pendiente, sol, combustible, riesgo</button></div>
+    <div class="muted small">El análisis de incendio se calcula con WindNinja para el centro del mapa (hasta 16×16 km); cada capa se prende por separado.</div>
     <h3>Mostrar</h3><label class="small" style="display:block"><input type="checkbox" id="vz" ${map.hasLayer(elemGroup) ? "checked" : ""}> Zonas, puntos y rutas</label>
     <label class="small" style="display:block"><input type="checkbox" id="vf" ${map.hasLayer(fotoGroup) ? "checked" : ""}> Fotos</label>
     ${campoOn() ? `<label class="small" style="display:block"><input type="checkbox" id="vc2" ${map.hasLayer(campoGroup) ? "checked" : ""}> Aportes de campo</label>` : ""}
@@ -1230,6 +1284,8 @@ function paneCapas(){
     el.querySelector("[data-a=rm]")?.addEventListener("click", async () => { if (!await ask(`¿Quitar la capa "${v.n}"?`)) return;
       d.vectores = d.vectores.filter(x => x !== v); save(); drawVectors(); panes(); }); });
   $("#tabcapas")?.addEventListener("click", tableroDialog);
+  $("#an3d").onclick = abrir3D;
+  $("#anfire").onclick = abrirIncendio;
   $("#vecfile")?.addEventListener("change", ev => { const fs = [...ev.target.files]; ev.target.value = ""; if (fs.length) importVec(fs); });
   $("#vz").onchange = ev => ev.target.checked ? elemGroup.addTo(map) : map.removeLayer(elemGroup);
   $("#vf").onchange = ev => ev.target.checked ? fotoGroup.addTo(map) : map.removeLayer(fotoGroup);
