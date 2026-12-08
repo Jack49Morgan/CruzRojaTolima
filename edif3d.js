@@ -130,7 +130,7 @@
 #edif3d .e3h{position:absolute;right:10px;bottom:28px;z-index:2;background:#0b2a5bdd;color:#fff;border-radius:8px;padding:5px 8px;font-size:12px}
 @media (max-width:600px){#edif3d .e3h{display:none}#edif3d .e3b{flex-wrap:nowrap;overflow-x:auto;width:100%;scrollbar-width:none}#edif3d .e3b button{white-space:nowrap}#edif3d .e3l{font-size:11px;padding:6px 8px}}
 </style>
-<div class="e3t"><button type="button" class="e3x">← Volver al mapa</button><b>🏙️ Edificaciones en 3D</b><span class="e3o"><button type="button" class="e3ed on" title="Mostrar u ocultar las edificaciones">🏠 Edificaciones</button><button type="button" class="e3no" title="Girar el mapa para que el norte quede arriba">⬆ Norte</button></span><span class="e3b">${BASES.map(b => `<button type="button" data-b="${b.id}">${esc(b.n)}</button>`).join("")}</span></div>
+<div class="e3t"><button type="button" class="e3x">← Volver al mapa</button><b>🏙️ Edificaciones en 3D</b><span class="e3o"><button type="button" class="e3ed on" title="Mostrar u ocultar las edificaciones">🏠 Edificaciones</button><button type="button" class="e3no" title="Girar el mapa para que el norte quede arriba">⬆ Norte</button><button type="button" class="e3cap" title="Guardar una imagen de esta vista con el emblema de la Cruz Roja Seccional Tolima">📷 Imagen</button></span><span class="e3b">${BASES.map(b => `<button type="button" data-b="${b.id}">${esc(b.n)}</button>`).join("")}</span></div>
 <div class="e3m"><div id="edif3dmap" style="position:absolute;inset:0"></div><div class="e3p" hidden></div>
 <button type="button" class="e3lo" hidden>🏠 Altura de las edificaciones</button><div class="e3l"><button type="button" class="e3lx" title="Cerrar">✕</button><b>Altura de las edificaciones</b><div class="e3g"></div><div class="e3k">${RAMP.map(r => `<span>${r[0]}${r === RAMP[RAMP.length - 1] ? "+" : ""} m</span>`).join("")}</div><div class="e3n">Cargando…</div></div>
 <div class="e3h">Girar e inclinar: clic derecho y arrastrar · en celular, dos dedos</div></div>`;
@@ -140,6 +140,8 @@
     el.querySelector(".e3lx").onclick = () => { leyCerrada = true; pintarEdif(); };
     el.querySelector(".e3lo").onclick = () => { leyCerrada = false; pintarEdif(); };
     el.querySelector(".e3no").onclick = () => m?.easeTo({bearing:0, duration:800});
+    el.querySelector(".e3cap").onclick = async ev => { const b = ev.currentTarget, t = b.textContent; b.disabled = true; b.textContent = "⏳ Imagen…";
+      try { await captura(); } catch (e) { alert("No se pudo crear la imagen: " + e.message); } b.disabled = false; b.textContent = t; };
     el.querySelectorAll(".e3b button").forEach(b => b.onclick = () => setBase(b.dataset.b));
     document.addEventListener("keydown", e => { if (e.key === "Escape" && !el.hidden && !document.querySelector("dialog[open]")) close(); });
   }
@@ -159,8 +161,7 @@
     if (!m) { m = new maplibregl.Map({container:"edif3dmap", style:styleObj(), ...view, maxPitch:80, attributionControl:{compact:true}});
       m.addControl(new maplibregl.NavigationControl({visualizePitch:true}), "top-right");
       m.on("load", layers);
-      m.on("click", "edif", e => { const p = e.features[0]?.properties; if (!p) return;
-        new maplibregl.Popup({closeButton:true, maxWidth:"260px"}).setLngLat(e.lngLat).setHTML(`<b>🏠 Edificación</b><br>Altura: <b>${p.h.toLocaleString("es-CO", {maximumFractionDigits:1})} m</b><br><span style="color:#666">${p.real ? (p.k ? "Altura real de OpenStreetMap" : "Según el número de pisos en OpenStreetMap (3 m por piso)") : "Altura estimada por el tamaño del techo"}</span>`).addTo(m); });
+      m.on("click", "edif", e => { const p = e.features[0]?.properties; if (!p) return; popupEdif(FC.features[p.i], e.lngLat); });
       m.on("mouseenter", "edif", () => m.getCanvas().style.cursor = "pointer"); m.on("mouseleave", "edif", () => m.getCanvas().style.cursor = "");
     } else { m.setStyle(styleObj()); m.once("styledata", layers); m.resize(); m.jumpTo(view); }
     marcadores(); leyenda();
@@ -180,11 +181,120 @@
       if (x.lat < b.s || x.lat > b.n || x.lon < b.w || x.lon > b.e || feats.length >= MAX_FEATS) continue;
       if (real.some(r => x.lon > r.w && x.lon < r.e && x.lat > r.s && x.lat < r.n && inside(x.lon, x.lat, r.ring))) continue;   // OSM has its height
       feats.push({type:"Feature", properties:{h:altura(x.a), real:false}, geometry:{type:"Polygon", coordinates:[ringOf(x)]}}); est++; }
+    feats.forEach((f, i) => f.properties.i = i);
+    let corr = 0; try { corr = aplicarCorrecciones(feats, await correcciones(b)); } catch (e) {}
     FC = {type:"FeatureCollection", features:feats};
     if (m.getSource("edif")) m.getSource("edif").setData(FC); else layers();
     const big = keys.length > MAX_TILES || feats.length >= MAX_FEATS;
-    note.innerHTML = feats.length ? `${fmt(feats.length)} edificaciones${real.length ? ` · <b>${fmt(real.length)}</b> con altura de OpenStreetMap` : ""}; las demás (${fmt(est)}) con altura estimada por el tamaño del techo (3 a 10 m).${big ? " <b>Área grande:</b> se muestran las del centro; acérquese para ver todas." : ""}<br>Fuentes: Google Open Buildings, Microsoft y OpenStreetMap (Overture Maps) · relieve exagerado 1,3×`
+    note.innerHTML = feats.length ? `${fmt(feats.length)} edificaciones${real.length ? ` · <b>${fmt(real.length)}</b> con altura de OpenStreetMap` : ""}${corr ? ` · <b>${fmt(corr)}</b> corregidas por el equipo` : ""}; las demás (${fmt(est)}) con altura estimada por el tamaño del techo (3 a 10 m).${big ? " <b>Área grande:</b> se muestran las del centro; acérquese para ver todas." : ""}<br>Fuentes: Google Open Buildings, Microsoft y OpenStreetMap (Overture Maps) · relieve exagerado 1,3×`
       : "No hay edificaciones detectadas en esta zona. Acérquese a un casco urbano o vereda poblada.";
+  }
+  // ✏️ heights corrected by the team (supabase/edif-alturas.sql): a point inside the building + its real height; the newest wins
+  const IS = () => typeof IncStore !== "undefined" ? IncStore : null;   // incstore.js declares it with const (not on window)
+  const sb = () => IS()?.client || null;
+  async function correcciones(b){
+    if (!sb()) return [];
+    const {data, error} = await sb().from("edif_alturas").select("id,lat,lon,altura,pisos,autor,creado")
+      .gte("lat", b.s).lte("lat", b.n).gte("lon", b.w).lte("lon", b.e).order("creado").limit(5000);
+    if (error) return []; return data || [];
+  }
+  const bboxOf = ring => { let w = 180, e = -180, s = 90, n = -90; for (const [x, y] of ring) { if (x < w) w = x; if (x > e) e = x; if (y < s) s = y; if (y > n) n = y; } return {w, e, s, n}; };
+  function aplicarCorrecciones(feats, cs){
+    if (!cs.length) return 0; const hechas = new Set();
+    for (const f of feats) { const r = f.geometry.coordinates[0], bb = bboxOf(r);
+      for (const c of cs) if (c.lon > bb.w && c.lon < bb.e && c.lat > bb.s && c.lat < bb.n && inside(c.lon, c.lat, r)) {
+        Object.assign(f.properties, {h:c.altura, corr:1, quien:c.autor || "", cuando:c.creado, pisos:c.pisos || 0}); hechas.add(f.properties.i); } }
+    return hechas.size;
+  }
+  const centro = ring => { const r = ring.slice(0, -1); return [r.reduce((a, p) => a + p[0], 0) / r.length, r.reduce((a, p) => a + p[1], 0) / r.length]; };
+  function popupEdif(f, ll){
+    if (!f) return; const p = f.properties, puede = !!IS()?.user?.() && !!sb();
+    const fuente = p.corr ? `Corregida por el equipo${p.quien ? " (" + esc(p.quien.split("@")[0]) + ")" : ""}${p.cuando ? " el " + new Date(p.cuando).toLocaleDateString("es-CO") : ""}${p.pisos ? ` · ${p.pisos} pisos` : ""}`
+      : p.real ? (p.k ? "Altura real de OpenStreetMap" : "Según el número de pisos en OpenStreetMap (3 m por piso)") : "Altura estimada por el tamaño del techo: puede estar lejos de la real";
+    const pop = new maplibregl.Popup({closeButton:true, maxWidth:"280px"}).setLngLat(ll).setHTML(`<b>🏠 Edificación</b><br>Altura: <b>${(+p.h).toLocaleString("es-CO", {maximumFractionDigits:1})} m</b><br><span style="color:#666">${fuente}</span>
+      ${puede ? `<div class="e3c" style="margin-top:8px;border-top:1px solid #ddd;padding-top:6px"><b style="font-size:12px">✏️ Corregir la altura</b>
+        <div style="display:flex;gap:6px;align-items:center;margin-top:4px;flex-wrap:wrap"><input type="number" min="1" max="90" step="1" placeholder="Pisos" data-pisos style="width:64px"> o
+        <input type="number" min="1" max="300" step="0.5" placeholder="Metros" data-m style="width:72px"> m
+        <button type="button" data-ok style="background:#c8102e;color:#fff;border:0;border-radius:6px;padding:5px 9px;font-weight:600">Guardar</button></div>
+        <div data-msg style="font-size:11px;color:#666;margin-top:3px">Pisos × 3 m si no sabe los metros. Todo el equipo verá la corrección.</div></div>` : `<div style="font-size:11px;color:#666;margin-top:4px">Inicie sesión para corregir la altura.</div>`}`).addTo(m);
+    const el2 = pop.getElement(); if (!puede) return;
+    el2.querySelector("[data-ok]").onclick = async () => {
+      const pisos = Math.round(+el2.querySelector("[data-pisos]").value) || null, metros = +el2.querySelector("[data-m]").value || (pisos ? pisos * 3 : 0), msg = el2.querySelector("[data-msg]");
+      if (!(metros >= 1 && metros <= 300)) { msg.textContent = "Escriba los pisos o los metros."; msg.style.color = "#c8102e"; return; }
+      const [lon, lat] = centro(f.geometry.coordinates[0]);
+      msg.textContent = "Guardando…";
+      const {error} = await sb().from("edif_alturas").insert({lat:+lat.toFixed(7), lon:+lon.toFixed(7), altura:metros, pisos});
+      if (error) { msg.style.color = "#c8102e"; msg.textContent = /relation|does not exist|schema cache/i.test(error.message) ? "Falta correr supabase/edif-alturas.sql en Supabase." : "No se pudo guardar: " + error.message; return; }
+      Object.assign(p, {h:metros, corr:1, quien:IS()?.user?.() || "", cuando:new Date().toISOString(), pisos:pisos || 0});
+      m.getSource("edif")?.setData(FC); pop.remove();
+    };
+  }
+  // 📷 image of the 3D view: header with the Cruz Roja Seccional Tolima emblem, the map (WebGL canvas + the HTML markers),
+  // north arrow, Convenciones and building-height ramp; downloaded as JPG
+  const cargarImg = src => new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ko(new Error("imagen")); i.src = src; });
+  const svgImg = svg => cargarImg("data:image/svg+xml;charset=utf-8," + encodeURIComponent(/xmlns=/.test(svg) ? svg : svg.replace("<svg", '<svg xmlns="http://www.w3.org/2000/svg"')));
+  const fotoMapa = () => new Promise(ok => { m.once("render", () => { const c = m.getCanvas(), cv = document.createElement("canvas");
+    cv.width = c.width; cv.height = c.height; cv.getContext("2d").drawImage(c, 0, 0); ok(cv); }); m.triggerRepaint(); });
+  function envolver(ctx, t, w){ const out = []; let l = ""; for (const p of String(t).split(/\s+/)) { const x = l ? l + " " + p : p; if (ctx.measureText(x).width > w && l) { out.push(l); l = p; } else l = x; } if (l) out.push(l); return out; }
+  async function captura(){
+    const mapa = await fotoMapa(), r = m.getContainer().getBoundingClientRect(), k = mapa.width / r.width;
+    const HEAD = Math.round(58 * k), cv = document.createElement("canvas"); cv.width = mapa.width; cv.height = mapa.height + HEAD;
+    const ctx = cv.getContext("2d"), F = (px, w = 400) => `${w} ${px * k}px Arial,Helvetica,sans-serif`;
+    const cielo = ctx.createLinearGradient(0, HEAD, 0, HEAD + mapa.height * .5); cielo.addColorStop(0, "#9cc3e6"); cielo.addColorStop(1, "#e4eef6");
+    ctx.fillStyle = cielo; ctx.fillRect(0, HEAD, cv.width, mapa.height);   // the WebGL sky is transparent (would turn black in the JPG)
+    ctx.drawImage(mapa, 0, HEAD);
+    // markers (symbols as SVG; emoji and labels as text)
+    for (const mk of mks) { const e = mk.getElement(), q = e.getBoundingClientRect(); if (q.right < r.left || q.left > r.right || q.bottom < r.top || q.top > r.bottom) continue;
+      const svg = e.querySelector("svg");
+      if (svg) { try { const sr = svg.getBoundingClientRect(); ctx.drawImage(await svgImg(svg.outerHTML), (sr.left - r.left) * k, HEAD + (sr.top - r.top) * k, sr.width * k, sr.height * k); } catch {} }
+      const txt = [...e.querySelectorAll("*")].filter(x => !x.closest("svg") && x.children.length === 0 && x.textContent.trim()).concat(e.children.length ? [] : [e]).filter(x => x.textContent.trim());
+      for (const x of txt) { const xr = x.getBoundingClientRect(), cs = getComputedStyle(x), emo = /^\p{Extended_Pictographic}/u.test(x.textContent.trim());
+        const cx = (xr.left + xr.width / 2 - r.left) * k, cy = HEAD + (xr.top + xr.height / 2 - r.top) * k;
+        if (emo && !svg) { ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(cx, cy, Math.max(xr.width, xr.height) / 2 * k, 0, 7); ctx.fill(); ctx.strokeStyle = cs.borderColor || "#c8102e"; ctx.lineWidth = 2 * k; ctx.stroke(); }
+        ctx.font = `${cs.fontWeight} ${parseFloat(cs.fontSize) * k}px Arial,Helvetica,sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        if (!emo) { ctx.lineWidth = 3 * k; ctx.strokeStyle = "#fff"; ctx.lineJoin = "round"; ctx.strokeText(x.textContent.trim(), cx, cy); }
+        ctx.fillStyle = cs.color || "#111"; ctx.fillText(x.textContent.trim(), cx, cy); } }
+    // header
+    ctx.fillStyle = "#c8102e"; ctx.fillRect(0, 0, cv.width, HEAD); ctx.fillStyle = "#0b2a5b"; ctx.fillRect(0, HEAD - 3 * k, cv.width, 3 * k);
+    try { const lg = await cargarImg("emblema-cr-tolima.jpg"); ctx.fillStyle = "#fff"; ctx.fillRect(8 * k, 6 * k, 43 * k, 43 * k); ctx.drawImage(lg, 9 * k, 7 * k, 41 * k, 41 * k); } catch {}
+    ctx.textBaseline = "alphabetic"; ctx.textAlign = "left"; ctx.fillStyle = "#fff";
+    const titulo = X ? X.titulo : "Edificaciones en 3D";
+    ctx.font = F(17, 700); ctx.fillText(titulo, 60 * k, 26 * k, cv.width - 330 * k);
+    ctx.font = F(11.5); ctx.fillText("Vista 3D · SAT Tolima", 60 * k, 44 * k, cv.width - 330 * k);
+    ctx.textAlign = "right"; ctx.font = F(12, 700); ctx.fillText("Cruz Roja Colombiana · Seccional Tolima", cv.width - 12 * k, 26 * k);
+    ctx.font = F(11); ctx.fillText(new Date().toLocaleString("es-CO", {day:"2-digit", month:"2-digit", year:"numeric", hour:"2-digit", minute:"2-digit"}), cv.width - 12 * k, 44 * k);
+    // north arrow, turned with the map
+    const nx = cv.width - 34 * k, ny = HEAD + 34 * k; ctx.fillStyle = "#ffffffe6"; ctx.beginPath(); ctx.arc(nx, ny, 22 * k, 0, 7); ctx.fill();
+    ctx.save(); ctx.translate(nx, ny); ctx.rotate(-m.getBearing() * Math.PI / 180);
+    ctx.fillStyle = "#c8102e"; ctx.beginPath(); ctx.moveTo(0, -16 * k); ctx.lineTo(-7 * k, 4 * k); ctx.lineTo(0, 0); ctx.lineTo(7 * k, 4 * k); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#111"; ctx.font = F(10, 700); ctx.textAlign = "center"; ctx.fillText("N", 0, 15 * k); ctx.restore();
+    // Convenciones (+ building heights)
+    const ley = [...(X?.ley || [])], sw = 16 * k, lw = Math.min(260 * k, cv.width * .45);
+    ctx.font = F(11); const filas = ley.map(it => envolver(ctx, it.n, lw - sw - 30 * k));
+    const hE = verEdif ? 40 * k : 0, alto = 30 * k + filas.reduce((a, f) => a + Math.max(sw + 4 * k, f.length * 13 * k + 4 * k), 0) + hE;
+    if (ley.length || verEdif) {
+      let y = cv.height - alto - 10 * k; const x = 10 * k;
+      ctx.fillStyle = "#fffffff0"; ctx.fillRect(x, y, lw, alto); ctx.strokeStyle = "#0b2a5b55"; ctx.lineWidth = 1 * k; ctx.strokeRect(x, y, lw, alto);
+      ctx.fillStyle = "#c8102e"; ctx.font = F(11, 700); ctx.textAlign = "left"; ctx.fillText(ley.length ? "CONVENCIONES" : "ALTURA DE LAS EDIFICACIONES", x + 10 * k, y + 18 * k); y += 26 * k;
+      for (let i = 0; i < ley.length; i++) { const it = ley[i], lx = x + 10 * k;
+        if (it.sym) { try { ctx.drawImage(await svgImg(it.sym.includes("<svg") ? it.sym : `<svg xmlns="http://www.w3.org/2000/svg" width="30" height="30"><circle cx="15" cy="15" r="13" fill="#fff" stroke="#c8102e" stroke-width="2"/><text x="15" y="20" text-anchor="middle" font-size="15">${esc(it.sym.replace(/<[^>]+>/g, "").trim().slice(0, 4))}</text></svg>`), lx, y, sw, sw); } catch {} }
+        else if (it.line) { ctx.strokeStyle = it.c; ctx.lineWidth = Math.min(5, it.w || 3) * k * .8; ctx.setLineDash(it.d ? [5 * k, 3 * k] : []); ctx.beginPath(); ctx.moveTo(lx, y + sw / 2); ctx.lineTo(lx + sw, y + sw / 2); ctx.stroke(); ctx.setLineDash([]); }
+        else { ctx.globalAlpha = Math.max(.15, it.f ?? .25); ctx.fillStyle = it.c; ctx.fillRect(lx, y, sw, sw); ctx.globalAlpha = 1; ctx.strokeStyle = it.c; ctx.lineWidth = 1.5 * k; ctx.setLineDash(it.d ? [3 * k, 2 * k] : []); ctx.strokeRect(lx, y, sw, sw); ctx.setLineDash([]); }
+        ctx.fillStyle = "#111"; ctx.font = F(11); ctx.textBaseline = "middle"; filas[i].forEach((t, j) => ctx.fillText(t, lx + sw + 7 * k, y + sw / 2 + j * 13 * k)); ctx.textBaseline = "alphabetic";
+        y += Math.max(sw + 4 * k, filas[i].length * 13 * k + 4 * k); }
+      if (verEdif) { const gx = x + 10 * k, gw = lw - 20 * k;
+        if (ley.length) { ctx.fillStyle = "#111"; ctx.font = F(10.5, 700); ctx.fillText("Altura de las edificaciones", gx, y + 10 * k); }
+        const g = ctx.createLinearGradient(gx, 0, gx + gw, 0); RAMP.forEach((c, i) => g.addColorStop(i / (RAMP.length - 1), c[1]));
+        ctx.fillStyle = g; ctx.fillRect(gx, y + 15 * k, gw, 8 * k); ctx.fillStyle = "#555"; ctx.font = F(9.5);
+        RAMP.forEach((c, i) => { ctx.textAlign = i ? i === RAMP.length - 1 ? "right" : "center" : "left"; ctx.fillText(c[0] + (i === RAMP.length - 1 ? "+" : "") + " m", gx + gw * i / (RAMP.length - 1), y + 34 * k); }); ctx.textAlign = "left"; }
+    }
+    ctx.fillStyle = "#ffffffd0"; ctx.font = F(9); ctx.textAlign = "right"; const src = "Relieve: Mapzen/AWS · Edificaciones: Google, Microsoft, OpenStreetMap · Mapa base: " + (BASES.find(x => x.id === base)?.a || "").replace(/<[^>]+>/g, "");
+    const tw = ctx.measureText(src).width; ctx.fillRect(cv.width - tw - 16 * k, cv.height - 16 * k, tw + 16 * k, 16 * k); ctx.fillStyle = "#333"; ctx.fillText(src, cv.width - 8 * k, cv.height - 5 * k);
+    const blob = await new Promise(ok => cv.toBlob(ok, "image/jpeg", .9));
+    const nombre = `3D ${titulo} ${new Date().toISOString().slice(0, 16).replace("T", " ").replace(":", "h")}.jpg`.replace(/[\\/:*?"<>|]/g, "-");
+    const file = new File([blob], nombre, {type:"image/jpeg"});
+    if (navigator.canShare?.({files:[file]}) && /Android|iPhone|iPad/i.test(navigator.userAgent)) { try { await navigator.share({files:[file], title:titulo}); return; } catch (e) { if (e.name === "AbortError") return; } }
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = nombre; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   }
   window.Edif3D = {open};
 })();
