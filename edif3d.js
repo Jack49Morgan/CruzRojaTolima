@@ -13,7 +13,7 @@
     {id:"claro", n:"Claro (póster)", t:ESRI + "Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", a:"Mapa base: Esri", z:16},
     {id:"topo", n:"Topográfico", t:ESRI + "World_Topo_Map/MapServer/tile/{z}/{y}/{x}", a:"Mapa base: Esri", z:19},
   ];
-  const TERRAIN = {type:"raster-dem", tiles:["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"], encoding:"terrarium", tileSize:256, maxzoom:14,
+  const TERRAIN = {type:"raster-dem", tiles:["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"], encoding:"terrarium", tileSize:256, maxzoom:13,   // 13 (~19 m) is plenty for 1.3× relief and halves the tiles to fetch
     attribution:'Relieve: <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Mapzen/AWS Terrain Tiles</a>'};
   const ML = "vendor/maplibre-gl-5.24.1/maplibre-gl";
   const MAX_TILES = 36, MAX_FEATS = 80000;
@@ -45,9 +45,12 @@
   const inside = (x, y, r) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++)
     if ((r[i][1] > y) !== (r[j][1] > y) && x < (r[j][0] - r[i][0]) * (y - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; return c; };
 
+  // base map: while a tile loads, the ground shows a colour close to the map (not white), and tiles appear without the fade
+  const FONDO = {osm:"#eae6dd", sat:"#4b5442", claro:"#e8e8e6", topo:"#e9e7dc"};
+  const baseSrc = st => ({type:"raster", tiles:[st.t], tileSize:256, attribution:st.a, maxzoom:st.z});
+  const baseLyr = st => ({id:"base", type:"raster", source:"base", paint:{"raster-fade-duration":0, ...(st.id === "claro" ? {"raster-saturation":-.4, "raster-brightness-min":.08} : {})}});
   function styleObj(){ const st = BASES.find(x => x.id === base) || BASES[0];
-    return {version:8, sources:{base:{type:"raster", tiles:[st.t], tileSize:256, attribution:st.a, maxzoom:st.z}}, layers:[{id:"base", type:"raster", source:"base",
-      paint:st.id === "claro" ? {"raster-saturation":-.4, "raster-brightness-min":.08} : {}}]}; }
+    return {version:8, sources:{base:baseSrc(st)}, layers:[{id:"fondo", type:"background", paint:{"background-color":FONDO[st.id] || "#eae6dd"}}, baseLyr(st)]}; }
   let FC = {type:"FeatureCollection", features:[]};
   // extra (Planificación): what the 2D map has drawn: {titulo, feats: GeoJSON, marks: [{ll, html, cls, w, h, ax, ay, title, z}], imgs: [{url, op, c}], ley: [...]}
   let X = null, mks = [];
@@ -104,8 +107,13 @@
     el.querySelector(".e3l").hidden = !verEdif || leyCerrada;
     el.querySelector(".e3lo").hidden = !verEdif || !leyCerrada;
     if (m?.getLayer("edif")) m.setLayoutProperty("edif", "visibility", verEdif ? "visible" : "none"); }
+  // change only the base tiles: relief, buildings and the plan's layers stay loaded
   function setBase(id){ base = id; try { localStorage.setItem("satTolima.base3d", id); } catch (e) {}
-    m.setStyle(styleObj()); m.once("styledata", layers); el.querySelectorAll(".e3b button").forEach(b => b.classList.toggle("on", b.dataset.b === id)); }
+    el.querySelectorAll(".e3b button").forEach(b => b.classList.toggle("on", b.dataset.b === id));
+    const st = BASES.find(x => x.id === id) || BASES[0];
+    if (!m.isStyleLoaded() || !m.getLayer("fondo")) { m.setStyle(styleObj()); m.once("styledata", layers); return; }
+    m.removeLayer("base"); m.removeSource("base"); m.addSource("base", baseSrc(st));
+    m.addLayer(baseLyr(st), m.getStyle().layers[1]?.id); m.setPaintProperty("fondo", "background-color", FONDO[st.id] || "#eae6dd"); }
 
   function build(){
     el = document.createElement("div"); el.id = "edif3d"; el.hidden = true;
@@ -157,13 +165,16 @@
     el.hidden = false; const note = el.querySelector(".e3n"); note.textContent = "Cargando…";
     const c = lmap.getCenter(), z = lmap.getZoom(), v = lmap.getBounds();
     try { await loadML(); } catch (e) { note.textContent = e.message; return; }
-    const view = {center:[c.lng, c.lat], zoom:Math.max(z - .4, X ? 11 : 13), pitch:60, bearing:-18};
-    if (!m) { m = new maplibregl.Map({container:"edif3dmap", style:styleObj(), ...view, maxPitch:80, attributionControl:{compact:true}});
+    const view = {center:[c.lng, c.lat], zoom:Math.max(z - .4, X ? 11 : 13), pitch:55, bearing:-18};   // a bit less tilt: fewer far tiles at the horizon
+    if (!m) { m = new maplibregl.Map({container:"edif3dmap", style:styleObj(), ...view, maxPitch:80, attributionControl:{compact:true},
+        fadeDuration:0, maxTileCacheSize:1500, pixelRatio:Math.min(devicePixelRatio || 1, 2), refreshExpiredTiles:false});
       m.addControl(new maplibregl.NavigationControl({visualizePitch:true}), "top-right");
       m.on("load", layers);
       m.on("click", "edif", e => { const p = e.features[0]?.properties; if (!p) return; popupEdif(FC.features[p.i], e.lngLat); });
       m.on("mouseenter", "edif", () => m.getCanvas().style.cursor = "pointer"); m.on("mouseleave", "edif", () => m.getCanvas().style.cursor = "");
-    } else { m.setStyle(styleObj()); m.once("styledata", layers); m.resize(); m.jumpTo(view); }
+    } else { m.resize(); m.jumpTo(view);   // same map again: keep the tiles already loaded, only redraw the plan's layers
+      if (m.getSource("base")?.tiles?.[0] !== (BASES.find(x => x.id === base) || BASES[0]).t) setBase(base);
+      if (m.isStyleLoaded()) extras(); else m.once("idle", layers); }
     marcadores(); leyenda();
 
     // buildings of the area the 2D map shows (a margin around it so tilting does not show an empty edge)
