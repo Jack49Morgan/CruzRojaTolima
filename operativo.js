@@ -106,7 +106,13 @@ const OP_CAMPO = {
   waypoint:    {n:"Waypoint (dónde estaba a esa hora)", c:"#7b2cbf"},
   ubicacion:   {n:"Ubicación de integrante", c:"#1a73e8"},
 };
+// 📡 Seguir en campo: institución de quien comparte su ubicación; va como emoji al inicio de su nombre (sin emoji = Cruz Roja)
+const OP_SEGUIR = [{k:"cr", n:"Cruz Roja", e:"⛑️", c:"#1a73e8"}, {k:"bom", n:"Bomberos", e:"🧑‍🚒", c:"#b71c1c"},
+  {k:"dc", n:"Defensa Civil", e:"🦺", c:"#f47b20"}, {k:"otro", n:"Otro", e:"🧑", c:"#5c6b73"}];
+const seguirInst = nombre => OP_SEGUIR.slice(1).find(i => String(nombre || "").startsWith(i.e)) || OP_SEGUIR[0];
 function campoSymbol(tipo, size = 30, nombre){
+  const si = tipo === "ubicacion" ? seguirInst(nombre) : null;
+  if (si && si.k !== "cr") return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 30 30"><circle cx="15" cy="15" r="13.6" fill="#fff" stroke="${si.c}" stroke-width="2.4"/><text x="15" y="20.2" text-anchor="middle" font-size="15">${si.e}</text></svg>`;
   const house = (fill, extra) => `<path d="M15 4.5 L26 13.5 H23 V25.5 H7 V13.5 H4 Z" fill="${fill}" stroke="#000" stroke-width="1.4" stroke-linejoin="round"/>${extra}`;
   const b = tipo === "fallecido" ? `<circle cx="15" cy="15" r="13.4" fill="#111" stroke="#fff" stroke-width="1.6"/><path d="M13.4 6.5h3.2v5h5v3.2h-5v9.8h-3.2v-9.8h-5v-3.2h5z" fill="#fff"/>`
     : tipo === "dano_parcial" ? house("#f4a300", `<path d="M15.5 13 L13 17 L16 19 L13.5 24" fill="none" stroke="#000" stroke-width="1.6" stroke-linejoin="round"/>`)

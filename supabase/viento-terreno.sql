@@ -47,3 +47,6 @@ grant select on public.viento_terreno to authenticated, anon;
 grant insert (incidente_id, lat, lon, radio_km, estado, pedido, pedido_por) on public.viento_terreno to authenticated;
 grant update (incidente_id, lat, lon, radio_km, estado, pedido, pedido_por) on public.viento_terreno to authenticated;
 
+-- el GitHub Action entra con la clave service_role: en proyectos nuevos de Supabase esa clave no recibe permisos solos
+grant select, insert, update, delete on public.viento_terreno to service_role;
+grant select on public.incidentes to service_role;

@@ -21,13 +21,13 @@
 <script src="mapadd.js?v=2" data-export="drop"></script>
 <script src="vendor/geotiff-2.1.3/geotiff.js" data-export="inline"></script>
 <script src="voluntario-cr.js?v=2" data-export="inline"></script>
-<script src="operativo.js?v=11" data-export="inline"></script>
+<script src="operativo.js?v=12" data-export="inline"></script>
 <script src="opdem.js?v=1" data-export="inline"></script>
 <script src="opexport.js?v=6" data-export="inline"></script>
 <script src="incexport.js?v=42" data-export="drop"></script>
 <script src="vientoterreno.js?v=3" data-export="drop"></script>
 <script src="firms.js?v=1" data-export="drop"></script>
-<script src="edif3d.js?v=3" data-export="drop" defer></script>
+<script src="edif3d.js?v=4" data-export="drop" defer></script>
 <style>
 :root{
   --bg:#f4f6f5; --panel:#fff; --fg:#17221f; --muted:#5c6b66; --line:#d6dcda;
@@ -1662,6 +1662,7 @@ function campoStart(){
     $("#cfoto").onchange = ev => { const f = ev.target.files[0]; ev.target.value = ""; if (f) campoFoto(f); };
     addEventListener("online", () => { colaEnviar(); trazaEnviar(); }); colaMostrar();
     if (QS.get("n") && !LS.get("satTolima.op.nombre")) LS.set("satTolima.op.nombre", QS.get("n").slice(0, 60));
+    if (QS.get("seguir")) LS.set("satTolima.op.inst", OP_SEGUIR.some(i => i.k === QS.get("i")) ? QS.get("i") : "cr");
     nombreChip(); if (QS.get("seguir")) seguirAviso(); else if (!LS.get("satTolima.op.nombre")) setTimeout(() => miNombre(), 600); }
   campoPoll();
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") campoPoll(); });
@@ -1782,8 +1783,14 @@ async function miNombre(cambiar){
   let n = LS.get("satTolima.op.nombre");
   if (!n || cambiar) { const v = await askText("Su nombre y cargo (así lo verá el equipo en el mapa). Ej.: Laura Gómez · Cruz Roja", n || "");
     if (v === null) return cambiar ? n : null; n = v.trim().slice(0, 60) || n || "Integrante"; LS.set("satTolima.op.nombre", n);
-    if (ubic) ubic.autor = n; }
-  nombreChip(); return n;
+    if (ubic) ubic.autor = conInst(n); }
+  nombreChip(); return conInst(n);
+}
+// the institution chosen in the 📡 link (Bomberos, Defensa Civil, Otro) goes as an emoji before the name; Cruz Roja = no emoji
+function conInst(n){
+  const i = OP_SEGUIR.find(x => x.k === LS.get("satTolima.op.inst"));
+  if (!n || !i || i.k === "cr" || n.startsWith(i.e)) return n;
+  return (i.e + " " + n).slice(0, 60);
 }
 function nombreChip(){ const b = $("#cnombre"), n = LS.get("satTolima.op.nombre"); if (!b || !(TOKEN && APORTES)) return;
   b.hidden = false; b.textContent = n ? `👤 ${n} ✎` : "👤 Escriba su nombre"; b.onclick = () => miNombre(true); }
@@ -2017,12 +2024,14 @@ $("#seguirbtn").onclick = async () => {
   dialog("📡 Seguir a alguien en campo", `
     <div class="small muted">Se crea un enlace para esa persona. Al abrirlo en su celular toca <b>📍 Empezar a compartir</b> y su ubicación y su recorrido aparecen en vivo en este mapa (se actualiza cada 12 s). No necesita cuenta ni instalar nada. También puede enviar fotos y marcas de campo.</div>
     <label class="f" style="margin-top:10px"><span>Nombre de la persona</span><input id="sgnom" maxlength="60" placeholder="Ej.: Laura Gómez · Cruz Roja"></label>
+    <div class="f"><span>Institución</span><div id="sginst" style="display:flex;gap:6px;flex-wrap:wrap">${OP_SEGUIR.map((i, n) => `<label class="btn sm" style="gap:4px"><input type="radio" name="sginst" value="${i.k}"${n ? "" : " checked"}> ${i.e} ${esc(i.n)}</label>`).join("")}</div></div>
     <label class="f"><span>El enlace vence</span><select id="sgdias"><option value="1" selected>En 1 día</option><option value="3">En 3 días</option><option value="7">En 7 días</option></select></label>
     <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn red" type="button" id="sgnew">Crear enlace</button></div>
     <div id="sgout" style="margin-top:10px"></div>`, [["Cerrar"]]);
   $("#sgnew").onclick = async () => { const b = $("#sgnew"), nom = $("#sgnom").value.trim(); b.disabled = true;
     try { save(true); const l = await OpStore.addLink(plan.id, +$("#sgdias").value, true);
-      const u = OpStore.shareUrl(l.token) + "&seguir=1" + (nom ? "&n=" + encodeURIComponent(nom) : "");
+      const inst = $("#sginst input:checked")?.value || "cr";
+      const u = OpStore.shareUrl(l.token) + "&seguir=1" + (inst !== "cr" ? "&i=" + inst : "") + (nom ? "&n=" + encodeURIComponent(nom) : "");
       const txt = `📡 *Seguimiento en campo · ${plan.titulo}*\n${nom ? "Hola " + nom.split("·")[0].trim() + ". " : ""}Abra este enlace y toque «📍 Empezar a compartir» para que el equipo vea su ubicación y su recorrido en vivo. Deje la página abierta.\n${u}`;
       $("#sgout").innerHTML = `<code style="word-break:break-all;font-size:12px">${esc(u)}</code>
         <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><a class="btn red" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(txt)}">📤 WhatsApp</a><button class="btn" type="button" id="sgcopy">Copiar</button>${navigator.share ? `<button class="btn" type="button" id="sgsh">Más…</button>` : ""}</div>
