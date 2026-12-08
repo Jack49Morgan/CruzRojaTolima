@@ -1,0 +1,47 @@
+name: Focos de calor (NASA FIRMS + GOES-19)
+# Every 10 minutes: VIIRS (S-NPP, NOAA-20, NOAA-21) and MODIS detections from the NASA FIRMS 7-day files, plus the
+# GOES-19 (GOES East) ABI fire detections published every 10 minutes on NOAA's open AWS bucket, for Tolima and
+# surroundings. Publishes focos.json on the branch "focos-datos" (one commit, replaced each run, so main's history and
+# the Pages deploys are not touched). The map and Planificación de operativo read
+# https://raw.githubusercontent.com/<repo>/focos-datos/focos.json. No key or secret needed.
+# GitHub can run scheduled jobs a few minutes late.
+on:
+  schedule:
+    - cron: "2-59/10 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/focos-firms.yml
+      - tools/firms_focos.py
+permissions:
+  contents: write
+concurrency:
+  group: focos-firms
+  cancel-in-progress: false
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Leer la copia anterior (focos GOES ya leídos)
+        run: |
+          git fetch --depth=1 origin focos-datos 2>/dev/null && git show FETCH_HEAD:focos.json > "$RUNNER_TEMP/anterior.json" || echo '{}' > "$RUNNER_TEMP/anterior.json"
+      - name: Instalar lector de NetCDF
+        run: pip install --quiet netCDF4 numpy
+      - name: Consultar FIRMS y GOES-19
+        run: python3 tools/firms_focos.py "$RUNNER_TEMP/anterior.json" "$RUNNER_TEMP/salida/focos.json"
+      - name: Publicar en la rama focos-datos
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP"
+          [ -f salida/focos.json ] || { echo "Nada que publicar."; exit 0; }
+          cd salida
+          git init -q -b focos-datos
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add focos.json
+          git commit -q -m "Focos de calor (FIRMS, GOES-19)"
+          git push -q -f "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" focos-datos

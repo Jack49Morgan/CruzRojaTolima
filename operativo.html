@@ -26,6 +26,7 @@
 <script src="opexport.js?v=6" data-export="inline"></script>
 <script src="incexport.js?v=42" data-export="drop"></script>
 <script src="vientoterreno.js?v=3" data-export="drop"></script>
+<script src="firms.js?v=1" data-export="drop"></script>
 <script src="edif3d.js?v=3" data-export="drop" defer></script>
 <style>
 :root{
@@ -107,6 +108,7 @@ dl.info dd{margin:0;white-space:pre-wrap}
 .bar{height:6px;background:var(--line);border-radius:4px;overflow:hidden;margin:8px 0}
 .bar i{display:block;height:100%;width:0;background:var(--red);transition:width .2s}
 
+#anfocos[aria-pressed=true]{background:#c8102e;color:#fff;border-color:#c8102e}
 /* map overlays */
 #hint{position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:1000;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:7px 10px;box-shadow:0 2px 10px #0003;display:flex;gap:8px;align-items:center;font-size:13.5px;max-width:calc(100% - 120px)}
 #campo{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);z-index:1001;display:flex;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:5px;box-shadow:0 2px 12px #0004;max-width:calc(100% - 16px)}
@@ -1292,8 +1294,8 @@ function paneCapas(){
       <div class="muted small">${vecResumen(v)}${v.origen ? " · " + esc(v.origen) : ""}</div></div>`).join("") || `<div class="muted small">Sin capas importadas.</div>`}
     ${canEdit ? `<label class="btn ed mfile" style="margin-top:6px">📂 Importar KML, KMZ, SHP o GeoJSON<input type="file" id="vecfile" multiple hidden accept=".kml,.kmz,.zip,.shp,.dbf,.prj,.cpg,.shx,.geojson,.json"></label>
       <div class="muted small ed">Shapefile: el .zip completo, o el .shp junto con el .dbf y el .prj.</div>
-      <button class="btn ed" type="button" id="tabcapas" style="margin-top:6px">🗺️ Traer capas del tablero (Vías, salud, cierres)</button>` : ""}
-    <h3>Análisis del terreno</h3><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm" type="button" id="an3d">🏙️ Edificaciones en 3D</button><button class="btn sm" type="button" id="anfire">🔥 Incendio: viento, pendiente, sol, combustible, riesgo</button></div>
+      <button class="btn ed" type="button" id="tabcapas" style="margin-top:6px">🗺️ Traer capas del tablero (Vías, salud, cierres, focos)</button>` : ""}
+    <h3>Análisis del terreno</h3><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm" type="button" id="an3d">🏙️ Edificaciones en 3D</button><button class="btn sm" type="button" id="anfocos" aria-pressed="false">🛰️ Focos de calor en vivo (NASA FIRMS + GOES)</button><button class="btn sm" type="button" id="anfire">🔥 Incendio: viento, pendiente, sol, combustible, riesgo</button></div>
     <div class="muted small">El análisis de incendio se calcula con WindNinja para el centro del mapa (hasta 16×16 km); cada capa se prende por separado.</div>
     <h3>Mostrar</h3><label class="small" style="display:block"><input type="checkbox" id="vz" ${map.hasLayer(elemGroup) ? "checked" : ""}> Zonas, puntos y rutas</label>
     <label class="small" style="display:block"><input type="checkbox" id="vf" ${map.hasLayer(fotoGroup) ? "checked" : ""}> Fotos</label>
@@ -1319,6 +1321,10 @@ function paneCapas(){
   $("#tabcapas")?.addEventListener("click", tableroDialog);
   $("#an3d").onclick = abrir3D;
   $("#anfire").onclick = abrirIncendio;
+  const fb = $("#anfocos"); fb.setAttribute("aria-pressed", String(!!focosL && map.hasLayer(focosL)));
+  fb.onclick = () => { if (!window.FocosFirms) return aviso("No se pudo cargar la capa de focos de calor.");
+    focosL ||= FocosFirms.layer(map, {position:"bottomleft", onlyIn:(lat, lon) => map.getBounds().contains([lat, lon])});
+    map.hasLayer(focosL) ? map.removeLayer(focosL) : focosL.addTo(map); fb.setAttribute("aria-pressed", String(map.hasLayer(focosL))); };
   $("#vecfile")?.addEventListener("change", ev => { const fs = [...ev.target.files]; ev.target.value = ""; if (fs.length) importVec(fs); });
   $("#vz").onchange = ev => ev.target.checked ? elemGroup.addTo(map) : map.removeLayer(elemGroup);
   $("#vf").onchange = ev => ev.target.checked ? fotoGroup.addTo(map) : map.removeLayer(fotoGroup);
@@ -1348,6 +1354,7 @@ function drawVectors(){
       l.addTo(g); }
     lyrVec[v.id] = g; g.addTo(vecGroup); }
 }
+let focosL = null;   // focos de calor en vivo (firms.js): no se guardan en el plan; "Traer capas del tablero" copia una foto
 // ---------- capas del tablero principal: se copian al plan solo en la zona que se ve en el mapa (así el plan no pesa de más) ----------
 const TAB_VIA = [["Vías primarias", "#d50000", 4], ["Vías secundarias", "#ff8f00", 3], ["Vías terciarias o veredales", "#7b4a2a", 2], ["Caminos o trochas", "#a1887f", 1.5]];
 const TAB_CAPAS = {
@@ -1368,6 +1375,18 @@ const TAB_CAPAS = {
     const D = await (await fetch("data/cierres-viales.json", {cache:"no-cache"})).json();
     const f = (D.cierres || []).filter(c => Array.isArray(c.ll) && bb.contains(c.ll)).map(c => ({t:"p", n:`${c.cond || "Cierre"}: ${c.via || ""}`, g:c.ll, a:{Vía:c.via, Kilómetro:c.km, Motivo:c.motivo, Alterna:c.alterna}}));
     return f.length ? [{n:"Cierres viales", c:"#d00000", w:2, o:.2, lb:true, f, origen:"Tablero · INVÍAS"}] : []; }},
+  focos:{n:"🔥 Focos de calor, últimas 48 h (NASA FIRMS + GOES-19)", d:"Copia fija de los focos detectados; para verlos en vivo use 🛰️ en Análisis del terreno", async make(bb){
+    const D = await FocosFirms.load(true), desde = Date.now() - 48 * 36e5, S = FocosFirms.SAT;
+    // GOES repeats the same 2 km pixel every 10 minutes: one point per pixel (last detection, times seen, highest FRP)
+    const by = new Map();
+    for (const p of D.f) { if (p.ms < desde || !bb.contains([p.lat, p.lon])) continue;
+      const k = p.sat === "G19" ? "g" + p.lat + "," + p.lon : by.size + "p", q = by.get(k);
+      if (!q) by.set(k, {...p, n:1, first:p.ms, max:p.frp}); else { q.n++; q.first = Math.min(q.first, p.ms); if ((p.frp ?? -1) > (q.max ?? -1)) q.max = p.frp; if (p.ms > q.ms) Object.assign(q, {ms:p.ms, frp:p.frp, r:p.r}); } }
+    const f = [...by.values()].map(p => ({t:"p", n:`Foco ${FocosFirms.fmt(p.ms)}`, g:[p.lat, p.lon], a:Object.fromEntries(Object.entries({Satélite:S[p.sat]?.n || p.sat,
+      "Detectado (hora Colombia)":p.n > 1 ? `${FocosFirms.fmt(p.first)} a ${FocosFirms.fmt(p.ms)} (${p.n} veces)` : FocosFirms.fmt(p.ms),
+      "FRP (potencia radiativa)":FocosFirms.frpTxt(p.frp) + (p.n > 1 ? ` · máx. ${FocosFirms.frpTxt(p.max)}` : ""), Confianza:FocosFirms.confTxt(p.r),
+      Pasada:p.dn === "D" ? "de día" : p.dn === "N" ? "de noche" : ""}).filter(([, x]) => x))}));
+    return f.length ? [{n:"Focos de calor (FIRMS + GOES), copia " + FocosFirms.fmt(Date.now()), c:"#e3001b", w:2, o:.2, lb:false, f, origen:"Tablero · NASA FIRMS / NOAA GOES-19"}] : []; }},
 };
 function tableroDialog(){
   dialog("🗺️ Traer capas del tablero", `<p class="small" style="margin-top:0">Se copian al plan solo los elementos de la <b>zona que se ve ahora en el mapa</b> (acerque o aleje el mapa antes si hace falta). Después se pueden ocultar, cambiar de color o quitar como cualquier capa importada.</p>
