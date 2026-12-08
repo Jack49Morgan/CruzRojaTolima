@@ -7,7 +7,7 @@ name: Viento en el terreno (WindNinja)
 # Arranca al instante desde la función viento-terreno de Supabase; si no, la revisión cada 10 min lo recoge.
 on:
   schedule:
-    - cron: "*/10 * * * *"
+    - cron: "4-59/10 * * * *"   # minutos 4, 14, 24…: GitHub suele saltarse los horarios en punto o en 0
   workflow_dispatch:
 permissions:
   contents: read

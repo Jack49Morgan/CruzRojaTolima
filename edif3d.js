@@ -159,8 +159,7 @@
     if (!m) { m = new maplibregl.Map({container:"edif3dmap", style:styleObj(), ...view, maxPitch:80, attributionControl:{compact:true}});
       m.addControl(new maplibregl.NavigationControl({visualizePitch:true}), "top-right");
       m.on("load", layers);
-      m.on("click", "edif", e => { const p = e.features[0]?.properties; if (!p) return;
-        new maplibregl.Popup({closeButton:true, maxWidth:"260px"}).setLngLat(e.lngLat).setHTML(`<b>🏠 Edificación</b><br>Altura: <b>${p.h.toLocaleString("es-CO", {maximumFractionDigits:1})} m</b><br><span style="color:#666">${p.real ? (p.k ? "Altura real de OpenStreetMap" : "Según el número de pisos en OpenStreetMap (3 m por piso)") : "Altura estimada por el tamaño del techo"}</span>`).addTo(m); });
+      m.on("click", "edif", e => { const p = e.features[0]?.properties; if (!p) return; popupEdif(FC.features[p.i], e.lngLat); });
       m.on("mouseenter", "edif", () => m.getCanvas().style.cursor = "pointer"); m.on("mouseleave", "edif", () => m.getCanvas().style.cursor = "");
     } else { m.setStyle(styleObj()); m.once("styledata", layers); m.resize(); m.jumpTo(view); }
     marcadores(); leyenda();
@@ -180,11 +179,53 @@
       if (x.lat < b.s || x.lat > b.n || x.lon < b.w || x.lon > b.e || feats.length >= MAX_FEATS) continue;
       if (real.some(r => x.lon > r.w && x.lon < r.e && x.lat > r.s && x.lat < r.n && inside(x.lon, x.lat, r.ring))) continue;   // OSM has its height
       feats.push({type:"Feature", properties:{h:altura(x.a), real:false}, geometry:{type:"Polygon", coordinates:[ringOf(x)]}}); est++; }
+    feats.forEach((f, i) => f.properties.i = i);
+    let corr = 0; try { corr = aplicarCorrecciones(feats, await correcciones(b)); } catch (e) {}
     FC = {type:"FeatureCollection", features:feats};
     if (m.getSource("edif")) m.getSource("edif").setData(FC); else layers();
     const big = keys.length > MAX_TILES || feats.length >= MAX_FEATS;
-    note.innerHTML = feats.length ? `${fmt(feats.length)} edificaciones${real.length ? ` · <b>${fmt(real.length)}</b> con altura de OpenStreetMap` : ""}; las demás (${fmt(est)}) con altura estimada por el tamaño del techo (3 a 10 m).${big ? " <b>Área grande:</b> se muestran las del centro; acérquese para ver todas." : ""}<br>Fuentes: Google Open Buildings, Microsoft y OpenStreetMap (Overture Maps) · relieve exagerado 1,3×`
+    note.innerHTML = feats.length ? `${fmt(feats.length)} edificaciones${real.length ? ` · <b>${fmt(real.length)}</b> con altura de OpenStreetMap` : ""}${corr ? ` · <b>${fmt(corr)}</b> corregidas por el equipo` : ""}; las demás (${fmt(est)}) con altura estimada por el tamaño del techo (3 a 10 m).${big ? " <b>Área grande:</b> se muestran las del centro; acérquese para ver todas." : ""}<br>Fuentes: Google Open Buildings, Microsoft y OpenStreetMap (Overture Maps) · relieve exagerado 1,3×`
       : "No hay edificaciones detectadas en esta zona. Acérquese a un casco urbano o vereda poblada.";
+  }
+  // ✏️ heights corrected by the team (supabase/edif-alturas.sql): a point inside the building + its real height; the newest wins
+  const IS = () => typeof IncStore !== "undefined" ? IncStore : null;   // incstore.js declares it with const (not on window)
+  const sb = () => IS()?.client || null;
+  async function correcciones(b){
+    if (!sb()) return [];
+    const {data, error} = await sb().from("edif_alturas").select("id,lat,lon,altura,pisos,autor,creado")
+      .gte("lat", b.s).lte("lat", b.n).gte("lon", b.w).lte("lon", b.e).order("creado").limit(5000);
+    if (error) return []; return data || [];
+  }
+  const bboxOf = ring => { let w = 180, e = -180, s = 90, n = -90; for (const [x, y] of ring) { if (x < w) w = x; if (x > e) e = x; if (y < s) s = y; if (y > n) n = y; } return {w, e, s, n}; };
+  function aplicarCorrecciones(feats, cs){
+    if (!cs.length) return 0; const hechas = new Set();
+    for (const f of feats) { const r = f.geometry.coordinates[0], bb = bboxOf(r);
+      for (const c of cs) if (c.lon > bb.w && c.lon < bb.e && c.lat > bb.s && c.lat < bb.n && inside(c.lon, c.lat, r)) {
+        Object.assign(f.properties, {h:c.altura, corr:1, quien:c.autor || "", cuando:c.creado, pisos:c.pisos || 0}); hechas.add(f.properties.i); } }
+    return hechas.size;
+  }
+  const centro = ring => { const r = ring.slice(0, -1); return [r.reduce((a, p) => a + p[0], 0) / r.length, r.reduce((a, p) => a + p[1], 0) / r.length]; };
+  function popupEdif(f, ll){
+    if (!f) return; const p = f.properties, puede = !!IS()?.user?.() && !!sb();
+    const fuente = p.corr ? `Corregida por el equipo${p.quien ? " (" + esc(p.quien.split("@")[0]) + ")" : ""}${p.cuando ? " el " + new Date(p.cuando).toLocaleDateString("es-CO") : ""}${p.pisos ? ` · ${p.pisos} pisos` : ""}`
+      : p.real ? (p.k ? "Altura real de OpenStreetMap" : "Según el número de pisos en OpenStreetMap (3 m por piso)") : "Altura estimada por el tamaño del techo: puede estar lejos de la real";
+    const pop = new maplibregl.Popup({closeButton:true, maxWidth:"280px"}).setLngLat(ll).setHTML(`<b>🏠 Edificación</b><br>Altura: <b>${(+p.h).toLocaleString("es-CO", {maximumFractionDigits:1})} m</b><br><span style="color:#666">${fuente}</span>
+      ${puede ? `<div class="e3c" style="margin-top:8px;border-top:1px solid #ddd;padding-top:6px"><b style="font-size:12px">✏️ Corregir la altura</b>
+        <div style="display:flex;gap:6px;align-items:center;margin-top:4px;flex-wrap:wrap"><input type="number" min="1" max="90" step="1" placeholder="Pisos" data-pisos style="width:64px"> o
+        <input type="number" min="1" max="300" step="0.5" placeholder="Metros" data-m style="width:72px"> m
+        <button type="button" data-ok style="background:#c8102e;color:#fff;border:0;border-radius:6px;padding:5px 9px;font-weight:600">Guardar</button></div>
+        <div data-msg style="font-size:11px;color:#666;margin-top:3px">Pisos × 3 m si no sabe los metros. Todo el equipo verá la corrección.</div></div>` : `<div style="font-size:11px;color:#666;margin-top:4px">Inicie sesión para corregir la altura.</div>`}`).addTo(m);
+    const el2 = pop.getElement(); if (!puede) return;
+    el2.querySelector("[data-ok]").onclick = async () => {
+      const pisos = Math.round(+el2.querySelector("[data-pisos]").value) || null, metros = +el2.querySelector("[data-m]").value || (pisos ? pisos * 3 : 0), msg = el2.querySelector("[data-msg]");
+      if (!(metros >= 1 && metros <= 300)) { msg.textContent = "Escriba los pisos o los metros."; msg.style.color = "#c8102e"; return; }
+      const [lon, lat] = centro(f.geometry.coordinates[0]);
+      msg.textContent = "Guardando…";
+      const {error} = await sb().from("edif_alturas").insert({lat:+lat.toFixed(7), lon:+lon.toFixed(7), altura:metros, pisos});
+      if (error) { msg.style.color = "#c8102e"; msg.textContent = /relation|does not exist|schema cache/i.test(error.message) ? "Falta correr supabase/edif-alturas.sql en Supabase." : "No se pudo guardar: " + error.message; return; }
+      Object.assign(p, {h:metros, corr:1, quien:IS()?.user?.() || "", cuando:new Date().toISOString(), pisos:pisos || 0});
+      m.getSource("edif")?.setData(FC); pop.remove();
+    };
   }
   window.Edif3D = {open};
 })();

@@ -325,7 +325,10 @@ def main():
     try:
         trabajo = pendientes()
     except urllib.error.HTTPError as ex:      # p. ej. todavía no se corrió supabase/viento-terreno.sql
-        print("No se pudo leer viento_terreno:", ex.code, ex.read()[:200])
+        cuerpo = ex.read()[:300]
+        print("No se pudo leer viento_terreno:", ex.code, cuerpo)
+        if ex.code != 404 and b"42P01" not in cuerpo:   # sin permisos u otro error: que el Action quede en rojo y se note
+            sys.exit("Corra supabase/viento-terreno.sql en Supabase (permisos de service_role)")
         trabajo = []
     if a.revisar:
         print(f"{len(trabajo)} pedido(s)")
