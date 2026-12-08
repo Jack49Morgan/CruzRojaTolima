@@ -139,6 +139,7 @@ header button:focus-visible{outline-color:#fff}
 @media (max-width:900px){#map{height:max(460px,70vh)}}
 /* ⛶ Ampliar mapa: full-viewport map (CSS, works on iPhone/iPad where the Fullscreen API is not available for a div) */
 .lfull a{color:#17221f!important}
+.l3d a{font:800 12px/30px system-ui,sans-serif!important;color:#0b2a5b!important;letter-spacing:-.3px}
 html.mapfull,html.mapfull body{overflow:hidden!important}
 html.mapfull #map{position:fixed!important;top:env(safe-area-inset-top,0);right:env(safe-area-inset-right,0);bottom:env(safe-area-inset-bottom,0);left:env(safe-area-inset-left,0);width:auto!important;height:auto!important;max-height:none!important;min-height:0!important;z-index:1500;border-radius:0;margin:0}
 html.mapfull body::after{content:"";position:fixed;inset:0;z-index:1499;background:#0b2a5b}
@@ -648,6 +649,25 @@ body.sprint #shbar{display:flex} #shbar b{margin-right:auto} #shbar .btn[aria-pr
 .ios-app .wrap{padding-top:max(calc(env(safe-area-inset-top) + 22px),64px)}
 /* iPhone Safari: keep map tiles clipped inside the map box (otherwise they can paint over the page after scrolling or zooming) */
 .leaflet-container{isolation:isolate;contain:paint;-webkit-transform:translateZ(0);transform:translateZ(0)}
+/* 🌬 Viento en el terreno (vientoterreno.js) */
+.vtpanel{background:var(--panel);color:var(--fg);border-radius:10px;box-shadow:0 2px 10px #0004;padding:8px 10px;width:300px;max-width:calc(100vw - 30px);max-height:60vh;overflow:auto;font:12.5px/1.35 var(--sans)}
+.vtpanel .vthd{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:14px}
+.vtpanel .vtx{border:1px solid #0002;background:#fff;border-radius:50%;width:24px;height:24px;cursor:pointer;color:#333}
+.vtpanel .vtx:hover{background:#c8102e;color:#fff}
+.vtpanel .vtest{margin:6px 0;padding:5px 7px;border-radius:6px;background:var(--navy-soft);color:var(--navy)}
+.vtpanel .vth{display:block;margin:6px 0 2px}.vtpanel .vth input{width:100%}
+.vtpanel .vtclima{margin:3px 0 5px;color:var(--muted)}
+.vtpanel .vtchk{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin:3px 0}
+.vtpanel .vtchk input[type=range]{width:70px;vertical-align:middle}
+.vtpanel .vtleg{display:flex;flex-wrap:wrap;gap:2px 8px;margin:3px 0;font-size:11.5px}
+.vtpanel .vtleg i{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:3px;vertical-align:-1px}
+.vtpanel .vtfuente{margin-top:5px;font-size:10.5px}
+.vtpanel .vtbtns{display:flex;gap:8px;align-items:center;margin-top:6px}
+.vtpanel .vtmsg.bad{color:var(--bad)}
+.vtpanel.min .vtclima,.vtpanel.min .vtchk,.vtpanel.min .vtleg,.vtpanel.min .vtfuente,.vtpanel.min>.sub:not(.vtmsg){display:none}
+.vtpop div{margin-top:2px}
+.vtpix{image-rendering:pixelated}
+body.sprint .vtpanel .vtbtns,body.sprint .vtpanel .vtx,body.sprint .vtpanel .vth input,body.sprint .vtpanel .vtchk{display:none}
 </style>
 </head>
 <body>
@@ -881,7 +901,7 @@ const fmtPeople = n => n == null ? "sin dato" : n < 10 ? "menos de 10" : "~" + (
 </dialog>
 <script src="vendor/supabase-2.118.0.min.js"></script>
 <script src="incstore.js?v=41"></script>
-<script src="incexport.js?v=41"></script>
+<script src="incexport.js?v=42"></script>
 <script src="mapexport.js?v=jpg1"></script>
 <script src="mapadd.js?v=1"></script>
 <script src="alertas.js?v=4" defer></script>
@@ -889,6 +909,8 @@ const fmtPeople = n => n == null ? "sin dato" : n < 10 ? "menos de 10" : "~" + (
 <script src="informe-vehiculos.js?v=1"></script>
 <script src="ubicaciones.js?v=27"></script>
 <script src="mivehiculo.js?v=7"></script>
+<script src="vientoterreno.js?v=1"></script>
+<script src="edif3d.js?v=1" defer></script>
 <script>
 
 // Incidents on the dashboard: a pane with one card per incident and a map layer with markers and boundaries.
@@ -903,6 +925,7 @@ function initIncidents(map, ctrl){
   const filt = document.getElementById("incfilt");
   document.querySelectorAll("[data-newinc]").forEach(b => b.addEventListener("click", () => openForm()));
   map.createPane("inc").style.zIndex = 440;
+  window.VientoTerreno?.init(map);
   const layer = L.featureGroup().addTo(map);
   ctrl.addOverlay(layer, "Eventos registrados");
   let byId = {}, gallery = [];
@@ -1018,6 +1041,7 @@ function initIncidents(map, ctrl){
         <div class="incbtns"><button type="button" class="btn sm redbtn" data-edit="${escI(inc.id)}" title="${canEdit ? "Seguimiento, actualizaciones y datos del evento" : "Seguimiento del evento (solo lectura)"}">Abrir</button>
           ${con3d.has(inc.id) ? `<button type="button" class="btn sm" data-m3d="${escI(inc.id)}" title="Ver el modelo 3D del dron: medir y marcar">🧊 3D</button>` : ""}
           ${ll ? `<button type="button" class="btn sm" data-zoom="${escI(inc.id)}">Mapa</button>` : `<span class="sub">Sin ubicación</span>`}
+          ${ll && window.VientoTerreno ? VientoTerreno.boton(inc) : ""}
           <button type="button" class="btn sm more" data-more="${escI(inc.id)}" aria-expanded="${open}">${open ? "Menos ▴" : `Más ▾${iu.length ? ` <span class="sub">${iu.length}</span>` : ""}`}</button></div>
       </article>`);
       byId[inc.id].ll = ll; byId[inc.id].gl = gl;
@@ -1064,7 +1088,9 @@ function initIncidents(map, ctrl){
   document.getElementById("mnext").onclick = () => { gi = (gi + 1) % gallery.length; showMedia(); };
   dlg.addEventListener("close", () => box.innerHTML = "");
   document.addEventListener("click", e => {
-    const b = e.target.closest("[data-g],[data-zoom],[data-edit],[data-card],[data-alert],[data-more],[data-m3d]"); if (!b) return;
+    const b = e.target.closest("[data-g],[data-zoom],[data-edit],[data-card],[data-alert],[data-more],[data-m3d],[data-viento]"); if (!b) return;
+    if (b.dataset.viento) { const r = byId[b.dataset.viento]; if (!r) return;
+      document.getElementById("map").scrollIntoView({behavior:"smooth", block:"center"}); VientoTerreno.abrir(r.inc, r.ll); return; }
     if (b.dataset.more) { toggleCard(b.dataset.more); return; }
     if (b.dataset.alert) { const inc = byId[b.dataset.alert]?.inc; if (!inc || inc.practica) return;
       // event as a push alert: type, title, place, status, victims and the latest update, linked to its follow-up page
@@ -4527,11 +4553,27 @@ function initMapFull(map){
   document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && isOn()) set(false); });
   addEventListener("resize", () => { if (isOn()) map.invalidateSize({pan:false}); });
 }
+// 🏙️ 3D: the area on screen with its buildings raised to their height (edif3d.js, MapLibre loaded on first use)
+function initEdif3D(map){
+  const ctl = L.control({position:"topleft"});
+  ctl.onAdd = () => {
+    const d = L.DomUtil.create("div", "leaflet-bar l3d"), a = L.DomUtil.create("a", "", d);
+    a.href = "#"; a.setAttribute("role", "button"); a.textContent = "3D"; a.title = "Ver las edificaciones en 3D"; a.setAttribute("aria-label", a.title);
+    L.DomEvent.disableClickPropagation(d);
+    L.DomEvent.on(a, "click", e => { L.DomEvent.preventDefault(e);
+      if (map.getZoom() < 13) { L.popup({closeButton:false, autoClose:true, className:"l3dmsg"}).setLatLng(map.getCenter())
+        .setContent("🏙️ Acérquese a un casco urbano o vereda (zoom 13 o más) para ver las edificaciones en 3D.").openOn(map); return; }
+      if (!window.Edif3D) return;
+      Edif3D.open(map, CUR_BASE); });
+    return d; };
+  ctl.addTo(map);
+}
 function renderMap(){
   if (!map) {
     map = L.map("map", {scrollWheelZoom:!!SHARE}).setView([4.1,-75.1], 8);
     initCoordBox(map);
     initMapFull(map);
+    initEdif3D(map);
     // base maps (see BASEMAPS); the dashboard remembers the last one chosen on this device, a shared map uses the link's
     const BASES = {}, baseLayer = new Map();
     for (const b of BASEMAPS) { b.layer = b.make(); BASES[b.name] = b.layer; baseLayer.set(b.layer, b); }

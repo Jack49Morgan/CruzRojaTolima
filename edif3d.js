@@ -1,0 +1,128 @@
+// 🏙️ Edificaciones en 3D for the main map (index.html): a MapLibre view of the area the Leaflet map shows, with the
+// terrain and every building raised to its height. Opens over the page; "← Volver al mapa" closes it.
+// Buildings: footprints of the Análisis tool (data/analisis/edif: Google Open Buildings + Microsoft/OSM via Overture),
+// height estimated from the roof area; where OpenStreetMap has the real height or the number of floors
+// (data/edif3d/alturas.json, tools/edif3d_alturas.py) that building is drawn with it instead.
+// MapLibre (vendor/) is loaded only the first time the view opens, so the dashboard stays light.
+(function(){
+  const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/";
+  const OSM_A = '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">colaboradores de OpenStreetMap</a>';
+  const BASES = [
+    {id:"osm", n:"Calles (OSM)", t:"https://tile.openstreetmap.org/{z}/{x}/{y}.png", a:OSM_A, z:19},
+    {id:"sat", n:"Satélite", t:ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}", a:"Imagen: Esri, Maxar", z:19},
+    {id:"claro", n:"Claro (póster)", t:ESRI + "Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", a:"Mapa base: Esri", z:16},
+    {id:"topo", n:"Topográfico", t:ESRI + "World_Topo_Map/MapServer/tile/{z}/{y}/{x}", a:"Mapa base: Esri", z:19},
+  ];
+  const TERRAIN = {type:"raster-dem", tiles:["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"], encoding:"terrarium", tileSize:256, maxzoom:14,
+    attribution:'Relieve: <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Mapzen/AWS Terrain Tiles</a>'};
+  const ML = "vendor/maplibre-gl-5.24.1/maplibre-gl";
+  const MAX_TILES = 36, MAX_FEATS = 80000;
+  // same estimate as Análisis (Google publishes no heights): 3 to 10 m from the roof area
+  const altura = a => a < 40 ? 3 : a < 120 ? 4.5 : a < 400 ? 7 : 10;
+  // colour by height, warm "poster" ramp
+  const RAMP = [[3, "#f3dcae"], [6, "#eeb48b"], [10, "#e3866a"], [18, "#c85a5e"], [30, "#9b3b63"], [50, "#5e2a5c"]];
+  const fmt = n => Math.round(n).toLocaleString("es-CO");
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;"}[c]));
+
+  let mlP = null, dataP = null, m = null, el = null, base = "osm", pending = null;
+  const tiles = new Map();
+  const loadML = () => mlP ||= new Promise((ok, ko) => {
+    if (window.maplibregl) return ok();
+    const l = document.createElement("link"); l.rel = "stylesheet"; l.href = ML + ".css"; document.head.appendChild(l);
+    const s = document.createElement("script"); s.src = ML + ".js"; s.onload = ok; s.onerror = () => { mlP = null; ko(new Error("No se pudo cargar MapLibre")); }; document.head.appendChild(s); });
+  const getJSON = async u => { const r = await fetch(u); if (!r.ok) throw new Error(u + ": " + r.status); return r.json(); };
+  // known heights: polygons [[lon,lat]…] with their bbox, plus the list of Análisis tiles that exist
+  const known = () => dataP ||= getJSON("data/edif3d/alturas.json").then(d => ({fuente:d.fuente, tes:new Set(d.teselas || []),
+    b:d.b.map(r => { let x = r[2], y = r[3]; const ring = [[x / 1e6, y / 1e6]];
+      for (let k = 4; k < r.length; k += 2) { x += r[k]; y += r[k + 1]; ring.push([x / 1e6, y / 1e6]); }
+      let w = 180, e = -180, s = 90, n = -90; for (const [a, o] of ring) { if (a < w) w = a; if (a > e) e = a; if (o < s) s = o; if (o > n) n = o; }
+      return {h:r[0] / 10, real:r[1] === 1, ring, w, e, s, n}; })})).catch(e => { dataP = null; throw e; });
+  const tile = key => { if (!tiles.has(key)) tiles.set(key, getJSON(`data/analisis/edif/${key}.json`).then(d => { const [i, j] = key.split("_").map(Number);
+    return d.b.map(b => ({lat:(i * 50000 + b[0]) / 1e6, lon:(j * 50000 + b[1]) / 1e6, a:b[2], r:b[6]})); }).catch(() => { tiles.delete(key); return []; }));
+    return tiles.get(key); };
+  const ringOf = b => { const out = []; let x = Math.round(b.lon * 1e6), y = Math.round(b.lat * 1e6);
+    for (let k = 0; k < b.r.length; k += 2) { x += b.r[k]; y += b.r[k + 1]; out.push([x / 1e6, y / 1e6]); } out.push(out[0]); return out; };
+  const inside = (x, y, r) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++)
+    if ((r[i][1] > y) !== (r[j][1] > y) && x < (r[j][0] - r[i][0]) * (y - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; return c; };
+
+  function styleObj(){ const st = BASES.find(x => x.id === base) || BASES[0];
+    return {version:8, sources:{base:{type:"raster", tiles:[st.t], tileSize:256, attribution:st.a, maxzoom:st.z}}, layers:[{id:"base", type:"raster", source:"base",
+      paint:st.id === "claro" ? {"raster-saturation":-.4, "raster-brightness-min":.08} : {}}]}; }
+  let FC = {type:"FeatureCollection", features:[]};
+  function layers(){ if (!m.isStyleLoaded()) return m.once("idle", layers);
+    if (!m.getSource("dem")) { m.addSource("dem", TERRAIN); m.setTerrain({source:"dem", exaggeration:1.3}); }
+    if (!m.getSource("hs")) { m.addSource("hs", TERRAIN); m.addLayer({id:"hs", type:"hillshade", source:"hs", paint:{"hillshade-exaggeration":.3, "hillshade-shadow-color":"#3a2f26"}}); }
+    if (!m.getSource("edif")) m.addSource("edif", {type:"geojson", data:FC});
+    if (!m.getLayer("edif")) m.addLayer({id:"edif", type:"fill-extrusion", source:"edif", paint:{
+      "fill-extrusion-color":["interpolate", ["linear"], ["get", "h"], ...RAMP.flat()],
+      "fill-extrusion-height":["get", "h"], "fill-extrusion-base":0, "fill-extrusion-opacity":.95, "fill-extrusion-vertical-gradient":true}}); }
+  function setBase(id){ base = id; try { localStorage.setItem("satTolima.base3d", id); } catch (e) {}
+    m.setStyle(styleObj()); m.once("styledata", layers); el.querySelectorAll(".e3b button").forEach(b => b.classList.toggle("on", b.dataset.b === id)); }
+
+  function build(){
+    el = document.createElement("div"); el.id = "edif3d"; el.hidden = true;
+    el.innerHTML = `<style>
+#edif3d{position:fixed;inset:0;z-index:3000;background:#e9e4da;display:flex;flex-direction:column;font:14px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+#edif3d .e3t{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 10px;padding-top:max(8px,env(safe-area-inset-top));background:#0b2a5b;color:#fff}
+#edif3d .e3t b{font-size:15px;margin-right:auto}
+#edif3d button{font:600 13px inherit;border-radius:8px;border:1px solid #ffffff55;background:#ffffff18;color:#fff;padding:6px 10px;cursor:pointer}
+#edif3d .e3x{background:#fff;color:#0b2a5b;border-color:#fff}
+#edif3d .e3b{display:flex;gap:4px;flex-wrap:wrap}#edif3d .e3b button.on{background:#fff;color:#0b2a5b}
+#edif3d .e3m{flex:1;min-height:0;position:relative}
+#edif3d .e3l{position:absolute;left:10px;bottom:28px;z-index:2;background:#fffffff0;border-radius:10px;padding:8px 10px;box-shadow:0 2px 10px #0003;max-width:min(330px,calc(100% - 20px));color:#17221f;font-size:12px}
+#edif3d .e3g{height:10px;border-radius:5px;margin:4px 0 2px;background:linear-gradient(90deg,${RAMP.map(r => r[1]).join(",")})}
+#edif3d .e3k{display:flex;justify-content:space-between;color:#555}#edif3d .e3n{color:#555;margin-top:4px;line-height:1.35}
+#edif3d .e3h{position:absolute;right:10px;bottom:28px;z-index:2;background:#0b2a5bdd;color:#fff;border-radius:8px;padding:5px 8px;font-size:12px}
+@media (max-width:600px){#edif3d .e3h{display:none}#edif3d .e3b{flex-wrap:nowrap;overflow-x:auto;width:100%;scrollbar-width:none}#edif3d .e3b button{white-space:nowrap}#edif3d .e3l{font-size:11px;padding:6px 8px}}
+</style>
+<div class="e3t"><button type="button" class="e3x">← Volver al mapa</button><b>🏙️ Edificaciones en 3D</b><span class="e3b">${BASES.map(b => `<button type="button" data-b="${b.id}">${esc(b.n)}</button>`).join("")}</span></div>
+<div class="e3m"><div id="edif3dmap" style="position:absolute;inset:0"></div>
+<div class="e3l"><b>Altura de las edificaciones</b><div class="e3g"></div><div class="e3k">${RAMP.map(r => `<span>${r[0]}${r === RAMP[RAMP.length - 1] ? "+" : ""} m</span>`).join("")}</div><div class="e3n">Cargando…</div></div>
+<div class="e3h">Girar e inclinar: clic derecho y arrastrar · en celular, dos dedos</div></div>`;
+    document.body.appendChild(el);
+    el.querySelector(".e3x").onclick = close;
+    el.querySelectorAll(".e3b button").forEach(b => b.onclick = () => setBase(b.dataset.b));
+    document.addEventListener("keydown", e => { if (e.key === "Escape" && !el.hidden && !document.querySelector("dialog[open]")) close(); });
+  }
+  function close(){ if (el) el.hidden = true; document.documentElement.style.overflow = pending || ""; pending = null; }
+
+  async function open(lmap, baseId){
+    if (!el) build();
+    try { base = localStorage.getItem("satTolima.base3d") || ({sat:"sat", topo:"topo"}[baseId] || "osm"); } catch (e) { base = "osm"; }
+    el.querySelectorAll(".e3b button").forEach(b => b.classList.toggle("on", b.dataset.b === base));
+    pending = document.documentElement.style.overflow; document.documentElement.style.overflow = "hidden";
+    el.hidden = false; const note = el.querySelector(".e3n"); note.textContent = "Cargando…";
+    const c = lmap.getCenter(), z = lmap.getZoom(), v = lmap.getBounds();
+    try { await loadML(); } catch (e) { note.textContent = e.message; return; }
+    const view = {center:[c.lng, c.lat], zoom:Math.max(z - .4, 13), pitch:60, bearing:-18};
+    if (!m) { m = new maplibregl.Map({container:"edif3dmap", style:styleObj(), ...view, maxPitch:80, attributionControl:{compact:true}});
+      m.addControl(new maplibregl.NavigationControl({visualizePitch:true}), "top-right");
+      m.on("load", layers);
+      m.on("click", "edif", e => { const p = e.features[0]?.properties; if (!p) return;
+        new maplibregl.Popup({closeButton:true, maxWidth:"260px"}).setLngLat(e.lngLat).setHTML(`<b>🏠 Edificación</b><br>Altura: <b>${p.h.toLocaleString("es-CO", {maximumFractionDigits:1})} m</b><br><span style="color:#666">${p.real ? (p.k ? "Altura real de OpenStreetMap" : "Según el número de pisos en OpenStreetMap (3 m por piso)") : "Altura estimada por el tamaño del techo"}</span>`).addTo(m); });
+      m.on("mouseenter", "edif", () => m.getCanvas().style.cursor = "pointer"); m.on("mouseleave", "edif", () => m.getCanvas().style.cursor = "");
+    } else { m.setStyle(styleObj()); m.once("styledata", layers); m.resize(); m.jumpTo(view); }
+
+    // buildings of the area the 2D map shows (a margin around it so tilting does not show an empty edge)
+    const dy = (v.getNorth() - v.getSouth()) * .25, dx = (v.getEast() - v.getWest()) * .25;
+    const b = {s:v.getSouth() - dy, n:v.getNorth() + dy, w:v.getWest() - dx, e:v.getEast() + dx};
+    let K; try { K = await known(); } catch (e) { K = {tes:null, b:[]}; }
+    const keys = [];
+    for (let i = Math.floor(b.s * 20); i <= Math.floor(b.n * 20); i++) for (let j = Math.floor(b.w * 20); j <= Math.floor(b.e * 20); j++) { const k = `${i}_${j}`; if (!K.tes || K.tes.has(k)) keys.push(k); }
+    const cx = (b.w + b.e) / 2, cy = (b.s + b.n) / 2;
+    keys.sort((p, q) => { const d = k => { const [i, j] = k.split("_").map(Number); return ((i + .5) / 20 - cy) ** 2 + ((j + .5) / 20 - cx) ** 2; }; return d(p) - d(q); });
+    const real = K.b.filter(r => r.e > b.w && r.w < b.e && r.n > b.s && r.s < b.n), feats = [];
+    for (const r of real) feats.push({type:"Feature", properties:{h:r.h, real:true, k:r.real}, geometry:{type:"Polygon", coordinates:[[...r.ring, r.ring[0]]]}});
+    let est = 0;
+    for (const bs of await Promise.all(keys.slice(0, MAX_TILES).map(tile))) for (const x of bs) {
+      if (x.lat < b.s || x.lat > b.n || x.lon < b.w || x.lon > b.e || feats.length >= MAX_FEATS) continue;
+      if (real.some(r => x.lon > r.w && x.lon < r.e && x.lat > r.s && x.lat < r.n && inside(x.lon, x.lat, r.ring))) continue;   // OSM has its height
+      feats.push({type:"Feature", properties:{h:altura(x.a), real:false}, geometry:{type:"Polygon", coordinates:[ringOf(x)]}}); est++; }
+    FC = {type:"FeatureCollection", features:feats};
+    if (m.getSource("edif")) m.getSource("edif").setData(FC); else layers();
+    const big = keys.length > MAX_TILES || feats.length >= MAX_FEATS;
+    note.innerHTML = feats.length ? `${fmt(feats.length)} edificaciones${real.length ? ` · <b>${fmt(real.length)}</b> con altura de OpenStreetMap` : ""}; las demás (${fmt(est)}) con altura estimada por el tamaño del techo (3 a 10 m).${big ? " <b>Área grande:</b> se muestran las del centro; acérquese para ver todas." : ""}<br>Fuentes: Google Open Buildings, Microsoft y OpenStreetMap (Overture Maps) · relieve exagerado 1,3×`
+      : "No hay edificaciones detectadas en esta zona. Acérquese a un casco urbano o vereda poblada.";
+  }
+  window.Edif3D = {open};
+})();
