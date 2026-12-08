@@ -58,6 +58,10 @@ main{max-width:1440px;margin:0 auto;padding:14px max(14px,env(safe-area-inset-le
 .ev.fin{opacity:.6;background:#e6e9e8;--evc:#8a8f8d}.ev.fin .ok{font-size:11px}
 .act.fin{opacity:.82}.tag.fin{border-color:#1f8a3b;color:#1f8a3b;font-weight:600}
 .minibox [hidden],.sopbox [hidden]{display:none!important}
+.pdfact{position:fixed;left:-10000px;top:0;width:760px;background:#fff;color:#17221f;padding:24px;font-size:15px}
+.pdfact .ph1{display:flex;gap:12px;align-items:center;border-bottom:4px solid #c8102e;padding-bottom:10px;margin-bottom:14px;color:#0b2a5b}.pdfact .ph1 img{width:56px;height:56px;object-fit:contain}
+.pdfact .act img,.pdfact .act .ph{width:130px;height:130px;font-size:56px}.pdfact .act .ph.duo img{width:56px;height:56px}
+.pdfact .pie{margin-top:18px;border-top:1px solid #d6dcda;padding-top:6px;font-size:11px;color:#5c6b66}
 .minibox{display:flex;gap:10px;align-items:center}.minibox img,.minibox .ph{width:64px;height:64px;border-radius:9px;object-fit:cover;flex:none;background:var(--soft);display:grid;place-items:center;font-size:26px}
 .minibox small,.sopbox small{color:var(--muted);display:block;margin:2px 0 5px}
 .sops{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0}.sops .s{position:relative}.sops img{width:84px;height:84px;object-fit:cover;border-radius:8px;display:block;background:var(--soft)}
@@ -231,14 +235,9 @@ legend{font-size:12.5px;font-weight:600;color:var(--muted);padding:0 4px}
       <legend>Fotos</legend>
       <div class="minibox">
         <img id="mprev" alt="" hidden><div class="ph" id="mph" aria-hidden="true"></div>
-        <div><b>🖼️ Foto miniatura del tipo</b><small id="mtxt"></small>
+        <div><b>🖼️ Foto miniatura de esta actividad</b><small id="mtxt"></small>
           <label class="btn sm" id="mlbl">Cargar miniatura<input id="mfile" type="file" accept="image/*" hidden></label>
-          <button class="btn sm" id="mquitar" type="button" hidden>Quitar miniatura del tipo</button></div>
-      </div>
-      <div class="photo" id="fotovieja" hidden>
-        <img id="fprev" alt="" hidden>
-        <div><small>Foto propia de esta actividad (de antes): se muestra si el tipo no tiene miniatura.</small>
-          <button class="btn sm" id="fquitar" type="button">Quitar foto</button></div>
+          <button class="btn sm" id="mquitar" type="button" hidden>Quitar foto</button></div>
       </div>
       <div class="sopbox" style="margin-top:10px"><b>📷 Fotos de soporte</b><small>Fotos de esta actividad (evidencia para informes). Solo las ve el equipo con sesión iniciada.</small>
         <div class="sops" id="soplist"></div>
@@ -425,26 +424,12 @@ const S = {
   removeDoc: async ruta => { if (ruta && !ruta.startsWith("data:") && (await S.modo()) === "nube") await sb().storage.from("calendario-docs").remove([ruta]).catch(() => {}); },
   removeFile: async ruta => { if (ruta && !ruta.startsWith("data:") && (await S.modo()) === "nube") await sb().storage.from(BUCKET).remove([ruta]).catch(() => {}); },
   url: ruta => !ruta ? "" : ruta.startsWith("data:") ? ruta : sb().storage.from(BUCKET).getPublicUrl(ruta).data.publicUrl,
-  // one miniature per type, shared by every activity of that type: bucket calendario, tipos/<tipo>.jpg (no SQL: editors may already upload there)
-  async minis(){
-    if ((await S.modo()) === "local") { try { return JSON.parse(localStorage.getItem(MKEY) || "{}"); } catch { return {}; } }
-    const l = ok(await sb().storage.from(BUCKET).list("tipos", {limit:100})) || [], m = {};
-    for (const f of l) { const t = /^([a-z]+)\.jpg$/.exec(f.name); if (t) m[t[1]] = S.url("tipos/" + f.name) + "?v=" + Date.parse(f.updated_at || f.created_at || 0); }
-    return m;
-  },
-  async subirMini(k, blob){
-    if ((await S.modo()) === "local") { const m = await S.minis(); m[k] = await S.upload("x", blob); try { localStorage.setItem(MKEY, JSON.stringify(m)); } catch { throw new Error("la imagen no cabe en este navegador"); } return; }
-    ok(await sb().storage.from(BUCKET).upload(`tipos/${k}.jpg`, blob, {contentType:"image/jpeg", upsert:true, cacheControl:"60"}));
-  },
-  async quitarMini(k){
-    if ((await S.modo()) === "local") { const m = await S.minis(); delete m[k]; localStorage.setItem(MKEY, JSON.stringify(m)); return; }
-    ok(await sb().storage.from(BUCKET).remove([`tipos/${k}.jpg`]));
-  },
 };
-const MKEY = "sat-calendario-minis";
-let MINI = {};
-const miniK = t => t || "evento";
-async function cargarMinis(){ try { MINI = await S.minis(); } catch { MINI = {}; } }
+// activities that repeat (same title, e.g. "Servicio Gobernación"): without their own photo they reuse the photo of the latest one before
+const normT = t => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+const fotoRepetida = (a, l = items) => { const k = normT(a.titulo); if (!k) return null;
+  const c = l.filter(x => x.id !== a.id && x.foto && normT(x.titulo) === k).sort((x, y) => Math.abs(x.fecha.localeCompare(a.fecha)) - Math.abs(y.fecha.localeCompare(a.fecha)) || (x.fecha < a.fecha ? -1 : 1));
+  return c.find(x => x.fecha <= a.fecha) || c[0] || null; };
 
 // shrink a photo to a thumbnail-sized JPEG (longest side 800 px)
 async function encoger(file, max = 800){
@@ -487,12 +472,13 @@ function pintarMes(){
 }
 
 function tituloHtml(t){ const p = partido(t); return p ? `⚽ ${escudo(p.local)}${esc(p.local)} <span class="vs">vs.</span> ${escudo(p.visit)}${esc(p.visit)}` : esc(t); }
-// fútbol: the clubs' crests; other types: the type's miniature (uploaded once); then an older per-activity photo; then the emoji
+// each activity has its own photo; fútbol uses the clubs' crests (nothing to upload); an activity that repeats (same title)
+// without its own photo reuses the photo of the earlier one; otherwise the type's emoji
 function miniatura(a){
+  if (a.foto) return `<img src="${esc(S.url(a.foto))}" alt="" loading="lazy">`;
   const p = partido(a.titulo);
   if (p && (ESCUDOS[p.local] || ESCUDOS[p.visit])) return `<div class="ph duo" aria-hidden="true">${escudo(p.local, "") || "⚽"}${escudo(p.visit, "") || "⚽"}</div>`;
-  const m = MINI[miniK(tipoDe(a))]; if (m) return `<img src="${esc(m)}" alt="" loading="lazy">`;
-  if (a.foto) return `<img src="${esc(S.url(a.foto))}" alt="" loading="lazy">`;
+  const r = fotoRepetida(a); if (r) return `<img src="${esc(S.url(r.foto))}" alt="" loading="lazy">`;
   return `<div class="ph" aria-hidden="true">${TIPOS[tipoDe(a)][0]}</div>`;
 }
 // people grouped by role: Coordinador first, then the other roles, funcionarios, vehicles, and voluntarios always last
@@ -555,7 +541,7 @@ async function desdeEvento(){
 }
 function verAct(a){
   $("verbody").innerHTML = `${a.foto ? `<img src="${esc(S.url(a.foto))}" alt="" style="width:100%;max-height:220px;object-fit:cover;border-radius:12px;margin-bottom:8px">` : ""}${detalleHtml(a, true)}
-    <div class="acts" style="margin-top:12px"><button class="btn sm l" type="button" data-share="${esc(a.id)}">📤 Enviar por WhatsApp</button>${editor && conReporte(a) ? `<button class="btn sm" data-reporte="${esc(a.id)}" type="button">📝 Reporte</button>` : ""}${editor ? `<button class="btn sm" data-edit="${esc(a.id)}" type="button">✏️ Editar</button>` : ""}<button class="btn sm red" type="button" data-cerrarver>Cerrar</button></div>`;
+    <div class="acts" style="margin-top:12px"><button class="btn sm l" type="button" data-share="${esc(a.id)}">📤 Enviar por WhatsApp</button><button class="btn sm" type="button" data-pdf="${esc(a.id)}">📄 PDF</button>${editor && conReporte(a) ? `<button class="btn sm" data-reporte="${esc(a.id)}" type="button">📝 Reporte</button>` : ""}${editor ? `<button class="btn sm" data-edit="${esc(a.id)}" type="button">✏️ Editar</button>` : ""}<button class="btn sm red" type="button" data-cerrarver>Cerrar</button></div>`;
   $("verdlg").showModal();
   const sop = a.detalles?.soportes || [];
   if (sop.length && IncStore.user()) {
@@ -595,7 +581,7 @@ async function cargar(){
 function aviso(t){ $("aviso").hidden = !t; $("aviso").textContent = t || ""; }
 
 // ---- edit dialog
-let edit = null, fotoNueva = null, fotoQuitada = false, miniNueva = null, miniQuitada = false, sopAsig = [];
+let edit = null, fotoNueva = null, fotoQuitada = false, sopAsig = [];
 $("quick").innerHTML = ROLES.map(r => `<button class="btn sm" type="button" data-rol="${esc(r)}">＋ ${esc(r)}</button>`).join("") + `<button class="btn sm" type="button" data-rol="">＋ Otro</button>`;
 // vehicles: the team's list from the Vehículos panel (supabase vehiculos(), signed-in only); stored by name inside roles {veh:true}
 // placa: from the vehicle's ficha (supabase/predeberes.sql fichas_vehiculos()); saved with the activity and used by the Reporte de salida
@@ -700,12 +686,13 @@ function tituloPartido(){
   if (l === "Deportes Tolima" && !f.elements.lugar.value) f.elements.lugar.value = ESTADIO_TOLIMA;
 }
 $("eqlocal").onchange = $("eqvisit").onchange = () => { tituloPartido(); verMini(); };
-$("tipo").onchange = () => { miniNueva = null; miniQuitada = false; verTipo(); verMini(); if ($("tipo").value === "futbol") { tituloPartido(); $("eqlocal").focus(); }
+$("frm").elements.titulo.addEventListener("input", () => verMini());
+$("tipo").onchange = () => { verTipo(); verMini(); if ($("tipo").value === "futbol") { tituloPartido(); $("eqlocal").focus(); }
   else if (partido($("frm").elements.titulo.value)) $("frm").elements.titulo.value = ""; };
 
 function abrir(a, fecha){
   edit = a ? structuredClone(a) : {id:crypto.randomUUID(), fecha:fecha || sel || hoy, roles:[], voluntarios:0};
-  fotoNueva = null; fotoQuitada = false; miniNueva = null; miniQuitada = false;
+  fotoNueva = null; fotoQuitada = false;
   const f = $("frm");
   $("dtit").textContent = a ? "Editar actividad" : "Nueva actividad";
   for (const k of ["titulo", "fecha", "lugar", "descripcion", "voluntarios"]) f.elements[k].value = edit[k] ?? "";
@@ -725,27 +712,27 @@ function abrir(a, fecha){
   listasPersonas(); verGente();
   vehAsig = (edit.roles || []).filter(r => r.veh).map(r => r.nombre); verVehs(); cargarVehiculos();
   const pt = partido(edit.titulo); $("tipo").value = tipoDe(edit); equipo($("eqlocal"), pt?.local); equipo($("eqvisit"), pt?.visit); verTipo(); verEscudos();
-  verFoto(edit.foto ? S.url(edit.foto) : ""); sopAsig = structuredClone(edit.detalles?.soportes || []); verSop(); verMini();
+  sopAsig = structuredClone(edit.detalles?.soportes || []); verSop(); verMini();
   $("borrar").hidden = !a; $("derr").textContent = "";
   $("dlg").showModal();
 }
-function verFoto(src){ $("fotovieja").hidden = !src; $("fprev").hidden = !src; if (src) $("fprev").src = src; }
-$("fquitar").onclick = () => { fotoQuitada = true; verFoto(""); };
-// type miniature: fútbol already has its crests; others show the uploaded one or offer to upload it once
+// the activity's own miniature (actividades.foto); fútbol needs none (crests); a repeated activity shows the earlier one's photo
 function verMini(){
-  const t = $("tipo").value, k = miniK(t), nom = TIPOS[t]?.[1] || "Evento";
-  const src = miniNueva ? URL.createObjectURL(miniNueva) : miniQuitada ? "" : MINI[k] || "";
+  const t = $("tipo").value, titulo = $("frm").elements.titulo.value;
+  const propia = fotoNueva ? URL.createObjectURL(fotoNueva) : !fotoQuitada && edit?.foto ? S.url(edit.foto) : "";
+  const rp = !propia && t !== "futbol" ? fotoRepetida({...edit, titulo}) : null, src = propia || (rp ? S.url(rp.foto) : "");
   $("mprev").hidden = !src; if (src) $("mprev").src = src; $("mph").hidden = !!src; $("mph").textContent = TIPOS[t]?.[0] || "📅";
-  if (t === "futbol") { $("mprev").hidden = true; $("mph").hidden = false; $("mph").innerHTML = `${escudo($("eqlocal").value, "") || "⚽"}`; $("mlbl").hidden = true; $("mquitar").hidden = true;
-    $("mtxt").textContent = "⚽ Fútbol no necesita miniatura: ya usa los escudos de los equipos."; return; }
-  $("mlbl").hidden = false; $("mlbl").firstChild.textContent = src ? "Cambiar miniatura" : "Cargar miniatura"; $("mquitar").hidden = !src;
-  $("mtxt").textContent = miniNueva ? `Se guardará al guardar la actividad y se usará en todas las actividades «${nom}».`
-    : src ? `Ya está cargada: se usa en todas las actividades «${nom}». No hace falta volver a cargarla.`
-    : `Aún no hay miniatura para «${nom}». Cárguela una vez y se usará en todas las actividades de este tipo.`;
+  $("mquitar").hidden = !propia; $("mlbl").firstChild.textContent = propia ? "Cambiar foto" : "Cargar miniatura";
+  if (t === "futbol" && !propia) { $("mprev").hidden = true; $("mph").hidden = false; $("mph").innerHTML = `${escudo($("eqlocal").value, "") || "⚽"}`; $("mlbl").hidden = true;
+    $("mtxt").textContent = "⚽ Fútbol no necesita miniatura: usa los escudos de los equipos en cada partido."; return; }
+  $("mlbl").hidden = false;
+  $("mtxt").textContent = fotoNueva ? "Se guardará con esta actividad." : propia ? "Foto propia de esta actividad."
+    : rp ? `Actividad repetida: usa la foto de «${rp.titulo}» del ${fechaDM(rp.fecha)}. Puede cargar otra solo para esta.`
+    : "Esta actividad aún no tiene miniatura. Puede cargar una foto.";
 }
 $("mfile").onchange = async e => { const f = e.target.files[0]; e.target.value = ""; if (!f) return;
-  try { miniNueva = await encoger(f, 400); miniQuitada = false; verMini(); } catch { $("derr").textContent = "No se pudo leer la imagen."; } };
-$("mquitar").onclick = () => { miniNueva = null; miniQuitada = true; verMini(); };
+  try { fotoNueva = await encoger(f); fotoQuitada = false; verMini(); } catch { $("derr").textContent = "No se pudo leer la imagen."; } };
+$("mquitar").onclick = () => { fotoNueva = null; fotoQuitada = true; verMini(); };
 // support photos: private bucket calendario-docs (signed links for the team), detalles.soportes
 function verSop(){
   $("soplist").innerHTML = sopAsig.map((f, i) => `<span class="s"><img data-sop="${i}" alt="Foto de soporte"><button type="button" class="x" data-sx="${i}" aria-label="Quitar">✕</button></span>`).join("");
@@ -788,10 +775,7 @@ $("frm").onsubmit = async e => {
     for (const k of ["fecha_regreso", "hora_regreso"]) { const v = (k === "fecha_regreso" && $("mismodia").checked ? a.fecha : f.elements[k].value) || null; if (v || a[k]) a[k] = v; }
     if (a.fecha_regreso && a.fecha_regreso < a.fecha) throw new Error("el día de regreso es antes de la fecha de la actividad");
     const vieja = edit.foto;
-    if (fotoQuitada) a.foto = null;
-    const mk = miniK($("tipo").value);
-    if (miniNueva) { await S.subirMini(mk, miniNueva); } else if (miniQuitada && MINI[mk]) await S.quitarMini(mk);
-    if (miniNueva || miniQuitada) await cargarMinis();
+    if (fotoNueva) a.foto = await S.upload(a.id, fotoNueva); else if (fotoQuitada) a.foto = null;
     delete a.creado; delete a.creado_por;
     await S.save(a);
     if (vieja && vieja !== a.foto) await S.removeFile(vieja);
@@ -885,6 +869,38 @@ $("pfrm").onsubmit = async e => {
   catch (err) { $("perr").textContent = "No se pudo guardar: " + err.message; }
 };
 
+// ---- 📄 PDF of one activity (its ficha): drawn off-screen as HTML, photographed with html2canvas and put on A4 with jsPDF
+let pdfLib = null;
+const cargarPdf = () => pdfLib ||= Promise.all(["vendor/html2canvas-1.4.1/html2canvas.min.js", "vendor/jspdf-2.5.1/jspdf.umd.min.js"].map(src => new Promise((ok, mal) => {
+  const sc = document.createElement("script"); sc.src = src; sc.onload = ok; sc.onerror = () => { pdfLib = null; mal(new Error("no se pudo cargar " + src)); }; document.head.append(sc); })));
+async function pdfAct(a, btn){
+  const t0 = btn.textContent; btn.disabled = true; btn.textContent = "Preparando…";
+  const box = document.createElement("div");
+  try {
+    await cargarPdf();
+    const mini = miniatura(a).replace(/loading="lazy"/g, 'crossorigin="anonymous"');
+    box.className = "pdfact";
+    box.innerHTML = `<div class="ph1"><img src="emblema-seccional.jpg" alt=""><div><b>Cruz Roja Colombiana</b><br>Seccional Tolima · Calendario de actividades</div></div>
+      <div class="act" style="border:0;padding:0">${mini}<div class="b">${detalleHtml(a, true).replace(/<a [^>]*>(.*?)<\/a>/g, "$1")}</div></div>
+      <div class="pie">Generado el ${esc(new Date().toLocaleString("es-CO", {day:"2-digit", month:"2-digit", year:"numeric", hour:"2-digit", minute:"2-digit"}))} · ${esc(new URL("calendario.html", location.href).href)}</div>`;
+    document.body.append(box);
+    await Promise.all([...box.querySelectorAll("img")].map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; setTimeout(r, 6000); })));
+    const cv = await html2canvas(box, {scale:2, backgroundColor:"#fff", useCORS:true, logging:false});
+    const doc = new jspdf.jsPDF({unit:"pt", format:"a4"}), W = doc.internal.pageSize.getWidth() - 56, H = doc.internal.pageSize.getHeight() - 56;
+    const k = W / cv.width, alto = Math.floor(H / k);   // canvas pixels that fit on one page
+    for (let y = 0, pag = 0; y < cv.height; y += alto, pag++) {
+      const c = document.createElement("canvas"); c.width = cv.width; c.height = Math.min(alto, cv.height - y);
+      c.getContext("2d").drawImage(cv, 0, y, cv.width, c.height, 0, 0, cv.width, c.height);
+      if (pag) doc.addPage(); doc.addImage(c.toDataURL("image/jpeg", .9), "JPEG", 28, 28, W, c.height * k);
+    }
+    const nombre = `actividad_${a.titulo.replace(/^⚽\s*/, "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\w]+/g, "-").replace(/^-|-$/g, "").slice(0, 50)}_${fechaDM(a.fecha).replace(/\//g, "-")}.pdf`;
+    const blob = doc.output("blob"), file = new File([blob], nombre, {type:"application/pdf"});
+    if (/iP(hone|ad)|Macintosh.*Mobile/.test(navigator.userAgent) && navigator.canShare?.({files:[file]})) { try { await navigator.share({files:[file], title:nombre}); } catch {} }
+    else { const l = Object.assign(document.createElement("a"), {href:URL.createObjectURL(blob), download:nombre}); document.body.append(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(l.href), 30000); }
+  } catch (err) { aviso("No se pudo crear el PDF: " + err.message); }
+  box.remove(); btn.textContent = t0; btn.disabled = false;
+}
+
 // ---- sharing (WhatsApp etc.)
 async function compartir(a){
   const L = [`${TIPOS[tipoDe(a)][0]} *${a.titulo}*`, `📅 ${cap(fechaLarga(a.fecha))} (${fechaDM(a.fecha)})`];
@@ -933,6 +949,7 @@ document.addEventListener("click", e => {
   if (dd) { e.preventDefault(); const [id, i] = dd.dataset.doc.split(":"), d = items.find(x => x.id === id)?.detalles?.archivos?.[+i];
     if (d) { const w = open("", "_blank"); S.docUrl(d.ruta).then(u => { if (w) w.location = u; else location.href = u; }, err => { w?.close(); aviso("No se pudo abrir: " + err.message); }); } return; }
   if (e.target.closest("[data-cerrarver]")) return $("verdlg").close();
+  const pb = e.target.closest("[data-pdf]"); if (pb) { const a = items.find(x => x.id === pb.dataset.pdf); if (a) pdfAct(a, pb); return; }
   const t = e.target.closest("[data-edit],[data-share],[data-nuevo],[data-todas],[data-reporte],[data-ver]"); if (!t) return;
   const a = items.find(x => x.id === (t.dataset.edit || t.dataset.share || t.dataset.reporte || t.dataset.ver));
   if (t.closest("#verdlg") && !t.dataset.share) $("verdlg").close();
@@ -983,7 +1000,7 @@ $("lfrm").onsubmit = async e => {
 
 (async () => {
   if (typeof IncStore !== "undefined") await IncStore.ready().catch(() => {});
-  await Promise.all([cargar(), cargarEscudos(), cargarMinis()]); await sesion();
+  await Promise.all([cargar(), cargarEscudos()]); await sesion();
   if (typeof IncStore !== "undefined" && IncStore.user()) cargarVehiculos().then(() => pintar()).catch(() => {});   // the emoji of each vehicle from its profile
   desdeEvento();
   if (modo === "nube") sb().channel("actividades").on("postgres_changes", {event:"*", schema:"public", table:"actividades"}, () => cargar()).subscribe();
