@@ -24,7 +24,7 @@
   const fmt = n => Math.round(n).toLocaleString("es-CO");
   const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;"}[c]));
 
-  let mlP = null, dataP = null, m = null, el = null, base = "osm", pending = null;
+  let mlP = null, dataP = null, m = null, el = null, base = "osm", pending = null, verEdif = true, leyCerrada = false;
   const tiles = new Map();
   const loadML = () => mlP ||= new Promise((ok, ko) => {
     if (window.maplibregl) return ok();
@@ -96,7 +96,14 @@
     if (!m.getLayer("edif")) m.addLayer({id:"edif", type:"fill-extrusion", source:"edif", paint:{
       "fill-extrusion-color":["interpolate", ["linear"], ["get", "h"], ...RAMP.flat()],
       "fill-extrusion-height":["get", "h"], "fill-extrusion-base":0, "fill-extrusion-opacity":.95, "fill-extrusion-vertical-gradient":true}});
+    m.setLayoutProperty("edif", "visibility", verEdif ? "visible" : "none");
     extras(); }
+  // 🏠 buildings on/off, their legend box closed/open, ⬆ back to north
+  function pintarEdif(){
+    el.querySelector(".e3ed").classList.toggle("on", verEdif);
+    el.querySelector(".e3l").hidden = !verEdif || leyCerrada;
+    el.querySelector(".e3lo").hidden = !verEdif || !leyCerrada;
+    if (m?.getLayer("edif")) m.setLayoutProperty("edif", "visibility", verEdif ? "visible" : "none"); }
   function setBase(id){ base = id; try { localStorage.setItem("satTolima.base3d", id); } catch (e) {}
     m.setStyle(styleObj()); m.once("styledata", layers); el.querySelectorAll(".e3b button").forEach(b => b.classList.toggle("on", b.dataset.b === id)); }
 
@@ -117,15 +124,22 @@
 #edif3d .e3pt{display:flex;justify-content:space-between;gap:10px;cursor:pointer}#edif3d .e3p.min .e3pl{display:none}
 #edif3d .e3r{display:flex;align-items:center;gap:7px;margin-top:5px;line-height:1.2}#edif3d .e3s{flex:0 0 30px;display:grid;place-items:center;min-height:22px}
 #edif3d .e3s svg{max-width:30px;max-height:30px}
+#edif3d .e3o{display:flex;gap:4px}#edif3d .e3o button.on{background:#fff;color:#0b2a5b}
+#edif3d .e3l{padding-right:28px}#edif3d .e3lx{position:absolute;right:6px;top:4px;border:0;background:none;color:#555;font-size:16px;padding:2px 6px}
+#edif3d .e3lo{position:absolute;left:10px;bottom:28px;z-index:2;background:#fffffff0;color:#17221f;border:0;box-shadow:0 2px 10px #0003}
 #edif3d .e3h{position:absolute;right:10px;bottom:28px;z-index:2;background:#0b2a5bdd;color:#fff;border-radius:8px;padding:5px 8px;font-size:12px}
 @media (max-width:600px){#edif3d .e3h{display:none}#edif3d .e3b{flex-wrap:nowrap;overflow-x:auto;width:100%;scrollbar-width:none}#edif3d .e3b button{white-space:nowrap}#edif3d .e3l{font-size:11px;padding:6px 8px}}
 </style>
-<div class="e3t"><button type="button" class="e3x">← Volver al mapa</button><b>🏙️ Edificaciones en 3D</b><span class="e3b">${BASES.map(b => `<button type="button" data-b="${b.id}">${esc(b.n)}</button>`).join("")}</span></div>
+<div class="e3t"><button type="button" class="e3x">← Volver al mapa</button><b>🏙️ Edificaciones en 3D</b><span class="e3o"><button type="button" class="e3ed on" title="Mostrar u ocultar las edificaciones">🏠 Edificaciones</button><button type="button" class="e3no" title="Girar el mapa para que el norte quede arriba">⬆ Norte</button></span><span class="e3b">${BASES.map(b => `<button type="button" data-b="${b.id}">${esc(b.n)}</button>`).join("")}</span></div>
 <div class="e3m"><div id="edif3dmap" style="position:absolute;inset:0"></div><div class="e3p" hidden></div>
-<div class="e3l"><b>Altura de las edificaciones</b><div class="e3g"></div><div class="e3k">${RAMP.map(r => `<span>${r[0]}${r === RAMP[RAMP.length - 1] ? "+" : ""} m</span>`).join("")}</div><div class="e3n">Cargando…</div></div>
+<button type="button" class="e3lo" hidden>🏠 Altura de las edificaciones</button><div class="e3l"><button type="button" class="e3lx" title="Cerrar">✕</button><b>Altura de las edificaciones</b><div class="e3g"></div><div class="e3k">${RAMP.map(r => `<span>${r[0]}${r === RAMP[RAMP.length - 1] ? "+" : ""} m</span>`).join("")}</div><div class="e3n">Cargando…</div></div>
 <div class="e3h">Girar e inclinar: clic derecho y arrastrar · en celular, dos dedos</div></div>`;
     document.body.appendChild(el);
     el.querySelector(".e3x").onclick = close;
+    el.querySelector(".e3ed").onclick = () => { verEdif = !verEdif; pintarEdif(); };
+    el.querySelector(".e3lx").onclick = () => { leyCerrada = true; pintarEdif(); };
+    el.querySelector(".e3lo").onclick = () => { leyCerrada = false; pintarEdif(); };
+    el.querySelector(".e3no").onclick = () => m?.easeTo({bearing:0, duration:800});
     el.querySelectorAll(".e3b button").forEach(b => b.onclick = () => setBase(b.dataset.b));
     document.addEventListener("keydown", e => { if (e.key === "Escape" && !el.hidden && !document.querySelector("dialog[open]")) close(); });
   }
@@ -133,7 +147,7 @@
 
   async function open(lmap, baseId, extra){
     if (!el) build();
-    X = extra || null;
+    X = extra || null; pintarEdif();
     el.querySelector(".e3t b").textContent = X ? `🧭 ${X.titulo} en 3D` : "🏙️ Edificaciones en 3D";
     try { base = localStorage.getItem("satTolima.base3d") || ({sat:"sat", topo:"topo"}[baseId] || "osm"); } catch (e) { base = "osm"; }
     el.querySelectorAll(".e3b button").forEach(b => b.classList.toggle("on", b.dataset.b === base));
