@@ -25,8 +25,8 @@
 <script src="opdem.js?v=1" data-export="inline"></script>
 <script src="opexport.js?v=6" data-export="inline"></script>
 <script src="incexport.js?v=42" data-export="drop"></script>
-<script src="vientoterreno.js?v=2" data-export="drop"></script>
-<script src="edif3d.js?v=1" data-export="drop" defer></script>
+<script src="vientoterreno.js?v=3" data-export="drop"></script>
+<script src="edif3d.js?v=2" data-export="drop" defer></script>
 <style>
 :root{
   --bg:#f4f6f5; --panel:#fff; --fg:#17221f; --muted:#5c6b66; --line:#d6dcda;
@@ -1225,13 +1225,46 @@ function gpsControl(){
 }
 // ---------- 🏙️ edificaciones en 3D y 🔥 análisis de incendio (WindNinja, pendiente, sol, combustible, riesgo) ----------
 function abrir3D(){
-  if (map.getZoom() < 13) { aviso("🏙️ Acérquese a un casco urbano o vereda (zoom 13 o más) para ver las edificaciones en 3D."); return; }
-  if (window.Edif3D) Edif3D.open(map, D().base);
+  if (window.Edif3D) Edif3D.open(map, D().base, capas3D());
+}
+// lo que está dibujado en el mapa 2D (zonas, líneas, recursos, PMU, eventos, aportes, recorridos, análisis de incendio)
+// pasado a la vista 3D: GeoJSON para áreas y líneas, el mismo ícono HTML para los puntos, y las convenciones
+function capas3D(){
+  const feats = [], marks = [], imgs = [], ll = a => [a.lng, a.lat];
+  const sty = o => ({color:o.color || "#3388ff", width:o.weight ?? 3, opacity:o.opacity ?? 1, dash:o.dashArray ? 1 : 0,
+    fill:o.fillColor || o.color || "#3388ff", fo:o.fill === false ? 0 : (o.fillOpacity ?? .2)});
+  const anillo = (c, r) => { const out = []; for (let k = 0; k <= 48; k++) { const a = k / 48 * 2 * Math.PI;
+    out.push([c.lng + r * Math.sin(a) / (111320 * Math.cos(c.lat * Math.PI / 180)), c.lat + r * Math.cos(a) / 111320]); } return out; };
+  map.eachLayer(l => {
+    if (l instanceof L.TileLayer || l === gps?.dot || l === gps?.acc) return;
+    try {
+      if (l instanceof L.ImageOverlay) { const u = l._url || ""; if (/^(data|blob):/.test(u)) { const b = l.getBounds();
+        imgs.push({url:u, op:l.options.opacity ?? 1, c:[[b.getWest(), b.getNorth()], [b.getEast(), b.getNorth()], [b.getEast(), b.getSouth()], [b.getWest(), b.getSouth()]]}); } return; }
+      if (l instanceof L.Marker) { const ic = l.options.icon?.options || {}, p = l.getLatLng();
+        if (l.options.opacity === 0) return;
+        const sz = L.point(ic.iconSize || [24, 24]), an = ic.iconAnchor ? L.point(ic.iconAnchor) : sz.divideBy(2);
+        const html = ic.html != null ? ic.html : ic.iconUrl ? `<img src="${ic.iconUrl}" style="width:${sz.x}px;height:${sz.y}px">` : null;
+        if (html == null) return;
+        marks.push({ll:[p.lat, p.lng], html:typeof html === "string" ? html : html.outerHTML, cls:ic.className || "", w:sz.x, h:sz.y, ax:an.x, ay:an.y,
+          title:l.getTooltip?.()?.getContent?.() || l.options.title || "", z:l.options.zIndexOffset || 0}); return; }
+      const o = sty(l.options);
+      if (l instanceof L.Circle) { feats.push({type:"Feature", properties:{...o, k:"pg"}, geometry:{type:"Polygon", coordinates:[anillo(l.getLatLng(), l.getRadius())]}}); return; }
+      if (l instanceof L.CircleMarker) { feats.push({type:"Feature", properties:{...o, k:"pt", r:l.getRadius()}, geometry:{type:"Point", coordinates:ll(l.getLatLng())}}); return; }
+      if (l instanceof L.Polyline) { const g = l.toGeoJSON().geometry, pg = l instanceof L.Polygon;
+        feats.push({type:"Feature", properties:{...o, k:pg ? "pg" : "ln", fo:pg && l.options.fill !== false ? o.fo : 0}, geometry:g}); }
+    } catch {}
+  });
+  const ley = legendItems();
+  if (EVS.length) EVS.forEach((v, n) => ley.unshift({sym:`<div class="evpin" style="--c:${esc(v.color || "#616161")}">🚨${EVS.length > 1 ? `<i>${n + 1}</i>` : ""}</div>`,
+    n:`Evento${EVS.length > 1 ? " " + (n + 1) : ""}: ${v.titulo || ""}`}));
+  return {titulo:plan.titulo || "Plan", feats:{type:"FeatureCollection", features:feats}, marks, imgs, ley};
 }
 function abrirIncendio(){
   if (!window.VientoTerreno) return;
   if (VientoTerreno.abierto()) { VientoTerreno.cerrar(); return; }
-  VientoTerreno.abrir({id:"op-" + plan.id, titulo:plan.titulo || "Plan"}, null);
+  // con evento vinculado se guarda con el id del evento (sirve aunque la tabla aún exija un evento); sin evento, "op-<plan>"
+  const ev = evIds()[0];
+  VientoTerreno.abrir({id:ev || "op-" + plan.id, titulo:plan.titulo || "Plan"}, null);
   if (matchMedia("(max-width:900px)").matches) $("#side")?.classList.add("min");
 }
 function analisisControl(){

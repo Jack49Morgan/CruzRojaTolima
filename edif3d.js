@@ -49,13 +49,54 @@
     return {version:8, sources:{base:{type:"raster", tiles:[st.t], tileSize:256, attribution:st.a, maxzoom:st.z}}, layers:[{id:"base", type:"raster", source:"base",
       paint:st.id === "claro" ? {"raster-saturation":-.4, "raster-brightness-min":.08} : {}}]}; }
   let FC = {type:"FeatureCollection", features:[]};
+  // extra (Planificación): what the 2D map has drawn: {titulo, feats: GeoJSON, marks: [{ll, html, cls, w, h, ax, ay, title, z}], imgs: [{url, op, c}], ley: [...]}
+  let X = null, mks = [];
+  const NOFEATS = {type:"FeatureCollection", features:[]};
+  function extras(){
+    for (const id of ["ov-pt", "ov-dash", "ov-line", "ov-fill"]) if (m.getLayer(id)) m.removeLayer(id);
+    for (let i = 0; m.getLayer("ov-img" + i); i++) { m.removeLayer("ov-img" + i); m.removeSource("ov-img" + i); }
+    if (m.getSource("ov")) m.getSource("ov").setData(X?.feats || NOFEATS); else m.addSource("ov", {type:"geojson", data:X?.feats || NOFEATS});
+    if (!X) return;
+    const first = m.getLayer("edif") ? "edif" : undefined;
+    (X.imgs || []).forEach((g, i) => { m.addSource("ov-img" + i, {type:"image", url:g.url, coordinates:g.c});
+      m.addLayer({id:"ov-img" + i, type:"raster", source:"ov-img" + i, paint:{"raster-opacity":g.op, "raster-fade-duration":0}}, first); });
+    m.addLayer({id:"ov-fill", type:"fill", source:"ov", filter:["all", ["==", ["get", "k"], "pg"], [">", ["get", "fo"], 0]],
+      paint:{"fill-color":["get", "fill"], "fill-opacity":["get", "fo"]}}, first);
+    const lp = {"line-color":["get", "color"], "line-width":["get", "width"], "line-opacity":["get", "opacity"]};
+    const lineas = ["any", ["==", ["get", "k"], "ln"], ["==", ["get", "k"], "pg"]];
+    m.addLayer({id:"ov-line", type:"line", source:"ov", filter:["all", lineas, ["==", ["get", "dash"], 0]], layout:{"line-cap":"round", "line-join":"round"}, paint:lp});
+    m.addLayer({id:"ov-dash", type:"line", source:"ov", filter:["all", lineas, ["==", ["get", "dash"], 1]], paint:{...lp, "line-dasharray":[2, 1.5]}});
+    m.addLayer({id:"ov-pt", type:"circle", source:"ov", filter:["==", ["get", "k"], "pt"],
+      paint:{"circle-radius":["get", "r"], "circle-color":["get", "fill"], "circle-opacity":["get", "fo"], "circle-stroke-color":["get", "color"], "circle-stroke-width":["get", "width"]}});
+  }
+  function marcadores(){
+    mks.forEach(k => k.remove()); mks = [];
+    if (!X) return;
+    for (const k of [...X.marks].sort((a, b) => a.z - b.z)) {
+      const d = document.createElement("div"); d.className = "e3mk " + k.cls; d.style.cssText = `width:${k.w}px;height:${k.h}px`; d.innerHTML = k.html;
+      if (k.title) d.title = String(k.title).replace(/<[^>]+>/g, "");
+      mks.push(new maplibregl.Marker({element:d, anchor:"top-left", offset:[-k.ax, -k.ay]}).setLngLat([k.ll[1], k.ll[0]]).addTo(m)); }
+    // the relief arrives after the markers: put them back on the ground once it has loaded
+    const reubicar = () => mks.forEach(k => k.setLngLat(k.getLngLat()));
+    m.once("idle", reubicar); setTimeout(reubicar, 4000);
+  }
+  function leyenda(){
+    const box = el.querySelector(".e3p"); box.hidden = !X || !X.ley?.length; if (box.hidden) return;
+    const sw = it => it.sym ? `<span class="e3s">${it.sym}</span>`
+      : it.line ? `<span class="e3s"><i style="display:block;width:26px;border-top:${Math.max(2, Math.min(it.w || 3, 6))}px ${it.d ? "dashed" : "solid"} ${it.c}"></i></span>`
+      : `<span class="e3s"><i style="display:block;width:22px;height:14px;border:2px ${it.d ? "dashed" : "solid"} ${it.c};background:${it.c}${Math.round((it.f ?? .25) * 255).toString(16).padStart(2, "0")}"></i></span>`;
+    box.innerHTML = `<b class="e3pt">Convenciones <span>▾</span></b><div class="e3pl">${X.ley.map(it => `<div class="e3r">${sw(it)}<span>${esc(it.n)}</span></div>`).join("")}</div>`;
+    box.querySelector(".e3pt").onclick = () => { box.classList.toggle("min"); box.querySelector(".e3pt span").textContent = box.classList.contains("min") ? "▸" : "▾"; };
+    if (innerWidth < 600) box.classList.add("min"), box.querySelector(".e3pt span").textContent = "▸";
+  }
   function layers(){ if (!m.isStyleLoaded()) return m.once("idle", layers);
     if (!m.getSource("dem")) { m.addSource("dem", TERRAIN); m.setTerrain({source:"dem", exaggeration:1.3}); }
     if (!m.getSource("hs")) { m.addSource("hs", TERRAIN); m.addLayer({id:"hs", type:"hillshade", source:"hs", paint:{"hillshade-exaggeration":.3, "hillshade-shadow-color":"#3a2f26"}}); }
     if (!m.getSource("edif")) m.addSource("edif", {type:"geojson", data:FC});
     if (!m.getLayer("edif")) m.addLayer({id:"edif", type:"fill-extrusion", source:"edif", paint:{
       "fill-extrusion-color":["interpolate", ["linear"], ["get", "h"], ...RAMP.flat()],
-      "fill-extrusion-height":["get", "h"], "fill-extrusion-base":0, "fill-extrusion-opacity":.95, "fill-extrusion-vertical-gradient":true}}); }
+      "fill-extrusion-height":["get", "h"], "fill-extrusion-base":0, "fill-extrusion-opacity":.95, "fill-extrusion-vertical-gradient":true}});
+    extras(); }
   function setBase(id){ base = id; try { localStorage.setItem("satTolima.base3d", id); } catch (e) {}
     m.setStyle(styleObj()); m.once("styledata", layers); el.querySelectorAll(".e3b button").forEach(b => b.classList.toggle("on", b.dataset.b === id)); }
 
@@ -72,11 +113,15 @@
 #edif3d .e3l{position:absolute;left:10px;bottom:28px;z-index:2;background:#fffffff0;border-radius:10px;padding:8px 10px;box-shadow:0 2px 10px #0003;max-width:min(330px,calc(100% - 20px));color:#17221f;font-size:12px}
 #edif3d .e3g{height:10px;border-radius:5px;margin:4px 0 2px;background:linear-gradient(90deg,${RAMP.map(r => r[1]).join(",")})}
 #edif3d .e3k{display:flex;justify-content:space-between;color:#555}#edif3d .e3n{color:#555;margin-top:4px;line-height:1.35}
+#edif3d .e3p{position:absolute;left:10px;top:10px;z-index:2;background:#fffffff0;border-radius:10px;padding:8px 10px;box-shadow:0 2px 10px #0003;max-width:min(300px,calc(100% - 70px));max-height:calc(100% - 190px);overflow:auto;color:#17221f;font-size:12px}
+#edif3d .e3pt{display:flex;justify-content:space-between;gap:10px;cursor:pointer}#edif3d .e3p.min .e3pl{display:none}
+#edif3d .e3r{display:flex;align-items:center;gap:7px;margin-top:5px;line-height:1.2}#edif3d .e3s{flex:0 0 30px;display:grid;place-items:center;min-height:22px}
+#edif3d .e3s svg{max-width:30px;max-height:30px}
 #edif3d .e3h{position:absolute;right:10px;bottom:28px;z-index:2;background:#0b2a5bdd;color:#fff;border-radius:8px;padding:5px 8px;font-size:12px}
 @media (max-width:600px){#edif3d .e3h{display:none}#edif3d .e3b{flex-wrap:nowrap;overflow-x:auto;width:100%;scrollbar-width:none}#edif3d .e3b button{white-space:nowrap}#edif3d .e3l{font-size:11px;padding:6px 8px}}
 </style>
 <div class="e3t"><button type="button" class="e3x">← Volver al mapa</button><b>🏙️ Edificaciones en 3D</b><span class="e3b">${BASES.map(b => `<button type="button" data-b="${b.id}">${esc(b.n)}</button>`).join("")}</span></div>
-<div class="e3m"><div id="edif3dmap" style="position:absolute;inset:0"></div>
+<div class="e3m"><div id="edif3dmap" style="position:absolute;inset:0"></div><div class="e3p" hidden></div>
 <div class="e3l"><b>Altura de las edificaciones</b><div class="e3g"></div><div class="e3k">${RAMP.map(r => `<span>${r[0]}${r === RAMP[RAMP.length - 1] ? "+" : ""} m</span>`).join("")}</div><div class="e3n">Cargando…</div></div>
 <div class="e3h">Girar e inclinar: clic derecho y arrastrar · en celular, dos dedos</div></div>`;
     document.body.appendChild(el);
@@ -86,15 +131,17 @@
   }
   function close(){ if (el) el.hidden = true; document.documentElement.style.overflow = pending || ""; pending = null; }
 
-  async function open(lmap, baseId){
+  async function open(lmap, baseId, extra){
     if (!el) build();
+    X = extra || null;
+    el.querySelector(".e3t b").textContent = X ? `🧭 ${X.titulo} en 3D` : "🏙️ Edificaciones en 3D";
     try { base = localStorage.getItem("satTolima.base3d") || ({sat:"sat", topo:"topo"}[baseId] || "osm"); } catch (e) { base = "osm"; }
     el.querySelectorAll(".e3b button").forEach(b => b.classList.toggle("on", b.dataset.b === base));
     pending = document.documentElement.style.overflow; document.documentElement.style.overflow = "hidden";
     el.hidden = false; const note = el.querySelector(".e3n"); note.textContent = "Cargando…";
     const c = lmap.getCenter(), z = lmap.getZoom(), v = lmap.getBounds();
     try { await loadML(); } catch (e) { note.textContent = e.message; return; }
-    const view = {center:[c.lng, c.lat], zoom:Math.max(z - .4, 13), pitch:60, bearing:-18};
+    const view = {center:[c.lng, c.lat], zoom:Math.max(z - .4, X ? 11 : 13), pitch:60, bearing:-18};
     if (!m) { m = new maplibregl.Map({container:"edif3dmap", style:styleObj(), ...view, maxPitch:80, attributionControl:{compact:true}});
       m.addControl(new maplibregl.NavigationControl({visualizePitch:true}), "top-right");
       m.on("load", layers);
@@ -102,6 +149,7 @@
         new maplibregl.Popup({closeButton:true, maxWidth:"260px"}).setLngLat(e.lngLat).setHTML(`<b>🏠 Edificación</b><br>Altura: <b>${p.h.toLocaleString("es-CO", {maximumFractionDigits:1})} m</b><br><span style="color:#666">${p.real ? (p.k ? "Altura real de OpenStreetMap" : "Según el número de pisos en OpenStreetMap (3 m por piso)") : "Altura estimada por el tamaño del techo"}</span>`).addTo(m); });
       m.on("mouseenter", "edif", () => m.getCanvas().style.cursor = "pointer"); m.on("mouseleave", "edif", () => m.getCanvas().style.cursor = "");
     } else { m.setStyle(styleObj()); m.once("styledata", layers); m.resize(); m.jumpTo(view); }
+    marcadores(); leyenda();
 
     // buildings of the area the 2D map shows (a margin around it so tilting does not show an empty edge)
     const dy = (v.getNorth() - v.getSouth()) * .25, dx = (v.getEast() - v.getWest()) * .25;

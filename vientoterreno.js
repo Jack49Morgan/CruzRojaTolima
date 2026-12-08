@@ -43,10 +43,13 @@ window.VientoTerreno = (() => {
 
   async function pedir(inc, ll, radio){
     const sb = IncStore.client;
-    const fila = {incidente_id:inc.id, lat:+ll[0], lon:+ll[1],   // incidente_id = clave: "op-<plan>" radio_km:radio || 5, estado:"pendiente", pedido:new Date().toISOString(),
+    // incidente_id = clave: el evento vinculado al plan o, si no tiene, "op-<plan>"
+    const fila = {incidente_id:inc.id, lat:+ll[0], lon:+ll[1], radio_km:radio || 5, estado:"pendiente", pedido:new Date().toISOString(),
       pedido_por:IncStore.handle?.() || IncStore.user?.() || null};
     const {error} = await sb.from("viento_terreno").upsert(fila, {onConflict:"incidente_id"});
-    if (error) throw new Error(error.message);
+    if (error) throw new Error(/foreign key/i.test(error.message)
+      ? "Este plan no tiene un evento vinculado. Vincule el evento (🚨) o corra otra vez supabase/viento-terreno.sql en Supabase para calcular sin evento."
+      : error.message);
     // arranque inmediato del Action (si la función y el token están); si no, la revisión de cada 10 min lo toma
     let aviso = "";
     try { const {data} = await sb.functions.invoke("viento-terreno", {body:{incidente_id:inc.id}}); if (data && !data.iniciado) aviso = data.motivo || ""; }
