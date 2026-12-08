@@ -61,6 +61,10 @@ main{max-width:1440px;margin:0 auto;padding:14px max(14px,env(safe-area-inset-le
 .pdfact{position:fixed;left:-10000px;top:0;width:760px;background:#fff;color:#17221f;padding:24px;font-size:15px}
 .pdfact .ph1{display:flex;gap:12px;align-items:center;border-bottom:4px solid #c8102e;padding-bottom:10px;margin-bottom:14px;color:#0b2a5b}.pdfact .ph1 img{width:56px;height:56px;object-fit:contain}
 .pdfact .act img,.pdfact .act .ph{width:130px;height:130px;font-size:56px}.pdfact .act .ph.duo img{width:56px;height:56px}
+.pdfact .ph1 h2{margin:0 0 0 auto;font-size:22px;color:#c8102e;text-align:right}
+.pdfact .act .when,.pdfact .act .when b,.pdfact .quien{color:#17221f}.pdfact .act .when{font-size:15px}
+.pdfact h4{margin:16px 0 6px;color:#0b2a5b;font-size:15px}.pdfact table{width:100%;border-collapse:collapse;margin-bottom:8px}
+.pdfact th,.pdfact td{border:1px solid #c9d2cf;padding:5px 7px;text-align:left;font-size:13.5px}.pdfact th{background:#eef2f1;color:#0b2a5b}
 .pdfact .pie{margin-top:18px;border-top:1px solid #d6dcda;padding-top:6px;font-size:11px;color:#5c6b66}
 .minibox{display:flex;gap:10px;align-items:center}.minibox img,.minibox .ph{width:64px;height:64px;border-radius:9px;object-fit:cover;flex:none;background:var(--soft);display:grid;place-items:center;font-size:26px}
 .minibox small,.sopbox small{color:var(--muted);display:block;margin:2px 0 5px}
@@ -880,8 +884,15 @@ async function pdfAct(a, btn){
     await cargarPdf();
     const mini = miniatura(a).replace(/loading="lazy"/g, 'crossorigin="anonymous"');
     box.className = "pdfact";
-    box.innerHTML = `<div class="ph1"><img src="emblema-seccional.jpg" alt=""><div><b>Cruz Roja Colombiana</b><br>Seccional Tolima · Calendario de actividades</div></div>
-      <div class="act" style="border:0;padding:0">${mini}<div class="b">${detalleHtml(a, true).replace(/<a [^>]*>(.*?)<\/a>/g, "$1")}</div></div>
+    // hours: start (salida de sede, else inicio) to regreso; each person's hours count only once the activity has finished
+    const d = CalPersonas.duracion(a), fin = terminada(a), gente = CalPersonas.participantes(a);
+    const f2 = t => t ? `${String(t.getDate()).padStart(2, "0")}/${String(t.getMonth() + 1).padStart(2, "0")}/${t.getFullYear()} ${hora(`${t.getHours()}:${t.getMinutes()}`)}` : "";
+    const hTxt = h => `${String(h).replace(".", ",")} ${h === 1 ? "hora" : "horas"}`;
+    const horasHtml = `<h4>Horas</h4><table><tr><th>Inicio</th><td>${esc(f2(d.inicio)) || "—"}</td><th>Fin</th><td>${esc(f2(d.fin)) || "—"}</td></tr>
+      <tr><th>Duración</th><td>${d.horas ? hTxt(d.horas) : esc(d.nota || "—")}</td><th>Estado</th><td>${fin ? "✅ Terminada" : "⏳ Aún no termina"}</td></tr></table>
+      ${gente.length ? `<table class="pers2"><tr><th>Persona</th><th>Rol</th><th>Horas de servicio</th></tr>${gente.map(p => `<tr><td>${esc(p.nombre)}</td><td>${esc(p.rol || "")}</td><td>${fin && d.horas ? hTxt(d.horas) : "pendiente"}</td></tr>`).join("")}</table>` : ""}`;
+    box.innerHTML = `<div class="ph1"><img src="emblema-seccional.jpg" alt=""><div><b>Cruz Roja Colombiana</b><br>Seccional Tolima</div><h2>Soporte de Actividad</h2></div>
+      <div class="act" style="border:0;padding:0">${mini}<div class="b">${detalleHtml(a, true).replace(/<a [^>]*>(.*?)<\/a>/g, "$1")}</div></div>${horasHtml}
       <div class="pie">Generado el ${esc(new Date().toLocaleString("es-CO", {day:"2-digit", month:"2-digit", year:"numeric", hour:"2-digit", minute:"2-digit"}))} · ${esc(new URL("calendario.html", location.href).href)}</div>`;
     document.body.append(box);
     await Promise.all([...box.querySelectorAll("img")].map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; setTimeout(r, 6000); })));
@@ -893,7 +904,7 @@ async function pdfAct(a, btn){
       c.getContext("2d").drawImage(cv, 0, y, cv.width, c.height, 0, 0, cv.width, c.height);
       if (pag) doc.addPage(); doc.addImage(c.toDataURL("image/jpeg", .9), "JPEG", 28, 28, W, c.height * k);
     }
-    const nombre = `actividad_${a.titulo.replace(/^⚽\s*/, "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\w]+/g, "-").replace(/^-|-$/g, "").slice(0, 50)}_${fechaDM(a.fecha).replace(/\//g, "-")}.pdf`;
+    const nombre = `soporte-actividad_${a.titulo.replace(/^⚽\s*/, "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\w]+/g, "-").replace(/^-|-$/g, "").slice(0, 50)}_${fechaDM(a.fecha).replace(/\//g, "-")}.pdf`;
     const blob = doc.output("blob"), file = new File([blob], nombre, {type:"application/pdf"});
     if (/iP(hone|ad)|Macintosh.*Mobile/.test(navigator.userAgent) && navigator.canShare?.({files:[file]})) { try { await navigator.share({files:[file], title:nombre}); } catch {} }
     else { const l = Object.assign(document.createElement("a"), {href:URL.createObjectURL(blob), download:nombre}); document.body.append(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(l.href), 30000); }
