@@ -73,7 +73,7 @@
 #edif3d .e3g{height:10px;border-radius:5px;margin:4px 0 2px;background:linear-gradient(90deg,${RAMP.map(r => r[1]).join(",")})}
 #edif3d .e3k{display:flex;justify-content:space-between;color:#555}#edif3d .e3n{color:#555;margin-top:4px;line-height:1.35}
 #edif3d .e3h{position:absolute;right:10px;bottom:28px;z-index:2;background:#0b2a5bdd;color:#fff;border-radius:8px;padding:5px 8px;font-size:12px}
-@media (max-width:600px){#edif3d .e3h{display:none}}
+@media (max-width:600px){#edif3d .e3h{display:none}#edif3d .e3b{flex-wrap:nowrap;overflow-x:auto;width:100%;scrollbar-width:none}#edif3d .e3b button{white-space:nowrap}#edif3d .e3l{font-size:11px;padding:6px 8px}}
 </style>
 <div class="e3t"><button type="button" class="e3x">← Volver al mapa</button><b>🏙️ Edificaciones en 3D</b><span class="e3b">${BASES.map(b => `<button type="button" data-b="${b.id}">${esc(b.n)}</button>`).join("")}</span></div>
 <div class="e3m"><div id="edif3dmap" style="position:absolute;inset:0"></div>
