@@ -307,3 +307,10 @@ El correo llega a la dirección con la que la persona inició sesión, con el PD
 1. SQL Editor: correr [`qgis.sql`](qgis.sql) (usuario `qgis` y capas del esquema `qgis`).
 2. SQL Editor, aparte: `alter role qgis with password '…';` con una clave larga; luego borre esa consulta.
 3. Seguir la guía [`QGIS.md`](QGIS.md) (conexión por *Session pooler*, usuario `qgis.<ref del proyecto>`, SSL require).
+
+## 🌬 Viento en el terreno (WindNinja) para incendios forestales
+1. SQL Editor: correr [`viento-terreno.sql`](viento-terreno.sql) (tabla `viento_terreno`; requiere `practica.sql`).
+2. Nada más es obligatorio: el GitHub Action **Viento en el terreno (WindNinja)** usa el secreto `SUPABASE_SERVICE_ROLE_KEY` que ya existe y revisa los pedidos cada 10 minutos (GitHub a veces se demora unos minutos más).
+3. Opcional, para que arranque al instante: en GitHub cree un token *fine-grained* (Settings > Developer settings > Fine-grained tokens) con acceso solo al repositorio CruzRojaTolima y el permiso **Actions: Read and write**. En Supabase > Edge Functions > Secrets agregue `GITHUB_TOKEN_VIENTO` = ese token, y luego Deploy a new function > nombre `viento-terreno`, pegar `functions/viento-terreno/index.ts`, **Verify JWT activado**.
+4. Opcional, otro DEM (p. ej. ALOS 12,5 m): súbalo como GeoTIFF (ojalá COG) a una Release del repositorio y en GitHub > Settings > Secrets and variables > Actions > **Variables** cree `VIENTO_DEM_URL` = `/vsicurl/` + el enlace del archivo. Vacía = Copernicus GLO-30.
+Uso: en la tarjeta de un evento **Incendio forestal**, botón **🌬 Viento** > *Calcular ahora*. Mientras el evento siga Activo se recalcula solo cada 3 h con el pronóstico nuevo.
