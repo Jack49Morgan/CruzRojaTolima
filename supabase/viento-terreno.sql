@@ -41,5 +41,5 @@ create policy "publico lee" on public.viento_terreno for select to anon using (n
 -- el equipo solo escribe el pedido; el resultado lo escribe el Action (llave de servicio)
 grant select on public.viento_terreno to authenticated, anon;
 grant insert (incidente_id, lat, lon, radio_km, estado, pedido, pedido_por) on public.viento_terreno to authenticated;
-grant update (lat, lon, radio_km, estado, pedido, pedido_por) on public.viento_terreno to authenticated;
+grant update (incidente_id, lat, lon, radio_km, estado, pedido, pedido_por) on public.viento_terreno to authenticated;
 
