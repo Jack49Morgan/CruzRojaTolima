@@ -35,6 +35,7 @@ FIRMS_FILES = [   # (sat label default, path)
 ]
 GOES_BUCKET = "https://noaa-goes19.s3.amazonaws.com"
 GOES_PRODUCT = "ABI-L2-FDCF"
+GOES_BACKFILL_H = int(os.environ.get("GOES_BACKFILL_H", "168"))   # first run (no previous file): read this many hours back
 GOES_FIRE = {10, 11, 12, 13, 14, 30, 31, 32, 33, 34}   # good, saturated, cloudy, high and medium probability (low = 15/35 left out, as FIRMS does)
 
 
@@ -102,7 +103,7 @@ def firms_rows():
 # ---------- GOES-19 ABI Fire Detection (FDC), full disk ----------
 def goes_keys(since_key, now):
     """Keys of full-disk fire files newer than since_key, oldest first (looks back at most KEEP_DAYS)."""
-    start = now - timedelta(hours=6) if not since_key else max(now - timedelta(days=KEEP_DAYS), key_time(since_key) - timedelta(hours=1))
+    start = now - timedelta(hours=GOES_BACKFILL_H) if not since_key else max(now - timedelta(days=KEEP_DAYS), key_time(since_key) - timedelta(hours=1))
     keys, h = [], start.replace(minute=0, second=0, microsecond=0)
     while h <= now:
         prefix = f"{GOES_PRODUCT}/{h:%Y}/{h.timetuple().tm_yday:03d}/{h:%H}/"
@@ -179,7 +180,7 @@ def goes_file(path, key):
 
 
 def goes_rows(prev_key, now):
-    max_files = int(os.environ.get("GOES_MAX_FILES", "60"))
+    max_files = int(os.environ.get("GOES_MAX_FILES", "1100"))
     keys = goes_keys(prev_key, now)
     if len(keys) > max_files:   # long gap: keep the newest files (the time slider still shows what was read)
         keys = keys[-max_files:]
@@ -214,7 +215,8 @@ def main():
     kept_polar = [r for r in prev.get("f", []) if r[3] != "G19" and fam(r[3]) not in ok]
 
     try:
-        goes_new, goes_last, n_files = goes_rows(prev.get("goes_ult"), now)
+        # goes_v 2: the first run reads GOES_BACKFILL_H hours back (version 1 only read 6 h)
+        goes_new, goes_last, n_files = goes_rows(prev.get("goes_ult") if prev.get("goes_v") == 2 else None, now)
     except Exception as e:  # noqa: BLE001
         print(f"GOES: {e}", file=sys.stderr)
         goes_new, goes_last, n_files = [], prev.get("goes_ult"), 0
@@ -229,8 +231,8 @@ def main():
             uniq.append(r)
     if not ok and not n_files and prev:
         print("Nada nuevo: FIRMS y GOES fallaron.", file=sys.stderr)
-    data = {"gen": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "bbox": list(BBOX), "goes_ult": goes_last,
-            "fuentes": {"firms": ok, "goes_archivos": n_files}, "f": uniq}
+    data = {"gen": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "bbox": list(BBOX), "goes_ult": goes_last, "goes_v": 2,
+            "fuentes": {"firms": ok, "goes_archivos": n_files, "goes_hasta": key_time(goes_last).strftime("%Y-%m-%dT%H:%M:%SZ") if goes_last else None}, "f": uniq}
     os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
     with open(out_path, "w") as fh:
         json.dump(data, fh, separators=(",", ":"), ensure_ascii=False)
