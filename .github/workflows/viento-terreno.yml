@@ -1,0 +1,69 @@
+name: Viento en el terreno (WindNinja)
+# Corre WindNinja (US Forest Service) para los Eventos "Incendio forestal" que pidieron 🌬 Viento en el terreno,
+# y lo repite cada 3 h mientras el evento siga Activo. Guarda flechas de viento y riesgo de propagación en
+# Supabase (tabla viento_terreno, supabase/viento-terreno.sql). Secreto: SUPABASE_SERVICE_ROLE_KEY (ya existe).
+# Variable opcional (Settings > Secrets and variables > Actions > Variables): VIENTO_DEM_URL = DEM propio legible por
+# GDAL (p. ej. un GeoTIFF COG subido a una Release, con /vsicurl/ delante). Vacía = Copernicus GLO-30.
+# Arranca al instante desde la función viento-terreno de Supabase; si no, la revisión cada 10 min lo recoge.
+on:
+  schedule:
+    - cron: "4-59/10 * * * *"   # minutos 4, 14, 24…: GitHub suele saltarse los horarios en punto o en 0
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: viento-terreno
+  cancel-in-progress: false
+env:
+  WN_VERSION: "4.0.0.0"
+jobs:
+  revisar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      hay: ${{ steps.r.outputs.hay }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools
+      - id: r
+        run: python3 tools/viento_terreno.py --revisar
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+  correr:
+    needs: revisar
+    if: needs.revisar.outputs.hay == 'si'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools
+      - name: Instalar GDAL y librerías
+        run: |
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq cmake g++ pkg-config libboost-program-options-dev \
+            libboost-date-time-dev libboost-test-dev libshp-dev libgdal-dev libnetcdf-dev libcurl4-openssl-dev gdal-bin python3-numpy
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          path: ~/windninja
+          key: windninja-${{ env.WN_VERSION }}-${{ runner.os }}-${{ runner.arch }}-v1
+      - name: Compilar WindNinja (solo la primera vez; luego queda en caché)
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          git clone -q --depth 1 --branch "$WN_VERSION" https://github.com/firelab/windninja.git /tmp/wn
+          cmake -S /tmp/wn -B /tmp/wn/build -DUSE_VCPKG_MANIFEST=OFF -DNINJA_GUI=OFF -DNINJAFOAM=OFF -DSUPRESS_WARNINGS=ON \
+            -DPHONE_HOME_QUERIES=OFF -DDISABLE_THREDDS_UPDATE=ON -DCMAKE_BUILD_TYPE=Release
+          make -C /tmp/wn/build -j"$(nproc)" WindNinja_cli
+          mkdir -p ~/windninja/bin && cp /tmp/wn/build/src/cli/WindNinja_cli ~/windninja/bin/
+          find /tmp/wn/build -name "*.so*" -exec cp -P {} ~/windninja/bin/ \; || true
+          cp -r /tmp/wn/data ~/windninja/data
+      - name: Correr WindNinja para los pedidos
+        run: /usr/bin/python3 tools/viento_terreno.py
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          WINDNINJA: /home/runner/windninja/bin/WindNinja_cli
+          WINDNINJA_DATA: /home/runner/windninja/data
+          LD_LIBRARY_PATH: /home/runner/windninja/bin
+          VIENTO_DEM_URL: ${{ vars.VIENTO_DEM_URL }}

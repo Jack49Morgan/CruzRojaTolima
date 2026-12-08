@@ -1,0 +1,246 @@
+#!/usr/bin/env python3
+"""Focos de calor (active fire detections) for Tolima from polar and geostationary satellites.
+
+Writes one compact JSON that the dashboard and Planificación de operativo read:
+  {"gen": "<UTC ISO>", "bbox": [w, s, e, n], "goes_ult": "<last GOES file key>",
+   "f": [[lat, lon, t, sat, conf, frp, dn], ...]}
+  t    = detection time, minutes since 1970-01-01 UTC
+  sat  = "N20" | "N21" | "SNPP" | "MODIS-A" | "MODIS-T" | "G19"
+  conf = VIIRS "l"/"n"/"h"; MODIS 0..100; GOES fire mask code (10..14, 30..34)
+  frp  = fire radiative power, MW (null when the sensor gave none)
+  dn   = "D" day, "N" night ("" for GOES)
+
+Sources (no key needed):
+  - NASA FIRMS 7-day CSV files for South America: VIIRS S-NPP, NOAA-20, NOAA-21 (375 m) and MODIS (1 km).
+  - GOES-19 (GOES East) ABI L2 Fire/Hot Spot Characterization, full disk every 10 minutes (about 2 km over Colombia),
+    from NOAA's open bucket on AWS. These are the same NOAA FDC detections FIRMS shows as "GOES East (NOAA FDC)".
+    Each run reads only the files that came out since the previous run (key kept in "goes_ult").
+
+Usage: firms_focos.py <previous.json or missing> <out.json>
+Offline test: FIRMS_CSV_DIR=<dir with the CSV files> skips the FIRMS download; GOES_MAX_FILES limits GOES files read.
+"""
+import csv, io, json, math, os, re, sys, tempfile, time, urllib.request
+import xml.etree.ElementTree as ET
+from datetime import datetime, timedelta, timezone
+
+BBOX = (-76.3, 2.7, -74.3, 5.5)   # W, S, E, N: Tolima and a margin around it
+KEEP_DAYS = 7
+UA = {"User-Agent": "SAT-Tolima focos de calor (GitHub Actions)"}
+FIRMS = "https://firms.modaps.eosdis.nasa.gov/data/active_fire"
+FIRMS_FILES = [   # (sat label default, path)
+    ("SNPP", "suomi-npp-viirs-c2/csv/SUOMI_VIIRS_C2_South_America_7d.csv"),
+    ("N20", "noaa-20-viirs-c2/csv/J1_VIIRS_C2_South_America_7d.csv"),
+    ("N21", "noaa-21-viirs-c2/csv/J2_VIIRS_C2_South_America_7d.csv"),
+    ("MODIS", "modis-c6.1/csv/MODIS_C6_1_South_America_7d.csv"),
+]
+GOES_BUCKET = "https://noaa-goes19.s3.amazonaws.com"
+GOES_PRODUCT = "ABI-L2-FDCF"
+GOES_BACKFILL_H = int(os.environ.get("GOES_BACKFILL_H", "168"))   # first run (no previous file): read this many hours back
+GOES_FIRE = {10, 11, 12, 13, 14, 30, 31, 32, 33, 34}   # good, saturated, cloudy, high and medium probability (low = 15/35 left out, as FIRMS does)
+
+
+def get(url, timeout=60, tries=3):
+    for i in range(tries):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=timeout) as r:
+                return r.read()
+        except Exception as e:  # noqa: BLE001
+            if i == tries - 1:
+                raise
+            print(f"  reintento {url}: {e}", file=sys.stderr)
+            time.sleep(3 * (i + 1))
+
+
+def inside(lat, lon):
+    return BBOX[1] <= lat <= BBOX[3] and BBOX[0] <= lon <= BBOX[2]
+
+
+def tmin(dt):
+    return int(dt.timestamp() // 60)
+
+
+# ---------- FIRMS (VIIRS, MODIS) ----------
+def firms_rows():
+    out, ok = [], []
+    local = os.environ.get("FIRMS_CSV_DIR")
+    for sat0, path in FIRMS_FILES:
+        name = path.rsplit("/", 1)[1]
+        try:
+            raw = open(os.path.join(local, name), "rb").read() if local else get(f"{FIRMS}/{path}", timeout=120)
+        except Exception as e:  # noqa: BLE001
+            print(f"FIRMS {name}: {e}", file=sys.stderr)
+            continue
+        ok.append(sat0)
+        n = 0
+        for r in csv.DictReader(io.StringIO(raw.decode("utf-8", "replace"))):
+            try:
+                lat, lon = float(r["latitude"]), float(r["longitude"])
+            except (KeyError, ValueError):
+                continue
+            if not inside(lat, lon):
+                continue
+            hm = (r.get("acq_time") or "0").zfill(4)
+            dt = datetime.strptime(r["acq_date"] + hm, "%Y-%m-%d%H%M").replace(tzinfo=timezone.utc)
+            if sat0 == "MODIS":
+                sat = "MODIS-A" if r.get("satellite", "").upper().startswith("A") else "MODIS-T"
+                try:
+                    conf = int(float(r.get("confidence") or 0))
+                except ValueError:
+                    conf = 0
+            else:
+                sat = sat0
+                conf = (r.get("confidence") or "n").strip()[:1].lower()
+            try:
+                frp = round(float(r.get("frp")), 1)
+            except (TypeError, ValueError):
+                frp = None
+            out.append([round(lat, 4), round(lon, 4), tmin(dt), sat, conf, frp, (r.get("daynight") or "").strip()[:1]])
+            n += 1
+        print(f"FIRMS {name}: {n} focos en la zona")
+    return out, ok
+
+
+# ---------- GOES-19 ABI Fire Detection (FDC), full disk ----------
+def goes_keys(since_key, now):
+    """Keys of full-disk fire files newer than since_key, oldest first (looks back at most KEEP_DAYS)."""
+    start = now - timedelta(hours=GOES_BACKFILL_H) if not since_key else max(now - timedelta(days=KEEP_DAYS), key_time(since_key) - timedelta(hours=1))
+    keys, h = [], start.replace(minute=0, second=0, microsecond=0)
+    while h <= now:
+        prefix = f"{GOES_PRODUCT}/{h:%Y}/{h.timetuple().tm_yday:03d}/{h:%H}/"
+        try:
+            xml = get(f"{GOES_BUCKET}/?list-type=2&prefix={prefix}", timeout=30)
+            ns = {"s": "http://s3.amazonaws.com/doc/2006-03-01/"}
+            keys += [k.text for k in ET.fromstring(xml).findall("s:Contents/s:Key", ns)]
+        except Exception as e:  # noqa: BLE001
+            print(f"GOES lista {prefix}: {e}", file=sys.stderr)
+        h += timedelta(hours=1)
+    keys = sorted(k for k in keys if k.endswith(".nc"))
+    return [k for k in keys if not since_key or k > since_key]
+
+
+def key_time(key):
+    m = re.search(r"_s(\d{4})(\d{3})(\d{2})(\d{2})(\d{2})", key)
+    y, doy, hh, mm, ss = map(int, m.groups())
+    return datetime(y, 1, 1, hh, mm, ss, tzinfo=timezone.utc) + timedelta(days=doy - 1)
+
+
+def geos_xy(lat, lon, p):
+    """Latitude/longitude (deg) to GOES fixed-grid scan angles x, y (rad) (GOES-R PUG vol. 4, 4.2.8)."""
+    req, rpol, lon0 = p["semi_major_axis"], p["semi_minor_axis"], math.radians(p["longitude_of_projection_origin"])
+    H = p["perspective_point_height"] + req
+    e2 = (req ** 2 - rpol ** 2) / req ** 2
+    phi = math.atan((rpol ** 2 / req ** 2) * math.tan(math.radians(lat)))
+    rc = rpol / math.sqrt(1 - e2 * math.cos(phi) ** 2)
+    sx = H - rc * math.cos(phi) * math.cos(math.radians(lon) - lon0)
+    sy = -rc * math.cos(phi) * math.sin(math.radians(lon) - lon0)
+    sz = rc * math.sin(phi)
+    return math.asin(-sy / math.sqrt(sx * sx + sy * sy + sz * sz)), math.atan(sz / sx)
+
+
+def geos_latlon(x, y, p):
+    import numpy as np
+    req, rpol, lon0 = p["semi_major_axis"], p["semi_minor_axis"], math.radians(p["longitude_of_projection_origin"])
+    H = p["perspective_point_height"] + req
+    a = np.sin(x) ** 2 + np.cos(x) ** 2 * (np.cos(y) ** 2 + (req ** 2 / rpol ** 2) * np.sin(y) ** 2)
+    b = -2 * H * np.cos(x) * np.cos(y)
+    c = H ** 2 - req ** 2
+    rs = (-b - np.sqrt(b * b - 4 * a * c)) / (2 * a)
+    sx, sy, sz = rs * np.cos(x) * np.cos(y), -rs * np.sin(x), rs * np.cos(x) * np.sin(y)
+    lat = np.degrees(np.arctan((req ** 2 / rpol ** 2) * sz / np.sqrt((H - sx) ** 2 + sy ** 2)))
+    lon = np.degrees(lon0 - np.arctan(sy / (H - sx)))
+    return lat, lon
+
+
+def goes_file(path, key):
+    import numpy as np
+    import netCDF4
+    out = []
+    with netCDF4.Dataset(path) as d:
+        pv = d["goes_imager_projection"]
+        p = {k: float(pv.getncattr(k)) for k in ("semi_major_axis", "semi_minor_axis", "perspective_point_height", "longitude_of_projection_origin")}
+        x, y = d["x"][:].astype("f8"), d["y"][:].astype("f8")
+        xs, ys = zip(*(geos_xy(la, lo, p) for la in (BBOX[1], BBOX[3]) for lo in (BBOX[0], BBOX[2])))
+        ci = np.where((x >= min(xs) - 1e-4) & (x <= max(xs) + 1e-4))[0]
+        ri = np.where((y >= min(ys) - 1e-4) & (y <= max(ys) + 1e-4))[0]
+        if not len(ci) or not len(ri):
+            return out
+        r0, r1, c0, c1 = ri.min(), ri.max() + 1, ci.min(), ci.max() + 1
+        mask = np.ma.filled(d["Mask"][r0:r1, c0:c1], -99)
+        hit = np.isin(mask, list(GOES_FIRE))
+        if not hit.any():
+            return out
+        power = np.ma.filled(d["Power"][r0:r1, c0:c1].astype("f8"), np.nan)
+        rr, cc = np.nonzero(hit)
+        lat, lon = geos_latlon(x[c0:c1][cc], y[r0:r1][rr], p)
+        t = tmin(key_time(key))   # scan start, as FIRMS labels GOES detections
+        for la, lo, m, fr in zip(lat, lon, mask[rr, cc], power[rr, cc]):
+            if inside(la, lo):
+                out.append([round(float(la), 4), round(float(lo), 4), t, "G19", int(m), None if math.isnan(fr) else round(float(fr), 1), ""])
+    return out
+
+
+def goes_rows(prev_key, now):
+    max_files = int(os.environ.get("GOES_MAX_FILES", "1100"))
+    keys = goes_keys(prev_key, now)
+    if len(keys) > max_files:   # long gap: keep the newest files (the time slider still shows what was read)
+        keys = keys[-max_files:]
+    out, last = [], prev_key
+    with tempfile.TemporaryDirectory() as tmp:
+        for k in keys:
+            fp = os.path.join(tmp, "f.nc")
+            try:
+                open(fp, "wb").write(get(f"{GOES_BUCKET}/{k}", timeout=90))
+                rows = goes_file(fp, k)
+            except Exception as e:  # noqa: BLE001
+                print(f"GOES {k}: {e}", file=sys.stderr)
+                continue
+            out += rows
+            last = k
+            print(f"GOES {k.rsplit('/', 1)[1][:40]}…: {len(rows)} píxeles con fuego")
+    return out, last, len(keys)
+
+
+def main():
+    prev_path, out_path = sys.argv[1], sys.argv[2]
+    try:
+        prev = json.load(open(prev_path))
+    except Exception:  # noqa: BLE001
+        prev = {}
+    now = datetime.now(timezone.utc)
+    cutoff = tmin(now - timedelta(days=KEEP_DAYS))
+
+    polar, ok = firms_rows()
+    # a FIRMS file that failed this run keeps the detections of the previous run for that satellite
+    fam = lambda s: "MODIS" if s.startswith("MODIS") else s  # noqa: E731
+    kept_polar = [r for r in prev.get("f", []) if r[3] != "G19" and fam(r[3]) not in ok]
+
+    try:
+        # goes_v 2: the first run reads GOES_BACKFILL_H hours back (version 1 only read 6 h)
+        goes_new, goes_last, n_files = goes_rows(prev.get("goes_ult") if prev.get("goes_v") == 2 else None, now)
+    except Exception as e:  # noqa: BLE001
+        print(f"GOES: {e}", file=sys.stderr)
+        goes_new, goes_last, n_files = [], prev.get("goes_ult"), 0
+    goes_old = [r for r in prev.get("f", []) if r[3] == "G19"]
+
+    rows = [r for r in polar + kept_polar + goes_old + goes_new if r[2] >= cutoff]
+    seen, uniq = set(), []
+    for r in sorted(rows, key=lambda r: (r[2], r[3], r[0], r[1])):
+        k = (r[0], r[1], r[2], r[3])
+        if k not in seen:
+            seen.add(k)
+            uniq.append(r)
+    if not ok and not n_files and prev:
+        print("Nada nuevo: FIRMS y GOES fallaron.", file=sys.stderr)
+    data = {"gen": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "bbox": list(BBOX), "goes_ult": goes_last, "goes_v": 2,
+            "fuentes": {"firms": ok, "goes_archivos": n_files, "goes_hasta": key_time(goes_last).strftime("%Y-%m-%dT%H:%M:%SZ") if goes_last else None}, "f": uniq}
+    os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
+    with open(out_path, "w") as fh:
+        json.dump(data, fh, separators=(",", ":"), ensure_ascii=False)
+    by = {}
+    for r in uniq:
+        by[r[3]] = by.get(r[3], 0) + 1
+    print(f"{len(uniq)} focos en 7 días: {by}")
+
+
+if __name__ == "__main__":
+    main()

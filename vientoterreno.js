@@ -1,0 +1,285 @@
+// 🔥 Análisis de incendio en la Planificación de operativo: viento en el terreno (WindNinja), pendiente, orientación al
+// sol, combustible (cobertura) y riesgo de propagación, cada capa por separado.
+// El cálculo lo hace el GitHub Action "Viento en el terreno (WindNinja)" (tools/viento_terreno.py) para el centro del
+// mapa y queda en la tabla public.viento_terreno de Supabase (supabase/viento-terreno.sql), una fila por plan
+// (clave "op-<id del plan>"). Este archivo lo dibuja en el mapa Leaflet con un selector de hora y una ventana al tocar
+// un punto. Necesita Leaflet e IncStore (incstore.js). Lo usa operativo.html.
+// © 2026 Cruz Roja Colombiana, Seccional Tolima.
+"use strict";
+
+window.VientoTerreno = (() => {
+  const RIESGO = [  // clase -> nombre, color (0 = sin combustible: no se pinta)
+    ["Sin combustible", null], ["Bajo", "#2e9b4f"], ["Moderado", "#e3b505"], ["Alto", "#ec7a1c"], ["Muy alto", "#d0312d"], ["Extremo", "#6a0d2b"]];
+  const VEL = [[5, "#3b7dd8"], [10, "#2bb0a5"], [15, "#7cc242"], [20, "#f2c230"], [30, "#ef7d22"], [Infinity, "#c8102e"]];   // km/h
+  const velColor = v => VEL.find(([m]) => v < m)[1];
+  const PUNTOS = ["N", "NE", "E", "SE", "S", "SO", "O", "NO"];
+  const card = d => PUNTOS[Math.round(((d % 360) + 360) % 360 / 45) % 8];
+  const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;"})[c]);
+  const horaTxt = t => { const [d, h] = t.split("T"); const [y, m, dd] = d.split("-"); return `${dd}/${m} ${h}`; };
+
+  // capas que se pueden prender una por una
+  const CAPAS = [
+    {k:"flechas", n:"🌬 Viento (flechas)"}, {k:"riesgo", n:"🔥 Riesgo de propagación"}, {k:"pend", n:"⛰️ Pendiente"},
+    {k:"sol", n:"☀️ Orientación al sol"}, {k:"cob", n:"🌳 Combustible (cobertura)"},
+    {k:"dc", n:"🏜️ Sequía profunda (DC)", gw:true}, {k:"bui", n:"🪵 Combustible disponible (BUI)", gw:true}];
+  // CFFDRS (sistema canadiense) de Copernicus GWIS / ECMWF, ~9 km, un valor por día: DC = sequedad de troncos gruesos (1000 h) y suelo orgánico,
+  // BUI = combustible leñoso/arbustivo disponible para arder. Clases de GWIS; mismos colores que su mapa.
+  const GWIS = "https://maps.effis.emergency.copernicus.eu/gwis";
+  const CL_N = ["Bajo", "Moderado", "Alto", "Muy alto", "Extremo", "Muy extremo"], CL_C = ["#9cffc0", "#cde24e", "#e6ac00", "#d97010", "#ad060e", "#3a0015"];
+  const CORTES = {dc:[256.1, 334.1, 450.6, 600, 749.4], bui:[24.2, 40.7, 73.3, 133.1, 193.1]};
+  const clase = (k, v) => CORTES[k].findIndex(c => v < c) < 0 ? 5 : CORTES[k].findIndex(c => v < c);
+  const diaBog = () => new Date(Date.now() - 5 * 3600e3).toISOString().slice(0, 10);
+  const gwLyr = {}, gwVal = {};
+  // valores del día en un punto (GetFeatureInfo); se guardan para no repetir la consulta
+  async function gwisPunto(lat, lon, dia){
+    const key = `${dia}|${lat.toFixed(2)}|${lon.toFixed(2)}`; if (key in gwVal) return gwVal[key];
+    const d = 0.01, u = `${GWIS}?` + new URLSearchParams({service:"WMS", version:"1.3.0", request:"GetFeatureInfo", layers:"ecmwf.query", query_layers:"ecmwf.query",
+      styles:"", crs:"EPSG:4326", bbox:`${lat - d},${lon - d},${lat + d},${lon + d}`, width:3, height:3, i:1, j:1, info_format:"text/html", feature_count:1, time:dia});
+    try { const t = await (await fetch(u)).text(), v = k => { const m = t.match(new RegExp("\\(" + k + "\\)</td><td>([^<]*)")); return m && m[1].trim() !== "" ? +m[1] : null; };
+      return gwVal[key] = {dc:v("DC"), bui:v("BUI")}; } catch { return gwVal[key] = null; }
+  }
+  const valTxt = (k, v) => v == null || isNaN(v) ? "sin dato" : `<b>${Math.round(v)}</b> <i class="vtcl" style="background:${CL_C[clase(k, v)]}"></i>${CL_N[clase(k, v)].toLowerCase()}`;
+  function gwisCapas(){
+    const R = actual?.r?.resultado, H = R?.horas?.[Math.min(hora, R.horas.length - 1)], dia = H ? H.t.slice(0, 10) : diaBog();
+    for (const k of ["dc", "bui"]) {
+      if (actual && ver[k]) {
+        if (!gwLyr[k]) gwLyr[k] = L.tileLayer.wms(GWIS, {layers:"ecmwf." + k, styles:"", format:"image/png", transparent:true, version:"1.3.0", pane:"viento",
+          opacity:opac, className:"vtpix", time:dia, attribution:"DC/BUI: Copernicus GWIS / ECMWF"});
+        else if (gwLyr[k].wmsParams.time !== dia) gwLyr[k].setParams({time:dia});
+        if (!map.hasLayer(gwLyr[k])) gwLyr[k].addTo(map);
+      } else if (gwLyr[k] && map.hasLayer(gwLyr[k])) map.removeLayer(gwLyr[k]);
+    }
+  }
+  const PEND = [[5, "#f7f4e9"], [15, "#f2d59a"], [25, "#e9a45f"], [35, "#d3633c"], [45, "#a8322d"], [Infinity, "#6d1a26"]];   // grados
+  const COB_COLOR = {Bosque:"#2f7d32", Arbustal:"#a3a33a", "Pastizal / potrero":"#e8d26a", Cultivos:"#f0a35e", "Zona construida":"#c0392b",
+    "Suelo desnudo":"#b8a58b", "Nieve / hielo":"#eef4f7", Agua:"#2e86c1", Humedal:"#48a999", Manglar:"#1f6f5c", "Musgo / líquenes":"#cfc59a"};
+  let map = null, actual = null, capa = null, ctl = null, hora = 0, sondeo = null, opac = 0.55, mini = innerWidth < 600, pos = "topright";   // en celulares el panel empieza pequeño
+  const ver = {flechas:true, riesgo:true, pend:false, sol:false, cob:false, dc:false, bui:false};
+
+  function init(m, opciones = {}){
+    map = m; pos = opciones.posicion || pos;
+    let zPrev = null;
+    map.on("zoomend", () => { const z = map.getZoom() >= 14; if (actual?.r?.resultado && z !== zPrev) dibujar(); zPrev = z; });
+    if (!map.getPane("viento")) { map.createPane("viento").style.zIndex = 420; map.createPane("vientoflechas").style.zIndex = 425; }
+  }
+
+  async function leer(id, conResultado = true){
+    const sb = IncStore.client;
+    const {data, error} = await sb.from("viento_terreno").select(conResultado ? "*" : "incidente_id,estado,pedido,corrido,mensaje").eq("incidente_id", id).maybeSingle();
+    if (error) throw new Error(/relation|does not exist|schema cache/i.test(error.message) ? "Falta correr supabase/viento-terreno.sql en Supabase" : error.message);
+    return data;
+  }
+
+  async function pedir(inc, ll, radio){
+    const sb = IncStore.client;
+    // incidente_id = clave: el evento vinculado al plan o, si no tiene, "op-<plan>"
+    const fila = {incidente_id:inc.id, lat:+ll[0], lon:+ll[1], radio_km:radio || 5, estado:"pendiente", pedido:new Date().toISOString(),
+      pedido_por:IncStore.handle?.() || IncStore.user?.() || null};
+    const {error} = await sb.from("viento_terreno").upsert(fila, {onConflict:"incidente_id"});
+    if (error) throw new Error(/foreign key/i.test(error.message)
+      ? "Este plan no tiene un evento vinculado. Vincule el evento (🚨) o corra otra vez supabase/viento-terreno.sql en Supabase para calcular sin evento."
+      : error.message);
+    // arranque inmediato del Action (si la función y el token están); si no, la revisión de cada 10 min lo toma
+    let aviso = "";
+    try { const {data} = await sb.functions.invoke("viento-terreno", {body:{incidente_id:inc.id}}); if (data && !data.iniciado) aviso = data.motivo || ""; }
+    catch { aviso = "el cálculo empieza en la próxima revisión (≤ 10 min)"; }
+    return aviso;
+  }
+
+  // abre el panel del evento: lee el resultado (si hay) y lo dibuja
+  async function abrir(inc, ll){
+    if (!map) return;
+    cerrar();
+    actual = {inc, ll, r:null, aviso:""};
+    panel(); setMsg("Cargando…");
+    if (ll) map.setView(ll, Math.max(map.getZoom(), 13));
+    try { actual.r = await leer(inc.id); } catch (e) { setMsg(e.message, true); return; }
+    hora = horaInicial(actual.r);
+    dibujar(); panel();
+    vigilar();
+  }
+
+  function horaInicial(r){
+    const hs = r?.resultado?.horas || [];
+    const ahora = new Date(Date.now() - 5 * 3600e3).toISOString().slice(0, 13);   // hora de Colombia
+    const i = hs.findIndex(h => h.t.slice(0, 13) >= ahora);
+    return i < 0 ? Math.max(0, hs.length - 1) : i;
+  }
+
+  // mientras el cálculo está pendiente o corriendo, revisa cada 20 s
+  function vigilar(){
+    clearInterval(sondeo);
+    if (!actual?.r || !["pendiente", "corriendo"].includes(actual.r.estado)) return;
+    sondeo = setInterval(async () => {
+      if (!actual) return clearInterval(sondeo);
+      try { const f = await leer(actual.inc.id, false);
+        if (f && f.estado !== actual.r.estado) {
+          if (f.estado === "listo") { actual.r = await leer(actual.inc.id); hora = horaInicial(actual.r); dibujar(); }
+          else actual.r = {...actual.r, ...f};
+          panel(); vigilar(); }
+      } catch {}
+    }, 20000);
+  }
+
+  function cerrar(){
+    clearInterval(sondeo);
+    if (capa) { map.removeLayer(capa); capa = null; }
+    if (ctl) { ctl.remove(); ctl = null; }
+    actual = null; gwisCapas();
+  }
+
+  // ---------- sol: qué tanto le pega el sol a cada ladera a esa hora (elevación y azimut aproximados) ----------
+  function solDe(H){
+    const t = new Date(H.t + ":00-05:00"), R = actual.r.resultado;
+    const doy = Math.floor((t - new Date(Date.UTC(t.getUTCFullYear(), 0, 0))) / 864e5), rad = Math.PI / 180;
+    const decl = -23.44 * Math.cos(2 * Math.PI / 365 * (doy + 10)) * rad;
+    const hUTC = t.getUTCHours() + t.getUTCMinutes() / 60, ha = (hUTC + R.lon / 15 - 12) * 15 * rad, la = R.lat * rad;
+    const sinEl = Math.sin(la) * Math.sin(decl) + Math.cos(la) * Math.cos(decl) * Math.cos(ha);
+    const el = Math.asin(sinEl), az = Math.atan2(Math.sin(ha), Math.cos(ha) * Math.sin(la) - Math.tan(decl) * Math.cos(la)) + Math.PI;
+    return {el, az, nubes:H.nubes};
+  }
+  // amarillo/naranja = laderas de frente al sol a esa hora; azul = de espaldas al sol; de noche no hay
+  function solColor(so, orient, pend){
+    if (so.el <= 0) return "#3d4b6b";
+    const z = Math.PI / 2 - so.el, p = pend * Math.PI / 180, o = orient * Math.PI / 180;
+    const cosi = Math.cos(z) * Math.cos(p) + Math.sin(z) * Math.sin(p) * Math.cos(so.az - o), d = cosi - Math.cos(z);
+    return d > .25 ? "#e8590c" : d > .08 ? "#f59f00" : d > -.08 ? "#ffe8a3" : d > -.25 ? "#9ec5e8" : "#4a78b5";
+  }
+
+  // ---------- dibujo ----------
+  function dibujar(){
+    if (capa) { map.removeLayer(capa); capa = null; }
+    gwisCapas();
+    const R = actual?.r?.resultado; if (!R || !R.horas?.length) return;
+    const H = R.horas[Math.min(hora, R.horas.length - 1)];
+    capa = L.layerGroup();
+    const g = R.grilla;
+    // una imagen por capa de colores (un píxel por celda de 100 m)
+    const raster = colorDe => {
+      const cv = document.createElement("canvas"); cv.width = g.nx; cv.height = g.ny;
+      const cx = cv.getContext("2d"), img = cx.createImageData(g.nx, g.ny);
+      for (let i = 0; i < g.nx * g.ny; i++) {
+        const c = colorDe(i); if (!c) continue;
+        img.data[i * 4] = parseInt(c.slice(1, 3), 16); img.data[i * 4 + 1] = parseInt(c.slice(3, 5), 16); img.data[i * 4 + 2] = parseInt(c.slice(5, 7), 16);
+        img.data[i * 4 + 3] = 255; }
+      cx.putImageData(img, 0, 0);
+      L.imageOverlay(cv.toDataURL(), [[g.s, g.w], [g.n, g.e]], {pane:"viento", opacity:opac, interactive:false, className:"vtpix"}).addTo(capa);
+    };
+    if (ver.cob) raster(i => COB_COLOR[R.cob_leyenda[R.cob[i]]?.[0]]);
+    if (ver.pend) raster(i => PEND.find(([m]) => R.pend[i] < m)[1]);
+    if (ver.sol) { const so = solDe(H); raster(i => R.pend[i] < 3 ? null : solColor(so, R.orient[i], R.pend[i])); }
+    if (ver.riesgo) raster(i => RIESGO[+H.riesgo[i]]?.[1]);
+    // el área calculada recibe los toques (así no se abren a la vez las ventanas de municipio/vereda de abajo)
+    L.rectangle([[g.s, g.w], [g.n, g.e]], {pane:"vientoflechas", color:"#0b2a5b", weight:1.5, dashArray:"5 4", fill:true, fillOpacity:0,
+      bubblingMouseEvents:false}).on("click", e => { L.DomEvent.stop(e); puntoInfo(e.latlng); }).addTo(capa);
+    if (ver.flechas) {
+      const f = R.flechas, dx = (f.e - f.w) / f.nx, dy = (f.n - f.s) / f.ny, porColor = {};
+      const kx = 1 / Math.cos(R.lat * Math.PI / 180);
+      const paso = map.getZoom() >= 15 ? 1 : map.getZoom() >= 14 ? 1 : 2;     // menos flechas cuando el área se ve pequeña
+      for (let j = paso >> 1; j < f.ny; j += paso) for (let i = paso >> 1; i < f.nx; i += paso) {
+        const k = j * f.nx + i, v = H.fv[k], d = H.fd[k];
+        if (v < 0.5) continue;
+        const lat = f.n - (j + 0.5) * dy, lon = f.w + (i + 0.5) * dx;
+        const L0 = dy * paso * (0.45 + 0.5 * Math.min(1, v / 25));          // largo según la velocidad
+        const a = (d + 180) * Math.PI / 180;                           // hacia dónde va el viento
+        const ex = Math.sin(a), ey = Math.cos(a);
+        const p0 = [lat - ey * L0 / 2, lon - ex * L0 / 2 * kx], p1 = [lat + ey * L0 / 2, lon + ex * L0 / 2 * kx];
+        const h = Math.max(L0 * 0.4, dy * 0.3), b1 = a + 2.55, b2 = a - 2.55;
+        const c = velColor(v);
+        (porColor[c] ||= []).push([p0, p1], [[p1[0] + Math.cos(b1) * h, p1[1] + Math.sin(b1) * h * kx], p1, [p1[0] + Math.cos(b2) * h, p1[1] + Math.sin(b2) * h * kx]]);
+      }
+      const rend = L.svg({pane:"vientoflechas"});
+      for (const [c, lines] of Object.entries(porColor)) {
+        L.polyline(lines, {pane:"vientoflechas", renderer:rend, color:"#fff", weight:4.6, opacity:0.8, interactive:false, lineCap:"round", lineJoin:"round"}).addTo(capa);
+        L.polyline(lines, {pane:"vientoflechas", renderer:rend, color:c, weight:2.4, opacity:1, interactive:false, lineCap:"round", lineJoin:"round"}).addTo(capa);
+      }
+    }
+    capa.addTo(map);
+  }
+
+  // ventana al tocar un punto del área calculada
+  function puntoInfo(ll){
+    const R = actual.r.resultado, g = R.grilla, f = R.flechas, H = R.horas[hora];
+    if (ll.lat < g.s || ll.lat > g.n || ll.lng < g.w || ll.lng > g.e) return;
+    const i = Math.min(g.nx - 1, Math.floor((ll.lng - g.w) / (g.e - g.w) * g.nx)), j = Math.min(g.ny - 1, Math.floor((g.n - ll.lat) / (g.n - g.s) * g.ny));
+    const k = j * g.nx + i;
+    const fi = Math.max(0, Math.min(f.nx - 1, Math.floor((ll.lng - f.w) / (f.e - f.w) * f.nx))), fj = Math.max(0, Math.min(f.ny - 1, Math.floor((f.n - ll.lat) / (f.n - f.s) * f.ny)));
+    const fk = fj * f.nx + fi, cl = +H.riesgo[k], cob = R.cob_leyenda[R.cob[k]];
+    const or = R.orient[k], pend = R.pend[k];
+    L.popup({maxWidth:260}).setLatLng(ll).setContent(`<div class="vtpop"><b>🌬 ${esc(horaTxt(H.t))}</b>
+      <div>Viento: <b>${H.fv[fk]} km/h</b> desde el ${card(H.fd[fk])} (${H.fd[fk]}°)</div>
+      <div>Riesgo de propagación: <b style="color:${RIESGO[cl][1] || "#666"}">${RIESGO[cl][0]}</b></div>
+      <div class="sub">Pendiente ${pend}° · ladera mirando al ${pend < 3 ? "— (plano)" : card(or)} · ${R.elev[k]} m<br>Cobertura: ${esc(cob ? cob[0] : "sin dato")}</div>
+      ${(() => { const ix = R.cffdrs?.[H.t.slice(0, 10)]; return ix ? `<div class="sub">Sequía profunda (DC): ${valTxt("dc", ix.dc)}<br>Combustible disponible (BUI): ${valTxt("bui", ix.bui)}</div>` : ""; })()}</div>`).openOn(map);
+  }
+
+  // ---------- panel ----------
+  function setMsg(t, bad){ const m = ctl?.getContainer().querySelector(".vtmsg"); if (m) { m.textContent = t; m.classList.toggle("bad", !!bad); } }
+  function panel(){
+    if (!actual) return;
+    if (!ctl) {
+      ctl = L.control({position:pos});
+      ctl.onAdd = () => { const d = L.DomUtil.create("div", "vtpanel"); L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d); return d; };
+      ctl.addTo(map);
+      const el = ctl.getContainer();
+      el.addEventListener("input", e => {
+        if (e.target.name === "h") { hora = +e.target.value; dibujar(); panel(); }
+        if (e.target.name === "op") { opac = +e.target.value; map.getPane("viento").querySelectorAll(".vtpix").forEach(x => x.style.opacity = opac); }
+      });
+      el.addEventListener("change", e => { if (e.target.name in ver) { ver[e.target.name] = e.target.checked; dibujar(); panel(); } });
+      el.addEventListener("click", async e => {
+        const b = e.target.closest("button"); if (!b) return;
+        if (b.dataset.vt === "x") { cerrar(); return; }
+        if (b.dataset.vt === "min") { mini = !mini; panel(); return; }
+        if (b.dataset.vt === "calc") {
+          const c = map.getCenter(); actual.ll = [c.lat, c.lng];        // el cálculo es para el centro del mapa
+          b.disabled = true; setMsg("Enviando el pedido…");
+          try { actual.aviso = await pedir(actual.inc, actual.ll, +(el.querySelector("[name=rad]")?.value || 5));
+            actual.r = {...(actual.r || {}), estado:"pendiente", pedido:new Date().toISOString(), mensaje:null}; panel(); vigilar(); }
+          catch (err) { setMsg("No se pudo pedir: " + err.message, true); b.disabled = false; }
+        }
+      });
+    }
+    const r = actual.r, R = r?.resultado, puede = IncStore.remote && IncStore.user();
+    const H = R?.horas?.[hora];
+    const est = !r ? "Aún no se ha calculado para este evento."
+      : r.estado === "pendiente" ? `⏳ En cola desde las ${new Date(r.pedido).toLocaleTimeString("es-CO", {hour:"2-digit", minute:"2-digit"})}. Tarda 2 a 5 minutos${actual.aviso ? ` (${actual.aviso})` : ""}.`
+      : r.estado === "corriendo" ? "⚙️ WindNinja está calculando…"
+      : r.estado === "error" ? `⚠️ El último cálculo falló: ${r.mensaje || ""}` : "";
+    ctl.getContainer().classList.toggle("min", mini && !!R);
+    const dia = H ? H.t.slice(0, 10) : diaBog(), c0 = actual.ll || [map.getCenter().lat, map.getCenter().lng];
+    const ix = R?.cffdrs?.[dia] || gwVal[`${dia}|${c0[0].toFixed(2)}|${c0[1].toFixed(2)}`];
+    if (ix === undefined && (ver.dc || ver.bui)) gwisPunto(c0[0], c0[1], dia).then(v => { if (v && actual) panel(); });
+    const CAPAS_HTML = `<div class="vtcapas">${CAPAS.map(c => `<label${!R && !c.gw ? ' class="off" title="Primero calcule el análisis"' : ""}><input type="checkbox" name="${c.k}"${ver[c.k] ? " checked" : ""}${!R && !c.gw ? " disabled" : ""}> ${c.n}</label>`).join("")}
+      <label title="Transparencia de los colores">◐ Transparencia <input type="range" name="op" min="0.15" max="0.9" step="0.05" value="${opac}"></label></div>`;
+    const GW_HTML = ver.dc || ver.bui ? `<div class="vtleg"><b>${ver.dc && ver.bui ? "DC y BUI" : ver.dc ? "Sequía profunda (DC)" : "Combustible disponible (BUI)"}</b> ${CL_N.map((n, i) => `<span><i style="background:${CL_C[i]}"></i>${n}</span>`).join("")}</div>
+      <div class="sub">${ver.dc ? `DC ${valTxt("dc", ix?.dc)}: sequedad de troncos y ramas gruesas (1000 h) y del suelo orgánico. ` : ""}${ver.bui ? `BUI ${valTxt("bui", ix?.bui)}: biomasa leñosa y arbustiva disponible para arder. ` : ""}
+        ${ix === undefined ? "Consultando…" : `En el ${R ? "punto calculado" : "centro del mapa"}, ${esc(dia.slice(8))}/${esc(dia.slice(5, 7))}.`} Copernicus GWIS (CFFDRS, ECMWF, ~9 km).</div>` : "";
+    ctl.getContainer().innerHTML = `
+      <div class="vthd"><b>🔥 Análisis de incendio</b><span>${R ? `<button type="button" class="vtx" data-vt="min" aria-label="${mini ? "Mostrar más" : "Mostrar menos"}" title="${mini ? "Mostrar leyenda y datos" : "Achicar el panel"}">${mini ? "▴" : "▾"}</button> ` : ""}<button type="button" class="vtx" data-vt="x" aria-label="Cerrar">✕</button></span></div>
+      <div class="sub">${esc(actual.inc.titulo || "")}</div>
+      ${est ? `<div class="vtest">${esc(est)}</div>` : ""}
+      ${R ? `
+        <label class="vth">Hora: <b>${esc(horaTxt(H.t))}</b><input type="range" name="h" min="0" max="${R.horas.length - 1}" value="${hora}" step="1"></label>
+        <div class="vtclima">Viento general ${Math.round(H.vel0)} km/h del ${card(H.dir0)} · en el terreno hasta <b>${Math.round(H.vmax)} km/h</b><br>
+          ${H.temp} °C · humedad ${H.hr} % · nubes ${H.nubes} % · ${R.sin_lluvia} día(s) sin llover · ${R.lluvia7} mm en 7 días</div>
+        ${CAPAS_HTML}
+        ${ver.flechas ? `<div class="vtleg"><b>Viento</b> ${VEL.map(([m, c], i) => `<span><i style="background:${c}"></i>${i ? VEL[i - 1][0] : 0}${m === Infinity ? "+" : "–" + m}</span>`).join("")} <span class="sub">km/h</span></div>` : ""}
+        ${ver.riesgo ? `<div class="vtleg"><b>Riesgo</b> ${RIESGO.slice(1).map(([n, c]) => `<span><i style="background:${c}"></i>${n}</span>`).join("")}</div>` : ""}
+        ${ver.pend ? `<div class="vtleg"><b>Pendiente</b> ${PEND.map(([m, c], i) => `<span><i style="background:${c}"></i>${i ? PEND[i - 1][0] : 0}${m === Infinity ? "+" : "–" + m}°</span>`).join("")}</div>` : ""}
+        ${ver.sol ? `<div class="vtleg"><b>Sol a esta hora</b> <span><i style="background:#e8590c"></i>De frente</span><span><i style="background:#ffe8a3"></i>De lado</span><span><i style="background:#4a78b5"></i>De espaldas</span><span><i style="background:#3d4b6b"></i>Noche</span></div>` : ""}
+        ${ver.cob ? `<div class="vtleg"><b>Cobertura</b> ${Object.entries(COB_COLOR).filter(([n]) => R.cob && Object.values(R.cob_leyenda).some(v => v[0] === n)).map(([n, c]) => `<span><i style="background:${c}"></i>${n}</span>`).join("")}</div>` : ""}
+        ${GW_HTML}
+        <div class="sub vtfuente">Toque el área para ver un punto. Riesgo orientativo (pendiente, sol en cada ladera, combustible, sequedad y viento): no reemplaza la evaluación en campo.</div>
+        <details class="sub vtfuente"><summary>Fuentes y hora del cálculo</summary>Calculado ${new Date(R.calculado).toLocaleString("es-CO", {day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit"})} · ${esc(R.modelo)} · DEM ${esc(R.dem)} · viento inicial ${esc(R.fuente_viento)} · combustible ${esc(R.combustible)}</details>` : ""}
+      ${R ? "" : CAPAS_HTML + GW_HTML}
+      ${puede ? `<div class="sub">Se calcula para el <b>centro del mapa</b>: ubique el incendio en el centro antes de pulsar.</div>
+        <div class="vtbtns"><button type="button" class="btn sm red redbtn" data-vt="calc"${r && ["pendiente", "corriendo"].includes(r.estado) ? " disabled" : ""}>${R ? "↻ Volver a calcular" : "Calcular ahora"}</button>
+        <label class="sub">Área <select name="rad">${[3, 5, 8].map(k => `<option value="${k}"${(r?.radio_km || 5) == k ? " selected" : ""}>${2 * k}×${2 * k} km</option>`).join("")}</select></label></div>
+        ${r && r.estado === "listo" ? `<div class="sub">Durante 24 h después de pedirlo se recalcula solo cada 3 h con el pronóstico nuevo.</div>` : ""}`
+        : !R ? `<div class="sub">Inicie sesión (equipo) para pedir el cálculo.</div>` : ""}
+      <div class="vtmsg sub" role="status"></div>`;
+  }
+
+  return {init, abrir, cerrar, abierto:() => !!actual};
+})();

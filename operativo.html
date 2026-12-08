@@ -21,10 +21,13 @@
 <script src="mapadd.js?v=2" data-export="drop"></script>
 <script src="vendor/geotiff-2.1.3/geotiff.js" data-export="inline"></script>
 <script src="voluntario-cr.js?v=2" data-export="inline"></script>
-<script src="operativo.js?v=11" data-export="inline"></script>
+<script src="operativo.js?v=12" data-export="inline"></script>
 <script src="opdem.js?v=1" data-export="inline"></script>
 <script src="opexport.js?v=6" data-export="inline"></script>
 <script src="incexport.js?v=42" data-export="drop"></script>
+<script src="vientoterreno.js?v=4" data-export="drop"></script>
+<script src="firms.js?v=3" data-export="drop"></script>
+<script src="edif3d.js?v=6" data-export="drop" defer></script>
 <style>
 :root{
   --bg:#f4f6f5; --panel:#fff; --fg:#17221f; --muted:#5c6b66; --line:#d6dcda;
@@ -105,6 +108,7 @@ dl.info dd{margin:0;white-space:pre-wrap}
 .bar{height:6px;background:var(--line);border-radius:4px;overflow:hidden;margin:8px 0}
 .bar i{display:block;height:100%;width:0;background:var(--red);transition:width .2s}
 
+#anfocos[aria-pressed=true]{background:#c8102e;color:#fff;border-color:#c8102e}
 /* map overlays */
 #hint{position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:1000;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:7px 10px;box-shadow:0 2px 10px #0003;display:flex;gap:8px;align-items:center;font-size:13.5px;max-width:calc(100% - 120px)}
 #campo{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);z-index:1001;display:flex;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:5px;box-shadow:0 2px 12px #0004;max-width:calc(100% - 16px)}
@@ -314,6 +318,33 @@ dl.info>div{display:contents}
 .ios-app header{padding-top:max(calc(env(safe-area-inset-top) + 22px),64px)}
 /* iPhone Safari: keep map tiles clipped inside the map box (otherwise they can paint over the page after scrolling or zooming) */
 .leaflet-container{isolation:isolate;contain:paint;-webkit-transform:translateZ(0);transform:translateZ(0)}
+/* 🔥 Análisis de incendio (vientoterreno.js) */
+.vtpanel{background:var(--panel);color:var(--fg);border-radius:10px;box-shadow:0 2px 10px #0004;padding:8px 10px;width:300px;max-width:calc(100vw - 30px);max-height:60vh;overflow:auto;font:12.5px/1.35 var(--sans)}
+.vtpanel .vthd{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:14px}
+.vtpanel .vtx{border:1px solid #0002;background:#fff;border-radius:50%;width:24px;height:24px;cursor:pointer;color:#333}
+.vtpanel .vtx:hover{background:#c8102e;color:#fff}
+.vtpanel .vtest{margin:6px 0;padding:5px 7px;border-radius:6px;background:#e6ecf6;color:#0b2a5b}
+.vtpanel .vth{display:block;margin:6px 0 2px}.vtpanel .vth input{width:100%}
+.vtpanel .vtclima{margin:3px 0 5px;color:var(--muted)}
+.vtpanel .vtchk{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin:3px 0}
+.vtpanel .vtchk input[type=range]{width:70px;vertical-align:middle}
+.vtpanel .vtleg{display:flex;flex-wrap:wrap;gap:2px 8px;margin:3px 0;font-size:11.5px}
+.vtpanel .vtleg i{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:3px;vertical-align:-1px}
+.vtpanel .vtfuente{margin-top:5px;font-size:10.5px}
+.vtpanel .vtbtns{display:flex;gap:8px;align-items:center;margin-top:6px}
+.vtpanel .vtmsg.bad{color:var(--bad)}
+.vtpanel.min .vtclima,.vtpanel.min .vtchk,.vtpanel.min .vtleg,.vtpanel.min .vtfuente,.vtpanel.min>.sub:not(.vtmsg){display:none}
+.vtpop div{margin-top:2px}
+.vtpix{image-rendering:pixelated}
+body.sprint .vtpanel .vtbtns,body.sprint .vtpanel .vtx,body.sprint .vtpanel .vth input,body.sprint .vtpanel .vtchk{display:none}
+.vtpanel .vtcl{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 3px 0 4px;vertical-align:-1px;border:1px solid #0003}.vtpanel .vtcapas label.off{opacity:.45}
+.vtpanel .vtcapas{display:flex;flex-direction:column;gap:2px;margin:4px 0}
+.vtpanel .vtcapas input[type=range]{width:90px;vertical-align:middle}
+.vtpanel .vtleg b{margin-right:2px}
+.vtpanel .sub{color:var(--muted);font-size:12px}
+.vtpanel.min .vtcapas{display:none}
+.lbtn3d a{font:800 12px/30px system-ui,sans-serif!important;color:#0b2a5b!important;letter-spacing:-.3px}
+.lbtnfire a{font-size:16px!important;line-height:30px!important}
 </style>
 </head>
 <body>
@@ -505,6 +536,7 @@ function openPlan(){
   setBase(d.base || "sat");
   L.control.scale({imperial:false, maxWidth:160}).addTo(map);
   gpsControl();
+  analisisControl();
   $("#dlbtn").hidden = false;
   if (OFFLINE) { $("#saved").hidden = false; setSaved("Sin señal · copia guardada en este celular"); }
   const north = L.control({position:"topright"}); north.onAdd = () => L.DomUtil.create("div", "north"); north.addTo(map);
@@ -1194,6 +1226,62 @@ function gpsControl(){
   c.addTo(map);
   map.on("dragstart", () => { if (gps) { gps.follow = false; document.querySelector(".gpsbtn")?.classList.add("half"); } });
 }
+// ---------- 🏙️ edificaciones en 3D y 🔥 análisis de incendio (WindNinja, pendiente, sol, combustible, riesgo) ----------
+function abrir3D(){
+  if (window.Edif3D) Edif3D.open(map, D().base, capas3D());
+}
+// lo que está dibujado en el mapa 2D (zonas, líneas, recursos, PMU, eventos, aportes, recorridos, análisis de incendio)
+// pasado a la vista 3D: GeoJSON para áreas y líneas, el mismo ícono HTML para los puntos, y las convenciones
+function capas3D(){
+  const feats = [], marks = [], imgs = [], ll = a => [a.lng, a.lat];
+  const sty = o => ({color:o.color || "#3388ff", width:o.weight ?? 3, opacity:o.opacity ?? 1, dash:o.dashArray ? 1 : 0,
+    fill:o.fillColor || o.color || "#3388ff", fo:o.fill === false ? 0 : (o.fillOpacity ?? .2)});
+  const anillo = (c, r) => { const out = []; for (let k = 0; k <= 48; k++) { const a = k / 48 * 2 * Math.PI;
+    out.push([c.lng + r * Math.sin(a) / (111320 * Math.cos(c.lat * Math.PI / 180)), c.lat + r * Math.cos(a) / 111320]); } return out; };
+  map.eachLayer(l => {
+    if (l instanceof L.TileLayer || l === gps?.dot || l === gps?.acc) return;
+    try {
+      if (l instanceof L.ImageOverlay) { const u = l._url || ""; if (/^(data|blob):/.test(u)) { const b = l.getBounds();
+        imgs.push({url:u, op:l.options.opacity ?? 1, c:[[b.getWest(), b.getNorth()], [b.getEast(), b.getNorth()], [b.getEast(), b.getSouth()], [b.getWest(), b.getSouth()]]}); } return; }
+      if (l instanceof L.Marker) { const ic = l.options.icon?.options || {}, p = l.getLatLng();
+        if (l.options.opacity === 0) return;
+        const sz = L.point(ic.iconSize || [24, 24]), an = ic.iconAnchor ? L.point(ic.iconAnchor) : sz.divideBy(2);
+        const html = ic.html != null ? ic.html : ic.iconUrl ? `<img src="${ic.iconUrl}" style="width:${sz.x}px;height:${sz.y}px">` : null;
+        if (html == null) return;
+        marks.push({ll:[p.lat, p.lng], html:typeof html === "string" ? html : html.outerHTML, cls:ic.className || "", w:sz.x, h:sz.y, ax:an.x, ay:an.y,
+          title:l.getTooltip?.()?.getContent?.() || l.options.title || "", z:l.options.zIndexOffset || 0}); return; }
+      const o = sty(l.options);
+      if (l instanceof L.Circle) { feats.push({type:"Feature", properties:{...o, k:"pg"}, geometry:{type:"Polygon", coordinates:[anillo(l.getLatLng(), l.getRadius())]}}); return; }
+      if (l instanceof L.CircleMarker) { feats.push({type:"Feature", properties:{...o, k:"pt", r:l.getRadius()}, geometry:{type:"Point", coordinates:ll(l.getLatLng())}}); return; }
+      if (l instanceof L.Polyline) { const g = l.toGeoJSON().geometry, pg = l instanceof L.Polygon;
+        feats.push({type:"Feature", properties:{...o, k:pg ? "pg" : "ln", fo:pg && l.options.fill !== false ? o.fo : 0}, geometry:g}); }
+    } catch {}
+  });
+  const ley = legendItems();
+  if (EVS.length) EVS.forEach((v, n) => ley.unshift({sym:`<div class="evpin" style="--c:${esc(v.color || "#616161")}">🚨${EVS.length > 1 ? `<i>${n + 1}</i>` : ""}</div>`,
+    n:`Evento${EVS.length > 1 ? " " + (n + 1) : ""}: ${v.titulo || ""}`}));
+  return {titulo:plan.titulo || "Plan", feats:{type:"FeatureCollection", features:feats}, marks, imgs, ley};
+}
+function abrirIncendio(){
+  if (!window.VientoTerreno) return;
+  if (VientoTerreno.abierto()) { VientoTerreno.cerrar(); return; }
+  // con evento vinculado se guarda con el id del evento (sirve aunque la tabla aún exija un evento); sin evento, "op-<plan>"
+  const ev = evIds()[0];
+  VientoTerreno.abrir({id:ev || "op-" + plan.id, titulo:plan.titulo || "Plan"}, null);
+  if (matchMedia("(max-width:900px)").matches) $("#side")?.classList.add("min");
+}
+function analisisControl(){
+  if (window.VientoTerreno) VientoTerreno.init(map, {posicion:"topright"});
+  const c = L.control({position:"topleft"});
+  c.onAdd = () => { const d = L.DomUtil.create("div", "leaflet-bar lbtn3d"),
+      a = L.DomUtil.create("a", "", d), f = L.DomUtil.create("a", "lbtnfire", d);
+    a.href = f.href = "#"; a.setAttribute("role", "button"); f.setAttribute("role", "button");
+    a.textContent = "3D"; a.title = "Ver las edificaciones en 3D"; f.textContent = "🔥"; f.title = "Análisis de incendio: viento en el terreno, pendiente, sol, combustible y riesgo";
+    L.DomEvent.on(a, "click", e => { L.DomEvent.stop(e); abrir3D(); });
+    L.DomEvent.on(f, "click", e => { L.DomEvent.stop(e); abrirIncendio(); });
+    L.DomEvent.disableClickPropagation(d); return d; };
+  c.addTo(map);
+}
 function paneCapas(){
   const p = $("#p-capas"), d = D();
   p.innerHTML = `<h3>Mapa base</h3><div class="bases">${BASES.map(b => `<label><input type="radio" name="base" value="${b.id}" ${b.id === d.base ? "checked" : ""}>${esc(b.n)}</label>`).join("")}</div>
@@ -1207,7 +1295,9 @@ function paneCapas(){
       <div class="muted small">${vecResumen(v)}${v.origen ? " · " + esc(v.origen) : ""}</div></div>`).join("") || `<div class="muted small">Sin capas importadas.</div>`}
     ${canEdit ? `<label class="btn ed mfile" style="margin-top:6px">📂 Importar KML, KMZ, SHP o GeoJSON<input type="file" id="vecfile" multiple hidden accept=".kml,.kmz,.zip,.shp,.dbf,.prj,.cpg,.shx,.geojson,.json"></label>
       <div class="muted small ed">Shapefile: el .zip completo, o el .shp junto con el .dbf y el .prj.</div>
-      <button class="btn ed" type="button" id="tabcapas" style="margin-top:6px">🗺️ Traer capas del tablero (Vías, salud, cierres)</button>` : ""}
+      <button class="btn ed" type="button" id="tabcapas" style="margin-top:6px">🗺️ Traer capas del tablero (Vías, salud, cierres, focos)</button>` : ""}
+    <h3>Análisis del terreno</h3><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm" type="button" id="an3d">🏙️ Edificaciones en 3D</button><button class="btn sm" type="button" id="anfocos" aria-pressed="false">🛰️ Focos de calor en vivo (NASA FIRMS + GOES)</button><button class="btn sm" type="button" id="anfire">🔥 Incendio: viento, pendiente, sol, combustible, riesgo</button></div>
+    <div class="muted small">El análisis de incendio se calcula con WindNinja para el centro del mapa (hasta 16×16 km); cada capa se prende por separado.</div>
     <h3>Mostrar</h3><label class="small" style="display:block"><input type="checkbox" id="vz" ${map.hasLayer(elemGroup) ? "checked" : ""}> Zonas, puntos y rutas</label>
     <label class="small" style="display:block"><input type="checkbox" id="vf" ${map.hasLayer(fotoGroup) ? "checked" : ""}> Fotos</label>
     ${campoOn() ? `<label class="small" style="display:block"><input type="checkbox" id="vc2" ${map.hasLayer(campoGroup) ? "checked" : ""}> Aportes de campo</label>` : ""}
@@ -1230,6 +1320,12 @@ function paneCapas(){
     el.querySelector("[data-a=rm]")?.addEventListener("click", async () => { if (!await ask(`¿Quitar la capa "${v.n}"?`)) return;
       d.vectores = d.vectores.filter(x => x !== v); save(); drawVectors(); panes(); }); });
   $("#tabcapas")?.addEventListener("click", tableroDialog);
+  $("#an3d").onclick = abrir3D;
+  $("#anfire").onclick = abrirIncendio;
+  const fb = $("#anfocos"); fb.setAttribute("aria-pressed", String(!!focosL && map.hasLayer(focosL)));
+  fb.onclick = () => { if (!window.FocosFirms) return aviso("No se pudo cargar la capa de focos de calor.");
+    focosL ||= FocosFirms.layer(map, {position:"bottomleft", onlyIn:(lat, lon) => map.getBounds().contains([lat, lon])});
+    map.hasLayer(focosL) ? map.removeLayer(focosL) : focosL.addTo(map); fb.setAttribute("aria-pressed", String(map.hasLayer(focosL))); };
   $("#vecfile")?.addEventListener("change", ev => { const fs = [...ev.target.files]; ev.target.value = ""; if (fs.length) importVec(fs); });
   $("#vz").onchange = ev => ev.target.checked ? elemGroup.addTo(map) : map.removeLayer(elemGroup);
   $("#vf").onchange = ev => ev.target.checked ? fotoGroup.addTo(map) : map.removeLayer(fotoGroup);
@@ -1259,6 +1355,7 @@ function drawVectors(){
       l.addTo(g); }
     lyrVec[v.id] = g; g.addTo(vecGroup); }
 }
+let focosL = null;   // focos de calor en vivo (firms.js): no se guardan en el plan; "Traer capas del tablero" copia una foto
 // ---------- capas del tablero principal: se copian al plan solo en la zona que se ve en el mapa (así el plan no pesa de más) ----------
 const TAB_VIA = [["Vías primarias", "#d50000", 4], ["Vías secundarias", "#ff8f00", 3], ["Vías terciarias o veredales", "#7b4a2a", 2], ["Caminos o trochas", "#a1887f", 1.5]];
 const TAB_CAPAS = {
@@ -1279,6 +1376,18 @@ const TAB_CAPAS = {
     const D = await (await fetch("data/cierres-viales.json", {cache:"no-cache"})).json();
     const f = (D.cierres || []).filter(c => Array.isArray(c.ll) && bb.contains(c.ll)).map(c => ({t:"p", n:`${c.cond || "Cierre"}: ${c.via || ""}`, g:c.ll, a:{Vía:c.via, Kilómetro:c.km, Motivo:c.motivo, Alterna:c.alterna}}));
     return f.length ? [{n:"Cierres viales", c:"#d00000", w:2, o:.2, lb:true, f, origen:"Tablero · INVÍAS"}] : []; }},
+  focos:{n:"🔥 Focos de calor, últimas 48 h (NASA FIRMS + GOES-19)", d:"Copia fija de los focos detectados; para verlos en vivo use 🛰️ en Análisis del terreno", async make(bb){
+    const D = await FocosFirms.load(true), desde = Date.now() - 48 * 36e5, S = FocosFirms.SAT;
+    // GOES repeats the same 2 km pixel every 10 minutes: one point per pixel (last detection, times seen, highest FRP)
+    const by = new Map();
+    for (const p of D.f) { if (p.ms < desde || !bb.contains([p.lat, p.lon])) continue;
+      const k = p.sat === "G19" ? "g" + p.lat + "," + p.lon : by.size + "p", q = by.get(k);
+      if (!q) by.set(k, {...p, n:1, first:p.ms, max:p.frp}); else { q.n++; q.first = Math.min(q.first, p.ms); if ((p.frp ?? -1) > (q.max ?? -1)) q.max = p.frp; if (p.ms > q.ms) Object.assign(q, {ms:p.ms, frp:p.frp, r:p.r}); } }
+    const f = [...by.values()].map(p => ({t:"p", n:`Foco ${FocosFirms.fmt(p.ms)}`, g:[p.lat, p.lon], a:Object.fromEntries(Object.entries({Satélite:S[p.sat]?.n || p.sat,
+      "Detectado (hora Colombia)":p.n > 1 ? `${FocosFirms.fmt(p.first)} a ${FocosFirms.fmt(p.ms)} (${p.n} veces)` : FocosFirms.fmt(p.ms),
+      "FRP (potencia radiativa)":FocosFirms.frpTxt(p.frp) + (p.n > 1 ? ` · máx. ${FocosFirms.frpTxt(p.max)}` : ""), Confianza:FocosFirms.confTxt(p.r),
+      Pasada:p.dn === "D" ? "de día" : p.dn === "N" ? "de noche" : ""}).filter(([, x]) => x))}));
+    return f.length ? [{n:"Focos de calor (FIRMS + GOES), copia " + FocosFirms.fmt(Date.now()), c:"#e3001b", w:2, o:.2, lb:false, f, origen:"Tablero · NASA FIRMS / NOAA GOES-19"}] : []; }},
 };
 function tableroDialog(){
   dialog("🗺️ Traer capas del tablero", `<p class="small" style="margin-top:0">Se copian al plan solo los elementos de la <b>zona que se ve ahora en el mapa</b> (acerque o aleje el mapa antes si hace falta). Después se pueden ocultar, cambiar de color o quitar como cualquier capa importada.</p>
@@ -1554,6 +1663,7 @@ function campoStart(){
     $("#cfoto").onchange = ev => { const f = ev.target.files[0]; ev.target.value = ""; if (f) campoFoto(f); };
     addEventListener("online", () => { colaEnviar(); trazaEnviar(); }); colaMostrar();
     if (QS.get("n") && !LS.get("satTolima.op.nombre")) LS.set("satTolima.op.nombre", QS.get("n").slice(0, 60));
+    if (QS.get("seguir")) LS.set("satTolima.op.inst", OP_SEGUIR.some(i => i.k === QS.get("i")) ? QS.get("i") : "cr");
     nombreChip(); if (QS.get("seguir")) seguirAviso(); else if (!LS.get("satTolima.op.nombre")) setTimeout(() => miNombre(), 600); }
   campoPoll();
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") campoPoll(); });
@@ -1674,8 +1784,14 @@ async function miNombre(cambiar){
   let n = LS.get("satTolima.op.nombre");
   if (!n || cambiar) { const v = await askText("Su nombre y cargo (así lo verá el equipo en el mapa). Ej.: Laura Gómez · Cruz Roja", n || "");
     if (v === null) return cambiar ? n : null; n = v.trim().slice(0, 60) || n || "Integrante"; LS.set("satTolima.op.nombre", n);
-    if (ubic) ubic.autor = n; }
-  nombreChip(); return n;
+    if (ubic) ubic.autor = conInst(n); }
+  nombreChip(); return conInst(n);
+}
+// the institution chosen in the 📡 link (Bomberos, Defensa Civil, Otro) goes as an emoji before the name; Cruz Roja = no emoji
+function conInst(n){
+  const i = OP_SEGUIR.find(x => x.k === LS.get("satTolima.op.inst"));
+  if (!n || !i || i.k === "cr" || n.startsWith(i.e)) return n;
+  return (i.e + " " + n).slice(0, 60);
 }
 function nombreChip(){ const b = $("#cnombre"), n = LS.get("satTolima.op.nombre"); if (!b || !(TOKEN && APORTES)) return;
   b.hidden = false; b.textContent = n ? `👤 ${n} ✎` : "👤 Escriba su nombre"; b.onclick = () => miNombre(true); }
@@ -1909,12 +2025,14 @@ $("#seguirbtn").onclick = async () => {
   dialog("📡 Seguir a alguien en campo", `
     <div class="small muted">Se crea un enlace para esa persona. Al abrirlo en su celular toca <b>📍 Empezar a compartir</b> y su ubicación y su recorrido aparecen en vivo en este mapa (se actualiza cada 12 s). No necesita cuenta ni instalar nada. También puede enviar fotos y marcas de campo.</div>
     <label class="f" style="margin-top:10px"><span>Nombre de la persona</span><input id="sgnom" maxlength="60" placeholder="Ej.: Laura Gómez · Cruz Roja"></label>
+    <div class="f"><span>Institución</span><div id="sginst" style="display:flex;gap:6px;flex-wrap:wrap">${OP_SEGUIR.map((i, n) => `<label class="btn sm" style="gap:4px"><input type="radio" name="sginst" value="${i.k}"${n ? "" : " checked"}> ${i.e} ${esc(i.n)}</label>`).join("")}</div></div>
     <label class="f"><span>El enlace vence</span><select id="sgdias"><option value="1" selected>En 1 día</option><option value="3">En 3 días</option><option value="7">En 7 días</option></select></label>
     <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn red" type="button" id="sgnew">Crear enlace</button></div>
     <div id="sgout" style="margin-top:10px"></div>`, [["Cerrar"]]);
   $("#sgnew").onclick = async () => { const b = $("#sgnew"), nom = $("#sgnom").value.trim(); b.disabled = true;
     try { save(true); const l = await OpStore.addLink(plan.id, +$("#sgdias").value, true);
-      const u = OpStore.shareUrl(l.token) + "&seguir=1" + (nom ? "&n=" + encodeURIComponent(nom) : "");
+      const inst = $("#sginst input:checked")?.value || "cr";
+      const u = OpStore.shareUrl(l.token) + "&seguir=1" + (inst !== "cr" ? "&i=" + inst : "") + (nom ? "&n=" + encodeURIComponent(nom) : "");
       const txt = `📡 *Seguimiento en campo · ${plan.titulo}*\n${nom ? "Hola " + nom.split("·")[0].trim() + ". " : ""}Abra este enlace y toque «📍 Empezar a compartir» para que el equipo vea su ubicación y su recorrido en vivo. Deje la página abierta.\n${u}`;
       $("#sgout").innerHTML = `<code style="word-break:break-all;font-size:12px">${esc(u)}</code>
         <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><a class="btn red" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(txt)}">📤 WhatsApp</a><button class="btn" type="button" id="sgcopy">Copiar</button>${navigator.share ? `<button class="btn" type="button" id="sgsh">Más…</button>` : ""}</div>
