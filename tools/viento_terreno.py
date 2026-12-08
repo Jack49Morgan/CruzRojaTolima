@@ -50,6 +50,33 @@ def get_json(url, headers=None, data=None, method=None):
     return json.loads(b) if b else None
 
 
+GWIS = "https://maps.effis.emergency.copernicus.eu/gwis"
+
+
+def cffdrs(lat, lon, dia):
+    """índices canadienses (CFFDRS) de GWIS/ECMWF para el punto y el día: DC (sequía profunda), BUI (combustible disponible), FWI"""
+    d = 0.01
+    q = urllib.parse.urlencode({"service": "WMS", "version": "1.3.0", "request": "GetFeatureInfo", "layers": "ecmwf.query",
+                                "query_layers": "ecmwf.query", "styles": "", "crs": "EPSG:4326", "bbox": f"{lat - d},{lon - d},{lat + d},{lon + d}",
+                                "width": 3, "height": 3, "i": 1, "j": 1, "info_format": "text/html", "feature_count": 1, "time": dia})
+    try:
+        req = urllib.request.Request(f"{GWIS}?{q}", headers={"User-Agent": "SAT-Tolima/1.0"})
+        with urllib.request.urlopen(req, timeout=40) as r:
+            t = r.read().decode("utf-8", "replace")
+    except Exception as ex:
+        print("  GWIS no respondió:", ex, flush=True)
+        return None
+    out = {}
+    for k in ("DC", "BUI", "FWI", "DMC"):
+        m = re.search(r"\(" + k + r"\)</td><td>([^<]*)", t)
+        if m:
+            try:
+                out[k.lower()] = round(float(m.group(1)), 1)
+            except ValueError:
+                pass
+    return out or None
+
+
 def read_asc(path):
     """AAIGrid -> (array fila 0 = norte, (xll, yll, cell))"""
     h, n = {}, 0
@@ -187,6 +214,13 @@ def calcular(lat, lon, radio_km=5.0, trabajo=None):
         ahora = dt.datetime.fromisoformat(os.environ["VIENTO_HORA"]).replace(tzinfo=TZ)
     i0 = next(i for i, h in enumerate(horas) if h["time"] >= ahora.strftime("%Y-%m-%dT%H:%M"))
     sin_lluvia, lluvia7 = sequedad(horas, i0)
+    # DC y BUI (GWIS) de cada día del cálculo: la sequía acumulada del combustible grueso pesa en el riesgo (±15 %)
+    indices = {}
+    for h in horas[i0:i0 + HORAS]:
+        dia = h["time"][:10]
+        if dia not in indices:
+            indices[dia] = cffdrs(lat, lon, dia)
+    print("  CFFDRS (GWIS):", indices, flush=True)
 
     tanp = np.tan(np.radians(np.nan_to_num(pend)))
     up_x, up_y = np.sin(np.radians(orient + 180)), np.cos(np.radians(orient + 180))   # dirección cuesta arriba
@@ -233,6 +267,9 @@ def calcular(lat, lon, radio_km=5.0, trabajo=None):
         # sequedad del aire y del combustible: humedad, temperatura, días sin llover
         D = 0.35 + 0.65 * np.clip((85 - hr) / 60, 0, 1) + 0.15 * np.clip((temp - 25) / 10, 0, 1) + 0.25 * min(sin_lluvia, 15) / 15
         D *= max(0.3, 1 - lluvia7 / 80)                                   # lluvia reciente: combustible húmedo
+        ix = indices.get(h["time"][:10]) or {}
+        if ix.get("bui") is not None:                                     # combustible grueso disponible (BUI 0 → ×0,85; 80 o más → ×1,15)
+            D *= 0.85 + 0.30 * min(max(ix["bui"] / 80, 0), 1)
         # viento (a favor de la pendiente se suma, en contra se resta en parte) -> dirección de máxima propagación
         phi_w = 0.06 * vel ** 1.3
         wx, wy = u / np.maximum(vel, 1e-6), v / np.maximum(vel, 1e-6)     # u, v = hacia dónde sopla
@@ -257,7 +294,7 @@ def calcular(lat, lon, radio_km=5.0, trabajo=None):
             "combustible": "ESA WorldCover 2021 (10 m)",
             "grilla": {"w": w, "s": s, "e": w + nx * cell, "n": s + ny * cell, "nx": nx, "ny": ny},
             "flechas": {"w": w, "s": s + (ny - fy * by) * cell, "e": w + fx * bx * cell, "n": s + ny * cell, "nx": fx, "ny": fy},
-            "sin_lluvia": sin_lluvia, "lluvia7": lluvia7,
+            "sin_lluvia": sin_lluvia, "lluvia7": lluvia7, "cffdrs": indices,
             "pend": [round(float(x)) for x in np.nan_to_num(pend).ravel()],
             "orient": [round(float(x)) for x in np.nan_to_num(orient).ravel()],
             "elev": [round(float(x)) for x in np.nan_to_num(elev).ravel()],
