@@ -139,6 +139,7 @@ header button:focus-visible{outline-color:#fff}
 @media (max-width:900px){#map{height:max(460px,70vh)}}
 /* ⛶ Ampliar mapa: full-viewport map (CSS, works on iPhone/iPad where the Fullscreen API is not available for a div) */
 .lfull a{color:#17221f!important}
+.l3d a{font:800 12px/30px system-ui,sans-serif!important;color:#0b2a5b!important;letter-spacing:-.3px}
 html.mapfull,html.mapfull body{overflow:hidden!important}
 html.mapfull #map{position:fixed!important;top:env(safe-area-inset-top,0);right:env(safe-area-inset-right,0);bottom:env(safe-area-inset-bottom,0);left:env(safe-area-inset-left,0);width:auto!important;height:auto!important;max-height:none!important;min-height:0!important;z-index:1500;border-radius:0;margin:0}
 html.mapfull body::after{content:"";position:fixed;inset:0;z-index:1499;background:#0b2a5b}
@@ -909,6 +910,7 @@ const fmtPeople = n => n == null ? "sin dato" : n < 10 ? "menos de 10" : "~" + (
 <script src="ubicaciones.js?v=27"></script>
 <script src="mivehiculo.js?v=7"></script>
 <script src="vientoterreno.js?v=1"></script>
+<script src="edif3d.js?v=1" defer></script>
 <script>
 
 // Incidents on the dashboard: a pane with one card per incident and a map layer with markers and boundaries.
@@ -4551,11 +4553,27 @@ function initMapFull(map){
   document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && isOn()) set(false); });
   addEventListener("resize", () => { if (isOn()) map.invalidateSize({pan:false}); });
 }
+// 🏙️ 3D: the area on screen with its buildings raised to their height (edif3d.js, MapLibre loaded on first use)
+function initEdif3D(map){
+  const ctl = L.control({position:"topleft"});
+  ctl.onAdd = () => {
+    const d = L.DomUtil.create("div", "leaflet-bar l3d"), a = L.DomUtil.create("a", "", d);
+    a.href = "#"; a.setAttribute("role", "button"); a.textContent = "3D"; a.title = "Ver las edificaciones en 3D"; a.setAttribute("aria-label", a.title);
+    L.DomEvent.disableClickPropagation(d);
+    L.DomEvent.on(a, "click", e => { L.DomEvent.preventDefault(e);
+      if (map.getZoom() < 13) { L.popup({closeButton:false, autoClose:true, className:"l3dmsg"}).setLatLng(map.getCenter())
+        .setContent("🏙️ Acérquese a un casco urbano o vereda (zoom 13 o más) para ver las edificaciones en 3D.").openOn(map); return; }
+      if (!window.Edif3D) return;
+      Edif3D.open(map, CUR_BASE); });
+    return d; };
+  ctl.addTo(map);
+}
 function renderMap(){
   if (!map) {
     map = L.map("map", {scrollWheelZoom:!!SHARE}).setView([4.1,-75.1], 8);
     initCoordBox(map);
     initMapFull(map);
+    initEdif3D(map);
     // base maps (see BASEMAPS); the dashboard remembers the last one chosen on this device, a shared map uses the link's
     const BASES = {}, baseLayer = new Map();
     for (const b of BASEMAPS) { b.layer = b.make(); BASES[b.name] = b.layer; baseLayer.set(b.layer, b); }
