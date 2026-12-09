@@ -682,6 +682,7 @@ body.sprint #shbar{display:flex} #shbar b{margin-right:auto} #shbar .btn[aria-pr
       <button class="btn" id="archbtn" type="button" aria-haspopup="dialog" hidden>📁 Mapas guardados</button>
       <a class="btn" href="calendario.html">📅 Calendario</a>
       <a class="btn" id="planbtn" href="operativo.html" hidden title="En prueba: solo administradores">🧭 Planificación</a>
+      <a class="btn" id="permbtn" href="permisos.html" hidden title="Solo el administrador principal">🔑 Permisos</a>
       <a class="btn" id="anbtn" href="analisis.html?v=7" hidden title="En prueba: solo cuentas autorizadas">📊 Análisis</a>
       <a class="btn" id="vigbtn" href="vigias.html" hidden title="En prueba: acceso restringido"><svg class="wt" viewBox="0 0 24 24" width="1.1em" height="1.1em" aria-hidden="true" style="vertical-align:-.18em;flex:none"><rect x="7" y="0.8" width="2.4" height="7.5" rx="1.2" fill="currentColor"/><rect x="12.6" y="4.2" width="2.6" height="3.4" rx=".6" fill="currentColor"/><rect x="3.4" y="11" width="2" height="5.5" rx=".7" fill="currentColor"/><path fill="currentColor" fill-rule="evenodd" d="M7.5 7h7A2.5 2.5 0 0 1 17 9.5v11a2.5 2.5 0 0 1-2.5 2.5h-7A2.5 2.5 0 0 1 5 20.5v-11A2.5 2.5 0 0 1 7.5 7zM7.6 9.6h6.8v4H7.6zM7.6 15.4h6.8v1.1H7.6zM7.6 17.6h6.8v1.1H7.6zM7.6 19.8h6.8v1.1H7.6z"/></svg> Vigías</a>
     </div>
@@ -3316,6 +3317,10 @@ function shareBuilder(){
   const vb = document.getElementById("vigbtn"), showVig = () => !IncStore.user() || !IncStore.client ? (vb.hidden = true)
     : IncStore.client.rpc("puede_vigias").then(({data, error}) => { vb.hidden = !!error || !data; }, () => {});
   if (vb) { IncStore.ready().then(showVig, () => {}); IncStore.onAuth(showVig); }
+  // 🔑 Permisos: only accounts in public.permisos_admin (supabase/permisos.sql; permisos.html and the database check again)
+  const kb = document.getElementById("permbtn"), showPerm = () => !IncStore.user() || !IncStore.client ? (kb.hidden = true)
+    : IncStore.client.rpc("puede_permisos").then(({data, error}) => { kb.hidden = !!error || data !== true; }, () => {});
+  if (kb) { IncStore.ready().then(showPerm, () => {}); IncStore.onAuth(showPerm); }
   const dlg = document.createElement("dialog"); dlg.id = "mapdlg"; dlg.setAttribute("aria-labelledby", "mdl_t");
   document.body.appendChild(dlg);
   // highlight groups, each with its colour and an optional name; sel: municipio -> Set of vereda names ("*" = the whole municipio)
