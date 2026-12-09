@@ -21,7 +21,7 @@
 <script src="mapadd.js?v=2" data-export="drop"></script>
 <script src="vendor/geotiff-2.1.3/geotiff.js" data-export="inline"></script>
 <script src="voluntario-cr.js?v=2" data-export="inline"></script>
-<script src="operativo.js?v=12" data-export="inline"></script>
+<script src="operativo.js?v=13" data-export="inline"></script>
 <script src="opdem.js?v=1" data-export="inline"></script>
 <script src="opexport.js?v=6" data-export="inline"></script>
 <script src="incexport.js?v=42" data-export="drop"></script>
@@ -237,6 +237,14 @@ dialog .ft{display:flex;gap:8px;justify-content:flex-end;padding:10px 14px;borde
 #evbox .evfotos img{width:58px;height:58px;object-fit:cover;border-radius:6px;cursor:zoom-in;display:block;background:var(--bg)}
 #evbox .evbt{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
 #evbox .evq textarea{min-height:52px;font-size:13.5px}
+#evbox .evmas{margin-top:5px;font-size:13px}#evbox .evmas summary{cursor:pointer;color:var(--navy);font-weight:600}
+#evbox .evmas select{width:100%;margin:4px 0 6px}#evbox .evaf{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+#evbox .evaf label{display:flex;flex-direction:column;gap:2px}#evbox .evaf input{width:100%;padding:4px 6px}
+.vivo{position:absolute;left:-8px;top:-9px;width:19px;height:19px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-style:normal;background:#fff;border:2.5px solid #2f8f6b;box-shadow:0 1px 4px #0006;line-height:1}
+.vivo.on{border-color:#1e9e5a;animation:vivo 1.6s ease-out infinite}.vivo.tarde{border-color:#e0a000}.vivo.off{border-color:#9aa3a0;filter:grayscale(1);opacity:.85}
+@keyframes vivo{0%{box-shadow:0 0 0 0 #1e9e5acc,0 1px 4px #0006}100%{box-shadow:0 0 0 9px #1e9e5a00,0 1px 4px #0006}}
+.vivol{margin:3px 0;display:flex;gap:6px;align-items:center;flex-wrap:wrap}.vivol.on{color:#1e7a46;font-weight:600}.vivol.tarde{color:#9a6400}.vivol.off{color:var(--muted)}
+.coordbox{border:1.5px solid var(--navy);border-radius:10px;padding:9px 11px;margin:0 0 14px;background:var(--bg)}
 #evbox .evq .r{display:flex;gap:6px;align-items:center;margin-top:5px}
 #evbox .evpie{font-size:11.5px;color:var(--muted);padding:6px 12px;border-top:1px solid var(--line);flex:none;display:flex;gap:6px;align-items:center}
 #evbox .evpie i{width:8px;height:8px;border-radius:50%;background:#2f8f6b;flex:none}#evbox .evpie i.off{background:#9a6400}
@@ -420,6 +428,7 @@ const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAl
 const esc = OpUtil.esc;
 const EMBED = (() => { const el = document.getElementById("plan-embed"); return el ? JSON.parse(el.textContent) : null; })();
 const QS = new URLSearchParams(location.search), TOKEN = QS.get("c");
+let COORD = false;   // opened with the coordinator's link: may write updates to the linked events
 let plan = null, canEdit = false, urls = {}, map = null, modo = "local", APORTES = false;
 const D = () => plan.datos;
 
@@ -452,7 +461,7 @@ async function start(){
     catch (e) { r = saved(); offline = true; if (!r) return fail("No se pudo abrir el enlace (" + e.message + "). Ábralo una vez con señal para guardarlo en este celular."); }
     if (!r) { try { localStorage.removeItem(KEY); } catch {} return fail("Este enlace ya venció o fue quitado. Pida uno nuevo a la Cruz Roja."); }
     if (!offline) try { localStorage.setItem(KEY, JSON.stringify(r)); } catch {}
-    plan = r.plan; canEdit = false; modo = "nube"; OFFLINE = offline; APORTES = !!r.aportes;
+    plan = r.plan; canEdit = false; modo = "nube"; OFFLINE = offline; APORTES = !!r.aportes; COORD = !!r.coordinador;
     urls = offline ? offlineUrls() : await OpStore.urls(OpStore.filesOf(plan)).catch(() => offlineUrls());
     return openPlan();
   }
@@ -544,12 +553,13 @@ function openPlan(){
   analisisControl();
   $("#dlbtn").hidden = false;
   if (OFFLINE) { $("#saved").hidden = false; setSaved("Sin señal · copia guardada en este celular"); }
+  else if (COORD) { $("#saved").hidden = false; setSaved("👷 Enlace del coordinador"); }
   const north = L.control({position:"topright"}); north.onAdd = () => L.DomUtil.create("div", "north"); north.addTo(map);
   north.getContainer().innerHTML = "▲<br>N";
   lgd = L.control({position:"bottomleft"}); lgd.onAdd = () => { const c = L.DomUtil.create("div", "lgd" + (matchMedia("(max-width:900px)").matches ? " min" : "")); L.DomEvent.disableClickPropagation(c); L.DomEvent.disableScrollPropagation(c); return c; }; lgd.addTo(map);
   if (d.vista) map.setView(d.vista.c, d.vista.z); else fitAll(true);
   if (canEdit) { map.on("moveend", () => { d.vista = {c:[+map.getCenter().lat.toFixed(6), +map.getCenter().lng.toFixed(6)], z:map.getZoom()}; save(); }); initDraw(); }
-  drawOrthos(); drawVectors(); drawElems(); drawFotos(); panes(); campoStart(); altReadout(); evStart();
+  drawOrthos(); drawVectors(); drawElems(); drawFotos(); panes(); campoStart(); altReadout(); evStart(); if (canEdit) { vivosCargar(); setInterval(vivosCargar, 30e3); }
   $$(".tabs [data-tab]").forEach(b => b.onclick = () => { $$(".tabs [data-tab]").forEach(x => x.classList.toggle("on", x === b));
     $$(".pane").forEach(p => p.hidden = p.id !== "p-" + b.dataset.tab); $("#side").classList.remove("min"); sideTxt();
     if (matchMedia("(max-width:900px)").matches && !$("#evbox").hidden && !$("#evbox").classList.contains("min")) { $("#evbox").classList.add("min"); evDraw(); } setTimeout(() => map.invalidateSize(), 50); });
@@ -843,7 +853,7 @@ function pinIcon(cat, e){
   const sz = 32, num = symText(cat, e), tx = [e.nombre !== num && e.nombre, cat.inst && e.cant > 1 && "×" + e.cant].filter(Boolean).join(" "), lbl = tx && !cat.label ? `<div class="plbl">${esc(tx)}</div>` : "";
   if (cat.label) return L.divIcon({className:"", html:`<div class="ptext">${esc(e.nombre || "Texto")}</div>`, iconSize:[0, 0]});
   const fz = cat.inst && e.fase ? " fase-" + e.fase : "", hl = cat.inst && e.fase === "plan" && e.prev ? `<div class="plbl" style="top:auto;bottom:100%;margin:0 0 2px;color:${tarde(e) ? "#c8102e" : "#1d4e89"}">🕒 ${esc(hCorta(e.prev))}</div>` : "";
-  return L.divIcon({className:"", iconSize:[sz, sz], iconAnchor:[sz / 2, sz / 2], html:`<div class="sym${fz}">${opSymbol(cat, sz, num)}</div>${lbl}${hl}`});
+  return L.divIcon({className:"", iconSize:[sz, sz], iconAnchor:[sz / 2, sz / 2], html:`<div class="sym${fz}">${opSymbol(cat, sz, num)}</div>${cat.inst ? vivoBadge(e) : ""}${lbl}${hl}`});
 }
 // the helipunto shows its own number (H1, H2…; old plans used H-1)
 const symText = (cat, e) => cat.num && /^H-?\d+$/.test(e?.nombre || "") ? e.nombre.replace("-", "") : cat.t;
@@ -893,6 +903,7 @@ function popup(e, at){
   const cat = catOf(e), m = measure(e);
   const html = `<div class="pt">${cat.ico === "vol" ? volIco() : cat.e || ""} ${esc(elemLabel(e))}</div><div class="muted small">${esc(cat.n)}${m ? " · " + esc(m) : ""}</div>
     ${e.fase ? `<div class="small" style="margin:3px 0">${faseChip(e)} ${esc(faseTxt(e))}</div>` : ""}
+    ${(v => v ? `<div class="small vivol ${v.perdido ? "off" : v.est}">📡 ${esc(vivoTxt(v))}${v.lat != null ? ` <button class="btn sm" data-a="vivo">Ir a su ubicación</button>` : ""}</div>` : "")(catOf(e).inst ? recVivo(e) : null)}
     ${e.resp ? `<div class="small"><b>Responsable:</b> ${esc(e.resp)}</div>` : ""}${e.nota ? `<div style="white-space:pre-wrap;margin-top:4px">${esc(e.nota)}</div>` : ""}
     ${e.g.t === "pt" ? `<div class="muted small" style="font-family:var(--mono)">${e.g.c[0].toFixed(6)}, ${e.g.c[1].toFixed(6)}</div>` : ""}
     ${canEdit ? `<div class="pb">${faseBtns(e)}<button class="btn sm" data-a="ed">✏️ Datos</button>${e.g.t !== "pt" ? `<button class="btn sm" data-a="sh">⬠ Forma</button>` : ""}<button class="btn sm" data-a="rm">🗑️</button></div>` : ""}`;
@@ -901,6 +912,7 @@ function popup(e, at){
   const el = pp.getElement();
   if (e.cat === "volumen") volPopupBind(e, pp);
   el.querySelector("[data-a=ed]")?.addEventListener("click", () => { map.closePopup(); editElem(e); });
+  el.querySelector("[data-a=vivo]")?.addEventListener("click", () => { const v = recVivo(e); if (v?.lat != null) { map.closePopup(); map.setView([v.lat, v.lon], Math.max(map.getZoom(), 17)); } });
   el.querySelector("[data-fase]")?.addEventListener("click", ev => { map.closePopup(); faseSet(e, ev.currentTarget.dataset.fase); });
   el.querySelector("[data-a=sh]")?.addEventListener("click", () => { map.closePopup(); editShape(e); });
   el.querySelector("[data-a=rm]")?.addEventListener("click", () => { map.closePopup(); removeElem(e); });
@@ -932,6 +944,7 @@ function editElem(e, isNew){
     ${cat.inst ? `<div style="display:grid;grid-template-columns:1fr 1fr 1.4fr;gap:8px"><label class="f"><span>Cantidad</span><input id="ecant" type="number" min="1" inputmode="numeric" value="${esc(e.cant || 1)}"></label>
       <label class="f"><span>Personas</span><input id="epers" type="number" min="0" inputmode="numeric" value="${esc(e.pers || "")}" placeholder="—"></label>
       <label class="f"><span>Estado (SCI)</span><select id="eest">${SCI_EST.map(x => `<option ${x === (e.est || "Asignado") ? "selected" : ""}>${x}</option>`).join("")}</select></label></div>
+      <label class="f"><span>📡 GPS en vivo (celular de la persona o del vehículo)</span><select id="evivo"><option value="">Automático: buscar por el nombre</option><option value="no" ${e.vivo === "no" ? "selected" : ""}>Ninguno</option>${vivoFuentes().sort((a, b) => b.t - a.t).map(f => `<option value="${esc(f.k)}" ${e.vivo === f.k ? "selected" : ""}>${esc(f.nombre)} · ${esc(f.de)} · ${esc(evAgo(new Date(f.t).toISOString()))}</option>`).join("")}${e.vivo && e.vivo !== "no" && !vivoFuentes().some(f => f.k === e.vivo) ? `<option value="${esc(e.vivo)}" selected>(la fuente elegida no está compartiendo ahora)</option>` : ""}</select></label>
       <fieldset class="progf" style="border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:0 0 8px"><legend class="small" style="font-weight:700;padding:0 4px">🕒 Programación</legend>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
           <label class="f"><span>Seguimiento</span><select id="efase"><option value="">Sin programar</option>${Object.entries(FASES).map(([k, n]) => `<option value="${k}" ${k === e.fase ? "selected" : ""}>${n}</option>`).join("")}</select></label>
@@ -953,6 +966,7 @@ function editElem(e, isNew){
     undoStack.push(before); undoBtn();
     e.nombre = $("#enom").value.trim(); e.resp = $("#eresp").value.trim(); e.nota = $("#enota").value.trim();
     if ($("#ecat")) e.cat = $("#ecat").value;
+    if ($("#evivo")) { if ($("#evivo").value) e.vivo = $("#evivo").value; else delete e.vivo; }
     if ($("#ecant")) { e.cant = Math.max(1, Math.round(+$("#ecant").value || 1)); e.pers = Math.max(0, Math.round(+$("#epers").value || 0)) || null; e.est = $("#eest").value;
       const f = $("#efase").value || undefined; if (f !== e.fase) { if (f === "sitio" && !e.lleg) e.lleg = ahoraLocal(); if (f === "ret" && !e.sal) e.sal = ahoraLocal(); if (f === "plan") { delete e.lleg; delete e.sal; } }
       e.fase = f; e.prev = $("#eprev").value || undefined; e.lug = $("#elug").value.trim() || undefined; }
@@ -1701,7 +1715,7 @@ async function campoPoll(){
       if (tz.length) for (const a of trazas.values()) a.sort((x, y) => x.t - y.t);
       if (rows.length || full || tz.length) { drawCampo(); const sc = [$("#side"), $("#p-zonas")].map(e => e.scrollTop);
         if (canEdit || campo.size) paneZonas(); [$("#side"), $("#p-zonas")].forEach((e, i) => e.scrollTop = sc[i]); legend(); }
-      campoErr = false;
+      campoErr = false; recVivoRefrescar();
       if (TOKEN && APORTES && (LS.get(colaKey()) || []).length) colaEnviar();
     } catch (e) { if (!campoErr) console.warn("aportes de campo:", e.message); campoErr = true; if (canEdit && /operativo_aportes/.test(e.message)) return; }
   }
@@ -2011,6 +2025,11 @@ $("#sharebtn").onclick = async () => {
     <h4 style="margin:0 0 4px">Archivo web (recomendado para enviar)</h4>
     <div class="small muted">Un solo archivo .html con el mapa, los ortomosaicos y las fotos. Se abre en cualquier celular o computador sin cuenta, y sin internet (salvo el mapa base). Envíelo por WhatsApp, correo o USB.</div>
     <div style="margin:8px 0 14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="btn red" type="button" id="xhtml">⬇ Descargar archivo</button><span id="xmsg" class="small muted"></span></div>
+    ${nube ? `<div class="coordbox"><h4 style="margin:0 0 4px">👷 Para el Coordinador</h4>
+      <div class="small muted">Un enlace con más opciones para quien coordina en terreno: ve el plan y ${evIds().length ? "los eventos vinculados" : "los eventos que vincule"} en vivo, <b>escribe actualizaciones del evento</b> (texto, estado y cifras de afectados), envía fotos y marcas de campo y comparte su ubicación. No necesita cuenta.</div>
+      ${evIds().length ? "" : `<div class="small" style="margin-top:4px;color:var(--warn)">Este plan todavía no tiene un evento vinculado (🚨 Evento): sin él, el coordinador no tiene dónde escribir actualizaciones.</div>`}
+      <div style="display:flex;gap:6px;align-items:center;margin-top:8px;flex-wrap:wrap"><input id="cnom" maxlength="60" placeholder="Nombre del coordinador (opcional)" style="flex:1;min-width:160px"><select id="cdias"><option value="1">1 día</option><option value="3" selected>3 días</option><option value="7">7 días</option><option value="30">30 días</option></select><button class="btn red" type="button" id="cnew">Crear y enviar</button></div>
+      <div id="cout"></div></div>` : ""}
     <h4 style="margin:0 0 4px">Enlace de solo lectura</h4>
     ${nube ? `<div class="small muted">Quien tenga el enlace ve el plan actualizado, sin poder cambiarlo. Puede quitarlo cuando quiera.</div>
       <div style="display:flex;gap:6px;align-items:center;margin-top:8px;flex-wrap:wrap"><select id="ldias"><option value="1">Vence en 1 día</option><option value="7" selected>Vence en 7 días</option><option value="30">Vence en 30 días</option><option value="0">No vence</option></select><label class="small"><input type="checkbox" id="lap"> Permitir aportes de campo</label><button class="btn" type="button" id="lnew">Crear enlace</button></div>
@@ -2025,16 +2044,31 @@ $("#sharebtn").onclick = async () => {
     try { ls = await OpStore.links(plan.id); } catch (e) { box.innerHTML = `<span class="bad small">${esc(e.message)}</span>`; return; }
     box.innerHTML = ls.map(l => { const u = OpStore.shareUrl(l.token);
       return `<div class="l"><code>${esc(u)}</code><span class="muted">${l.vence ? "vence " + esc(fmtWhen(l.vence)) : "no vence"}</span>
-        <label class="small"><input type="checkbox" data-ap="${esc(l.token)}" ${l.aportes ? "checked" : ""}> Aportes de campo</label>
-        <button class="btn sm" type="button" data-c="${esc(u)}">Copiar</button><a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent("🧭 " + plan.titulo + "\n" + u)}">WhatsApp</a><button class="btn sm" type="button" data-r="${esc(l.token)}">Quitar</button></div>`; }).join("");
+        <label class="small"><input type="checkbox" data-ap="${esc(l.token)}" ${l.aportes ? "checked" : ""}${l.coordinador ? " disabled" : ""}> Aportes de campo</label>
+        <label class="small"><input type="checkbox" data-co="${esc(l.token)}" ${l.coordinador ? "checked" : ""}> 👷 Coordinador</label>
+        <button class="btn sm" type="button" data-c="${esc(u)}">Copiar</button><a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(l.coordinador ? coordTxt(u) : "🧭 " + plan.titulo + "\n" + u)}">WhatsApp</a><button class="btn sm" type="button" data-r="${esc(l.token)}">Quitar</button></div>`; }).join("");
     box.querySelectorAll("[data-c]").forEach(b => b.onclick = () => navigator.clipboard.writeText(b.dataset.c).then(() => b.textContent = "Copiado ✓"));
     box.querySelectorAll("[data-ap]").forEach(b => b.onchange = async () => { try { await OpStore.setAportes(b.dataset.ap, b.checked); }
       catch (e) { b.checked = !b.checked; aviso(/aportes/.test(e.message) ? "Falta correr supabase/operativos-campo.sql en Supabase." : e.message); } });
+    box.querySelectorAll("[data-co]").forEach(b => b.onchange = async () => { try { await OpStore.setCoordinador(b.dataset.co, b.checked); list(); }
+      catch (e) { b.checked = !b.checked; aviso(/coordinador/.test(e.message) ? "Falta correr supabase/operativos-coordinador.sql en Supabase." : e.message); } });
     box.querySelectorAll("[data-r]").forEach(b => b.onclick = async () => { await OpStore.removeLink(b.dataset.r).catch(e => aviso(e.message)); list(); }); };
   $("#lnew").onclick = async () => { try { save(true); await OpStore.addLink(plan.id, +$("#ldias").value, $("#lap").checked); list(); }
     catch (e) { aviso("No se pudo crear: " + (/aportes/.test(e.message) ? "falta correr supabase/operativos-campo.sql en Supabase." : e.message)); } };
+  $("#cnew").onclick = async () => { const b = $("#cnew"), nom = $("#cnom").value.trim(); b.disabled = true;
+    try { save(true); const l = await OpStore.addLink(plan.id, +$("#cdias").value, true, true);
+      const u = OpStore.shareUrl(l.token) + (nom ? "&n=" + encodeURIComponent(nom) : ""), txt = coordTxt(u, nom);
+      $("#cout").innerHTML = `<code style="word-break:break-all;font-size:12px;display:block;margin-top:8px">${esc(u)}</code>
+        <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><a class="btn red" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(txt)}">📤 WhatsApp</a><button class="btn" type="button" id="ccopy">Copiar</button>${navigator.share ? `<button class="btn" type="button" id="csh">Más…</button>` : ""}</div>`;
+      $("#ccopy").onclick = () => navigator.clipboard.writeText(u).then(() => $("#ccopy").textContent = "Copiado ✓");
+      if ($("#csh")) $("#csh").onclick = () => navigator.share({text:txt}).catch(() => {});
+      list();
+    } catch (e) { aviso("No se pudo crear: " + (/coordinador/.test(e.message) ? "falta correr supabase/operativos-coordinador.sql en Supabase." : e.message)); }
+    b.disabled = false; };
   list();
 };
+// WhatsApp text for the coordinator's link
+const coordTxt = (u, nom) => `👷 *Para el Coordinador · ${plan.titulo}*\n${nom ? "Hola " + nom.split("·")[0].trim() + ". " : ""}Con este enlace ve el plan y el evento en vivo, escribe las actualizaciones del evento (🚨 al lado del mapa), envía fotos y marcas de campo y puede compartir su ubicación. No necesita cuenta.\n${u}`;
 
 // ---------- 📡 Seguir en campo: a link with aportes for one person; their phone sends GPS + route, shown live on this map ----------
 $("#seguirbtn").onclick = async () => {
@@ -2243,7 +2277,7 @@ function evDraw(){
       .bindTooltip(`Evento ${varios ? n + 1 + ": " : ""}${esc(v.titulo)}`).on("click", () => { if (drawing) return; evCerr.delete(v.id); evMin(false);
         setTimeout(() => $(`#evbox [data-evid="${CSS.escape(v.id)}"]`)?.scrollIntoView({block:"start", behavior:"smooth"}), 80); }).addTo(evLayer);
   });
-  const editor = evHay() && IncStore.user() && !OFFLINE;
+  const editor = evHay() && (IncStore.user() || COORD) && !OFFLINE;
   const tarjeta = (v, n) => {
     const fotosDe = updId => (evFotos.get(v.id) || []).filter(m => (m.updId || null) === updId && /^image\//.test(m.type || "image/") && m.url)
       .map(m => `<a href="${esc(m.url)}" target="_blank" rel="noopener"><img src="${esc(m.url)}" alt="" loading="lazy"></a>`).join("");
@@ -2260,7 +2294,12 @@ function evDraw(){
       ${v.noticias?.length ? `<div class="small">📰 ${v.noticias.map(u => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(sitioDe(u))} ↗</a>`).join(" · ")}</div>` : ""}
       ${propias ? `<div class="evfotos">${propias}</div>` : ""}
       <h4>Actualizaciones${v.ups?.length ? ` (${v.ups.length})` : ""}</h4>
-      ${editor && !v.gone ? `<form class="evq"><textarea name="t" maxlength="4000" placeholder="Escriba una actualización del evento…"></textarea><div class="r"><button class="btn sm red" type="submit">Publicar</button><span class="small muted" data-ev="msg"></span></div></form>` : ""}
+      ${editor && !v.gone ? `<form class="evq"><textarea name="t" maxlength="${COORD && !IncStore.user() ? 2000 : 4000}" placeholder="Escriba una actualización del evento…"></textarea>
+        <details class="evmas"><summary>Más opciones: estado y cifras</summary>
+          <label class="small">Estado <select name="est"><option value="">Sin cambio (${esc(v.estadoN || "—")})</option>${Object.entries(INC_ESTADOS).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join("")}</select></label>
+          <div class="evaf">${INC_AFECT_ICONOS.filter(a => !a.ev).map(a => `<label class="small" title="${esc(a.t)}">${a.e} ${esc(a.t.replace(" afectadas", "").replace(" afectados", ""))}<input type="number" min="0" inputmode="numeric" name="af_${a.k}" placeholder="${esc((v.aff || []).find(x => x.t === a.t)?.n ?? "")}"></label>`).join("")}</div>
+        </details>
+        <div class="r"><button class="btn sm red" type="submit">Publicar</button><span class="small muted" data-ev="msg"></span></div>${COORD && !IncStore.user() ? `<div class="small muted">Se publica como «${esc(LS.get("satTolima.op.nombre") || "Coordinador")}» (enlace del coordinador).</div>` : ""}</form>` : ""}
       ${v.ups?.length ? `<ul>${v.ups.map(u => `<li class="${v.nuevos?.has(u.id) ? "nuevo" : ""}"><time title="${esc(evWhen(u.creado))}">${esc(evWhen(u.creado))}</time>${esc(u.texto || (u.estadoN ? "Estado: " + u.estadoN : u.afect))}
         ${u.autor || (u.texto && (u.estadoN || u.afect)) ? `<span class="um">${esc([u.autor, u.texto && u.estadoN, u.texto && u.afect].filter(Boolean).join(" · "))}</span>` : ""}${fotosDe(u.id) ? `<div class="evfotos">${fotosDe(u.id)}</div>` : ""}</li>`).join("")}</ul>` : `<div class="small muted">Todavía no hay actualizaciones.</div>`}
       <div class="evbt">
@@ -2288,10 +2327,15 @@ function evDraw(){
       if (!await askBox(`¿Quitar el vínculo con «${v.titulo}»? El evento no se borra.`, {ok:"Quitar vínculo"})) return;
       evSetIds(evIds().filter(x => x !== v.id)); evSeen.delete(v.id); save(true); paneInfo(); evCargar(); });
     const fm = sec.querySelector(".evq");
-    if (fm) fm.onsubmit = async e => { e.preventDefault(); const t = fm.t.value.trim(), msg = fm.querySelector("[data-ev=msg]"); if (!t) return fm.t.focus();
-      fm.querySelector("button").disabled = true; msg.textContent = "Publicando…";
-      try { await IncStore.addUpdate(v.id, {texto:t}); fm.t.value = ""; await evCargar(); }
-      catch (err) { msg.textContent = "No se pudo publicar: " + err.message; fm.querySelector("button").disabled = false; } };
+    if (fm) fm.onsubmit = async e => { e.preventDefault(); const t = fm.t.value.trim(), msg = fm.querySelector("[data-ev=msg]"), btn = fm.querySelector("button[type=submit]");
+      const est = fm.est.value || null, af = {};
+      fm.querySelectorAll("[name^=af_]").forEach(i => { if (i.value !== "" && +i.value >= 0) af[i.name.slice(3)] = Math.round(+i.value); });
+      const u = {texto:t, estado:est, afectados:Object.keys(af).length ? af : null};
+      if (!t && !est && !u.afectados) return fm.t.focus();
+      btn.disabled = true; msg.textContent = "Publicando…";
+      try { if (IncStore.user()) await IncStore.addUpdate(v.id, u); else await OpStore.eventoActualizar(TOKEN, v.id, u, LS.get("satTolima.op.nombre"));
+        fm.reset(); await evCargar(); }
+      catch (err) { msg.textContent = "No se pudo publicar: " + (/operativo_evento_actualizar/.test(err.message) ? "falta correr supabase/operativos-coordinador.sql en Supabase." : err.message); btn.disabled = false; } };
   });
 }
 async function evElegir(){
@@ -2325,6 +2369,39 @@ function evVincular(inc, seguir){
   // un plan todavía vacío se centra en el evento
   if (primero && inc.punto && !D().elementos.length && !D().capas.length && !D().vectores.length) map.setView(inc.punto, 16);
   evCargar();
+}
+// ---------- 📡 recursos conectados en vivo: el celular de esa persona o vehículo comparte su GPS ----------
+// fuentes: quien comparte su ubicación con un enlace del plan (aportes "ubicacion") y, para el equipo con cuenta,
+// los móviles y personas del mapa en vivo del tablero (tabla ubicaciones). e.vivo: "" = buscar por nombre, "no", o la clave de la fuente
+let vivosU = [], vivoSig = "";
+const vivoNorm = t => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^\p{L}\p{N} ]/gu, " ").toLowerCase().replace(/\s+/g, " ").trim();
+const vivoNum = t => (String(t || "").match(/(\d+)(?!.*\d)/) || [])[1] || "";
+function vivoFuentes(){
+  const a = campoList().filter(x => x.tipo === "ubicacion").map(x => ({k:"a:" + x.id, nombre:String(x.autor || "Integrante"), lat:x.lat, lon:x.lon, t:new Date(x.actualizado).getTime(), de:"enlace del plan"}));
+  return [...a, ...vivosU];
+}
+async function vivosCargar(){
+  if (!canEdit || modo !== "nube" || !IncStore.client || document.visibilityState !== "visible") return;
+  try { const {data, error} = await IncStore.client.from("ubicaciones").select("clave,tipo,nombre,lat,lon,creado");
+    if (!error) vivosU = (data || []).map(r => ({k:"u:" + r.clave, nombre:r.nombre, lat:r.lat, lon:r.lon, t:new Date(r.creado).getTime(), veh:r.tipo === "vehiculo", de:r.tipo === "vehiculo" ? "mapa en vivo (vehículo)" : "mapa en vivo"})); } catch {}
+  recVivoRefrescar();
+}
+function recVivo(e){
+  const cat = OP_CAT[e.cat]; if (!cat?.inst || e.vivo === "no") return null;
+  const fs = vivoFuentes();
+  let f = e.vivo ? fs.find(x => x.k === e.vivo) : null;
+  if (!f && !e.vivo && e.nombre) { const n = vivoNorm(e.nombre), num = vivoNum(e.nombre);
+    f = fs.find(x => vivoNorm(x.nombre) === n) || (cat.v && num ? fs.find(x => x.veh && vivoNum(x.nombre) === num) : null); }
+  if (!f) return e.vivo ? {perdido:true} : null;
+  const min = Math.max(0, Math.round((Date.now() - f.t) / 6e4));
+  return {...f, min, est:min <= 5 ? "on" : min <= 60 ? "tarde" : "off"};
+}
+const vivoTxt = v => v.perdido ? "Su GPS no está compartiendo ahora" : `${v.est === "on" ? "En vivo" : "Última señal"} ${v.min < 1 ? "ahora" : "hace " + (v.min < 60 ? v.min + " min" : Math.round(v.min / 60) + " h")} · ${v.nombre} (${v.de})`;
+const vivoBadge = e => { const v = recVivo(e); return v ? `<i class="vivo ${v.perdido ? "off" : v.est}" title="📡 ${esc(vivoTxt(v))}">📡</i>` : ""; };
+// redraw the map symbols only when some recurso changes state
+function recVivoRefrescar(){
+  const sig = recMapa().map(e => { const v = recVivo(e); return e.id + (v ? v.perdido ? "x" : v.est + (v.est === "on" ? "" : Math.round(v.min / 10)) : "-"); }).join();
+  if (sig === vivoSig) return; vivoSig = sig; drawElems();
 }
 function dialog(title, body, btns){
   $("#dlgt").textContent = title; $("#dlgb").innerHTML = body;
