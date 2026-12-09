@@ -12,6 +12,6 @@ jobs:
           for r in https://code.usgs.gov/usgs/landslides-trigrs.git https://code.usgs.gov/ghsc/lhp/trigrs.git; do
             echo "== $r"; GIT_TERMINAL_PROMPT=0 git clone -q --depth 1 --branch v2.1.0 "$r" /tmp/t && break || true; done
           cd /tmp/t; git remote -v; git log -1 --format='%H %cd'; find . -type f | grep -v '^./.git/' | head -200
-          mkdir -p /tmp/o; cp -r /tmp/t /tmp/o/src; rm -rf /tmp/o/src/.git
+          echo BEGIN_B64; tar czf - --exclude=.git --exclude='*.png' . | base64 -w 0; echo; echo END_B64; mkdir -p /tmp/o; cp -r /tmp/t /tmp/o/src; rm -rf /tmp/o/src/.git
       - uses: actions/upload-artifact@v4
         with: {name: trigrs-src, path: /tmp/o/src}
