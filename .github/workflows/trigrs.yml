@@ -1,0 +1,61 @@
+name: Deslizamientos por lluvia (TRIGRS)
+# Corre TRIGRS (USGS, dominio público) para las Planificaciones de operativo que pidieron ⛰️ Deslizamientos, y lo repite
+# cada 6 h durante las 24 h siguientes con el pronóstico nuevo. Guarda factor de seguridad y probabilidad de falla en
+# Supabase (tabla deslizamiento_trigrs, supabase/deslizamiento-trigrs.sql). Secreto: SUPABASE_SERVICE_ROLE_KEY (ya existe).
+# Variable opcional VIENTO_DEM_URL (la misma del análisis de incendio): DEM propio legible por GDAL; vacía = Copernicus GLO-30.
+# Arranca al instante desde la función viento-terreno de Supabase; si no, la revisión cada 10 min lo recoge.
+on:
+  schedule:
+    - cron: "7-59/10 * * * *"   # minutos 7, 17, 27…
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: trigrs
+  cancel-in-progress: false
+env:
+  TRIGRS_VERSION: "v2.1.0"
+jobs:
+  revisar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      hay: ${{ steps.r.outputs.hay }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools
+      - id: r
+        run: python3 tools/trigrs_deslizamientos.py --revisar
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+  correr:
+    needs: revisar
+    if: needs.revisar.outputs.hay == 'si'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools
+      - name: Instalar GDAL y gfortran
+        run: |
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq gfortran gdal-bin python3-numpy
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          path: ~/trigrs
+          key: trigrs-${{ env.TRIGRS_VERSION }}-${{ runner.os }}-${{ runner.arch }}-v1
+      - name: Compilar TRIGRS (solo la primera vez; luego queda en caché)
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          git clone -q --depth 1 --branch "$TRIGRS_VERSION" https://code.usgs.gov/usgs/landslides-trigrs.git /tmp/tr
+          make -s -C /tmp/tr/src/TRIGRS trg F90="gfortran -w -O3" FC="gfortran -w -O3" MPIF90="gfortran -w -O3"
+          mkdir -p ~/trigrs && cp /tmp/tr/src/TRIGRS/trg ~/trigrs/ && cp /tmp/tr/LICENSE.md ~/trigrs/
+      - name: Correr TRIGRS para los pedidos
+        run: /usr/bin/python3 tools/trigrs_deslizamientos.py
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          TRIGRS: /home/runner/trigrs/trg
+          VIENTO_DEM_URL: ${{ vars.VIENTO_DEM_URL }}

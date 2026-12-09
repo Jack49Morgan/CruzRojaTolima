@@ -315,6 +315,12 @@ El correo llega a la dirección con la que la persona inició sesión, con el PD
 4. Opcional, otro DEM (p. ej. ALOS 12,5 m): súbalo como GeoTIFF (ojalá COG) a una Release del repositorio y en GitHub > Settings > Secrets and variables > Actions > **Variables** cree `VIENTO_DEM_URL` = `/vsicurl/` + el enlace del archivo. Vacía = Copernicus GLO-30.
 Uso: en **Planificación de operativo**, botón **🔥** del mapa (o Capas > *Análisis del terreno*) > *Calcular ahora*: se calcula para el centro del mapa. Cada capa (viento, riesgo, pendiente, orientación al sol, combustible) se prende por separado. Mientras se use (pedido en las últimas 24 h) se recalcula cada 3 h con el pronóstico nuevo. El botón **3D** (edificios y relieve) está en el mismo mapa y en Análisis espacial.
 
+
+## ⛰️ Deslizamientos por lluvia (TRIGRS, USGS)
+1. SQL Editor: correr [`deslizamiento-trigrs.sql`](deslizamiento-trigrs.sql) (tabla `deslizamiento_trigrs`, con los permisos de la clave `service_role` que usa el Action).
+2. Nada más es obligatorio: el GitHub Action **Deslizamientos por lluvia (TRIGRS)** usa el secreto `SUPABASE_SERVICE_ROLE_KEY` que ya existe, compila TRIGRS la primera vez y revisa los pedidos cada 10 minutos.
+3. Opcional, para que arranque al instante: si ya tiene la función `viento-terreno` con `GITHUB_TOKEN_VIENTO`, vuelva a desplegarla con el `functions/viento-terreno/index.ts` nuevo (ahora también arranca TRIGRS). Usa el mismo token y el mismo DEM opcional (`VIENTO_DEM_URL`).
+Uso: en **Planificación de operativo**, botón **⛰️** del mapa (o Capas > *Análisis del terreno*) > *Calcular ahora*: se calcula para el centro del mapa (2×2 a 10×10 km). Capas por separado: factor de seguridad, probabilidad de falla, pendiente, profundidad del suelo y tipo de suelo, para ahora, +24, +48 y +72 h. Mientras se use (pedido en las últimas 24 h) se recalcula cada 6 h con el pronóstico nuevo. Es orientativo: el suelo no está medido en campo.
 ## 🏠 Alturas de edificaciones corregidas (vista 3D)
 1. SQL Editor: correr [`edif-alturas.sql`](edif-alturas.sql) (tabla `edif_alturas`).
 Uso: en la vista 3D de Planificación toque una edificación > *Corregir la altura* (pisos o metros) > Guardar. Todos la ven; solo el equipo con sesión corrige.
