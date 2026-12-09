@@ -449,11 +449,16 @@ const OpStore = (() => {
     // links that open a plan without an account (read-only)
     shared: async token => { modo = "nube"; return ok(await sb().rpc("operativo_compartido", {t:token})); },
     links: async id => ok(await sb().from("operativo_enlaces").select("*").eq("operativo_id", id).order("creado", {ascending:false})),
-    addLink: async (id, dias, aportes) => {
+    addLink: async (id, dias, aportes, coordinador) => {
       const b = crypto.getRandomValues(new Uint8Array(18)), token = btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_");
       const row = {token, operativo_id:id, autor:who(), vence:dias ? new Date(Date.now() + dias * 864e5).toISOString() : null};
-      if (aportes) row.aportes = true;
+      if (aportes || coordinador) row.aportes = true;
+      if (coordinador) row.coordinador = true;
       ok(await sb().from("operativo_enlaces").insert(row)); return row; },
+    setCoordinador: async (token, on) => ok(await sb().from("operativo_enlaces").update(on ? {coordinador:true, aportes:true} : {coordinador:false}).eq("token", token)),
+    // enlace del coordinador (supabase/operativos-coordinador.sql): actualización en un evento vinculado al plan, sin cuenta
+    eventoActualizar: async (token, incId, u, autor) => ok(await sb().rpc("operativo_evento_actualizar", {t:token, p_incidente:incId, p_texto:u.texto || "",
+      p_autor:autor || null, p_estado:u.estado || null, p_afectados:u.afectados || null})),
     setAportes: async (token, on) => ok(await sb().from("operativo_enlaces").update({aportes:!!on}).eq("token", token)),
     // aportes de campo (supabase/operativos-campo.sql): con el enlace, o el equipo directo en la tabla
     aportar: async (token, a) => ok(await sb().rpc("operativo_aportar", {t:token, p_tipo:a.tipo, p_lat:a.lat, p_lon:a.lon, p_precision:a.precision_m ?? null,
