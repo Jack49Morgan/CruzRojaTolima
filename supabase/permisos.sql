@@ -1,6 +1,6 @@
 -- SAT Tolima: página 🔑 Permisos (permisos.html). SOLO Jack la puede abrir.
 -- Desde allí se cambian los permisos de las cuentas (Administrador, Análisis, Vigías, bloquear la cuenta)
--- y la lista de voluntarios (activo, roles, cuenta vinculada).
+-- (incluye Calendario: crear/editar actividades) y la lista de voluntarios (activo, roles, cuenta vinculada).
 -- Requiere ubicaciones.sql (public.admins), analisis.sql (public.analistas), vigias.sql (public.vigias_acceso)
 -- y calendario-personas.sql (public.personas). Si alguno no se ha corrido, esta página lo dice y sigue con lo demás.
 -- Pegue todo este archivo en Supabase > SQL Editor > New query y pulse "Run". Se puede correr más de una vez.
@@ -26,11 +26,33 @@ $$;
 revoke all on function public.puede_permisos() from public, anon;
 grant execute on function public.puede_permisos() to authenticated;
 
+-- 0b. Calendario: quién puede crear, editar y borrar actividades vuelve a ser una lista (public.calendario_editores).
+-- La primera vez que se corre esto (cuando todavía "cualquier cuenta puede"), se agregan TODAS las cuentas que existen hoy,
+-- así nadie pierde el permiso de golpe; después se quita o se da desde la página 🔑 Permisos. Las cuentas nuevas no lo tienen.
+create table if not exists public.calendario_editores (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  creado  timestamptz not null default now()
+);
+alter table public.calendario_editores enable row level security;
+revoke all on public.calendario_editores from anon, authenticated;
+do $$ begin
+  if to_regprocedure('public.puede_calendario()') is null
+     or pg_get_functiondef('public.puede_calendario()'::regprocedure) ilike '%auth.uid() is not null%' then
+    insert into public.calendario_editores (user_id) select id from auth.users where deleted_at is null on conflict do nothing;
+  end if;
+end $$;
+create or replace function public.puede_calendario() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.calendario_editores where user_id = auth.uid());
+$$;
+revoke all on function public.puede_calendario() from public, anon;
+grant execute on function public.puede_calendario() to authenticated;
+
 -- 1. Lista de cuentas con sus permisos
 drop function if exists public.permisos_cuentas();
 create or replace function public.permisos_cuentas() returns table (
   user_id uuid, email text, nombre text, creado timestamptz, ultimo_ingreso timestamptz, confirmado boolean,
-  admin boolean, analisis boolean, vigias boolean, permisos boolean, bloqueado boolean)
+  admin boolean, calendario boolean, analisis boolean, vigias boolean, permisos boolean, bloqueado boolean)
 language plpgsql stable security definer set search_path = public, auth as $$
 declare has_an boolean := to_regclass('public.analistas') is not null;
         has_vg boolean := to_regclass('public.vigias_acceso') is not null;
@@ -40,6 +62,7 @@ begin
   return query execute format($q$
     select u.id, u.email::text, %s, u.created_at, u.last_sign_in_at, u.email_confirmed_at is not null,
       exists (select 1 from public.admins x where x.user_id = u.id),
+      exists (select 1 from public.calendario_editores x where x.user_id = u.id),
       %s, %s,
       exists (select 1 from public.permisos_admin x where x.user_id = u.id),
       coalesce(u.banned_until > now(), false)
@@ -53,7 +76,7 @@ end $$;
 revoke all on function public.permisos_cuentas() from public, anon;
 grant execute on function public.permisos_cuentas() to authenticated;
 
--- 2. Dar o quitar un permiso. permiso: admin | analisis | vigias | permisos | bloqueado
+-- 2. Dar o quitar un permiso. permiso: admin | calendario | analisis | vigias | permisos | bloqueado
 create or replace function public.permisos_cambiar(cuenta uuid, permiso text, valor boolean) returns void
 language plpgsql security definer set search_path = public, auth as $$
 declare t text;
@@ -66,7 +89,7 @@ begin
     update auth.users set banned_until = case when valor then 'infinity'::timestamptz else null end where id = cuenta;
     return;
   end if;
-  t := case permiso when 'admin' then 'admins' when 'analisis' then 'analistas' when 'vigias' then 'vigias_acceso'
+  t := case permiso when 'admin' then 'admins' when 'calendario' then 'calendario_editores' when 'analisis' then 'analistas' when 'vigias' then 'vigias_acceso'
                     when 'permisos' then 'permisos_admin' end;
   if t is null then raise exception 'Permiso desconocido: %', permiso; end if;
   if to_regclass('public.' || t) is null then raise exception 'Falta correr el SQL que crea public.% (%)', t,
