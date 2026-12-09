@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="copyright" content="© 2026 Cruz Roja Colombiana, Seccional Tolima. Todos los derechos reservados.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Permisos · SAT Tolima</title>
+<meta name="theme-color" content="#c8102e">
+<meta name="robots" content="noindex">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<script src="vendor/supabase-2.118.0.min.js"></script>
+<script src="incstore.js?v=41"></script>
+<script src="voluntario-cr.js"></script>
+<style>
+:root{
+  --bg:#f4f6f5; --panel:#fff; --fg:#17221f; --muted:#5c6b66; --line:#d6dcda;
+  --red:#c8102e; --navy:#0b2a5b; --ok:#2f8f6b; --bad:#b83a3a; --warn:#e2b100;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root{--bg:#101615; --panel:#18201e; --fg:#e6ece9; --muted:#9aaaa4; --line:#2f3b38; --navy:#8fb0e8; --ok:#4fbf92; --bad:#ef7b7b; color-scheme:dark}
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.4 var(--sans)}
+header{background:var(--red);color:#fff;padding:max(8px,env(safe-area-inset-top)) 12px 8px;border-bottom:4px solid #0b2a5b;display:flex;gap:10px;align-items:center;position:sticky;top:0;z-index:5}
+header .t{flex:1;min-width:0}
+header h1{margin:0;font-size:17px;font-weight:600}
+header .sub{font-size:12.5px;opacity:.92}
+header .btn{background:rgba(255,255,255,.15);border-color:rgba(255,255,255,.5);color:#fff}
+.btn{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--panel);color:var(--fg);border-radius:8px;padding:7px 11px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+.btn:disabled{opacity:.5;cursor:default}
+main{max-width:1100px;margin:0 auto;padding:12px}
+.note{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--warn);border-radius:8px;padding:9px 12px;font-size:13.5px;margin:0 0 12px}
+.muted{color:var(--muted)} .small{font-size:13px}
+input,select{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:7px 9px;max-width:100%}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:12px}
+.tabs button{font:inherit;font-size:14.5px;font-weight:600;padding:10px 14px;border:0;background:none;color:var(--muted);cursor:pointer;border-bottom:3px solid transparent}
+.tabs button.on{color:var(--fg);border-bottom-color:var(--red)}
+.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.tools input[type=search]{flex:1;min-width:200px}
+.count{font-size:13px;color:var(--muted)}
+details.ayuda{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin-bottom:12px;font-size:13.5px}
+details.ayuda summary{cursor:pointer;font-weight:600}
+details.ayuda dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 12px;margin:8px 0 2px}
+details.ayuda dt{font-weight:600}
+details.ayuda dd{margin:0}
+/* one card per account / person */
+.lista{display:grid;gap:8px}
+.fila{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:grid;grid-template-columns:minmax(220px,1.1fr) 2fr;gap:8px 14px;align-items:center}
+.fila.off{opacity:.62}
+.fila.bloq{border-left:4px solid var(--bad)}
+.quien{min-width:0}
+.quien b{display:block;font-size:15px;overflow-wrap:anywhere}
+.quien .m{font-size:12.5px;color:var(--muted);overflow-wrap:anywhere}
+.quien .yo{font-size:11px;background:var(--navy);color:#fff;border-radius:99px;padding:1px 7px;margin-left:6px;vertical-align:2px}
+@media (prefers-color-scheme: dark){ .quien .yo{color:#0b1a33} }
+.sw{display:flex;flex-wrap:wrap;gap:6px}
+/* pill toggles: tap to give / take away */
+.tg{font:inherit;font-size:13px;padding:6px 11px;border-radius:99px;border:1px solid var(--line);background:var(--bg);color:var(--muted);cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.tg::before{content:"";width:10px;height:10px;border-radius:50%;border:2px solid currentColor;flex:none}
+.tg.on{background:var(--ok);border-color:var(--ok);color:#fff;font-weight:600}
+.tg.on::before{background:#fff;border-color:#fff}
+.tg.danger.on{background:var(--bad);border-color:var(--bad)}
+.tg:disabled{cursor:wait;opacity:.6}
+.extra{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:13px;color:var(--muted)}
+.extra select{font-size:13px;padding:4px 7px;max-width:280px}
+.toast{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--fg);color:var(--panel);padding:9px 14px;border-radius:8px;font-size:14px;z-index:20;max-width:92vw;box-shadow:0 4px 16px rgba(0,0,0,.25)}
+.toast.err{background:var(--bad);color:#fff}
+.vi{display:inline-flex;vertical-align:-3px}
+@media (max-width:720px){
+  .fila{grid-template-columns:1fr}
+  header .sub{display:none}
+  .tabs button{flex:1;padding:10px 4px}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="t"><h1>🔑 Permisos</h1><div class="sub">Quién puede hacer qué en SAT Tolima · solo el administrador principal</div></div>
+  <a class="btn" href="index.html">← Tablero</a>
+</header>
+<main>
+  <div id="authbox" hidden></div>
+  <div id="app" hidden>
+    <div class="tabs" role="tablist">
+      <button class="on" data-tab="cuentas" role="tab">Cuentas</button>
+      <button data-tab="vol" role="tab">Voluntarios y funcionarios</button>
+    </div>
+
+    <section id="p-cuentas">
+      <details class="ayuda">
+        <summary>¿Qué permite cada permiso?</summary>
+        <dl>
+          <dt>Administrador</dt><dd>Vehículos (agregar, editar, clave nueva, ficha y kilometraje), 🧭 Planificación de operativo, 🕘 Historial de alertas, fotos y descarga de predeberes, marcar eventos de práctica, editar o borrar mapas de otros.</dd>
+          <dt>Análisis</dt><dd>📊 Análisis espacial.</dd>
+          <dt>Vigías</dt><dd>📻 Vigías comunitarios (reporte por radio).</dd>
+          <dt>Permisos</dt><dd>Abrir esta página y cambiar los permisos de todos.</dd>
+          <dt>Bloqueada</dt><dd>La cuenta ya no puede iniciar sesión (no se borra nada; se puede desbloquear).</dd>
+        </dl>
+        <div class="muted small">Todas las cuentas, sin permisos extra, pueden registrar eventos, usar el calendario, Mi vehículo y enviar alertas. Para crear una cuenta nueva: Supabase › Authentication › Users › Invite user; aparece aquí en cuanto exista.</div>
+      </details>
+      <div class="tools">
+        <input type="search" id="qc" placeholder="Buscar por nombre o correo">
+        <select id="fc"><option value="">Todas</option><option value="admin">Administradores</option><option value="bloqueado">Bloqueadas</option><option value="nunca">Nunca han entrado</option></select>
+        <span class="count" id="nc"></span>
+      </div>
+      <div class="lista" id="lc"></div>
+    </section>
+
+    <section id="p-vol" hidden>
+      <details class="ayuda">
+        <summary>¿Qué se cambia aquí?</summary>
+        <div style="margin-top:6px">
+          <b>Activo</b>: solo las personas activas salen en las listas del calendario, eventos y planificación.
+          <b>Puede participar como</b>: los roles con que aparece al asignar personal (Coordinador, Conductor…).
+          <b>Cuenta</b>: une a la persona con su cuenta de inicio de sesión (así su perfil y sus horas quedan juntos).
+          Para agregar o editar datos personales use 👥 Personas en el Calendario.
+        </div>
+      </details>
+      <div class="tools">
+        <input type="search" id="qv" placeholder="Buscar por nombre, carné o documento">
+        <select id="fv"><option value="act">Activos</option><option value="inact">Inactivos</option><option value="">Todos</option><option value="coord">Coordinadores</option><option value="cuenta">Con cuenta</option></select>
+        <select id="tv"><option value="">Voluntarios y funcionarios</option><option value="voluntario">Solo voluntarios</option><option value="funcionario">Solo funcionarios</option></select>
+        <span class="count" id="nv"></span>
+      </div>
+      <div class="lista" id="lv"></div>
+    </section>
+  </div>
+</main>
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const norm = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+const sb = () => IncStore.client;
+const PERMISOS = [["admin", "Administrador"], ["analisis", "Análisis"], ["vigias", "Vigías"], ["permisos", "Permisos"], ["bloqueado", "Bloqueada"]];
+const ROLES = ["Coordinador", "Voluntario", "Aux. de enfermería", "Médico", "Conductor"];
+let CUENTAS = [], PERSONAS = [], YO = null, personasError = null;
+
+function toast(t, err){ const d = document.createElement("div"); d.className = "toast" + (err ? " err" : ""); d.textContent = t;
+  document.body.appendChild(d); setTimeout(() => d.remove(), err ? 6000 : 2200); }
+const fecha = iso => iso ? new Date(iso).toLocaleDateString("es-CO", {timeZone:"America/Bogota", day:"2-digit", month:"2-digit", year:"numeric"}) : "";
+const icoVol = n => typeof volIco === "function" ? `<span class="vi">${volIco(0, n)}</span>` : "⛑️";
+
+// ---- Cuentas
+function pintarCuentas(){
+  const q = norm($("#qc").value), f = $("#fc").value;
+  const l = CUENTAS.filter(c => (!q || norm(c.email + " " + (c.nombre || "")).includes(q))
+    && (!f || (f === "nunca" ? !c.ultimo_ingreso : c[f])));
+  $("#nc").textContent = `${l.length} de ${CUENTAS.length} cuentas`;
+  $("#lc").innerHTML = l.map(c => {
+    const per = PERSONAS.find(p => p.user_id === c.user_id);
+    return `<div class="fila${c.bloqueado ? " bloq" : ""}" data-id="${c.user_id}">
+      <div class="quien"><b>${esc(c.nombre || per?.nombre || c.email.split("@")[0])}${c.user_id === YO ? `<span class="yo">usted</span>` : ""}</b>
+        <div class="m">${esc(c.email)}</div>
+        <div class="m">${c.ultimo_ingreso ? "Último ingreso " + fecha(c.ultimo_ingreso) : c.confirmado ? "Nunca ha entrado" : "Invitación sin aceptar"} · creada ${fecha(c.creado)}</div></div>
+      <div class="sw">${PERMISOS.map(([k, t]) => `<button class="tg${k === "bloqueado" ? " danger" : ""}${c[k] ? " on" : ""}" data-k="${k}" aria-pressed="${!!c[k]}"
+        ${c.user_id === YO && (k === "permisos" || k === "bloqueado") ? `disabled title="No se puede quitar a sí mismo"` : ""}>${t}</button>`).join("")}</div>
+      <div class="extra">${per ? `Persona vinculada: ${esc(per.nombre)}${per.carne ? " · carné " + esc(per.carne) : ""}` : "Sin persona vinculada en la lista de voluntarios/funcionarios"}</div>
+    </div>`; }).join("") || `<div class="muted">Ninguna cuenta coincide.</div>`;
+  // the account's own permisos/bloqueo buttons stay disabled for good (not only while saving)
+  $("#lc").querySelectorAll(".tg[disabled]").forEach(b => b.dataset.fijo = "1");
+}
+async function cambiarPermiso(b){
+  const id = b.closest(".fila").dataset.id, k = b.dataset.k, c = CUENTAS.find(x => x.user_id === id), v = !c[k];
+  if (k === "bloqueado" && v && !confirmar(b, `¿Bloquear a ${c.email}? No podrá iniciar sesión.`)) return;
+  if (k === "admin" && v && !confirmar(b, `¿Hacer administrador a ${c.email}?`)) return;
+  b.disabled = true;
+  const r = await sb().rpc("permisos_cambiar", {cuenta:id, permiso:k, valor:v});
+  b.disabled = false;
+  if (r.error) return toast("No se pudo cambiar: " + r.error.message, true);
+  c[k] = v; pintarCuentas();
+  toast(`${PERMISOS.find(p => p[0] === k)[1]}: ${v ? "sí" : "no"} · ${c.email}`);
+}
+// two-tap confirmation in the button itself (native confirm() is blocked in the home-screen app)
+function confirmar(b, msg){
+  if (b.dataset.arm) { delete b.dataset.arm; return true; }
+  b.dataset.arm = "1"; toast(msg + " Toque otra vez para confirmar."); setTimeout(() => delete b.dataset.arm, 5000); return false;
+}
+
+// ---- Voluntarios y funcionarios
+function pintarPersonas(){
+  if (personasError) { $("#lv").innerHTML = `<div class="note">No se pudo leer la lista (${esc(personasError)}). ¿Ya se corrió <code>supabase/calendario-personas.sql</code>?</div>`; return; }
+  const q = norm($("#qv").value), f = $("#fv").value, t = $("#tv").value;
+  const l = PERSONAS.filter(p => (!q || norm([p.nombre, p.carne, p.docnum, p.correo].join(" ")).includes(q))
+    && (!t || p.tipo === t)
+    && (f === "act" ? p.activo !== false : f === "inact" ? p.activo === false : f === "coord" ? (p.roles || []).includes("Coordinador") : f === "cuenta" ? !!p.user_id : true));
+  $("#nv").textContent = `${l.length} de ${PERSONAS.length} personas`;
+  const opts = sel => `<option value="">— sin cuenta —</option>` + CUENTAS.map(c => `<option value="${c.user_id}"${c.user_id === sel ? " selected" : ""}>${esc(c.nombre ? c.nombre + " · " + c.email : c.email)}</option>`).join("");
+  $("#lv").innerHTML = l.map(p => `<div class="fila${p.activo === false ? " off" : ""}" data-id="${p.id}">
+      <div class="quien"><b>${p.tipo === "funcionario" ? "🧑‍💼" : icoVol(p.nombre)} ${esc(p.nombre)}</b>
+        <div class="m">${p.tipo === "funcionario" ? "Funcionario" : "Voluntario"}${p.carne ? " · N° " + esc(p.carne) : ""}${p.docnum ? " · " + esc(p.doctipo || "") + " " + esc(p.docnum) : ""}${p.cel ? " · " + esc(p.cel) : ""}</div></div>
+      <div class="sw"><button class="tg${p.activo !== false ? " on" : ""}" data-act="1" aria-pressed="${p.activo !== false}">Activo</button>
+        <span class="muted small" style="align-self:center;margin-left:4px">Puede participar como:</span>
+        ${ROLES.map(r => `<button class="tg${(p.roles || []).includes(r) ? " on" : ""}" data-rol="${esc(r)}" aria-pressed="${(p.roles || []).includes(r)}">${esc(r)}</button>`).join("")}</div>
+      <div class="extra">Cuenta: <select data-cta>${opts(p.user_id)}</select></div>
+    </div>`).join("") || `<div class="muted">Nadie coincide.</div>`;
+}
+async function guardarPersona(p, cambios, b){
+  if (b) b.disabled = true;
+  const r = await sb().from("personas").update({...cambios, actualizado:new Date().toISOString()}).eq("id", p.id).select().single();
+  if (b) b.disabled = false;
+  if (r.error) return toast("No se pudo guardar: " + r.error.message, true);
+  Object.assign(p, r.data); pintarPersonas(); toast("Guardado · " + p.nombre);
+}
+
+function tab(t){ document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === t));
+  $("#p-cuentas").hidden = t !== "cuentas"; $("#p-vol").hidden = t !== "vol"; }
+
+async function main(){
+  await IncStore.ready().catch(() => {});
+  const box = $("#authbox");
+  if (!IncStore.remote) { box.hidden = false; box.innerHTML = `<div class="note">No hay conexión con el servidor. Esta página necesita internet.</div>`; return; }
+  if (!IncStore.user()) { box.hidden = false; return incLoginBox(box, () => location.reload(), "Permisos: solo el administrador principal. Inicie sesión."); }
+  const pr = await sb().rpc("puede_permisos");
+  if (pr.error || pr.data !== true) { box.hidden = false;
+    box.innerHTML = pr.error && /puede_permisos/.test(pr.error.message)
+      ? `<div class="note">Falta correr <code>supabase/permisos.sql</code> en Supabase › SQL Editor.</div><a class="btn" href="index.html">← Volver al tablero</a>`
+      : `<div class="note" style="max-width:560px">Esta página es solo para el administrador principal.</div><a class="btn" href="index.html">← Volver al tablero</a>`; return; }
+  YO = (await sb().auth.getUser()).data.user?.id;
+  $("#app").hidden = false;
+  document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => tab(b.dataset.tab));
+  $("#qc").oninput = $("#fc").onchange = pintarCuentas;
+  $("#qv").oninput = $("#fv").onchange = $("#tv").onchange = pintarPersonas;
+  $("#lc").onclick = e => { const b = e.target.closest(".tg"); if (b && !b.dataset.fijo) cambiarPermiso(b); };
+  $("#lv").onclick = e => { const b = e.target.closest(".tg"); if (!b) return;
+    const p = PERSONAS.find(x => x.id === b.closest(".fila").dataset.id);
+    if (b.dataset.act) return guardarPersona(p, {activo:p.activo === false}, b);
+    const r = b.dataset.rol, roles = new Set(p.roles || []); roles.has(r) ? roles.delete(r) : roles.add(r);
+    guardarPersona(p, {roles:ROLES.filter(x => roles.has(x)).concat([...roles].filter(x => !ROLES.includes(x)))}, b); };
+  $("#lv").onchange = async e => { const s = e.target.closest("select[data-cta]"); if (!s) return;
+    const p = PERSONAS.find(x => x.id === s.closest(".fila").dataset.id), cta = s.value || null;
+    s.disabled = true; const r = await sb().rpc("permisos_vincular", {persona:p.id, cuenta:cta}); s.disabled = false;
+    if (r.error) { toast("No se pudo vincular: " + r.error.message, true); s.value = p.user_id || ""; return; }
+    PERSONAS.forEach(x => { if (cta && x.user_id === cta) x.user_id = null; }); p.user_id = cta;
+    pintarPersonas(); pintarCuentas(); toast(cta ? "Cuenta vinculada · " + p.nombre : "Cuenta desvinculada · " + p.nombre); };
+  const [c, p] = await Promise.all([sb().rpc("permisos_cuentas"), sb().from("personas").select("*").order("nombre")]);
+  if (c.error) $("#lc").innerHTML = `<div class="note">No se pudieron leer las cuentas (${esc(c.error.message)}). Vuelva a correr <code>supabase/permisos.sql</code>.</div>`;
+  else CUENTAS = c.data || [];
+  if (p.error) personasError = p.error.message; else PERSONAS = p.data || [];
+  if (!c.error) pintarCuentas();
+  pintarPersonas();
+}
+main();
+</script>
+</body>
+</html>

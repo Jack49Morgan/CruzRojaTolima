@@ -1,0 +1,89 @@
+-- SAT Tolima: página 🔑 Permisos (permisos.html). SOLO Jack la puede abrir.
+-- Desde allí se cambian los permisos de las cuentas (Administrador, Análisis, Vigías, bloquear la cuenta)
+-- y la lista de voluntarios (activo, roles, cuenta vinculada).
+-- Requiere ubicaciones.sql (public.admins), analisis.sql (public.analistas), vigias.sql (public.vigias_acceso)
+-- y calendario-personas.sql (public.personas). Si alguno no se ha corrido, esta página lo dice y sigue con lo demás.
+-- Pegue todo este archivo en Supabase > SQL Editor > New query y pulse "Run". Se puede correr más de una vez.
+
+-- 0. Quién puede abrir la página: el administrador del tablero que no es la cuenta de docencia (igual que Análisis y Vigías).
+create table if not exists public.permisos_admin (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  creado  timestamptz not null default now()
+);
+alter table public.permisos_admin enable row level security;
+revoke all on public.permisos_admin from anon, authenticated;
+insert into public.permisos_admin (user_id)
+  select a.user_id from public.admins a join auth.users u on u.id = a.user_id
+  where u.email not ilike 'docenciatolima@%'
+on conflict do nothing;
+-- Agregar a otra persona más adelante (con el correo con que inicia sesión en el tablero):
+--   insert into public.permisos_admin (user_id) select id from auth.users where email = 'correo@ejemplo.com' on conflict do nothing;
+
+create or replace function public.puede_permisos() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.permisos_admin where user_id = auth.uid());
+$$;
+revoke all on function public.puede_permisos() from public, anon;
+grant execute on function public.puede_permisos() to authenticated;
+
+-- 1. Lista de cuentas con sus permisos
+drop function if exists public.permisos_cuentas();
+create or replace function public.permisos_cuentas() returns table (
+  user_id uuid, email text, nombre text, creado timestamptz, ultimo_ingreso timestamptz, confirmado boolean,
+  admin boolean, analisis boolean, vigias boolean, permisos boolean, bloqueado boolean)
+language plpgsql stable security definer set search_path = public, auth as $$
+declare has_an boolean := to_regclass('public.analistas') is not null;
+        has_vg boolean := to_regclass('public.vigias_acceso') is not null;
+        has_pf boolean := to_regclass('public.perfiles') is not null;
+begin
+  if not public.puede_permisos() then raise exception 'Solo el administrador principal puede ver los permisos'; end if;
+  return query execute format($q$
+    select u.id, u.email::text, %s, u.created_at, u.last_sign_in_at, u.email_confirmed_at is not null,
+      exists (select 1 from public.admins x where x.user_id = u.id),
+      %s, %s,
+      exists (select 1 from public.permisos_admin x where x.user_id = u.id),
+      coalesce(u.banned_until > now(), false)
+    from auth.users u
+    where u.deleted_at is null
+    order by u.email $q$,
+    case when has_pf then '(select nullif(trim(p.nombre), '''') from public.perfiles p where p.user_id = u.id)' else 'null::text' end,
+    case when has_an then 'exists (select 1 from public.analistas x where x.user_id = u.id)' else 'false' end,
+    case when has_vg then 'exists (select 1 from public.vigias_acceso x where x.user_id = u.id)' else 'false' end);
+end $$;
+revoke all on function public.permisos_cuentas() from public, anon;
+grant execute on function public.permisos_cuentas() to authenticated;
+
+-- 2. Dar o quitar un permiso. permiso: admin | analisis | vigias | permisos | bloqueado
+create or replace function public.permisos_cambiar(cuenta uuid, permiso text, valor boolean) returns void
+language plpgsql security definer set search_path = public, auth as $$
+declare t text;
+begin
+  if not public.puede_permisos() then raise exception 'Solo el administrador principal puede cambiar permisos'; end if;
+  if not exists (select 1 from auth.users where id = cuenta) then raise exception 'Esa cuenta no existe'; end if;
+  if cuenta = auth.uid() and not valor and permiso = 'permisos' then raise exception 'No puede quitarse a sí mismo el acceso a esta página'; end if;
+  if cuenta = auth.uid() and valor and permiso = 'bloqueado' then raise exception 'No puede bloquear su propia cuenta'; end if;
+  if permiso = 'bloqueado' then
+    update auth.users set banned_until = case when valor then 'infinity'::timestamptz else null end where id = cuenta;
+    return;
+  end if;
+  t := case permiso when 'admin' then 'admins' when 'analisis' then 'analistas' when 'vigias' then 'vigias_acceso'
+                    when 'permisos' then 'permisos_admin' end;
+  if t is null then raise exception 'Permiso desconocido: %', permiso; end if;
+  if to_regclass('public.' || t) is null then raise exception 'Falta correr el SQL que crea public.% (%)', t,
+    case t when 'analistas' then 'analisis.sql' when 'vigias_acceso' then 'vigias.sql' else 'ubicaciones.sql' end; end if;
+  if valor then execute format('insert into public.%I (user_id) values ($1) on conflict do nothing', t) using cuenta;
+  else execute format('delete from public.%I where user_id = $1', t) using cuenta; end if;
+end $$;
+revoke all on function public.permisos_cambiar(uuid, text, boolean) from public, anon;
+grant execute on function public.permisos_cambiar(uuid, text, boolean) to authenticated;
+
+-- 3. Vincular (o desvincular, cuenta = null) una persona de la lista de voluntarios/funcionarios con una cuenta
+create or replace function public.permisos_vincular(persona uuid, cuenta uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.puede_permisos() then raise exception 'Solo el administrador principal puede vincular cuentas'; end if;
+  if cuenta is not null then update public.personas set user_id = null where user_id = cuenta and id <> persona; end if;
+  update public.personas set user_id = cuenta, actualizado = now() where id = persona;
+end $$;
+revoke all on function public.permisos_vincular(uuid, uuid) from public, anon;
+grant execute on function public.permisos_vincular(uuid, uuid) to authenticated;
