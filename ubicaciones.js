@@ -298,6 +298,7 @@ function exportTrail(fmt){
   const t = trailInfo; if (!t) return;
   const x = s => String(s).replace(/[<>&"]/g, c => ({"<":"&lt;", ">":"&gt;", "&":"&amp;", '"':"&quot;"})[c]);
   const co = iso => new Date(iso).toLocaleString("sv-SE", {timeZone:"America/Bogota"});   // "2026-11-25 14:05:09"
+  const dmy = iso => { const c = co(iso); return `${c.slice(8, 10)}/${c.slice(5, 7)}/${c.slice(0, 4)} ${c.slice(11)}`; };   // "25/11/2026 14:05:09"
   const day = co(t.pts[0].creado).slice(0, 10), base = `recorrido-${t.nombre.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^\w]+/g, "-").replace(/^-|-$/g, "")}-${day}`;
   let text, type;
   if (fmt === "gpx") {
@@ -311,7 +312,7 @@ function exportTrail(fmt){
     const end = t.pts.at(-1);
     text = `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>${x(t.nombre)} ${day}</name>\n`
       + `<Style id="r"><LineStyle><color>ff2e10c8</color><width>4</width></LineStyle></Style>\n`
-      + `<Placemark><name>${x(t.nombre)}</name><description>${x(co(t.pts[0].creado))} a ${x(co(end.creado))} · ${end.km} km</description><styleUrl>#r</styleUrl>`
+      + `<Placemark><name>${x(t.nombre)}</name><description>${x(dmy(t.pts[0].creado))} a ${x(dmy(end.creado))} · ${end.km} km</description><styleUrl>#r</styleUrl>`
       + `<MultiGeometry>${t.segs.filter(sg => sg.length > 1).map(sg => `<LineString><tessellate>1</tessellate><coordinates>${sg.map(p => `${p.lon},${p.lat}`).join(" ")}</coordinates></LineString>`).join("")}</MultiGeometry></Placemark>\n`
       + `<Placemark><name>Inicio ${x(co(t.pts[0].creado).slice(11, 16))}</name><Point><coordinates>${t.pts[0].lon},${t.pts[0].lat}</coordinates></Point></Placemark>\n`
       + `<Placemark><name>Fin ${x(co(end.creado).slice(11, 16))}</name><Point><coordinates>${end.lon},${end.lat}</coordinates></Point></Placemark>\n`
@@ -319,7 +320,7 @@ function exportTrail(fmt){
   } else {
     type = "text/csv;charset=utf-8";
     text = "﻿hora_colombia;latitud;longitud;velocidad_kmh;km_acumulados\n"   // BOM + ";" so Excel in Spanish opens it in columns
-      + t.pts.map(p => [co(p.creado), p.lat, p.lon, p.velocidad ?? "", p.km].map(v => String(v).replace(".", ",")).join(";")).join("\n") + "\n";
+      + t.pts.map(p => [dmy(p.creado), p.lat, p.lon, p.velocidad ?? "", p.km].map(v => String(v).replace(".", ",")).join(";")).join("\n") + "\n";
   }
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], {type}));
   a.download = `${base}.${fmt}`; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);

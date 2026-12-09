@@ -239,7 +239,7 @@ window.InformeVehiculos = (() => {
     const buf = await wb.xlsx.writeBuffer();
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([buf], {type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));
-    a.download = `informe-vehiculos-${o.desde}-a-${o.hasta}.xlsx`; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 8000);
+    a.download = `informe-vehiculos-${o.desde.split("-").reverse().join("-")}-a-${o.hasta.split("-").reverse().join("-")}.xlsx`; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 8000);
     return {vehiculos:lista.length, predeberes:pre.length, fotos:nFotos};
   }
   return {descargar};
