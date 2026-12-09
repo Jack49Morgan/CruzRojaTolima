@@ -26,6 +26,7 @@
 <script src="opexport.js?v=6" data-export="inline"></script>
 <script src="incexport.js?v=42" data-export="drop"></script>
 <script src="vientoterreno.js?v=4" data-export="drop"></script>
+<script src="deslizatrigrs.js?v=1" data-export="drop"></script>
 <script src="firms.js?v=3" data-export="drop"></script>
 <script src="edif3d.js?v=6" data-export="drop" defer></script>
 <style>
@@ -335,7 +336,11 @@ dl.info>div{display:contents}
 .vtpanel .vtmsg.bad{color:var(--bad)}
 .vtpanel.min .vtclima,.vtpanel.min .vtchk,.vtpanel.min .vtleg,.vtpanel.min .vtfuente,.vtpanel.min>.sub:not(.vtmsg){display:none}
 .vtpop div{margin-top:2px}
-.vtpix{image-rendering:pixelated}
+.vtpix,.trpix{image-rendering:pixelated}
+/* ⛰️ Deslizamientos por lluvia (deslizatrigrs.js; usa los estilos .vtpanel) */
+.trpanel .trlluvia{display:block;margin:2px 0 4px;background:#f4f6fa;border-radius:6px}
+.trpanel.min .trlluvia,.trpanel.min .vtcapas{display:none}
+.vtpop .trcl{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 3px;vertical-align:-1px;border:1px solid #0003}
 body.sprint .vtpanel .vtbtns,body.sprint .vtpanel .vtx,body.sprint .vtpanel .vth input,body.sprint .vtpanel .vtchk{display:none}
 .vtpanel .vtcl{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 3px 0 4px;vertical-align:-1px;border:1px solid #0003}.vtpanel .vtcapas label.off{opacity:.45}
 .vtpanel .vtcapas{display:flex;flex-direction:column;gap:2px;margin:4px 0}
@@ -1270,12 +1275,23 @@ function abrirIncendio(){
   VientoTerreno.abrir({id:ev || "op-" + plan.id, titulo:plan.titulo || "Plan"}, null);
   if (matchMedia("(max-width:900px)").matches) $("#side")?.classList.add("min");
 }
+function abrirDeslizamientos(){
+  if (!window.DeslizaTrigrs) return;
+  if (DeslizaTrigrs.abierto()) { DeslizaTrigrs.cerrar(); return; }
+  // la misma clave del análisis de incendio: el evento vinculado o "op-<plan>"
+  const ev = evIds()[0];
+  DeslizaTrigrs.abrir({id:ev || "op-" + plan.id, titulo:plan.titulo || "Plan"});
+  if (matchMedia("(max-width:900px)").matches) $("#side")?.classList.add("min");
+}
 function analisisControl(){
   if (window.VientoTerreno) VientoTerreno.init(map, {posicion:"topright"});
+  if (window.DeslizaTrigrs) DeslizaTrigrs.init(map, {posicion:"topright"});
   const c = L.control({position:"topleft"});
   c.onAdd = () => { const d = L.DomUtil.create("div", "leaflet-bar lbtn3d"),
-      a = L.DomUtil.create("a", "", d), f = L.DomUtil.create("a", "lbtnfire", d);
-    a.href = f.href = "#"; a.setAttribute("role", "button"); f.setAttribute("role", "button");
+      a = L.DomUtil.create("a", "", d), f = L.DomUtil.create("a", "lbtnfire", d), t = L.DomUtil.create("a", "lbtnfire", d);
+    a.href = f.href = t.href = "#"; a.setAttribute("role", "button"); f.setAttribute("role", "button"); t.setAttribute("role", "button");
+    t.textContent = "⛰️"; t.title = "Deslizamientos por lluvia (TRIGRS): factor de seguridad y probabilidad de falla";
+    L.DomEvent.on(t, "click", e => { L.DomEvent.stop(e); abrirDeslizamientos(); });
     a.textContent = "3D"; a.title = "Ver las edificaciones en 3D"; f.textContent = "🔥"; f.title = "Análisis de incendio: viento en el terreno, pendiente, sol, combustible y riesgo";
     L.DomEvent.on(a, "click", e => { L.DomEvent.stop(e); abrir3D(); });
     L.DomEvent.on(f, "click", e => { L.DomEvent.stop(e); abrirIncendio(); });
@@ -1296,8 +1312,8 @@ function paneCapas(){
     ${canEdit ? `<label class="btn ed mfile" style="margin-top:6px">📂 Importar KML, KMZ, SHP o GeoJSON<input type="file" id="vecfile" multiple hidden accept=".kml,.kmz,.zip,.shp,.dbf,.prj,.cpg,.shx,.geojson,.json"></label>
       <div class="muted small ed">Shapefile: el .zip completo, o el .shp junto con el .dbf y el .prj.</div>
       <button class="btn ed" type="button" id="tabcapas" style="margin-top:6px">🗺️ Traer capas del tablero (Vías, salud, cierres, focos)</button>` : ""}
-    <h3>Análisis del terreno</h3><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm" type="button" id="an3d">🏙️ Edificaciones en 3D</button><button class="btn sm" type="button" id="anfocos" aria-pressed="false">🛰️ Focos de calor en vivo (NASA FIRMS + GOES)</button><button class="btn sm" type="button" id="anfire">🔥 Incendio: viento, pendiente, sol, combustible, riesgo</button></div>
-    <div class="muted small">El análisis de incendio se calcula con WindNinja para el centro del mapa (hasta 16×16 km); cada capa se prende por separado.</div>
+    <h3>Análisis del terreno</h3><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm" type="button" id="an3d">🏙️ Edificaciones en 3D</button><button class="btn sm" type="button" id="anfocos" aria-pressed="false">🛰️ Focos de calor en vivo (NASA FIRMS + GOES)</button><button class="btn sm" type="button" id="anfire">🔥 Incendio: viento, pendiente, sol, combustible, riesgo</button><button class="btn sm" type="button" id="antrigrs">⛰️ Deslizamientos por lluvia (TRIGRS)</button></div>
+    <div class="muted small">El análisis de incendio (WindNinja, hasta 16×16 km) y el de deslizamientos (TRIGRS, hasta 10×10 km) se calculan para el centro del mapa; cada capa se prende por separado.</div>
     <h3>Mostrar</h3><label class="small" style="display:block"><input type="checkbox" id="vz" ${map.hasLayer(elemGroup) ? "checked" : ""}> Zonas, puntos y rutas</label>
     <label class="small" style="display:block"><input type="checkbox" id="vf" ${map.hasLayer(fotoGroup) ? "checked" : ""}> Fotos</label>
     ${campoOn() ? `<label class="small" style="display:block"><input type="checkbox" id="vc2" ${map.hasLayer(campoGroup) ? "checked" : ""}> Aportes de campo</label>` : ""}
@@ -1322,6 +1338,7 @@ function paneCapas(){
   $("#tabcapas")?.addEventListener("click", tableroDialog);
   $("#an3d").onclick = abrir3D;
   $("#anfire").onclick = abrirIncendio;
+  $("#antrigrs").onclick = abrirDeslizamientos;
   const fb = $("#anfocos"); fb.setAttribute("aria-pressed", String(!!focosL && map.hasLayer(focosL)));
   fb.onclick = () => { if (!window.FocosFirms) return aviso("No se pudo cargar la capa de focos de calor.");
     focosL ||= FocosFirms.layer(map, {position:"bottomleft", onlyIn:(lat, lon) => map.getBounds().contains([lat, lon])});
