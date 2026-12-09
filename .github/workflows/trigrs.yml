@@ -3,8 +3,12 @@ name: Deslizamientos por lluvia (TRIGRS)
 # cada 6 h durante las 24 h siguientes con el pronóstico nuevo. Guarda factor de seguridad y probabilidad de falla en
 # Supabase (tabla deslizamiento_trigrs, supabase/deslizamiento-trigrs.sql). Secreto: SUPABASE_SERVICE_ROLE_KEY (ya existe).
 # Variable opcional VIENTO_DEM_URL (la misma del análisis de incendio): DEM propio legible por GDAL; vacía = Copernicus GLO-30.
-# Arranca al instante desde la función viento-terreno de Supabase; si no, la revisión cada 10 min lo recoge.
+# Arranca al instante: la función viento-terreno de Supabase lanza el Action del viento y, cuando ese arranca, este revisa también
+# (workflow_run; sirve también con la versión anterior de la función). Respaldo: revisión cada 10 min (GitHub a veces no la corre).
 on:
+  workflow_run:
+    workflows: ["Viento en el terreno (WindNinja)"]
+    types: [requested]
   schedule:
     - cron: "7-59/10 * * * *"   # minutos 7, 17, 27…
   workflow_dispatch:
