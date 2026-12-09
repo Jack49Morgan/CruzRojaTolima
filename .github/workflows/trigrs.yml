@@ -38,10 +38,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           sparse-checkout: tools
-      - name: Instalar GDAL y gfortran
+      - name: Instalar GDAL, gfortran y GSL
         run: |
           sudo apt-get update -qq
-          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq gfortran gdal-bin python3-numpy
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq gfortran libgsl-dev gdal-bin python3-numpy
       - id: cache
         uses: actions/cache@v4
         with:
