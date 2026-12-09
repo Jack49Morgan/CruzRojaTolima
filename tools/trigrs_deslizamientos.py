@@ -241,7 +241,11 @@ def correr_trigrs(carpeta):
     return fs
 
 
-def calcular(lat, lon, radio_km=3.0, trabajo=None):
+class Cancelado(Exception):
+    """el pedido cambió (otra área o se canceló) mientras se calculaba"""
+
+
+def calcular(lat, lon, radio_km=3.0, trabajo=None, sigue=lambda: True):
     radio_km = max(1.0, min(5.0, float(radio_km or 3)))
     tmp = trabajo or tempfile.mkdtemp(prefix="trigrs-")
     os.makedirs(tmp, exist_ok=True)
@@ -337,6 +341,8 @@ def calcular(lat, lon, radio_km=3.0, trabajo=None):
     # 5a. corrida con valores típicos -> FS (sola: deja escrito TRgrid_size.txt para las demás)
     fs_base = una_corrida("base", base_zonas, 1.0)
     print(f"  corrida base lista a los {time.time() - t_ini:.0f} s", flush=True)
+    if not sigue():
+        raise Cancelado()
     # 5b. Monte Carlo en paralelo (una corrida por núcleo): cohesión ×lognormal(σ 0,35), fricción ±2,5°,
     #     Ks ×lognormal(σ 0,8), profundidad ×N(1; 0,2)
     rnd = random.Random(f"{lat:.4f},{lon:.4f},{C['ahora']}")
@@ -346,6 +352,8 @@ def calcular(lat, lon, radio_km=3.0, trabajo=None):
         sorteos.append(([{**z, "c": z["c"] * fc, "phi": z["phi"] + dphi, "ks": z["ks"] * fk} for z in base_zonas], fz))
 
     def mc(k):
+        if not sigue():
+            return None
         try:
             return una_corrida(f"mc{k}", *sorteos[k])
         except Exception as ex:
@@ -360,6 +368,8 @@ def calcular(lat, lon, radio_km=3.0, trabajo=None):
             n_ok += 1
             for j, a in enumerate(fs):
                 fallas[j] += np.nan_to_num(a, nan=99) < 1
+    if not sigue():
+        raise Cancelado()
     print(f"  {n_ok} corridas Monte Carlo listas a los {time.time() - t_ini:.0f} s", flush=True)
 
     def clase_fs(a):
@@ -448,19 +458,45 @@ def main():
             with open(os.environ["GITHUB_OUTPUT"], "a") as f:
                 f.write(f"hay={'si' if trabajo else 'no'}\n")
         return
-    for r in trabajo:
-        iid = urllib.parse.quote(r["incidente_id"])
-        print(f"Plan {r['incidente_id']} ({r['lat']:.4f}, {r['lon']:.4f}, {r['radio_km']} km)", flush=True)
-        sb(f"deslizamiento_trigrs?incidente_id=eq.{iid}", "PATCH", {"estado": "corriendo", "mensaje": None})
-        try:
-            res = calcular(float(r["lat"]), float(r["lon"]), float(r["radio_km"] or 3))
-            sb(f"deslizamiento_trigrs?incidente_id=eq.{iid}", "PATCH",
-               {"estado": "listo", "resultado": res, "corrido": res["calculado"], "mensaje": None})
-        except Exception as ex:
-            print("  error:", ex, flush=True)
-            sb(f"deslizamiento_trigrs?incidente_id=eq.{iid}", "PATCH",
-               {"estado": "error", "mensaje": str(ex)[:500], "corrido": dt.datetime.now(dt.timezone.utc).isoformat()})
+    hechos = set()
+    for vuelta in range(4):                     # si alguien pide otra área mientras se calcula, se toma en la vuelta siguiente
+        if vuelta:
+            trabajo = [r for r in pendientes() if r["estado"] == "pendiente" and (r["incidente_id"], r["pedido"]) not in hechos]
+        if not trabajo:
+            break
+        for r in trabajo:
+            hechos.add((r["incidente_id"], r["pedido"]))
+            procesar(r)
 
+
+def procesar(r):
+    iid = urllib.parse.quote(r["incidente_id"])
+    # cada escritura exige que el pedido siga siendo el mismo y no cancelado: si alguien canceló o pidió otra área, no se pisa
+    filtro = f"deslizamiento_trigrs?incidente_id=eq.{iid}&pedido=eq.{urllib.parse.quote(r['pedido'])}&estado=neq.cancelado"
+    print(f"Plan {r['incidente_id']} ({r['lat']:.4f}, {r['lon']:.4f}, {r['radio_km']} km)", flush=True)
+    if not sb(filtro + "&select=incidente_id", "PATCH", {"estado": "corriendo", "mensaje": None}, prefer="return=representation"):
+        print("  el pedido cambió antes de empezar", flush=True)
+        return
+    ultimo = [0.0, True]
+
+    def sigue():                                # se consulta como mucho cada 20 s
+        if time.time() - ultimo[0] > 20:
+            ultimo[0] = time.time()
+            try:
+                ultimo[1] = bool(sb(filtro + "&select=incidente_id"))
+            except Exception:
+                pass
+        return ultimo[1]
+    try:
+        res = calcular(float(r["lat"]), float(r["lon"]), float(r["radio_km"] or 3), sigue=sigue)
+        if not sb(filtro + "&select=incidente_id", "PATCH", {"estado": "listo", "resultado": res, "corrido": res["calculado"], "mensaje": None},
+                  prefer="return=representation"):
+            print("  cancelado o pedido otra área al terminar: no se guarda", flush=True)
+    except Cancelado:
+        print("  cancelado o pedido otra área: se deja", flush=True)
+    except Exception as ex:
+        print("  error:", ex, flush=True)
+        sb(filtro, "PATCH", {"estado": "error", "mensaje": str(ex)[:500], "corrido": dt.datetime.now(dt.timezone.utc).isoformat()})
 
 if __name__ == "__main__":
     main()
