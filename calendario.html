@@ -65,6 +65,8 @@ main{max-width:1440px;margin:0 auto;padding:14px max(14px,env(safe-area-inset-le
 .pdfact .act .when,.pdfact .act .when b,.pdfact .quien{color:#17221f}.pdfact .act .when{font-size:15px}
 .pdfact h4{margin:16px 0 6px;color:#0b2a5b;font-size:15px}.pdfact table{width:100%;border-collapse:collapse;margin-bottom:8px}
 .pdfact th,.pdfact td{border:1px solid #c9d2cf;padding:5px 7px;text-align:left;font-size:13.5px}.pdfact th{background:#eef2f1;color:#0b2a5b}
+.pdfact .sopg{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pdfact .sopg.uno{grid-template-columns:1fr}
+.pdfact .sopg img{width:100%;max-height:520px;object-fit:contain;border-radius:6px;background:#f4f6f5}
 .pdfact .pie{margin-top:18px;border-top:1px solid #d6dcda;padding-top:6px;font-size:11px;color:#5c6b66}
 .minibox{display:flex;gap:10px;align-items:center}.minibox img,.minibox .ph{width:64px;height:64px;border-radius:9px;object-fit:cover;flex:none;background:var(--soft);display:grid;place-items:center;font-size:26px}
 .minibox small,.sopbox small{color:var(--muted);display:block;margin:2px 0 5px}
@@ -82,6 +84,9 @@ main{max-width:1440px;margin:0 auto;padding:14px max(14px,env(safe-area-inset-le
 .tags{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}
 .pers{margin:6px 0;display:grid;grid-template-columns:auto 1fr;gap:3px 10px;font-size:13.5px;align-items:baseline}
 .pers dt{font-weight:700;color:var(--muted);white-space:nowrap}.pers dd{margin:0}.pers .open{color:#b83a3a;font-style:italic}
+.pers{display:block}.pers dt{font-size:12.5px;margin-top:5px}.pers dd{margin:2px 0 0}.nms{display:flex;flex-wrap:wrap;gap:4px}
+.pers dd{min-width:0}.nm{display:inline-block;background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:1px 7px;font-size:13px;line-height:1.5;max-width:100%;overflow-wrap:anywhere}
+.nm.open{border-style:dashed;background:none}
 .quien{font-size:12px;color:var(--muted);margin-top:4px}
 .fmt{font-size:12px;color:var(--muted);margin-top:2px;min-height:15px}
 .vis{display:flex;flex-direction:column;gap:6px;margin:6px 0 10px}.vis .opts{margin:0}.vis small{color:var(--muted)}
@@ -219,6 +224,10 @@ legend{font-size:12.5px;font-weight:600;color:var(--muted);padding:0 4px}
       <div class="pick"><span class="cpwrap"><input id="funcin" placeholder="Buscar funcionario"></span><button class="btn sm" type="button" id="funcadd">＋ Agregar</button></div>
       <div class="tags" id="funcs"></div>
     </fieldset>
+    <div id="evmodo" hidden>
+      <div class="opts"><label><input type="radio" name="evmodo" value="presencial"> 🏢 Presencial</label><label><input type="radio" name="evmodo" value="virtual"> 💻 Virtual</label></div>
+      <label class="f" id="evlinkf" hidden><span>Enlace de la reunión virtual (Meet, Zoom, Teams…)</span><input id="evlink" type="url" maxlength="400" placeholder="https://…"></label>
+    </div>
     <div class="vis"><div class="opts">
       <label><input type="radio" name="vis" value="externa"> 🌐 Externa</label><label><input type="radio" name="vis" value="interna"> 🔒 Interna</label></div>
       <small id="vistxt"></small></div>
@@ -493,11 +502,11 @@ function persHtml(a){
   const R = a.roles || [], filas = [], esC = r => /^coordinador/i.test(r.rol || "");
   const otros = R.filter(r => !r.veh && !r.vol && !r.func);
   const grupo = l => { const m = new Map(); for (const r of l) { const k = r.rol || "Otro"; if (!m.has(k)) m.set(k, []); m.get(k).push(r.nombre); } return m; };
-  const nombres = l => l.map(n => n ? esc(n) : `<span class="open">por asignar</span>`).join(", ");
+  const nombres = l => `<span class="nms">${l.map(n => n ? `<span class="nm">${esc(n)}</span>` : `<span class="nm open">por asignar</span>`).join("")}</span>`;
   for (const [k, l] of grupo(otros.filter(esC))) filas.push([`⭐ ${esc(k)}`, nombres(l)]);
   for (const [k, l] of grupo(otros.filter(r => !esC(r)))) filas.push([esc(k) + (l.length > 1 ? ` (${l.length})` : ""), nombres(l)]);
   const fu = R.filter(r => r.func).map(r => r.nombre); if (fu.length) filas.push([`🧑‍💼 Funcionario${fu.length > 1 ? "s" : ""}`, nombres(fu)]);
-  const ve = R.filter(r => r.veh); if (ve.length) filas.push([`Vehículo${ve.length > 1 ? "s" : ""}`, ve.map(r => `${vehEmoji(r)} ${esc(r.nombre)}`).join(" · ")]);
+  const ve = R.filter(r => r.veh); if (ve.length) filas.push([`Vehículo${ve.length > 1 ? "s" : ""}`, `<span class="nms">${ve.map(r => `<span class="nm">${vehEmoji(r)} ${esc(r.nombre)}</span>`).join("")}</span>`]);
   const vo = R.filter(r => r.vol).map(r => r.nombre), nv = Math.max(vo.length, +a.voluntarios || 0);
   if (nv) filas.push([`⛑️ Voluntarios (${nv})`, vo.length ? nombres(vo) : ""]);
   return filas.length ? `<dl class="pers">${filas.map(([t, d]) => `<dt>${t}</dt><dd>${d}</dd>`).join("")}</dl>` : "";
@@ -512,9 +521,10 @@ function detalleHtml(a, completo){
   const horas = [a.hora_salida && `Salida de sede <b>${hora(a.hora_salida)}</b>`, a.hora_inicio && `Inicio <b>${hora(a.hora_inicio)}</b>`, reg].filter(Boolean).join(" · ");
   const quien = a.autor ? `Creada por ${esc(a.autor)}` : "";
   const nsop = (det.soportes || []).length;
+  const virt = det.modo === "virtual" ? `<div class="tags"><span class="tag">💻 Virtual</span>${det.enlace && /^https?:\/\//i.test(det.enlace) ? ` <a class="tag" href="${esc(det.enlace)}" target="_blank" rel="noopener">🔗 Unirse a la reunión</a>` : ""}</div>` : "";
   return `<span class="tag cat">${TIPOS[tipoDe(a)][0]} ${esc(TIPOS[tipoDe(a)][1])}</span>${esInterna(a) ? ` <span class="tag">🔒 Interna</span>` : ""}${terminada(a) ? ` <span class="tag fin">✅ Terminada</span>` : enCurso(a) ? ` <span class="tag">🔴 En curso</span>` : ""}${nsop && IncStore.user() ? ` <span class="tag">📷 ${nsop}</span>` : ""}<h3>${tituloHtml(a.titulo)}</h3>
     <div class="when">${esc(cap(fechaLarga(a.fecha)))} (${fechaDM(a.fecha)})${horas ? "<br>" + horas : ""}${a.lugar ? "<br>📍 " + esc(a.lugar) : ""}</div>
-    ${reu}${persHtml(a)}${docs}
+    ${reu}${virt}${persHtml(a)}${docs}
     ${completo && a.descripcion ? `<p style="white-space:pre-wrap">${esc(a.descripcion)}</p>` : ""}
     ${det.evento && IncStore.user() ? `<div class="quien"><a href="incidente.html?id=${encodeURIComponent(det.evento)}">🔗 Ver el evento</a></div>` : ""}
     ${quien ? `<div class="quien">${quien}</div>` : ""}`;
@@ -640,6 +650,7 @@ function verTipo(){
   const t = $("tipo").value;
   $("futbol").hidden = t !== "futbol";
   $("reunion").hidden = t !== "reunion";
+  $("evmodo").hidden = t !== ""; $("evlinkf").hidden = $("frm").querySelector("[name=evmodo]:checked")?.value !== "virtual";
   $("funcset").hidden = !SECCIONAL.includes(t);
   $("persset").hidden = t === "reunion";      // reuniones: no personal requerido, only the funcionarios who go
   $("inst").hidden = $("frm").querySelector('[name=nivel]:checked')?.value !== "interinstitucional";
@@ -655,6 +666,7 @@ function verTipo(){
 }
 $("instlist").innerHTML = INST.map(([n]) => `<label><input type="checkbox" value="${esc(n)}">${instBadge(n)} ${esc(n)}</label>`).join("");
 $("nivel").onchange = verTipo;
+for (const i of document.querySelectorAll("[name=evmodo]")) i.onchange = verTipo;
 // people pickers (from 👥 Personas): stored in roles as {rol:"Voluntario", nombre, vol:true} / {rol:"Funcionario", nombre, func:true}
 let volAsig = [], funcAsig = [], docsAsig = [];
 function verGente(){
@@ -711,6 +723,7 @@ function abrir(a, fecha){
   const det = edit.detalles || {}, rn = det.reunion || {};
   docsAsig = structuredClone(det.archivos || []);
   for (const i of f.querySelectorAll("[name=nivel],[name=modo]")) i.checked = i.value === rn.nivel || i.value === rn.modo;
+  for (const i of f.querySelectorAll("[name=evmodo]")) i.checked = i.value === (det.modo || "presencial"); $("evlink").value = det.enlace || "";
   for (const i of $("instlist").querySelectorAll("input")) i.checked = (rn.inst || []).includes(i.value);
   $("instotra").value = rn.otra || "";
   listasPersonas(); verGente();
@@ -772,9 +785,12 @@ $("frm").onsubmit = async e => {
     if (a.tipo === "reunion") det.reunion = {nivel:nivel || null, modo:modoR || null,
       inst:nivel === "interinstitucional" ? [...$("instlist").querySelectorAll("input:checked")].map(i => i.value) : [], otra:nivel === "interinstitucional" ? $("instotra").value.trim() : ""};
     else delete det.reunion;
+    // Evento: presencial or virtual (with the meeting link)
+    if (!a.tipo && f.querySelector("[name=evmodo]:checked")?.value === "virtual") { det.modo = "virtual"; det.enlace = $("evlink").value.trim() || undefined; }
+    else { delete det.modo; delete det.enlace; }
     det.archivos = docsAsig;
     if (sopAsig.length || det.soportes) det.soportes = sopAsig;
-    if (Object.keys(det).some(k => k === "reunion" || det.archivos.length || sopAsig.length) || a.detalles) a.detalles = det;
+    if (Object.keys(det).some(k => k === "reunion" || k === "modo" || det.archivos.length || sopAsig.length) || a.detalles) a.detalles = det;
     for (const d of [...(edit.detalles?.archivos || []), ...(edit.detalles?.soportes || [])]) if (!docsAsig.some(x => x.ruta === d.ruta) && !sopAsig.some(x => x.ruta === d.ruta)) S.removeDoc(d.ruta);
     for (const k of ["fecha_regreso", "hora_regreso"]) { const v = (k === "fecha_regreso" && $("mismodia").checked ? a.fecha : f.elements[k].value) || null; if (v || a[k]) a[k] = v; }
     if (a.fecha_regreso && a.fecha_regreso < a.fecha) throw new Error("el día de regreso es antes de la fecha de la actividad");
@@ -894,6 +910,10 @@ async function pdfAct(a, btn){
     box.innerHTML = `<div class="ph1"><img src="emblema-seccional.jpg" alt=""><div><b>Cruz Roja Colombiana</b><br>Seccional Tolima</div><h2>Soporte de Actividad</h2></div>
       <div class="act" style="border:0;padding:0">${mini}<div class="b">${detalleHtml(a, true).replace(/<a [^>]*>(.*?)<\/a>/g, "$1")}</div></div>${horasHtml}
       <div class="pie">Generado el ${esc(new Date().toLocaleString("es-CO", {day:"2-digit", month:"2-digit", year:"numeric", hour:"2-digit", minute:"2-digit"}))} · ${esc(new URL("calendario.html", location.href).href)}</div>`;
+    // fotos de soporte, large (two per row), only for the team (private bucket, signed links)
+    const sop = IncStore.user() ? a.detalles?.soportes || [] : [];
+    if (sop.length) { const urls = (await Promise.all(sop.map(f => S.docUrl(f.ruta).catch(() => null)))).filter(Boolean);
+      if (urls.length) box.querySelector(".pie").insertAdjacentHTML("beforebegin", `<h4>Fotos de soporte</h4><div class="sopg${urls.length === 1 ? " uno" : ""}">${urls.map(u => `<img src="${esc(u)}" crossorigin="anonymous" alt="">`).join("")}</div>`); }
     document.body.append(box);
     await Promise.all([...box.querySelectorAll("img")].map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; setTimeout(r, 6000); })));
     const cv = await html2canvas(box, {scale:2, backgroundColor:"#fff", useCORS:true, logging:false});

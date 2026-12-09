@@ -124,23 +124,23 @@ body.addEventListener("click", async e => {
   b.disabled = false;
 });
 
-// "🕘 Historial de alertas": every alert sent (push and SMS), administrators only (RLS with es_admin() in supabase/historial-alertas.sql)
+// "🕘 Historial de alertas": the notifications sent by the page (push), administrators only (RLS with es_admin() in supabase/historial-alertas.sql).
+// SMS rows are left out for now (Jack, 2026-12-09)
 async function history(){
   dlg.querySelector("#sat_t").textContent = "Historial de alertas";
   body.innerHTML = `<p class="m">Cargando…</p>`;
   if (!dlg.open) dlg.showModal();
   let rows;
-  try { rows = await IncStore.alertHistory(); }
+  try { rows = (await IncStore.alertHistory()).filter(r => r.canal !== "sms"); }
   catch (err) { body.innerHTML = `<p class="bad">No se pudo leer el historial: ${esc(err.message)}</p>`; return; }
-  const when = d => new Date(d).toLocaleString("es-CO", {timeZone:"America/Bogota", day:"numeric", month:"short", year:"numeric", hour:"numeric", minute:"2-digit"});
-  const tag = r => r.tipo === "prueba" ? ["prueba", "Prueba"] : r.canal === "sms" ? ["sms", "SMS"]
-    : r.tipo === "lluvia" ? ["lluvia", "Lluvia (automática)"] : ["", "Notificación"];
-  const tot = rows.reduce((a, r) => (a[r.canal] += r.enviadas || 0, a), {push:0, sms:0});
-  body.innerHTML = !rows.length ? `<p class="m">Todavía no se ha enviado ninguna alerta.</p>`
-    : `<p class="m">${rows.length} alertas, la más reciente primero. En total: ${tot.push} notificaciones y ${tot.sms} SMS entregados al proveedor.</p>
+  const when = d => IncUtil.dma(d);   // day first
+  const tag = r => r.tipo === "prueba" ? ["prueba", "Prueba"] : r.tipo === "lluvia" ? ["lluvia", "Lluvia (automática)"] : ["", "Notificación"];
+  const tot = rows.reduce((a, r) => a + (r.enviadas || 0), 0);
+  body.innerHTML = !rows.length ? `<p class="m">Todavía no se ha enviado ninguna notificación desde la página.</p>`
+    : `<p class="m">${rows.length} notificaciones enviadas desde la página, la más reciente primero (${tot} entregas a celulares).</p>
     <ul class="hl">${rows.map(r => { const [c, l] = tag(r); return `<li><span class="tg ${c}">${l}</span><span class="m">${esc(when(r.creado))}${r.autor ? " · " + esc(r.autor) : ""}</span>
       ${r.titulo ? `<b>${esc(r.titulo)}</b>` : ""}<div>${esc(r.texto)}</div>
-      <div class="m">${r.canal === "sms" ? `${r.enviadas || 0} números` : `${r.enviadas || 0} celulares`}${r.errores ? ` · <span class="bad">${r.errores} con error${r.error ? ": " + esc(r.error) : ""}</span>` : ""}</div></li>`; }).join("")}</ul>`;
+      <div class="m">${`${r.enviadas || 0} celulares`}${r.errores ? ` · <span class="bad">${r.errores} con error${r.error ? ": " + esc(r.error) : ""}</span>` : ""}</div></li>`; }).join("")}</ul>`;
 }
 
 window.SATAlert = {compose, history};
