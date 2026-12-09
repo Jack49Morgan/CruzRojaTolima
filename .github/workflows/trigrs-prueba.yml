@@ -1,0 +1,15 @@
+name: TRIGRS prueba (temporal)
+on:
+  push:
+    branches: [claude/project-thread-fsuygo]
+    paths: [".github/workflows/trigrs-prueba.yml"]
+jobs:
+  ver:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          git clone -q --depth 1 https://github.com/usgs/TRIGRS.git /tmp/t
+          cd /tmp/t; git log -1 --format='%H %cd'; find . -type f | grep -v '^./.git/' | head -200
+          mkdir -p /tmp/o; cp -r /tmp/t /tmp/o/src
+      - uses: actions/upload-artifact@v4
+        with: {name: trigrs-src, path: /tmp/o/src}
