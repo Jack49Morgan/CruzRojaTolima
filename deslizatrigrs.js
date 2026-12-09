@@ -162,6 +162,13 @@ window.DeslizaTrigrs = (() => {
         const b = e.target.closest("button"); if (!b) return;
         if (b.dataset.tr === "x") { cerrar(); return; }
         if (b.dataset.tr === "min") { mini = !mini; panel(); return; }
+        if (b.dataset.tr === "cancel") {
+          b.disabled = true; setMsg("Cancelando…");
+          const {error} = await IncStore.client.from("deslizamiento_trigrs").update({estado:"cancelado"}).eq("incidente_id", actual.inc.id);
+          if (error) { setMsg(/row-level|policy|check/i.test(error.message) ? "Para cancelar falta correr otra vez supabase/deslizamiento-trigrs.sql. Mientras tanto puede pulsar “Calcular aquí” para reemplazar el pedido." : "No se pudo cancelar: " + error.message, true); b.disabled = false; return; }
+          clearInterval(sondeo); actual.r = {...actual.r, estado:"cancelado"}; panel(); setMsg("Cancelado. Mueva el mapa a la otra área y pulse Calcular ahora.");
+          return;
+        }
         if (b.dataset.tr === "calc") {
           const c = map.getCenter();
           b.disabled = true; setMsg("Enviando el pedido…");
@@ -176,7 +183,8 @@ window.DeslizaTrigrs = (() => {
     const est = !r ? "Aún no se ha calculado para este plan."
       : r.estado === "pendiente" ? `⏳ En cola desde las ${new Date(r.pedido).toLocaleTimeString("es-CO", {hour:"2-digit", minute:"2-digit"})}. Tarda 3 a 10 minutos${actual.aviso ? ` (${actual.aviso})` : ""}.`
       : r.estado === "corriendo" ? "⚙️ TRIGRS está calculando…"
-      : r.estado === "error" ? `⚠️ El último cálculo falló: ${r.mensaje || ""}` : "";
+      : r.estado === "error" ? `⚠️ El último cálculo falló: ${r.mensaje || ""}`
+      : r.estado === "cancelado" ? `✕ Cálculo cancelado.${R ? " Se ve el resultado anterior." : ""}` : "";
     ctl.getContainer().classList.toggle("min", mini && !!R);
     const capasHtml = `<div class="vtcapas">${CAPAS.map(c => `<label${!R ? ' class="off"' : ""}><input type="checkbox" name="${c.k}"${ver[c.k] ? " checked" : ""}${!R ? " disabled" : ""}> ${c.n}</label>`).join("")}
       <label title="Transparencia de los colores">◐ Transparencia <input type="range" name="op" min="0.15" max="0.95" step="0.05" value="${opac}"></label></div>`;
@@ -201,7 +209,9 @@ window.DeslizaTrigrs = (() => {
           La probabilidad es la fracción de ${R.corridas} corridas, con suelo más fuerte o más débil al azar, en que FS &lt; 1.<br>
           Calculado ${new Date(R.calculado).toLocaleString("es-CO", {day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit"})} en ${R.segundos} s · ${esc(R.modelo)} · DEM ${esc(R.dem)} · suelo ${esc(R.suelo)} · ${esc(R.cobertura)} · ${esc(R.clima)}</details>` : capasHtml}
       ${puede ? `<div class="sub">Se calcula para el <b>centro del mapa</b>: ubique la zona en el centro antes de pulsar.</div>
-        <div class="vtbtns"><button type="button" class="btn sm red redbtn" data-tr="calc"${r && ["pendiente", "corriendo"].includes(r.estado) ? " disabled" : ""}>${R ? "↻ Volver a calcular" : "Calcular ahora"}</button>
+        <div class="vtbtns">${r && ["pendiente", "corriendo"].includes(r.estado)
+          ? `<button type="button" class="btn sm" data-tr="cancel">✕ Cancelar</button><button type="button" class="btn sm red redbtn" data-tr="calc" title="Cancela el cálculo en curso y calcula para el centro del mapa">Calcular aquí</button>`
+          : `<button type="button" class="btn sm red redbtn" data-tr="calc">${R ? "↻ Volver a calcular" : "Calcular ahora"}</button>`}
         <label class="sub">Área <select name="rad">${[1, 2, 3, 5].map(k => `<option value="${k}"${(r?.radio_km || 3) == k ? " selected" : ""}>${2 * k}×${2 * k} km</option>`).join("")}</select></label></div>
         ${r && r.estado === "listo" ? `<div class="sub">Durante 24 h después de pedirlo se recalcula solo cada 6 h con el pronóstico nuevo.</div>` : ""}`
         : !R ? `<div class="sub">Inicie sesión (equipo) para pedir el cálculo.</div>` : ""}

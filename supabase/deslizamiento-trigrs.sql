@@ -11,7 +11,7 @@ create table if not exists public.deslizamiento_trigrs (
   lat          double precision not null,
   lon          double precision not null,
   radio_km     real not null default 3,               -- área de 2×radio de lado
-  estado       text not null default 'pendiente',     -- pendiente, corriendo, listo, error
+  estado       text not null default 'pendiente',     -- pendiente, corriendo, listo, error, cancelado
   pedido       timestamptz not null default now(),
   pedido_por   text,
   corrido      timestamptz,
@@ -34,7 +34,8 @@ drop policy if exists "equipo vuelve a pedir" on public.deslizamiento_trigrs;
 drop policy if exists "publico lee" on public.deslizamiento_trigrs;
 create policy "equipo lee" on public.deslizamiento_trigrs for select to authenticated using (true);
 create policy "equipo pide" on public.deslizamiento_trigrs for insert to authenticated with check (estado = 'pendiente');
-create policy "equipo vuelve a pedir" on public.deslizamiento_trigrs for update to authenticated using (true) with check (estado = 'pendiente');
+-- volver a pedir (otra área) o cancelar el cálculo en curso
+create policy "equipo vuelve a pedir" on public.deslizamiento_trigrs for update to authenticated using (true) with check (estado in ('pendiente', 'cancelado'));
 -- un plan compartido por enlace (sin sesión) también ve el resultado; nunca el de un evento de práctica
 create policy "publico lee" on public.deslizamiento_trigrs for select to anon using (not public.es_practica(incidente_id));
 
