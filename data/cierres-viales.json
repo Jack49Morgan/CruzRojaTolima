@@ -1,5 +1,5 @@
 {
-"actualizado": "2026-12-08T15:43Z",
+"actualizado": "2026-12-09T15:06Z",
 "fuente": "INVÍAS, cierres viales publicados por la Policía Nacional (Estado de las vías)",
 "url": "https://www.policia.gov.co/estado-de-las-vias?field_departamento_via_target_id=2213",
 "cierres": [
@@ -45,31 +45,6 @@
 "en": null
 },
 {
-"via": "Via Calarcá – Túnel de La Línea – Cajamarca y en el corredor Cajamarca – Alto de La Línea – Calarcá",
-"dep": "Tolima",
-"sector": "",
-"km": "Pr 47+380 al Pr 47+480",
-"cond": "Cierre parcial",
-"motivo": "contingencia que se presenta en el sector de Calle larga Cajamarca",
-"alterna": "Manizales - Alto de letras",
-"ini": "2026-07-27T12:00:00Z",
-"fin": "",
-"indef": true,
-"res": "Resolución No. 3647 DE 28 DE JULIO DE 2026",
-"url": "",
-"ll": [
-4.43547,
--75.44672
-],
-"en": {
-"tramo": "4003",
-"ruta": "40",
-"sector": "Armenia - La Línea",
-"pr": 47.38,
-"aprox": false
-}
-},
-{
 "via": "Vía Calarcá – Túnel de La Línea – Cajamarca y en el corredor Cajamarca – Alto de La Línea – Calarcá",
 "dep": "Tolima",
 "sector": "",
@@ -91,6 +66,31 @@
 "ruta": "40",
 "sector": "Calarcá - Cajamarca",
 "pr": 36.092,
+"aprox": false
+}
+},
+{
+"via": "Via Calarcá – Túnel de La Línea – Cajamarca y en el corredor Cajamarca – Alto de La Línea – Calarcá",
+"dep": "Tolima",
+"sector": "",
+"km": "Pr 47+380 al Pr 47+480",
+"cond": "Cierre parcial",
+"motivo": "contingencia que se presenta en el sector de Calle larga Cajamarca",
+"alterna": "Manizales - Alto de letras",
+"ini": "2026-07-27T12:00:00Z",
+"fin": "",
+"indef": true,
+"res": "Resolución No. 3647 DE 28 DE JULIO DE 2026",
+"url": "",
+"ll": [
+4.43547,
+-75.44672
+],
+"en": {
+"tramo": "4003",
+"ruta": "40",
+"sector": "Armenia - La Línea",
+"pr": 47.38,
 "aprox": false
 }
 },
