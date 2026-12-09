@@ -35,21 +35,22 @@ DEM_URL = os.environ.get("VIENTO_DEM_URL", "").strip()
 TZ = dt.timezone(dt.timedelta(hours=-5))            # Colombia
 CELDA = 1 / 3600                                     # 1 segundo de arco ≈ 30 m (la malla nativa de Copernicus GLO-30)
 PASADO_H, FUTURO_H, BLOQUE_H = 72, 72, 6             # lluvia: 72 h antes de ahora y 72 h de pronóstico, en bloques de 6 h
-SALIDAS_H = [0, 24, 48, 72]                          # resultados: ahora, +24 h, +48 h, +72 h
+SALIDAS_H = [-72, 0, 24, 48, 72]                     # resultados: inicio (72 h antes, sin la lluvia reciente), ahora, +24, +48, +72 h
 CORRIDAS = int(os.environ.get("TRIGRS_CORRIDAS", "12"))   # corridas Monte Carlo para la probabilidad
 REFRESCO_H = 6
 FS_CORTES = [1.0, 1.2, 1.5, 2.0]                     # clases de FS: 1 <1 (inestable), 2 1-1,2, 3 1,2-1,5, 4 1,5-2, 5 >2 (estable)
 PROB_CORTES = [0.05, 0.2, 0.4, 0.6, 0.8]             # clases de probabilidad de falla
 
-# Grupos de textura (SoilGrids, USDA) -> parámetros típicos de suelos residuales / cenizas volcánicas andinas.
+# Grupos de textura (SoilGrids, USDA) -> parámetros típicos de suelos residuales / cenizas volcánicas andinas (los andisoles
+# del Tolima son livianos, porosos y con fricción alta).
 # c = cohesión efectiva del suelo (Pa), phi (°), uws = peso unitario (N/m³), ks (m/s), ts/tr = humedad saturada/residual,
 # alfa = parámetro de Gardner (1/m). D0 (difusividad hidráulica) = 100 × Ks. Valores de literatura (Rawls y otros 1982;
 # Baum y otros 2008; estudios TRIGRS en los Andes): orientativos, no reemplazan ensayos de laboratorio.
 SUELOS = [
-    ("Arenoso", dict(c=2000, phi=33, uws=19000, ks=2e-5, ts=0.41, tr=0.05, alfa=4.0)),
-    ("Franco", dict(c=5000, phi=30, uws=19000, ks=5e-6, ts=0.45, tr=0.07, alfa=2.0)),
-    ("Franco arcilloso", dict(c=8000, phi=27, uws=19500, ks=1.5e-6, ts=0.48, tr=0.09, alfa=1.0)),
-    ("Arcilloso", dict(c=12000, phi=23, uws=19500, ks=5e-7, ts=0.50, tr=0.10, alfa=0.5)),
+    ("Arenoso", dict(c=2500, phi=34, uws=18500, ks=2e-5, ts=0.45, tr=0.05, alfa=4.0)),
+    ("Franco", dict(c=5000, phi=32, uws=18000, ks=8e-6, ts=0.52, tr=0.08, alfa=2.0)),
+    ("Franco arcilloso", dict(c=8000, phi=29, uws=18500, ks=3e-6, ts=0.55, tr=0.10, alfa=1.0)),
+    ("Arcilloso", dict(c=12000, phi=26, uws=19000, ks=1e-6, ts=0.55, tr=0.12, alfa=0.5)),
 ]
 # WorldCover -> cohesión de raíces (Pa) y grupo para el nombre
 RAICES = [("Bosque", 5000), ("Arbustos, pastos o cultivos", 1500), ("Sin vegetación", 0)]
@@ -182,9 +183,9 @@ def tr_in(carpeta, fijos, zonas, lluvia_ms, crizero):
     nper = len(lluvia_ms)
     T = (PASADO_H + FUTURO_H) * 3600
     capt = [i * BLOQUE_H * 3600 for i in range(nper + 1)]
-    salidas = [(PASADO_H + h) * 3600 for h in SALIDAS_H]
+    salidas = [max(1, (PASADO_H + h) * 3600) for h in SALIDAS_H]
     L = ["Name of project (up to 255 characters)", "SAT Tolima TRIGRS", "tx, nmax, mmax, zones", f"1, 30, 100, {len(zonas)}",
-         "nzs, zmin, uww, nper, t", f"20, 0.001, 9.8e3, {nper}, {T}",
+         "nzs, zmin, uww, nper, t", f"10, 0.001, 9.8e3, {nper}, {T}",
          "zmax, depth, rizero, Min_Slope_Angle (degrees), Max_Slope_Angle (degrees)", f"-3.001, -2.4, {crizero:.3e}, 0., 90.0"]
     for i, z in enumerate(zonas, 1):
         L += [f"zone, {i}", "cohesion,phi,uws,diffus,K-sat,Theta-sat,Theta-res,Alpha",
@@ -302,8 +303,9 @@ def calcular(lat, lon, radio_km=3.0, trabajo=None):
     if os.environ.get("TRIGRS_HORA"):
         ahora = dt.datetime.fromisoformat(os.environ["TRIGRS_HORA"]).replace(tzinfo=TZ)
     C = preparar_clima(clima(lat, lon), ahora)
-    # nivel freático inicial: suelo seco (≤ 60 % de su máximo de 92 días) = en la base; en su máximo = a 40 % de la profundidad
-    frac = 1 - 0.6 * min(1, max(0, (C["humedad"] - 0.6) / 0.4))
+    # nivel freático inicial (72 h antes de ahora): con el suelo por debajo del 75 % de su máximo de 92 días, en la base del
+    # suelo; en su máximo, a 55 % de la profundidad (la lluvia de las 72 h siguientes lo sube)
+    frac = 1 - 0.45 * min(1, max(0, (C["humedad"] - 0.75) / 0.25))
     lluvia_ms = [mm / 1000 / (BLOQUE_H * 3600) for mm in C["lluvia"]]
     rizero = min(C["mm_dia30"] / 1000 / 86400 * 0.1, 0.5 * min(z["ks"] for z in base_zonas))
     print(f"  {nx}×{ny} celdas, {len(usados)} zona(s), humedad relativa {C['humedad']}, nivel freático a {frac:.0%} de la profundidad; "

@@ -1,5 +1,5 @@
 // ⛰️ Deslizamientos por lluvia en la Planificación de operativo: factor de seguridad y probabilidad de falla de TRIGRS
-// (USGS), pendiente, profundidad y tipo de suelo, cada capa por separado, para ahora, +24, +48 y +72 h.
+// (USGS), pendiente, profundidad y tipo de suelo, cada capa por separado, para 72 h antes, ahora, +24, +48 y +72 h.
 // El cálculo lo hace el GitHub Action "Deslizamientos por lluvia (TRIGRS)" (tools/trigrs_deslizamientos.py) para el
 // centro del mapa y queda en la tabla public.deslizamiento_trigrs de Supabase (supabase/deslizamiento-trigrs.sql), una
 // fila por plan (clave = evento vinculado o "op-<id del plan>"). Necesita Leaflet e IncStore (incstore.js). Lo usa operativo.html.
@@ -18,7 +18,8 @@ window.DeslizaTrigrs = (() => {
     {k:"prof", n:"📏 Profundidad del suelo"}, {k:"zona", n:"🟫 Tipo de suelo y cobertura"}];
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;"})[c]);
   const horaTxt = t => { const [d, h] = t.split("T"); const [, m, dd] = d.split("-"); return `${dd}/${m} ${h}`; };
-  const cod = (s, i) => s.charCodeAt(i) - 40;           // pendiente (°) y profundidad (dm) vienen como un carácter por celda
+  const cod = (s, i) => s.charCodeAt(i) - 40;
+  const momento = h => h < 0 ? `${h} h (antes de la lluvia reciente)` : h ? `+${h} h` : "Ahora";           // pendiente (°) y profundidad (dm) vienen como un carácter por celda
   let map = null, actual = null, capa = null, ctl = null, idx = 0, sondeo = null, opac = 0.6, mini = innerWidth < 600, pos = "topright";
   const ver = {fs:true, prob:false, pend:false, prof:false, zona:false};
 
@@ -122,7 +123,7 @@ window.DeslizaTrigrs = (() => {
     const k = j * g.nx + i;
     if (R.zona[k] === "-") { L.popup().setLatLng(ll).setContent("<b>Agua o sin dato</b>").openOn(map); return; }
     const z = R.zonas[R.zona.charCodeAt(k) - 97], f = +H.fs[k], p = +H.prob[k];
-    const filas = R.horas.map((h, n) => `<span${n === idx ? ' style="font-weight:700"' : ""}>${h.h ? "+" + h.h + " h" : "Ahora"}: <i class="trcl" style="background:${FS[+h.fs[k]][1] || "#ddd"}"></i>${esc(FS[+h.fs[k]][0].split(" (")[0])}</span>`).join("<br>");
+    const filas = R.horas.map((h, n) => `<span${n === idx ? ' style="font-weight:700"' : ""}>${h.h < 0 ? h.h + " h" : h.h ? "+" + h.h + " h" : "Ahora"}: <i class="trcl" style="background:${FS[+h.fs[k]][1] || "#ddd"}"></i>${esc(FS[+h.fs[k]][0].split(" (")[0])}</span>`).join("<br>");
     L.popup({maxWidth:270}).setLatLng(ll).setContent(`<div class="vtpop"><b>⛰️ ${esc(horaTxt(H.t))}</b>
       <div>Factor de seguridad: <b style="color:${f === 1 ? "#b2182b" : f === 2 ? "#d7301f" : "#333"}">${esc(FS[f][0])}</b></div>
       <div>Probabilidad de falla: <b>${esc(PROB[p][0].toLowerCase())}</b> <span class="sub">(${R.corridas} corridas)</span></div>
@@ -185,7 +186,7 @@ window.DeslizaTrigrs = (() => {
       <div class="sub">${esc(actual.inc.titulo || "")}</div>
       ${est ? `<div class="vtest">${esc(est)}</div>` : ""}
       ${R ? `
-        <label class="vth">Momento: <b>${H.h ? "+" + H.h + " h" : "Ahora"} · ${esc(horaTxt(H.t))}</b><input type="range" name="h" min="0" max="${R.horas.length - 1}" value="${idx}" step="1"></label>
+        <label class="vth">Momento: <b>${esc(momento(H.h))} · ${esc(horaTxt(H.t))}</b><input type="range" name="h" min="0" max="${R.horas.length - 1}" value="${idx}" step="1"></label>
         <div class="vtclima">FS &lt; 1 en <b>${String(H.pct_inestable).replace(".", ",")} %</b> de las laderas (≥ 5°) · probabilidad ≥ 40 % en <b>${String(H.pct_prob).replace(".", ",")} %</b><br>
           Lluvia: ${String(R.lluvia72_antes).replace(".", ",")} mm en las 72 h anteriores · ${String(R.lluvia72_despues).replace(".", ",")} mm pronosticados en las 72 h siguientes · humedad del suelo al inicio ${Math.round(R.humedad * 100)} % de su máximo de 92 días</div>
         ${lluviaSvg(R)}
