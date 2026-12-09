@@ -95,16 +95,17 @@ details.ayuda dd{margin:0}
         <summary>¿Qué permite cada permiso?</summary>
         <dl>
           <dt>Administrador</dt><dd>Vehículos (agregar, editar, clave nueva, ficha y kilometraje), 🧭 Planificación de operativo, 🕘 Historial de alertas, fotos y descarga de predeberes, marcar eventos de práctica, editar o borrar mapas de otros.</dd>
+          <dt>Calendario</dt><dd>📅 Crear, editar y borrar actividades del calendario (Reporte de salida, horas del mes, subir fotos y documentos). Sin este permiso la cuenta solo ve el calendario.</dd>
           <dt>Análisis</dt><dd>📊 Análisis espacial.</dd>
           <dt>Vigías</dt><dd>📻 Vigías comunitarios (reporte por radio).</dd>
           <dt>Permisos</dt><dd>Abrir esta página y cambiar los permisos de todos.</dd>
           <dt>Bloqueada</dt><dd>La cuenta ya no puede iniciar sesión (no se borra nada; se puede desbloquear).</dd>
         </dl>
-        <div class="muted small">Todas las cuentas, sin permisos extra, pueden registrar eventos, usar el calendario, Mi vehículo y enviar alertas. Para crear una cuenta nueva: Supabase › Authentication › Users › Invite user; aparece aquí en cuanto exista.</div>
+        <div class="muted small">Todas las cuentas, sin permisos extra, pueden registrar eventos, ver el calendario, usar Mi vehículo y enviar alertas. Para crear una cuenta nueva: Supabase › Authentication › Users › Invite user; aparece aquí en cuanto exista.</div>
       </details>
       <div class="tools">
         <input type="search" id="qc" placeholder="Buscar por nombre o correo">
-        <select id="fc"><option value="">Todas</option><option value="admin">Administradores</option><option value="bloqueado">Bloqueadas</option><option value="nunca">Nunca han entrado</option></select>
+        <select id="fc"><option value="">Todas</option><option value="admin">Administradores</option><option value="calendario">Editan el calendario</option><option value="bloqueado">Bloqueadas</option><option value="nunca">Nunca han entrado</option></select>
         <span class="count" id="nc"></span>
       </div>
       <div class="lista" id="lc"></div>
@@ -136,7 +137,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 const sb = () => IncStore.client;
-const PERMISOS = [["admin", "Administrador"], ["analisis", "Análisis"], ["vigias", "Vigías"], ["permisos", "Permisos"], ["bloqueado", "Bloqueada"]];
+const PERMISOS = [["admin", "Administrador"], ["calendario", "Calendario"], ["analisis", "Análisis"], ["vigias", "Vigías"], ["permisos", "Permisos"], ["bloqueado", "Bloqueada"]];
 const ROLES = ["Coordinador", "Voluntario", "Aux. de enfermería", "Médico", "Conductor"];
 let CUENTAS = [], PERSONAS = [], YO = null, personasError = null;
 
