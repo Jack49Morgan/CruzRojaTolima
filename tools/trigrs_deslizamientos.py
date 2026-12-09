@@ -378,7 +378,7 @@ def calcular(lat, lon, radio_km=3.0, trabajo=None):
                       "pct_inestable": round(100 * float(np.mean(vals < 1)) if vals.size else 0, 1),
                       "pct_prob": round(100 * float(np.mean(p[~mask & (pend >= 5)] >= 0.4)) if vals.size else 0, 1),
                       "lluvia_hasta": round(sum(C["lluvia"][:(PASADO_H + hh) // BLOQUE_H]), 1)})
-        print(f"  +{hh} h: FS<1 en {horas[-1]['pct_inestable']} % · probabilidad ≥ 40 % en {horas[-1]['pct_prob']} %", flush=True)
+        print(f"  {hh:+d} h: FS<1 en {horas[-1]['pct_inestable']} % · probabilidad ≥ 40 % en {horas[-1]['pct_prob']} %", flush=True)
 
     return {"v": 1, "lat": lat, "lon": lon, "radio_km": radio_km, "calculado": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
             "modelo": "TRIGRS 2.1 (USGS) · infiltración no saturada + saturada, ladera infinita, sin enrutamiento de escorrentía",
