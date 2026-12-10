@@ -1,0 +1,36 @@
+name: Niveles de ríos en tiempo real (IDEAM FEWS)
+# Every 10 minutes: reads the river levels of the Tolima stations (and the nearby ones in VEC, index.html) from IDEAM's
+# FEWS Colombia viewer, which is much fresher than datos.gov.co, and publishes them as fews-niveles.json on the branch
+# datos-fews (a single commit, replaced each run, so main's history and the Pages build are not touched).
+# The dashboard reads https://raw.githubusercontent.com/<repo>/datos-fews/fews-niveles.json
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [main, claude/project-thread-o86vk9]
+    paths:
+      - .github/workflows/fews-niveles.yml
+      - tools/fews_niveles.py
+permissions:
+  contents: write
+concurrency:
+  group: fews-niveles
+  cancel-in-progress: true
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tools/fews_niveles.py /tmp/fews-niveles.json
+      - name: Publicar en la rama datos-fews
+        run: |
+          mkdir /tmp/pub && cd /tmp/pub
+          git init -q -b datos-fews
+          cp /tmp/fews-niveles.json .
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add fews-niveles.json
+          git commit -qm "Niveles FEWS $(date -u +%FT%RZ)"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" datos-fews
