@@ -9,12 +9,12 @@ jobs:
     timeout-minutes: 5
     steps:
       - run: |
-          for u in \
-            https://fews.ideam.gov.co/visorfews/nacional \
-            https://fews.ideam.gov.co/colombia/data/ReporteTablaEstaciones.json \
-            https://fews.ideam.gov.co/visorfews/data/ReporteTablaEstaciones.json \
-            https://fews.ideam.gov.co/colombia/jsonH/0023017040Hobs.json \
-            https://fews.ideam.gov.co/visorfews/data/series/jsonH/0023017040Hobs.json ; do
-            echo "=== $u"; curl -sS -m 30 -A "Mozilla/5.0" -D - "$u" -o /tmp/b || true; head -c 1500 /tmp/b; echo; done
-          echo "=== refs in visor page"
-          curl -sS -m 30 -A "Mozilla/5.0" https://fews.ideam.gov.co/visorfews/nacional | grep -oiE '(src|href)="[^"]+"|[a-zA-Z0-9_/.-]+\.json' | sort -u | head -80
+          B=https://fews.ideam.gov.co/visorfews
+          curl -sS -m 30 -A "Mozilla/5.0" $B/static/js/main.749b8620.js -o /tmp/m.js
+          echo "=== data paths in main.js"
+          grep -oE '"[^"]{0,80}(\.json|jsonH|jsonPQ|/data/)[^"]{0,80}"' /tmp/m.js | sort -u | head -80
+          grep -oE '`[^`]{0,80}(json|data/)[^`]{0,80}`' /tmp/m.js | sort -u | head -40
+          echo "=== Esperanza in report"
+          curl -sS -m 30 -A "Mozilla/5.0" $B/data/ReporteTablaEstaciones.json | grep -E '23017040|2301700089|21217180'
+          echo "=== Bienvenida"
+          curl -sS -m 30 -A "Mozilla/5.0" $B/Bienvenida.js | head -c 1500
