@@ -3818,10 +3818,12 @@ function buildCapLayer(){
   const foot = () => `<div class="sub" style="margin-top:6px">Alertas oficiales del IDEAM (formato CAP), revisadas el ${esc(capHora(D.updated.replace("Z", ":00Z")))}; para decisiones, confirme en <a href="https://www.ideam.gov.co" target="_blank" rel="noopener">ideam.gov.co</a>.</div>`;
   async function load(){
     try { const r = await fetch("data/ideam-cap.json?t=" + Math.floor(Date.now() / 6e5)); if (r.ok) D = await r.json(); } catch (e) {}
-    g.clearLayers(); if (!D) { updLegend([]); return; }
+    g.clearLayers(); if (!D) { updLegend([], {}); return; }
+    // what the map shows per level: municipios (coloured by their highest alert) and zone polygons
+    const cnt = {}, tally = (k, w) => { (cnt[k] ||= {m:0, z:0})[w]++; };
     const now = Date.now(), al = (D.alerts || []).filter(a => !a.exp || new Date(a.exp) > now);
     // zones first (underneath), dashed
-    for (const a of al.filter(a => a.zona)) { const lv = CAP_LV[a.nivel] || CAP_LV.amarilla;
+    for (const a of al.filter(a => a.zona)) { const lv = CAP_LV[a.nivel] || CAP_LV.amarilla; tally(a.nivel, "z");
       L.polygon(a.poly, {color:lv.c, weight:2, dashArray:"6 4", fillColor:lv.c, fillOpacity:0.18})
         .bindTooltip(`${CAP_IC[a.tipo] || "⚠️"} Alerta ${lv.n.toLowerCase()} IDEAM · ${esc(a.ev)}`, {sticky:true, direction:"top", className:"muntip"})
         .bindPopup(() => `<div class="segpop"><b>Alerta oficial del IDEAM</b>${capAlertHtml(a)}${foot()}</div>`, popO).addTo(g); }
@@ -3832,20 +3834,23 @@ function buildCapLayer(){
       as.sort((x, y) => (CAP_ORD[x.nivel] ?? 3) - (CAP_ORD[y.nivel] ?? 3));
       const named = as.filter(a => !a.zona); if (!named.length) continue;
       const f = TOLIMA_GEO.mun.features.find(x => x.properties.n === mn); if (!f) continue;
-      const lv = CAP_LV[named[0].nivel] || CAP_LV.amarilla;
+      const lv = CAP_LV[named[0].nivel] || CAP_LV.amarilla; tally(named[0].nivel, "m");
       L.geoJSON(f, {style:{color:lv.c === "#fdd835" ? "#c6a700" : lv.c, weight:2.5, opacity:1, fillColor:lv.c, fillOpacity:0.45}})
         .bindTooltip(`<b>${esc(mn)}</b><br>${as.map(a => `${CAP_IC[a.tipo] || "⚠️"} Alerta ${esc((CAP_LV[a.nivel] || CAP_LV.amarilla).n.toLowerCase())} · ${esc(a.ev)}`).join("<br>")}`, {sticky:true, direction:"top", className:"muntip"})
         .bindPopup(() => `<div class="segpop"><b>${esc(mn)}</b> <span class="sub">${as.length === 1 ? "1 alerta vigente" : as.length + " alertas vigentes"} del IDEAM</span>${as.map(a => capAlertHtml(a, mn)).join("")}${foot()}</div>`, popO).addTo(g);
     }
-    updLegend(al);
+    updLegend(al, cnt);
   }
-  function updLegend(al){
+  // The count next to each level matches the map: one alert can colour several municipios
+  // (e.g. "Tolima (Ataco, Chaparral)"), so we count the shapes drawn, not the alerts.
+  function updLegend(al, cnt){
     if (!legend?._container) return;
-    const n = {}; for (const a of al) n[a.nivel] = (n[a.nivel] || 0) + 1;
+    const pl = (k, s, p) => k === 1 ? `1 ${s}` : `${k} ${p}`;
+    const n = {}; for (const [k, c] of Object.entries(cnt || {})) n[k] = [c.m ? pl(c.m, "municipio", "municipios") : "", c.z ? pl(c.z, "zona", "zonas") : ""].filter(Boolean).join(" + ");
     legend._container.innerHTML = `<div class="hd">Alertas IDEAM <span>CAP oficiales</span></div>
       ${["roja", "naranja", "amarilla"].map(k => `<div><span class="sw" style="background:${CAP_LV[k].c}88;border-color:${CAP_LV[k].c}"></span>${CAP_LV[k].n} · ${CAP_LV[k].q.toLowerCase()}${n[k] ? ` (${n[k]})` : ""}</div>`).join("")}
       <div><span class="sw" style="border-style:dashed;border-color:#555"></span>Zona (cuenca o región)</div>
-      <div class="sub">${!D ? "No se pudo leer el archivo de alertas." : al.length ? `${al.length} vigente${al.length > 1 ? "s" : ""} que tocan el Tolima · revisado ${esc(capHora(D.updated.replace("Z", ":00Z")))}` : `Sin alertas vigentes para el Tolima · revisado ${esc(capHora(D.updated.replace("Z", ":00Z")))}`}</div>`;
+      <div class="sub">${!D ? "No se pudo leer el archivo de alertas." : al.length ? `${al.length === 1 ? "1 alerta vigente que toca" : al.length + " alertas vigentes que tocan"} el Tolima · revisado ${esc(capHora(D.updated.replace("Z", ":00Z")))}` : `Sin alertas vigentes para el Tolima · revisado ${esc(capHora(D.updated.replace("Z", ":00Z")))}`}</div>`;
   }
   g.on("add", () => {
     legend = L.control({position:"bottomright"});
