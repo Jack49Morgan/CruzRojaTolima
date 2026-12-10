@@ -180,9 +180,6 @@ tbody tr.offrow td{color:var(--muted)}
 .xmark{display:inline-flex;align-items:center;justify-content:center;width:12px;height:12px;border-radius:50%;background:var(--off);color:#fff;font-size:9px;font-weight:700;margin-right:4px;vertical-align:-1px}
 .xmark.big{width:18px;height:18px;font-size:12px;border:2px solid #fff;box-shadow:0 0 0 1px #0006;margin:0}
 .xmark.sel{box-shadow:0 0 0 3px #0b2540}
-.vecmk{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:4px;background:#1565c0;color:#fff;font-size:12px;font-weight:700;border:2px solid #fff;box-shadow:0 0 0 1px #0006;box-sizing:border-box}
-.vecmk.off{background:var(--off)}
-.vecmk.sel{box-shadow:0 0 0 3px #0b2540}
 sup.rt{font-size:9px;margin-left:1px}
 th{position:sticky;top:0;background:var(--panel);font-weight:500;color:var(--muted);cursor:pointer;user-select:none}
 td.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
@@ -198,7 +195,9 @@ tbody tr.sel{background:var(--rain-soft);font-weight:600}
 .leaflet-popup-content{font:13px/1.4 var(--sans)}
 .stpop{min-width:200px}.stpop .nm{font-size:14px;display:block}.stpop .mu{color:#5b6b7d;font-size:12px;margin:1px 0 5px}
 .stpop table{border-collapse:collapse;width:100%;margin-top:6px;font-size:12.5px}.stpop td{padding:2px 0;border-top:1px solid #e3e8ee;vertical-align:top}
-.stpop td+td{display:table-cell!important;text-align:right!important;padding-left:10px}.stpop .al{margin-top:6px;padding-top:5px;border-top:1px solid #e3e8ee;font-size:12px}
+.stpop td+td{display:table-cell!important;text-align:right!important;padding-left:10px}
+.stpop td{white-space:normal!important;max-width:none!important;overflow:visible!important;text-overflow:clip!important}.stpop td:first-child{white-space:nowrap!important}
+.stpop td .rtm{display:block;font-weight:400;font-size:11px;color:#5b6b7d;margin-top:1px;white-space:nowrap}.stpop .al{margin-top:6px;padding-top:5px;border-top:1px solid #e3e8ee;font-size:12px}
 .brand{display:flex;gap:14px;align-items:center;min-width:0}
 .emblem{width:84px;height:84px;flex:none;border-radius:10px;background:#fff;border:1px solid var(--line);object-fit:contain}
 @media (max-width:500px){.emblem{width:60px;height:60px}}
@@ -845,7 +844,7 @@ body.sprint #shbar{display:flex} #shbar b{margin-right:auto} #shbar .btn[aria-pr
     <b>Umbrales de alerta:</b> son los umbrales oficiales de nivel del río (amarilla, naranja y roja) que el IDEAM publica para cada estación en su sistema de pronósticos y alertas
     <a href="https://fews.ideam.gov.co/visorfews/nacional" target="_blank" rel="noopener">FEWS Colombia</a> (capa “Reporte del Nivel de los ríos”, consultada el 21 de noviembre de 2026).
     <b>Nivel en tiempo real (⚡):</b> el IDEAM publica en datos.gov.co con varias horas de retraso; su visor FEWS Colombia se actualiza cada pocos minutos. Cada 10 minutos copiamos los niveles de FEWS y, cuando son más recientes, reemplazan al de datos.gov.co en la tabla, el mapa, las alertas de nivel y la gráfica (marcados con ⚡).
-    Los cuadros azules (〰) son estaciones de nivel del IDEAM fuera del Tolima, en ríos que llegan al departamento o lo bordean (Magdalena en Neiva y Puerto Salgar, Cabrera, Sumapaz en Cabrera y Bogotá en Girardot); no cuentan en los totales del Tolima. El nivel de El Portillo se publica en otra referencia (cerca de 96 m): sirve para ver si sube o baja, no como profundidad.
+    Las estaciones Puente Santander, San Alfonso, Carrasposo, El Profundo, El Portillo y Puerto Salgar están fuera del Tolima, en ríos que llegan al departamento o lo bordean (Magdalena en Neiva y Puerto Salgar, Cabrera, Sumapaz en Cabrera y Bogotá en Girardot); no cuentan en los totales del Tolima. El nivel de El Portillo se publica en otra referencia (cerca de 96 m): sirve para ver si sube o baja, no como profundidad.
     En el Tolima solo 8 estaciones tienen umbrales definidos. Verde = nivel por debajo del umbral amarillo; gris = sin dato de nivel en las últimas 6 horas.
     El color se calcula aquí comparando el último nivel publicado con esos umbrales; no es el boletín oficial del IDEAM, que puede diferir.
     El IDEAM no publica umbrales de lluvia por estación: sus alertas por lluvia se emiten por subzona hidrográfica en FEWS.
@@ -1244,7 +1243,7 @@ async function load(){
     const where = `${DEP} AND fechaobservacion>'${soqlTime(start)}' AND fechaobservacion<='${soqlTime(latest)}'`;
     const vecIn = `codigoestacion in(${Object.keys(VEC).map(k => `'${k}'`).join(",")})`;
     const fewsP = loadFews();
-    const [agg, t, h, w, lv, today, cat, vec] = await Promise.all([
+    const [agg, t, h, w, lv, today, cat, vec, vecRain] = await Promise.all([
       both("rain", {select:"codigoestacion,nombreestacion,municipio,latitud,longitud,sum(valorobservado) as s,count(*) as n,max(fechaobservacion) as mx",
                   group:"codigoestacion,nombreestacion,municipio,latitud,longitud", limit:"1000"}, where),
       latestPer("temp", latest, " AND valorobservado!=0"),
@@ -1260,6 +1259,9 @@ async function load(){
       // river level at the nearby stations outside Tolima (last 6 h before the newest reading)
       both("level", {select:"codigoestacion,nombreestacion,municipio,latitud,longitud,fechaobservacion,valorobservado", order:"fechaobservacion DESC", limit:"2000"},
         `${vecIn} AND fechaobservacion>='${soqlTime(new Date(latest.getTime() - OFF_H*3600e3))}'`).catch(() => []),
+      // and their rain over the last 24 h, so their map symbol uses the same colour scale as the Tolima stations
+      both("rain", {select:"codigoestacion,sum(valorobservado) as s", group:"codigoestacion", limit:"100"},
+        `${vecIn} AND fechaobservacion>'${soqlTime(new Date(latest.getTime() - 24*3600e3))}' AND fechaobservacion<='${soqlTime(latest)}'`).catch(() => []),
     ]);
     const byId = {};
     for (const r of agg) {
@@ -1301,6 +1303,8 @@ async function load(){
         if (s.vec && (!s.last || f.t > s.last)) s.last = f.t;
       } else if (dgT) s.levelT = dgT;
     }
+    const vecR = {}; for (const r of vecRain) vecR[r.codigoestacion] = (vecR[r.codigoestacion] || 0) + +r.s;
+    for (const [id, v] of Object.entries(vecR)) if (byId[id]?.vec) { byId[id].today = v; byId[id].rainOnly24 = true; }
     const ns = Object.values(byId).filter(s => s.n > 0 && !s.vec).map(s => s.n).sort((a,b) => a-b);
     const medN = ns.length ? ns[Math.floor(ns.length/2)] : 0;
     for (const s of Object.values(byId)) {
@@ -4527,15 +4531,15 @@ function openStationPop(s, extra){
   const row = (l, v) => `<tr><td>${l}</td><td><b>${v}</b></td></tr>`;
   const stt = s.status === "ok" ? `<span class="badge ok">Transmitiendo</span>` : `<span class="badge ${STATUS[s.status][0]}">${STATUS[s.status][1]}</span>`;
   const html = `<div class="stpop"><b class="nm">${esc(s.name)}</b><div class="mu">${esc(s.mun)} · cód. ${esc(String(s.id).replace(/^0+(?=\d)/,""))} · Fuente: ${srcTag("IDEAM")}</div>${stt}<table>`
-    + (s.vec ? row("Estación", "de nivel, fuera del Tolima") : row("Lluvia últimas 24 h", s.today != null ? fmt(s.today) + " mm" : "sin dato")
-    + row("Lluvia últimas 24 h", s.rain != null ? fmt(s.rain) + " mm" : "sin dato")
+    + (s.vec ? row("Ubicación", "fuera del Tolima") + row("Lluvia últimas 24 h", s.today != null ? fmt(s.today) + " mm" : "sin dato") : row("Lluvia últimas 24 h", s.today != null ? fmt(s.today) + " mm" : "sin dato")
+    + row(`Lluvia en la ventana (${hours === 168 ? "7 días" : hours + " h"})`, s.rain != null ? fmt(s.rain) + " mm" : "sin dato")
     + row("Días sin lluvia", dryText(s)))
     + (s.temp != null ? row("Temperatura", fmt(s.temp) + " °C") : "")
     + (s.hum != null ? row("Humedad", fmt(s.hum,0) + " %") : "")
     + (s.wind != null ? row("Viento", fmt(s.wind) + " m/s") : "")
-    + (s.level != null ? row("Nivel del río", fmt(s.level,2) + " m" + (s.levelT ? `<br><span class="mu">${s.levelFews ? "⚡ tiempo real FEWS, " : ""}${fmtDMY(s.levelT)}</span>` : "")) : "")
+    + (s.level != null ? row("Nivel del río", fmt(s.level,2) + " m" + (s.levelT ? `<span class="rtm">${s.levelFews ? "⚡ FEWS · " : ""}${fmtDMY(s.levelT).slice(0, 5)} ${fmtDMY(s.levelT).slice(11)}</span>` : "")) : "")
     + (s.fews?.maxhis != null ? row("Máximo histórico", fmt(s.fews.maxhis,2) + " m") : "")
-    + row("Último dato", s.last ? fmtDMY(s.last) : "sin datos recientes")
+    + row("Último dato", s.last ? `${fmtDMY(s.last).slice(0, 5)} ${fmtDMY(s.last).slice(11)}` : "sin datos recientes")
     + `</table>${extra ? `<div class="al">${extra}</div>` : ""}<div class="mu">Gráficas de esta estación más abajo.</div></div>`;
   L.popup({maxWidth: Math.min(280, innerWidth - 60), autoPanPadding:[12,12]}).setLatLng([s.lat, s.lon]).setContent(html).openOn(map);
   loadDetail(s.id);
@@ -4722,7 +4726,6 @@ function renderMap(){
     if (SHARE) shareAfterMap({ctrl, hl:shHl, adds:shAdd});
     document.getElementById("legend").innerHTML = `<span>${triSvg("#fff", 14, "#9e9e9e", 1.5, "2 2")}Sin dato de lluvia en 24 h</span>`
       + `<span><span class="xmark">✕</span>Sin transmisión${infoBtn("offline")}</span><span>${triSvg("#fff", 14, css("--warn"), 3)}Datos dudosos o incompletos (borde naranja)${infoBtn("dudosos")}</span>`
-      + `<span><span class="vecmk" style="width:14px;height:14px;font-size:9px;vertical-align:-2px">〰</span> Nivel de río en estación vecina, fuera del Tolima</span>`
       + `<span style="flex-basis:100%;height:0"></span><span>Nivel del río vs. umbral IDEAM${infoBtn("umbrales")}:</span>`
       + ["verde","amarilla","naranja","roja","na"].map(k => `<span><span class="al-dot al-${k}"></span>${k === "verde" ? "Verde (sin alerta)" : k === "na" ? "Sin dato" : ALERTS[k]}</span>`).join("");
   }
@@ -4730,7 +4733,8 @@ function renderMap(){
   alertLayer.clearLayers();
   for (const s of stations) {
     if (!isFinite(s.lat) || !isFinite(s.lon)) continue;
-    const tip = s.vec ? `<b>${esc(s.name)}</b><br>${esc(s.mun)}<br>Estación de nivel fuera del Tolima`
+    const tip = s.vec ? `<b>${esc(s.name)}</b><br>${esc(s.mun)}<br>Estación fuera del Tolima`
+      + `<br>Lluvia últimas 24 h: <b>${s.today != null ? fmt(s.today) + " mm" : "sin dato"}</b>`
       + `<br>Nivel: <b>${s.level != null ? fmt(s.level,2) + " m" : "sin dato"}</b>${s.levelFews ? " ⚡" : ""}` + (s.levelT ? `<br>Último nivel: ${fmtDMY(s.levelT)}` : "")
       : `<b>${esc(s.name)}</b><br>${esc(s.mun)}` + (s.status !== "ok" ? `<br><b>${STATUS[s.status][1]}</b>` : "")
       + `<br>${VARS.map(([v,l]) => icon(v, s.has[v], l)).join(" ")}`
@@ -4738,9 +4742,7 @@ function renderMap(){
       + (s.rain != null ? `<br>Lluvia en la ventana (${hours === 168 ? "7 días" : hours + " h"}): ${fmt(s.rain)} mm<br>Temp: ${fmt(s.temp)} °C · HR: ${fmt(s.hum,0)} %` : "")
       + (s.last ? `<br>Último dato: ${fmtDMY(s.last)}` : `<br>Sin datos en la ventana`);
     let m;
-    if (s.vec) {
-      m = L.marker([s.lat, s.lon], {icon: L.divIcon({className:"", html:`<span class="vecmk${s.status === "off" ? " off" : ""}${s.id===sel ? " sel" : ""}">〰</span>`, iconSize:[18,18], iconAnchor:[9,9]})});
-    } else if (s.status === "off") {
+    if (s.status === "off") {
       m = L.marker([s.lat, s.lon], {icon: L.divIcon({className:"", html:`<span class="xmark big${s.id===sel?" sel":""}">✕</span>`, iconSize:[20,20], iconAnchor:[10,10]})});
     } else {
       const b = s.today != null ? rbin(s.today) : null;
@@ -4765,6 +4767,18 @@ function renderMap(){
       html:`<span class="dia al-${u.alert}${st && st.id===sel ? " sel" : ""}"></span>`, iconSize:[14,14], iconAnchor:[-4,18]})});
     if (HOVER || !st) m.bindTooltip(tip);
     if (st) m.on("click", () => openStationPop(st, tip));
+    m.addTo(alertLayer);
+  }
+  // same diamonds for the stations outside Tolima, with the thresholds IDEAM publishes in FEWS (not counted in the Tolima summary)
+  for (const st of stations.filter(s => s.vec && s.fews && s.fews.a != null && s.fews.na != null && s.fews.r != null && isFinite(s.lat))) {
+    const u = {a:st.fews.a, n:st.fews.na, r:st.fews.r}, a = alertOf(st.level, u);
+    const tip = `<b>${esc(st.name)}</b><br>${esc(st.mun)}<br><b>${ALERTS[a]}</b>`
+      + (st.level != null ? `<br>Nivel: ${fmt(st.level,2)} m${st.levelT ? ` (${fmtDMY(st.levelT)})` : ""}` : "")
+      + `<br>Umbrales IDEAM (FEWS): amarilla ${fmt(u.a,2)} · naranja ${fmt(u.n,2)} · roja ${fmt(u.r,2)} m`;
+    const m = L.marker([st.lat, st.lon], {zIndexOffset:500, icon: L.divIcon({className:"",
+      html:`<span class="dia al-${a}${st.id===sel ? " sel" : ""}"></span>`, iconSize:[14,14], iconAnchor:[-4,18]})});
+    if (HOVER) m.bindTooltip(tip);
+    m.on("click", () => openStationPop(st, tip));
     m.addTo(alertLayer);
   }
   document.getElementById("maptitle").textContent = `Lluvia acumulada en las últimas 24 h (hasta el último dato: ${latest ? fmtDMY(latest) : "…"} hora Colombia)`;
