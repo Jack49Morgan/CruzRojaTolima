@@ -10,11 +10,17 @@ jobs:
     steps:
       - run: |
           B=https://fews.ideam.gov.co/visorfews
-          curl -sS -m 30 -A "Mozilla/5.0" $B/static/js/main.749b8620.js -o /tmp/m.js
-          echo "=== data paths in main.js"
-          grep -oE '"[^"]{0,80}(\.json|jsonH|jsonPQ|/data/)[^"]{0,80}"' /tmp/m.js | sort -u | head -80
-          grep -oE '`[^`]{0,80}(json|data/)[^`]{0,80}`' /tmp/m.js | sort -u | head -40
-          echo "=== Esperanza in report"
-          curl -sS -m 30 -A "Mozilla/5.0" $B/data/ReporteTablaEstaciones.json | grep -E '23017040|2301700089|21217180'
-          echo "=== Bienvenida"
-          curl -sS -m 30 -A "Mozilla/5.0" $B/Bienvenida.js | head -c 1500
+          C="curl -sS -m 30 -A Mozilla/5.0"
+          $C $B/config/nacional/config.json -o /tmp/c.json; head -c 400 /tmp/c.json; echo
+          python3 - <<'PY'
+          import json,re
+          s=open('/tmp/c.json').read()
+          print(sorted(set(re.findall(r'"carpetaDatos"\s*:\s*"([^"]*)"',s))))
+          for m in re.finditer(r'\{[^{}]*carpetaDatos[^{}]*\}',s): print(m.group(0)[:400])
+          PY
+          for f in $(grep -oE '"carpetaDatos" *: *"[^"]*"' /tmp/c.json | sed 's/.*: *"//;s/"//' | sort -u); do
+            for id in 0023017040 23017040; do
+              u="$B/data/series/$f/$id.json"; code=$($C -o /tmp/s -w '%{http_code} %{content_type} %{size_download}' "$u"); echo "$u -> $code"
+              case "$code" in *json*) head -c 700 /tmp/s; echo; echo ...; tail -c 300 /tmp/s; echo;; esac
+            done
+          done
