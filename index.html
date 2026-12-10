@@ -183,6 +183,7 @@ tbody tr.offrow td{color:var(--muted)}
 .vecmk{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:4px;background:#1565c0;color:#fff;font-size:12px;font-weight:700;border:2px solid #fff;box-shadow:0 0 0 1px #0006;box-sizing:border-box}
 .vecmk.off{background:var(--off)}
 .vecmk.sel{box-shadow:0 0 0 3px #0b2540}
+sup.rt{font-size:9px;margin-left:1px}
 th{position:sticky;top:0;background:var(--panel);font-weight:500;color:var(--muted);cursor:pointer;user-select:none}
 td.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
 tbody tr{cursor:pointer} tbody tr:hover{background:var(--rain-soft)}
@@ -843,6 +844,7 @@ body.sprint #shbar{display:flex} #shbar b{margin-right:auto} #shbar .btn[aria-pr
   <p class="note">
     <b>Umbrales de alerta:</b> son los umbrales oficiales de nivel del río (amarilla, naranja y roja) que el IDEAM publica para cada estación en su sistema de pronósticos y alertas
     <a href="https://fews.ideam.gov.co/visorfews/nacional" target="_blank" rel="noopener">FEWS Colombia</a> (capa “Reporte del Nivel de los ríos”, consultada el 21 de noviembre de 2026).
+    <b>Nivel en tiempo real (⚡):</b> el IDEAM publica en datos.gov.co con varias horas de retraso; su visor FEWS Colombia se actualiza cada pocos minutos. Cada 10 minutos copiamos los niveles de FEWS y, cuando son más recientes, reemplazan al de datos.gov.co en la tabla, el mapa, las alertas de nivel y la gráfica (marcados con ⚡).
     Los cuadros azules (〰) son estaciones de nivel del IDEAM fuera del Tolima, en ríos que llegan al departamento o lo bordean (Magdalena en Neiva y Puerto Salgar, Cabrera, Sumapaz en Cabrera y Bogotá en Girardot); no cuentan en los totales del Tolima. El nivel de El Portillo se publica en otra referencia (cerca de 96 m): sirve para ver si sube o baja, no como profundidad.
     En el Tolima solo 8 estaciones tienen umbrales definidos. Verde = nivel por debajo del umbral amarillo; gris = sin dato de nivel en las últimas 6 horas.
     El color se calcula aquí comparando el último nivel publicado con esos umbrales; no es el boletín oficial del IDEAM, que puede diferir.
@@ -1158,6 +1160,21 @@ const VEC = {
   "0023037010":{rio:"Magdalena", dep:"Cundinamarca"},   // Puerto Salgar (frente a Honda)
 };
 const tolSt = () => stations.filter(s => !s.vec);
+// Near real-time river levels from IDEAM FEWS, copied every 10 min by the GitHub Action fews-niveles.yml to the branch datos-fews
+// (FEWS itself can't be read from another site). datos.gov.co runs hours behind; where FEWS is newer, its level wins.
+const FEWS_URL = "https://raw.githubusercontent.com/Jack49Morgan/CruzRojaTolima/datos-fews/fews-niveles.json";
+let FEWS = null;
+const fewsDate = t => toDate(t.replace(" ", "T") + ":00");
+async function loadFews(){
+  try { const r = await fetch(FEWS_URL + "?t=" + Math.floor(Date.now()/300e3)); if (r.ok) FEWS = await r.json(); } catch {}
+  return FEWS;
+}
+// newest FEWS level of a station: sensor series first (Hsen), else observer readings (Hobs)
+function fewsLast(id){
+  const e = FEWS?.est?.[sid(id)]; if (!e) return null;
+  for (const k of ["Hsen", "Hobs"]) { const d = e.s?.[k]?.d; if (d?.length) { const [t, v] = d[d.length-1]; return {v, t:fewsDate(t), k, e}; } }
+  return null;
+}
 const REFRESH_MIN = 15;
 const CATALOG = "hp9r-jxuu"; // IDEAM station catalog
 const OFF_H = 6;             // no data for this many hours before the newest reading = not transmitting
@@ -1226,6 +1243,7 @@ async function load(){
     const start = new Date(latest.getTime() - hours*3600e3);
     const where = `${DEP} AND fechaobservacion>'${soqlTime(start)}' AND fechaobservacion<='${soqlTime(latest)}'`;
     const vecIn = `codigoestacion in(${Object.keys(VEC).map(k => `'${k}'`).join(",")})`;
+    const fewsP = loadFews();
     const [agg, t, h, w, lv, today, cat, vec] = await Promise.all([
       both("rain", {select:"codigoestacion,nombreestacion,municipio,latitud,longitud,sum(valorobservado) as s,count(*) as n,max(fechaobservacion) as mx",
                   group:"codigoestacion,nombreestacion,municipio,latitud,longitud", limit:"1000"}, where),
@@ -1271,6 +1289,17 @@ async function load(){
       byId[r.codigoestacion] = {id:r.codigoestacion, vec:true, rio:v.rio, name:cleanName(r.nombreestacion), mun:`${r.municipio} (${v.dep}) · río ${v.rio}`,
         lat:+r.latitud, lon:+r.longitud, rain:null, n:0, last:toDate(r.fechaobservacion), temp:null, hum:null, wind:null, level:+r.valorobservado, today:null};
       levelNow[sid(r.codigoestacion)] = {v:+r.valorobservado, t:r.fechaobservacion};
+    }
+    // FEWS: newer river level than datos.gov.co (hours fresher)
+    await fewsP;
+    for (const s of Object.values(byId)) {
+      const f = fewsLast(s.id); s.fews = f ? f.e : null;
+      const dgT = lv[s.id] ? toDate(lv[s.id].t) : s.vec && s.level != null ? s.last : null;
+      if (f && (!dgT || f.t > dgT)) {
+        s.level = f.v; s.levelT = f.t; s.levelFews = true;
+        levelNow[sid(s.id)] = {v:f.v, t:soqlTime(f.t)};
+        if (s.vec && (!s.last || f.t > s.last)) s.last = f.t;
+      } else if (dgT) s.levelT = dgT;
     }
     const ns = Object.values(byId).filter(s => s.n > 0 && !s.vec).map(s => s.n).sort((a,b) => a-b);
     const medN = ns.length ? ns[Math.floor(ns.length/2)] : 0;
@@ -4504,7 +4533,8 @@ function openStationPop(s, extra){
     + (s.temp != null ? row("Temperatura", fmt(s.temp) + " °C") : "")
     + (s.hum != null ? row("Humedad", fmt(s.hum,0) + " %") : "")
     + (s.wind != null ? row("Viento", fmt(s.wind) + " m/s") : "")
-    + (s.level != null ? row("Nivel del río", fmt(s.level,2) + " m") : "")
+    + (s.level != null ? row("Nivel del río", fmt(s.level,2) + " m" + (s.levelT ? `<br><span class="mu">${s.levelFews ? "⚡ tiempo real FEWS, " : ""}${fmtDMY(s.levelT)}</span>` : "")) : "")
+    + (s.fews?.maxhis != null ? row("Máximo histórico", fmt(s.fews.maxhis,2) + " m") : "")
     + row("Último dato", s.last ? fmtDMY(s.last) : "sin datos recientes")
     + `</table>${extra ? `<div class="al">${extra}</div>` : ""}<div class="mu">Gráficas de esta estación más abajo.</div></div>`;
   L.popup({maxWidth: Math.min(280, innerWidth - 60), autoPanPadding:[12,12]}).setLatLng([s.lat, s.lon]).setContent(html).openOn(map);
@@ -4701,7 +4731,7 @@ function renderMap(){
   for (const s of stations) {
     if (!isFinite(s.lat) || !isFinite(s.lon)) continue;
     const tip = s.vec ? `<b>${esc(s.name)}</b><br>${esc(s.mun)}<br>Estación de nivel fuera del Tolima`
-      + `<br>Nivel: <b>${s.level != null ? fmt(s.level,2) + " m" : "sin dato"}</b>` + (s.last ? `<br>Último dato: ${fmtDMY(s.last)}` : "")
+      + `<br>Nivel: <b>${s.level != null ? fmt(s.level,2) + " m" : "sin dato"}</b>${s.levelFews ? " ⚡" : ""}` + (s.levelT ? `<br>Último nivel: ${fmtDMY(s.levelT)}` : "")
       : `<b>${esc(s.name)}</b><br>${esc(s.mun)}` + (s.status !== "ok" ? `<br><b>${STATUS[s.status][1]}</b>` : "")
       + `<br>${VARS.map(([v,l]) => icon(v, s.has[v], l)).join(" ")}`
       + `<br>Lluvia últimas 24 h: <b>${s.today != null ? fmt(s.today) + " mm" : "sin dato"}</b>`
@@ -4765,6 +4795,7 @@ function renderTable(){
     cells.forEach((c,i) => {
       const td = document.createElement("td"); td.textContent = c; td.className = "num";
       if (i===4 && s.alert) { const d = document.createElement("span"); d.className = "al-dot al-" + s.alert; d.title = ALERTS[s.alert]; td.prepend(d); }
+      if (i===4 && s.levelFews) { const b = document.createElement("sup"); b.className = "rt"; b.textContent = "⚡"; td.title = `Tiempo real IDEAM FEWS: ${fmtDMY(s.levelT)}`; td.appendChild(b); }
       tr.appendChild(td);
     });
     const tdP = document.createElement("td"); tdP.innerHTML = srcTag(s.src || "IDEAM"); tr.appendChild(tdP);
@@ -4804,7 +4835,15 @@ async function loadDetail(id){
     draw("cTemp", "line", pts(t), css("--temp"), "°C");
     draw("cHum", "line", pts(h), css("--hum"), "%");
     draw("cWind", "line", pts(w), css("--wind"), "m/s");
-    draw("cLevel", "line", pts(lv), css("--level"), "m", {extra: thresholdLines(s.umb), dp:2, label:"Nivel"});
+    // append the FEWS readings newer than the last datos.gov.co one (FEWS runs hours ahead)
+    let lvPts = pts(lv), lvLbl = "Nivel";
+    const fs = s.fews?.s?.Hsen?.d || s.fews?.s?.Hobs?.d || [];
+    const lastDg = lvPts.length ? lvPts[lvPts.length-1].x : start.getTime();
+    const extraF = fs.map(([t, v]) => ({x:fewsDate(t).getTime(), y:v})).filter(p => p.x > lastDg);
+    if (extraF.length) { lvPts = lvPts.concat(extraF); lvLbl = `Nivel (⚡ FEWS desde ${fmtDMY(new Date(extraF[0].x)).slice(11)})`; }
+    const lvLines = thresholdLines(s.umb);
+    if (s.fews?.maxhis != null) lvLines.push({label:"Máx. histórico", y:s.fews.maxhis, color:"#555", dashed:true});
+    draw("cLevel", "line", lvPts, css("--level"), "m", {extra: lvLines, dp:2, label:lvLbl});
     const tot = r.reduce((a,x)=>a + +x.valorobservado, 0);
     document.getElementById("dsub").textContent = `Código ${id.replace(/^0+/,"")} · ${fmt(tot)} mm en la ventana · ${r.length} registros de lluvia`;
   } catch (e) {
