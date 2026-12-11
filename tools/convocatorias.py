@@ -9,7 +9,7 @@ Source types:
   secop   SECOP II processes on datos.gov.co (Socrata), searched with the keywords (last DIAS_SECOP days)
   rss     any RSS/Atom feed: every recent entry is kept, the page shows the ones that match a keyword
   pagina  any web page: its links (text of 20+ characters; "filtro" = text the link address must contain) are kept
-  gnews   Google News search "<filtro> <keyword>" for each keyword (Colombia, Spanish)
+  gnews   Google News search "<filtro> <keyword> Colombia" for each keyword (Spanish, last 60 days)
 Items keep the date they were first seen ("visto"), so the page can show what is new even when a page gives no date.
 The keyword matching itself happens in the page (same rule as coincide() here), so a new keyword works at once on what is
 already collected; only SECOP and Google News search by keyword and pick up a new one on the next run.
@@ -225,7 +225,7 @@ def gnews(f, palabras):
     out, vistos, fallos = [], set(), 0
     pre = (f.get("filtro") or "").strip()
     for p in palabras:
-        q = f'{pre} "{p}"'.strip()
+        q = f'{pre} "{p}" Colombia'.strip()   # without "Colombia" Google returns Spain, Mexico… too
         url = "https://news.google.com/rss/search?" + urllib.parse.urlencode(
             {"q": q + " when:60d", "hl": "es-419", "gl": "CO", "ceid": "CO:es-419"})
         try:
