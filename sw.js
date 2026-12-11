@@ -26,7 +26,7 @@ self.addEventListener("notificationclick", e => {
 });
 
 // ---- Planificación de operativo without signal ----
-const OP_CACHE = "operativo-v14", OP_TILES = "operativo-mapas-v1", OP_MAX_TILES = 3000;
+const OP_CACHE = "operativo-v15", OP_TILES = "operativo-mapas-v1", OP_MAX_TILES = 3000;
 // everything of this site that the planner page loads (its code, icons, layers): fresh with signal, the saved copy without
 const isPlannerAsset = u => u.origin === self.location.origin && (/\/operativo\.html$/.test(u.pathname) || /\.(js|mjs|css|png|svg|jpg|webp|json|geojson|wasm|woff2?)$/.test(u.pathname));
 const isPlanFile = u => /\/storage\/v1\/object\/sign\/operativos\//.test(u.pathname);

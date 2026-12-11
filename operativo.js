@@ -42,6 +42,7 @@ const OP_CATS = [
     {k:"albergue", n:"Refugio / alojamiento temporal", g:"point", c:"#e4002b", s:"tent", desc:"Carpa o refugio para personas evacuadas"},
     {k:"peligro",  n:"Peligro puntual", g:"point", c:"#f4a300", e:"⚠️"},
     {k:"hallazgo", n:"Víctima / hallazgo", g:"point", c:"#d62828", e:"🔎"},
+    {k:"lesionado",n:"Persona lesionada", g:"point", c:"#f77f00", e:"🤕"},
     {k:"cierre",   n:"Cierre vial", g:"point", c:"#d62828", e:"⛔"},
     {k:"agua",     n:"Agua / hidrante", g:"point", c:"#1f6fb2", e:"💧"},
     {k:"texto",    n:"Texto en el mapa", g:"point", c:"#111111", e:"🏷️", label:true},
@@ -100,17 +101,25 @@ function opSymbol(cat, size = 30, txt){
 // aportes de campo (desde el enlace compartido): fotos, persona fallecida, daño de edificación y ubicación del equipo
 const OP_CAMPO = {
   fallecido:   {n:"Persona fallecida", c:"#111111"},
+  lesionado:   {n:"Persona(s) lesionada(s)", c:"#f77f00"},
   dano_parcial:{n:"Daño parcial de edificación", c:"#f4a300"},
   dano_total:  {n:"Daño total de edificación", c:"#d62828"},
   foto:        {n:"Foto de campo", c:"#0e7c86"},
   waypoint:    {n:"Waypoint (dónde estaba a esa hora)", c:"#7b2cbf"},
   ubicacion:   {n:"Ubicación de integrante", c:"#1a73e8"},
 };
+// waypoint: color y emoji a escoger (opciones limitadas); se guarda en el aporte como "color|emoji"
+const OP_WP = {colores:["#7b2cbf", "#d62828", "#f77f00", "#f4c300", "#2a9d4b", "#1f6fb2", "#111111"],
+  emojis:["", "🚩", "🔎", "⚠️", "🏁", "🏠", "🚑", "💧", "🧍"]};
+function wpEstilo(est){
+  const [c, e] = String(est || "").split("|");
+  return {c:OP_WP.colores.includes(c) ? c : OP_WP.colores[0], e:OP_WP.emojis.includes(e) ? e : ""};
+}
 // 📡 Seguir en campo: institución de quien comparte su ubicación; va como emoji al inicio de su nombre (sin emoji = Cruz Roja)
 const OP_SEGUIR = [{k:"cr", n:"Cruz Roja", e:"⛑️", c:"#1a73e8"}, {k:"bom", n:"Bomberos", e:"🧑‍🚒", c:"#b71c1c"},
   {k:"dc", n:"Defensa Civil", e:"🦺", c:"#f47b20"}, {k:"otro", n:"Otro", e:"🧑", c:"#5c6b73"}];
 const seguirInst = nombre => OP_SEGUIR.slice(1).find(i => String(nombre || "").startsWith(i.e)) || OP_SEGUIR[0];
-function campoSymbol(tipo, size = 30, nombre){
+function campoSymbol(tipo, size = 30, nombre, estilo){
   const si = tipo === "ubicacion" ? seguirInst(nombre) : null;
   if (si && si.k !== "cr") return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 30 30"><circle cx="15" cy="15" r="13.6" fill="#fff" stroke="${si.c}" stroke-width="2.4"/><text x="15" y="20.2" text-anchor="middle" font-size="15">${si.e}</text></svg>`;
   const house = (fill, extra) => `<path d="M15 4.5 L26 13.5 H23 V25.5 H7 V13.5 H4 Z" fill="${fill}" stroke="#000" stroke-width="1.4" stroke-linejoin="round"/>${extra}`;
@@ -118,7 +127,10 @@ function campoSymbol(tipo, size = 30, nombre){
     : tipo === "dano_parcial" ? house("#f4a300", `<path d="M15.5 13 L13 17 L16 19 L13.5 24" fill="none" stroke="#000" stroke-width="1.6" stroke-linejoin="round"/>`)
     : tipo === "dano_total" ? house("#d62828", `<path d="M10.5 14.5 L19.5 23.5 M19.5 14.5 L10.5 23.5" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>`)
     : tipo === "foto" ? `<circle cx="15" cy="15" r="13" fill="#0e7c86" stroke="#fff" stroke-width="2"/><rect x="7.5" y="10.5" width="15" height="10.5" rx="2" fill="#fff"/><rect x="11.5" y="8.5" width="7" height="3" rx="1" fill="#fff"/><circle cx="15" cy="15.8" r="3.2" fill="#0e7c86"/><circle cx="15" cy="15.8" r="1.6" fill="#fff"/>`
-    : tipo === "waypoint" ? `<path d="M9 27 V4.5" stroke="#000" stroke-width="2" stroke-linecap="round"/><path d="M9.6 4.6 H24.5 L21 9.2 L24.5 13.8 H9.6 Z" fill="#7b2cbf" stroke="#000" stroke-width="1.1" stroke-linejoin="round"/><circle cx="9" cy="27" r="2.2" fill="#7b2cbf" stroke="#fff" stroke-width="1"/>`
+    : tipo === "lesionado" ? `<circle cx="15" cy="15" r="13.4" fill="#f77f00" stroke="#fff" stroke-width="1.6"/><text x="15" y="20.4" text-anchor="middle" font-size="15">🤕</text>`
+    : tipo === "waypoint" ? (() => { const w = wpEstilo(estilo);
+      return `<path d="M9 27 V4.5" stroke="#000" stroke-width="2" stroke-linecap="round"/><path d="M9.6 4.6 H24.5 L21 9.2 L24.5 13.8 H9.6 Z" fill="${w.c}" stroke="#000" stroke-width="1.1" stroke-linejoin="round"/><circle cx="9" cy="27" r="2.2" fill="${w.c}" stroke="#fff" stroke-width="1"/>`
+        + (w.e ? `<circle cx="22" cy="21" r="7" fill="#fff" stroke="${w.c}" stroke-width="1.6"/><text x="22" y="24.6" text-anchor="middle" font-size="9.5">${w.e}</text>` : ""); })()
     : tipo === "ubicacion" && typeof volSvg === "function"   // ubicación en vivo de un integrante: el icono de voluntario Cruz Roja
       ? `<circle cx="15" cy="15" r="13.6" fill="#fff" stroke="#1a73e8" stroke-width="2.4"/>${volSvg(4.6, 4, 21, nombre)}`
     : `<circle cx="15" cy="15" r="9" fill="#1a73e8" stroke="#fff" stroke-width="3"/>`;
@@ -461,11 +473,17 @@ const OpStore = (() => {
       p_autor:autor || null, p_estado:u.estado || null, p_afectados:u.afectados || null})),
     setAportes: async (token, on) => ok(await sb().from("operativo_enlaces").update({aportes:!!on}).eq("token", token)),
     // aportes de campo (supabase/operativos-campo.sql): con el enlace, o el equipo directo en la tabla
-    aportar: async (token, a) => ok(await sb().rpc("operativo_aportar", {t:token, p_tipo:a.tipo, p_lat:a.lat, p_lon:a.lon, p_precision:a.precision_m ?? null,
-      p_rumbo:a.rumbo ?? null, p_nota:a.nota || null, p_autor:a.autor || null, p_foto:a.foto || null, p_dispositivo:a.dispositivo})),
+    aportar: async (token, a) => {
+      const args = {t:token, p_tipo:a.tipo, p_lat:a.lat, p_lon:a.lon, p_precision:a.precision_m ?? null,
+        p_rumbo:a.rumbo ?? null, p_nota:a.nota || null, p_autor:a.autor || null, p_foto:a.foto || null, p_dispositivo:a.dispositivo};
+      if (!a.estilo) return ok(await sb().rpc("operativo_aportar", args));
+      const r = await sb().rpc("operativo_aportar", {...args, p_estilo:a.estilo});
+      // sin operativos-campo-2.sql todavía: el waypoint va sin color/emoji
+      if (r.error && /p_estilo|operativo_aportar|schema cache|function/i.test(r.error.message || "")) return ok(await sb().rpc("operativo_aportar", args));
+      return ok(r); },
     aportes: async (planId, token, desde) => {
       if (token) return ok(await sb().rpc("operativo_aportes_de", {t:token, desde:desde || null})) || [];
-      let q = sb().from("operativo_aportes").select("id,operativo_id,tipo,lat,lon,precision_m,rumbo,nota,autor,foto,creado,actualizado").eq("operativo_id", planId).order("actualizado");
+      let q = sb().from("operativo_aportes").select("*").eq("operativo_id", planId).order("actualizado");
       if (desde) q = q.gt("actualizado", desde);
       return ok(await q) || []; },
     // recorridos: puntos [[lat, lon, precisión, epoch ms], …] que el celular guardó (con o sin señal)
