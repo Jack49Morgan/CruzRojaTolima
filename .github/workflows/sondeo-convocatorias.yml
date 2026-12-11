@@ -1,0 +1,18 @@
+name: Sondeo convocatorias (temporal)
+on:
+  push:
+    branches: [claude/project-thread-78u783]
+    paths: [.github/workflows/sondeo-convocatorias.yml]
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          UA='Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36'
+          c(){ curl -sSL -m 30 -A "$UA" "$1"; }
+          echo "#### MINCIENCIAS"; c https://minciencias.gov.co/convocatorias/todas | grep -n -i -A3 '<tr\|<td' | head -80
+          echo "#### APRENDE"; c https://www.colombiaaprende.edu.co/agenda/convocatorias | grep -n -i 'agenda/convocatorias/' | head -8 | cut -c1-600
+          echo "#### UNGRD"; c "https://portal.gestiondelriesgo.gov.co/_api/web/lists?\$select=Title,ItemCount" | grep -o '<d:Title>[^<]*</d:Title><d:ItemCount[^>]*>[^<]*' | head -80
+          echo "#### UNGRD noticias html"; c https://portal.gestiondelriesgo.gov.co/Paginas/Noticias.aspx | grep -o -i '<a[^>]*href="[^"]*Noticias/[^"]*"[^>]*>' | head -10
+          echo "#### FONDO"; c https://www.fondoadaptacion.gov.co/index.php/contratacion/procesos-de-contratacion-2/convocatorias.html | grep -o -i '<a[^>]*href="[^"]*"[^>]*>[^<]\{15,\}' | grep -iv 'fondo-adaptacion/\|gov.co/ficha' | head -40
+          echo "#### GOB"; c "https://tolima.gov.co/?format=feed&type=rss" | head -c 1500
