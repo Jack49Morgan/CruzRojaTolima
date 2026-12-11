@@ -301,7 +301,7 @@ legend{font-size:12.5px;font-weight:600;color:var(--muted);padding:0 4px}
     <label class="f"><span>Ciudad del destinatario</span><input name="paraciudad" maxlength="80"></label>
     <label class="f"><span>Introducción</span><textarea name="intro" rows="5" maxlength="3000"></textarea></label>
     <label class="f"><span>Desarrollo (un renglón por momento; empiece con la hora, ej. «14:45 Se inició el servicio…»)</span><textarea name="desarrollo" rows="8" maxlength="8000"></textarea></label>
-    <div class="opts"><label><input type="checkbox" name="lista" checked> 👥 Incluir la tabla del personal (una sola vez, con horas)</label></div>
+    <div class="hint" id="infinc"></div>
     <div class="two"><label class="f"><span>Firma (nombre)</span><input name="firmanombre" maxlength="120"></label>
       <label class="f"><span>Cargo de quien firma</span><input name="firmacargo" maxlength="200"></label></div>
     <div class="err" id="inferr"></div>
@@ -955,14 +955,16 @@ async function pdfAct(a, btn){
   f.elements.para.value = inf.para || ""; f.elements.paracargo.value = inf.paracargo || ""; f.elements.paraciudad.value = inf.paraciudad || "Ibagué";
   f.elements.intro.value = inf.intro || introAuto(a);
   f.elements.desarrollo.value = inf.desarrollo ?? (a.descripcion || "");
-  f.elements.lista.checked = inf.lista !== false;
+  // the people and the support photos always go in the PDF; say what will be included
+  { const n = CalPersonas.participantes(a).length, ns = (a.detalles?.soportes || []).length;
+    $("infinc").innerHTML = `Se incluyen siempre: 👥 <b>${n}</b> ${n === 1 ? "persona" : "personas"} en la tabla del personal${vehDe(a).length ? ` y ${vehDe(a).length === 1 ? "el vehículo" : "los vehículos"}` : ""}, y 📷 <b>${ns}</b> ${ns === 1 ? "foto" : "fotos"} de soporte.`
+      + (ns && !IncStore.user() ? " <b>Ingrese</b> para que salgan las fotos (son privadas)." : "") + (!ns ? " Para agregar fotos: ✏️ Editar → Fotos de soporte." : ""); }
   f.elements.firmanombre.value = inf.firmanombre || p.nombre || IncStore.handle?.() || "";
   f.elements.firmacargo.value = inf.firmacargo || p.cargo || "Cruz Roja Colombiana Seccional Tolima";
   $("inferr").textContent = ""; $("infdlg").returnValue = ""; $("infdlg").showModal();
   const ok = await new Promise(r => { f.onsubmit = e => { e.preventDefault(); r(true); }; $("infdlg").addEventListener("close", () => r(false), {once:true}); });
   if (!ok) return;
   const datos = Object.fromEntries(["lugarfecha", "para", "paracargo", "paraciudad", "intro", "desarrollo", "firmanombre", "firmacargo"].map(k => [k, f.elements[k].value.trim()]));
-  datos.lista = f.elements.lista.checked;
   $("infgo").disabled = true; $("infgo").textContent = "Preparando…";
   // keep what was written with the activity (editors), so the next PDF starts from it
   if (editor) { try { const b = {...a, detalles:{...(a.detalles || {}), informe:datos}}; delete b.creado; delete b.creado_por; await S.save(b); a.detalles = b.detalles; } catch {} }
@@ -970,7 +972,11 @@ async function pdfAct(a, btn){
   try {
     await cargarPdf();
     const sop = IncStore.user() ? a.detalles?.soportes || [] : [];
-    const urls = (await Promise.all(sop.map(x => S.docUrl(x.ruta).catch(() => null)))).filter(Boolean);
+    // photos are fetched first and embedded as data URLs, so none is left blank in the PDF
+    const urls = (await Promise.all(sop.map(async x => { const u = await S.docUrl(x.ruta).catch(() => null); if (!u || u.startsWith("data:")) return u;
+      try { const r = await fetch(u); if (!r.ok) throw 0; const bl = await r.blob(); return await new Promise((ok, mal) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = mal; fr.readAsDataURL(bl); }); }
+      catch { return u; } }))).filter(Boolean);
+    if (sop.length && urls.length < sop.length) aviso(`${sop.length - urls.length} foto(s) de soporte no se pudieron cargar.`);
     const firma = p.firma && /^data:/.test(p.firma) ? p.firma : "";
     const d = CalPersonas.duracion(a), fin = terminada(a), gente = CalPersonas.participantes(a)
       .sort((x, y) => (/^coordinador/i.test(x.rol || "") ? -1 : x.rol === "Voluntario" ? 1 : 0) - (/^coordinador/i.test(y.rol || "") ? -1 : y.rol === "Voluntario" ? 1 : 0));
@@ -986,9 +992,12 @@ async function pdfAct(a, btn){
     for (let i = 0; i < Math.min(urls.length, 2); i += 2) blocks.push(fotosFila(urls.slice(i, i + 2)));
     for (const l of datos.desarrollo.split(/\n+/).map(x => x.trim()).filter(Boolean)) blocks.push(`<p class="j">${par(l)}</p>`);
     for (let i = 2; i < urls.length; i += 2) blocks.push(fotosFila(urls.slice(i, i + 2)));
-    if (datos.lista && gente.length) {
-      blocks.push(`<p style="margin-top:12px"><b>Personal que participó</b> (${gente.length})${d.horas ? ` · ${hTxt(d.horas)} de servicio${fin ? "" : " (cuentan al terminar)"}` : ""}</p>`);
+    const vehs = vehDe(a), sinNombre = Math.max(0, (+a.voluntarios || 0) - gente.filter(x => x.rol === "Voluntario").length);
+    if (gente.length || vehs.length || sinNombre) {
+      blocks.push(`<p style="margin-top:12px"><b>Personal que participó</b> (${gente.length + sinNombre})${d.horas ? ` · ${hTxt(d.horas)} de servicio${fin ? "" : " (cuentan al terminar)"}` : ""}</p>`);
       for (let i = 0; i < gente.length; i += 12) blocks.push(`<table class="tp">${i ? "" : "<tr><th>Rol</th><th>Nombre</th><th>Horas</th></tr>"}${gente.slice(i, i + 12).map(x => `<tr><td>${esc(x.rol || "")}</td><td>${esc(x.nombre)}</td><td>${fin && d.horas ? hTxt(d.horas) : "—"}</td></tr>`).join("")}</table>`);
+      if (sinNombre) blocks.push(`<p>Además ${sinNombre} ${sinNombre === 1 ? "voluntario" : "voluntarios"} sin nombre registrado.</p>`);
+      if (vehs.length) blocks.push(`<p><b>${vehs.length === 1 ? "Vehículo" : "Vehículos"}:</b> ${vehs.map(v => esc(v.nombre) + (v.placa ? ` (placa ${esc(v.placa)})` : "")).join(", ")}</p>`);
     }
     blocks.push(`<div class="firma"><p>Cordialmente.</p>${firma ? `<img src="${firma}" alt="">` : `<div style="height:60px"></div>`}<p><b>${esc(datos.firmanombre.toUpperCase())}</b><br>${esc(datos.firmacargo).replace(/\n/g, "<br>")}</p></div>`);
     document.body.append(host);
@@ -1016,6 +1025,7 @@ async function pdfAct(a, btn){
   } catch (err) { $("inferr").textContent = "No se pudo crear el PDF: " + err.message; if (!$("infdlg").open) aviso("No se pudo crear el PDF: " + err.message); }
   host.remove(); $("infgo").disabled = false; $("infgo").textContent = "📄 Crear PDF";
 }
+const vehDe = a => (a.roles || []).filter(r => r.veh && r.nombre).map(r => ({nombre:r.nombre, placa:r.placa || vehPlaca[r.nombre] || ""}));
 const fotosFila = l => `<table class="fotos${l.length === 1 ? " uno" : ""}"><tr>${l.map(u => `<td><img src="${esc(u)}" crossorigin="anonymous" alt=""></td>`).join("")}${l.length === 1 ? "" : ""}</tr></table>`;
 
 // ---- sharing (WhatsApp etc.)
