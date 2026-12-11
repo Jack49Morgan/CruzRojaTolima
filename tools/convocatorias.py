@@ -238,17 +238,66 @@ A_RX = re.compile(r"<a\b[^>]*?href\s*=\s*[\"']([^\"'#]+)[\"'][^>]*>(.*?)</a>", r
 FECHA_TXT = re.compile(r"\b(\d{1,2})[/-](\d{1,2})[/-](\d{4})\b")
 
 
+TR_RX = re.compile(r"<tr\b[^>]*>(.*?)</tr>", re.S | re.I)
+
+
+def _td(row, clase):
+    m = re.search(r'<td[^>]*class="[^"]*' + clase + r'[^"]*"[^>]*>(.*?)</td>', row, re.S | re.I)
+    return m.group(1) if m else ""
+
+
+def _tabla_drupal(f, doc):
+    """Drupal listing tables (Minciencias "Convocatorias · todas"): one row per call with title, summary, amount, opening date."""
+    out = []
+    for row in TR_RX.findall(doc):
+        cel = _td(row, "views-field-title")
+        a = A_RX.search(cel)
+        if not a:
+            continue
+        url = urllib.parse.urljoin(f["url"], html.unescape(a.group(1)))
+        fm = re.search(r'content="(\d{4}-\d\d-\d\d)', _td(row, "fecha"))
+        cuantia = re.sub(r"[^\d,]", "", limpio(_td(row, "cuantia"))).split(",")[0]
+        num = limpio(_td(row, "numero"))
+        out.append({"id": f"{f['id']}:{url}", "titulo": limpio(a.group(2), 260), "url": url,
+                    "fecha": fm.group(1) + "T00:00:00" if fm else None, "entidad": "", "ref": ("N.º " + num) if num else None,
+                    "valor": float(cuantia) if cuantia else None, "resumen": limpio(_td(row, "views-field-body"), 400)})
+    return out
+
+
+def _texto_enlace(m):
+    """Text of a link; when it is only an image, its title/alt; else the last part of the address written as words."""
+    txt = limpio(m.group(2))
+    if len(txt) >= 20:
+        return txt
+    for attr in re.findall(r'\b(?:title|alt)\s*=\s*"([^"]{20,})"', m.group(0)):
+        return limpio(attr)
+    slug = urllib.parse.unquote(m.group(1).rstrip("/").rsplit("/", 1)[-1])
+    slug = re.sub(r"\.(aspx|html?|php)$", "", slug, flags=re.I)
+    slug = re.sub(r"^\d+[:-]", "", slug)
+    words = [w for w in re.split(r"[-_]+", slug) if w]
+    if len(words) >= 4:
+        t = " ".join(words)
+        return t[0].upper() + t[1:]
+    return txt
+
+
 def pagina(f, palabras):
-    """Links of a web page. Keeps links whose text is long enough to be a title and whose address contains "filtro"."""
+    """Links of a web page. Keeps links whose text is long enough to be a title and whose address (or text) contains "filtro"."""
     doc = get(f["url"])
+    tabla = _tabla_drupal(f, doc)
+    if tabla:
+        return tabla[:MAX_POR_FUENTE]
     filtro = (f.get("filtro") or "").lower()
     out, vistos = [], set()
     for m in A_RX.finditer(doc):
-        href, txt = html.unescape(m.group(1)).strip(), limpio(m.group(2))
-        if len(txt) < 20 or href.startswith(("javascript:", "mailto:", "tel:")):
+        href = html.unescape(m.group(1)).strip()
+        if href.startswith(("javascript:", "mailto:", "tel:")):
+            continue
+        txt = _texto_enlace(m)
+        if len(txt) < 20:
             continue
         url = urllib.parse.urljoin(f["url"], href)
-        if filtro and filtro not in url.lower() and filtro not in norm(txt):
+        if filtro and filtro not in url.lower() and norm(filtro) not in norm(txt):
             continue
         if url.rstrip("/") == f["url"].rstrip("/") or url in vistos:
             continue
