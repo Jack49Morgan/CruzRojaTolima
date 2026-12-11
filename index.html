@@ -52,6 +52,7 @@ header .btn{background:#fff;color:var(--red-dk);border-color:#fff;font-weight:60
 header .seg{background:#fff;border-color:#fff}
 header .seg button{color:var(--navy-dk)}
 header .seg button[aria-pressed=true]{background:var(--navy-dk);color:#fff}
+header .btn.loginbtn{background:var(--navy-dk);color:#fff;border:2px solid #fff;font-size:15px;padding-left:14px;padding-right:14px;box-shadow:0 0 0 3px #fff5}
 header .btn.new{background:var(--navy-dk);color:#fff;border-color:#fff}
 .panel h2{color:var(--navy)}
 .wrap{max-width:1400px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(40px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));display:grid;gap:16px}
@@ -407,6 +408,7 @@ h2 button.info{vertical-align:2px}
 .incqrow .qm.bad{color:var(--red)}
 .incwho{font-size:12px;color:var(--muted);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .incwho button{border:0;background:none;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:0}
+.incwho button.redbtn{background:var(--red);color:#fff;border:1px solid var(--red);border-radius:8px;padding:5px 12px;font-weight:600;text-decoration:none}
 .incpin{background:none;border:0;position:relative}
 .incexport{gap:6px 8px;margin:0 0 8px}.incexport select,.incexport input{font:inherit;border:1px solid var(--line);border-radius:8px;padding:4px 6px;background:var(--panel);color:var(--fg)}.incexport .btn{padding:4px 10px}
 .incaffs{display:flex;flex-wrap:wrap;gap:4px 6px;margin:4px 0}.incaffs span{display:inline-flex;align-items:center;gap:5px;background:#fff3e0;color:#8a3b00;border:1px solid #ffcc80;border-radius:999px;padding:2px 9px 2px 4px;font-weight:600;font-size:12.5px}.incaffs i{font-style:normal;font-size:19px;line-height:1}
@@ -676,13 +678,14 @@ body.sprint #shbar{display:flex} #shbar b{margin-right:auto} #shbar .btn[aria-pr
       </div>
     </div>
     <div class="controls">
+      <button class="btn loginbtn" id="loginbtn" type="button" hidden>🔐 Ingresar</button>
       <button class="btn" id="refresh">Actualizar</button>
       <button class="btn" id="alertbtn" type="button" aria-haspopup="dialog">🔔 Recibir alertas</button>
       <button class="btn new" id="sendalertbtn" type="button" aria-haspopup="dialog" hidden>📣 Enviar alerta</button>
       <button class="btn" id="histalertbtn" type="button" aria-haspopup="dialog" hidden title="Solo administradores">🕘 Historial de alertas</button>
       <button class="btn" id="vehbtn" type="button" aria-haspopup="dialog" hidden>🚑 Vehículos</button>
       <button class="btn" id="mivehbtn" type="button" hidden>🚑 Mi vehículo</button>
-      <button class="btn new" type="button" data-newinc hidden>＋ Evento</button>
+      <button class="btn new" type="button" data-newinc hidden>＋ Emergencia</button>
       <button class="btn" id="sharebtn" type="button" aria-haspopup="dialog" hidden>🗺️ Mapa para compartir</button>
       <button class="btn" id="archbtn" type="button" aria-haspopup="dialog" hidden>📁 Mapas guardados</button>
       <a class="btn" href="calendario.html">📅 Calendario</a>
@@ -696,6 +699,18 @@ body.sprint #shbar{display:flex} #shbar b{margin-right:auto} #shbar .btn[aria-pr
   <div class="status" id="status">Cargando datos…</div>
 
   <section class="kpis" id="kpis"></section>
+
+  <section class="panel" id="incidents">
+    <div class="detail-head">
+      <h2>Emergencias <span class="sub" id="inccount"></span> <button type="button" class="info" data-info="incidentes" aria-label="Cómo funcionan las emergencias">i</button></h2>
+      <div class="hist-controls">
+        <select id="incfilt" aria-label="Qué emergencias mostrar"><option value="abiertos">Abiertas</option><option value="todos">Todas</option></select>
+        <button class="btn redbtn" type="button" data-newinc hidden>＋ Registrar emergencia</button>
+      </div>
+    </div>
+    <div class="incexport legend" id="incexport" hidden></div>
+    <div class="inclist" id="inclist"><p class="sub">Cargando emergencias…</p></div>
+  </section>
 
   <section class="main">
     <div class="panel">
@@ -737,18 +752,6 @@ body.sprint #shbar{display:flex} #shbar b{margin-right:auto} #shbar .btn[aria-pr
         </table>
       </div>
     </div>
-  </section>
-
-  <section class="panel" id="incidents">
-    <div class="detail-head">
-      <h2>Eventos <span class="sub" id="inccount"></span> <button type="button" class="info" data-info="incidentes" aria-label="Cómo funcionan los eventos">i</button></h2>
-      <div class="hist-controls">
-        <select id="incfilt" aria-label="Qué eventos mostrar"><option value="abiertos">Abiertos</option><option value="todos">Todos</option></select>
-        <button class="btn redbtn" type="button" data-newinc hidden>＋ Registrar evento</button>
-      </div>
-    </div>
-    <div class="incexport legend" id="incexport" hidden></div>
-    <div class="inclist" id="inclist"><p class="sub">Cargando eventos…</p></div>
   </section>
 
   <section class="panel" id="detail">
@@ -881,7 +884,7 @@ const VPOP = [963,256,41,0,299,4,14,161,81,117,39,0,31,255,16,62,165,6,20,35,7,6
 const fmtPeople = n => n == null ? "sin dato" : n < 10 ? "menos de 10" : "~" + (n < 1000 ? Math.round(n / 10) * 10 : Math.round(n / 100) * 100).toLocaleString("es-CO");
 
 </script>
-<dialog id="mediadlg" aria-label="Fotos y videos del evento">
+<dialog id="mediadlg" aria-label="Fotos y videos de la emergencia">
   <form method="dialog">
     <div id="mediabox"></div>
     <div class="dlgfoot"><button type="button" class="btn" id="mprev">‹ Anterior</button><span class="sub" id="mediacap"></span><button type="button" class="btn" id="mnext">Siguiente ›</button><button class="btn">Cerrar</button></div>
@@ -889,6 +892,7 @@ const fmtPeople = n => n == null ? "sin dato" : n < 10 ? "menos de 10" : "~" + (
 </dialog>
 <script src="vendor/supabase-2.118.0.min.js"></script>
 <script src="incstore.js?v=41"></script>
+<script src="wa.js?v=1"></script>
 <script src="incexport.js?v=42"></script>
 <script src="mapexport.js?v=jpg1"></script>
 <script src="mapadd.js?v=1"></script>
@@ -913,7 +917,7 @@ function initIncidents(map, ctrl){
   document.querySelectorAll("[data-newinc]").forEach(b => b.addEventListener("click", () => openForm()));
   map.createPane("inc").style.zIndex = 440;
   const layer = L.featureGroup().addTo(map);
-  ctrl.addOverlay(layer, "Eventos registrados");
+  ctrl.addOverlay(layer, "Emergencias registradas");
   let byId = {}, gallery = [];
   const PIN = {activo:"#c8102e", controlado:"#f39c12", cerrado:"#8a8f8d"};   // pin colour = estado (the type colour stays on the card)
   const pinSvg = (color, mark = "#fff", w = 26, h = 32) => `<svg viewBox="0 0 26 32" width="${w}" height="${h}" aria-hidden="true"><path d="M13 31C13 31 2 19 2 12a11 11 0 0 1 22 0c0 7-11 19-11 19z" fill="${color}" stroke="#fff" stroke-width="2"/>${mark === "P" ? `<text x="13" y="17.5" text-anchor="middle" font-family="sans-serif" font-size="13" font-weight="800" fill="#fff">P</text>` : `<path d="M11.5 6h3v8h-3zM11.5 16h3v3h-3z" fill="${mark}"/>`}</svg>`;
@@ -923,7 +927,7 @@ function initIncidents(map, ctrl){
   const pin = (color, mark) => L.divIcon({className:"incpin", iconSize:[26,32], iconAnchor:[13,31], popupAnchor:[0,-28],
     html:pinSvg(color, mark)});
   // legend of the estados, in the Eventos panel and under the map while the layer is on
-  const legHtml = `<span class="inclegend"><b>Eventos:</b> ${Object.entries(PIN).map(([k, c]) => `<span>${pinSvg(c, "#fff", 18, 22)} ${INC_ESTADOS[k]}</span>`).join("")}<span class="pracleg" hidden>${pinSvg(PRAC, "P", 18, 22)} Práctica (solo equipo)</span></span><span class="inclegend"><b>Afectaciones:</b> ${INC_AFECT_ICONOS.map(x => `<span>${x.e} ${x.t}</span>`).join("")}</span>`;
+  const legHtml = `<span class="inclegend"><b>Emergencias:</b> ${Object.entries(PIN).map(([k, c]) => `<span>${pinSvg(c, "#fff", 18, 22)} ${INC_ESTADOS[k]}</span>`).join("")}<span class="pracleg" hidden>${pinSvg(PRAC, "P", 18, 22)} Práctica (solo equipo)</span></span><span class="inclegend"><b>Afectaciones:</b> ${INC_AFECT_ICONOS.map(x => `<span>${x.e} ${x.t}</span>`).join("")}</span>`;
   const leg1 = document.createElement("div"); leg1.className = "legend"; leg1.innerHTML = legHtml; list.before(leg1);
   const leg2 = document.getElementById("incinfo"); leg2.innerHTML = legHtml;
   layer.on("add", () => leg2.hidden = false); layer.on("remove", () => leg2.hidden = true); leg2.hidden = !map.hasLayer(layer);
@@ -935,6 +939,12 @@ function initIncidents(map, ctrl){
   const mig = document.createElement("div"); mig.className = "incmig"; mig.hidden = true;
   list.before(mig);
   mig.addEventListener("click", e => { if (e.target.closest("[data-newinc-up]")) openForm(); });
+  // login form, opened from the header "🔐 Ingresar" button or the one in the Eventos panel
+  function abrirLogin(){ loginBox.hidden = false;
+    incLoginBox(loginBox, rr, "Inicie sesión con su cuenta del equipo para registrar emergencias y publicar actualizaciones.");
+    pane.scrollIntoView({behavior:"smooth", block:"start"});
+    setTimeout(() => loginBox.querySelector("input[type=email]")?.focus({preventScroll:true}), 350); }
+  document.getElementById("loginbtn")?.addEventListener("click", abrirLogin);
   async function render(){
     let incs = [], ups = [];
     try { await IncStore.ready(); } catch {}
@@ -951,20 +961,20 @@ function initIncidents(map, ctrl){
       document.getElementById("incout").onclick = () => IncStore.signOut(); loginBox.hidden = true;
       document.getElementById("incname").onclick = () => incAskHandle(rr); }
     else if (IncStore.remote) { who.hidden = false;
-      who.innerHTML = `Vista pública de solo lectura · <button type="button" id="incin">Entrar (equipo)</button>`;
-      document.getElementById("incin").onclick = () => { loginBox.hidden = false;
-        incLoginBox(loginBox, rr, "Inicie sesión con su cuenta del equipo para registrar eventos y publicar actualizaciones."); }; }
+      who.innerHTML = `Vista pública de solo lectura · <button type="button" class="btn sm redbtn" id="incin">🔐 Ingresar (equipo)</button>`;
+      document.getElementById("incin").onclick = abrirLogin; }
+    const lb = document.getElementById("loginbtn"); if (lb) lb.hidden = !IncStore.remote || !!IncStore.user();
     // events saved only in this browser (before the shared server was connected): offer to upload them.
     // Runs on the side so it can never hold up the list.
     if (IncStore.remote && canEdit && "indexedDB" in self) (async () => {
       let done = []; try { done = JSON.parse(localStorage.getItem("sat-tolima-migrados") || "[]"); } catch {}
       const n = (await incLocalStore().list()).filter(i => !done.includes(i.id)).length;
-      if (n) { mig.hidden = false; mig.innerHTML = `<b>${n} evento(s) guardados solo en este dispositivo.</b> Súbalos para que el equipo los vea. <button type="button" class="btn redbtn" data-newinc-up>Subirlos</button>`; }
+      if (n) { mig.hidden = false; mig.innerHTML = `<b>${n} emergencia(s) guardadas solo en este dispositivo.</b> Súbalos para que el equipo los vea. <button type="button" class="btn redbtn" data-newinc-up>Subirlos</button>`; }
       else mig.hidden = true;
     })().catch(() => {});
     const slow = (pr, what) => Promise.race([pr, new Promise((_, rej) => setTimeout(() => rej(new Error(what + " tardó más de 25 s; revise la conexión y recargue")), 25000))]);
     try { [incs, ups] = await slow(Promise.all([IncStore.list(), IncStore.allUpdates()]), "El servidor"); }
-    catch (e) { list.innerHTML = `<p class="sub">No se pudo abrir el registro de eventos (${escI(e.message)}).</p>`; return; }
+    catch (e) { list.innerHTML = `<p class="sub">No se pudo abrir el registro de emergencias (${escI(e.message)}).</p>`; return; }
     // events that have a drone 3D model (team only): only those get the 🧊 3D button on their card
     let con3d = new Set();
     if (IncStore.remote && IncStore.user()) try {
@@ -974,7 +984,7 @@ function initIncidents(map, ctrl){
     const upsBy = {}; for (const u of ups) (upsBy[u.incId] ??= []).push(u);   // newest first
     const show = filt.value === "todos" ? incs : incs.filter(i => i.estado !== "cerrado");
     cnt.textContent = incs.length ? `${show.length} de ${incs.length}` : "";
-    if (!show.length) { list.innerHTML = `<p class="sub">${incs.length ? "No hay eventos abiertos. Elija “Todos” para ver los cerrados." : `Aún no hay eventos registrados${IncStore.remote ? "" : " en este dispositivo"}. Use “Registrar evento” para agregar el primero.`}</p>`; return; }
+    if (!show.length) { list.innerHTML = `<p class="sub">${incs.length ? "No hay emergencias abiertas. Elija “Todas” para ver las cerradas." : `Aún no hay emergencias registradas${IncStore.remote ? "" : " en este dispositivo"}. Use “Registrar emergencia” para agregar la primera.`}</p>`; return; }
     const cards = [];
     const mb = await slow(IncStore.mediaFor(show.map(inc => inc.id)), "Las fotos").catch(() => ({}));
     const medias = show.map(inc => mb[inc.id] || []);
@@ -1024,7 +1034,7 @@ function initIncidents(map, ctrl){
         </form>` : ""}
           ${IncStore.remote && IncStore.user() && window.SATAlert && !inc.practica ? `<button type="button" class="btn" data-alert="${escI(inc.id)}" title="Avisar a todos los celulares suscritos">📣 Enviar como alerta</button>` : ""}
         </div>
-        <div class="incbtns"><button type="button" class="btn sm redbtn" data-edit="${escI(inc.id)}" title="${canEdit ? "Seguimiento, actualizaciones y datos del evento" : "Seguimiento del evento (solo lectura)"}">Abrir</button>
+        <div class="incbtns"><button type="button" class="btn sm redbtn" data-edit="${escI(inc.id)}" title="${canEdit ? "Seguimiento, actualizaciones y datos de la emergencia" : "Seguimiento de la emergencia (solo lectura)"}">Abrir</button>
           ${con3d.has(inc.id) ? `<button type="button" class="btn sm" data-m3d="${escI(inc.id)}" title="Ver el modelo 3D del dron: medir y marcar">🧊 3D</button>` : ""}
           ${ll ? `<button type="button" class="btn sm" data-zoom="${escI(inc.id)}">Mapa</button>` : `<span class="sub">Sin ubicación</span>`}
           <button type="button" class="btn sm more" data-more="${escI(inc.id)}" aria-expanded="${open}">${open ? "Menos ▴" : `Más ▾${iu.length ? ` <span class="sub">${iu.length}</span>` : ""}`}</button></div>
@@ -3573,7 +3583,7 @@ ${r.para ? `Para: ${r.para}
     }
     // pre-ticked: the boundaries plus whatever the user switched on (not the layers the dashboard shows by default)
     const active = new Set(["dep", "mun", ...SHARE_LAYERS.flatMap(([, ls]) => ls).filter(([, id, l]) => l && map.hasLayer(l) && !["est", "davis", "alert"].includes(id)).map(([, id]) => id)]);
-    const groups = [...SHARE_LAYERS, ["Eventos", [["Eventos registrados (públicos)", "inc"]]]];
+    const groups = [...SHARE_LAYERS, ["Emergencias", [["Emergencias registradas (públicas)", "inc"]]]];
     const munOpts = [...VEREDAS.m].sort((a, b) => a.localeCompare(b, "es")).map(m => `<option>${esc(m)}</option>`).join("");
     const today = eqYmd(new Date());
     dlg.innerHTML = `<form method="dialog" id="mdl_f">
@@ -4438,11 +4448,11 @@ const INFO = {
   umbrales: ["Umbrales de alerta por nivel del río",
     `<p>El IDEAM define, para algunas estaciones de nivel, tres alturas del río: <b>amarilla</b> (estar atentos), <b>naranja</b> (prepararse) y <b>roja</b> (actuar). Están publicados en su sistema de alertas FEWS.</p>
      <p>Los rombos comparan el último nivel publicado con esos umbrales. En el Tolima solo 8 estaciones tienen umbrales. Es un cálculo de esta página: el boletín oficial del IDEAM manda.</p>`],
-  incidentes: ["Eventos",
-    `<p>Eventos registrados por el equipo con el formulario <b>Registrar evento</b>, que se abre en una ventana aparte: tipo, municipio, fecha, estado, personas afectadas, ubicación en el mapa, límite del área afectada (shapefile, KML o KMZ) y fotos y videos.</p>
-     <p>En el mapa, cada evento es un marcador del color de su tipo, y su área aparece con borde punteado. El tablero se actualiza solo al guardar en el formulario.</p>
-     <p><b>Seguimiento:</b> en el recuadro de cada tarjeta se publican novedades, con su hora, mientras el evento sigue en curso (texto, cambio de estado, cifras de afectados, fotos y videos). Se ven en orden en “Seguimiento”.</p>
-     <p>${IncStore.remote ? "Los eventos se guardan en el servidor del equipo: se ven y se actualizan desde cualquier teléfono o computador con una cuenta del equipo." : "<b>Importante:</b> por ahora los eventos se guardan solo en este navegador y este dispositivo. Para compartirlos entre teléfonos y computadores hay que conectar el servidor (supabase/LEEME.md)."}</p>`],
+  incidentes: ["Emergencias",
+    `<p>Emergencias registradas por el equipo con el formulario <b>Registrar emergencia</b>, que se abre en una ventana aparte: tipo, municipio, fecha, estado, personas afectadas, ubicación en el mapa, límite del área afectada (shapefile, KML o KMZ) y fotos y videos.</p>
+     <p>En el mapa, cada emergencia es un marcador del color de su tipo, y su área aparece con borde punteado. El tablero se actualiza solo al guardar en el formulario.</p>
+     <p><b>Seguimiento:</b> en el recuadro de cada tarjeta se publican novedades, con su hora, mientras la emergencia sigue en curso (texto, cambio de estado, cifras de afectados, fotos y videos). Se ven en orden en “Seguimiento”.</p>
+     <p>${IncStore.remote ? "Las emergencias se guardan en el servidor del equipo: se ven y se actualizan desde cualquier teléfono o computador con una cuenta del equipo." : "<b>Importante:</b> por ahora las emergencias se guardan solo en este navegador y este dispositivo. Para compartirlos entre teléfonos y computadores hay que conectar el servidor (supabase/LEEME.md)."}</p>`],
   idf: ["Pronóstico de lluvia 24 h del IDEAM",
     `<p>Mapa oficial de <b>lluvia pronosticada para 24 horas</b> que publica cada día la Oficina del Servicio de Pronósticos y Alertas (<b>OSPA</b>) del <b>IDEAM</b>. Es una malla de colores en milímetros, <b>válida de las 07:00 a las 06:00</b> del día siguiente, que el meteorólogo de turno revisa y edita a partir de los modelos.</p>
      <p>La página pide al servicio público del IDEAM la imagen del Tolima y sus alrededores: dentro del Tolima se ve con color pleno y afuera más tenue. Bajo el mapa se indica cuándo lo publicó el IDEAM, el máximo en el Tolima y los municipios donde alguna parte pasa de 30 mm (calculado por esta página a partir de los colores). Toque el mapa para ver los milímetros exactos en un punto.</p>
@@ -4770,7 +4780,7 @@ function renderMap(){
       const bh = document.createElement("div"); bh.className = "lgrp"; bh.innerHTML = `Mapa base ${infoBtn("mapabase", "el mapa base")}`; this._baseLayersList.prepend(bh);
       for (const lab of [...this._overlaysList.children]) {
         const inp = lab.querySelector("input"); if (!inp) continue;
-        const gname = groupOf.get(inp.layerId) || "Eventos";
+        const gname = groupOf.get(inp.layerId) || "Emergencias";
         if (gname !== last) { const h = document.createElement("div"); h.className = "lgrp"; h.textContent = gname; lab.before(h); last = gname; }
       }
       return r;
@@ -4782,7 +4792,7 @@ function renderMap(){
       ctrl._section.prepend(x); L.DomEvent.disableClickPropagation(x);
       L.DomEvent.on(x, "click", e => { L.DomEvent.stop(e); ctrl.collapse(); }); }
     if (!SHARE || SHARE.L.includes("inc")) {   // in a shared map only when chosen; vehicle positions never
-      initIncidents(map, ctrl); const inc = ctrl._layers.find(o => o.name === "Eventos registrados"); if (inc) inc.layer._shId = "inc"; }
+      initIncidents(map, ctrl); const inc = ctrl._layers.find(o => o.name === "Emergencias registradas"); if (inc) inc.layer._shId = "inc"; }
     if (!SHARE) window.initUbicaciones?.(map, ctrl);
     // Imágenes de emergencia (Vantor, Planet): for now only the administrators (public.admins, checked by the database)
     // see it in the layer list, while it is being made easier to use; never in shared maps
