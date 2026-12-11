@@ -69,6 +69,14 @@ label.ck{display:inline-flex;gap:6px;align-items:center;font-size:14px;white-spa
 .kw{display:inline-block;font-size:12px;background:var(--hl);border-radius:6px;padding:1px 7px;margin:5px 4px 0 0}
 mark{background:var(--hl);color:inherit;border-radius:3px;padding:0 1px}
 .mas{margin:12px auto;display:flex}
+details.dep{position:relative}
+details.dep summary{cursor:pointer;font-size:14px;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:6px 10px;list-style:none;white-space:nowrap}
+details.dep summary::after{content:" ▾";color:var(--muted)}
+.depbox{position:absolute;z-index:6;top:calc(100% + 4px);left:0;width:min(360px,92vw);background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.18);padding:10px;display:grid;gap:8px}
+.deptools{display:flex;gap:6px;flex-wrap:wrap}
+.deptools .btn{font-size:13px;padding:5px 9px}
+.deplist{display:grid;gap:4px;max-height:300px;overflow:auto}
+.deplist .ck{font-size:13.5px}
 /* settings */
 .box{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:14px}
 .box h2{margin:0 0 8px;font-size:16px}
@@ -77,6 +85,8 @@ mark{background:var(--hl);color:inherit;border-radius:3px;padding:0 1px}
 .fila .q{flex:1;min-width:200px;overflow-wrap:anywhere}
 .fila .q .u{font-size:12px;color:var(--muted)}
 .fila.off .q{opacity:.55}
+.pill{font-size:12px;border-radius:99px;padding:1px 8px;white-space:nowrap;font-weight:600}
+.pill.on{background:var(--ok);color:#fff} .pill.off{background:var(--line);color:var(--muted)}
 .est{font-size:12px;border-radius:99px;padding:1px 8px;border:1px solid var(--line);white-space:nowrap}
 .est.ok{color:var(--ok);border-color:var(--ok)} .est.err{color:var(--bad);border-color:var(--bad)}
 .add{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
@@ -128,7 +138,13 @@ details.ayuda summary{cursor:pointer;font-weight:600}
       <div class="tools">
         <label class="ck"><input type="checkbox" id="solokw" checked> Solo con palabra clave</label>
         <label class="ck"><input type="checkbox" id="abiertas" checked> Ocultar cerradas</label>
-        <label class="ck" title="Procesos de SECOP en Antioquia, Bogotá… se ocultan; quedan los del Tolima y los nacionales"><input type="checkbox" id="tolima"> Solo Tolima y nacionales</label>
+        <details class="dep" id="dep"><summary id="depsum">Departamentos: todos</summary>
+          <div class="depbox">
+            <div class="deptools"><button type="button" class="btn" data-dep="todos">Todos</button><button type="button" class="btn" data-dep="tolima">Solo Tolima</button><button type="button" class="btn" data-dep="cerrar">Listo</button></div>
+            <label class="ck" title="Noticias, Minciencias, ministerios y otras entidades nacionales con sede en Bogotá"><input type="checkbox" id="depnac" checked> Incluir lo nacional y lo que no tiene departamento</label>
+            <div class="deplist" id="deplist"></div>
+          </div>
+        </details>
         <span class="count" id="nc"></span>
       </div>
       <div class="feed" id="feed"></div>
@@ -139,6 +155,7 @@ details.ayuda summary{cursor:pointer;font-weight:600}
     <section id="p-cfg" hidden>
       <details class="ayuda">
         <summary>¿Cómo funciona?</summary>
+        <p><b>Desactivar</b> deja la fuente o palabra guardada pero sin leerla ni mostrarla (se puede volver a activar); <b>Borrar</b> la quita del todo (toque dos veces).</p>
         <p>Cada 3 horas el sistema lee todas las fuentes activas y guarda lo que encuentra. Esta página muestra lo que tiene
         alguna palabra clave en el título, la entidad o el resumen (sin importar tildes, mayúsculas ni plurales; entre las
         palabras puede haber hasta 3 más, así «Conocimiento del riesgo» también encuentra «conocimiento y la reducción del riesgo»).</p>
@@ -180,7 +197,7 @@ const CERRADOS = new Set(["Seleccionado", "Cancelado", "Adjudicado", "Celebrado"
 let DATA = {items:[], fuentes:[], palabras:[]}, FUENTES = [], PALABRAS = [], CONFIG_DB = false;
 let ITEMS = [], selKw = "", limite = 60;
 
-function toast(t, err){ const d = document.createElement("div"); d.className = "toast" + (err ? " err" : ""); d.textContent = t;
+function toast(t, err){ document.querySelectorAll(".toast").forEach(x => x.remove()); const d = document.createElement("div"); d.className = "toast" + (err ? " err" : ""); d.textContent = t;
   document.body.appendChild(d); setTimeout(() => d.remove(), err ? 6000 : 2200); }
 // dates day-first, Bogotá time
 const dia = iso => { if (!iso) return ""; const m = /^(\d{4})-(\d\d)-(\d\d)/.exec(iso); return m ? `${m[3]}/${m[2]}/${m[1]}` : ""; };
@@ -256,6 +273,7 @@ async function secopVivo(){
         fecha:(r.fecha_de_publicacion_del || "").slice(0, 19) || null, cierre:(r.fecha_de_recepcion_de || "").slice(0, 19) || null,
         estado:r.estado_del_procedimiento, modalidad:r.modalidad_de_contratacion, valor:+r.precio_base || null, ref:r.referencia_del_proceso,
         lugar:[r.ciudad_entidad, r.departamento_entidad].filter(x => x && x !== "No Definido").join(", "),
+        depto:r.departamento_entidad && r.departamento_entidad !== "No Definido" ? r.departamento_entidad : "",
         resumen:titulo !== desc ? desc.slice(0, 400) : "", visto:hoyIso()};
     });
   } catch { return []; }
@@ -276,15 +294,31 @@ function preparar(extra = []){
 
 // ---- feed
 const cerrada = it => (it.estado && CERRADOS.has(it.estado)) || (it.cierre && it.cierre < hoyIso());
-const TOLIMA = /tolima|ibague|chaparral|espinal|honda|melgar|mariquita|libano|fresno|cajamarca|lerida|guamo|purificacion|planadas|rioblanco|ataco|natagaima|coyaima|ortega|venadillo|armero|flandes|saldana|rovira|anzoategui|alvarado|ambalema|carmen de apicala|casabianca|coello|cunday|dolores|falan|herveo|icononzo|murillo|palocabildo|piedras|prado|roncesvalles|san antonio|san luis|santa isabel|suarez|valle de san juan|villahermosa|villarrica/;
 const NACIONAL = /^(ministerio|unidad nacional|fondo|agencia|departamento (nacional|administrativo)|instituto|servicio nacional|superintendencia|corporacion autonoma)/;
-const esTolima = it => !it.lugar || TOLIMA.test(norm(it.lugar + " " + (it.entidad || ""))) || NACIONAL.test(norm(it.entidad || "").trim());
+// departamento of an item: SECOP gives it; other sources have none (national calls, news)
+const DEPTOS = ["Amazonas","Antioquia","Arauca","Archipiélago de San Andrés, Providencia y Santa Catalina","Atlántico","Bolívar","Boyacá","Caldas","Caquetá","Casanare","Cauca","Cesar","Chocó","Córdoba","Cundinamarca","Distrito Capital de Bogotá","Guainía","Guaviare","Huila","La Guajira","Magdalena","Meta","Nariño","Norte de Santander","Putumayo","Quindío","Risaralda","San Andrés, Providencia y Santa Catalina","Santander","Sucre","Tolima","Valle del Cauca","Vaupés","Vichada"];
+const deptoDe = it => it.depto || (it.lugar && DEPTOS.find(d => it.lugar.endsWith(d))) || "";
+const esNacional = it => !deptoDe(it) || NACIONAL.test(norm(it.entidad || "").trim());
+// chosen departamentos (empty = all), kept in this browser
+let DEPSEL = new Set(JSON.parse(localStorage.getItem("conv-deptos") || "[]"));
+const guardarDeps = () => localStorage.setItem("conv-deptos", JSON.stringify([...DEPSEL]));
+const pasaDepto = (it, nac) => !DEPSEL.size || DEPSEL.has(deptoDe(it)) || (nac && esNacional(it));
+function pintarDeps(){
+  const g = DEPSEL; DEPSEL = new Set(); const base = filtrados(); DEPSEL = g;
+  const n = {}; base.forEach(it => { const d = deptoDe(it); if (d) n[d] = (n[d] || 0) + 1; });
+  // Tolima first, then the departamentos that have results, then the rest
+  const lista = ["Tolima", ...DEPTOS.filter(d => d !== "Tolima" && n[d]), ...DEPTOS.filter(d => d !== "Tolima" && !n[d] && !/^Archipi/.test(d))];
+  $("#deplist").innerHTML = lista.map(d => `<label class="ck"><input type="checkbox" value="${esc(d)}"${DEPSEL.has(d) ? " checked" : ""}> ${esc(d)} <span class="muted">${n[d] || 0}</span></label>`).join("")
+    || `<span class="muted small">Ningún resultado tiene departamento con estos filtros.</span>`;
+  $("#depsum").textContent = !DEPSEL.size ? "Departamentos: todos" : DEPSEL.size <= 2 ? "Departamentos: " + [...DEPSEL].join(", ") : `Departamentos: ${DEPSEL.size} elegidos`;
+  $("#depnac").disabled = !DEPSEL.size;
+}
 function filtrados(){
   const q = norm($("#q").value.trim()), ff = $("#ff").value, dias = +$("#fp").value || 0;
   const desde = dias ? new Date(Date.now() - 5 * 3600e3 - dias * 864e5).toISOString().slice(0, 10) : "";
-  const soloKw = $("#solokw").checked, abiertas = $("#abiertas").checked, tol = $("#tolima").checked;
+  const soloKw = $("#solokw").checked, abiertas = $("#abiertas").checked, nac = $("#depnac").checked;
   return ITEMS.filter(it => (!soloKw || it.kws.length) && (!selKw || it.kws.includes(selKw)) && (!ff || it.fuente === ff)
-    && (!desde || (it.fecha0 || "") >= desde || (it.cierre || "") >= desde) && (!abiertas || !cerrada(it)) && (!tol || esTolima(it))
+    && (!desde || (it.fecha0 || "") >= desde || (it.cierre || "") >= desde) && (!abiertas || !cerrada(it)) && pasaDepto(it, nac)
     && (!q || norm([it.titulo, it.entidad, it.lugar, it.resumen, it.ref].join(" ")).includes(q)));
 }
 function pintarChips(){
@@ -327,7 +361,7 @@ function pintarPie(){
   sel.innerHTML = `<option value="">Todas las fuentes</option>` + FUENTES.filter(f => f.activo).map(f => `<option value="${esc(f.id)}">${esc(f.nombre)}</option>`).join("");
   sel.value = v;
 }
-const todo = () => { pintarChips(); pintarPie(); pintar(); };
+const todo = () => { pintarChips(); pintarDeps(); pintarPie(); pintar(); };
 
 // ---- settings
 function estadoFuente(f){
@@ -336,35 +370,43 @@ function estadoFuente(f){
   return s.ok ? `<span class="est ok">${s.n} leídos</span>` : `<span class="est err" title="${esc(s.error || "")}">sin respuesta</span>`;
 }
 function pintarCfg(){
-  const ro = CONFIG_DB ? "" : " disabled";
-  $("#lpal").innerHTML = PALABRAS.map(p => `<div class="fila${p.activo ? "" : " off"}" data-t="palabras" data-id="${esc(p.id)}">
-      <div class="q">${esc(p.palabra)} <span class="muted small">· ${ITEMS.filter(it => it.kws.includes(p.palabra)).length} coincidencias</span></div>
-      <button class="tg${p.activo ? " on" : ""}" data-a="act"${ro}>${p.activo ? "Activa" : "Pausada"}</button>
-      <button class="del" data-a="del"${ro}>Borrar</button></div>`).join("") || `<div class="muted">Sin palabras clave.</div>`;
-  $("#lfu").innerHTML = FUENTES.map(f => `<div class="fila${f.activo ? "" : " off"}" data-t="fuentes" data-id="${esc(f.id)}">
-      <div class="q"><b>${esc(f.nombre)}</b> <span class="muted small">· ${TIPOS[f.tipo] || esc(f.tipo)}${f.filtro ? " · filtro «" + esc(f.filtro) + "»" : ""}</span>
-        <div class="u"><a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.url)}</a></div></div>
-      ${estadoFuente(f)}
-      <button class="tg${f.activo ? " on" : ""}" data-a="act"${ro}>${f.activo ? "Activa" : "Pausada"}</button>
-      <button class="del" data-a="del"${ro}>Borrar</button></div>`).join("");
-  document.querySelectorAll("#fpal button, #ffu button, #fpal input, #ffu input, #ffu select").forEach(e => e.disabled = !CONFIG_DB);
+  const fila = (t, x, cuerpo, extra = "") => `<div class="fila${x.activo ? "" : " off"}" data-t="${t}" data-id="${esc(x.id)}">${cuerpo}${extra}
+      <span class="pill ${x.activo ? "on" : "off"}">${x.activo ? "Activa" : "Desactivada"}</span>
+      <button class="tg" data-a="act">${x.activo ? "Desactivar" : "Activar"}</button>
+      <button class="del" data-a="del">Borrar</button></div>`;
+  $("#lpal").innerHTML = PALABRAS.map(p => fila("palabras", p,
+      `<div class="q">${esc(p.palabra)} <span class="muted small">· ${ITEMS.filter(it => it.kws.includes(p.palabra)).length} coincidencias</span></div>`)).join("")
+    || `<div class="muted">Sin palabras clave.</div>`;
+  $("#lfu").innerHTML = FUENTES.map(f => fila("fuentes", f,
+      `<div class="q"><b>${esc(f.nombre)}</b> <span class="muted small">· ${TIPOS[f.tipo] || esc(f.tipo)}${f.filtro ? " · filtro «" + esc(f.filtro) + "»" : ""}</span>
+        <div class="u"><a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.url)}</a></div></div>`, estadoFuente(f))).join("");
 }
+const SIN_SQL = "Todavía no se puede guardar: falta correr supabase/convocatorias.sql en Supabase (SQL Editor).";
 async function accionCfg(b){
+  if (!CONFIG_DB) return toast(SIN_SQL, true);
   const fila = b.closest(".fila"), tabla = "convocatorias_" + fila.dataset.t, id = fila.dataset.id;
   const lista = fila.dataset.t === "palabras" ? PALABRAS : FUENTES, x = lista.find(y => y.id === id);
+  // with row-level security a refused change returns no error, only no rows: .select() tells them apart
+  const sinFilas = r => !r.error && !(r.data || []).length;
   if (b.dataset.a === "del"){
     // two taps (native confirm() is blocked in the home-screen app)
-    if (!b.classList.contains("seguro")){ b.classList.add("seguro"); b.textContent = "¿Seguro? Borrar"; setTimeout(() => { b.classList.remove("seguro"); b.textContent = "Borrar"; }, 4000); return; }
+    if (!b.classList.contains("seguro")){ b.classList.add("seguro"); b.textContent = "Toque otra vez para borrar";
+      setTimeout(() => { if (b.isConnected) { b.classList.remove("seguro"); b.textContent = "Borrar"; } }, 5000); return; }
     b.disabled = true;
-    const r = await sb().from(tabla).delete().eq("id", id);
-    if (r.error) { b.disabled = false; return toast("No se pudo borrar: " + r.error.message, true); }
+    const r = await sb().from(tabla).delete().eq("id", id).select("id");
+    b.disabled = false;
+    if (r.error) return toast("No se pudo borrar: " + r.error.message, true);
+    if (sinFilas(r)) return toast("No se borró: esta cuenta no tiene permiso (convocatorias_acceso en supabase/convocatorias.sql).", true);
     lista.splice(lista.indexOf(x), 1);
+    toast((fila.dataset.t === "palabras" ? "Palabra borrada: " + x.palabra : "Fuente borrada: " + x.nombre));
   } else {
     b.disabled = true;
-    const r = await sb().from(tabla).update({activo:!x.activo}).eq("id", id);
+    const r = await sb().from(tabla).update({activo:!x.activo}).eq("id", id).select("id");
     b.disabled = false;
     if (r.error) return toast("No se pudo cambiar: " + r.error.message, true);
+    if (sinFilas(r)) return toast("No se guardó: esta cuenta no tiene permiso (convocatorias_acceso en supabase/convocatorias.sql).", true);
     x.activo = !x.activo;
+    toast(x.activo ? "Activada" : "Desactivada: no se lee ni se muestra hasta activarla de nuevo");
   }
   await refrescar();
 }
@@ -382,7 +424,7 @@ async function iniciar(){
   $("#app").hidden = false;
   await Promise.all([cargarConfig(), cargarDatos()]);
   if (!CONFIG_DB){ const a = $("#aviso"); a.hidden = false;
-    a.innerHTML = "Para agregar o quitar fuentes y palabras clave hay que correr <b>supabase/convocatorias.sql</b> en Supabase (SQL Editor). Mientras tanto se usan las iniciales."; }
+    a.innerHTML = "⚠️ Para agregar, desactivar o borrar fuentes y palabras clave hay que correr <b>supabase/convocatorias.sql</b> en Supabase (SQL Editor) y volver a abrir esta página. Mientras tanto se usan las iniciales y los botones no guardan nada."; }
   preparar(); todo(); pintarCfg();
   const extra = await secopVivo();
   if (extra.length){ preparar(extra); todo(); pintarCfg(); }
@@ -393,18 +435,23 @@ document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
   $("#p-feed").hidden = b.dataset.tab !== "feed"; $("#p-cfg").hidden = b.dataset.tab !== "cfg";
 });
 $("#chips").onclick = e => { const c = e.target.closest(".chip"); if (!c) return; selKw = c.dataset.kw; limite = 60; pintarChips(); pintar(); };
-["#q", "#ff", "#fp", "#ord", "#solokw", "#abiertas", "#tolima"].forEach(s => $(s).addEventListener(s === "#q" ? "input" : "change", () => { limite = 60; pintarChips(); pintar(); }));
+["#q", "#ff", "#fp", "#ord", "#solokw", "#abiertas", "#depnac"].forEach(s => $(s).addEventListener(s === "#q" ? "input" : "change", () => { limite = 60; pintarChips(); pintarDeps(); pintar(); }));
+$("#deplist").onchange = e => { const c = e.target; if (!c.value) return; c.checked ? DEPSEL.add(c.value) : DEPSEL.delete(c.value);
+  guardarDeps(); limite = 60; pintarChips(); pintarDeps(); pintar(); };
+$("#dep").onclick = e => { const b = e.target.closest("[data-dep]"); if (!b) return;
+  if (b.dataset.dep === "cerrar") { $("#dep").open = false; return; }
+  DEPSEL = new Set(b.dataset.dep === "tolima" ? ["Tolima"] : []); guardarDeps(); limite = 60; pintarChips(); pintarDeps(); pintar(); };
 $("#mas").onclick = () => { limite += 60; pintar(); };
 $("#lpal").onclick = $("#lfu").onclick = e => { const b = e.target.closest("button[data-a]"); if (b) accionCfg(b); };
 $("#fpal").onsubmit = async e => {
-  e.preventDefault(); const w = $("#npal").value.trim(); if (!w) return;
+  e.preventDefault(); if (!CONFIG_DB) return toast(SIN_SQL, true); const w = $("#npal").value.trim(); if (!w) return;
   if (!palabrasDe(w).length) return toast("Escriba al menos una palabra con contenido.", true);
   const r = await sb().from("convocatorias_palabras").insert({palabra:w}).select().single();
   if (r.error) return toast(/duplicate|unique/.test(r.error.message) ? "Esa palabra ya está." : "No se pudo agregar: " + r.error.message, true);
   PALABRAS.push(r.data); $("#npal").value = ""; toast("Palabra agregada"); await refrescar();
 };
 $("#ffu").onsubmit = async e => {
-  e.preventDefault();
+  e.preventDefault(); if (!CONFIG_DB) return toast(SIN_SQL, true);
   const row = {nombre:$("#fn").value.trim(), tipo:$("#ft").value, url:$("#fu").value.trim(), filtro:$("#fx").value.trim()};
   if (!/^https?:\/\//.test(row.url)) return toast("La dirección debe empezar por https://", true);
   const r = await sb().from("convocatorias_fuentes").insert(row).select().single();

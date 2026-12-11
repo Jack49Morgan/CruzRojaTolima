@@ -173,7 +173,9 @@ def secop(f, palabras):
             "titulo": limpio(titulo, 260), "entidad": (r.get("entidad") or "").strip(), "url": url,
             "fecha": fecha_iso(r.get("fecha_de_publicacion_del")), "cierre": fecha_iso(r.get("fecha_de_recepcion_de")),
             "estado": r.get("estado_del_procedimiento"), "modalidad": r.get("modalidad_de_contratacion"),
-            "valor": valor or None, "lugar": lugar, "ref": r.get("referencia_del_proceso"),
+            "valor": valor or None, "lugar": lugar,
+            "depto": r.get("departamento_entidad") if r.get("departamento_entidad") not in (None, "", "No Definido") else "",
+            "ref": r.get("referencia_del_proceso"),
             "resumen": limpio(desc, 400) if titulo != desc else "",
         })
     return out
