@@ -457,7 +457,7 @@ function setStyle(n){ styleN = n; map.removeLayer(base); base = BASES[n].addTo(m
 const altura = a => a < 40 ? 3 : a < 120 ? 4.5 : a < 400 ? 7 : 10;
 const TERRAIN = {type:"raster-dem", tiles:["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"], encoding:"terrarium", tileSize:256, maxzoom:14,
   attribution:'Relieve: <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Mapzen/AWS Terrain Tiles</a>'};
-const V3 = {map:null, data:null,
+const V3 = {map:null, data:null, sol:null,
   styleObj(){ const st = STYLES.find(x => x.n === styleN);
     return {version:8, glyphs:"https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf", sources:{base:{type:"raster", tiles:[st.t], tileSize:256, attribution:st.a, maxzoom:st.z}}, layers:[{id:"base", type:"raster", source:"base"}]}; },
   style(){ this.map.setStyle(this.styleObj()); this.map.once("styledata", () => this.layers()); $$("#v3s button").forEach(x => x.classList.toggle("on", x.dataset.s === styleN)); },
@@ -477,6 +477,8 @@ const V3 = {map:null, data:null,
       this.map = new maplibregl.Map({container:"v3map", style:this.styleObj(), center:[c.lng, c.lat], zoom:Math.max(map.getZoom() - .5, 12), pitch:62, bearing:-20, maxPitch:80, attributionControl:{compact:true}});
       this.map.addControl(new maplibregl.NavigationControl({visualizePitch:true}), "top-right");
       this.map.on("load", () => this.layers());
+      if (window.Sol3D) { this.sol = Sol3D.attach(this.map, $("#v3"), {pos:"top", edif:() => this.data, onToggle:v => $("#v3sol").classList.toggle("on", v)}); $("#v3sol").onclick = () => this.sol.toggle(); }
+      else $("#v3sol").hidden = true;
       $("#v3s").innerHTML = STYLES.map(st => `<button type="button" class="chip${st.n === styleN ? " on" : ""}" data-s="${esc(st.n)}">${esc(st.n)}</button>`).join("");
       $$("#v3s button").forEach(b => b.onclick = () => setStyle(b.dataset.s));
     } else { this.map.resize(); this.map.jumpTo({center:[c.lng, c.lat], zoom:Math.max(map.getZoom() - .5, 12), pitch:62}); }
@@ -491,9 +493,10 @@ const V3 = {map:null, data:null,
     this.data = {type:"FeatureCollection", features:feats};
     if (this.map.getSource("edif")) this.map.getSource("edif").setData(this.data);
     if (this.map.isStyleLoaded()) this.layers();
+    this.sol?.refresh();
     if (z) this.map.fitBounds([[b.w, b.s], [b.e, b.n]], {padding:40, pitch:62, bearing:-20, duration:0});
     $("#v3n").textContent = `${fmt(feats.length)} techos en 3D · altura estimada (3 a 10 m según el tamaño del techo; Google no publica alturas) · relieve exagerado 1,4×`; },
-  close(){ $("#v3").hidden = true; },
+  close(){ this.sol?.pause(); $("#v3").hidden = true; },
 };
 
 // ---------- panels ----------

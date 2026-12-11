@@ -24,7 +24,7 @@
   const fmt = n => Math.round(n).toLocaleString("es-CO");
   const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;"}[c]));
 
-  let mlP = null, dataP = null, m = null, el = null, base = "osm", pending = null, verEdif = true, leyCerrada = false;
+  let mlP = null, dataP = null, m = null, sol3 = null, el = null, base = "osm", pending = null, verEdif = true, leyCerrada = false;
   const tiles = new Map();
   const loadML = () => mlP ||= new Promise((ok, ko) => {
     if (window.maplibregl) return ok();
@@ -106,7 +106,7 @@
     el.querySelector(".e3ed").classList.toggle("on", verEdif);
     el.querySelector(".e3l").hidden = !verEdif || leyCerrada;
     el.querySelector(".e3lo").hidden = !verEdif || !leyCerrada;
-    if (m?.getLayer("edif")) m.setLayoutProperty("edif", "visibility", verEdif ? "visible" : "none"); }
+    if (m?.getLayer("edif")) m.setLayoutProperty("edif", "visibility", verEdif ? "visible" : "none"); sol3?.refresh(); }
   // change only the base tiles: relief, buildings and the plan's layers stay loaded
   function setBase(id){ base = id; try { localStorage.setItem("satTolima.base3d", id); } catch (e) {}
     el.querySelectorAll(".e3b button").forEach(b => b.classList.toggle("on", b.dataset.b === id));
@@ -136,9 +136,12 @@
 #edif3d .e3l{padding-right:28px}#edif3d .e3lx{position:absolute;right:6px;top:4px;border:0;background:none;color:#555;font-size:16px;padding:2px 6px}
 #edif3d .e3lo{position:absolute;left:10px;bottom:28px;z-index:2;background:#fffffff0;color:#17221f;border:0;box-shadow:0 2px 10px #0003}
 #edif3d .e3h{position:absolute;right:10px;bottom:28px;z-index:2;background:#0b2a5bdd;color:#fff;border-radius:8px;padding:5px 8px;font-size:12px}
+#edif3d .e3o button.e3sol.on{background:#ffd27a;color:#3b2500;border-color:#ffd27a}
+#edif3d .sol-on .e3h{display:none}
+@media (max-width:1000px){#edif3d .sol-on .e3l,#edif3d .sol-on .e3lo{display:none}}
 @media (max-width:600px){#edif3d .e3h{display:none}#edif3d .e3b{flex-wrap:nowrap;overflow-x:auto;width:100%;scrollbar-width:none}#edif3d .e3b button{white-space:nowrap}#edif3d .e3l{font-size:11px;padding:6px 8px}}
 </style>
-<div class="e3t"><button type="button" class="e3x">← Volver al mapa</button><b>🏙️ Edificaciones en 3D</b><span class="e3o"><button type="button" class="e3ed on" title="Mostrar u ocultar las edificaciones">🏠 Edificaciones</button><button type="button" class="e3no" title="Girar el mapa para que el norte quede arriba">⬆ Norte</button><button type="button" class="e3cap" title="Guardar una imagen de esta vista con el emblema de la Cruz Roja Seccional Tolima">📷 Imagen</button></span><span class="e3b">${BASES.map(b => `<button type="button" data-b="${b.id}">${esc(b.n)}</button>`).join("")}</span></div>
+<div class="e3t"><button type="button" class="e3x">← Volver al mapa</button><b>🏙️ Edificaciones en 3D</b><span class="e3o"><button type="button" class="e3ed on" title="Mostrar u ocultar las edificaciones">🏠 Edificaciones</button><button type="button" class="e3sol" title="Luz del sol a cualquier fecha y hora: sombras de edificaciones y montañas, amanecer y atardecer">☀️ Sol</button><button type="button" class="e3no" title="Girar el mapa para que el norte quede arriba">⬆ Norte</button><button type="button" class="e3cap" title="Guardar una imagen de esta vista con el emblema de la Cruz Roja Seccional Tolima">📷 Imagen</button></span><span class="e3b">${BASES.map(b => `<button type="button" data-b="${b.id}">${esc(b.n)}</button>`).join("")}</span></div>
 <div class="e3m"><div id="edif3dmap" style="position:absolute;inset:0"></div><div class="e3p" hidden></div>
 <button type="button" class="e3lo" hidden>🏠 Altura de las edificaciones</button><div class="e3l"><button type="button" class="e3lx" title="Cerrar">✕</button><b>Altura de las edificaciones</b><div class="e3g"></div><div class="e3k">${RAMP.map(r => `<span>${r[0]}${r === RAMP[RAMP.length - 1] ? "+" : ""} m</span>`).join("")}</div><div class="e3n">Cargando…</div></div>
 <div class="e3h">Girar e inclinar: clic derecho y arrastrar · en celular, dos dedos</div></div>`;
@@ -147,13 +150,15 @@
     el.querySelector(".e3ed").onclick = () => { verEdif = !verEdif; pintarEdif(); };
     el.querySelector(".e3lx").onclick = () => { leyCerrada = true; pintarEdif(); };
     el.querySelector(".e3lo").onclick = () => { leyCerrada = false; pintarEdif(); };
+    el.querySelector(".e3sol").onclick = () => { if (!m || !window.Sol3D) return; sol3 ||= Sol3D.attach(m, el.querySelector(".e3m"), {edif:() => verEdif ? FC : null,
+      onToggle:v => el.querySelector(".e3sol").classList.toggle("on", v)}); sol3.toggle(); };
     el.querySelector(".e3no").onclick = () => m?.easeTo({bearing:0, duration:800});
     el.querySelector(".e3cap").onclick = async ev => { const b = ev.currentTarget, t = b.textContent; b.disabled = true; b.textContent = "⏳ Imagen…";
       try { await captura(); } catch (e) { alert("No se pudo crear la imagen: " + e.message); } b.disabled = false; b.textContent = t; };
     el.querySelectorAll(".e3b button").forEach(b => b.onclick = () => setBase(b.dataset.b));
     document.addEventListener("keydown", e => { if (e.key === "Escape" && !el.hidden && !document.querySelector("dialog[open]")) close(); });
   }
-  function close(){ if (el) el.hidden = true; document.documentElement.style.overflow = pending || ""; pending = null; }
+  function close(){ sol3?.pause(); if (el) el.hidden = true; document.documentElement.style.overflow = pending || ""; pending = null; }
 
   async function open(lmap, baseId, extra){
     if (!el) build();
@@ -196,6 +201,7 @@
     let corr = 0; try { corr = aplicarCorrecciones(feats, await correcciones(b)); } catch (e) {}
     FC = {type:"FeatureCollection", features:feats};
     if (m.getSource("edif")) m.getSource("edif").setData(FC); else layers();
+    sol3?.refresh();
     const big = keys.length > MAX_TILES || feats.length >= MAX_FEATS;
     note.innerHTML = feats.length ? `${fmt(feats.length)} edificaciones${real.length ? ` · <b>${fmt(real.length)}</b> con altura de OpenStreetMap` : ""}${corr ? ` · <b>${fmt(corr)}</b> corregidas por el equipo` : ""}; las demás (${fmt(est)}) con altura estimada por el tamaño del techo (3 a 10 m).${big ? " <b>Área grande:</b> se muestran las del centro; acérquese para ver todas." : ""}<br>Fuentes: Google Open Buildings, Microsoft y OpenStreetMap (Overture Maps) · relieve exagerado 1,3×`
       : "No hay edificaciones detectadas en esta zona. Acérquese a un casco urbano o vereda poblada.";
