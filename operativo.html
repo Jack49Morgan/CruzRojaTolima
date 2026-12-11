@@ -22,7 +22,7 @@
 <script src="mapadd.js?v=2" data-export="drop"></script>
 <script src="vendor/geotiff-2.1.3/geotiff.js" data-export="inline"></script>
 <script src="voluntario-cr.js?v=2" data-export="inline"></script>
-<script src="operativo.js?v=13" data-export="inline"></script>
+<script src="operativo.js?v=14" data-export="inline"></script>
 <script src="opdem.js?v=1" data-export="inline"></script>
 <script src="opexport.js?v=6" data-export="inline"></script>
 <script src="incexport.js?v=42" data-export="drop"></script>
@@ -124,6 +124,11 @@ dl.info dd{margin:0;white-space:pre-wrap}
 #seguiraviso{position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:1500;width:min(440px,calc(100% - 20px));background:var(--panel);color:var(--fg);border:2px solid #1a73e8;border-radius:14px;padding:12px;box-shadow:0 4px 18px #0005}
 #cnombre{position:absolute;right:10px;bottom:98px;z-index:1001;font:inherit;font-size:12.5px;background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:14px;padding:4px 10px;box-shadow:0 1px 6px #0003;cursor:pointer;max-width:60vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (max-width:900px){#cnombre{bottom:100px}}
+.wpc,.wpe{display:flex;flex-wrap:wrap;gap:6px}
+.wpc button{width:30px;height:30px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px #8a949b;cursor:pointer}
+.wpc button.on{box-shadow:0 0 0 3px var(--ink,#111)}
+.wpe button{min-width:36px;height:34px;border-radius:8px;border:1px solid #c9d0d4;background:#fff;font-size:18px;cursor:pointer;color:#5c6b73}
+.wpe button.on{border-color:var(--ink,#111);box-shadow:0 0 0 2px var(--ink,#111);background:#f3f5f6}
 .wpl{white-space:nowrap;font:700 10.5px/1 system-ui,sans-serif;color:#4a148c;text-shadow:0 0 3px #fff,0 0 3px #fff;margin:-2px 0 0 18px}
 .trk{display:flex;gap:6px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line);font-size:13px}.trk .nm{flex:1}.trk i{width:16px;height:4px;border-radius:2px;display:inline-block}
 #hint input[type=range]{width:min(60vw,320px)}
@@ -246,6 +251,9 @@ dialog .ft{display:flex;gap:8px;justify-content:flex-end;padding:10px 14px;borde
 .vivo.on{border-color:#1e9e5a;animation:vivo 1.6s ease-out infinite}.vivo.tarde{border-color:#e0a000}.vivo.off{border-color:#9aa3a0;filter:grayscale(1);opacity:.85}
 @keyframes vivo{0%{box-shadow:0 0 0 0 #1e9e5acc,0 1px 4px #0006}100%{box-shadow:0 0 0 9px #1e9e5a00,0 1px 4px #0006}}
 .vivol{margin:3px 0;display:flex;gap:6px;align-items:center;flex-wrap:wrap}.vivol.on{color:#1e7a46;font-weight:600}.vivol.tarde{color:#9a6400}.vivol.off{color:var(--muted)}
+.ltipos{display:grid;gap:6px}.ltipo{display:flex;gap:9px;align-items:flex-start;border:1.5px solid var(--line);border-radius:10px;padding:8px 10px;cursor:pointer;background:var(--bg)}
+.ltipo input{margin-top:4px}.ltipo>span{display:grid;gap:2px}.ltipo:has(input:checked){border-color:var(--navy);box-shadow:0 0 0 2px #0b2a5b22}
+.lnuevo{display:grid;gap:6px;margin-top:10px;border:1.5px solid var(--ok);border-radius:10px;padding:9px 11px}.lnuevo code{word-break:break-all;font-size:12px}
 .coordbox{border:1.5px solid var(--navy);border-radius:10px;padding:9px 11px;margin:0 0 14px;background:var(--bg)}
 #evbox .evq .r{display:flex;gap:6px;align-items:center;margin-top:5px}
 #evbox .evpie{font-size:11.5px;color:var(--muted);padding:6px 12px;border-top:1px solid var(--line);flex:none;display:flex;gap:6px;align-items:center}
@@ -369,9 +377,9 @@ body.sprint .vtpanel .vtbtns,body.sprint .vtpanel .vtx,body.sprint .vtpanel .vth
   <div class="t"><h1 id="title">🧭 Planificación de operativo</h1><div class="sub" id="sub">Cruz Roja Colombiana · Seccional Tolima</div></div>
   <span class="chip hide-s" id="saved" hidden></span>
   <button class="btn ed" id="sharebtn" type="button" hidden title="Enlace o archivo para que otros vean este plan sin cuenta">🔗 Compartir</button>
-  <button class="btn ed" id="seguirbtn" type="button" hidden title="Enviar un enlace a alguien en el terreno para ver su ubicación y su recorrido por GPS en este mapa">📡 Seguir en campo</button>
+  <button class="btn" id="seguirbtn" type="button" hidden title="Enviar un enlace a alguien en el terreno para ver su ubicación y su recorrido por GPS en este mapa">📡 Seguir en campo</button>
   <button class="btn ed" id="evbtn" type="button" hidden title="Vincular un evento del SAT y ver sus actualizaciones al lado del plan">🚨 Evento</button>
-  <button class="btn ed" id="xlsbtn" type="button" hidden title="Excel con el plan (SCI 201, recursos con horas, elementos y recorridos con coordenadas) y el informe de cada evento vinculado">📊 Excel</button>
+  <button class="btn" id="xlsbtn" type="button" hidden title="Excel con el plan (SCI 201, recursos con horas, elementos y recorridos con coordenadas) y el informe de cada evento vinculado">📊 Excel</button>
   <button class="btn" id="actbtn" type="button" hidden title="Traer lo último que el coordinador puso en el mapa">⟳ <span class="hide-s">Actualizar</span></button>
   <button class="btn" id="dlbtn" type="button" hidden title="GeoPDF, GeoTIFF y KML para usar en el terreno (QField, QGIS, Google Earth)">⬇ Mapa</button>
   <button class="btn hide-s" id="printbtn" type="button" hidden title="Imprimir el mapa y la información del operativo">🖨️</button>
@@ -392,7 +400,7 @@ body.sprint .vtpanel .vtbtns,body.sprint .vtpanel .vtx,body.sprint .vtpanel .vth
   <div id="hint" hidden></div>
   <div id="alt" hidden></div>
   <div id="toast" hidden></div>
-  <div id="campo" hidden><button type="button" data-t="foto">📷<span>Foto</span></button><button type="button" data-t="fallecido"><i class="cs" data-s="fallecido"></i><span>Fallecido</span></button><button type="button" data-t="dano_parcial"><i class="cs" data-s="dano_parcial"></i><span>Daño parcial</span></button><button type="button" data-t="dano_total"><i class="cs" data-s="dano_total"></i><span>Daño total</span></button><button type="button" data-t="waypoint"><i class="cs" data-s="waypoint"></i><span>Waypoint</span></button><button type="button" data-t="ubicacion" id="cubic">📍<span>Mi ubicación</span></button>
+  <div id="campo" hidden><button type="button" data-t="foto">📷<span>Foto</span></button><button type="button" data-t="fallecido"><i class="cs" data-s="fallecido"></i><span>Fallecido</span></button><button type="button" data-t="lesionado"><i class="cs" data-s="lesionado"></i><span>Lesionado</span></button><button type="button" data-t="dano_parcial"><i class="cs" data-s="dano_parcial"></i><span>Daño parcial</span></button><button type="button" data-t="dano_total"><i class="cs" data-s="dano_total"></i><span>Daño total</span></button><button type="button" data-t="waypoint"><i class="cs" data-s="waypoint"></i><span>Waypoint</span></button><button type="button" data-t="ubicacion" id="cubic">📍<span>Mi ubicación</span></button>
     <input type="file" id="cfoto" accept="image/*" capture="environment" hidden></div>
   <div id="cola" hidden></div>
   <button type="button" id="cnombre" hidden title="Cambiar su nombre"></button>
@@ -539,8 +547,8 @@ let campoGroup, baseLayer = null, orthoGroup, elemGroup, fotoGroup, vecGroup, lg
 const lyrOrtho = {}, lyrElem = {}, lyrFoto = {}, lyrVec = {};
 function openPlan(){
   document.body.classList.toggle("ro", !canEdit);
-  $("#stage").hidden = false; $("#printbtn").hidden = false;
-  if (canEdit) { $("#sharebtn").hidden = false; $("#seguirbtn").hidden = false; $("#xlsbtn").hidden = false; $("#saved").hidden = false; setSaved("Guardado" + (modo === "local" ? " en este navegador" : "")); }
+  $("#stage").hidden = false; $("#printbtn").hidden = canEdit;
+  if (canEdit) { $("#sharebtn").hidden = false; $("#saved").hidden = false; setSaved("Guardado" + (modo === "local" ? " en este navegador" : "")); }
   else { $("#back")?.remove(); $("#logo").hidden = false; }
   const d = D(); d.info ||= {}; d.capas ||= []; d.fotos ||= []; d.elementos ||= []; d.vectores ||= [];
   document.title = plan.titulo + " · Planificación de operativo";
@@ -556,7 +564,7 @@ function openPlan(){
   L.control.scale({imperial:false, maxWidth:160}).addTo(map);
   gpsControl();
   analisisControl();
-  $("#dlbtn").hidden = false;
+  $("#dlbtn").hidden = canEdit;   // the team finds it in 🔗 Compartir > Descargar
   if (OFFLINE) { $("#saved").hidden = false; setSaved("Sin señal · copia guardada en este celular"); }
 
   const north = L.control({position:"topright"}); north.onAdd = () => L.DomUtil.create("div", "north"); north.addTo(map);
@@ -1742,7 +1750,7 @@ function drawCampo(){
     L.circleMarker([pts[0].lat, pts[0].lon], {radius:4, color:c, fillColor:"#fff", fillOpacity:1, weight:2, interactive:false}).addTo(campoGroup); }
   for (const a of campoList()) {
     if (a.tipo === "waypoint") { L.marker([a.lat, a.lon], {zIndexOffset:1200, icon:L.divIcon({className:"", iconSize:[26, 26], iconAnchor:[8, 25],
-        html:`${campoSymbol("waypoint", 26)}<div class="wpl">${esc((a.autor || "") + " " + hhmm(new Date(a.creado).getTime()))}</div>`})}).on("click", () => campoPopup(a)).addTo(campoGroup); continue; }
+        html:`${campoSymbol("waypoint", 26, null, a.estilo)}<div class="wpl" style="color:${wpEstilo(a.estilo).c}">${esc((a.autor || "") + " " + hhmm(new Date(a.creado).getTime()))}</div>`})}).on("click", () => campoPopup(a)).addTo(campoGroup); continue; }
     if (a.tipo === "ubicacion") { const old = Date.now() - new Date(a.actualizado) > 10 * 60e3;
       L.marker([a.lat, a.lon], {zIndexOffset:1500, icon:L.divIcon({className:"", iconSize:[30, 30], iconAnchor:[15, 15],
         html:`<div style="opacity:${old ? .5 : 1}">${campoSymbol("ubicacion", 30, a.autor)}</div><div class="pers${old ? " old" : ""}">${esc(a.autor || "Integrante")}${old ? " · " + esc(hhmm(new Date(a.actualizado).getTime())) : ""}</div>`})})
@@ -1753,7 +1761,7 @@ function drawCampo(){
 }
 function campoPopup(a){
   const hace = m => m < 1 ? "hace un momento" : m < 60 ? `hace ${m} min` : fmtWhen(a.creado);
-  const html = `<div class="pt">${esc(OP_CAMPO[a.tipo].n)}</div>
+  const html = `<div class="pt">${a.tipo === "waypoint" && wpEstilo(a.estilo).e ? wpEstilo(a.estilo).e + " " : a.tipo === "lesionado" ? "🤕 " : ""}${esc(OP_CAMPO[a.tipo].n)}</div>
     <div class="muted small">${esc(a.autor || "Sin nombre")} · ${esc(hace(Math.round((Date.now() - new Date(a.tipo === "ubicacion" ? a.actualizado : a.creado)) / 60e3)))}${a.precision_m ? ` · ±${Math.round(a.precision_m)} m` : ""}</div>
     ${a.nota ? `<div style="white-space:pre-wrap;margin-top:4px">${esc(a.nota)}</div>` : ""}
     ${a.foto && urls[a.foto] ? `<a href="${esc(urls[a.foto])}" target="_blank" rel="noopener"><img class="campo-foto" src="${esc(urls[a.foto])}" alt=""></a>` : a.foto ? `<div class="muted small">Foto cargando…</div>` : ""}
@@ -1774,8 +1782,8 @@ function campoPane(){
   const xs = campoList().sort((a, b) => (b.creado || "").localeCompare(a.creado || ""));
   const cnt = t => xs.filter(a => a.tipo === t).length;
   return `<h3>Aportes de campo (${xs.length})</h3>`
-    + (xs.length ? `<div class="muted small" style="margin-bottom:4px">${["fallecido", "dano_total", "dano_parcial", "foto", "waypoint", "ubicacion"].filter(cnt).map(t => `${OP_CAMPO[t].n}: <b>${cnt(t)}</b>`).join(" · ")}</div>
-      <div class="items">${xs.slice(0, 200).map(a => `<div class="it" data-ap="${a.id}"><span class="sw sy">${campoSymbol(a.tipo, 20, a.autor)}</span><span class="nm">${esc(OP_CAMPO[a.tipo].n)}${a.autor ? ` · ${esc(a.autor)}` : ""}</span><span class="ms">${esc(new Date(a.tipo === "ubicacion" ? a.actualizado : a.creado).toLocaleTimeString("es-CO", {hour:"2-digit", minute:"2-digit"}))}</span>${canEdit ? `<button type="button" class="del" data-delap="${a.id}" title="Borrar">🗑️</button>` : ""}</div>`).join("")}</div>`
+    + (xs.length ? `<div class="muted small" style="margin-bottom:4px">${["fallecido", "lesionado", "dano_total", "dano_parcial", "foto", "waypoint", "ubicacion"].filter(cnt).map(t => `${OP_CAMPO[t].n}: <b>${cnt(t)}</b>`).join(" · ")}</div>
+      <div class="items">${xs.slice(0, 200).map(a => `<div class="it" data-ap="${a.id}"><span class="sw sy">${campoSymbol(a.tipo, 20, a.autor, a.estilo)}</span><span class="nm">${esc(OP_CAMPO[a.tipo].n)}${a.autor ? ` · ${esc(a.autor)}` : ""}</span><span class="ms">${esc(new Date(a.tipo === "ubicacion" ? a.actualizado : a.creado).toLocaleTimeString("es-CO", {hour:"2-digit", minute:"2-digit"}))}</span>${canEdit ? `<button type="button" class="del" data-delap="${a.id}" title="Borrar">🗑️</button>` : ""}</div>`).join("")}</div>`
       : `<div class="muted small">${canEdit ? "Cree un enlace con <b>Permitir aportes de campo</b> (🔗 Compartir) para que el equipo en terreno envíe fotos y marcas." : "Todavía no hay aportes."}</div>`)
     + recorridosPane();
 }
@@ -1835,35 +1843,47 @@ function nombreChip(){ const b = $("#cnombre"), n = LS.get("satTolima.op.nombre"
 const fix = () => new Promise((res, rej) => navigator.geolocation ? navigator.geolocation.getCurrentPosition(p => res(p.coords), rej, {enableHighAccuracy:true, timeout:20000, maximumAge:15000}) : rej(new Error("sin GPS")));
 // one step: the mark goes where the phone is (GPS); only without GPS does it ask for a tap on the map
 function dondeYNota(tipo, conFoto){
+  let wpSel = LS.get("satTolima.op.wp") || "";
   return new Promise(res => {
-    const ph = {fallecido:"Ej.: adulto, bajo escombros, ya notificado a Policía", dano_parcial:"Ej.: casa de 2 pisos, grietas en muros", dano_total:"Ej.: vivienda colapsada, familia evacuada",
+    const ph = {fallecido:"Ej.: adulto, bajo escombros, ya notificado a Policía", lesionado:"Ej.: fractura en pierna, consciente, necesita camilla", dano_parcial:"Ej.: casa de 2 pisos, grietas en muros", dano_total:"Ej.: vivienda colapsada, familia evacuada",
       waypoint:"Ej.: llegué al puente, inicio búsqueda sector B", foto:"Qué se ve en la foto"}[tipo] || "";
-    dialog(OP_CAMPO[tipo].n, `<div style="display:flex;gap:10px;align-items:center">${conFoto ? `<img src="${conFoto}" style="width:84px;height:84px;object-fit:cover;border-radius:8px">` : campoSymbol(tipo, 40)}
+    dialog(OP_CAMPO[tipo].n, `<div style="display:flex;gap:10px;align-items:center">${conFoto ? `<img src="${conFoto}" style="width:84px;height:84px;object-fit:cover;border-radius:8px">` : `<span id="csym">${campoSymbol(tipo, 40, null, wpSel)}</span>`}
         <div class="small" id="cpos">Buscando su ubicación (GPS)…</div></div>
+      ${tipo === "waypoint" ? `<div class="f" style="margin-top:8px"><span>Color</span><div class="wpc">${OP_WP.colores.map(c => `<button type="button" data-wc="${c}" style="background:${c}" title="${c}"></button>`).join("")}</div></div>
+        <div class="f"><span>Emoji</span><div class="wpe">${OP_WP.emojis.map(e => `<button type="button" data-we="${e}">${e || "—"}</button>`).join("")}</div></div>` : ""}
+      ${tipo === "lesionado" ? `<label class="f" style="margin-top:8px"><span>¿Cuántas personas lesionadas?</span><input id="ccuantos" type="number" min="1" max="999" value="1" inputmode="numeric"></label>` : ""}
       <label class="f" style="margin-top:8px"><span>Nota (opcional)</span><textarea id="cnota" rows="3" maxlength="300" placeholder="${ph}"></textarea></label>`,
       [["Cancelar"], ["Enviar", "red", "ok"]]);
     let pos = null, done = false, sinGps = false;
     const fin = v => { if (done) return; done = true; res(v); };
+    if (tipo === "waypoint") { const pinta = () => { const w = wpEstilo(wpSel);
+        $$("#dlg [data-wc]").forEach(b => b.classList.toggle("on", b.dataset.wc === w.c)); $$("#dlg [data-we]").forEach(b => b.classList.toggle("on", b.dataset.we === w.e));
+        $("#csym").innerHTML = campoSymbol("waypoint", 40, null, wpSel); };
+      $$("#dlg [data-wc]").forEach(b => b.onclick = () => { wpSel = b.dataset.wc + "|" + wpEstilo(wpSel).e; pinta(); });
+      $$("#dlg [data-we]").forEach(b => b.onclick = () => { wpSel = wpEstilo(wpSel).c + "|" + b.dataset.we; pinta(); }); pinta(); }
     $("#dlg").addEventListener("close", () => fin(null), {once:true});
     const ok = $("#dlgf [data-v=ok]");
     const hora = new Date();
     fix().then(c => { pos = {lat:c.latitude, lon:c.longitude, precision_m:Math.round(c.accuracy)}; if (!done) $("#cpos").innerHTML = `📍 Aquí, según su GPS (±${pos.precision_m} m) · ${hhmm(hora)}`; })
       .catch(() => { sinGps = true; if (!done) { $("#cpos").innerHTML = `Sin GPS: al tocar <b>Enviar</b>, toque en el mapa el lugar.`; } });
-    ok.onclick = async () => { const nota = $("#cnota").value.trim();
+    ok.onclick = async () => { let nota = $("#cnota").value.trim();
+      if (tipo === "lesionado") { const k = Math.max(1, Math.min(999, parseInt($("#ccuantos").value, 10) || 1)); nota = (`${k} ${k === 1 ? "persona lesionada" : "personas lesionadas"}` + (nota ? " · " + nota : "")).slice(0, 300); }
+      if (tipo === "waypoint") LS.set("satTolima.op.wp", wpSel);
+      const estilo = tipo === "waypoint" ? (() => { const w = wpEstilo(wpSel); return w.c + "|" + w.e; })() : null;
       if (!pos && !sinGps) { ok.disabled = true; ok.textContent = "Esperando GPS…"; try { await Promise.race([fix().then(c => pos = {lat:c.latitude, lon:c.longitude, precision_m:Math.round(c.accuracy)}), new Promise((_, r) => setTimeout(r, 8000))]); } catch { sinGps = true; } }
       done = true; $("#dlg").close();
-      if (pos) return res({...pos, nota});
+      if (pos) return res({...pos, nota, estilo});
       // no GPS: tap the map
       map.getContainer().style.cursor = "crosshair"; drawing = {campo:true}; const h = hint(`Toque en el mapa dónde está: <b>${esc(OP_CAMPO[tipo].n)}</b>`, [["Cancelar", "", "x"]]);
       const end = v => { map.off("click", click); map.getContainer().style.cursor = ""; hint(null); drawing = null; res(v); };
-      const click = ev => end({lat:ev.latlng.lat, lon:ev.latlng.lng, precision_m:null, nota});
+      const click = ev => end({lat:ev.latlng.lat, lon:ev.latlng.lng, precision_m:null, nota, estilo});
       map.on("click", click); h.querySelector("[data-h=x]").onclick = () => end(null); };
   });
 }
 async function campoMarcar(tipo){
   const autor = await miNombre(); if (autor === null) return;
   const d = await dondeYNota(tipo); if (!d) return;
-  enviar({tipo, lat:+d.lat.toFixed(7), lon:+d.lon.toFixed(7), precision_m:d.precision_m, nota:d.nota, autor});
+  enviar({tipo, lat:+d.lat.toFixed(7), lon:+d.lon.toFixed(7), precision_m:d.precision_m, nota:d.nota, autor, ...(d.estilo ? {estilo:d.estilo} : {})});
 }
 async function campoFoto(file){
   const autor = await miNombre(); if (autor === null) return;
@@ -2024,85 +2044,88 @@ async function exportHtml(step){
   return new Blob(["<!doctype html>\n" + doc.documentElement.outerHTML], {type:"text/html"});
 }
 
-// ---------- share ----------
+// ---------- share: 🔗 Compartir is the only share button. Links for 👷 Coordinador, 🧑‍🤝‍🧑 Miembro de equipo or 👁 Solo lectura,
+// and the downloads (archivo web, mapa GeoPDF/GeoTIFF/KML, Excel, imprimir). Messages are copied (no WhatsApp buttons) ----------
+const LINK_TIPOS = {
+  coord:{e:"👷", n:"Coordinador", d:"Ve el plan y el evento en vivo, <b>escribe actualizaciones del evento</b> (texto, estado y cifras), envía fotos, lesionados y marcas de campo y comparte su ubicación."},
+  equipo:{e:"🧑‍🤝‍🧑", n:"Miembro de equipo", d:"Comparte su <b>ubicación y recorrido en vivo</b> en este mapa, envía fotos, lesionados, waypoints y marcas de campo. Ve lo que pone el coordinador."},
+  lectura:{e:"👁️", n:"Solo lectura", d:"Ve el plan actualizado, sin poder cambiar ni enviar nada."},
+};
+const linkTipo = l => l.coordinador ? "coord" : l.aportes ? "equipo" : "lectura";
+// the text to paste in WhatsApp, a mail or an SMS
+function linkTxt(tipo, u, nom){
+  const hola = nom ? "Hola " + nom.split("·")[0].trim() + ". " : "";
+  if (tipo === "coord") return `👷 *Para el Coordinador · ${plan.titulo}*\n${hola}Con este enlace ve el plan y el evento en vivo, escribe las actualizaciones del evento (🚨 al lado del mapa), envía fotos, lesionados y marcas de campo y puede compartir su ubicación. No necesita cuenta.\n${u}`;
+  if (tipo === "equipo") return `📡 *Equipo en campo · ${plan.titulo}*\n${hola}Abra este enlace y toque «📍 Empezar a compartir» para que el equipo vea su ubicación y su recorrido en vivo. Desde ahí también envía fotos, lesionados y marcas. Deje la página abierta.\n${u}`;
+  return `🧭 *${plan.titulo}*\nPlan del operativo (solo lectura):\n${u}`;
+}
+// copy with a fallback for browsers without the clipboard API (older iPhones)
+async function copiar(txt, b){
+  try { await navigator.clipboard.writeText(txt); }
+  catch { const t = document.createElement("textarea"); t.value = txt; t.style.cssText = "position:fixed;opacity:0"; document.body.append(t); t.select(); try { document.execCommand("copy"); } catch {} t.remove(); }
+  if (b) { const t0 = b.textContent; b.textContent = "Copiado ✓"; setTimeout(() => b.textContent = t0, 2500); }
+  toast("Copiado: péguelo en WhatsApp, correo o mensaje");
+}
 $("#sharebtn").onclick = async () => {
   const nube = modo === "nube";
+  const card = k => `<label class="ltipo"><input type="radio" name="ltipo" value="${k}"${k === "coord" ? " checked" : ""}><span><b>${LINK_TIPOS[k].e} ${esc(LINK_TIPOS[k].n)}</b><span class="small muted">${LINK_TIPOS[k].d}</span></span></label>`;
   dialog("🔗 Compartir el plan", `
-    <h4 style="margin:0 0 4px">Archivo web (recomendado para enviar)</h4>
-    <div class="small muted">Un solo archivo .html con el mapa, los ortomosaicos y las fotos. Se abre en cualquier celular o computador sin cuenta, y sin internet (salvo el mapa base). Envíelo por WhatsApp, correo o USB.</div>
-    <div style="margin:8px 0 14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="btn red" type="button" id="xhtml">⬇ Descargar archivo</button><span id="xmsg" class="small muted"></span></div>
-    ${nube ? `<div class="coordbox"><h4 style="margin:0 0 4px">👷 Para el Coordinador</h4>
-      <div class="small muted">Un enlace con más opciones para quien coordina en terreno: ve el plan y ${evIds().length ? "los eventos vinculados" : "los eventos que vincule"} en vivo, <b>escribe actualizaciones del evento</b> (texto, estado y cifras de afectados), envía fotos y marcas de campo y comparte su ubicación. No necesita cuenta.</div>
-      ${evIds().length ? "" : `<div class="small" style="margin-top:4px;color:var(--warn)">Este plan todavía no tiene un evento vinculado (🚨 Evento): sin él, el coordinador no tiene dónde escribir actualizaciones.</div>`}
-      <div style="display:flex;gap:6px;align-items:center;margin-top:8px;flex-wrap:wrap"><input id="cnom" maxlength="60" placeholder="Nombre del coordinador (opcional)" style="flex:1;min-width:160px"><select id="cdias"><option value="1">1 día</option><option value="3" selected>3 días</option><option value="7">7 días</option><option value="30">30 días</option></select><button class="btn red" type="button" id="cnew">Crear y enviar</button></div>
-      <div id="cout"></div></div>` : ""}
-    <h4 style="margin:0 0 4px">Enlace de solo lectura</h4>
-    ${nube ? `<div class="small muted">Quien tenga el enlace ve el plan actualizado, sin poder cambiarlo. Puede quitarlo cuando quiera.</div>
-      <div style="display:flex;gap:6px;align-items:center;margin-top:8px;flex-wrap:wrap"><select id="ldias"><option value="1">Vence en 1 día</option><option value="7" selected>Vence en 7 días</option><option value="30">Vence en 30 días</option><option value="0">No vence</option></select><label class="small"><input type="checkbox" id="lap"> Permitir aportes de campo</label><button class="btn" type="button" id="lnew">Crear enlace</button></div>
-      <div class="small muted" style="margin-top:4px">Con <b>aportes de campo</b>, quien tenga el enlace puede tomar fotos y marcar persona fallecida, daño parcial o total de edificación y su ubicación; todo aparece en vivo en el mapa. Solo el equipo con cuenta puede borrar aportes.</div>
+    <h4 style="margin:0 0 6px">Crear un enlace</h4>
+    ${nube ? `<div class="ltipos">${Object.keys(LINK_TIPOS).map(card).join("")}</div>
+      ${evIds().length ? "" : `<div class="small" id="lsinev" style="margin-top:4px;color:var(--warn)">Este plan todavía no tiene un evento vinculado (🚨 Evento): sin él, el coordinador no tiene dónde escribir actualizaciones.</div>`}
+      <div style="display:flex;gap:6px;align-items:center;margin-top:8px;flex-wrap:wrap">
+        <input id="lnom" maxlength="60" placeholder="Nombre de la persona (opcional)" style="flex:1;min-width:150px">
+        <select id="linst" title="Institución">${OP_SEGUIR.map(i => `<option value="${i.k}">${i.e} ${esc(i.n)}</option>`).join("")}</select>
+        <select id="ldias" title="El enlace vence"><option value="1">Vence en 1 día</option><option value="3" selected>3 días</option><option value="7">7 días</option><option value="30">30 días</option><option value="0">No vence</option></select>
+        <button class="btn red" type="button" id="lnew">Crear enlace</button></div>
+      <div id="lout"></div>
+      <h4 style="margin:16px 0 4px">Enlaces de este plan</h4><div class="small muted">Se pueden quitar cuando quiera; quien lo tenga deja de ver el plan.</div>
       <div class="links" id="llist"></div>`
-      : `<div class="small muted">Necesita guardar el plan en la nube: corra <code>supabase/operativos.sql</code> en Supabase una vez. Mientras tanto use el archivo web.</div>`}`, [["Cerrar"]]);
+      : `<div class="small muted">Los enlaces necesitan el plan en la nube: corra <code>supabase/operativos.sql</code> en Supabase una vez. Mientras tanto use el archivo web.</div>`}
+    <h4 style="margin:16px 0 4px">Descargar</h4>
+    <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn" type="button" id="xhtml" title="Un solo archivo .html con el mapa, los ortomosaicos y las fotos; se abre sin cuenta y sin internet (salvo el mapa base)">🌐 Archivo web</button>
+      <button class="btn" type="button" data-x="dlbtn" title="GeoPDF, GeoTIFF y KML para QField, QGIS o Google Earth">⬇ Mapa (GeoPDF, KML…)</button>
+      <button class="btn" type="button" data-x="xlsbtn" title="SCI 201, recursos con horas, elementos y recorridos, e informe de cada evento">📊 Excel</button>
+      <button class="btn" type="button" data-x="printbtn">🖨️ Imprimir</button></div>
+    <div id="xmsg" class="small muted" style="margin-top:4px"></div>`, [["Cerrar"]]);
   $("#xhtml").onclick = async () => { const b = $("#xhtml"); b.disabled = true;
-    try { const blob = await exportHtml((m) => $("#xmsg").textContent = m); download(blob, fname("html")); $("#xmsg").textContent = `Listo: ${OpUtil.fmtMB(blob.size)}.`; }
+    try { const blob = await exportHtml((m) => $("#xmsg").textContent = m); download(blob, fname("html")); $("#xmsg").textContent = `Archivo web listo: ${OpUtil.fmtMB(blob.size)}.`; }
     catch (e) { $("#xmsg").textContent = "⚠️ " + e.message; console.error(e); } b.disabled = false; };
+  $$("#dlgb [data-x]").forEach(b => b.onclick = () => { const x = b.dataset.x; $("#dlg").close(); setTimeout(() => $("#" + x).click(), 60); });
   if (!nube) return;
+  const tipoSel = () => $("#dlgb [name=ltipo]:checked")?.value || "coord";
+  const campos = () => { const t = tipoSel(); $("#lnom").hidden = t === "lectura"; $("#linst").hidden = t !== "equipo"; if ($("#lsinev")) $("#lsinev").hidden = t !== "coord"; };
+  $$("#dlgb [name=ltipo]").forEach(r => r.onchange = campos); campos();
   const list = async () => { const box = $("#llist"); let ls = [];
     try { ls = await OpStore.links(plan.id); } catch (e) { box.innerHTML = `<span class="bad small">${esc(e.message)}</span>`; return; }
-    box.innerHTML = ls.map(l => { const u = OpStore.shareUrl(l.token);
-      return `<div class="l"><code>${esc(u)}</code><span class="muted">${l.vence ? "vence " + esc(fmtWhen(l.vence)) : "no vence"}</span>
-        <label class="small"><input type="checkbox" data-ap="${esc(l.token)}" ${l.aportes ? "checked" : ""}${l.coordinador ? " disabled" : ""}> Aportes de campo</label>
-        <label class="small"><input type="checkbox" data-co="${esc(l.token)}" ${l.coordinador ? "checked" : ""}> 👷 Coordinador</label>
-        <button class="btn sm" type="button" data-c="${esc(u)}">Copiar</button><a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(l.coordinador ? coordTxt(u) : "🧭 " + plan.titulo + "\n" + u)}">WhatsApp</a><button class="btn sm" type="button" data-r="${esc(l.token)}">Quitar</button></div>`; }).join("");
-    box.querySelectorAll("[data-c]").forEach(b => b.onclick = () => navigator.clipboard.writeText(b.dataset.c).then(() => b.textContent = "Copiado ✓"));
-    box.querySelectorAll("[data-ap]").forEach(b => b.onchange = async () => { try { await OpStore.setAportes(b.dataset.ap, b.checked); }
-      catch (e) { b.checked = !b.checked; aviso(/aportes/.test(e.message) ? "Falta correr supabase/operativos-campo.sql en Supabase." : e.message); } });
-    box.querySelectorAll("[data-co]").forEach(b => b.onchange = async () => { try { await OpStore.setCoordinador(b.dataset.co, b.checked); list(); }
-      catch (e) { b.checked = !b.checked; aviso(/coordinador/.test(e.message) ? "Falta correr supabase/operativos-coordinador.sql en Supabase." : e.message); } });
+    box.innerHTML = ls.length ? ls.map(l => { const u = OpStore.shareUrl(l.token), t = linkTipo(l);
+      return `<div class="l"><b class="small">${LINK_TIPOS[t].e} ${esc(LINK_TIPOS[t].n)}</b><code>${esc(u)}</code><span class="muted small">${l.vence ? "vence " + esc(fmtWhen(l.vence)) : "no vence"}</span>
+        <select class="small" data-lt="${esc(l.token)}" title="Cambiar qué puede hacer este enlace">${Object.entries(LINK_TIPOS).map(([k, x]) => `<option value="${k}" ${k === t ? "selected" : ""}>${x.e} ${esc(x.n)}</option>`).join("")}</select>
+        <button class="btn sm" type="button" data-c="${esc(l.token)}">Copiar</button><button class="btn sm" type="button" data-r="${esc(l.token)}">Quitar</button></div>`; }).join("")
+      : `<div class="muted small">Todavía no hay enlaces.</div>`;
+    box.querySelectorAll("[data-c]").forEach(b => b.onclick = () => { const l = ls.find(x => x.token === b.dataset.c); copiar(linkTxt(linkTipo(l), OpStore.shareUrl(l.token)), b); });
+    box.querySelectorAll("[data-lt]").forEach(s => s.onchange = async () => { const t = s.value, tk = s.dataset.lt;
+      try { if (t === "coord") await OpStore.setCoordinador(tk, true); else { await OpStore.setCoordinador(tk, false).catch(e => { if (!/coordinador/.test(e.message)) throw e; }); await OpStore.setAportes(tk, t === "equipo"); } list(); }
+      catch (e) { aviso(/coordinador/.test(e.message) ? "Falta correr supabase/operativos-coordinador.sql en Supabase." : /aportes/.test(e.message) ? "Falta correr supabase/operativos-campo.sql en Supabase." : e.message); list(); } });
     box.querySelectorAll("[data-r]").forEach(b => b.onclick = async () => { await OpStore.removeLink(b.dataset.r).catch(e => aviso(e.message)); list(); }); };
-  $("#lnew").onclick = async () => { try { save(true); await OpStore.addLink(plan.id, +$("#ldias").value, $("#lap").checked); list(); }
-    catch (e) { aviso("No se pudo crear: " + (/aportes/.test(e.message) ? "falta correr supabase/operativos-campo.sql en Supabase." : e.message)); } };
-  $("#cnew").onclick = async () => { const b = $("#cnew"), nom = $("#cnom").value.trim(); b.disabled = true;
-    try { save(true); const l = await OpStore.addLink(plan.id, +$("#cdias").value, true, true);
-      const u = OpStore.shareUrl(l.token) + (nom ? "&n=" + encodeURIComponent(nom) : ""), txt = coordTxt(u, nom);
-      $("#cout").innerHTML = `<code style="word-break:break-all;font-size:12px;display:block;margin-top:8px">${esc(u)}</code>
-        <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><a class="btn red" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(txt)}">📤 WhatsApp</a><button class="btn" type="button" id="ccopy">Copiar</button>${navigator.share ? `<button class="btn" type="button" id="csh">Más…</button>` : ""}</div>`;
-      $("#ccopy").onclick = () => navigator.clipboard.writeText(u).then(() => $("#ccopy").textContent = "Copiado ✓");
-      if ($("#csh")) $("#csh").onclick = () => navigator.share({text:txt}).catch(() => {});
+  $("#lnew").onclick = async () => { const b = $("#lnew"), t = tipoSel(), nom = t === "lectura" ? "" : $("#lnom").value.trim(), inst = $("#linst").value; b.disabled = true;
+    try { save(true); const l = await OpStore.addLink(plan.id, +$("#ldias").value, t !== "lectura", t === "coord");
+      const u = OpStore.shareUrl(l.token) + (t === "equipo" ? "&seguir=1" + (inst !== "cr" ? "&i=" + inst : "") : "") + (nom ? "&n=" + encodeURIComponent(nom) : ""), txt = linkTxt(t, u, nom);
+      $("#lout").innerHTML = `<div class="lnuevo"><b>${LINK_TIPOS[t].e} Enlace listo${nom ? " para " + esc(nom) : ""}</b><code>${esc(u)}</code>
+        <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn red" type="button" id="lcopy">📋 Copiar mensaje con el enlace</button>${navigator.share ? `<button class="btn" type="button" id="lsh">Enviar…</button>` : ""}</div>
+        <div class="small muted">Péguelo en WhatsApp, correo o mensaje.${t === "equipo" ? " Cuando empiece a compartir verá su ícono y su recorrido en el mapa (🕒 para verlo en el tiempo)." : ""}</div></div>`;
+      $("#lcopy").onclick = () => copiar(txt, $("#lcopy"));
+      if ($("#lsh")) $("#lsh").onclick = () => navigator.share({text:txt}).catch(() => {});
       list();
-    } catch (e) { aviso("No se pudo crear: " + (/coordinador/.test(e.message) ? "falta correr supabase/operativos-coordinador.sql en Supabase." : e.message)); }
+    } catch (e) { aviso("No se pudo crear: " + (/coordinador/.test(e.message) ? "falta correr supabase/operativos-coordinador.sql en Supabase." : /aportes/.test(e.message) ? "falta correr supabase/operativos-campo.sql en Supabase." : e.message)); }
     b.disabled = false; };
   list();
 };
-// WhatsApp text for the coordinator's link
-const coordTxt = (u, nom) => `👷 *Para el Coordinador · ${plan.titulo}*\n${nom ? "Hola " + nom.split("·")[0].trim() + ". " : ""}Con este enlace ve el plan y el evento en vivo, escribe las actualizaciones del evento (🚨 al lado del mapa), envía fotos y marcas de campo y puede compartir su ubicación. No necesita cuenta.\n${u}`;
 
-// ---------- 📡 Seguir en campo: a link with aportes for one person; their phone sends GPS + route, shown live on this map ----------
-$("#seguirbtn").onclick = async () => {
-  if (modo !== "nube") return aviso("Para seguir a alguien en campo el plan debe estar en la nube: corra supabase/operativos.sql y supabase/operativos-campo.sql en Supabase.");
-  dialog("📡 Seguir a alguien en campo", `
-    <div class="small muted">Se crea un enlace para esa persona. Al abrirlo en su celular toca <b>📍 Empezar a compartir</b> y su ubicación y su recorrido aparecen en vivo en este mapa (se actualiza cada 12 s). No necesita cuenta ni instalar nada. También puede enviar fotos y marcas de campo.</div>
-    <label class="f" style="margin-top:10px"><span>Nombre de la persona</span><input id="sgnom" maxlength="60" placeholder="Ej.: Laura Gómez · Cruz Roja"></label>
-    <div class="f"><span>Institución</span><div id="sginst" style="display:flex;gap:6px;flex-wrap:wrap">${OP_SEGUIR.map((i, n) => `<label class="btn sm" style="gap:4px"><input type="radio" name="sginst" value="${i.k}"${n ? "" : " checked"}> ${i.e} ${esc(i.n)}</label>`).join("")}</div></div>
-    <label class="f"><span>El enlace vence</span><select id="sgdias"><option value="1" selected>En 1 día</option><option value="3">En 3 días</option><option value="7">En 7 días</option></select></label>
-    <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn red" type="button" id="sgnew">Crear enlace</button></div>
-    <div id="sgout" style="margin-top:10px"></div>`, [["Cerrar"]]);
-  $("#sgnew").onclick = async () => { const b = $("#sgnew"), nom = $("#sgnom").value.trim(); b.disabled = true;
-    try { save(true); const l = await OpStore.addLink(plan.id, +$("#sgdias").value, true);
-      const inst = $("#sginst input:checked")?.value || "cr";
-      const u = OpStore.shareUrl(l.token) + "&seguir=1" + (inst !== "cr" ? "&i=" + inst : "") + (nom ? "&n=" + encodeURIComponent(nom) : "");
-      const txt = `📡 *Seguimiento en campo · ${plan.titulo}*\n${nom ? "Hola " + nom.split("·")[0].trim() + ". " : ""}Abra este enlace y toque «📍 Empezar a compartir» para que el equipo vea su ubicación y su recorrido en vivo. Deje la página abierta.\n${u}`;
-      $("#sgout").innerHTML = `<code style="word-break:break-all;font-size:12px">${esc(u)}</code>
-        <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><a class="btn red" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(txt)}">📤 WhatsApp</a><button class="btn" type="button" id="sgcopy">Copiar</button>${navigator.share ? `<button class="btn" type="button" id="sgsh">Más…</button>` : ""}</div>
-        <div class="small muted" style="margin-top:6px">Cuando empiece a compartir verá su ícono en el mapa y su recorrido (🕒 para verlo en el tiempo). El enlace aparece en 🔗 Compartir, donde puede quitarlo.</div>`;
-      $("#sgcopy").onclick = () => navigator.clipboard.writeText(u).then(() => $("#sgcopy").textContent = "Copiado ✓");
-      if ($("#sgsh")) $("#sgsh").onclick = () => navigator.share({text:txt}).catch(() => {});
-    } catch (e) { aviso("No se pudo crear: " + (/aportes/.test(e.message) ? "falta correr supabase/operativos-campo.sql en Supabase." : e.message)); }
-    b.disabled = false; };
-};
-
+$("#seguirbtn").onclick = () => { $("#sharebtn").click(); const r = $("#dlgb [name=ltipo][value=equipo]"); if (r) { r.checked = true; r.dispatchEvent(new Event("change")); } };
 // ---------- 📊 Excel del plan: Plan (SCI 201), Recursos, Elementos del mapa, Recorridos y aportes, then each linked Evento (E1, E2…) ----------
 $("#xlsbtn").onclick = async () => {
-  const b = $("#xlsbtn"), t0 = b.textContent, msg = m => { b.textContent = m || t0; }; b.disabled = true;
+  const b = $("#xlsbtn"), t0 = b.textContent, msg = m => { b.textContent = m || t0; if (m) toast("📊 Excel: " + esc(m)); }; b.disabled = true;
   try {
     msg("Preparando…");
     const X = IncExport, wb = await X.libro(), sub = plan.titulo, d = sci201Data();
