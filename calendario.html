@@ -15,7 +15,7 @@
 <script src="wa.js?v=1"></script>
 <script src="reporte-salida.js?v=7"></script>
 <script src="calpersonas.js?v=8"></script>
-<script src="lugar-osm.js?v=1"></script>
+<script src="lugar-osm.js?v=2"></script>
 <style>
 :root{
   --bg:#f4f6f5; --panel:#fff; --fg:#17221f; --muted:#5c6b66; --line:#d6dcda; --soft:#eef1f0;
@@ -71,6 +71,7 @@ main{max-width:1440px;margin:0 auto;padding:14px max(14px,env(safe-area-inset-le
 .pdfcarta .tp{width:100%;border-collapse:collapse;margin:0 0 6px;font-size:13.5px}.pdfcarta .tp th,.pdfcarta .tp td{border:1px solid #000;padding:3px 6px;text-align:left}.pdfcarta .tp td:first-child{width:32%}.pdfcarta .tp td:last-child{width:18%}
 .pdfcarta .firma{margin-top:22px}.pdfcarta .firma img{height:70px;display:block;margin:6px 0 0}
 .pdfcarta .mf{flex:none;height:104px;font-size:13.5px;text-align:center;font-weight:700;padding-bottom:18px}.pdfcarta .mf .r{display:flex;justify-content:space-between;border-bottom:2px solid #000;margin-bottom:4px;font-size:15px}
+#mapdlg{width:min(760px,calc(100vw - 16px))}.pmk{font-size:30px;line-height:32px;background:none;border:0;text-align:center}
 #infdlg{width:min(720px,calc(100vw - 16px))}
 .pdfact .ph1{display:flex;gap:12px;align-items:center;border-bottom:4px solid #c8102e;padding-bottom:10px;margin-bottom:14px;color:#0b2a5b}.pdfact .ph1 img{width:56px;height:56px;object-fit:contain}
 .pdfact .act img,.pdfact .act .ph{width:130px;height:130px;font-size:56px}.pdfact .act .ph.duo img{width:56px;height:56px}
@@ -290,6 +291,10 @@ legend{font-size:12.5px;font-weight:600;color:var(--muted);padding:0 4px}
   </form>
 </dialog>
 
+<dialog id="mapdlg"><div style="padding:14px;display:flex;flex-direction:column;gap:8px">
+  <h3 style="margin:0">📍 Ubicar en mapa</h3><div class="hint" id="mapinfo"></div>
+  <div id="pmapa" style="height:min(420px,60dvh);border-radius:10px;border:1px solid var(--line)"></div>
+  <div class="acts"><button class="btn" type="button" id="mapcerrar">Cancelar</button><button class="btn red" type="button" id="mapusar">✅ Usar este punto</button></div></div></dialog>
 <dialog id="verdlg"><div class="vb" id="verbody"></div></dialog>
 <dialog id="infdlg">
   <form id="infrm" method="dialog">
@@ -301,6 +306,8 @@ legend{font-size:12.5px;font-weight:600;color:var(--muted);padding:0 4px}
     <label class="f"><span>Ciudad del destinatario</span><input name="paraciudad" maxlength="80"></label>
     <label class="f"><span>Introducción</span><textarea name="intro" rows="5" maxlength="3000"></textarea></label>
     <label class="f"><span>Desarrollo (un renglón por momento; empiece con la hora, ej. «14:45 Se inició el servicio…»)</span><textarea name="desarrollo" rows="8" maxlength="8000"></textarea></label>
+    <div class="opts"><label><input type="checkbox" name="pacientes"> 🩺 Atención de Pacientes</label></div>
+    <label class="f" id="pacbox" hidden><span>Atención de pacientes (cuántos, qué se atendió, traslados…)</span><textarea name="pacientestxt" rows="5" maxlength="6000" placeholder="Ej. 15:10 Hincha con crisis de ansiedad, valorado y estabilizado en el puesto; no requirió traslado."></textarea></label>
     <div class="hint" id="infinc"></div>
     <div class="two"><label class="f"><span>Firma (nombre)</span><input name="firmanombre" maxlength="120"></label>
       <label class="f"><span>Cargo de quien firma</span><input name="firmacargo" maxlength="200"></label></div>
@@ -738,14 +745,50 @@ $("tipo").onchange = () => { verTipo(); verMini(); if ($("tipo").value === "futb
 
 // 🔎 Lugar: buscar el nombre del sitio en OpenStreetMap; el punto elegido queda en detalles.punto
 { const li = $("frm").elements.lugar;
-  LugarOSM.adjuntar(li, r => { li.value = r.texto; edit.detalles = {...(edit.detalles || {}), punto:[r.lat, r.lon]}; });
-  li.addEventListener("input", () => { if (edit?.detalles?.punto) { edit.detalles = {...edit.detalles}; delete edit.detalles.punto; } }); }
+  const caja = LugarOSM.adjuntar(li, r => { li.value = r.texto; ponerPunto([r.lat, r.lon]); });
+  const fila = document.createElement("div"); fila.className = "opts"; fila.style.alignItems = "center";
+  fila.innerHTML = `<button class="btn sm" type="button" id="ubmapa">📍 Ubicar en mapa</button><span class="hint" id="ptinfo"></span>`;
+  caja.nextElementSibling.after(fila);
+  $("ubmapa").onclick = ubicarEnMapa; }
+function ponerPunto(pt){ edit.detalles = {...(edit.detalles || {})}; if (pt) edit.detalles.punto = pt; else delete edit.detalles.punto; verPunto(); }
+function verPunto(){ const pt = edit?.detalles?.punto;
+  $("ptinfo").innerHTML = Array.isArray(pt) ? `Punto: ${(+pt[0]).toFixed(5)}, ${(+pt[1]).toFixed(5)} <button class="btn sm" type="button" id="ptquitar" title="Quitar el punto">✕</button>` : "Sin punto en el mapa";
+  if ($("ptquitar")) $("ptquitar").onclick = () => ponerPunto(null); }
+// 📍 pick the point on a map (Leaflet from cdnjs, loaded only when used)
+let leafletCarga = null;
+const cargarLeaflet = () => leafletCarga ||= new Promise((ok, mal) => {
+  const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"; document.head.append(l);
+  const sc = document.createElement("script"); sc.src = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"; sc.onload = ok; sc.onerror = () => { leafletCarga = null; mal(new Error("No se pudo cargar el mapa")); }; document.head.append(sc); });
+let pmapa = null, pmarca = null, pnuevo = null;
+async function ubicarEnMapa(){
+  try { await cargarLeaflet(); } catch (e) { return aviso(e.message); }
+  const pt = edit?.detalles?.punto; pnuevo = Array.isArray(pt) ? pt : null;
+  $("mapdlg").showModal();
+  if (!pmapa) {
+    pmapa = L.map("pmapa", {zoomSnap:0.5});
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {maxZoom:19, attribution:"© OpenStreetMap"}).addTo(pmapa);
+    pmapa.on("click", e => marcar([+e.latlng.lat.toFixed(6), +e.latlng.lng.toFixed(6)]));
+  }
+  setTimeout(() => { pmapa.invalidateSize(); if (pnuevo) pmapa.setView(pnuevo, 16); else pmapa.setView([4.44, -75.23], 9); marcar(pnuevo, false); }, 50);
+}
+function marcar(ll, mover = true){
+  if (pmarca) { pmarca.remove(); pmarca = null; } pnuevo = ll;
+  if (ll) { pmarca = L.marker(ll, {draggable:true, icon:L.divIcon({html:"📍", className:"pmk", iconSize:[32, 32], iconAnchor:[16, 30]})}).addTo(pmapa); pmarca.on("dragend", () => { const p = pmarca.getLatLng(); pnuevo = [+p.lat.toFixed(6), +p.lng.toFixed(6)]; }); }
+  $("mapinfo").textContent = ll ? `Punto: ${ll[0].toFixed(5)}, ${ll[1].toFixed(5)} (puede arrastrarlo)` : "Toque el mapa donde es la actividad.";
+}
+$("mapusar").onclick = async () => {
+  $("mapdlg").close(); ponerPunto(pnuevo);
+  const li = $("frm").elements.lugar;
+  if (pnuevo && !li.value.trim()) { try { li.value = await LugarOSM.reverso(pnuevo[0], pnuevo[1]); } catch {} }
+};
+$("mapcerrar").onclick = () => $("mapdlg").close();
 function abrir(a, fecha){
   edit = a ? structuredClone(a) : {id:crypto.randomUUID(), fecha:fecha || sel || hoy, roles:[], voluntarios:0};
   fotoNueva = null; fotoQuitada = false;
   const f = $("frm");
   $("dtit").textContent = a ? "Editar actividad" : "Nueva actividad";
   for (const k of ["titulo", "fecha", "lugar", "descripcion", "voluntarios"]) f.elements[k].value = edit[k] ?? "";
+  verPunto();
   f.elements.hora_inicio.value = (edit.hora_inicio || "").slice(0, 5);
   f.elements.hora_salida.value = (edit.hora_salida || "").slice(0, 5);
   f.elements.fecha_regreso.value = edit.fecha_regreso || "";
@@ -955,6 +998,8 @@ async function pdfAct(a, btn){
   f.elements.para.value = inf.para || ""; f.elements.paracargo.value = inf.paracargo || ""; f.elements.paraciudad.value = inf.paraciudad || "Ibagué";
   f.elements.intro.value = inf.intro || introAuto(a);
   f.elements.desarrollo.value = inf.desarrollo ?? (a.descripcion || "");
+  f.elements.pacientes.checked = !!inf.pacientes; f.elements.pacientestxt.value = inf.pacientestxt || ""; $("pacbox").hidden = !inf.pacientes;
+  f.elements.pacientes.onchange = () => { $("pacbox").hidden = !f.elements.pacientes.checked; if (f.elements.pacientes.checked) f.elements.pacientestxt.focus(); };
   // the people and the support photos always go in the PDF; say what will be included
   { const n = CalPersonas.participantes(a).length, ns = (a.detalles?.soportes || []).length;
     $("infinc").innerHTML = `Se incluyen siempre: 👥 <b>${n}</b> ${n === 1 ? "persona" : "personas"} en la tabla del personal${vehDe(a).length ? ` y ${vehDe(a).length === 1 ? "el vehículo" : "los vehículos"}` : ""}, y 📷 <b>${ns}</b> ${ns === 1 ? "foto" : "fotos"} de soporte.`
@@ -965,6 +1010,7 @@ async function pdfAct(a, btn){
   const ok = await new Promise(r => { f.onsubmit = e => { e.preventDefault(); r(true); }; $("infdlg").addEventListener("close", () => r(false), {once:true}); });
   if (!ok) return;
   const datos = Object.fromEntries(["lugarfecha", "para", "paracargo", "paraciudad", "intro", "desarrollo", "firmanombre", "firmacargo"].map(k => [k, f.elements[k].value.trim()]));
+  datos.pacientes = f.elements.pacientes.checked; datos.pacientestxt = datos.pacientes ? f.elements.pacientestxt.value.trim() : "";
   $("infgo").disabled = true; $("infgo").textContent = "Preparando…";
   // keep what was written with the activity (editors), so the next PDF starts from it
   if (editor) { try { const b = {...a, detalles:{...(a.detalles || {}), informe:datos}}; delete b.creado; delete b.creado_por; await S.save(b); a.detalles = b.detalles; } catch {} }
@@ -991,6 +1037,10 @@ async function pdfAct(a, btn){
     // photos two per row, like the example; one row per block so a row is never split between pages
     for (let i = 0; i < Math.min(urls.length, 2); i += 2) blocks.push(fotosFila(urls.slice(i, i + 2)));
     for (const l of datos.desarrollo.split(/\n+/).map(x => x.trim()).filter(Boolean)) blocks.push(`<p class="j">${par(l)}</p>`);
+    if (datos.pacientes && datos.pacientestxt) {
+      blocks.push(`<p style="margin-top:12px"><b>Atención de pacientes</b></p>`);
+      for (const l of datos.pacientestxt.split(/\n+/).map(x => x.trim()).filter(Boolean)) blocks.push(`<p class="j">${par(l)}</p>`);
+    }
     for (let i = 2; i < urls.length; i += 2) blocks.push(fotosFila(urls.slice(i, i + 2)));
     const vehs = vehDe(a), sinNombre = Math.max(0, (+a.voluntarios || 0) - gente.filter(x => x.rol === "Voluntario").length);
     if (gente.length || vehs.length || sinNombre) {
