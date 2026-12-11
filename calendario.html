@@ -13,8 +13,9 @@
 <script src="vendor/supabase-2.118.0.min.js"></script>
 <script src="incstore.js?v=41"></script>
 <script src="wa.js?v=1"></script>
-<script src="reporte-salida.js?v=6"></script>
+<script src="reporte-salida.js?v=7"></script>
 <script src="calpersonas.js?v=8"></script>
+<script src="lugar-osm.js?v=1"></script>
 <style>
 :root{
   --bg:#f4f6f5; --panel:#fff; --fg:#17221f; --muted:#5c6b66; --line:#d6dcda; --soft:#eef1f0;
@@ -60,6 +61,17 @@ main{max-width:1440px;margin:0 auto;padding:14px max(14px,env(safe-area-inset-le
 .act.fin{opacity:.82}.tag.fin{border-color:#1f8a3b;color:#1f8a3b;font-weight:600}
 .minibox [hidden],.sopbox [hidden]{display:none!important}
 .pdfact{position:fixed;left:-10000px;top:0;width:760px;background:#fff;color:#17221f;padding:24px;font-size:15px}
+.pdfcarta{position:fixed;left:-10000px;top:0}
+.pdfcarta .pg{width:816px;height:1056px;background:#fff;color:#000;font-family:"Times New Roman",Georgia,serif;font-size:15px;line-height:1.35;padding:40px 70px 0;box-sizing:border-box;display:flex;flex-direction:column}
+.pdfcarta .mh{display:flex;align-items:center;justify-content:space-between;height:86px;flex:none}.pdfcarta .mh img{width:74px;height:74px;object-fit:contain}
+.pdfcarta .mh div{font-size:24px;text-align:right;line-height:1.15}.pdfcarta .mh div b{font-size:26px}
+.pdfcarta .cuerpo{flex:1;overflow:hidden;padding-top:14px}.pdfcarta .cuerpo p{margin:0 0 9px}.pdfcarta .j{text-align:justify}
+.pdfcarta .fotos{width:100%;border-collapse:collapse;margin:8px 0 12px}.pdfcarta .fotos td{border:1px solid #000;padding:8px;text-align:center;width:50%}
+.pdfcarta .fotos img{width:100%;height:190px;object-fit:cover}.pdfcarta .fotos.uno{width:50%;margin-left:auto;margin-right:auto}.pdfcarta .fotos.uno td{width:100%}
+.pdfcarta .tp{width:100%;border-collapse:collapse;margin:0 0 6px;font-size:13.5px}.pdfcarta .tp th,.pdfcarta .tp td{border:1px solid #000;padding:3px 6px;text-align:left}.pdfcarta .tp td:first-child{width:32%}.pdfcarta .tp td:last-child{width:18%}
+.pdfcarta .firma{margin-top:22px}.pdfcarta .firma img{height:70px;display:block;margin:6px 0 0}
+.pdfcarta .mf{flex:none;height:104px;font-size:13.5px;text-align:center;font-weight:700;padding-bottom:18px}.pdfcarta .mf .r{display:flex;justify-content:space-between;border-bottom:2px solid #000;margin-bottom:4px;font-size:15px}
+#infdlg{width:min(720px,calc(100vw - 16px))}
 .pdfact .ph1{display:flex;gap:12px;align-items:center;border-bottom:4px solid #c8102e;padding-bottom:10px;margin-bottom:14px;color:#0b2a5b}.pdfact .ph1 img{width:56px;height:56px;object-fit:contain}
 .pdfact .act img,.pdfact .act .ph{width:130px;height:130px;font-size:56px}.pdfact .act .ph.duo img{width:56px;height:56px}
 .pdfact .ph1 h2{margin:0 0 0 auto;font-size:22px;color:#c8102e;text-align:right}
@@ -279,6 +291,23 @@ legend{font-size:12.5px;font-weight:600;color:var(--muted);padding:0 4px}
 </dialog>
 
 <dialog id="verdlg"><div class="vb" id="verbody"></div></dialog>
+<dialog id="infdlg">
+  <form id="infrm" method="dialog">
+    <h2>📄 Informe de actividades</h2>
+    <p class="small" style="margin:0;color:var(--muted)">Carta con membrete de la Seccional: saludo, resumen, desarrollo con horas, fotos de soporte y firma. Lo que escriba se guarda con la actividad.</p>
+    <label class="f"><span>Ciudad y fecha</span><input name="lugarfecha" maxlength="120"></label>
+    <div class="two"><label class="f"><span>Dirigido a (nombre)</span><input name="para" maxlength="120" placeholder="Ej. Roosevelt Hurtado"></label>
+      <label class="f"><span>Cargo o entidad (opcional)</span><input name="paracargo" maxlength="160"></label></div>
+    <label class="f"><span>Ciudad del destinatario</span><input name="paraciudad" maxlength="80"></label>
+    <label class="f"><span>Introducción</span><textarea name="intro" rows="5" maxlength="3000"></textarea></label>
+    <label class="f"><span>Desarrollo (un renglón por momento; empiece con la hora, ej. «14:45 Se inició el servicio…»)</span><textarea name="desarrollo" rows="8" maxlength="8000"></textarea></label>
+    <div class="opts"><label><input type="checkbox" name="lista" checked> 👥 Incluir la tabla del personal (una sola vez, con horas)</label></div>
+    <div class="two"><label class="f"><span>Firma (nombre)</span><input name="firmanombre" maxlength="120"></label>
+      <label class="f"><span>Cargo de quien firma</span><input name="firmacargo" maxlength="200"></label></div>
+    <div class="err" id="inferr"></div>
+    <div class="acts"><button class="btn" value="cancel" formnovalidate>Cancelar</button><button class="btn red" type="submit" id="infgo">📄 Crear PDF</button></div>
+  </form>
+</dialog>
 <dialog id="perfdlg">
   <form id="pfrm" method="dialog">
     <h2>👤 Mi perfil</h2>
@@ -524,7 +553,7 @@ function detalleHtml(a, completo){
   const nsop = (det.soportes || []).length;
   const virt = det.modo === "virtual" ? `<div class="tags"><span class="tag">💻 Virtual</span>${det.enlace && /^https?:\/\//i.test(det.enlace) ? ` <a class="tag" href="${esc(det.enlace)}" target="_blank" rel="noopener">🔗 Unirse a la reunión</a>` : ""}</div>` : "";
   return `<span class="tag cat">${TIPOS[tipoDe(a)][0]} ${esc(TIPOS[tipoDe(a)][1])}</span>${esInterna(a) ? ` <span class="tag">🔒 Interna</span>` : ""}${terminada(a) ? ` <span class="tag fin">✅ Terminada</span>` : enCurso(a) ? ` <span class="tag">🔴 En curso</span>` : ""}${nsop && IncStore.user() ? ` <span class="tag">📷 ${nsop}</span>` : ""}<h3>${tituloHtml(a.titulo)}</h3>
-    <div class="when">${esc(cap(fechaLarga(a.fecha)))} (${fechaDM(a.fecha)})${horas ? "<br>" + horas : ""}${a.lugar ? "<br>📍 " + esc(a.lugar) : ""}</div>
+    <div class="when">${esc(cap(fechaLarga(a.fecha)))} (${fechaDM(a.fecha)})${horas ? "<br>" + horas : ""}${a.lugar ? "<br>📍 " + esc(a.lugar) : ""}${Array.isArray(det.punto) ? ` <a href="https://www.openstreetmap.org/?mlat=${+det.punto[0]}&mlon=${+det.punto[1]}#map=17/${+det.punto[0]}/${+det.punto[1]}" target="_blank" rel="noopener">🗺️ Ver en el mapa</a>` : ""}</div>
     ${reu}${virt}${persHtml(a)}${docs}
     ${completo && a.descripcion ? `<p style="white-space:pre-wrap">${esc(a.descripcion)}</p>` : ""}
     ${det.evento && IncStore.user() ? `<div class="quien"><a href="incidente.html?id=${encodeURIComponent(det.evento)}">🔗 Ver el evento</a></div>` : ""}
@@ -707,6 +736,10 @@ $("frm").elements.titulo.addEventListener("input", () => verMini());
 $("tipo").onchange = () => { verTipo(); verMini(); if ($("tipo").value === "futbol") { tituloPartido(); $("eqlocal").focus(); }
   else if (partido($("frm").elements.titulo.value)) $("frm").elements.titulo.value = ""; };
 
+// 🔎 Lugar: buscar el nombre del sitio en OpenStreetMap; el punto elegido queda en detalles.punto
+{ const li = $("frm").elements.lugar;
+  LugarOSM.adjuntar(li, r => { li.value = r.texto; edit.detalles = {...(edit.detalles || {}), punto:[r.lat, r.lon]}; });
+  li.addEventListener("input", () => { if (edit?.detalles?.punto) { edit.detalles = {...edit.detalles}; delete edit.detalles.punto; } }); }
 function abrir(a, fecha){
   edit = a ? structuredClone(a) : {id:crypto.randomUUID(), fecha:fecha || sel || hoy, roles:[], voluntarios:0};
   fotoNueva = null; fotoQuitada = false;
@@ -894,44 +927,96 @@ $("pfrm").onsubmit = async e => {
 let pdfLib = null;
 const cargarPdf = () => pdfLib ||= Promise.all(["vendor/html2canvas-1.4.1/html2canvas.min.js", "vendor/jspdf-2.5.1/jspdf.umd.min.js"].map(src => new Promise((ok, mal) => {
   const sc = document.createElement("script"); sc.src = src; sc.onload = ok; sc.onerror = () => { pdfLib = null; mal(new Error("no se pudo cargar " + src)); }; document.head.append(sc); })));
+// letter-style "Informe de actividades" (like the Seccional's own informes): asks for the addressee and the narrative, then lays the
+// blocks out on letter pages with the letterhead and footer, so photos are never cut between pages
+const MESL = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+const fechaCarta = d => `${d.getDate()} de ${MESL[d.getMonth()]} de ${d.getFullYear()}`;
+const plural = (n, k) => { const l = k.toLowerCase(); if (n === 1) return l; return /[aeiou]$/.test(l) ? l + "s" : /\.$/.test(l) ? l : l + "es"; };
+function resumenPersonal(a){
+  const c = new Map();
+  for (const r of a.roles || []) { if (r.veh) continue; const k = r.vol ? "Voluntario" : r.func ? "Funcionario" : r.rol || "Otro"; c.set(k, (c.get(k) || 0) + 1); }
+  const nv = (a.roles || []).filter(r => r.vol).length; if ((+a.voluntarios || 0) > nv) c.set("Voluntario", (c.get("Voluntario") || 0) + (+a.voluntarios - nv));
+  const orden = [...c].sort(([x], [y]) => (/^coordinador/i.test(x) ? -1 : x === "Voluntario" ? 1 : 0) - (/^coordinador/i.test(y) ? -1 : y === "Voluntario" ? 1 : 0));
+  const veh = (a.roles || []).filter(r => r.veh).map(r => r.nombre);
+  const partes = orden.map(([k, n]) => `${n} ${plural(n, k)}`);
+  if (veh.length) partes.push(veh.length === 1 ? `el vehículo ${veh[0]}` : `los vehículos ${veh.slice(0, -1).join(", ")} y ${veh.at(-1)}`);
+  const total = [...c.values()].reduce((x, y) => x + y, 0);
+  return {texto:partes.length > 1 ? partes.slice(0, -1).join(", ") + " y " + partes.at(-1) : partes[0] || "", total};
+}
+function introAuto(a){
+  const r = resumenPersonal(a), d = CalPersonas.duracion(a);
+  const h = t => t ? `${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}` : "";
+  return `Nos permitimos presentar el informe de acompañamiento${r.texto ? ` con ${r.texto}` : ""}, en el evento “${a.titulo.replace(/^⚽\s*/, "").toUpperCase()}”.`
+    + `${a.lugar ? ` En ${a.lugar},` : ""}${d.inicio ? ` desde las ${h(d.inicio)}${d.fin ? ` hasta las ${h(d.fin)}` : ""}` : ""} del día ${fechaLarga(a.fecha)}.${r.total > 1 ? ` Para un total de ${r.total} integrantes.` : ""}`;
+}
 async function pdfAct(a, btn){
-  const t0 = btn.textContent; btn.disabled = true; btn.textContent = "Preparando…";
-  const box = document.createElement("div");
+  const inf = a.detalles?.informe || {}, p = await Perfil.get().catch(() => ({})), f = $("infrm");
+  f.elements.lugarfecha.value = inf.lugarfecha || `Ibagué, ${fechaCarta(new Date())}`;
+  f.elements.para.value = inf.para || ""; f.elements.paracargo.value = inf.paracargo || ""; f.elements.paraciudad.value = inf.paraciudad || "Ibagué";
+  f.elements.intro.value = inf.intro || introAuto(a);
+  f.elements.desarrollo.value = inf.desarrollo ?? (a.descripcion || "");
+  f.elements.lista.checked = inf.lista !== false;
+  f.elements.firmanombre.value = inf.firmanombre || p.nombre || IncStore.handle?.() || "";
+  f.elements.firmacargo.value = inf.firmacargo || p.cargo || "Cruz Roja Colombiana Seccional Tolima";
+  $("inferr").textContent = ""; $("infdlg").returnValue = ""; $("infdlg").showModal();
+  const ok = await new Promise(r => { f.onsubmit = e => { e.preventDefault(); r(true); }; $("infdlg").addEventListener("close", () => r(false), {once:true}); });
+  if (!ok) return;
+  const datos = Object.fromEntries(["lugarfecha", "para", "paracargo", "paraciudad", "intro", "desarrollo", "firmanombre", "firmacargo"].map(k => [k, f.elements[k].value.trim()]));
+  datos.lista = f.elements.lista.checked;
+  $("infgo").disabled = true; $("infgo").textContent = "Preparando…";
+  // keep what was written with the activity (editors), so the next PDF starts from it
+  if (editor) { try { const b = {...a, detalles:{...(a.detalles || {}), informe:datos}}; delete b.creado; delete b.creado_por; await S.save(b); a.detalles = b.detalles; } catch {} }
+  const host = document.createElement("div"); host.className = "pdfcarta";
   try {
     await cargarPdf();
-    const mini = miniatura(a).replace(/loading="lazy"/g, 'crossorigin="anonymous"');
-    box.className = "pdfact";
-    // hours: start (salida de sede, else inicio) to regreso; each person's hours count only once the activity has finished
-    const d = CalPersonas.duracion(a), fin = terminada(a), gente = CalPersonas.participantes(a);
-    const f2 = t => t ? `${String(t.getDate()).padStart(2, "0")}/${String(t.getMonth() + 1).padStart(2, "0")}/${t.getFullYear()} ${hora(`${t.getHours()}:${t.getMinutes()}`)}` : "";
-    const hTxt = h => `${String(h).replace(".", ",")} ${h === 1 ? "hora" : "horas"}`;
-    const horasHtml = `<h4>Horas</h4><table><tr><th>Inicio</th><td>${esc(f2(d.inicio)) || "—"}</td><th>Fin</th><td>${esc(f2(d.fin)) || "—"}</td></tr>
-      <tr><th>Duración</th><td>${d.horas ? hTxt(d.horas) : esc(d.nota || "—")}</td><th>Estado</th><td>${fin ? "✅ Terminada" : "⏳ Aún no termina"}</td></tr></table>
-      ${gente.length ? `<table class="pers2"><tr><th>Persona</th><th>Rol</th><th>Horas de servicio</th></tr>${gente.map(p => `<tr><td>${esc(p.nombre)}</td><td>${esc(p.rol || "")}</td><td>${fin && d.horas ? hTxt(d.horas) : "pendiente"}</td></tr>`).join("")}</table>` : ""}`;
-    box.innerHTML = `<div class="ph1"><img src="emblema-seccional.jpg" alt=""><div><b>Cruz Roja Colombiana</b><br>Seccional Tolima</div><h2>Soporte de Actividad</h2></div>
-      <div class="act" style="border:0;padding:0">${mini}<div class="b">${detalleHtml(a, true).replace(/<a [^>]*>(.*?)<\/a>/g, "$1")}</div></div>${horasHtml}
-      <div class="pie">Generado el ${esc(new Date().toLocaleString("es-CO", {day:"2-digit", month:"2-digit", year:"numeric", hour:"2-digit", minute:"2-digit"}))} · ${esc(new URL("calendario.html", location.href).href)}</div>`;
-    // fotos de soporte, large (two per row), only for the team (private bucket, signed links)
     const sop = IncStore.user() ? a.detalles?.soportes || [] : [];
-    if (sop.length) { const urls = (await Promise.all(sop.map(f => S.docUrl(f.ruta).catch(() => null)))).filter(Boolean);
-      if (urls.length) box.querySelector(".pie").insertAdjacentHTML("beforebegin", `<h4>Fotos de soporte</h4><div class="sopg${urls.length === 1 ? " uno" : ""}">${urls.map(u => `<img src="${esc(u)}" crossorigin="anonymous" alt="">`).join("")}</div>`); }
-    document.body.append(box);
-    await Promise.all([...box.querySelectorAll("img")].map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; setTimeout(r, 6000); })));
-    const cv = await html2canvas(box, {scale:2, backgroundColor:"#fff", useCORS:true, logging:false});
-    const doc = new jspdf.jsPDF({unit:"pt", format:"a4"}), W = doc.internal.pageSize.getWidth() - 56, H = doc.internal.pageSize.getHeight() - 56;
-    const k = W / cv.width, alto = Math.floor(H / k);   // canvas pixels that fit on one page
-    for (let y = 0, pag = 0; y < cv.height; y += alto, pag++) {
-      const c = document.createElement("canvas"); c.width = cv.width; c.height = Math.min(alto, cv.height - y);
-      c.getContext("2d").drawImage(cv, 0, y, cv.width, c.height, 0, 0, cv.width, c.height);
-      if (pag) doc.addPage(); doc.addImage(c.toDataURL("image/jpeg", .9), "JPEG", 28, 28, W, c.height * k);
+    const urls = (await Promise.all(sop.map(x => S.docUrl(x.ruta).catch(() => null)))).filter(Boolean);
+    const firma = p.firma && /^data:/.test(p.firma) ? p.firma : "";
+    const d = CalPersonas.duracion(a), fin = terminada(a), gente = CalPersonas.participantes(a)
+      .sort((x, y) => (/^coordinador/i.test(x.rol || "") ? -1 : x.rol === "Voluntario" ? 1 : 0) - (/^coordinador/i.test(y.rol || "") ? -1 : y.rol === "Voluntario" ? 1 : 0));
+    const hTxt = h => `${String(h).replace(".", ",")} ${h === 1 ? "hora" : "horas"}`;
+    const par = t => esc(t).replace(/^(\d{1,2}:\d{2})/, "<b>$1</b>");
+    const blocks = [
+      `<p>${esc(datos.lugarfecha)}</p>`,
+      `<p style="margin-top:22px">Señor(a)<br><b>${esc(datos.para.toUpperCase() || "—")}</b>${datos.paracargo ? "<br>" + esc(datos.paracargo) : ""}</p><p>${esc(datos.paraciudad)}</p>`,
+      `<p style="margin-top:16px"><b>Asunto:</b>&nbsp;&nbsp;&nbsp;Informe de actividades.<br>Respetado(a) Señor(a):</p>`,
+      `<p class="j" style="margin-top:14px">${esc(datos.intro)}</p>`,
+    ];
+    // photos two per row, like the example; one row per block so a row is never split between pages
+    for (let i = 0; i < Math.min(urls.length, 2); i += 2) blocks.push(fotosFila(urls.slice(i, i + 2)));
+    for (const l of datos.desarrollo.split(/\n+/).map(x => x.trim()).filter(Boolean)) blocks.push(`<p class="j">${par(l)}</p>`);
+    for (let i = 2; i < urls.length; i += 2) blocks.push(fotosFila(urls.slice(i, i + 2)));
+    if (datos.lista && gente.length) {
+      blocks.push(`<p style="margin-top:12px"><b>Personal que participó</b> (${gente.length})${d.horas ? ` · ${hTxt(d.horas)} de servicio${fin ? "" : " (cuentan al terminar)"}` : ""}</p>`);
+      for (let i = 0; i < gente.length; i += 12) blocks.push(`<table class="tp">${i ? "" : "<tr><th>Rol</th><th>Nombre</th><th>Horas</th></tr>"}${gente.slice(i, i + 12).map(x => `<tr><td>${esc(x.rol || "")}</td><td>${esc(x.nombre)}</td><td>${fin && d.horas ? hTxt(d.horas) : "—"}</td></tr>`).join("")}</table>`);
     }
-    const nombre = `soporte-actividad_${a.titulo.replace(/^⚽\s*/, "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\w]+/g, "-").replace(/^-|-$/g, "").slice(0, 50)}_${fechaDM(a.fecha).replace(/\//g, "-")}.pdf`;
+    blocks.push(`<div class="firma"><p>Cordialmente.</p>${firma ? `<img src="${firma}" alt="">` : `<div style="height:60px"></div>`}<p><b>${esc(datos.firmanombre.toUpperCase())}</b><br>${esc(datos.firmacargo).replace(/\n/g, "<br>")}</p></div>`);
+    document.body.append(host);
+    const pagina = () => { const pg = document.createElement("div"); pg.className = "pg";
+      pg.innerHTML = `<div class="mh"><img src="emblema-seccional.jpg" alt=""><div><b>Cruz Roja Colombiana</b><br>Seccional Tolima</div></div><div class="cuerpo"></div>
+        <div class="mf"><div class="r"><b>Seccional Tolima</b><b>NIT 890.701.338-1</b></div><div>Calle 39 # 5 – 40 Restrepo · Teléfono: 310 255 2633</div><div>E-mail: Tolima@cruzrojacolombiana.org · Página web www.cruzrojatolima.org</div></div>`;
+      host.append(pg); return pg.querySelector(".cuerpo"); };
+    let cuerpo = pagina();
+    for (const b of blocks) {
+      const t = document.createElement("div"); t.innerHTML = b; cuerpo.append(t);
+      if (cuerpo.scrollHeight > cuerpo.clientHeight + 1 && cuerpo.children.length > 1) { t.remove(); cuerpo = pagina(); cuerpo.append(t); }
+    }
+    await Promise.all([...host.querySelectorAll("img")].map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; setTimeout(r, 8000); })));
+    const doc = new jspdf.jsPDF({unit:"pt", format:"letter"});
+    const pgs = host.querySelectorAll(".pg");
+    for (let i = 0; i < pgs.length; i++) {
+      const cv = await html2canvas(pgs[i], {scale:2, backgroundColor:"#fff", useCORS:true, logging:false});
+      if (i) doc.addPage("letter"); doc.addImage(cv.toDataURL("image/jpeg", .9), "JPEG", 0, 0, 612, 792);
+    }
+    const nombre = `informe-actividad_${a.titulo.replace(/^⚽\s*/, "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^\w]+/g, "-").replace(/^-|-$/g, "").slice(0, 50)}_${fechaDM(a.fecha).replace(/\//g, "-")}.pdf`;
     const blob = doc.output("blob"), file = new File([blob], nombre, {type:"application/pdf"});
+    $("infdlg").close();
     if (/iP(hone|ad)|Macintosh.*Mobile/.test(navigator.userAgent) && navigator.canShare?.({files:[file]})) { try { await navigator.share({files:[file], title:nombre}); } catch {} }
     else { const l = Object.assign(document.createElement("a"), {href:URL.createObjectURL(blob), download:nombre}); document.body.append(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(l.href), 30000); }
-  } catch (err) { aviso("No se pudo crear el PDF: " + err.message); }
-  box.remove(); btn.textContent = t0; btn.disabled = false;
+  } catch (err) { $("inferr").textContent = "No se pudo crear el PDF: " + err.message; if (!$("infdlg").open) aviso("No se pudo crear el PDF: " + err.message); }
+  host.remove(); $("infgo").disabled = false; $("infgo").textContent = "📄 Crear PDF";
 }
+const fotosFila = l => `<table class="fotos${l.length === 1 ? " uno" : ""}"><tr>${l.map(u => `<td><img src="${esc(u)}" crossorigin="anonymous" alt=""></td>`).join("")}${l.length === 1 ? "" : ""}</tr></table>`;
 
 // ---- sharing (WhatsApp etc.)
 async function compartir(a){

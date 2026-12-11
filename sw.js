@@ -27,9 +27,10 @@ self.addEventListener("notificationclick", e => {
 
 // ---- Planificación de operativo without signal ----
 const OP_CACHE = "operativo-v14", OP_TILES = "operativo-mapas-v1", OP_MAX_TILES = 3000;
-const isPlannerAsset = u => u.origin === self.location.origin && /\/(operativo\.html|operativo\.js|opexport\.js|opdem\.js|mapadd\.js|incstore\.js|wa\.js|voluntario-cr\.js|icon-192\.png|veredas\.js|vendor\/(supabase|leaflet-geoman|proj4|geotiff)[^/]*\/?.*)$/.test(u.pathname);
+// everything of this site that the planner page loads (its code, icons, layers): fresh with signal, the saved copy without
+const isPlannerAsset = u => u.origin === self.location.origin && (/\/operativo\.html$/.test(u.pathname) || /\.(js|mjs|css|png|svg|jpg|webp|json|geojson|wasm|woff2?)$/.test(u.pathname));
 const isPlanFile = u => /\/storage\/v1\/object\/sign\/operativos\//.test(u.pathname);
-const isLib = u => u.host === "cdnjs.cloudflare.com" && /\/leaflet\//.test(u.pathname);
+const isLib = u => (u.host === "cdnjs.cloudflare.com" && /\/leaflet\//.test(u.pathname)) || u.host === "fonts.googleapis.com" || u.host === "fonts.gstatic.com" || (u.host === "cdn.jsdelivr.net" && /\/npm\/[^/]+@\d/.test(u.pathname));
 const isTile = u => /(^|\.)(arcgisonline\.com|tile\.openstreetmap\.org|tile\.opentopomap\.org)$/.test(u.host);
 async function fromPlanner(e){
   if (e.request.mode === "navigate") return /\/operativo\.html$/.test(new URL(e.request.url).pathname);
@@ -54,7 +55,10 @@ self.addEventListener("fetch", e => {
     }
     // the page and its code: fresh when there is signal, the saved copy when there is not
     const cache = await caches.open(OP_CACHE);
-    try { const r = await fetch(e.request); if (r.ok) cache.put(e.request, r.clone()); return r; }
-    catch (err) { const hit = await cache.match(e.request, {ignoreSearch:e.request.mode === "navigate"}); if (hit) return hit; throw err; }
+    // weak signal: if the network takes more than 6 s and there is a saved copy, use the copy
+    const net = fetch(e.request).then(r => { if (r.ok) cache.put(e.request, r.clone()); return r; });
+    const copia = () => cache.match(e.request, {ignoreSearch:e.request.mode === "navigate"});
+    try { return await Promise.race([net, new Promise((ok, no) => setTimeout(async () => { const hit = await copia(); hit ? ok(hit) : net.then(ok, no); }, 6000))]); }
+    catch (err) { const hit = await copia(); if (hit) return hit; throw err; }
   })());
 });

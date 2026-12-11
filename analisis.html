@@ -158,6 +158,9 @@ select,input[type=number],input[type=text]{font:inherit;font-size:14px;padding:8
 #v3map{position:absolute;inset:0}
 .v3bar{position:absolute;left:10px;top:10px;display:flex;gap:8px;align-items:center;z-index:2}
 .v3bar .btn{box-shadow:0 2px 8px rgba(0,0,0,.25)}
+#v3sol.on{background:#ffd27a;color:#3b2500;border-color:#ffd27a}
+#v3.sol-on .v3n{display:none}
+@media (max-width:640px){#v3.sol-on .v3foot{display:none}}
 .v3t{background:rgba(11,42,91,.92);color:#fff;font-weight:600;font-size:13px;padding:6px 11px;border-radius:99px}
 .v3foot{position:absolute;left:10px;right:10px;bottom:10px;z-index:2;display:grid;gap:6px;pointer-events:none}
 .v3foot .chips{pointer-events:auto}
@@ -227,10 +230,11 @@ select,input[type=number],input[type=text]{font:inherit;font-size:14px;padding:8
   </aside>
   <div class="mapwrap"><div id="map"></div>
     <div id="v3" hidden><div id="v3map"></div>
-      <div class="v3bar"><button type="button" class="btn" id="v3x">← Volver a 2D</button><span class="v3t">🧊 Vista 3D</span></div>
+      <div class="v3bar"><button type="button" class="btn" id="v3x">← Volver a 2D</button><span class="v3t">🧊 Vista 3D</span><button type="button" class="btn" id="v3sol" title="Luz del sol a cualquier fecha y hora: sombras de edificaciones y montañas, amanecer y atardecer">☀️ Sol</button></div>
       <div class="v3foot"><div class="chips" id="v3s"></div><div id="v3n" class="v3n"></div></div></div></div>
 </div>
 <script src="analisis-abiertos.js?v=3"></script>
-<script src="analisis.js?v=10"></script>
+<script src="sol3d.js?v=1"></script>
+<script src="analisis.js?v=11"></script>
 </body>
 </html>

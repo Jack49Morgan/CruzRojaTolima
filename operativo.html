@@ -29,7 +29,8 @@
 <script src="vientoterreno.js?v=4" data-export="drop"></script>
 <script src="deslizatrigrs.js?v=2" data-export="drop"></script>
 <script src="firms.js?v=3" data-export="drop"></script>
-<script src="edif3d.js?v=6" data-export="drop" defer></script>
+<script src="sol3d.js?v=1" data-export="drop" defer></script>
+<script src="edif3d.js?v=7" data-export="drop" defer></script>
 <style>
 :root{
   --bg:#f4f6f5; --panel:#fff; --fg:#17221f; --muted:#5c6b66; --line:#d6dcda;
@@ -371,6 +372,7 @@ body.sprint .vtpanel .vtbtns,body.sprint .vtpanel .vtx,body.sprint .vtpanel .vth
   <button class="btn ed" id="seguirbtn" type="button" hidden title="Enviar un enlace a alguien en el terreno para ver su ubicación y su recorrido por GPS en este mapa">📡 Seguir en campo</button>
   <button class="btn ed" id="evbtn" type="button" hidden title="Vincular un evento del SAT y ver sus actualizaciones al lado del plan">🚨 Evento</button>
   <button class="btn ed" id="xlsbtn" type="button" hidden title="Excel con el plan (SCI 201, recursos con horas, elementos y recorridos con coordenadas) y el informe de cada evento vinculado">📊 Excel</button>
+  <button class="btn" id="actbtn" type="button" hidden title="Traer lo último que el coordinador puso en el mapa">⟳ <span class="hide-s">Actualizar</span></button>
   <button class="btn" id="dlbtn" type="button" hidden title="GeoPDF, GeoTIFF y KML para usar en el terreno (QField, QGIS, Google Earth)">⬇ Mapa</button>
   <button class="btn hide-s" id="printbtn" type="button" hidden title="Imprimir el mapa y la información del operativo">🖨️</button>
   <button class="btn" id="loginbtn" type="button" hidden>Entrar (equipo)</button>
@@ -458,10 +460,12 @@ async function start(){
     // the last copy is kept on this phone, so the link still opens without signal in the field
     const KEY = "satTolima.op." + TOKEN, saved = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
     let r = null, offline = false;
-    try { if (!IncStore.remote) throw new Error("sin conexión"); r = await OpStore.shared(TOKEN); }
+    // weak signal: after 8 s use the copy kept on this phone instead of waiting
+    try { if (!IncStore.remote || navigator.onLine === false) throw new Error("sin conexión");
+      r = await Promise.race([OpStore.shared(TOKEN), new Promise((_, no) => setTimeout(() => no(new Error("la señal es muy débil")), saved() ? 8e3 : 25e3))]); }
     catch (e) { r = saved(); offline = true; if (!r) return fail("No se pudo abrir el enlace (" + e.message + "). Ábralo una vez con señal para guardarlo en este celular."); }
     if (!r) { try { localStorage.removeItem(KEY); } catch {} return fail("Este enlace ya venció o fue quitado. Pida uno nuevo a la Cruz Roja."); }
-    if (!offline) try { localStorage.setItem(KEY, JSON.stringify(r)); } catch {}
+    if (!offline) try { localStorage.setItem(KEY, JSON.stringify({...r, guardado:new Date().toISOString()})); } catch {}
     plan = r.plan; canEdit = false; modo = "nube"; OFFLINE = offline; APORTES = !!r.aportes; COORD = !!r.coordinador;
     urls = offline ? offlineUrls() : await OpStore.urls(OpStore.filesOf(plan)).catch(() => offlineUrls());
     return openPlan();
@@ -554,13 +558,13 @@ function openPlan(){
   analisisControl();
   $("#dlbtn").hidden = false;
   if (OFFLINE) { $("#saved").hidden = false; setSaved("Sin señal · copia guardada en este celular"); }
-  else if (COORD) { $("#saved").hidden = false; setSaved("👷 Enlace del coordinador"); }
+
   const north = L.control({position:"topright"}); north.onAdd = () => L.DomUtil.create("div", "north"); north.addTo(map);
   north.getContainer().innerHTML = "▲<br>N";
   lgd = L.control({position:"bottomleft"}); lgd.onAdd = () => { const c = L.DomUtil.create("div", "lgd" + (matchMedia("(max-width:900px)").matches ? " min" : "")); L.DomEvent.disableClickPropagation(c); L.DomEvent.disableScrollPropagation(c); return c; }; lgd.addTo(map);
   if (d.vista) map.setView(d.vista.c, d.vista.z); else fitAll(true);
   if (canEdit) { map.on("moveend", () => { d.vista = {c:[+map.getCenter().lat.toFixed(6), +map.getCenter().lng.toFixed(6)], z:map.getZoom()}; save(); }); initDraw(); }
-  drawOrthos(); drawVectors(); drawElems(); drawFotos(); panes(); campoStart(); altReadout(); evStart(); if (canEdit) { vivosCargar(); setInterval(vivosCargar, 30e3); }
+  drawOrthos(); drawVectors(); drawElems(); drawFotos(); panes(); campoStart(); altReadout(); evStart(); if (TOKEN) linkRefrescoStart(); if (canEdit) { vivosCargar(); setInterval(vivosCargar, 30e3); }
   $$(".tabs [data-tab]").forEach(b => b.onclick = () => { $$(".tabs [data-tab]").forEach(x => x.classList.toggle("on", x === b));
     $$(".pane").forEach(p => p.hidden = p.id !== "p-" + b.dataset.tab); $("#side").classList.remove("min"); sideTxt();
     if (matchMedia("(max-width:900px)").matches && !$("#evbox").hidden && !$("#evbox").classList.contains("min")) { $("#evbox").classList.add("min"); evDraw(); } setTimeout(() => map.invalidateSize(), 50); });
@@ -1315,7 +1319,7 @@ function analisisControl(){
 }
 function paneCapas(){
   const p = $("#p-capas"), d = D();
-  p.innerHTML = `<h3>Mapa base</h3><div class="bases">${BASES.map(b => `<label><input type="radio" name="base" value="${b.id}" ${b.id === d.base ? "checked" : ""}>${esc(b.n)}</label>`).join("")}</div>
+  p.innerHTML = `${EMBED ? "" : `<div class="note" style="border-left-color:var(--navy)">📴 <b>Sin señal en el terreno:</b> el plan queda guardado en este celular. Para el mapa base, acerque la zona del operativo y pulse <button class="btn sm" type="button" id="guardarmapa">📥 Guardar mapa sin señal</button></div>`}<h3>Mapa base</h3><div class="bases">${BASES.map(b => `<label><input type="radio" name="base" value="${b.id}" ${b.id === d.base ? "checked" : ""}>${esc(b.n)}</label>`).join("")}</div>
     <h3>Ortomosaicos y modelos de elevación del dron</h3>${d.capas.map(c => `<div class="lay" data-id="${c.id}"><div class="hd"><input type="checkbox" ${c.visible !== false ? "checked" : ""} title="Mostrar"><b>${c.dem ? "⛰️" : "🛰️"} ${esc(c.nombre)}</b>${c.dem ? `<button class="btn sm" data-a="vol" type="button" title="Medir un volumen sobre este modelo">📦</button>` : ""}<button class="btn sm" data-a="z" type="button" title="Acercar">🔍</button>${canEdit ? `<button class="btn sm ed" data-a="rm" type="button" title="Quitar">🗑️</button>` : ""}</div>
       ${c.dem ? `<div class="muted small"><span class="ramp" style="background:${OpDem.rampCss()}"></span>${esc(DEM_TIPOS[c.dem.tipo] || "Modelo de elevación")} · ${OpDem.fmtZ(c.dem.zmin)} a ${OpDem.fmtZ(c.dem.zmax)}</div>` : ""}
       <div class="muted small">${(c.gsd * 100).toFixed(1).replace(".", ",")} cm/px · ${c.ancho}×${c.alto} px${c.tam ? " · " + OpUtil.fmtMB(c.tam) : ""}${c.proj ? " · origen " + esc(c.proj) : ""}</div>
@@ -1334,6 +1338,7 @@ function paneCapas(){
     ${campoOn() ? `<label class="small" style="display:block"><input type="checkbox" id="vc2" ${map.hasLayer(campoGroup) ? "checked" : ""}> Aportes de campo</label>` : ""}
     ${!EMBED ? `<h3 class="ed">Exportar</h3><div class="ed" style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm" type="button" id="xgeo">⬇ GeoJSON</button><button class="btn sm" type="button" id="xkml">⬇ KML (Google Earth)</button></div>` : ""}`;
   p.querySelectorAll("[name=base]").forEach(r => r.onchange = () => { setBase(r.value); save(); });
+  $("#guardarmapa")?.addEventListener("click", () => guardarMapa());
   p.querySelectorAll(".lay:not(.vec)").forEach(el => { const c = d.capas.find(x => x.id === el.dataset.id);
     el.querySelector("[type=checkbox]").onchange = ev => { c.visible = ev.target.checked; ev.target.checked ? lyrOrtho[c.id].addTo(orthoGroup) : orthoGroup.removeLayer(lyrOrtho[c.id]); legend(); save(); };
     el.querySelector("[type=range]").oninput = ev => { c.opacidad = +ev.target.value; lyrOrtho[c.id].eachLayer(l => l.setOpacity(c.opacidad)); save(); };
@@ -2403,6 +2408,69 @@ const vivoBadge = e => { const v = recVivo(e); return v ? `<i class="vivo ${v.pe
 function recVivoRefrescar(){
   const sig = recMapa().map(e => { const v = recVivo(e); return e.id + (v ? v.perdido ? "x" : v.est + (v.est === "on" ? "" : Math.round(v.min / 10)) : "-"); }).join();
   if (sig === vivoSig) return; vivoSig = sig; drawElems();
+}
+
+// ---------- enlace compartido: ⟳ Actualizar trae lo nuevo del coordinador (también solo, cada 30 s); sin señal sigue con la copia guardada ----------
+let actBusy = false, actUlt = null;
+const actKey = () => "satTolima.op." + TOKEN;
+const actHora = s => new Date(s).toLocaleTimeString("es-CO", {timeZone:"America/Bogota", hour:"2-digit", minute:"2-digit", hour12:false});
+function actChip(){
+  const g = LS.get(actKey())?.guardado;
+  $("#saved").hidden = false;
+  $("#actbtn").innerHTML = `${OFFLINE ? "📴 " : ""}⟳ <span class="hide-s">Actualizar</span>`;
+  $("#actbtn").title = OFFLINE ? `Sin señal: está viendo la copia guardada en este celular${g ? " (" + actHora(g) + ")" : ""}. Toque para intentar traer lo último.` : "Traer lo último que el coordinador puso en el mapa";
+  if (OFFLINE) setSaved(`📴 Sin señal · copia${g ? " de las " + actHora(g) : " guardada"}`, true);
+  else setSaved((COORD ? "👷 Coordinador · " : "") + `Al día ${actHora(actUlt || Date.now())}`);
+}
+function linkRefrescoStart(){
+  $("#actbtn").hidden = false; $("#actbtn").onclick = () => linkRefrescar(true);
+  actUlt = OFFLINE ? null : new Date().toISOString(); actChip();
+  // first time with signal: quietly keep the map around the plan on this phone (a few hundred tiles)
+  if (!OFFLINE && !LS.get(actKey() + ".mapa")) setTimeout(() => guardarMapa(true).then(() => LS.set(actKey() + ".mapa", 1)).catch(() => {}), 4000);
+  setInterval(() => { if (document.visibilityState === "visible") linkRefrescar(); }, 30e3);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") linkRefrescar(); });
+  addEventListener("online", () => linkRefrescar());
+  addEventListener("offline", () => { OFFLINE = true; actChip(); });
+}
+async function linkRefrescar(aMano){
+  if (actBusy) return; actBusy = true; const b = $("#actbtn"); if (aMano) b.classList.add("on");
+  try {
+    if (navigator.onLine === false) throw new Error("sin señal");
+    const r = await Promise.race([OpStore.shared(TOKEN), new Promise((_, no) => setTimeout(() => no(new Error("la señal es muy débil")), 12e3))]);
+    if (!r) { aviso("Este enlace ya venció o fue quitado. Pida uno nuevo a la Cruz Roja."); return; }
+    const antes = plan.actualizado, cambio = r.plan.actualizado !== antes || JSON.stringify(r.plan.datos) !== JSON.stringify(plan.datos);
+    LS.set(actKey(), {...r, guardado:new Date().toISOString()});
+    OFFLINE = false; actUlt = new Date().toISOString(); APORTES = !!r.aportes; COORD = !!r.coordinador;
+    if (cambio) {
+      const nuevos = OpStore.filesOf(r.plan).filter(f => !urls[f]);
+      if (nuevos.length) Object.assign(urls, await OpStore.urls(nuevos).catch(() => ({})));
+      const base = D().base; plan = r.plan; const d = D(); d.info ||= {}; d.capas ||= []; d.fotos ||= []; d.elementos ||= []; d.vectores ||= [];
+      setTitle(); if (d.base !== base) setBase(d.base || "sat");
+      drawOrthos(); drawVectors(); drawElems(); drawFotos(); panes(); evCargar();
+      toast(aMano ? "Mapa actualizado con lo último del coordinador" : "🧭 El coordinador actualizó el mapa");
+    } else if (aMano) toast("Ya tiene lo último ✓");
+    campoPoll();
+  } catch (e) {
+    OFFLINE = true; if (aMano) toast(`📴 ${e.message === "sin señal" ? "Sin señal" : "No se pudo actualizar (" + e.message + ")"}: sigue con la copia guardada en este celular`);
+  } finally { actBusy = false; b.classList.remove("on"); actChip(); }
+}
+// 📥 guardar el mapa base de la zona del plan en este celular (los mosaicos quedan en la copia del service worker)
+async function guardarMapa(callado){
+  const b = BASES.find(x => x.id === D().base) || BASES[0];
+  if (!b.tpl) return aviso("Este mapa base no se puede guardar. Elija otro en Capas.");
+  const bb = L.latLngBounds([]); try { bb.extend(map.getBounds()); } catch {}
+  const z0 = Math.max(10, Math.floor(map.getZoom()) - (callado ? 1 : 2)), z1 = Math.min(b.max || 18, callado ? Math.floor(map.getZoom()) + 2 : 18), tope = callado ? 400 : 2500;
+  const t2 = (lat, lon, z) => { const n = 2 ** z, r = lat * Math.PI / 180; return [Math.floor((lon + 180) / 360 * n), Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n)]; };
+  const urlsT = [];
+  for (let z = z0; z <= z1 && urlsT.length < tope; z++) { const [x0, y0] = t2(bb.getNorth(), bb.getWest(), z), [x1, y1] = t2(bb.getSouth(), bb.getEast(), z);
+    for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) urlsT.push(b.tpl.replace("{s}", "abc"[(x + y) % 3]).replace("{z}", z).replace("{x}", x).replace("{y}", y)); }
+  if (callado) urlsT.length = Math.min(urlsT.length, tope);
+  else if (urlsT.length >= 2500 && !await askBox("La zona es grande: se guardarán 2.500 mosaicos (unos 40 MB). Para menos, acerque el mapa a la zona del operativo. ¿Seguir?", {ok:"Guardar"})) return;
+  let ok = 0, n = 0; const msg = () => callado || toast(`📥 Guardando el mapa sin señal… ${Math.round(n / urlsT.length * 100)} %`);
+  const cola = [...urlsT]; msg();
+  await Promise.all(Array.from({length:6}, async () => { while (cola.length) { const u = cola.shift();
+    try { const r = await fetch(u, {mode:"no-cors"}); if (r.ok || r.type === "opaque") ok++; } catch {} if (++n % 40 === 0) msg(); } }));
+  if (!callado) toast(`📥 Mapa guardado para usar sin señal: ${ok} mosaicos (zoom ${z0} a ${z1}) de esta zona`);
 }
 function dialog(title, body, btns){
   $("#dlgt").textContent = title; $("#dlgb").innerHTML = body;
