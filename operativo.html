@@ -29,6 +29,7 @@
 <script src="vientoterreno.js?v=4" data-export="drop"></script>
 <script src="deslizatrigrs.js?v=2" data-export="drop"></script>
 <script src="firms.js?v=3" data-export="drop"></script>
+<script src="lugar-osm.js?v=1" data-export="drop"></script>
 <script src="sol3d.js?v=1" data-export="drop" defer></script>
 <script src="edif3d.js?v=7" data-export="drop" defer></script>
 <style>
@@ -195,6 +196,11 @@ body.campo .leaflet-bottom.leaflet-left{bottom:96px}
 .cam{position:relative}
 .cam .cone{position:absolute;left:50%;top:50%;width:0;height:0;border-left:11px solid transparent;border-right:11px solid transparent;border-bottom:22px solid #ffffffb0;transform-origin:50% 100%;margin-left:-11px;margin-top:-22px}
 .cam .dot{position:absolute;inset:4px;border-radius:50%;background:#111;border:2px solid #fff;display:grid;place-items:center;font-size:10px;box-shadow:0 1px 4px #0008}
+.limlbl{transform:translate(-50%,-50%);white-space:nowrap;font:700 12px/1.1 var(--sans);color:#0b2a5b;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 2px #fff;pointer-events:none}
+.limlbl.v{font:600 11px/1.1 var(--sans);color:#5a3608}
+#buscabox{position:absolute;left:54px;top:10px;z-index:1002;width:min(380px,calc(100% - 70px));background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 2px 14px #0004;padding:8px 10px}
+#buscabox .bh{display:flex;align-items:center;gap:6px;margin-bottom:6px}#buscabox .bh b{flex:1}#buscabox input{width:100%}
+.buscapin{font-size:28px;line-height:1;filter:drop-shadow(0 1px 2px #0008)}
 .zlbl{font:700 12px/1.1 var(--sans);color:#111;text-shadow:0 0 3px #fff,0 0 3px #fff;white-space:nowrap;background:none;border:0}
 .leaflet-popup-content{font:13.5px/1.4 var(--sans);margin:10px 12px}
 .leaflet-popup-content .pt{font-weight:600;font-size:14.5px}
@@ -563,6 +569,7 @@ function openPlan(){
   setBase(d.base || "sat");
   L.control.scale({imperial:false, maxWidth:160}).addTo(map);
   gpsControl();
+  buscarControl();
   analisisControl();
   $("#dlbtn").hidden = canEdit;   // the team finds it in 🔗 Compartir > Descargar
   if (OFFLINE) { $("#saved").hidden = false; setSaved("Sin señal · copia guardada en este celular"); }
@@ -572,7 +579,7 @@ function openPlan(){
   lgd = L.control({position:"bottomleft"}); lgd.onAdd = () => { const c = L.DomUtil.create("div", "lgd" + (matchMedia("(max-width:900px)").matches ? " min" : "")); L.DomEvent.disableClickPropagation(c); L.DomEvent.disableScrollPropagation(c); return c; }; lgd.addTo(map);
   if (d.vista) map.setView(d.vista.c, d.vista.z); else fitAll(true);
   if (canEdit) { map.on("moveend", () => { d.vista = {c:[+map.getCenter().lat.toFixed(6), +map.getCenter().lng.toFixed(6)], z:map.getZoom()}; save(); }); initDraw(); }
-  drawOrthos(); drawVectors(); drawElems(); drawFotos(); panes(); campoStart(); altReadout(); evStart(); if (TOKEN) linkRefrescoStart(); if (canEdit) { vivosCargar(); setInterval(vivosCargar, 30e3); }
+  drawOrthos(); drawVectors(); drawElems(); drawFotos(); drawLimites(); panes(); campoStart(); altReadout(); evStart(); if (TOKEN) linkRefrescoStart(); if (canEdit) { vivosCargar(); setInterval(vivosCargar, 30e3); }
   $$(".tabs [data-tab]").forEach(b => b.onclick = () => { $$(".tabs [data-tab]").forEach(x => x.classList.toggle("on", x === b));
     $$(".pane").forEach(p => p.hidden = p.id !== "p-" + b.dataset.tab); $("#side").classList.remove("min"); sideTxt();
     if (matchMedia("(max-width:900px)").matches && !$("#evbox").hidden && !$("#evbox").classList.contains("min")) { $("#evbox").classList.add("min"); evDraw(); } setTimeout(() => map.invalidateSize(), 50); });
@@ -1188,6 +1195,7 @@ function legend(){
       ? `<div class="r"><span class="sw" style="background:${OpDem.rampCss()}"></span>${esc(x.nombre)} <span class="muted">(${OpDem.fmtZ(x.dem.zmin)} a ${OpDem.fmtZ(x.dem.zmax)})</span></div>`
       : `<div class="r"><span class="sw" style="background:linear-gradient(135deg,#6a8b5a,#b9a77c)"></span>${esc(x.nombre)} <span class="muted">(${(x.gsd * 100).toFixed(0)} cm/px)</span></div>`),
     ...D().vectores.filter(v => v.visible !== false).map(v => `<div class="r"><span class="sw" style="background:${v.c}${Math.round((v.o ?? .2) * 255).toString(16).padStart(2, "0")};border-color:${v.c}"></span>${esc(v.n)}</div>`),
+    ...Object.entries(LIM).filter(([k]) => (D().limites || {})[k]).map(([, l]) => `<div class="r"><span class="sw ln" style="background:${l.c}"></span>${esc(l.n)}</div>`),
     ...used.map(k => `<div class="r">${swatch(k)}${esc(k.n)}</div>`),
     ...(D().fotos.some(f => f.lat != null) ? [`<div class="r"><span class="sw pt" style="background:#111">📷</span>Foto (el cono indica hacia dónde mira)</div>`] : []),
     ...campoTipos().map(t => `<div class="r"><span class="sw sy">${campoSymbol(t, 20)}</span>${esc(OP_CAMPO[t].n)}</div>`),
@@ -1334,6 +1342,8 @@ function paneCapas(){
       <label class="small" style="display:flex;gap:6px;align-items:center">Transparencia <input type="range" min="0.2" max="1" step="0.05" value="${c.opacidad ?? 1}"></label></div>`).join("") || `<div class="muted small">Sin ortomosaicos ni modelos de elevación.</div>`}
     ${canEdit ? `<div class="ed" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button class="btn" type="button" id="addorto">＋ Ortomosaico (GeoTIFF)</button><button class="btn" type="button" id="adddem" title="DSM o DTM de ODM/WebODM, DJI Terra o Pix4D, o un DEM">＋ Modelo de elevación (DSM/DTM)</button></div>
       <div class="muted small ed">Con un modelo de elevación puede medir volúmenes: 📦 en la capa, o la herramienta <b>Volumen</b> en Mapa.</div>` : ""}
+    <h3>Límites</h3>${Object.entries(LIM).map(([k, l]) => `<label class="small" style="display:flex;gap:7px;align-items:center;margin:3px 0"><input type="checkbox" data-lim="${k}" ${(d.limites || {})[k] ? "checked" : ""}><span class="sw ln" style="background:${l.c}"></span>${l.n}</label>`).join("")}
+    <div class="muted small">Toque un municipio o una vereda para ver su nombre. Para buscar un sitio por su nombre use 🔎 en el mapa.</div>
     <h3>Capas importadas (KML, SHP)</h3>${d.vectores.map(v => `<div class="lay vec" data-id="${v.id}"><div class="hd"><input type="checkbox" ${v.visible !== false ? "checked" : ""} title="Mostrar"><span class="sw" style="background:${v.c}55;border-color:${v.c}"></span><b>${esc(v.n)}</b><button class="btn sm" data-a="z" type="button" title="Acercar">🔍</button>${canEdit ? `<button class="btn sm ed" data-a="st" type="button" title="Color y etiquetas">🎨</button><button class="btn sm ed" data-a="rm" type="button" title="Quitar">🗑️</button>` : ""}</div>
       <div class="muted small">${vecResumen(v)}${v.origen ? " · " + esc(v.origen) : ""}</div></div>`).join("") || `<div class="muted small">Sin capas importadas.</div>`}
     ${canEdit ? `<label class="btn ed mfile" style="margin-top:6px">📂 Importar KML, KMZ, SHP o GeoJSON<input type="file" id="vecfile" multiple hidden accept=".kml,.kmz,.zip,.shp,.dbf,.prj,.cpg,.shx,.geojson,.json"></label>
@@ -1364,6 +1374,7 @@ function paneCapas(){
     el.querySelector("[data-a=rm]")?.addEventListener("click", async () => { if (!await ask(`¿Quitar la capa "${v.n}"?`)) return;
       d.vectores = d.vectores.filter(x => x !== v); save(); drawVectors(); panes(); }); });
   $("#tabcapas")?.addEventListener("click", tableroDialog);
+  p.querySelectorAll("[data-lim]").forEach(i => i.onchange = () => limToggle(i.dataset.lim, i.checked));
   $("#an3d").onclick = abrir3D;
   $("#anfire").onclick = abrirIncendio;
   $("#antrigrs").onclick = abrirDeslizamientos;
@@ -1377,6 +1388,92 @@ function paneCapas(){
   $("#vc2")?.addEventListener("change", ev => ev.target.checked ? campoGroup.addTo(map) : map.removeLayer(campoGroup));
   $("#xgeo")?.addEventListener("click", () => download(new Blob([JSON.stringify(geojson(), null, 1)], {type:"application/geo+json"}), fname("geojson")));
   $("#xkml")?.addEventListener("click", () => download(new Blob([kml()], {type:"application/vnd.google-earth.kml+xml"}), fname("kml")));
+}
+// ---------- 🗺️ Límites: departamento, municipios y veredas (DANE 2020, los mismos del tablero) y 🔎 buscar un lugar (OpenStreetMap) ----------
+// Se cargan al prender la capa (veredas.js + limites-tolima.js); lo que se prende queda en el plan (D().limites) para quien lo abra
+let limG = null, limData = null, limBusy = null, buscaMk = null;
+const LIM = {dep:{n:"Departamento del Tolima", c:"#c8102e"}, mun:{n:"Municipios", c:"#0b2a5b"}, ver:{n:"Veredas (DANE 2020)", c:"#7a4b12"}};
+const limDec = s => { const out = []; let i = 0, x = 0, y = 0;
+  const nx = () => { let r = 0, sh = 0, b; do { b = s.charCodeAt(i++) - 63; r |= (b & 31) << sh; sh += 5; } while (b >= 32); return r & 1 ? ~(r >> 1) : r >> 1; };
+  while (i < s.length) { y += nx(); x += nx(); out.push([y / 1e4, x / 1e4]); } return out; };
+const limCentro = rings => { let s = 90, n = -90, w = 180, e = -180, best = null, a = -1;
+  for (const r of rings) { let rs = 90, rn = -90, rw = 180, re = -180; for (const [la, ln] of r) { rs = Math.min(rs, la); rn = Math.max(rn, la); rw = Math.min(rw, ln); re = Math.max(re, ln); }
+    const ar = (rn - rs) * (re - rw); if (ar > a) { a = ar; best = [rs, rn, rw, re]; } }
+  [s, n, w, e] = best; return [(s + n) / 2, (w + e) / 2]; };
+async function limCargar(){
+  if (limData) return limData;
+  return limBusy ||= (async () => {
+    const load = src => new Promise(r => { const sc = document.createElement("script"); sc.src = src; sc.onload = r; sc.onerror = r; document.head.append(sc); });
+    if (!window.incVeredasOf) await load("veredas.js");
+    if (!window.TOLIMA_DEP) await load("limites-tolima.js");
+    let V = null; try { V = INC_VEREDAS; } catch {}
+    if (!V || !window.TOLIMA_DEP) { limBusy = null; throw new Error("No se pudieron cargar los límites. Con señal, ábralos una vez y quedan guardados en el celular."); }
+    const mun = V.mb.map(([m, rs]) => { const rings = rs.map(limDec); return {n:V.m[m], rings, c:limCentro(rings)}; });
+    const ver = V.f.map(([m, n, ps]) => { const polys = ps.map(p => p.map(limDec)); return {n:n.trim(), m:V.m[m], polys, c:limCentro(polys.map(p => p[0]))}; });
+    return limData = {dep:TOLIMA_DEP, mun, ver};
+  })();
+}
+async function drawLimites(){
+  const on = D().limites || {};
+  if (!limG) { map.createPane("limites").style.zIndex = 390; map.createPane("limlbl").style.zIndex = 640; map.getPane("limlbl").style.pointerEvents = "none";
+    limG = {r:L.canvas({pane:"limites", padding:.3}), dep:null, mun:null, ver:null, lbl:L.layerGroup().addTo(map)};
+    map.on("zoomend moveend", limEtiquetas); }
+  for (const k of ["dep", "mun", "ver"]) if (!on[k] && limG[k]) { map.removeLayer(limG[k]); }
+  if (!on.dep && !on.mun && !on.ver) return limEtiquetas();
+  let d; try { d = await limCargar(); } catch (e) { return toast(e.message); }
+  const pop = (ev, html) => { if (drawing) return; L.DomEvent.stop(ev); L.popup({maxWidth:260}).setLatLng(ev.latlng).setContent(html).openOn(map); };
+  if (on.ver) (limG.ver ||= L.layerGroup(d.ver.map(v => L.polygon(v.polys, {renderer:limG.r, pane:"limites", color:LIM.ver.c, weight:1, opacity:.8, dashArray:"3 3", fill:true, fillOpacity:0})
+      .on("click", ev => pop(ev, `<div class="pt">Vereda ${esc(v.n)}</div><div class="muted small">${esc(v.m)} · Tolima · DANE 2020</div>`))))).addTo(map);
+  if (on.mun) (limG.mun ||= L.layerGroup(d.mun.map(m => L.polygon(m.rings, {renderer:limG.r, pane:"limites", color:LIM.mun.c, weight:2, opacity:.9, fill:!on.ver, fillOpacity:0})
+      .on("click", ev => pop(ev, `<div class="pt">${esc(m.n)}</div><div class="muted small">Municipio · Tolima</div>`))))).addTo(map);
+  if (on.dep) (limG.dep ||= L.layerGroup(d.dep.map(p => L.polygon(p, {renderer:limG.r, pane:"limites", color:LIM.dep.c, weight:3.5, opacity:.9, fill:false, interactive:false})))).addTo(map);
+  // the vereda layer sits under the municipios: when both are on, a tap gives the vereda
+  if (on.mun) limG.mun.eachLayer(l => l.setStyle({fill:!on.ver, fillOpacity:0}));
+  limEtiquetas();
+}
+// names: municipios from zoom 9 to 13, veredas from zoom 13 (only those in view, up to 150)
+function limEtiquetas(){
+  if (!limG) return; limG.lbl.clearLayers();
+  const on = D().limites || {}; if (!limData) return;
+  const z = map.getZoom(), b = map.getBounds().pad(.1), lbl = (c, t, cls) => L.marker(c, {pane:"limlbl", interactive:false, keyboard:false,
+    icon:L.divIcon({className:"", iconSize:null, html:`<div class="limlbl ${cls}">${esc(t)}</div>`})}).addTo(limG.lbl);
+  if (on.mun && z >= 8.5 && (z < 13 || !on.ver)) limData.mun.forEach(m => b.contains(m.c) && lbl(m.c, m.n, "m"));
+  if (on.ver && z >= 13) limData.ver.filter(v => b.contains(v.c)).slice(0, 150).forEach(v => lbl(v.c, v.n, "v"));
+}
+function limToggle(k, v){ const d = D(); d.limites = {...(d.limites || {}), [k]:!!v}; drawLimites(); legend(); if (canEdit) save(); }
+// 🔎 buscar un lugar del Tolima en OpenStreetMap y llevar el mapa ahí
+function buscarControl(){
+  const c = L.control({position:"topleft"});
+  c.onAdd = () => { const d = L.DomUtil.create("div", "leaflet-bar"), a = L.DomUtil.create("a", "", d);
+    a.href = "#"; a.setAttribute("role", "button"); a.textContent = "🔎"; a.title = "Buscar un lugar (OpenStreetMap)"; a.style.fontSize = "15px";
+    L.DomEvent.on(a, "click", e => { L.DomEvent.stop(e); buscarAbrir(); }); L.DomEvent.disableClickPropagation(d); return d; };
+  c.addTo(map);
+}
+function buscarAbrir(){
+  let box = $("#buscabox");
+  if (box) { box.hidden = !box.hidden; if (!box.hidden) box.querySelector("input").focus(); return; }
+  box = document.createElement("div"); box.id = "buscabox";
+  box.innerHTML = `<div class="bh"><b>🔎 Buscar un lugar</b><button type="button" class="btn sm" data-x title="Cerrar">✕</button></div><input type="search" placeholder="Vereda, barrio, sitio, puente, escuela…" enterkeyhint="search" autocomplete="off">`;
+  $("#mapwrap").append(box); L.DomEvent.disableClickPropagation(box); L.DomEvent.disableScrollPropagation(box);
+  box.querySelector("[data-x]").onclick = () => box.hidden = true;
+  const inp = box.querySelector("input");
+  if (typeof LugarOSM !== "undefined") LugarOSM.adjuntar(inp, r => buscarIr(r));
+  else box.insertAdjacentHTML("beforeend", `<div class="muted small">La búsqueda no está disponible en este archivo.</div>`);
+  inp.focus();
+}
+function buscarIr(r){
+  $("#buscabox").hidden = true;
+  if (buscaMk) map.removeLayer(buscaMk);
+  buscaMk = L.marker([r.lat, r.lon], {zIndexOffset:2000, icon:L.divIcon({className:"", iconSize:[30, 30], iconAnchor:[15, 28], html:`<div class="buscapin">📍</div>`})}).addTo(map);
+  const html = `<div class="pt">${esc(r.nombre)}</div><div class="muted small">${esc(r.detalle || r.texto)}</div>
+    <div class="muted small" style="font-family:var(--mono)">${r.lat.toFixed(6)}, ${r.lon.toFixed(6)}</div>
+    <div class="pb">${canEdit ? `<button class="btn sm" data-a="pt">🏷️ Poner el nombre en el mapa</button>` : ""}<button class="btn sm" data-a="q">Quitar</button></div><div class="muted small">Datos © OpenStreetMap</div>`;
+  buscaMk.bindPopup(html, {maxWidth:280}).on("popupopen", ev => { const el = ev.popup.getElement();
+    el.querySelector("[data-a=q]").onclick = () => { map.removeLayer(buscaMk); buscaMk = null; };
+    el.querySelector("[data-a=pt]")?.addEventListener("click", () => { map.removeLayer(buscaMk); buscaMk = null;
+      snap(); D().elementos.push({id:OpUtil.uid(), cat:"texto", nombre:r.nombre, g:{t:"pt", c:[r.lat, r.lon]}}); save(); drawElems(); panes(); }); });
+  map.flyTo([r.lat, r.lon], Math.max(map.getZoom(), 16), {duration:.8});
+  map.once("moveend", () => buscaMk?.openPopup());
 }
 // ---------- capas importadas: KML / KMZ / shapefile / GeoJSON (lector de Crear mapa, mapadd.js) ----------
 // una capa: {id, n, c, w, o, lb, visible, origen, campos, f:[{t:"p"|"l"|"a", n, g, a?:{atributos}}]} con coordenadas [lat, lon]
@@ -2469,7 +2566,7 @@ async function linkRefrescar(aMano){
       if (nuevos.length) Object.assign(urls, await OpStore.urls(nuevos).catch(() => ({})));
       const base = D().base; plan = r.plan; const d = D(); d.info ||= {}; d.capas ||= []; d.fotos ||= []; d.elementos ||= []; d.vectores ||= [];
       setTitle(); if (d.base !== base) setBase(d.base || "sat");
-      drawOrthos(); drawVectors(); drawElems(); drawFotos(); panes(); evCargar();
+      drawOrthos(); drawVectors(); drawElems(); drawFotos(); drawLimites(); panes(); evCargar();
       toast(aMano ? "Mapa actualizado con lo último del coordinador" : "🧭 El coordinador actualizó el mapa");
     } else if (aMano) toast("Ya tiene lo último ✓");
     campoPoll();
