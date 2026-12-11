@@ -8,7 +8,7 @@ on:
     - cron: "41 */3 * * *"
   workflow_dispatch:
   push:
-    branches: [main, claude/project-thread-78u783]
+    branches: [main]
     paths:
       - .github/workflows/convocatorias.yml
       - tools/convocatorias.py
