@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="copyright" content="© 2026 Cruz Roja Colombiana, Seccional Tolima. Todos los derechos reservados.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Convocatorias · SAT Tolima</title>
+<meta name="theme-color" content="#c8102e">
+<meta name="robots" content="noindex">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="alternate" type="application/rss+xml" title="SAT Tolima · Convocatorias" href="data/convocatorias.xml">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<script src="vendor/supabase-2.118.0.min.js"></script>
+<script src="incstore.js?v=41"></script>
+<style>
+:root{
+  --bg:#f4f6f5; --panel:#fff; --fg:#17221f; --muted:#5c6b66; --line:#d6dcda;
+  --red:#c8102e; --navy:#0b2a5b; --ok:#2f8f6b; --bad:#b83a3a; --warn:#e2b100; --hl:#fff1b8;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root{--bg:#101615; --panel:#18201e; --fg:#e6ece9; --muted:#9aaaa4; --line:#2f3b38; --navy:#8fb0e8; --ok:#4fbf92; --bad:#ef7b7b; --hl:#4a4113; color-scheme:dark}
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.4 var(--sans)}
+header{background:var(--red);color:#fff;padding:max(8px,env(safe-area-inset-top)) 12px 8px;border-bottom:4px solid #0b2a5b;display:flex;gap:10px;align-items:center;position:sticky;top:0;z-index:5}
+header .t{flex:1;min-width:0}
+header h1{margin:0;font-size:17px;font-weight:600}
+header .sub{font-size:12.5px;opacity:.92}
+header .btn{background:rgba(255,255,255,.15);border-color:rgba(255,255,255,.5);color:#fff}
+.btn{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--panel);color:var(--fg);border-radius:8px;padding:7px 11px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+.btn.pri{background:var(--navy);border-color:var(--navy);color:#fff}
+@media (prefers-color-scheme: dark){ .btn.pri{color:#0b1a33} }
+.btn:disabled{opacity:.5;cursor:default}
+main{max-width:1000px;margin:0 auto;padding:12px}
+.note{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--warn);border-radius:8px;padding:9px 12px;font-size:13.5px;margin:0 0 12px}
+.muted{color:var(--muted)} .small{font-size:13px}
+input,select{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:7px 9px;max-width:100%}
+label.ck{display:inline-flex;gap:6px;align-items:center;font-size:14px;white-space:nowrap}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:12px}
+.tabs button{font:inherit;font-size:14.5px;font-weight:600;padding:10px 14px;border:0;background:none;color:var(--muted);cursor:pointer;border-bottom:3px solid transparent}
+.tabs button.on{color:var(--fg);border-bottom-color:var(--red)}
+.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.tools input[type=search]{flex:1;min-width:200px}
+.count{font-size:13px;color:var(--muted)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.chip{font:inherit;font-size:13px;padding:5px 10px;border-radius:99px;border:1px solid var(--line);background:var(--panel);color:var(--fg);cursor:pointer}
+.chip.on{background:var(--navy);border-color:var(--navy);color:#fff}
+@media (prefers-color-scheme: dark){ .chip.on{color:#0b1a33} }
+.chip .n{opacity:.7;margin-left:4px}
+/* feed */
+.feed{display:grid;gap:8px}
+.it{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--line);border-radius:10px;padding:10px 12px}
+.it.m{border-left-color:var(--red)}
+.it.cerrada{opacity:.66}
+.it .top{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:12.5px;color:var(--muted);margin-bottom:3px}
+.fu{font-weight:600;color:var(--navy)}
+.nuevo{background:var(--ok);color:#fff;border-radius:99px;padding:0 7px;font-size:11.5px;font-weight:600}
+.it h3{margin:0 0 3px;font-size:15.5px;font-weight:600;line-height:1.3}
+.it h3 a{color:inherit;text-decoration:none}
+.it h3 a:hover{text-decoration:underline}
+.it .ent{font-size:13.5px}
+.it .res{font-size:13px;color:var(--muted);margin-top:4px}
+.it .meta{display:flex;gap:4px 14px;flex-wrap:wrap;font-size:13px;margin-top:5px}
+.it .meta b{font-weight:600}
+.cierre.pronto{color:var(--bad);font-weight:600}
+.kw{display:inline-block;font-size:12px;background:var(--hl);border-radius:6px;padding:1px 7px;margin:5px 4px 0 0}
+mark{background:var(--hl);color:inherit;border-radius:3px;padding:0 1px}
+.mas{margin:12px auto;display:flex}
+/* settings */
+.box{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:14px}
+.box h2{margin:0 0 8px;font-size:16px}
+.fila{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:7px 0;border-top:1px solid var(--line)}
+.fila:first-of-type{border-top:0}
+.fila .q{flex:1;min-width:200px;overflow-wrap:anywhere}
+.fila .q .u{font-size:12px;color:var(--muted)}
+.fila.off .q{opacity:.55}
+.est{font-size:12px;border-radius:99px;padding:1px 8px;border:1px solid var(--line);white-space:nowrap}
+.est.ok{color:var(--ok);border-color:var(--ok)} .est.err{color:var(--bad);border-color:var(--bad)}
+.add{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.add #fn{flex:1 1 200px} .add #ft{flex:0 0 auto} .add #fu{flex:2 1 260px} .add #fx{flex:1 1 140px} .add .btn,.add2 .btn{white-space:nowrap}
+.add2{display:flex;gap:6px;margin-top:10px}
+.add2 input{flex:1}
+.tg{font:inherit;font-size:12.5px;padding:4px 10px;border-radius:99px;border:1px solid var(--line);background:var(--bg);color:var(--muted);cursor:pointer;white-space:nowrap}
+.tg.on{background:var(--ok);border-color:var(--ok);color:#fff;font-weight:600}
+.del{font:inherit;font-size:12.5px;padding:4px 9px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--bad);cursor:pointer}
+.del.seguro{background:var(--bad);color:#fff;border-color:var(--bad)}
+.toast{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--fg);color:var(--panel);padding:9px 14px;border-radius:8px;font-size:14px;z-index:20;max-width:92vw;box-shadow:0 4px 16px rgba(0,0,0,.25)}
+.toast.err{background:var(--bad);color:#fff}
+details.ayuda{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin-bottom:12px;font-size:13.5px}
+details.ayuda summary{cursor:pointer;font-weight:600}
+@media (max-width:720px){
+  header .sub{display:none}
+  .tabs button{flex:1;padding:10px 4px}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="t"><h1>📰 Convocatorias</h1><div class="sub">SECOP II, Minciencias, Mineducación, UNGRD y más · filtradas por palabras clave</div></div>
+  <a class="btn" href="data/convocatorias.xml" target="_blank" rel="noopener" title="Para un lector de RSS: solo las que tienen palabra clave">RSS</a>
+  <a class="btn" href="index.html">← Tablero</a>
+</header>
+<main>
+  <div id="authbox" hidden></div>
+  <div id="app" hidden>
+    <div id="aviso" class="note" hidden></div>
+    <div class="tabs" role="tablist">
+      <button class="on" data-tab="feed" role="tab">Convocatorias</button>
+      <button data-tab="cfg" role="tab">⚙️ Fuentes y palabras clave</button>
+    </div>
+
+    <section id="p-feed">
+      <div class="chips" id="chips"></div>
+      <div class="tools">
+        <input type="search" id="q" placeholder="Buscar en título, entidad o lugar">
+        <select id="ff"><option value="">Todas las fuentes</option></select>
+        <select id="fp">
+          <option value="30">Últimos 30 días</option>
+          <option value="90" selected>Últimos 90 días</option>
+          <option value="180">Últimos 6 meses</option>
+          <option value="">Todo</option>
+        </select>
+        <select id="ord"><option value="fecha">Más recientes</option><option value="cierre">Cierre más próximo</option></select>
+      </div>
+      <div class="tools">
+        <label class="ck"><input type="checkbox" id="solokw" checked> Solo con palabra clave</label>
+        <label class="ck"><input type="checkbox" id="abiertas" checked> Ocultar cerradas</label>
+        <label class="ck" title="Procesos de SECOP en Antioquia, Bogotá… se ocultan; quedan los del Tolima y los nacionales"><input type="checkbox" id="tolima"> Solo Tolima y nacionales</label>
+        <span class="count" id="nc"></span>
+      </div>
+      <div class="feed" id="feed"></div>
+      <button class="btn mas" id="mas" hidden>Ver más</button>
+      <p class="muted small" id="pie"></p>
+    </section>
+
+    <section id="p-cfg" hidden>
+      <details class="ayuda">
+        <summary>¿Cómo funciona?</summary>
+        <p>Cada 3 horas el sistema lee todas las fuentes activas y guarda lo que encuentra. Esta página muestra lo que tiene
+        alguna palabra clave en el título, la entidad o el resumen (sin importar tildes, mayúsculas ni plurales; entre las
+        palabras puede haber hasta 3 más, así «Conocimiento del riesgo» también encuentra «conocimiento y la reducción del riesgo»).</p>
+        <p>Una <b>palabra clave nueva</b> se aplica de inmediato a lo ya guardado y se consulta en SECOP en el momento;
+        en Google Noticias aparece en la próxima actualización. Una <b>fuente nueva</b> aparece en la próxima actualización.</p>
+        <p><b>Tipos de fuente:</b> <b>RSS</b> = la dirección de un canal RSS o Atom (muchas páginas lo tienen en /rss.xml o /feed/).
+        <b>Página</b> = cualquier página web: se guardan sus enlaces con título largo; en «filtro» ponga un texto que deban tener
+        las direcciones de los enlaces (por ejemplo <code>/convocatorias/</code>) para no traer los menús.
+        <b>Google Noticias</b> = busca «filtro + cada palabra clave». <b>SECOP</b> = datos abiertos de SECOP II (datos.gov.co).</p>
+      </details>
+      <div class="box">
+        <h2>Palabras clave</h2>
+        <div id="lpal"></div>
+        <form class="add2" id="fpal"><input id="npal" placeholder="Nueva palabra o frase, p. ej. Adaptación al cambio climático" required><button class="btn pri">＋ Agregar</button></form>
+      </div>
+      <div class="box">
+        <h2>Fuentes</h2>
+        <div id="lfu"></div>
+        <form class="add" id="ffu">
+          <input id="fn" placeholder="Nombre (p. ej. Cortolima · noticias)" required>
+          <select id="ft"><option value="pagina">Página</option><option value="rss">RSS</option><option value="gnews">Google Noticias</option><option value="secop">SECOP</option></select>
+          <input id="fu" type="url" placeholder="Dirección https://…" required>
+          <input id="fx" placeholder="Filtro (opcional)">
+          <button class="btn pri">＋ Agregar</button>
+        </form>
+      </div>
+    </section>
+  </div>
+</main>
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const norm = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const sb = () => IncStore.client;
+const TIPOS = {secop:"SECOP", rss:"RSS", pagina:"Página", gnews:"Google Noticias"};
+const SECOP_URL = "https://www.datos.gov.co/resource/p6dx-8zbt.json";
+const CERRADOS = new Set(["Seleccionado", "Cancelado", "Adjudicado", "Celebrado", "Terminado", "Desierto", "Liquidado"]);
+let DATA = {items:[], fuentes:[], palabras:[]}, FUENTES = [], PALABRAS = [], CONFIG_DB = false;
+let ITEMS = [], selKw = "", limite = 60;
+
+function toast(t, err){ const d = document.createElement("div"); d.className = "toast" + (err ? " err" : ""); d.textContent = t;
+  document.body.appendChild(d); setTimeout(() => d.remove(), err ? 6000 : 2200); }
+// dates day-first, Bogotá time
+const dia = iso => { if (!iso) return ""; const m = /^(\d{4})-(\d\d)-(\d\d)/.exec(iso); return m ? `${m[3]}/${m[2]}/${m[1]}` : ""; };
+const hora = iso => { const m = /T(\d\d:\d\d)/.exec(iso || ""); return m && m[1] !== "00:00" ? " " + m[1] : ""; };
+const hoyIso = () => new Date(Date.now() - 5 * 3600e3).toISOString().slice(0, 19);
+const pesos = v => v ? "$" + Math.round(v).toLocaleString("es-CO") : "";
+
+// ---- keyword matching: same rule as tools/convocatorias.py (patron / coincide)
+const STOP = new Set(["de","del","la","las","el","los","y","e","en","para","a","al","por","con","o","u"]);
+const raiz = w => w.length > 5 && w.endsWith("es") ? w.slice(0, -2) : w.length > 4 && w.endsWith("s") ? w.slice(0, -1) : w;
+const palabrasDe = p => (norm(p).match(/[a-z0-9]+/g) || []).filter(w => !STOP.has(w)).map(raiz);
+function patron(p){
+  const ws = palabrasDe(p);
+  if (!ws.length) return null;
+  const re = ws.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("\\w*(?:\\W+\\w+){0,3}?\\W+");
+  return new RegExp("\\b" + re + "\\w*", "g");
+}
+const kwPats = () => PALABRAS.filter(p => p.activo).map(p => [p.palabra, patron(p.palabra)]).filter(x => x[1]);
+const textoDe = it => [it.titulo, it.resumen, it.entidad].filter(Boolean).join(" ");
+function coincide(it, pats){ const t = norm(textoDe(it)); return pats.filter(([, rx]) => { rx.lastIndex = 0; return rx.test(t); }).map(x => x[0]); }
+// highlight the matches in a text (accent-insensitive: the normalised text keeps the same length for Spanish letters)
+function resaltar(s, pats){
+  s = String(s || ""); const n = norm(s);
+  if (n.length !== s.length) return esc(s);
+  const rs = [];
+  for (const [, rx] of pats){ rx.lastIndex = 0; let m; while ((m = rx.exec(n))){ rs.push([m.index, m.index + m[0].length]); if (!m[0].length) rx.lastIndex++; } }
+  if (!rs.length) return esc(s);
+  rs.sort((a, b) => a[0] - b[0]);
+  let out = "", i = 0;
+  for (const [a, b] of rs){ if (a < i) continue; out += esc(s.slice(i, a)) + "<mark>" + esc(s.slice(a, b)) + "</mark>"; i = b; }
+  return out + esc(s.slice(i));
+}
+
+// ---- data
+async function cargarConfig(){
+  const [f, p] = await Promise.all([
+    sb().from("convocatorias_fuentes").select("*").order("creado"),
+    sb().from("convocatorias_palabras").select("*").order("creado")]);
+  if (f.error || p.error){
+    // supabase/convocatorias.sql not run yet: the starting list from the repository, read-only
+    const base = await fetch("data/convocatorias-fuentes.json?t=" + Date.now()).then(r => r.json());
+    FUENTES = base.fuentes.map((x, i) => ({...x, id:"f" + i, activo:true}));
+    PALABRAS = base.palabras.map(w => ({id:w, palabra:w, activo:true}));
+    CONFIG_DB = false; return;
+  }
+  FUENTES = f.data; PALABRAS = p.data; CONFIG_DB = true;
+}
+async function cargarDatos(){
+  try { DATA = await fetch("data/convocatorias.json?t=" + Date.now()).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }); }
+  catch { DATA = {items:[], fuentes:[], palabras:[]}; }
+}
+// a keyword added after the last collection: SECOP is asked directly from here, so it shows at once
+async function secopVivo(){
+  const ya = new Set((DATA.palabras || []).map(norm));
+  const nuevas = PALABRAS.filter(p => p.activo && !ya.has(norm(p.palabra)));
+  if (!nuevas.length || !FUENTES.some(f => f.tipo === "secop" && f.activo)) return [];
+  const txt = "upper(nombre_del_procedimiento||' '||descripci_n_del_procedimiento)";
+  const conds = nuevas.map(p => palabrasDe(p.palabra)).filter(ws => ws.length)
+    .map(ws => `${txt} like '%${ws.map(w => w.replace(/[aeiou]/g, "_").toUpperCase()).join("%")}%'`);
+  if (!conds.length) return [];
+  const desde = new Date(Date.now() - 120 * 864e5).toISOString().slice(0, 10);
+  const q = new URLSearchParams({"$where":`fecha_de_publicacion_del > '${desde}' AND modalidad_de_contratacion != 'Contratación directa' AND (${conds.join(" OR ")})`,
+    "$order":"fecha_de_publicacion_del DESC", "$limit":"500",
+    "$select":"id_del_proceso,referencia_del_proceso,entidad,nombre_del_procedimiento,descripci_n_del_procedimiento,fecha_de_publicacion_del,fecha_de_recepcion_de,estado_del_procedimiento,modalidad_de_contratacion,precio_base,departamento_entidad,ciudad_entidad,urlproceso"});
+  try {
+    const rows = await fetch(SECOP_URL + "?" + q).then(r => r.json());
+    const fu = FUENTES.find(f => f.tipo === "secop" && f.activo);
+    return rows.map(r => {
+      const nom = (r.nombre_del_procedimiento || "").trim(), desc = (r.descripci_n_del_procedimiento || "").trim();
+      const titulo = (nom.length < 25 || !/[a-zA-Z]{4}/.test(nom)) && desc ? desc : nom;
+      let url = r.urlproceso?.url || ""; if (/Login/.test(url)) url = "https://community.secop.gov.co/Public/Tendering/ContractNoticeManagement/Index";
+      return {id:"secop:" + r.id_del_proceso, fuente:fu.id, titulo:titulo.slice(0, 260), entidad:r.entidad, url,
+        fecha:(r.fecha_de_publicacion_del || "").slice(0, 19) || null, cierre:(r.fecha_de_recepcion_de || "").slice(0, 19) || null,
+        estado:r.estado_del_procedimiento, modalidad:r.modalidad_de_contratacion, valor:+r.precio_base || null, ref:r.referencia_del_proceso,
+        lugar:[r.ciudad_entidad, r.departamento_entidad].filter(x => x && x !== "No Definido").join(", "),
+        resumen:titulo !== desc ? desc.slice(0, 400) : "", visto:hoyIso()};
+    });
+  } catch { return []; }
+}
+function preparar(extra = []){
+  const pats = kwPats(), m = new Map();
+  // the collector names sources by their id in Supabase (or f0, f1… from the repository file): match them by address too
+  const porUrl = new Map(FUENTES.map(f => [f.tipo + "|" + f.url, f.id]));
+  const remap = new Map((DATA.fuentes || []).map(f => [f.id, porUrl.get(f.tipo + "|" + f.url) || f.id]));
+  for (const it of [...DATA.items.map(it => ({...it, fuente:remap.get(it.fuente) || it.fuente})), ...extra]) if (!m.has(it.id)) m.set(it.id, it);
+  // items of sources that were switched off or deleted are not shown
+  const activas = new Set(FUENTES.filter(f => f.activo).map(f => f.id));
+  const nombres = new Map(FUENTES.map(f => [f.id, f.nombre]));
+  (DATA.fuentes || []).forEach(f => { if (!nombres.has(f.id)) nombres.set(f.id, f.nombre); });
+  ITEMS = [...m.values()].filter(it => activas.has(it.fuente) || !CONFIG_DB && nombres.has(it.fuente))
+    .map(it => ({...it, kws:coincide(it, pats), fnom:nombres.get(it.fuente) || "", fecha0:it.fecha || it.visto}));
+}
+
+// ---- feed
+const cerrada = it => (it.estado && CERRADOS.has(it.estado)) || (it.cierre && it.cierre < hoyIso());
+const TOLIMA = /tolima|ibague|chaparral|espinal|honda|melgar|mariquita|libano|fresno|cajamarca|lerida|guamo|purificacion|planadas|rioblanco|ataco|natagaima|coyaima|ortega|venadillo|armero|flandes|saldana|rovira|anzoategui|alvarado|ambalema|carmen de apicala|casabianca|coello|cunday|dolores|falan|herveo|icononzo|murillo|palocabildo|piedras|prado|roncesvalles|san antonio|san luis|santa isabel|suarez|valle de san juan|villahermosa|villarrica/;
+const NACIONAL = /^(ministerio|unidad nacional|fondo|agencia|departamento (nacional|administrativo)|instituto|servicio nacional|superintendencia|corporacion autonoma)/;
+const esTolima = it => !it.lugar || TOLIMA.test(norm(it.lugar + " " + (it.entidad || ""))) || NACIONAL.test(norm(it.entidad || "").trim());
+function filtrados(){
+  const q = norm($("#q").value.trim()), ff = $("#ff").value, dias = +$("#fp").value || 0;
+  const desde = dias ? new Date(Date.now() - 5 * 3600e3 - dias * 864e5).toISOString().slice(0, 10) : "";
+  const soloKw = $("#solokw").checked, abiertas = $("#abiertas").checked, tol = $("#tolima").checked;
+  return ITEMS.filter(it => (!soloKw || it.kws.length) && (!selKw || it.kws.includes(selKw)) && (!ff || it.fuente === ff)
+    && (!desde || (it.fecha0 || "") >= desde || (it.cierre || "") >= desde) && (!abiertas || !cerrada(it)) && (!tol || esTolima(it))
+    && (!q || norm([it.titulo, it.entidad, it.lugar, it.resumen, it.ref].join(" ")).includes(q)));
+}
+function pintarChips(){
+  // counts follow the other filters (period, source, open only…)
+  const g = selKw; selKw = ""; const base = filtrados().filter(it => it.kws.length); selKw = g;
+  const cuenta = w => base.filter(it => it.kws.includes(w)).length;
+  $("#chips").innerHTML = `<button class="chip${selKw ? "" : " on"}" data-kw="">Todas<span class="n">${base.length}</span></button>` +
+    PALABRAS.filter(p => p.activo).map(p => `<button class="chip${selKw === p.palabra ? " on" : ""}" data-kw="${esc(p.palabra)}">${esc(p.palabra)}<span class="n">${cuenta(p.palabra)}</span></button>`).join("");
+}
+function pintar(){
+  const pats = kwPats(), ord = $("#ord").value;
+  let l = filtrados();
+  if (ord === "cierre"){ const h = hoyIso(); l = l.slice().sort((a, b) => ((a.cierre && a.cierre >= h ? a.cierre : "9") < (b.cierre && b.cierre >= h ? b.cierre : "9") ? -1 : 1)); }
+  else l = l.slice().sort((a, b) => (b.fecha0 || "").localeCompare(a.fecha0 || ""));
+  $("#nc").textContent = `${l.length} resultado${l.length === 1 ? "" : "s"}`;
+  const hace3 = new Date(Date.now() - 5 * 3600e3 - 3 * 864e5).toISOString().slice(0, 19), en7 = new Date(Date.now() - 5 * 3600e3 + 7 * 864e5).toISOString().slice(0, 19), h = hoyIso();
+  $("#feed").innerHTML = l.slice(0, limite).map(it => {
+    const pronto = it.cierre && it.cierre >= h && it.cierre <= en7;
+    return `<article class="it${it.kws.length ? " m" : ""}${cerrada(it) ? " cerrada" : ""}">
+      <div class="top"><span class="fu">${esc(it.fnom)}</span>${it.visto >= hace3 ? `<span class="nuevo">Nuevo</span>` : ""}
+        ${it.fecha ? `<span>Publicado ${dia(it.fecha)}</span>` : `<span title="La fuente no da fecha">Visto ${dia(it.visto)}</span>`}
+        ${it.ref ? `<span>· ${esc(it.ref)}</span>` : ""}</div>
+      <h3><a href="${esc(it.url)}" target="_blank" rel="noopener">${resaltar(it.titulo, pats)}</a></h3>
+      ${it.entidad || it.lugar ? `<div class="ent">${esc(it.entidad || "")}${it.entidad && it.lugar ? " · " : ""}<span class="muted">${esc(it.lugar || "")}</span></div>` : ""}
+      ${it.resumen ? `<div class="res">${resaltar(it.resumen, pats)}</div>` : ""}
+      <div class="meta">${it.cierre ? `<span class="cierre${pronto ? " pronto" : ""}"><b>Cierre:</b> ${dia(it.cierre)}${hora(it.cierre)}${it.cierre < h ? " (ya cerró)" : ""}</span>` : ""}
+        ${it.valor ? `<span><b>Valor:</b> ${pesos(it.valor)}</span>` : ""}
+        ${it.estado ? `<span><b>Estado:</b> ${esc(it.estado)}</span>` : ""}${it.modalidad && it.modalidad !== "No Definido" ? `<span>${esc(it.modalidad)}</span>` : ""}</div>
+      ${it.kws.map(k => `<span class="kw">${esc(k)}</span>`).join("")}
+    </article>`; }).join("") || `<div class="muted">No hay convocatorias con estos filtros.${$("#solokw").checked ? " Pruebe a quitar «Solo con palabra clave»." : ""}</div>`;
+  $("#mas").hidden = l.length <= limite;
+}
+function pintarPie(){
+  const st = (DATA.fuentes || []).filter(f => FUENTES.some(x => x.activo && x.tipo === f.tipo && x.url === f.url));
+  $("#pie").innerHTML = DATA.generado
+    ? `Actualizado el ${dia(DATA.generado)} a las ${DATA.generado.slice(11, 16)} (se actualiza cada 3 horas). ` +
+      st.filter(f => !f.ok).map(f => `⚠️ ${esc(f.nombre)}: no respondió en la última lectura.`).join(" ")
+    : "Todavía no hay datos guardados: aparecen después de la primera actualización automática.";
+  const sel = $("#ff"), v = sel.value;
+  sel.innerHTML = `<option value="">Todas las fuentes</option>` + FUENTES.filter(f => f.activo).map(f => `<option value="${esc(f.id)}">${esc(f.nombre)}</option>`).join("");
+  sel.value = v;
+}
+const todo = () => { pintarChips(); pintarPie(); pintar(); };
+
+// ---- settings
+function estadoFuente(f){
+  const s = (DATA.fuentes || []).find(x => x.id === f.id || x.tipo === f.tipo && x.url === f.url);
+  if (!s) return `<span class="est">pendiente</span>`;
+  return s.ok ? `<span class="est ok">${s.n} leídos</span>` : `<span class="est err" title="${esc(s.error || "")}">sin respuesta</span>`;
+}
+function pintarCfg(){
+  const ro = CONFIG_DB ? "" : " disabled";
+  $("#lpal").innerHTML = PALABRAS.map(p => `<div class="fila${p.activo ? "" : " off"}" data-t="palabras" data-id="${esc(p.id)}">
+      <div class="q">${esc(p.palabra)} <span class="muted small">· ${ITEMS.filter(it => it.kws.includes(p.palabra)).length} coincidencias</span></div>
+      <button class="tg${p.activo ? " on" : ""}" data-a="act"${ro}>${p.activo ? "Activa" : "Pausada"}</button>
+      <button class="del" data-a="del"${ro}>Borrar</button></div>`).join("") || `<div class="muted">Sin palabras clave.</div>`;
+  $("#lfu").innerHTML = FUENTES.map(f => `<div class="fila${f.activo ? "" : " off"}" data-t="fuentes" data-id="${esc(f.id)}">
+      <div class="q"><b>${esc(f.nombre)}</b> <span class="muted small">· ${TIPOS[f.tipo] || esc(f.tipo)}${f.filtro ? " · filtro «" + esc(f.filtro) + "»" : ""}</span>
+        <div class="u"><a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.url)}</a></div></div>
+      ${estadoFuente(f)}
+      <button class="tg${f.activo ? " on" : ""}" data-a="act"${ro}>${f.activo ? "Activa" : "Pausada"}</button>
+      <button class="del" data-a="del"${ro}>Borrar</button></div>`).join("");
+  document.querySelectorAll("#fpal button, #ffu button, #fpal input, #ffu input, #ffu select").forEach(e => e.disabled = !CONFIG_DB);
+}
+async function accionCfg(b){
+  const fila = b.closest(".fila"), tabla = "convocatorias_" + fila.dataset.t, id = fila.dataset.id;
+  const lista = fila.dataset.t === "palabras" ? PALABRAS : FUENTES, x = lista.find(y => y.id === id);
+  if (b.dataset.a === "del"){
+    // two taps (native confirm() is blocked in the home-screen app)
+    if (!b.classList.contains("seguro")){ b.classList.add("seguro"); b.textContent = "¿Seguro? Borrar"; setTimeout(() => { b.classList.remove("seguro"); b.textContent = "Borrar"; }, 4000); return; }
+    b.disabled = true;
+    const r = await sb().from(tabla).delete().eq("id", id);
+    if (r.error) { b.disabled = false; return toast("No se pudo borrar: " + r.error.message, true); }
+    lista.splice(lista.indexOf(x), 1);
+  } else {
+    b.disabled = true;
+    const r = await sb().from(tabla).update({activo:!x.activo}).eq("id", id);
+    b.disabled = false;
+    if (r.error) return toast("No se pudo cambiar: " + r.error.message, true);
+    x.activo = !x.activo;
+  }
+  await refrescar();
+}
+async function refrescar(){ preparar(await secopVivo()); todo(); pintarCfg(); }
+
+async function iniciar(){
+  await IncStore.ready().catch(() => {});
+  const box = $("#authbox");
+  if (!IncStore.remote) { box.hidden = false; box.innerHTML = `<div class="note">No hay conexión con el servidor. Esta página necesita internet.</div>`; return; }
+  if (!IncStore.user()) { box.hidden = false; return incLoginBox(box, () => location.reload(), "Convocatorias: por ahora solo para el administrador principal. Inicie sesión."); }
+  // access: public.convocatorias_acceso (supabase/convocatorias.sql); before that SQL is run, the 🔑 Permisos administrator
+  let r = await sb().rpc("puede_convocatorias");
+  if (r.error) r = await sb().rpc("puede_permisos");
+  if (r.error || r.data !== true) { box.hidden = false; box.innerHTML = `<div class="note">Esta página está en prueba y por ahora solo la puede abrir el administrador principal.</div>`; return; }
+  $("#app").hidden = false;
+  await Promise.all([cargarConfig(), cargarDatos()]);
+  if (!CONFIG_DB){ const a = $("#aviso"); a.hidden = false;
+    a.innerHTML = "Para agregar o quitar fuentes y palabras clave hay que correr <b>supabase/convocatorias.sql</b> en Supabase (SQL Editor). Mientras tanto se usan las iniciales."; }
+  preparar(); todo(); pintarCfg();
+  const extra = await secopVivo();
+  if (extra.length){ preparar(extra); todo(); pintarCfg(); }
+}
+
+document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
+  document.querySelectorAll(".tabs button").forEach(x => x.classList.toggle("on", x === b));
+  $("#p-feed").hidden = b.dataset.tab !== "feed"; $("#p-cfg").hidden = b.dataset.tab !== "cfg";
+});
+$("#chips").onclick = e => { const c = e.target.closest(".chip"); if (!c) return; selKw = c.dataset.kw; limite = 60; pintarChips(); pintar(); };
+["#q", "#ff", "#fp", "#ord", "#solokw", "#abiertas", "#tolima"].forEach(s => $(s).addEventListener(s === "#q" ? "input" : "change", () => { limite = 60; pintarChips(); pintar(); }));
+$("#mas").onclick = () => { limite += 60; pintar(); };
+$("#lpal").onclick = $("#lfu").onclick = e => { const b = e.target.closest("button[data-a]"); if (b) accionCfg(b); };
+$("#fpal").onsubmit = async e => {
+  e.preventDefault(); const w = $("#npal").value.trim(); if (!w) return;
+  if (!palabrasDe(w).length) return toast("Escriba al menos una palabra con contenido.", true);
+  const r = await sb().from("convocatorias_palabras").insert({palabra:w}).select().single();
+  if (r.error) return toast(/duplicate|unique/.test(r.error.message) ? "Esa palabra ya está." : "No se pudo agregar: " + r.error.message, true);
+  PALABRAS.push(r.data); $("#npal").value = ""; toast("Palabra agregada"); await refrescar();
+};
+$("#ffu").onsubmit = async e => {
+  e.preventDefault();
+  const row = {nombre:$("#fn").value.trim(), tipo:$("#ft").value, url:$("#fu").value.trim(), filtro:$("#fx").value.trim()};
+  if (!/^https?:\/\//.test(row.url)) return toast("La dirección debe empezar por https://", true);
+  const r = await sb().from("convocatorias_fuentes").insert(row).select().single();
+  if (r.error) return toast(/duplicate|unique/.test(r.error.message) ? "Esa fuente ya está." : "No se pudo agregar: " + r.error.message, true);
+  FUENTES.push(r.data); e.target.reset(); toast("Fuente agregada: se lee en la próxima actualización (cada 3 horas)"); pintarCfg(); pintarPie();
+};
+iniciar();
+</script>
+</body>

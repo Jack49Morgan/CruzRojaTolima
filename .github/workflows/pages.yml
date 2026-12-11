@@ -7,7 +7,7 @@ on:
     branches: [main]
   # the data jobs commit with the workflow token, which does not start other workflows, so redeploy after them
   workflow_run:
-    workflows: ["Actualizar embalses (XM)", "Actualizar imágenes satelitales de emergencia (Vantor, Planet)", "Actualizar alertas CAP (IDEAM)", "Actualizar histórico climático (CHIRPS, ONI, UNGRD)"]
+    workflows: ["Actualizar embalses (XM)", "Actualizar imágenes satelitales de emergencia (Vantor, Planet)", "Actualizar alertas CAP (IDEAM)", "Actualizar convocatorias", "Actualizar histórico climático (CHIRPS, ONI, UNGRD)"]
     types: [completed]
   workflow_dispatch:
   # a map saved in the archive (supabase/functions/publicar-mapa) publishes its preview page right away;

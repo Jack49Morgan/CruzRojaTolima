@@ -1,0 +1,66 @@
+{
+ "nota": "Fuentes y palabras clave iniciales de la página Convocatorias. Si la tabla de Supabase (supabase/convocatorias.sql) existe, se usan las de la tabla y este archivo solo es el respaldo.",
+ "palabras": [
+  "Gestión del Riesgo de Desastres",
+  "Sistema de Alerta Temprana",
+  "Resiliencia",
+  "Conocimiento del riesgo",
+  "Reducción del riesgo"
+ ],
+ "fuentes": [
+  {
+   "nombre": "SECOP II · procesos de contratación",
+   "tipo": "secop",
+   "url": "https://www.datos.gov.co/resource/p6dx-8zbt.json",
+   "filtro": ""
+  },
+  {
+   "nombre": "Minciencias · convocatorias",
+   "tipo": "pagina",
+   "url": "https://minciencias.gov.co/convocatorias/todas",
+   "filtro": ""
+  },
+  {
+   "nombre": "Minciencias · noticias",
+   "tipo": "rss",
+   "url": "https://minciencias.gov.co/rss.xml",
+   "filtro": ""
+  },
+  {
+   "nombre": "Mineducación · comunicados",
+   "tipo": "pagina",
+   "url": "https://www.mineducacion.gov.co/portal/salaprensa/Comunicados/",
+   "filtro": "Comunicados/"
+  },
+  {
+   "nombre": "UNGRD · noticias",
+   "tipo": "pagina",
+   "url": "https://portal.gestiondelriesgo.gov.co/Paginas/Noticias.aspx",
+   "filtro": "/Paginas/Noticias/"
+  },
+  {
+   "nombre": "APC Colombia (cooperación)",
+   "tipo": "rss",
+   "url": "https://www.apccolombia.gov.co/rss.xml",
+   "filtro": ""
+  },
+  {
+   "nombre": "Minambiente",
+   "tipo": "rss",
+   "url": "https://www.minambiente.gov.co/feed/",
+   "filtro": ""
+  },
+  {
+   "nombre": "Sistema General de Regalías",
+   "tipo": "pagina",
+   "url": "https://www.sgr.gov.co/",
+   "filtro": "onvocatoria"
+  },
+  {
+   "nombre": "Google Noticias (convocatoria + palabra clave)",
+   "tipo": "gnews",
+   "url": "https://news.google.com/rss/search",
+   "filtro": "convocatoria"
+  }
+ ]
+}
