@@ -554,6 +554,8 @@ h2 button.info{vertical-align:2px}
 #mapdlg .maf select{flex:none;min-width:0;padding:5px 6px;font-size:13px} #mapdlg .msym{display:inline-flex;gap:3px;align-items:center;min-width:22px}
 #mapdlg .mrm{font-size:12px;padding:3px 8px} #mapdlg .mx2{border:0;background:none;color:var(--muted);cursor:pointer;font-size:14px;padding:4px 6px}
 .mdraw{position:absolute;z-index:1000;top:10px;left:50%;transform:translateX(-50%);background:var(--panel,#fff);color:var(--fg,#17221f);border:1px solid var(--line,#ccc);border-radius:10px;box-shadow:0 4px 16px #0003;padding:8px 10px;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;max-width:calc(100% - 100px);font-size:13px;cursor:default}
+.smyloc a{display:flex!important;align-items:center;justify-content:center;color:#17221f} .smyloc a.on{color:#1e88e5;background:#e8f1fd}
+.edwait{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:3000;background:var(--navy-dk,#0b2a5b);color:#fff;border-radius:10px;padding:10px 16px;font-size:14px;box-shadow:0 4px 16px #0004}
 .mdraw .mdb{display:flex;gap:6px} .mdraw .go{background:#c8102e;border-color:#c8102e;color:#fff;font-weight:600}
 #share{display:grid;gap:10px}
 body.smode .wrap>:not(#share),body.smode>footer.copyright{display:none!important}
@@ -600,7 +602,7 @@ body.sexp::before{display:none}
 body.sexp .wrap{width:auto;max-width:none;padding:8px;margin:0;display:block}
 body.sexp #share{width:var(--xw);gap:8px;background:#fff;padding:10px;margin-top:var(--xtop,150px)}
 body.sexp .shbtns,body.sexp .shhelp,body.sexp #shnotes,body.sexp .shsec:has(#shnotes),body.sexp .shsec:has(#shhl),body.sexp .shsec:has(#shaddl),body.sexp .shprinted,body.sexp .shfoot,
-body.sexp .coordbox,body.sexp .leaflet-control-zoom,body.sexp .leaflet-control-layers,body.sexp #map .maplegend,body.sexp .eqctl,body.sexp .eqlist,body.sexp .medir,body.sexp .animbar,body.sexp .shmap .legend:empty{display:none!important}
+body.sexp .coordbox,body.sexp .smyloc,body.sexp .leaflet-control-zoom,body.sexp .leaflet-control-layers,body.sexp #map .maplegend,body.sexp .eqctl,body.sexp .eqlist,body.sexp .medir,body.sexp .animbar,body.sexp .shmap .legend:empty{display:none!important}
 body.sexp.sxnot .shead{display:none}
 body.sexp .shead{padding:6px 8px;border-top-width:3px;gap:8px} body.sexp .shemb{width:40px;height:40px} body.sexp .shtit h1{font-size:18px}
 body.sexp .shmap .panel{padding:0;border:1px solid #9aa4a0;border-radius:0} body.sexp #map{border-radius:0}
@@ -628,7 +630,7 @@ body.sprint.swide .shgrid{grid-template-columns:minmax(0,1fr) 118mm} body.sprint
 body.sprint.sport.swide .shgrid{grid-template-columns:1fr} body.sprint.sport.swide .shside{columns:3;column-gap:5mm}
 body.sprint.swide .shsec{break-inside:auto} body.sprint.swide .shsec h3{break-after:avoid} body.sprint.swide #shlg>div,body.sprint.swide .shgh{break-inside:avoid}
 body.sprint .shprinted{display:inline} body.sprint .shbtns,body.sprint .shhelp{display:none!important}
-body.sprint .coordbox,body.sprint .leaflet-control-zoom,body.sprint .leaflet-control-layers,body.sprint #map .maplegend,body.sprint .eqctl,body.sprint .medir,
+body.sprint .coordbox,body.sprint .smyloc,body.sprint .leaflet-control-zoom,body.sprint .leaflet-control-layers,body.sprint #map .maplegend,body.sprint .eqctl,body.sprint .medir,
 body.sprint .animbar,body.sprint .mdraw,body.sprint .shsec:has(#shaddl),body.sprint .eqlist button{display:none!important}
 body.sprint .shead{padding:2mm 3mm;border-radius:2mm} body.sprint .shemb{width:14mm;height:14mm} body.sprint .shtit h1{font-size:17pt}
 body.sprint .shside .sub{font-size:inherit} body.sprint .shside .shsec{padding:1.5mm 0} body.sprint .shsec h3{font-size:7.5pt;margin-bottom:1mm}
@@ -644,7 +646,7 @@ body.sprint #shbar{display:flex} #shbar b{margin-right:auto} #shbar .btn[aria-pr
   :root{--bg:#fff;--panel:#fff;--fg:#17221f;--muted:#4a5753;--line:#c9d1ce;--navy:#0b2a5b;color-scheme:light}
   body{background:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact} body::before{display:none!important}
   body.smode .wrap{max-width:none;padding:0;margin:0 auto;gap:4mm} #shbar{display:none!important}
-  .shprinted{display:inline!important} .shbtns,.shhelp,.leaflet-control-zoom,.leaflet-control-layers,#map .maplegend,.eqctl,.medir,.coordbox,.animbar,dialog,.shsec:has(#shaddl),.mdraw{display:none!important}
+  .shprinted{display:inline!important} .shbtns,.shhelp,.smyloc,.leaflet-control-zoom,.leaflet-control-layers,#map .maplegend,.eqctl,.medir,.coordbox,.animbar,dialog,.shsec:has(#shaddl),.mdraw{display:none!important}
   #shlgmore{display:block!important}
 }
 /* iOS/iPadOS 26+ pinta una franja difuminada bajo la barra de estado en apps de pantalla de inicio: bajar los controles */
@@ -702,7 +704,7 @@ body.sprint #shbar{display:flex} #shbar b{margin-right:auto} #shbar .btn[aria-pr
       <details class="coordbox" id="coordbox"><summary>📍 Ubicar coordenadas</summary>
         <div class="coordrow"><input id="xlat" inputmode="decimal" autocomplete="off" placeholder="Latitud: 4,4389 o 4°26'20&quot;N" aria-label="Latitud">
           <input id="xlng" inputmode="decimal" autocomplete="off" placeholder="Longitud: -75,4277 o 75°25'40&quot;O" aria-label="Longitud">
-          <button type="button" class="btn sm redbtn" id="xgo">Ubicar</button> <button type="button" class="btn sm" id="xclr" hidden>Quitar</button></div>
+          <button type="button" class="btn sm redbtn" id="xgo">Ubicar</button> <button type="button" class="btn sm" id="xclr" hidden>Quitar</button> <button type="button" class="btn sm" id="xadd" hidden>➕ Agregar al mapa para compartir</button></div>
         <div class="sub" id="xmsg" role="status">Decimales (DD) con punto o coma, o grados-minutos-segundos (DMS). También puede pegar el par completo en la primera casilla.</div>
       </details>
       <div class="animbar" id="animbar" hidden></div>
@@ -3125,6 +3127,29 @@ function shareAfterMap({ctrl, hl, adds = []}){
     d.innerHTML = `<svg viewBox="0 0 40 58" width="30" height="44" aria-label="Norte"><text x="20" y="13" text-anchor="middle" font-family="IBM Plex Sans,system-ui,sans-serif" font-weight="700" font-size="14" fill="#17221f">N</text><path d="M20 17 31 54 20 46 9 54Z" fill="#17221f"/><path d="M20 17 20 46 9 54Z" fill="#fff" stroke="#17221f" stroke-width="1.6" stroke-linejoin="round"/></svg>`;
     return d; };
   na.addTo(map);
+  // "Mi ubicación" for whoever opens the link: a blue dot that follows the phone (GPS), with its accuracy circle
+  const me = L.control({position:"topleft"}); let watch = null, dot = null, ring = null, first = true;
+  const stopMe = b => { if (watch != null) navigator.geolocation.clearWatch(watch); watch = null; dot?.remove(); ring?.remove(); dot = ring = null;
+    b.classList.remove("on"); b.title = "Mi ubicación"; };
+  me.onAdd = () => { const d = L.DomUtil.create("div", "leaflet-bar smyloc"), b = L.DomUtil.create("a", "", d);
+    b.href = "#"; b.role = "button"; b.title = "Mi ubicación"; b.setAttribute("aria-label", "Mi ubicación");
+    b.innerHTML = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="8"/></svg>`;
+    L.DomEvent.disableClickPropagation(d);
+    L.DomEvent.on(b, "click", e => { L.DomEvent.preventDefault(e);
+      if (watch != null) { if (dot && !first) map.setView(dot.getLatLng(), Math.max(map.getZoom(), 15)); else stopMe(b); first = false; return; }
+      if (!navigator.geolocation) { alert("Este navegador no permite ver la ubicación."); return; }
+      b.classList.add("on"); b.title = "Buscando su ubicación… (toque otra vez para centrar, dos veces para quitarla)"; first = true;
+      watch = navigator.geolocation.watchPosition(pos => { const ll = [pos.coords.latitude, pos.coords.longitude], acc = pos.coords.accuracy;
+          if (!dot) { if (!map.getPane("smyloc")) map.createPane("smyloc").style.zIndex = 660;   // over the map's own points
+            ring = L.circle(ll, {radius:acc, color:"#1e88e5", weight:1, fillOpacity:0.12, interactive:false, pane:"smyloc"}).addTo(map);
+            dot = L.circleMarker(ll, {radius:8, color:"#fff", weight:3, fillColor:"#1e88e5", fillOpacity:1, pane:"smyloc"}).bindTooltip("Usted está aquí").addTo(map);
+            map.setView(ll, Math.max(map.getZoom(), 14)); setTimeout(() => first = false, 1500); }
+          else { dot.setLatLng(ll); ring.setLatLng(ll).setRadius(acc); }
+          b.title = `Mi ubicación (±${Math.round(acc)} m). Toque para centrar.`; },
+        err => { stopMe(b); alert(err.code === 1 ? "Para ver su ubicación, permita el acceso a la ubicación para este sitio en el navegador." : "No se pudo obtener su ubicación. Intente al aire libre o active el GPS."); },
+        {enableHighAccuracy:true, maximumAge:10000, timeout:30000}); });
+    return d; };
+  me.addTo(map);
   // where to look: the highlighted areas, else the view the builder had
   // (plus the author's own elements)
   const fit = () => { const b = L.latLngBounds([]);
@@ -3493,8 +3518,18 @@ ${r.para ? `Para: ${r.para}
   // "✏️ Editar este mapa" in a shared map comes here (index.html?editar=1)
   if (/[?&]editar=1/.test(location.search)) { let job = null; try { job = JSON.parse(sessionStorage.getItem("sat_editar")); sessionStorage.removeItem("sat_editar"); } catch {}
     history.replaceState(null, "", location.pathname);
-    if (job?.raw) IncStore.ready().then(async () => { for (let k = 0; k < 100 && !map; k++) await new Promise(r => setTimeout(r, 200));
-      if (!IncStore.user()) { alert("Inicie sesión para editar el mapa."); return; } editMap(job.id, job.raw); }, () => {}); }
+    // the dashboard's map only exists once the stations have loaded (often 20-60 s on a phone), so wait for it with a
+    // notice instead of giving up after a few seconds (which left the person on the dashboard)
+    if (job?.raw) { const note = document.createElement("div"); note.className = "edwait"; note.textContent = "✏️ Abriendo el mapa para editar…";
+      document.body.appendChild(note);
+      IncStore.ready().then(async () => { for (let k = 0; k < 900 && !map; k++) await new Promise(r => setTimeout(r, 200));
+        note.remove();
+        if (!map) { alert("El tablero tardó demasiado en cargar. Abra el mapa otra vez y toque «Editar este mapa»."); return; }
+        if (!IncStore.user()) { alert("Inicie sesión para editar el mapa."); return; }
+        try { await editMap(job.id, job.raw); } catch (e) { console.error(e); alert("No se pudo abrir el mapa para editar: " + e.message); } }, () => note.remove()); } }
+  window.shAddPoint = (ll, n) => { drawnGroup().f.push({t:"p", n:n || "", g:ll}); open();
+    const m = dlg.querySelector("#mdl_imsg"); if (m) m.textContent = `✓ Punto agregado${n ? ` «${n}»` : ""} en Elementos propios.`;
+    dlg.querySelector("#mdl_adds")?.scrollIntoView({block:"center"}); };
   const showPrev = () => { prev?.remove(); prev = L.featureGroup(adds.filter(g => g.f.length).map(addFeatureLayer)).addTo(map); };
   dlg.addEventListener("close", () => { if (!drawing && !picking) { prev?.remove(); prev = null; } });
   function open(preset){
@@ -3924,7 +3959,7 @@ function parseNamedCoords(text){
   return {ok, bad};
 }
 function initCoordBox(map){
-  const $c = id => document.getElementById(id), msg = $c("xmsg"); let mk = null;
+  const $c = id => document.getElementById(id), msg = $c("xmsg"); let mk = null, lastLL = null;
   const say = (t, bad) => { msg.textContent = t; msg.classList.toggle("bad", !!bad); };
   const dms = (v, pos, ng) => { const a = Math.abs(v), d = Math.floor(a), m = Math.floor((a - d) * 60), s = ((a - d) * 3600 - m * 60).toFixed(1);
     return `${d}°${m}'${s}"${v < 0 ? ng : pos}`; };
@@ -3943,13 +3978,19 @@ function initCoordBox(map){
     mk = L.marker(ll, {icon:L.divIcon({className:"", html:'<div class="xpin"></div>', iconSize:[22,22], iconAnchor:[11,11]}), zIndexOffset:1000, keyboard:true, title:"Punto ubicado"})
       .bindPopup(`<b>Punto ubicado</b><br>${ll[0].toFixed(5)}, ${ll[1].toFixed(5)}<br><span class="sub">${dms(ll[0], "N", "S")} ${dms(ll[1], "E", "O")}</span><br>${mn ? "Municipio: <b>" + esc(mn) + "</b>" : "Fuera de los municipios del Tolima"}${altSlot({lat:ll[0], lng:ll[1]})}`).addTo(map);
     map.setView(ll, Math.max(map.getZoom(), 13)); mk.openPopup(); $c("xclr").hidden = false;
+    lastLL = ll; $c("xadd").hidden = !window.shAddPoint || !!document.getElementById("sharebtn")?.hidden;
     say(`${ll[0].toFixed(5)}, ${ll[1].toFixed(5)} · ${mn ? mn : "fuera del Tolima"}`, !mn);
     altAt(ll[0], ll[1]).then(h => { if (h != null && mk && mk.getLatLng().equals(ll)) msg.textContent += ` · ${fmtAlt(h)}`; });
     document.getElementById("map").scrollIntoView({behavior:"smooth", block:"center"});
   };
   $c("xgo").onclick = go;
   for (const id of ["xlat", "xlng"]) $c(id).addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); go(); } });
-  $c("xclr").onclick = () => { if (mk) mk.remove(); mk = null; $c("xclr").hidden = true; $c("xlat").value = $c("xlng").value = ""; say(""); };
+  $c("xclr").onclick = () => { if (mk) mk.remove(); mk = null; $c("xclr").hidden = $c("xadd").hidden = true; $c("xlat").value = $c("xlng").value = ""; say(""); };
+  // the located point becomes a point of the map being built ("🗺️ Mapa para compartir"), with the name the person types
+  $c("xadd").onclick = () => { if (!lastLL || !window.shAddPoint) return;
+    const n = prompt("Nombre del punto (sale en el mapa):", ""); if (n === null) return;
+    if (mk) mk.remove(); mk = null; $c("xclr").hidden = $c("xadd").hidden = true; $c("xlat").value = $c("xlng").value = ""; say("");
+    window.shAddPoint(lastLL, n.trim()); };
 }
 
 const fwiLegend = L.control({position:"topright"});
