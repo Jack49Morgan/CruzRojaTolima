@@ -1,0 +1,40 @@
+name: Sondeo convocatorias (temporal)
+on:
+  push:
+    branches: [claude/project-thread-78u783]
+    paths: [.github/workflows/sondeo-convocatorias.yml]
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          UA='Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36'
+          for u in \
+            https://minciencias.gov.co/convocatorias \
+            https://minciencias.gov.co/convocatorias/todas \
+            https://minciencias.gov.co/rss.xml \
+            https://minciencias.gov.co/convocatorias/rss.xml \
+            https://minciencias.gov.co/jsonapi \
+            https://www.mineducacion.gov.co/portal/salaprensa/Comunicados/ \
+            https://www.mineducacion.gov.co/portal/rss \
+            https://www.colombiaaprende.edu.co/agenda/convocatorias \
+            https://www.colombiaaprende.edu.co/rss.xml \
+            https://portal.gestiondelriesgo.gov.co/ \
+            https://portal.gestiondelriesgo.gov.co/Paginas/Noticias.aspx \
+            "https://portal.gestiondelriesgo.gov.co/_api/web/lists?\$select=Title,ItemCount" \
+            https://www.apccolombia.gov.co/convocatorias \
+            https://www.apccolombia.gov.co/rss.xml \
+            https://www.fondoadaptacion.gov.co/ \
+            "https://news.google.com/rss/search?q=convocatoria+%22gesti%C3%B3n+del+riesgo%22&hl=es-419&gl=CO&ceid=CO:es-419" \
+            https://www.sgr.gov.co/ \
+            https://www.minambiente.gov.co/feed/ \
+            https://www.minambiente.gov.co/wp-json/wp/v2/posts?search=convocatoria\&per_page=3 \
+            https://www.cortolima.gov.co/ \
+            https://www.tolima.gov.co/ \
+            https://www.ideam.gov.co/ ; do
+            echo "=================== $u"
+            curl -sSL -m 25 -A "$UA" -o /tmp/b -w 'HTTP %{http_code} type=%{content_type} size=%{size_download} final=%{url_effective}\n' "$u" || echo FAIL
+            head -c 600 /tmp/b | tr '\n' ' '; echo
+            grep -oiE '<link[^>]+(rss|atom)[^>]*>|href="[^"]*(feed|rss)[^"]*"|wp-json|Drupal|jsonapi|sharepoint' /tmp/b | sort | uniq -c | head -8
+            grep -oiE 'href="[^"]*convocatori[^"]*"' /tmp/b | sort -u | head -15
+          done
