@@ -14,7 +14,7 @@ Items keep the date they were first seen ("visto"), so the page can show what is
 The keyword matching itself happens in the page (same rule as coincide() here), so a new keyword works at once on what is
 already collected; only SECOP and Google News search by keyword and pick up a new one on the next run.
 Also writes data/convocatorias.xml (RSS of the matching items) for anyone who wants it in a feed reader."""
-import json, re, sys, html, pathlib, unicodedata, urllib.request, urllib.parse, datetime as dt
+import json, re, sys, html, hashlib, pathlib, unicodedata, urllib.request, urllib.parse, datetime as dt
 import email.utils
 import xml.etree.ElementTree as ET
 
@@ -127,7 +127,8 @@ def cargar_config():
         return fuentes, palabras, "supabase"
     except Exception as e:  # table not created yet (or Supabase paused): use the file in the repository
         print("Supabase no disponible, uso data/convocatorias-fuentes.json:", e)
-        fuentes = [dict(f, id="f%d" % i) for i, f in enumerate(base["fuentes"])]
+        # stable id from the address, so items keep their source when the list changes
+        fuentes = [dict(f, id="u" + hashlib.sha1((f["tipo"] + "|" + f["url"]).encode()).hexdigest()[:10]) for f in base["fuentes"]]
         return fuentes, base["palabras"], "archivo"
 
 

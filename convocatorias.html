@@ -79,7 +79,8 @@ mark{background:var(--hl);color:inherit;border-radius:3px;padding:0 1px}
 .fila.off .q{opacity:.55}
 .est{font-size:12px;border-radius:99px;padding:1px 8px;border:1px solid var(--line);white-space:nowrap}
 .est.ok{color:var(--ok);border-color:var(--ok)} .est.err{color:var(--bad);border-color:var(--bad)}
-.add{display:grid;grid-template-columns:1.2fr .7fr 2fr 1fr auto;gap:6px;margin-top:10px}
+.add{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.add #fn{flex:1 1 200px} .add #ft{flex:0 0 auto} .add #fu{flex:2 1 260px} .add #fx{flex:1 1 140px} .add .btn,.add2 .btn{white-space:nowrap}
 .add2{display:flex;gap:6px;margin-top:10px}
 .add2 input{flex:1}
 .tg{font:inherit;font-size:12.5px;padding:4px 10px;border-radius:99px;border:1px solid var(--line);background:var(--bg);color:var(--muted);cursor:pointer;white-space:nowrap}
@@ -93,7 +94,6 @@ details.ayuda summary{cursor:pointer;font-weight:600}
 @media (max-width:720px){
   header .sub{display:none}
   .tabs button{flex:1;padding:10px 4px}
-  .add{grid-template-columns:1fr}
 }
 </style>
 </head>
@@ -288,7 +288,8 @@ function filtrados(){
     && (!q || norm([it.titulo, it.entidad, it.lugar, it.resumen, it.ref].join(" ")).includes(q)));
 }
 function pintarChips(){
-  const base = ITEMS.filter(it => it.kws.length);
+  // counts follow the other filters (period, source, open only…)
+  const g = selKw; selKw = ""; const base = filtrados().filter(it => it.kws.length); selKw = g;
   const cuenta = w => base.filter(it => it.kws.includes(w)).length;
   $("#chips").innerHTML = `<button class="chip${selKw ? "" : " on"}" data-kw="">Todas<span class="n">${base.length}</span></button>` +
     PALABRAS.filter(p => p.activo).map(p => `<button class="chip${selKw === p.palabra ? " on" : ""}" data-kw="${esc(p.palabra)}">${esc(p.palabra)}<span class="n">${cuenta(p.palabra)}</span></button>`).join("");
@@ -392,7 +393,7 @@ document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
   $("#p-feed").hidden = b.dataset.tab !== "feed"; $("#p-cfg").hidden = b.dataset.tab !== "cfg";
 });
 $("#chips").onclick = e => { const c = e.target.closest(".chip"); if (!c) return; selKw = c.dataset.kw; limite = 60; pintarChips(); pintar(); };
-["#q", "#ff", "#fp", "#ord", "#solokw", "#abiertas", "#tolima"].forEach(s => $(s).addEventListener(s === "#q" ? "input" : "change", () => { limite = 60; pintar(); }));
+["#q", "#ff", "#fp", "#ord", "#solokw", "#abiertas", "#tolima"].forEach(s => $(s).addEventListener(s === "#q" ? "input" : "change", () => { limite = 60; pintarChips(); pintar(); }));
 $("#mas").onclick = () => { limite += 60; pintar(); };
 $("#lpal").onclick = $("#lfu").onclick = e => { const b = e.target.closest("button[data-a]"); if (b) accionCfg(b); };
 $("#fpal").onsubmit = async e => {
