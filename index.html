@@ -1165,9 +1165,36 @@ const FEWS_URL = "https://raw.githubusercontent.com/Jack49Morgan/CruzRojaTolima/
 let FEWS = null;
 const fewsDate = t => toDate(t.replace(" ", "T") + ":00");
 async function loadFews(){
-  try { const r = await fetch(FEWS_URL + "?t=" + Math.floor(Date.now()/300e3)); if (r.ok) FEWS = await r.json(); } catch {}
+  try { const r = await fetch(FEWS_URL + "?t=" + Math.floor(Date.now()/60e3), {cache:"no-store"}); if (r.ok) FEWS = await r.json(); } catch {}
   return FEWS;
 }
+// FEWS level wins over the datos.gov.co one when it is newer (also re-run every 5 min by refreshFews)
+function applyFews(list){
+  for (const s of list) {
+    const f = fewsLast(s.id); s.fews = f ? f.e : null;
+    s.level = s.dgLevel ?? s.level; s.levelT = s.dgLevelT || null; s.levelFews = false; if (s.vec) s.last = s.dgLast ?? s.last;
+    if (s.level != null && s.dgLevelT) levelNow[sid(s.id)] = {v:s.level, t:soqlTime(s.dgLevelT)};
+    if (f && (!s.dgLevelT || f.t > s.dgLevelT)) {
+      s.level = f.v; s.levelT = f.t; s.levelFews = true;
+      levelNow[sid(s.id)] = {v:f.v, t:soqlTime(f.t)};
+      if (s.vec && (!s.last || f.t > s.last)) s.last = f.t;
+    }
+    s.has && (s.has.level = s.level != null);
+    s.umb && (s.alert = alertOf(s.level, s.umb));
+  }
+}
+// between the full reloads (every REFRESH_MIN), re-read only the FEWS copy every 5 minutes (it is refreshed every 5 minutes)
+async function refreshFews(){
+  if (!stations.length || document.hidden) return;
+  const before = FEWS?.consultado;
+  await loadFews();
+  if (!FEWS || FEWS.consultado === before) return;
+  applyFews(stations);
+  renderStatus(); renderKpis(); renderMap(); renderTable();
+  if (sel && stations.some(x => x.id === sel)) loadDetail(sel);
+}
+setInterval(refreshFews, 5*60e3);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshFews(); });
 // newest FEWS level of a station: sensor series first (Hsen), else observer readings (Hobs)
 function fewsLast(id){
   const e = FEWS?.est?.[sid(id)]; if (!e) return null;
@@ -1295,14 +1322,10 @@ async function load(){
     // FEWS: newer river level than datos.gov.co (hours fresher)
     await fewsP;
     for (const s of Object.values(byId)) {
-      const f = fewsLast(s.id); s.fews = f ? f.e : null;
-      const dgT = lv[s.id] ? toDate(lv[s.id].t) : s.vec && s.level != null ? s.last : null;
-      if (f && (!dgT || f.t > dgT)) {
-        s.level = f.v; s.levelT = f.t; s.levelFews = true;
-        levelNow[sid(s.id)] = {v:f.v, t:soqlTime(f.t)};
-        if (s.vec && (!s.last || f.t > s.last)) s.last = f.t;
-      } else if (dgT) s.levelT = dgT;
+      // keep the datos.gov.co reading, so the 5-minute FEWS refresh can compare against it again
+      s.dgLevel = s.level; s.dgLevelT = lv[s.id] ? toDate(lv[s.id].t) : s.vec && s.level != null ? s.last : null; s.dgLast = s.last;
     }
+    applyFews(Object.values(byId));
     const vecR = {}; for (const r of vecRain) vecR[r.codigoestacion] = (vecR[r.codigoestacion] || 0) + +r.s;
     for (const [id, v] of Object.entries(vecR)) if (byId[id]?.vec) { byId[id].today = v; byId[id].rainOnly24 = true; }
     const ns = Object.values(byId).filter(s => s.n > 0 && !s.vec).map(s => s.n).sort((a,b) => a-b);
@@ -1339,7 +1362,15 @@ function renderStatus(){
     : `<span class="pill ok">Ningún río sobre umbral de alerta IDEAM</span>`;
   setStatus(`<span class="pill ${cls}">Último dato publicado: ${fmtDMY(latest)} (${age})</span> ${alPill}
     <span>${tolSt().length - off} estaciones transmitiendo · <b class="offtxt">${off} sin transmisión</b></span>
-    <span>Consultado ${now} hora Colombia · se actualiza cada ${REFRESH_MIN} min</span>`);
+    ${fewsPill()}
+    <span>Consultado ${now} hora Colombia · se actualiza cada ${REFRESH_MIN} min (niveles ⚡ cada 5 min)</span>`);
+}
+// freshness of the ⚡ FEWS river levels: newest level reading among the stations
+function fewsPill(){
+  const ts = stations.filter(s => s.levelFews && s.levelT).map(s => s.levelT.getTime());
+  if (!ts.length) return FEWS ? "" : `<span class="pill warn">Niveles ⚡ FEWS: sin conexión</span>`;
+  const t = new Date(Math.max(...ts)), ageH = (Date.now() - t)/3600e3;
+  return `<span class="pill ${ageH < 2 ? "ok" : ageH < 6 ? "warn" : "bad"}">Nivel de ríos ⚡ FEWS: ${fmtDMY(t).slice(0, 5)} ${fmtDMY(t).slice(11)} (hace ${ageH < 1 ? Math.round(ageH*60) + " min" : Math.round(ageH) + " h"})</span>`;
 }
 // alert state of every station with official thresholds, from the latest level reading
 function alertSummary(){

@@ -1,11 +1,16 @@
 name: Niveles de ríos en tiempo real (IDEAM FEWS)
-# Every 10 minutes: reads the river levels of the Tolima stations (and the nearby ones in VEC, index.html) from IDEAM's
-# FEWS Colombia viewer, which is much fresher than datos.gov.co, and publishes them as fews-niveles.json on the branch
-# datos-fews (a single commit, replaced each run, so main's history and the Pages build are not touched).
+# Reads the river levels of the Tolima stations (and the nearby ones in VEC, index.html) from IDEAM's FEWS Colombia viewer,
+# which is much fresher than datos.gov.co, and publishes them as fews-niveles.json on the branch datos-fews
+# (a single commit, replaced each time, so main's history and the Pages build are not touched).
 # The dashboard reads https://raw.githubusercontent.com/<repo>/datos-fews/fews-niveles.json
+#
+# GitHub's own schedule is not reliable (on 2026-12-10 an "every 10 minutes" cron ran once in 18 hours), so each run stays
+# alive for about 5 h 40 min, refreshing every 5 minutes, and before it ends it starts the next run itself (workflow_dispatch
+# is allowed with the built-in token). The hourly schedule only restarts the chain if it ever breaks; the concurrency group
+# keeps a single copy running. Public repository: Actions minutes are free.
 on:
   schedule:
-    - cron: "*/10 * * * *"
+    - cron: "17 * * * *"
   workflow_dispatch:
   push:
     branches: [main]
@@ -14,23 +19,38 @@ on:
       - tools/fews_niveles.py
 permissions:
   contents: write
+  actions: write
 concurrency:
   group: fews-niveles
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 355
     steps:
       - uses: actions/checkout@v4
-      - run: python3 tools/fews_niveles.py /tmp/fews-niveles.json
-      - name: Publicar en la rama datos-fews
+      - name: Copiar niveles de FEWS cada 5 minutos
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
         run: |
-          mkdir /tmp/pub && cd /tmp/pub
-          git init -q -b datos-fews
-          cp /tmp/fews-niveles.json .
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add fews-niveles.json
-          git commit -qm "Niveles FEWS $(date -u +%FT%RZ)"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" datos-fews
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          END=$(( $(date +%s) + 340*60 ))
+          while [ "$(date +%s)" -lt "$END" ]; do
+            if python3 tools/fews_niveles.py /tmp/fews-niveles.json > /tmp/log.txt 2>&1; then
+              head -1 /tmp/log.txt
+              rm -rf /tmp/pub && mkdir /tmp/pub && cp /tmp/fews-niveles.json /tmp/pub/
+              ( cd /tmp/pub && git init -q -b datos-fews && git add fews-niveles.json \
+                && git commit -qm "Niveles FEWS $(date -u +%FT%RZ)" \
+                && git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" datos-fews ) && echo "  publicado $(date -u +%T)"
+            else
+              echo "FEWS no respondió $(date -u +%T)"; tail -3 /tmp/log.txt
+            fi
+            sleep 300
+          done
+      - name: Encadenar la siguiente ejecución
+        if: success() || failure()   # not when someone cancels it by hand
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run fews-niveles.yml --repo "${{ github.repository }}" --ref main
