@@ -1,0 +1,32 @@
+name: Actualizar convocatorias
+# Every 3 hours: reads SECOP II (datos.gov.co), Minciencias, Mineducación, UNGRD and the other sources set on the
+# 📰 Convocatorias page (Supabase convocatorias_fuentes / convocatorias_palabras, or data/convocatorias-fuentes.json)
+# and writes data/convocatorias.json + data/convocatorias.xml, which convocatorias.html reads.
+# Government sites refuse many cloud addresses but answer GitHub's runners, so the reading happens here.
+on:
+  schedule:
+    - cron: "41 */3 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main, claude/project-thread-78u783]
+    paths:
+      - .github/workflows/convocatorias.yml
+      - tools/convocatorias.py
+      - data/convocatorias-fuentes.json
+permissions:
+  contents: write
+concurrency:
+  group: convocatorias
+  cancel-in-progress: false
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tools/convocatorias.py
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/convocatorias.json data/convocatorias.xml
+          git diff --cached --quiet || (git commit -m "Actualizar convocatorias" && git pull --rebase && git push)
