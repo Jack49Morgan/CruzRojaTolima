@@ -26,6 +26,7 @@
 <script src="voluntario-cr.js?v=2"></script>
 <script src="incexport.js?v=42"></script>
 <script src="calpersonas.js?v=8"></script>
+<script src="lugar-osm.js?v=1"></script>
 <script src="modelos3d.js?v=3"></script>
 <script src="enviar-alerta.js?v=3" defer></script>
 <style>
@@ -275,6 +276,7 @@ label.chk{display:flex;gap:8px;align-items:flex-start;font-size:14px}
     <fieldset>
       <legend>Ubicación y área afectada</legend>
       <div class="hint">Toque el mapa para marcar el punto del evento (el municipio se elige solo). Use “Mi ubicación” si está en el sitio.</div>
+      <label style="display:block;margin-bottom:8px"><span>Buscar el sitio por su nombre</span><input id="osmq" autocomplete="off" placeholder="Ej. Hospital Federico Lleras, vereda Juntas, Ibagué"></label>
       <div id="map"></div>
       <div class="sel" style="align-items:center">
         <button type="button" class="btn" id="gps">Mi ubicación</button>
@@ -423,6 +425,12 @@ function typedPoint(){
   setMsg($("#cmsg"), munAt(ll[0], ll[1]) ? "" : "Ojo: el punto parece quedar fuera de los municipios del Tolima.", munAt(ll[0], ll[1]) ? "" : "bad");
 }
 $("#cgo").onclick = typedPoint;
+// 🔎 search the place name in OpenStreetMap (Tolima only): the result sets the point, municipio and lugar
+LugarOSM.adjuntar($("#osmq"), r => {
+  const ll = [r.lat, r.lon]; setPoint(ll); map.setView(ll, 15);
+  if (munAt(ll[0], ll[1])) fillLugar(r.nombre);
+  setMsg($("#cmsg"), munAt(ll[0], ll[1]) ? "" : "Ojo: el sitio encontrado parece quedar fuera de los municipios del Tolima.", munAt(ll[0], ll[1]) ? "" : "bad");
+});
 for (const el of ["#clat", "#clng"]) $(el).addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); typedPoint(); } });
 $("#gps").onclick = () => { if (!navigator.geolocation) return setMsg($("#smsg"), "Este navegador no da la ubicación.", "bad");
   navigator.geolocation.getCurrentPosition(p => { const ll = [+p.coords.latitude.toFixed(6), +p.coords.longitude.toFixed(6)]; setPoint(ll); map.setView(ll, 14); },

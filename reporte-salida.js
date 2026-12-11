@@ -24,7 +24,10 @@ const MUNIS = ["Alpujarra", "Alvarado", "Ambalema", "Anzoátegui", "Armero", "At
 const sinTilde = t => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 function lugarMuni(l){
   l = (l || "").trim(); const n = sinTilde(l);
-  const m = MUNIS.filter(x => new RegExp(`(^|[^a-z])${sinTilde(x)}([^a-z]|$)`).test(n)).sort((a, b) => b.length - a.length)[0];
+  // a whole comma part that is a municipio wins, the last one first ("Estadio Manuel Murillo Toro, Ibagué" is Ibagué, not Murillo)
+  const partes = l.split(/\s*[,;]\s*/).reverse().map(sinTilde);
+  const m = partes.map(p => MUNIS.find(x => sinTilde(x) === p.replace(/^(municipio de|mpio\.?)\s+/, ""))).find(Boolean)
+    || MUNIS.filter(x => new RegExp(`(^|[^a-z])${sinTilde(x)}([^a-z]|$)`).test(n)).sort((a, b) => b.length - a.length)[0];
   if (!m) return {lugar:l, municipio:""};
   const resto = l.split(/\s*[,;-]\s*/).filter(p => sinTilde(p) !== sinTilde(m)).join(", ");
   return {lugar:resto, municipio:m === "Armero" || m === "Guayabal" ? "Armero (Guayabal)" : m};
@@ -53,7 +56,7 @@ function nuevo(a, perfil){
   const gente = leer(GENTE) || {};
   const nombres = (a.roles || []).filter(r => !r.veh && r.nombre).sort((x, y) => (/^coordinador/i.test(y.rol || "") ? 1 : 0) - (/^coordinador/i.test(x.rol || "") ? 1 : 0)).map(r => r.nombre);
   const vehs = (a.roles || []).filter(r => r.veh).map(r => r.nombre);
-  const movil = (vehs.find(v => /\d/.test(v)) || "").replace(/^\D+/, "");
+  const movil = (String(vehs[0] || "").match(/\d+/) || [""])[0];
   const lista = ctx?.personas || [];
   const deLista = n => lista.find(x => (x.nombre || "").trim().toLowerCase() === n.trim().toLowerCase());
   const personal = [p.nombre, ...nombres].filter((n, i, l) => n && l.indexOf(n) === i).map(n => { const q = deLista(n) || {};
@@ -67,8 +70,8 @@ function nuevo(a, perfil){
     com:{hf:false, vhf:false, celular:true, satelital:false, fijo:false},
     destino:"", origen:"Ibagué", intermedios:a.descripcion || "",
     ...lugarMuni(a.lugar), correg:"", depto:"Tolima", zona:"urbano", veredas:"", barrios:"",
-    t:{...clase(veh), externo:"", estatal:"", comercial:"", seccional:"", proyecto:"", particular:"", cicr:"",
-       movil, vehiculo:veh, placa:(a.roles || []).find(r => r.veh && r.nombre === veh)?.placa || ctx?.placas?.[veh] || (leer(PLACAS) || {})[veh] || "", tprop:"X", gases:"X", seguros:"X", emblema:"si",
+    t:{...clase(veh, vehs[1]), externo:"", estatal:"", comercial:"", seccional:"", proyecto:"", particular:"", cicr:"",
+       movil, vehiculo:veh, placa:placaDe(a, veh), vehiculo2:vehs[1] || "", placa2:placaDe(a, vehs[1]), movil2:num(vehs[1]), tprop:"X", gases:"X", seguros:"X", emblema:"si",
        amovil:"", motores:"", atprop:"", autcap:"", aseguros:"", aemblema:"",
        aerotipo:"", empresa:"", particularA:"", estatalA:"", helicoptero:"", avion:"", aeremblema:"",
        sal:fmtH(a.hora_salida), sallleg:"", ret:fmtH(a.hora_regreso), retlleg:"", horas:"",
@@ -83,7 +86,12 @@ function nuevo(a, perfil){
 
 // all our vehicles are passenger vehicles except the ambulance, and all use the emblem
 const PLACAS = "sat-rs-placas";
-function clase(v){ const amb = /ambulan/i.test(v || ""); return {pasajeros:v && !amb ? "X" : "", carga:"", ambulancia:amb ? "X" : ""}; }
+// one or two vehicles: "pasajeros" if any is not the ambulance, "ambulancia" if one is
+function clase(v, v2){ const l = [v, v2].filter(Boolean), amb = x => /ambulan/i.test(x); return {pasajeros:l.some(x => !amb(x)) ? "X" : "", carga:"", ambulancia:l.some(amb) ? "X" : ""}; }
+const num = v => (String(v || "").match(/\d+/) || [""])[0];
+const placaDe = (a, v) => v ? (a.roles || []).find(r => r.veh && r.nombre === v)?.placa || ctx?.placas?.[v] || (leer(PLACAS) || {})[v] || "" : "";
+// PDF boxes: "42 / 20" when there are two vehicles
+const dos = (x, y) => [x, y].filter(Boolean).join(" / ");
 
 // ---------- guided form ----------
 const SECC = [["coord", "👤 Coordinador"], ["mision", "🎯 Misión"], ["ruta", "🗺️ Ruta"], ["lugar", "📍 Lugar"], ["trans", "🚑 Transporte"],
@@ -156,8 +164,9 @@ function html(){
   <div class="g">${inp("veredas", "Veredas")}${inp("barrios", "Barrios o sectores")}</div></section>
 <section data-s="trans"><h3>🚑 Vehículo</h3>
   <p class="hint">Todos los vehículos son de pasajeros (la ambulancia, como ambulancia) y usan el emblema; eso se marca solo en el PDF.</p>
-  <datalist id="rs-vehs">${[...new Set([R.t.vehiculo, ...((ctx.actividad.roles || []).filter(r => r.veh).map(r => r.nombre))].filter(Boolean))].map(v => `<option value="${esc(v)}">`).join("")}</datalist>
-  <div class="g">${inp(t + "vehiculo", "Vehículo", {list:"rs-vehs"})}${inp(t + "placa", "Placa")}${inp(t + "sal", "Hora de salida", {ph:"11:00 am"})}${inp(t + "sallleg", "Hora de llegada", {ph:"3:00 pm"})}
+  <datalist id="rs-vehs">${[...new Set([R.t.vehiculo, R.t.vehiculo2, ...((ctx.actividad.roles || []).filter(r => r.veh).map(r => r.nombre))].filter(Boolean))].map(v => `<option value="${esc(v)}">`).join("")}</datalist>
+  <div class="g">${inp(t + "vehiculo", "Vehículo 1", {list:"rs-vehs"})}${inp(t + "placa", "Placa 1")}${inp(t + "vehiculo2", "Vehículo 2 (opcional)", {list:"rs-vehs"})}${inp(t + "placa2", "Placa 2")}</div>
+  <div class="g">${inp(t + "sal", "Hora de salida", {ph:"11:00 am"})}${inp(t + "sallleg", "Hora de llegada", {ph:"3:00 pm"})}
   ${inp(t + "ret", "Hora de retorno", {ph:"1:00 pm"})}${inp(t + "retlleg", "Llegada del retorno", {ph:"5:00 pm"})}${inp(t + "horas", "No. horas", {ph:"auto"})}</div></section>
 <section data-s="pers"><h3>👥 Personal participante</h3>
   <div class="g">${inp("alojamiento", "Lugar donde se alojarán", {area:1, rows:3})}${inp("telefonos", "Teléfonos", {area:1, rows:3})}</div>
@@ -211,6 +220,7 @@ function recordar(){
   for (const p of R.personal) if (p.nombre?.trim()) g[p.nombre.trim()] = {doc:p.doc, carne:p.carne, rh:p.rh};
   escribir(GENTE, g);
   if (R.t?.vehiculo && R.t.placa) escribir(PLACAS, {...(leer(PLACAS) || {}), [R.t.vehiculo]:R.t.placa});
+  if (R.t?.vehiculo2 && R.t.placa2) escribir(PLACAS, {...(leer(PLACAS) || {}), [R.t.vehiculo2]:R.t.placa2});
 }
 
 function abrir(o){
@@ -248,8 +258,9 @@ function abrir(o){
       R.personal = R.personal.filter(p => p.nombre || p.doc);
       R.personal.push({nombre:n, doc:q.docnum || g.doc || "", carne:q.carne || g.carne || "", rh:q.rh || g.rh || ""}); filas(); return; }
     if (e.target.dataset.k) set(e.target.dataset.k, e.target.type === "checkbox" ? e.target.checked : e.target.value);
-    if (e.target.dataset.k === "t.vehiculo") { const v = e.target.value; Object.assign(R.t, clase(v), {movil:(v.match(/\d+/) || [""])[0]});
-      const pl = ctx?.placas?.[v] || (leer(PLACAS) || {})[v]; if (pl && !R.t.placa) { R.t.placa = pl; dlg.querySelector('[data-k="t.placa"]').value = pl; } }
+    if (e.target.dataset.k === "t.vehiculo" || e.target.dataset.k === "t.vehiculo2") { const dosV = e.target.dataset.k === "t.vehiculo2", v = e.target.value, kp = dosV ? "placa2" : "placa";
+      Object.assign(R.t, clase(R.t.vehiculo, R.t.vehiculo2), dosV ? {movil2:num(v)} : {movil:num(v)});
+      const pl = placaDe(ctx.actividad, v); if (pl && !R.t[kp]) { R.t[kp] = pl; dlg.querySelector(`[data-k="t.${kp}"]`).value = pl; } }
   });
   dlg.addEventListener("click", async e => {
     const b = e.target.closest("button"); if (!b) return;
@@ -358,8 +369,8 @@ function paginas(r){
 <tr><td>Casco Urbano:</td><td class="c">${r.zona === "urbano" ? "X" : ""}</td><td>Barrios o Sectores:</td><td colspan="3">${D(r.barrios)}</td></tr></table>
 <table><colgroup><col style="width:13%"><col style="width:13%"><col style="width:9%"><col style="width:6%"><col style="width:4%"><col style="width:9.5%"><col style="width:4%"><col style="width:4%"><col style="width:7%"><col style="width:8%"><col style="width:12%"><col style="width:4%"><col style="width:6.5%"></colgroup>
 <tr><td class="c" colspan="2">Tipo de Transporte</td><td class="c" colspan="3">Terrestre</td><td class="c" colspan="3">Acuático</td><td class="c" colspan="5">Aéreo</td></tr>
-<tr><td>De Pasajeros:</td><td>${D(t.pasajeros)}</td><td colspan="3">Móvil No. ${D(t.movil)}</td><td colspan="3">Móvil No. ${D(t.amovil)}</td><td>Tipo</td><td class="c" colspan="4">Empresa / Entidad</td></tr>
-<tr><td>De Carga:</td><td>${D(t.carga)}</td><td colspan="3">Placa ${D(t.placa)}</td><td colspan="3">No. Motores ${D(t.motores)}</td><td>${D(t.aerotipo)}</td><td colspan="4">${D(t.empresa)}</td></tr>
+<tr><td>De Pasajeros:</td><td>${D(t.pasajeros)}</td><td colspan="3">Móvil No. ${D(dos(t.movil || t.vehiculo, t.movil2 || t.vehiculo2))}</td><td colspan="3">Móvil No. ${D(t.amovil)}</td><td>Tipo</td><td class="c" colspan="4">Empresa / Entidad</td></tr>
+<tr><td>De Carga:</td><td>${D(t.carga)}</td><td colspan="3">Placa ${D(dos(t.placa, t.placa2))}</td><td colspan="3">No. Motores ${D(t.motores)}</td><td>${D(t.aerotipo)}</td><td colspan="4">${D(t.empresa)}</td></tr>
 <tr><td style="vertical-align:middle">Ambulancia</td><td>${D(t.ambulancia)}</td><td>Tarjeta Propiedad</td><td class="c" colspan="2" style="vertical-align:middle">${X(t.tprop)}</td><td>Tarjeta Propiedad</td><td class="c" colspan="2" style="vertical-align:middle">${X(t.atprop)}</td><td class="c" colspan="3" style="vertical-align:middle">Particular</td><td class="c" colspan="2" style="vertical-align:middle">${X(t.particularA)}</td></tr>
 <tr><td style="vertical-align:middle">Externo</td><td class="c" style="vertical-align:middle">${D(t.externo)}</td><td style="vertical-align:middle">C. Gases</td><td class="c" colspan="2" style="vertical-align:middle">${X(t.gases)}</td><td>Aut. Capitanía</td><td class="c" colspan="2">${X(t.autcap)}</td><td class="c" colspan="3" style="vertical-align:middle">Estatal</td><td class="c" colspan="2">${X(t.estatalA)}</td></tr>
 <tr><td></td><td></td><td>Seguros</td><td class="c" colspan="2">${X(t.seguros)}</td><td>Seguros</td><td class="c" colspan="2">${X(t.aseguros)}</td><td>Helicóptero</td><td class="c">${X(t.helicoptero)}</td><td class="c">Avión</td><td class="c" colspan="2">${X(t.avion)}</td></tr>
