@@ -196,8 +196,8 @@ body.campo .leaflet-bottom.leaflet-left{bottom:96px}
 .cam{position:relative}
 .cam .cone{position:absolute;left:50%;top:50%;width:0;height:0;border-left:11px solid transparent;border-right:11px solid transparent;border-bottom:22px solid #ffffffb0;transform-origin:50% 100%;margin-left:-11px;margin-top:-22px}
 .cam .dot{position:absolute;inset:4px;border-radius:50%;background:#111;border:2px solid #fff;display:grid;place-items:center;font-size:10px;box-shadow:0 1px 4px #0008}
-.limlbl{transform:translate(-50%,-50%);white-space:nowrap;font:700 12px/1.1 var(--sans);color:#0b2a5b;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 2px #fff;pointer-events:none}
-.limlbl.v{font:600 11px/1.1 var(--sans);color:#5a3608}
+.limlbl{transform:translate(-50%,-50%);white-space:nowrap;font:800 12.5px/1.1 var(--sans);color:#ffd600;text-shadow:0 0 3px #000,0 0 3px #000,0 0 2px #000,0 0 1px #000;pointer-events:none}
+.limlbl.v{font:700 11px/1.1 var(--sans);color:#fff}
 #buscabox{position:absolute;left:54px;top:10px;z-index:1002;width:min(380px,calc(100% - 70px));background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 2px 14px #0004;padding:8px 10px}
 #buscabox .bh{display:flex;align-items:center;gap:6px;margin-bottom:6px}#buscabox .bh b{flex:1}#buscabox input{width:100%}
 .buscapin{font-size:28px;line-height:1;filter:drop-shadow(0 1px 2px #0008)}
@@ -1392,7 +1392,10 @@ function paneCapas(){
 // ---------- 🗺️ Límites: departamento, municipios y veredas (DANE 2020, los mismos del tablero) y 🔎 buscar un lugar (OpenStreetMap) ----------
 // Se cargan al prender la capa (veredas.js + limites-tolima.js); lo que se prende queda en el plan (D().limites) para quien lo abra
 let limG = null, limData = null, limBusy = null, buscaMk = null;
-const LIM = {dep:{n:"Departamento del Tolima", c:"#c8102e"}, mun:{n:"Municipios", c:"#0b2a5b"}, ver:{n:"Veredas (DANE 2020)", c:"#7a4b12"}};
+// colores fuertes con un borde oscuro debajo, para que se vean igual sobre el satélite y sobre los mapas claros
+const LIM = {dep:{n:"Departamento del Tolima", c:"#ff1744", w:3.6, hw:7}, mun:{n:"Municipios", c:"#ffd600", w:2.4, hw:5}, ver:{n:"Veredas (DANE 2020)", c:"#00e5ff", w:1.4, hw:3.2}};
+const limHalo = k => ({renderer:limG.r, pane:"limites", color:"#000", weight:LIM[k].hw, opacity:.55, fill:false, interactive:false});
+const limLinea = k => ({renderer:limG.r, pane:"limites", color:LIM[k].c, weight:LIM[k].w, opacity:1});
 const limDec = s => { const out = []; let i = 0, x = 0, y = 0;
   const nx = () => { let r = 0, sh = 0, b; do { b = s.charCodeAt(i++) - 63; r |= (b & 31) << sh; sh += 5; } while (b >= 32); return r & 1 ? ~(r >> 1) : r >> 1; };
   while (i < s.length) { y += nx(); x += nx(); out.push([y / 1e4, x / 1e4]); } return out; };
@@ -1422,13 +1425,13 @@ async function drawLimites(){
   if (!on.dep && !on.mun && !on.ver) return limEtiquetas();
   let d; try { d = await limCargar(); } catch (e) { return toast(e.message); }
   const pop = (ev, html) => { if (drawing) return; L.DomEvent.stop(ev); L.popup({maxWidth:260}).setLatLng(ev.latlng).setContent(html).openOn(map); };
-  if (on.ver) (limG.ver ||= L.layerGroup(d.ver.map(v => L.polygon(v.polys, {renderer:limG.r, pane:"limites", color:LIM.ver.c, weight:1, opacity:.8, dashArray:"3 3", fill:true, fillOpacity:0})
-      .on("click", ev => pop(ev, `<div class="pt">Vereda ${esc(v.n)}</div><div class="muted small">${esc(v.m)} · Tolima · DANE 2020</div>`))))).addTo(map);
-  if (on.mun) (limG.mun ||= L.layerGroup(d.mun.map(m => L.polygon(m.rings, {renderer:limG.r, pane:"limites", color:LIM.mun.c, weight:2, opacity:.9, fill:!on.ver, fillOpacity:0})
-      .on("click", ev => pop(ev, `<div class="pt">${esc(m.n)}</div><div class="muted small">Municipio · Tolima</div>`))))).addTo(map);
-  if (on.dep) (limG.dep ||= L.layerGroup(d.dep.map(p => L.polygon(p, {renderer:limG.r, pane:"limites", color:LIM.dep.c, weight:3.5, opacity:.9, fill:false, interactive:false})))).addTo(map);
+  if (on.ver) (limG.ver ||= L.layerGroup([...d.ver.map(v => L.polygon(v.polys, limHalo("ver"))), ...d.ver.map(v => L.polygon(v.polys, {...limLinea("ver"), fill:true, fillOpacity:0})
+      .on("click", ev => pop(ev, `<div class="pt">Vereda ${esc(v.n)}</div><div class="muted small">${esc(v.m)} · Tolima · DANE 2020</div>`)))])).addTo(map);
+  if (on.mun) (limG.mun ||= L.layerGroup([...d.mun.map(m => L.polygon(m.rings, limHalo("mun"))), ...d.mun.map(m => L.polygon(m.rings, {...limLinea("mun"), fill:!on.ver, fillOpacity:0})
+      .on("click", ev => pop(ev, `<div class="pt">${esc(m.n)}</div><div class="muted small">Municipio · Tolima</div>`)))])).addTo(map);
+  if (on.dep) (limG.dep ||= L.layerGroup([...d.dep.map(p => L.polygon(p, limHalo("dep"))), ...d.dep.map(p => L.polygon(p, {...limLinea("dep"), fill:false, interactive:false}))])).addTo(map);
   // the vereda layer sits under the municipios: when both are on, a tap gives the vereda
-  if (on.mun) limG.mun.eachLayer(l => l.setStyle({fill:!on.ver, fillOpacity:0}));
+  if (on.mun) limG.mun.eachLayer(l => l.options.interactive !== false && l.setStyle({fill:!on.ver, fillOpacity:0}));
   limEtiquetas();
 }
 // names: municipios from zoom 9 to 13, veredas from zoom 13 (only those in view, up to 150)
@@ -1611,9 +1614,14 @@ function paneFotos(){
     <div class="muted small ed" style="margin-bottom:8px">Las fotos del dron y del celular traen la posición GPS y se ubican solas (en iPhone, al escoger la foto active “Incluir ubicación”). Se guardan reducidas a 1 600 px.</div>
     <div class="note ed" id="fprog" hidden></div>` : "")
     + (fs.length ? `<div class="photos">${fs.map((f, i) => `<figure data-i="${i}"><img src="${urls[f.mini] || ""}" alt="" loading="lazy">${f.lat == null ? `<span class="nogps">sin GPS</span>` : ""}<figcaption>${esc(f.nota || f.nombre)}</figcaption></figure>`).join("")}</div>`
-      : `<div class="muted small">Sin fotos.</div>`);
+      : campoFotos().length ? "" : `<div class="muted small">Sin fotos.</div>`)
+    + (campoFotos().length ? `<h3 style="margin-top:14px">📷 Fotos de campo (aportes en terreno)</h3><div class="photos" id="cfotos">${campoFotos().map(a => `<figure data-ap="${esc(a.id)}"><img src="${esc(urls[a.foto] || a.fotoData || "")}" alt="" loading="lazy"><figcaption>${esc([a.autor, hhmm(new Date(a.creado).getTime())].filter(Boolean).join(" · ") + (a.nota ? " · " + a.nota : ""))}</figcaption></figure>`).join("")}</div>` : "");
+  p.querySelectorAll("#cfotos figure").forEach(el => el.onclick = () => { const a = campo.get(el.dataset.ap); if (!a) return;
+    if (!map.hasLayer(campoGroup)) campoGroup.addTo(map);
+    if (matchMedia("(max-width:900px)").matches) { $("#side").classList.add("min"); sideTxt(); setTimeout(() => map.invalidateSize(), 50); }
+    map.setView([a.lat, a.lon], Math.max(map.getZoom(), 18)); setTimeout(() => campoPopup(a), 300); });
   $("#fadd")?.addEventListener("change", ev => { const f = [...ev.target.files]; ev.target.value = ""; if (f.length) addFotos(f); });
-  p.querySelectorAll("figure").forEach(el => el.onclick = () => { const i = +el.dataset.i, f = fs[i];
+  p.querySelectorAll("figure[data-i]").forEach(el => el.onclick = () => { const i = +el.dataset.i, f = fs[i];
     if (f.lat == null) { if (canEdit) placeFoto(f); else lightbox(i); return; }
     map.setView([f.lat, f.lon], Math.max(map.getZoom(), 18)); setTimeout(() => fotoPopup(f, i), 250); });
 }
@@ -1791,6 +1799,10 @@ const trkColor = id => TRK_COLS[[...trazas.keys()].indexOf(id) % TRK_COLS.length
 const persona = id => campo.get(id) || {autor:"Integrante"};
 const campoOn = () => !EMBED && (canEdit ? modo === "nube" : TOKEN && (APORTES || campo.size));
 const campoList = () => [...campo.values()];
+// fotos enviadas desde el terreno, la más nueva primero (también las que esperan señal en este celular)
+const campoFotos = () => campoList().filter(a => a.tipo === "foto" && ((a.foto && urls[a.foto]) || a.fotoData)).sort((x, y) => String(y.creado).localeCompare(String(x.creado)));
+let campoFotosClave = "";
+function campoFotosRefrescar(){ const k = campoFotos().map(a => a.id + (urls[a.foto] ? "+" : "")).join(","); if (k === campoFotosClave) return; campoFotosClave = k; paneFotos(); }
 const campoTipos = () => Object.keys(OP_CAMPO).filter(t => campoList().some(a => a.tipo === t));
 const LS = {get:k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set:(k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } }};
 const devId = () => { let d = LS.get("satTolima.op.dispositivo"); if (!d) { d = OpUtil.uid() + OpUtil.uid(); LS.set("satTolima.op.dispositivo", d); } return d; };
@@ -1825,7 +1837,7 @@ async function campoPoll(){
         if (!trazaDesde || z.recibido > trazaDesde) trazaDesde = z.recibido; }
       if (tz.length) for (const a of trazas.values()) a.sort((x, y) => x.t - y.t);
       if (rows.length || full || tz.length) { drawCampo(); const sc = [$("#side"), $("#p-zonas")].map(e => e.scrollTop);
-        if (canEdit || campo.size) paneZonas(); [$("#side"), $("#p-zonas")].forEach((e, i) => e.scrollTop = sc[i]); legend(); }
+        if (canEdit || campo.size) paneZonas(); [$("#side"), $("#p-zonas")].forEach((e, i) => e.scrollTop = sc[i]); legend(); campoFotosRefrescar(); }
       campoErr = false; recVivoRefrescar();
       if (TOKEN && APORTES && (LS.get(colaKey()) || []).length) colaEnviar();
     } catch (e) { if (!campoErr) console.warn("aportes de campo:", e.message); campoErr = true; if (canEdit && /operativo_aportes/.test(e.message)) return; }
@@ -1996,7 +2008,7 @@ function enviar(a){
   const q = LS.get(colaKey()) || []; a.local = OpUtil.uid(); a.creado = new Date().toISOString(); q.push(a);
   if (!LS.set(colaKey(), q)) { q.pop(); if (a.fotoData) { delete a.fotoData; aviso("El celular no tiene espacio para guardar la foto sin señal. Se enviará solo la marca."); } q.push(a); LS.set(colaKey(), q); }
   // shown right away on this phone
-  campo.set("local-" + a.local, {...a, id:"local-" + a.local, actualizado:a.creado, foto:null}); drawCampo(); paneZonas(); legend();
+  campo.set("local-" + a.local, {...a, id:"local-" + a.local, actualizado:a.creado, foto:null}); drawCampo(); paneZonas(); legend(); campoFotosRefrescar();
   toast(navigator.onLine === false ? "Sin señal: se enviará apenas haya conexión" : "Enviando…"); colaEnviar();
 }
 let enviando = false;
