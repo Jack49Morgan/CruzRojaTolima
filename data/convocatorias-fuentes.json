@@ -51,12 +51,6 @@
    "filtro": ""
   },
   {
-   "nombre": "Fondo Adaptación · convocatorias",
-   "tipo": "pagina",
-   "url": "https://www.fondoadaptacion.gov.co/index.php/contratacion/procesos-de-contratacion-2/convocatorias.html",
-   "filtro": "convocatoria"
-  },
-  {
    "nombre": "Sistema General de Regalías",
    "tipo": "pagina",
    "url": "https://www.sgr.gov.co/",

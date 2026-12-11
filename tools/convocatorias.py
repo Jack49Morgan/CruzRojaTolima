@@ -59,9 +59,15 @@ def coincide(texto, pats):
 
 def get(url, timeout=45, data=None):
     req = urllib.request.Request(url, headers=UA, data=data)
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        raw = r.read()
-        cs = r.headers.get_content_charset()
+    for intento in (1, 2):  # government sites are often slow: one more try
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                raw = r.read()
+                cs = r.headers.get_content_charset()
+            break
+        except Exception:
+            if intento == 2:
+                raise
     for enc in [cs, "utf-8", "latin-1"]:
         if not enc:
             continue
@@ -373,7 +379,7 @@ def main():
             e.update(ok=True, n=len(got))
             print(f"OK  {f['nombre']}: {len(got)}")
         except Exception as ex:
-            e["error"] = limpio(str(ex), 200)
+            e["error"] = limpio(str(ex) or type(ex).__name__, 200)
             print(f"ERR {f['nombre']}: {ex}")
             # keep what this source gave before, so one bad run does not empty it
             for k, it in antes.items():
