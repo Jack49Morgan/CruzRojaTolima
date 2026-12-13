@@ -31,8 +31,8 @@
 <script src="firms.js?v=3" data-export="drop"></script>
 <script src="lugar-osm.js?v=1" data-export="drop"></script>
 <script src="sol3d.js?v=1" data-export="drop" defer></script>
-<script src="mivuc.js?v=1" data-export="drop" defer></script>
-<script src="edif3d.js?v=8" data-export="drop" defer></script>
+<script src="mivuc.js?v=2" data-export="drop" defer></script>
+<script src="edif3d.js?v=9" data-export="drop" defer></script>
 <style>
 :root{
   --bg:#f4f6f5; --panel:#fff; --fg:#17221f; --muted:#5c6b66; --line:#d6dcda;
@@ -457,6 +457,12 @@ const BASES = [
   {id:"sat", n:"Imagen satelital (Esri)", tpl:ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}", max:19, attr:"Esri World Imagery (Maxar, Airbus y otros)", make:() => L.layerGroup([
     L.tileLayer(ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}", {maxNativeZoom:19, maxZoom:23, attribution:"Imágenes © Esri — Esri, Maxar, Earthstar Geographics, Airbus DS, USDA, USGS, IGN"}),
     L.tileLayer(ESRI + "Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", {maxNativeZoom:17, maxZoom:23})])},
+  // 📷 Ortofotos de la Alcaldía de Ibagué (MIVUC, Falcon Precision; mivuc.js): urbana 2025 hasta zoom 21 y rural; fuera, la imagen de Esri.
+  // Sin mivuc.js (archivo .html exportado) queda solo la imagen de Esri. "Guardar mapa sin señal" guarda la urbana (la rural no tiene CORS).
+  {id:"ibg", n:"Ortofoto Ibagué (Alcaldía)", tpl:"https://xyz-ibague-col.falconprecision.co/Z{z}/{y}/{x}.png", max:20, attr:"Ortofoto © Alcaldía de Ibagué (MIVUC) · Falcon Precision; Esri World Imagery", make:() => {
+    const sat = L.tileLayer(ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}", {maxNativeZoom:19, maxZoom:23, attribution:"Imágenes © Esri — Esri, Maxar, Earthstar Geographics, Airbus DS, USDA, USGS, IGN"});
+    return L.layerGroup([typeof MIVUC !== "undefined" ? MIVUC.ortoLeaflet(L, sat, 23) : sat,
+      L.tileLayer(ESRI + "Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", {maxNativeZoom:17, maxZoom:23})]); }},
   {id:"topo", n:"Topográfico (Esri)", tpl:ESRI + "World_Topo_Map/MapServer/tile/{z}/{y}/{x}", max:17, attr:"Esri World Topo Map", make:() => L.tileLayer(ESRI + "World_Topo_Map/MapServer/tile/{z}/{y}/{x}", {maxNativeZoom:17, maxZoom:23, attribution:"Tiles © Esri — Esri, HERE, Garmin, USGS, NGA, OpenStreetMap contributors"})},
   {id:"osm", n:"OpenStreetMap", tpl:"https://tile.openstreetmap.org/{z}/{x}/{y}.png", max:19, attr:"© colaboradores de OpenStreetMap", make:() => L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {maxNativeZoom:19, maxZoom:23, attribution:OSM_ATTR})},
   {id:"otm", n:"Relieve (OpenTopoMap)", tpl:"https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", max:17, attr:"OpenTopoMap (CC-BY-SA), © OpenStreetMap", make:() => L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", {subdomains:"abc", maxNativeZoom:17, maxZoom:23, attribution:'Mapa © OpenTopoMap (CC-BY-SA) · datos ' + OSM_ATTR})},

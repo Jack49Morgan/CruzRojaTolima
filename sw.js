@@ -31,7 +31,7 @@ const OP_CACHE = "operativo-v16", OP_TILES = "operativo-mapas-v1", OP_MAX_TILES 
 const isPlannerAsset = u => u.origin === self.location.origin && (/\/operativo\.html$/.test(u.pathname) || /\.(js|mjs|css|png|svg|jpg|webp|json|geojson|wasm|woff2?)$/.test(u.pathname));
 const isPlanFile = u => /\/storage\/v1\/object\/sign\/operativos\//.test(u.pathname);
 const isLib = u => (u.host === "cdnjs.cloudflare.com" && /\/leaflet\//.test(u.pathname)) || u.host === "fonts.googleapis.com" || u.host === "fonts.gstatic.com" || (u.host === "cdn.jsdelivr.net" && /\/npm\/[^/]+@\d/.test(u.pathname));
-const isTile = u => /(^|\.)(arcgisonline\.com|tile\.openstreetmap\.org|tile\.opentopomap\.org)$/.test(u.host);
+const isTile = u => /(^|\.)(arcgisonline\.com|tile\.openstreetmap\.org|tile\.opentopomap\.org|falconprecision\.co)$/.test(u.host);   // falconprecision: ortofotos de Ibagué
 async function fromPlanner(e){
   if (e.request.mode === "navigate") return /\/operativo\.html$/.test(new URL(e.request.url).pathname);
   const c = e.clientId && await self.clients.get(e.clientId);

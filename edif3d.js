@@ -11,6 +11,8 @@
   const BASES = [
     {id:"osm", n:"Calles (OSM)", t:"https://tile.openstreetmap.org/{z}/{x}/{y}.png", a:OSM_A, z:19},
     {id:"sat", n:"Satélite", t:ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}", a:"Imagen: Esri, Maxar", z:19},
+    // 📷 Satélite + ortofoto urbana 2025 de la Alcaldía de Ibagué encima (mivuc.js; la rural no tiene CORS y no puede ir en 3D)
+    {id:"ibg", n:"Ortofoto Ibagué", t:ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}", a:"Imagen: Esri, Maxar", z:19, orto:true},
     {id:"claro", n:"Claro (póster)", t:ESRI + "Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", a:"Mapa base: Esri", z:16},
     {id:"topo", n:"Topográfico", t:ESRI + "World_Topo_Map/MapServer/tile/{z}/{y}/{x}", a:"Mapa base: Esri", z:19},
   ];
@@ -49,11 +51,14 @@
     if ((r[i][1] > y) !== (r[j][1] > y) && x < (r[j][0] - r[i][0]) * (y - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; return c; };
 
   // base map: while a tile loads, the ground shows a colour close to the map (not white), and tiles appear without the fade
-  const FONDO = {osm:"#eae6dd", sat:"#4b5442", claro:"#e8e8e6", topo:"#e9e7dc"};
+  const FONDO = {osm:"#eae6dd", sat:"#4b5442", ibg:"#4b5442", claro:"#e8e8e6", topo:"#e9e7dc"};
   const baseSrc = st => ({type:"raster", tiles:[st.t], tileSize:256, attribution:st.a, maxzoom:st.z});
   const baseLyr = st => ({id:"base", type:"raster", source:"base", paint:{"raster-fade-duration":0, ...(st.id === "claro" ? {"raster-saturation":-.4, "raster-brightness-min":.08} : {})}});
-  function styleObj(){ const st = BASES.find(x => x.id === base) || BASES[0];
-    return {version:8, sources:{base:baseSrc(st)}, layers:[{id:"fondo", type:"background", paint:{"background-color":FONDO[st.id] || "#eae6dd"}}, baseLyr(st)]}; }
+  const hayOrto = st => st.orto && typeof MIVUC !== "undefined" && !!MIVUC.ortoML;
+  const ortoLyr = () => ({id:"orto", type:"raster", source:"orto", paint:{"raster-fade-duration":0}});
+  function styleObj(){ const st = BASES.find(x => x.id === base) || BASES[0], o = hayOrto(st);
+    return {version:8, sources:{base:baseSrc(st), ...(o ? {orto:MIVUC.ortoML()} : {})},
+      layers:[{id:"fondo", type:"background", paint:{"background-color":FONDO[st.id] || "#eae6dd"}}, baseLyr(st), ...(o ? [ortoLyr()] : [])]}; }
   let FC = {type:"FeatureCollection", features:[]};
   // extra (Planificación): what the 2D map has drawn: {titulo, feats: GeoJSON, marks: [{ll, html, cls, w, h, ax, ay, title, z}], imgs: [{url, op, c}], ley: [...]}
   let X = null, mks = [];
@@ -115,8 +120,11 @@
     el.querySelectorAll(".e3b button").forEach(b => b.classList.toggle("on", b.dataset.b === id));
     const st = BASES.find(x => x.id === id) || BASES[0];
     if (!m.isStyleLoaded() || !m.getLayer("fondo")) { m.setStyle(styleObj()); m.once("styledata", layers); return; }
+    if (m.getLayer("orto")) { m.removeLayer("orto"); m.removeSource("orto"); }
     m.removeLayer("base"); m.removeSource("base"); m.addSource("base", baseSrc(st));
-    m.addLayer(baseLyr(st), m.getStyle().layers[1]?.id); m.setPaintProperty("fondo", "background-color", FONDO[st.id] || "#eae6dd"); }
+    m.addLayer(baseLyr(st), m.getStyle().layers[1]?.id);
+    if (hayOrto(st)) { m.addSource("orto", MIVUC.ortoML()); m.addLayer(ortoLyr(), m.getStyle().layers[2]?.id); }
+    m.setPaintProperty("fondo", "background-color", FONDO[st.id] || "#eae6dd"); }
 
   function build(){
     el = document.createElement("div"); el.id = "edif3d"; el.hidden = true;
@@ -125,6 +133,7 @@
 #edif3d .e3t{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 10px;padding-top:max(8px,env(safe-area-inset-top));background:#0b2a5b;color:#fff}
 #edif3d .e3t b{font-size:15px;margin-right:auto}
 #edif3d button{font:600 13px inherit;border-radius:8px;border:1px solid #ffffff55;background:#ffffff18;color:#fff;padding:6px 10px;cursor:pointer}
+#edif3d a.e3m3d{font:600 13px inherit;border-radius:8px;border:1px solid #ffffff55;background:#ffffff18;color:#fff;padding:6px 10px;text-decoration:none;white-space:nowrap}#edif3d a.e3m3d[hidden]{display:none}
 #edif3d .e3x{background:#fff;color:#0b2a5b;border-color:#fff}
 #edif3d .e3b{display:flex;gap:4px;flex-wrap:wrap}#edif3d .e3b button.on{background:#fff;color:#0b2a5b}
 #edif3d .e3m{flex:1;min-height:0;position:relative}
@@ -144,7 +153,7 @@
 @media (max-width:1000px){#edif3d .sol-on .e3l,#edif3d .sol-on .e3lo{display:none}}
 @media (max-width:600px){#edif3d .e3h{display:none}#edif3d .e3b{flex-wrap:nowrap;overflow-x:auto;width:100%;scrollbar-width:none}#edif3d .e3b button{white-space:nowrap}#edif3d .e3l{font-size:11px;padding:6px 8px}}
 </style>
-<div class="e3t"><button type="button" class="e3x">← Volver al mapa</button><b>🏙️ Edificaciones en 3D</b><span class="e3o"><button type="button" class="e3ed on" title="Mostrar u ocultar las edificaciones">🏠 Edificaciones</button><button type="button" class="e3cat" hidden title="Ibagué: usar los pisos reales del Observatorio Catastral de la Alcaldía (MIVUC) en lugar de la altura estimada">🏛️ Catastro</button><button type="button" class="e3sol" title="Luz del sol a cualquier fecha y hora: sombras de edificaciones y montañas, amanecer y atardecer">☀️ Sol</button><button type="button" class="e3no" title="Girar el mapa para que el norte quede arriba">⬆ Norte</button><button type="button" class="e3cap" title="Guardar una imagen de esta vista con el emblema de la Cruz Roja Seccional Tolima">📷 Imagen</button></span><span class="e3b">${BASES.map(b => `<button type="button" data-b="${b.id}">${esc(b.n)}</button>`).join("")}</span></div>
+<div class="e3t"><button type="button" class="e3x">← Volver al mapa</button><b>🏙️ Edificaciones en 3D</b><span class="e3o"><button type="button" class="e3ed on" title="Mostrar u ocultar las edificaciones">🏠 Edificaciones</button><button type="button" class="e3cat" hidden title="Ibagué: usar los pisos reales del Observatorio Catastral de la Alcaldía (MIVUC) en lugar de la altura estimada">🏛️ Catastro</button><a class="e3m3d" hidden target="_blank" rel="noopener" title="Modelo 3D fotográfico de Ibagué 2025 de la Alcaldía (MIVUC, Falcon Precision): se abre en otra pestaña">🛩️ Modelo 3D Alcaldía</a><button type="button" class="e3sol" title="Luz del sol a cualquier fecha y hora: sombras de edificaciones y montañas, amanecer y atardecer">☀️ Sol</button><button type="button" class="e3no" title="Girar el mapa para que el norte quede arriba">⬆ Norte</button><button type="button" class="e3cap" title="Guardar una imagen de esta vista con el emblema de la Cruz Roja Seccional Tolima">📷 Imagen</button></span><span class="e3b">${BASES.map(b => `<button type="button" data-b="${b.id}">${esc(b.n)}</button>`).join("")}</span></div>
 <div class="e3m"><div id="edif3dmap" style="position:absolute;inset:0"></div><div class="e3p" hidden></div>
 <button type="button" class="e3lo" hidden>🏠 Altura de las edificaciones</button><div class="e3l"><button type="button" class="e3lx" title="Cerrar">✕</button><b>Altura de las edificaciones</b><div class="e3g"></div><div class="e3k">${RAMP.map(r => `<span>${r[0]}${r === RAMP[RAMP.length - 1] ? "+" : ""} m</span>`).join("")}</div><div class="e3n">Cargando…</div></div>
 <div class="e3h">Girar e inclinar: clic derecho y arrastrar · en celular, dos dedos</div></div>`;
@@ -168,7 +177,7 @@
     if (!el) build();
     X = extra || null; pintarEdif();
     el.querySelector(".e3t b").textContent = X ? `🧭 ${X.titulo} en 3D` : "🏙️ Edificaciones en 3D";
-    try { base = localStorage.getItem("satTolima.base3d") || ({sat:"sat", topo:"topo"}[baseId] || "osm"); } catch (e) { base = "osm"; }
+    try { base = localStorage.getItem("satTolima.base3d") || ({sat:"sat", topo:"topo", ibg:"ibg"}[baseId] || "osm"); } catch (e) { base = "osm"; }
     el.querySelectorAll(".e3b button").forEach(b => b.classList.toggle("on", b.dataset.b === base));
     pending = document.documentElement.style.overflow; document.documentElement.style.overflow = "hidden";
     el.hidden = false; const note = el.querySelector(".e3n"); note.textContent = "Cargando…";
@@ -182,7 +191,7 @@
       m.on("click", "edif", e => { const p = e.features[0]?.properties; if (!p) return; popupEdif(FC.features[p.i], e.lngLat); });
       m.on("mouseenter", "edif", () => m.getCanvas().style.cursor = "pointer"); m.on("mouseleave", "edif", () => m.getCanvas().style.cursor = "");
     } else { m.resize(); m.jumpTo(view);   // same map again: keep the tiles already loaded, only redraw the plan's layers
-      if (m.getSource("base")?.tiles?.[0] !== (BASES.find(x => x.id === base) || BASES[0]).t) setBase(base);
+      { const st = BASES.find(x => x.id === base) || BASES[0]; if (m.getSource("base")?.tiles?.[0] !== st.t || !!m.getSource("orto") !== hayOrto(st)) setBase(base); }
       if (m.isStyleLoaded()) extras(); else m.once("idle", layers); }
     marcadores(); leyenda();
     // buildings of the area the 2D map shows (a margin around it so tilting does not show an empty edge)
@@ -194,6 +203,7 @@
     const b = VB, id = ++carga, note = el.querySelector(".e3n");
     const hayCat = typeof MIVUC !== "undefined" && MIVUC.cubre(b), bc = el.querySelector(".e3cat");
     bc.hidden = !hayCat; bc.classList.toggle("on", usarCat);
+    const m3 = el.querySelector(".e3m3d"); m3.hidden = !hayCat; if (hayCat) m3.href = MIVUC.ORTO.m3d;
     let K; try { K = await known(); } catch (e) { K = {tes:null, b:[]}; }
     // 🏛️ catastro de Ibagué: un polígono por piso → losas de 3 m; las huellas estimadas o de OSM que caen dentro se quitan
     let cat = null, catErr = "";
