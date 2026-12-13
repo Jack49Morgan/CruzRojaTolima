@@ -1,0 +1,84 @@
+// 🏙️ Datos de la Alcaldía de Ibagué: MIVUC (Modelo Integral de Información y Validación Urbana Construcción), publicados
+// en ArcGIS Online (organización dky8sxmuaUSlXW9a, servicios públicos y abiertos con CORS, sin llave). Se consultan en vivo.
+// · Observatorio Catastral: "Numero_de_Pisos" = un polígono por cada piso de cada construcción (planta PS-01, PS-02…, N_PISOS = el piso),
+//   374.000 polígonos en el municipio. En 3D cada piso es una losa de 3 m: base (N-1)·3, techo N·3 (edif3d.js y Análisis).
+// · Capas y cifras para Análisis espacial (comunas, barrios, amenaza y riesgo del POT, informalidad, equipamientos…).
+// © 2026 Cruz Roja Colombiana, Seccional Tolima.
+"use strict";
+const MIVUC = (() => {
+  const R = "https://services7.arcgis.com/dky8sxmuaUSlXW9a/arcgis/rest/services/";
+  const EXT = {w:-75.41, e:-75.046, s:4.298, n:4.56};          // municipio de Ibagué (extensión del catastro)
+  const PISO = 3;                                               // metros por piso
+  const cubre = b => b.e > EXT.w && b.w < EXT.e && b.n > EXT.s && b.s < EXT.n;
+  const url = (svc, i) => R + encodeURIComponent(svc) + "/FeatureServer/" + i + "/query";
+  // POST: zonas grandes no caben en la URL (form-urlencoded es una petición "simple": sin preflight CORS)
+  async function q(svc, i, p){
+    const body = new URLSearchParams(Object.entries(p).map(([k, v]) => [k, typeof v === "object" ? JSON.stringify(v) : String(v)]));
+    const r = await fetch(url(svc, i), {method:"POST", body}); if (!r.ok) throw new Error("MIVUC " + r.status);
+    const d = await r.json(); if (d.error) throw new Error("MIVUC: " + (d.error.message || d.error.code)); return d; }
+  const env = b => ({geometry:{xmin:b.w, ymin:b.s, xmax:b.e, ymax:b.n, spatialReference:{wkid:4326}}, geometryType:"esriGeometryEnvelope", inSR:4326, spatialRel:"esriSpatialRelIntersects"});
+  // zona de Análisis (polys = [[ [lat,lon]… ]…]) como polígono Esri: anillos exteriores en sentido horario
+  function zonaEsri(polys){
+    const area = r => { let a = 0; for (let k = 0, j = r.length - 1; k < r.length; j = k++) a += (r[j][0] - r[k][0]) * (r[j][1] + r[k][1]); return a; };   // >0 = horario (x=lon, y=lat)
+    const rings = [];
+    for (const p of polys) p.forEach((ring, n) => { let c = ring.map(([la, lo]) => [+lo.toFixed(6), +la.toFixed(6)]);
+      if (c.length && (c[0][0] !== c.at(-1)[0] || c[0][1] !== c.at(-1)[1])) c.push(c[0]);
+      if ((area(c) > 0) !== (n === 0)) c = c.reverse(); rings.push(c); });
+    return {geometry:{rings, spatialReference:{wkid:4326}}, geometryType:"esriGeometryPolygon", inSR:4326, spatialRel:"esriSpatialRelIntersects"}; }
+  const stat = (campo, tipo = "count", nombre = "n") => ({statisticType:tipo, onStatisticField:campo, outStatisticFieldName:nombre});
+  async function contar(svc, i, geo, where = "1=1"){ return (await q(svc, i, {...geo, where, returnCountOnly:true, f:"json"})).count || 0; }
+  async function porGrupo(svc, i, geo, campo, where = "1=1"){
+    const d = await q(svc, i, {...geo, where, groupByFieldsForStatistics:campo, outStatistics:[stat("OBJECTID")], f:"json"});
+    return (d.features || []).map(f => [f.attributes[campo], f.attributes.n]); }
+  // GeoJSON (lat/lon) de una capa, por páginas de 2000 (4 a la vez), hasta max
+  async function geojson(svc, i, p, max = 20000){
+    const base = {where:"1=1", outFields:"*", outSR:4326, geometryPrecision:6, f:"geojson", ...p};
+    const n = Math.min(await contar(svc, i, base, base.where), max), out = [];
+    const pags = []; for (let o = 0; o < n; o += 2000) pags.push(o);
+    for (let k = 0; k < pags.length; k += 4) for (const d of await Promise.all(pags.slice(k, k + 4).map(o =>
+      q(svc, i, {...base, orderByFields:"OBJECTID", resultOffset:o, resultRecordCount:Math.min(2000, n - o)})))) out.push(...(d.features || []));
+    return {type:"FeatureCollection", features:out}; }
+
+  // ---------- pisos del Observatorio Catastral, para 3D ----------
+  const SVC_P = "Observatorio_Catastral_MIVUC_WFL1", LY_P = 1, WHERE_P = "N_PISOS >= 1 AND N_PISOS <= 60";
+  const RM = 6378137, D = 180 / Math.PI;
+  const merc = (x, y) => [x / RM * D, (2 * Math.atan(Math.exp(y / RM)) - Math.PI / 2) * D];
+  const aMerc = (lon, lat) => [lon / D * RM, Math.log(Math.tan(Math.PI / 4 + lat / D / 2)) * RM];
+  // geometría cuantizada (enteros de 0,25 m con deltas): unas 4 veces menos bytes que GeoJSON
+  async function pisos(b, {max = 60000, onProg} = {}){
+    const c = [(b.w + b.e) / 2, (b.s + b.n) / 2]; let bb = {...b}, n = await contar(SVC_P, LY_P, env(bb), WHERE_P), parcial = false;
+    for (let k = 0; k < 3 && n > max; k++) { const f = Math.sqrt(max / n) * .95, hw = (bb.e - bb.w) / 2 * f, hh = (bb.n - bb.s) / 2 * f;   // muchos: solo el centro
+      bb = {w:c[0] - hw, e:c[0] + hw, s:c[1] - hh, n:c[1] + hh}; n = await contar(SVC_P, LY_P, env(bb), WHERE_P); parcial = true; }
+    n = Math.min(n, max); if (!n) return {f:[], b:bb, parcial};
+    const [x0, y1] = aMerc(bb.w - .001, bb.n + .001), [x1, y0] = aMerc(bb.e + .001, bb.s - .001);
+    const quant = {mode:"view", originPosition:"upperLeft", tolerance:.25, extent:{xmin:x0, ymin:y0, xmax:x1, ymax:y1, spatialReference:{wkid:3857}}};
+    const p = {...env(bb), where:WHERE_P, outFields:"N_PISOS", outSR:3857, quantizationParameters:quant, orderByFields:"OBJECTID", f:"json"};
+    const pags = []; for (let o = 0; o < n; o += 2000) pags.push(o);
+    const out = []; let hechas = 0;
+    const pag = async o => { const d = await q(SVC_P, LY_P, {...p, resultOffset:o, resultRecordCount:Math.min(2000, n - o)});
+      const [sx, sy] = d.transform.scale, [tx, ty] = d.transform.translate;
+      for (const f of d.features || []) { const rs = f.geometry?.rings; if (!rs?.length) continue;
+        const ring = []; let qx = 0, qy = 0;
+        for (const [dx, dy] of rs[0]) { qx += dx; qy += dy; ring.push(merc(tx + qx * sx, ty - qy * sy)); }
+        if (ring.length < 4) continue;
+        out.push({ring, p:f.attributes.N_PISOS}); }
+      onProg?.(++hechas, pags.length); };
+    for (let k = 0; k < pags.length; k += 6) await Promise.all(pags.slice(k, k + 6).map(pag));
+    return {f:out, b:bb, parcial}; }
+  // ¿un punto (lon, lat) cae dentro de alguna construcción del catastro? (rejilla de ~55 m para no recorrer todo)
+  function indice(fs){
+    const G = new Map(), K = 2000, key = (i, j) => i * 1e6 + j;
+    fs.forEach((f, n) => { let w = 180, e = -180, s = 90, nn = -90; for (const [x, y] of f.ring) { if (x < w) w = x; if (x > e) e = x; if (y < s) s = y; if (y > nn) nn = y; }
+      f.bb = [w, s, e, nn];
+      for (let i = Math.floor(s * K); i <= Math.floor(nn * K); i++) for (let j = Math.floor(w * K); j <= Math.floor(e * K); j++) { const k = key(i, j); (G.get(k) || G.set(k, []).get(k)).push(n); } });
+    const dentro = (x, y, r) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++)
+      if ((r[i][1] > y) !== (r[j][1] > y) && x < (r[j][0] - r[i][0]) * (y - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; return c; };
+    return (x, y) => { for (const n of G.get(key(Math.floor(y * K), Math.floor(x * K))) || []) { const f = fs[n], b = f.bb;
+      if (x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3] && dentro(x, y, f.ring)) return true; } return false; }; }
+  // GeoJSON para MapLibre: cada piso es una losa (base, h); props extra opcionales
+  const losas = (fs, extra) => fs.map(f => ({type:"Feature", properties:{h:f.p * PISO, base:(f.p - 1) * PISO, cat:1, piso:f.p, ...(extra ? extra(f) : {})},
+    geometry:{type:"Polygon", coordinates:[f.ring]}}));
+  const FUENTE = "Observatorio Catastral MIVUC, Alcaldía de Ibagué (un polígono por piso; 3 m por piso)";
+
+  return {R, EXT, PISO, cubre, q, env, zonaEsri, contar, porGrupo, geojson, pisos, indice, losas, FUENTE, stat};
+})();
