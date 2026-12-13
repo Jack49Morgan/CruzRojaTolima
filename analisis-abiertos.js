@@ -76,7 +76,14 @@ function htmlAbiertos(r){
     : `<div class="hint">Ningún prestador de salud registrado tiene su ubicación en el área.</div>`);
   // land cover
   if (r.cob) { const cl = AB.cob.clases, ord = cl.map((c, k) => [k, r.cob[k]]).filter(x => x[1] >= .5).sort((a, b) => b[1] - a[1]);
+    // grouped: urbano (construido) vs rural, and inside rural bosque / cultivos y pastos / otros
+    const gs = k => k.reduce((s, i) => s + (r.cob[i] || 0), 0), urb = gs([4]), bos = gs([0, 1]), agr = gs([2, 3]), tot = r.cob.reduce((s, x) => s + x, 0) || 100;
     h.push(`<h3>🌳 Cobertura del suelo <span class="src2">· Fuente: ESA WorldCover 10 m</span></h3>
+      <div class="kpis k3 k4">
+        <div class="kpi"><div class="v">${fmt(100 * urb / tot)} %</div><div class="l">🏙️ urbano (construido)</div></div>
+        <div class="kpi"><div class="v">${fmt(100 * (tot - urb) / tot)} %</div><div class="l">🌄 rural (todo lo demás)</div></div>
+        <div class="kpi"><div class="v">${fmt(100 * bos / tot)} %</div><div class="l">🌲 bosque y arbustos</div></div>
+        <div class="kpi"><div class="v">${fmt(100 * agr / tot)} %</div><div class="l">🌾 cultivos y pastos</div></div></div>
       <div class="stack">${ord.map(([k, p]) => `<i style="width:${p}%;background:${cl[k][2]}" title="${esc(cl[k][1])} ${fmt1(p)} %"></i>`).join("")}</div>
       ${ord.map(([k, p]) => `<div class="bar"><span class="nm"><span class="dot" style="background:${cl[k][2]}"></span>${esc(cl[k][1])}</span><span class="nb">${fmt1(p)} %${r.area ? ` · ${fmtArea(r.area * p / 100)}` : ""}</span></div>`).join("")}
       <div class="fu2">ESA WorldCover 2021 (10 m, CC BY 4.0), sumado en celdas de 1 km²${r.cobUna ? "; el área es pequeña, así que se muestra la celda de 1 km² donde está" : r.cobN > 1 ? ` (${fmt(r.cobN)} celdas)` : ""}. Cultivos = tierras cultivadas detectadas por satélite; los pastos incluyen potreros.</div>`); }
@@ -104,7 +111,7 @@ function bindAbiertos(r){
   $$("#res [data-sal]").forEach(x => x.onclick = () => { const s = ss[x.dataset.sal]; G.sel.clearLayers(); L.circleMarker([s.u[0], s.u[1]], {radius:10, weight:3, color:"#c8102e", fill:false, interactive:false}).addTo(G.sel); map.setView([s.u[0], s.u[1]], Math.max(map.getZoom(), 16)); abrirPop([s.u[0], s.u[1]], popSal(s)); }); }
 function textoAbiertos(r){
   const l = [`🏫 Sedes educativas: ${r.col.length} (${fmt(r.col.reduce((s, c) => s + c[6], 0))} estudiantes)`, `🏥 Prestadores de salud (REPS): ${r.sal.length}`];
-  if (r.cob) { const cl = AB.cob.clases; l.push("🌳 Cobertura: " + cl.map((c, k) => [c[1], r.cob[k]]).filter(x => x[1] >= 1).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([n, p]) => `${n} ${fmt(p)} %`).join(", ")); }
+  if (r.cob) { const cl = AB.cob.clases; l.push(`🏙️ Urbano ${fmt(r.cob[4] || 0)} % · 🌄 Rural ${fmt(100 - (r.cob[4] || 0))} % (ESA WorldCover)`); l.push("🌳 Cobertura: " + cl.map((c, k) => [c[1], r.cob[k]]).filter(x => x[1] >= 1).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([n, p]) => `${n} ${fmt(p)} %`).join(", ")); }
   for (const mi of r.muns) { const a = AB.ab.agro[mi]; l.push(`🌾 ${munName(mi)}: ${a.eva.slice(0, 3).map(c => `${c[0]} ${fmt(c[2])} ha`).join(", ")}${a.bov ? ` · 🐄 ${fmt(a.bov[0] + a.bov[1])} bovinos` : ""}`); }
   return l; }
 const FUENTES_TXT = "MinEducación (sedes), REPS Minsalud (salud), ESA WorldCover (cobertura), EVA MinAgricultura/UPRA (cultivos), ICA (bovinos), UPRA (frontera agrícola, ZPPA)";

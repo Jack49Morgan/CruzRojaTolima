@@ -251,7 +251,7 @@ function hace(t){ const m = Math.round((Date.now() - new Date(t)) / 60000); retu
 
 // ---------- zone + results ----------
 function setZona(z){
-  S.zona = z; G.zona.clearLayers(); G.sel.clearLayers();
+  S.zona = z; G.zona.clearLayers(); G.sel.clearLayers(); iaLimpiar(); qmLimpiar();
   if (!z) { redrawEdif(); return; }
   L.polygon(z.polys, {pane:"zona", color:"#c8102e", weight:2.5, fillColor:"#c8102e", fillOpacity:.08, dashArray:null, interactive:false}).addTo(G.zona);
   map.fitBounds(L.polygon(z.polys).getBounds(), {padding:[30, 30], maxZoom:16});
@@ -292,6 +292,8 @@ function render(r){
       : `<div class="hint">Ningún evento del SAT tiene su punto dentro del área.</div>`}
     ${htmlAbiertos(r)}
     ${htmlMivuc(r)}
+    ${htmlIA(r)}
+    ${htmlQuema(r)}
     <div class="actions">
       <button type="button" class="btn red" id="xls">⬇ Excel (EDAN)</button>
       <button type="button" class="btn" id="cpy">📋 Copiar resumen</button>
@@ -311,7 +313,7 @@ function render(r){
   $("#xls").onclick = () => exportXlsx(r).catch(e => toast(e.message));
   $("#cpy").onclick = () => navigator.clipboard.writeText(resumenTexto(r)).then(() => toast("Resumen copiado. Péguelo en WhatsApp o en un informe."), () => toast("No se pudo copiar."));
   $("#v3b").onclick = () => V3.open();
-  bindAbiertos(r); bindMivuc(r);
+  bindAbiertos(r); bindMivuc(r); bindIA(r); bindQuema(r);
   $("#gjs").onclick = () => descargar(new Blob([JSON.stringify({type:"Feature", properties:{nombre:z.label}, geometry:polysToGj(z.polys)})], {type:"application/geo+json"}), archivo(z.label) + ".geojson");
 }
 function resumenTexto(r){
@@ -320,7 +322,7 @@ function resumenTexto(r){
     `🗺️ Tamaño del área: ${fmtArea(r.area)}`, `🏠 Edificaciones: ${fmt(r.edif.n)}`, `👥 Personas estimadas: ${fmt(r.edif.p)}`,
     `🛣️ Vías: ${fmt1(r.vias.reduce((s, x) => s + x, 0) / 1000)} km`, `⛰️ Movimientos en masa históricos: ${r.mm.length}`,
     ...Object.keys(CAT).filter(k => cats[k]).map(k => `${CAT[k][1]} ${CAT[k][0]}: ${cats[k]}`),
-    r.ev.length ? `🚨 Eventos en el área: ${r.ev.length}` : "", ...textoAbiertos(r), ...textoMivuc(r),
+    r.ev.length ? `🚨 Eventos en el área: ${r.ev.length}` : "", ...textoAbiertos(r), ...textoMivuc(r), ...textoIA(r), ...textoQuema(r),
     `_Fuentes: Google Open Buildings, Microsoft y OpenStreetMap vía Overture Maps (edificaciones), GHS-POP 2025 (personas), OpenStreetMap (lugares y vías), DANE (límites), SGC SIMMA (movimientos en masa), ${FUENTES_TXT}. Son estimaciones._`].filter(Boolean).join("\n"); }
 const archivo = s => "analisis-" + String(s).normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^\w]+/g, "-").replace(/^-|-$/g, "").toLowerCase().slice(0, 60);
 function descargar(blob, name){ const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); }
@@ -390,7 +392,7 @@ const TOOLS = {
     init(){ if (!evs.length) return; const go = () => { const e = evs[$("#ee").value], m = +$("#er").value;
         const lim = $("#eg").value === "l" && e.geo?.features?.flatMap(f => f.geometry?.type?.includes("Polygon") ? gjToPolys(f.geometry) : []);
         if ($("#eg").value === "l" && !lim?.length) toast("Este evento no tiene límite dibujado; se usa el círculo.");
-        setZona(lim?.length ? {polys:lim, label:e.titulo || "Evento", sub:"Límite del evento"} : {polys:[[circle(e.punto, m)]], label:e.titulo || "Evento", sub:`${fmtDist(m)} alrededor del evento`}); };
+        setZona(lim?.length ? {polys:lim, label:e.titulo || "Evento", sub:"Límite del evento", evento:e} : {polys:[[circle(e.punto, m)]], label:e.titulo || "Evento", sub:`${fmtDist(m)} alrededor del evento`, evento:e}); };
       $("#ego").onclick = go; } }; },
   punto(){ return {html:`<label>Radio ${radSel("pr", 500)}</label><div class="row"><button type="button" class="btn red" id="pm">📍 Tocar el mapa</button><button type="button" class="btn" id="pg">🛰️ Mi ubicación</button></div>`,
     init(){ const at = ll => { stopDraw(); const m = +$("#pr").value; setZona({polys:[[circle(ll, m)]], label:`Punto ${ll[0].toFixed(5)}, ${ll[1].toFixed(5)}`, sub:`${fmtDist(m)} alrededor`}); };
