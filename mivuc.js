@@ -96,7 +96,8 @@ const MIVUC = (() => {
   // zoom animation (the scaled-up lower zoom shows until it ends), and the photo layers never ask for tiles outside their area
   const FLUIDO = {keepBuffer:6, updateWhenZooming:false, updateInterval:150};
   const ortoLeaflet = (Lf, sat, max = 22) => { Lf.Util.setOptions(sat, FLUIDO); return Lf.layerGroup([sat,
-    ...["r", "u"].map(k => Lf.tileLayer(ORTO[k].t, {...FLUIDO, maxNativeZoom:ORTO[k].z, maxZoom:max, minZoom:k === "u" ? 12 : 10,
+    // urbana en 2D hasta zoom 20 (~15 cm): el servidor es HTTP/1.1 (6 teselas a la vez) y a zoom 21 hacen falta 4 veces más
+    ...["r", "u"].map(k => Lf.tileLayer(ORTO[k].t, {...FLUIDO, maxNativeZoom:k === "u" ? 20 : ORTO[k].z, maxZoom:max, minZoom:k === "u" ? 12 : 10,
       bounds:Lf.latLngBounds([ORTO[k].b[1], ORTO[k].b[0]], [ORTO[k].b[3], ORTO[k].b[2]]), attribution:k === "u" ? ORTO.a : ""}))]); };
   // MapLibre: solo la urbana (la rural no tiene CORS)
   const ortoML = () => ({type:"raster", tiles:[ORTO.u.t], tileSize:256, minzoom:12, maxzoom:ORTO.u.z, bounds:ORTO.u.b, attribution:ORTO.a});
