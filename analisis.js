@@ -415,7 +415,7 @@ function paint(){ const d = S.draw; G.draw.clearLayers(); if (!d) return;
   const f = $("#fin"); if (f) f.disabled = d.pts.length < 3; }
 function finish(){ const d = S.draw; if (!d || d.pts.length < 3) return; const pts = d.pts; stopDraw();
   setZona({polys:[[pts]], label:"Área dibujada", sub:`${pts.length} vértices`}); }
-map.on("click", e => { const d = S.draw; if (!d) return tapMapa([e.latlng.lat, e.latlng.lng]); const ll = [e.latlng.lat, e.latlng.lng];
+map.on("click", e => { if (typeof iaTap === "function" && iaTap(e)) return; const d = S.draw; if (!d) return tapMapa([e.latlng.lat, e.latlng.lng]); const ll = [e.latlng.lat, e.latlng.lng];
   if (d.kind === "pt") return d.cb(ll);
   if (d.kind === "cir") { const m = +$("#dr").value; stopDraw(); setZona({polys:[[circle(ll, m)]], label:"Círculo dibujado", sub:`Radio ${fmtDist(m)}`}); return; }
   d.pts.push(ll);

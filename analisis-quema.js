@@ -141,7 +141,8 @@ function htmlQuema(r){
     <div class="row"><label style="font-size:12.5px;font-weight:600;color:var(--muted)">Fecha del incendio <input type="date" id="qmf" value="${esc(f)}" max="${new Date().toISOString().slice(0, 10)}" style="font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--fg)"></label>
       <button type="button" class="btn" id="qmgo">🔥 Calcular área quemada</button></div>
     <div id="qmstat" class="hint" hidden></div><div id="qmres"></div>
-    <div class="fu2">Sentinel-2 L2A (ESA Copernicus, píxeles de 20 m, pasa cada ~5 días) desde AWS Open Data, leído en este navegador. Índice dNBR con umbrales del USGS. Quedan fuera nubes, sombras y agua. Sirve para incendios de más de ~1 ha; espere a una imagen sin nubes después del incendio.</div>`; }
+    <div class="fu2">Sentinel-2 L2A (ESA Copernicus, píxeles de 20 m, pasa cada ~5 días) desde AWS Open Data, leído en este navegador. Índice dNBR con umbrales del USGS. Quedan fuera nubes, sombras y agua. Sirve para incendios de más de ~1 ha; espere a una imagen sin nubes después del incendio.</div>
+    <div id="iaexp"></div>`; }
 function bindQuema(r){
   qmLimpiar(); const go = $("#qmgo"); if (!go) return;
   go.onclick = async () => {
@@ -168,10 +169,9 @@ function qmPintar(){
     ${CL.map((c, k) => `<div class="bar"><span class="nm"><span class="dot" style="background:${c.c || "#cfd8dc"}"></span>${esc(c.n)}</span><span class="nb">${fmt1(q.ha[k])} ha · ${fmt1(pct(q.ha[k] / .04))} %</span></div>`).join("")}
     <div class="mini">Imagen antes: <b>${fd(q.antes.fecha)}</b> · después: <b>${fd(q.despues.fecha)}</b></div>
     <div class="seg" id="qmver" style="margin:4px 0">${[["sev", "Severidad"], ["antes", "Antes"], ["despues", "Después"], ["no", "Ocultar"]].map(([k, n]) => `<button type="button" data-v="${k}" class="${QM_UI.ver === k ? "on" : ""}">${n}</button>`).join("")}</div>
-    <div class="row"><button type="button" class="btn sm" id="qmgj">⬇ Área quemada (GeoJSON)</button></div>
     <div class="fu2">dNBR = NBR antes − NBR después (bandas B08 y B12). Umbrales USGS: baja 0,10 · moderada baja 0,27 · moderada alta 0,44 · alta 0,66. En gris: píxeles con nubes en alguna de las dos imágenes. Cambios por cosechas o quemas agrícolas también pueden aparecer: revise con Antes y Después.</div>`;
+  if (typeof expPintar === "function") expPintar();
   $$("#qmver button").forEach(b => b.onclick = () => { QM_UI.ver = b.dataset.v; $$("#qmver button").forEach(x => x.classList.toggle("on", x === b)); qmCapa(); });
-  $("#qmgj").onclick = () => descargar(new Blob([JSON.stringify(q.fc)], {type:"application/geo+json"}), archivo(S.result?.zona.label || "area") + "-area-quemada.geojson");
   qmCapa(); }
 function textoQuema(r){ const q = r.quema; if (!q) return [];
   return [`🔥 Área quemada (Sentinel-2, ${q.antes.fecha.split("-").reverse().join("/")} → ${q.despues.fecha.split("-").reverse().join("/")}): ${fmt1(q.quemadas)} ha, ${fmt1(q.ha[3] + q.ha[4])} ha de severidad moderada alta o alta`]; }

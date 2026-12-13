@@ -14,9 +14,9 @@ const IA = (() => {
   const ORTO = typeof MIVUC !== "undefined" ? MIVUC.ORTO.u : null;
   // z: zoom of the imagery per source; pz: piece size in tiles (256 px each); max: largest area in km² per source
   const TAREAS = {
-    // WALDO 3.0 (YOLOv8m, drone and aerial imagery): light vehicles, trucks, buses, bikes/motorbikes, people, boats… (the
+    // WALDO 3.0 (YOLOv8m, drone and aerial imagery), only its light vehicles, trucks and buses (the
     // "car-detection" model of geoai.js found almost nothing on the 7 cm orthophoto or on Esri, tested at zoom 17 to 21)
-    car:{id:"object-detection", n:"Vehículos y personas", e:"🚗", kind:"det", z:{orto:20, esri:19}, pz:2, max:{orto:.25, esri:.6}, col:"#ff2d55", what:"vehículos"},
+    car:{id:"object-detection", n:"Vehículos", e:"🚗", kind:"det", z:{orto:19, esri:19}, pz:2, max:{orto:.6, esri:.6}, col:"#ff2d55", what:"vehículos"},
     bld:{id:"building-detection", dtype:"q8", n:"Edificaciones", e:"🏠", kind:"det", z:{orto:19, esri:18}, pz:3, max:{orto:1, esri:3}, col:"#ff9100", what:"edificaciones"},
     lc:{id:"land-cover-classification", dtype:"fp32", n:"Cobertura del suelo", e:"🌳", kind:"lc", z:{orto:18, esri:18}, pz:4, max:{orto:1.5, esri:1.5}},
   };
@@ -31,7 +31,9 @@ const IA = (() => {
   const OBJ = {LightVehicle:["Carros y camionetas", "#ff2d55", 1], Truck:["Camiones", "#ff6d00", 1], Bus:["Buses", "#ffab00", 1], Bike:["Motos y bicicletas", "#d500f9", 1],
     Person:["Personas", "#00e5ff", 0], Boat:["Embarcaciones", "#2979ff", 1], Digger:["Maquinaria", "#a1887f", 1], Container:["Contenedores", "#8d6e63", 0],
     Gastank:["Tanques", "#78909c", 0], "Utility Pole":["Postes", "#b0bec5", 0], SolarPanels:["Paneles solares", "#1de9b6", 0], Building:["Edificaciones", "#ff9100", 0]};
-  const objOf = l => OBJ[l] || [String(l || "Objeto"), "#ff2d55", 0];
+  OBJ.UPole = OBJ["Utility Pole"];
+  const esVeh = l => /vehicle|^car|truck|bus|van/i.test(String(l || ""));
+  const objOf = l => OBJ[l] || (esVeh(l) ? ["Vehículos", "#ff2d55", 1] : [String(l || "Objeto"), "#9e9e9e", 0]);
 
   // ---------- area helpers (zone = {polys:[[outer, ...holes]]}, rings in [lat, lon]) ----------
   const R = 6378137, lon2x = (lo, z) => (lo + 180) / 360 * 2 ** z,
@@ -107,10 +109,11 @@ const IA = (() => {
     if (t.kind === "det") {
       // whole objects whose centre falls inside the area
       // (WALDO also boxes whole buildings: left out, the building tools do that better)
-      out.objs = unir(dets.filter(d => !(clave === "car" && /^(Building|Utility Pole)$/.test(d.label)))).filter(o => inZona(polys, (o.b.s + o.b.n) / 2, (o.b.w + o.b.e) / 2));
+      // only vehicles: motos and people are not reliable (Jack, 2026-12-13); buildings are done better by the other tools
+      out.objs = unir(dets.filter(d => clave !== "car" || esVeh(d.label))).filter(o => inZona(polys, (o.b.s + o.b.n) / 2, (o.b.w + o.b.e) / 2));
       out.fc = {type:"FeatureCollection", features:out.objs.map(o => boxGj(o.b, {tipo:o.label ? objOf(o.label)[0] : t.n, confianza:o.score != null ? Math.round(o.score * 100) / 100 : null}))};
       if (clave === "car") { out.por = {}; for (const o of out.objs) out.por[o.label] = (out.por[o.label] || 0) + 1;
-        out.veh = out.objs.filter(o => objOf(o.label)[2]).length; out.per = out.por.Person || 0; }
+        out.veh = out.objs.length; }
     } else {
       // % per class: sample points every ~2 m (at most ~40 000) inside the area, each counted in the class polygon that holds it
       const b = box(polys), m2 = zonaM2(polys), paso = Math.max(Math.sqrt(m2 / 40000), 2) / 111320, cnt = {}; let tot = 0;
@@ -130,13 +133,38 @@ const IA = (() => {
     out.secs = (performance.now() - t0) / 1000;
     return out; }
 
-  return {TAREAS, LC, lcOf, OBJ, objOf, FUENTES, fuenteDe, zonaM2, piezas, correr, lib, webgpu:!!navigator.gpu};
+  // ---------- ✂️ SAM (Segment Anything, SlimSAM): cut out the object under a tap (or inside a box) ----------
+  // The image is a 4×4-tile square (1024 px) around the tap at the zoom being looked at; SAM's image embedding of that
+  // square is kept, so more taps in the same square answer in about a second.
+  const SAM_T = {id:"mask-generation", n:"Recortar con SAM"};
+  async function sam(la, lo, zoom, prog = () => {}, caja = null){
+    const f = ORTO && lo > ORTO.b[0] && lo < ORTO.b[2] && la > ORTO.b[1] && la < ORTO.b[3] ? "orto" : "esri";
+    const z = Math.max(16, Math.min(f === "orto" ? 21 : 19, Math.round(zoom))), pz = 4;
+    const x = Math.floor(lon2x(lo, z) / pz) * pz, y = Math.floor(lat2y(la, z) / pz) * pz;
+    // the tap near the edge of the square: centre the square on it instead (still tile aligned)
+    const fx = lon2x(lo, z) - x, fy = lat2y(la, z) - y, x0 = fx < 1 ? x - 2 : fx > 3 ? x + 2 : x, y0 = fy < 1 ? y - 2 : fy > 3 ? y + 2 : y;
+    const w = x2lon(x0, z), e = x2lon(x0 + pz, z), n = y2lat(y0, z), so = y2lat(y0 + pz, z), d = (e - w) * 1e-4;
+    const gj = {type:"Feature", properties:{}, geometry:{type:"Polygon", coordinates:[[[w + d, so + d], [e - d, so + d], [e - d, n - d], [w + d, n - d], [w + d, so + d]]]}};
+    const p = await pipe(SAM_T, f, prog); prog("SAM está mirando la imagen…");
+    const input = caja ? {type:"boxes", coordinates:[caja[0][1], caja[0][0], caja[1][1], caja[1][0]]} : {type:"points", coordinates:[lo, la]};
+    const t0 = performance.now(), r = await p.inference({inputs:{polygon:gj, input}, postProcessingParams:{maxMasks:1}, mapSourceParams:{zoomLevel:z}});
+    // keep the piece(s) that hold the tap (a mask can have stray islands), or all for a box
+    let fs = (r.masks?.features || []).filter(ft => polysOfG(ft.geometry).length);
+    if (!caja) { const hit = fs.filter(ft => polysOfG(ft.geometry).some(pp => inRing(la, lo, pp[0].map(([a, b]) => [b, a])))); if (hit.length) fs = hit; }
+    return {fs, fuente:f, z, secs:(performance.now() - t0) / 1000}; }
+  const polysOfG = g => g?.type === "Polygon" ? [g.coordinates] : g?.type === "MultiPolygon" ? g.coordinates : [];
+
+  return {esVeh, sam, TAREAS, LC, lcOf, OBJ, objOf, FUENTES, fuenteDe, zonaM2, piezas, correr, lib, webgpu:!!navigator.gpu};
 })();
 
 // ---------- Análisis page: card in the results + layer on the map ----------
-const IA_UI = {capa:null, res:{}, busy:false, stop:false};
+const IA_UI = {capa:null, samCapa:null, res:{}, rec:[], sam:null, caja:null, busy:false, samBusy:false, stop:false};
+// what is being cut out with SAM
+const SAM_CL = {arbol:["🌳", "Árbol", "#2e7d32"], vehiculo:["🚗", "Vehículo", "#ff2d55"], techo:["🏠", "Techo", "#ff9100"], agua:["💧", "Agua", "#1e88e5"],
+  suelo:["🟫", "Suelo o deslizamiento", "#8d5524"], otro:["✏️", "Otro", "#7e57c2"]};
 function iaCapa(){ if (!IA_UI.capa) IA_UI.capa = L.layerGroup().addTo(map); return IA_UI.capa; }
-function iaLimpiar(){ IA_UI.capa?.clearLayers(); IA_UI.res = {}; IA_UI.stop = true; }
+function samCapa(){ if (!IA_UI.samCapa) IA_UI.samCapa = L.layerGroup().addTo(map); return IA_UI.samCapa; }
+function iaLimpiar(){ IA_UI.capa?.clearLayers(); IA_UI.res = {}; IA_UI.stop = true; samModo(null); }
 function htmlIA(r){
   const polys = r.zona.polys, f = IA.fuenteDe(polys), km2 = r.area / 1e6;
   const btn = k => { const t = IA.TAREAS[k], ok = km2 <= t.max[f];
@@ -146,9 +174,17 @@ function htmlIA(r){
     <div class="row">${btn("car")}${btn("lc")}${btn("bld")}</div>
     <div id="iastat" class="hint" hidden></div>
     <div id="iares"></div>
-    <div class="fu2">Modelos de IA abiertos (geoai.js, Decision Labs, MIT) que corren en este navegador: no se envía nada a un servidor. La primera vez se descarga cada modelo (de 10 a 100 MB) y queda guardado. Áreas máximas: vehículos y personas ${IA.TAREAS.car.max[f]} km², edificaciones ${IA.TAREAS.bld.max[f]} km², cobertura ${IA.TAREAS.lc.max[f]} km². Son conteos automáticos: revíselos sobre la imagen (prenda el mapa base Satélite u Ortofoto Ibagué).</div>`; }
+    <div class="mini" style="margin-top:10px"><b>✂️ Recortar con SAM</b> (Segment Anything): elija qué va a marcar y toque el objeto en el mapa; la IA dibuja su contorno. Sirve para árboles, carros, techos, agua o un deslizamiento. Con <b>📍 Marcar a mano</b> agrega lo que la IA no vio (un punto por toque, se suma a los conteos), y en cada detección de la IA puede tocar <b>✕ Quitar</b> si se equivocó. Acerque bien el mapa (con Satélite u Ortofoto Ibagué de base).</div>
+    <div class="row"><select id="samc" style="width:auto">${Object.entries(SAM_CL).map(([k, c]) => `<option value="${k}">${c[0]} ${c[1]}</option>`).join("")}</select>
+      <button type="button" class="btn" id="samp">👆 Tocar objetos</button><button type="button" class="btn" id="samb">▭ Encerrar</button><button type="button" class="btn" id="samm" title="Sin IA: un punto donde toque">📍 Marcar a mano</button></div>
+    <div id="samst" class="hint" hidden></div><div id="samres"></div>
+    <div class="fu2">Modelos de IA abiertos (geoai.js, Decision Labs, MIT) que corren en este navegador: no se envía nada a un servidor. La primera vez se descarga cada modelo (de 10 a 100 MB) y queda guardado. Áreas máximas: vehículos ${IA.TAREAS.car.max[f]} km², edificaciones ${IA.TAREAS.bld.max[f]} km², cobertura ${IA.TAREAS.lc.max[f]} km². Son conteos automáticos: revíselos sobre la imagen (prenda el mapa base Satélite u Ortofoto Ibagué).</div>`; }
 function bindIA(r){
   iaLimpiar(); IA_UI.stop = false;
+  $("#samp").onclick = () => samModo(IA_UI.sam === "p" ? null : "p");
+  $("#samb").onclick = () => samModo(IA_UI.sam === "b" ? null : "b");
+  $("#samm").onclick = () => samModo(IA_UI.sam === "m" ? null : "m");
+  samPintar();
   $$("#res [data-ia]").forEach(b => b.onclick = async () => {
     if (IA_UI.busy || b.classList.contains("off")) { if (b.classList.contains("off")) toast(b.title); return; }
     const k = b.dataset.ia, t = IA.TAREAS[k], st = $("#iastat"), zona = r.zona;
@@ -177,22 +213,96 @@ function iaPintar(){
   for (const k of ["car", "bld"]) { const d = o[k]; if (!d) continue; const t = d.t;
     L.geoJSON(d.fc, {style:ft => { const c = k === "car" ? (Object.values(IA.OBJ).find(v => v[0] === ft.properties.tipo) || [0, t.col])[1] : t.col; return {color:c, weight:2, fillOpacity:.12}; },
       onEachFeature:(ft, l) => l.bindPopup(popCard(`${t.e} ${esc(ft.properties.tipo || t.n)} (IA)`, "Detectado por la IA en la imagen",
-        [popRow("Confianza", ft.properties.confianza != null ? `${fmt(ft.properties.confianza * 100)} %` : "")], esc(IA.FUENTES[d.fuente].c)), {className:"an"})}).addTo(g);
+        [popRow("Confianza", ft.properties.confianza != null ? `${fmt(ft.properties.confianza * 100)} %` : "")], esc(IA.FUENTES[d.fuente].c) + `<br><a href="#" data-iadel="${k}|${d.fc.features.indexOf(ft)}">✕ Quitar: la IA se equivocó</a>`), {className:"an"})}).addTo(g);
     if (k === "car") {
       const filas = Object.entries(d.por).sort((a, b) => b[1] - a[1]);
-      h.push(`<div class="kpis"><div class="kpi red"><span class="e">🚗</span><div class="v">${fmt(d.veh)}</div><div class="l">vehículos (carros, motos, camiones, buses)</div></div>
-        <div class="kpi"><span class="e">🚶</span><div class="v">${fmt(d.per)}</div><div class="l">personas visibles en la imagen</div></div></div>
+      const man = IA_UI.rec.filter(f => f.properties.clase === "vehiculo").length;
+      h.push(`<div class="kpis"><div class="kpi red" style="grid-column:1/-1"><span class="e">🚗</span><div class="v">${fmt(d.veh + man)}</div><div class="l">vehículos (carros, camionetas, camiones y buses)${man ? `: ${fmt(d.veh)} de la IA + ${fmt(man)} marcados por usted` : ""}${d.quitados ? ` · ${fmt(d.quitados)} quitados` : ""}</div></div></div>
         ${filas.map(([l, n]) => `<div class="bar"><span class="nm"><span class="dot" style="background:${IA.objOf(l)[1]}"></span>${esc(IA.objOf(l)[0])}</span><span class="nb">${fmt(n)}</span></div>`).join("")}
-        <div class="fu2">Modelo WALDO 3.0 (YOLOv8, imágenes de dron y aéreas) sobre ${esc(IA.FUENTES[d.fuente].n)}, zoom ${d.z} · ${fmt1(d.km2 * 100)} ha en ${d.partes} partes · ${fmtS(d.secs)}. Es lo que había el día de la foto, no ahora. Bajo árboles o techos no se ve.</div>`);
+        <div class="fu2">Modelo WALDO 3.0 (YOLOv8, imágenes de dron y aéreas) sobre ${esc(IA.FUENTES[d.fuente].n)}, zoom ${d.z} · ${fmt1(d.km2 * 100)} ha en ${d.partes} partes · ${fmtS(d.secs)}. Es lo que había el día de la foto, no ahora. No cuenta motos ni personas (el modelo no las ve bien). Bajo árboles o techos no se ve.</div>`);
     } else h.push(`<div class="kpis" style="grid-template-columns:auto 1fr;align-items:center"><div class="kpi" style="min-width:110px"><span class="e">${t.e}</span><div class="v">${fmt(d.objs.length)}</div><div class="l">${esc(t.what)}</div></div>
       <div class="hint">Techos que la IA ve en la imagen (rectángulos). En zonas densas se le escapan techos pegados: el conteo de arriba (Google, Microsoft, OSM) o la cobertura con IA son más completos. ${fmt1(d.km2 * 100)} ha en ${d.partes} partes · ${fmtS(d.secs)}.</div></div>`); }
-  if (Object.keys(o).length) h.push(`<div class="row" style="margin-top:6px"><button type="button" class="btn sm" id="iagj">⬇ Resultados IA (GeoJSON)</button><button type="button" class="btn sm" id="iaclr">Quitar del mapa</button></div>`);
+  if (Object.keys(o).length) h.push(`<div class="row" style="margin-top:6px"><button type="button" class="btn sm" id="iaclr">Quitar resultados IA del mapa</button></div>`);
   $("#iares").innerHTML = h.join("");
-  if ($("#iagj")) $("#iagj").onclick = () => descargar(new Blob([JSON.stringify({type:"FeatureCollection", features:Object.values(o).flatMap(d => d.fc.features.map(ft => ({...ft, properties:{capa:d.t.n, ...ft.properties}})))})], {type:"application/geo+json"}), archivo(S.result?.zona.label || "area") + "-ia.geojson");
   if ($("#iaclr")) $("#iaclr").onclick = () => { IA_UI.res = {}; if (S.result) S.result.ia = null; iaPintar(); };
+  expPintar();
 }
-function textoIA(r){ const o = r.ia; if (!o) return []; const l = [];
-  if (o.car) l.push(`🚗 Vehículos detectados con IA: ${fmt(o.car.veh)} · 🚶 personas: ${fmt(o.car.per)} (imagen del ${o.car.fuente === "orto" ? "vuelo 2025 de la Alcaldía" : "satélite Esri"})`);
-  if (o.bld) l.push(`🏠 Edificaciones detectadas con IA: ${fmt(o.bld.objs.length)}`);
-  if (o.lc) l.push(`🌳 Cobertura con IA: urbano ${fmt(o.lc.grupos.urb)} %, verde ${fmt(o.lc.grupos.verde)} % (árboles ${fmt((o.lc.pct.find(x => x[0] === "tree") || [0, 0])[1])} %)`);
+function textoIA(r){ const o = r.ia, l = []; if (!o && !r.sam?.length) return l;
+  if (r.sam?.length) l.push(`✂️ Marcados (SAM y a mano): ${Object.entries(SAM_CL).map(([k, c]) => [c[1], r.sam.filter(f => f.properties.clase === k).length]).filter(x => x[1]).map(([n, c]) => `${n} ${c}`).join(", ")}`);
+  if (o?.car) l.push(`🚗 Vehículos detectados con IA: ${fmt(o.car.veh + (r.sam || []).filter(f => f.properties.clase === "vehiculo").length)} (imagen del ${o.car.fuente === "orto" ? "vuelo 2025 de la Alcaldía" : "satélite Esri"})`);
+  if (o?.bld) l.push(`🏠 Edificaciones detectadas con IA: ${fmt(o.bld.objs.length)}`);
+  if (o?.lc) l.push(`🌳 Cobertura con IA: urbano ${fmt(o.lc.grupos.urb)} %, verde ${fmt(o.lc.grupos.verde)} % (árboles ${fmt((o.lc.pct.find(x => x[0] === "tree") || [0, 0])[1])} %)`);
   return l; }
+
+// ---------- ✂️ SAM on the map ----------
+function samModo(m){ IA_UI.sam = m; IA_UI.caja = null; G.draw?.clearLayers();
+  $("#samp")?.classList.toggle("on", m === "p"); $("#samb")?.classList.toggle("on", m === "b"); $("#samm")?.classList.toggle("on", m === "m");
+  map.getContainer().style.cursor = m ? "crosshair" : ""; if (m) map.doubleClickZoom.disable(); else map.doubleClickZoom.enable();
+  const st = $("#samst"); if (st && !IA_UI.samBusy) { st.hidden = !m; st.textContent = m === "p" ? "Toque un objeto en el mapa (puede tocar varios). Toque el botón otra vez para terminar." : m === "b" ? "Toque dos esquinas opuestas del rectángulo que encierra el objeto." : m === "m" ? "Toque cada elemento que falte (uno por toque). Toque el botón otra vez para terminar." : ""; } }
+// map tap while SAM is on: returns true when it used the tap
+function iaTap(e){ const m = IA_UI.sam; if (!m || S.draw) return false;
+  const ll = [e.latlng.lat, e.latlng.lng];
+  if (m === "m") { const cl = $("#samc").value; IA_UI.rec.push({type:"Feature", geometry:{type:"Point", coordinates:[+ll[1].toFixed(7), +ll[0].toFixed(7)]},
+      properties:{tipo:SAM_CL[cl][1], clase:cl, metodo:"a mano", fecha:new Date().toISOString().slice(0, 10)}}); samPintar(); if (IA_UI.res.car) iaPintar(); return true; }
+  if (IA_UI.samBusy) { toast("SAM todavía está trabajando en el anterior."); return true; }
+  if (m === "b") { if (!IA_UI.caja) { IA_UI.caja = ll; L.circleMarker(ll, {radius:5, color:"#ffd400", weight:2}).addTo(G.draw); $("#samst").textContent = "Ahora la esquina opuesta."; return true; }
+    const a = IA_UI.caja; IA_UI.caja = null; G.draw.clearLayers();
+    samCorrer([(a[0] + ll[0]) / 2, (a[1] + ll[1]) / 2], [[Math.max(a[0], ll[0]), Math.min(a[1], ll[1])], [Math.min(a[0], ll[0]), Math.max(a[1], ll[1])]]); return true; }
+  samCorrer(ll, null); return true; }
+async function samCorrer(ll, caja){
+  const st = $("#samst"), cl = $("#samc").value, mk = L.circleMarker(ll, {radius:6, color:"#ffd400", weight:3, fill:false}).addTo(samCapa());
+  if (caja) L.rectangle([caja[0], caja[1]], {color:"#ffd400", weight:1.5, fill:false, dashArray:"4 4"}).addTo(G.draw);
+  IA_UI.samBusy = true; st.hidden = false;
+  const prog = (t, f) => { st.innerHTML = `<span class="spin"></span> ${esc(t)}${f != null ? ` (${Math.round(f * 100)} %)` : ""}`; };
+  prog("Cargando SAM…");
+  try { const r = await IA.sam(ll[0], ll[1], map.getZoom(), prog, caja);
+    if (!r.fs.length) { toast("SAM no encontró un objeto ahí. Acerque más el mapa o use ▭ Encerrar."); }
+    for (const f of r.fs) { const a = GeoExport.areaM2(f.geometry); if (a < .3) continue;
+      IA_UI.rec.push({type:"Feature", geometry:f.geometry, properties:{tipo:SAM_CL[cl][1], clase:cl, metodo:"SAM", imagen:IA.FUENTES[r.fuente].n, zoom:r.z, fecha:new Date().toISOString().slice(0, 10)}}); }
+    st.textContent = IA_UI.sam === "p" ? `Listo (${r.secs < 2 ? "rápido" : Math.round(r.secs) + " s"}). Toque otro objeto, o el botón para terminar.` : "Listo. Puede encerrar otro objeto.";
+    if (IA_UI.sam === "b") st.textContent = "Listo. Toque dos esquinas para encerrar otro objeto."; }
+  catch (e) { console.error(e); st.innerHTML = `⚠️ ${esc(e.message || e)}`; }
+  finally { IA_UI.samBusy = false; mk.remove(); G.draw.clearLayers(); samPintar(); if (IA_UI.res.car && cl === "vehiculo") iaPintar(); } }
+function samPintar(){ const g = samCapa(); g.clearLayers();
+  IA_UI.rec.forEach((f, i) => { const c = SAM_CL[f.properties.clase] || SAM_CL.otro;
+    L.geoJSON(f, {pointToLayer:(ft, ll) => L.marker(ll, {icon:L.divIcon({className:"", html:`<span class="pin" style="width:22px;height:22px;background:${c[2]};font-size:11px">${c[0]}</span>`, iconSize:[22, 22], iconAnchor:[11, 11]})}),
+      style:{color:c[2], weight:2, fillColor:c[2], fillOpacity:.3}, onEachFeature:(ft, l) => l.bindPopup(popCard(`${c[0]} ${esc(c[1])}`, ft.properties.metodo === "a mano" ? "Marcado a mano" : "Recortado con IA (SAM)",
+      [ft.geometry.type === "Point" ? "" : popRow("Área", `${fmt1(GeoExport.areaM2(ft.geometry))} m²`), popRow("Imagen", esc(ft.properties.imagen || ""))], `<a href="#" data-samdel="${i}">✕ Borrar</a>`), {className:"an"})}).addTo(g); });
+  const el = $("#samres"); if (!el) return;
+  const por = {}; for (const f of IA_UI.rec) { const k = f.properties.clase; (por[k] ||= [0, 0]); por[k][0]++; por[k][1] += GeoExport.areaM2(f.geometry); }
+  el.innerHTML = IA_UI.rec.length ? Object.entries(por).map(([k, [n, a]]) => `<div class="bar"><span class="nm"><span class="dot" style="background:${SAM_CL[k][2]}"></span>${SAM_CL[k][0]} ${esc(SAM_CL[k][1])}</span><span class="nb">${fmt(n)}${a ? ` · ${fmtArea(a)}` : ""}</span></div>`).join("")
+    + `<div class="row" style="margin-top:4px"><button type="button" class="btn sm" id="samun">↶ Deshacer el último</button><button type="button" class="btn sm" id="samcl">Borrar todo lo marcado</button></div>` : "";
+  if ($("#samun")) $("#samun").onclick = () => { IA_UI.rec.pop(); samPintar(); };
+  if ($("#samcl")) $("#samcl").onclick = () => { IA_UI.rec = []; samPintar(); };
+  if (S.result) S.result.sam = IA_UI.rec;
+  expPintar(); }
+document.addEventListener("click", e => {
+  const a = e.target.closest?.("[data-samdel]"); if (a) { e.preventDefault(); IA_UI.rec.splice(+a.dataset.samdel, 1); map.closePopup(); samPintar(); if (IA_UI.res.car) iaPintar(); return; }
+  const b = e.target.closest?.("[data-iadel]"); if (b) { e.preventDefault(); const [k, i] = b.dataset.iadel.split("|"), d = IA_UI.res[k]; if (!d) return;
+    d.fc.features.splice(+i, 1); d.objs.splice(+i, 1); d.quitados = (d.quitados || 0) + 1; if (k === "car") d.veh = d.objs.length; map.closePopup(); iaPintar(); } });
+
+// ---------- ⬇ export everything analysed (AI results, SAM cut-outs, burned area, the area itself) ----------
+function expCapas(){ const r = S.result; if (!r) return []; const o = IA_UI.res, out = [];
+  if (o.car?.fc.features.length) out.push({n:"Vehículos (IA)", fc:o.car.fc, col:"#ff2d55"});
+  if (o.lc?.fc.features.length) out.push({n:"Cobertura del suelo (IA)", fc:o.lc.fc, col:"#2e7d32"});
+  if (o.bld?.fc.features.length) out.push({n:"Edificaciones (IA)", fc:o.bld.fc, col:"#ff9100"});
+  for (const [k, c] of Object.entries(SAM_CL)) { const fs = IA_UI.rec.filter(f => f.properties.clase === k), pol = fs.filter(f => f.geometry.type !== "Point"), pt = fs.filter(f => f.geometry.type === "Point");
+    if (pol.length) out.push({n:`${c[1]} (SAM)`, fc:{type:"FeatureCollection", features:pol}, col:c[2]});
+    if (pt.length) out.push({n:`${c[1]} (a mano)`, fc:{type:"FeatureCollection", features:pt}, col:c[2]}); }
+  if (r.quema?.fc.features.length) out.push({n:"Área quemada (Sentinel-2)", fc:r.quema.fc, col:"#f2552c"});
+  return out; }
+function expPintar(){ const el = $("#iaexp"); if (!el) return; const cs = expCapas();
+  el.innerHTML = cs.length ? `<h3>⬇ Exportar lo analizado</h3>
+    <div class="mini">${cs.map(c => `<span class="dot" style="background:${c.col}"></span>${esc(c.n)} <b>${fmt(c.fc.features.length)}</b>`).join(" · ")}</div>
+    <div class="row"><button type="button" class="btn sm" data-exp="kml">🌍 KML (Google Earth)</button><button type="button" class="btn sm" data-exp="shp">🗂️ Shapefile (QGIS)</button>
+      <button type="button" class="btn sm" data-exp="xlsx">📊 Excel</button><button type="button" class="btn sm" data-exp="gj">GeoJSON</button></div>
+    <div class="fu2">Cada capa va por separado (en el KML una carpeta por capa, en el .zip un shapefile por capa) con su tipo, área en m² y, en el Excel, la coordenada de cada elemento. También va el contorno del área analizada.</div>` : "";
+  $$("#iaexp [data-exp]").forEach(b => b.onclick = () => exportar(b.dataset.exp).catch(e => toast(e.message || String(e)))); }
+async function exportar(fmt0){ const r = S.result, cs = expCapas(); if (!r || !cs.length) return;
+  const area = {n:"Área analizada", col:"#c8102e", fc:{type:"FeatureCollection", features:[{type:"Feature", properties:{nombre:r.zona.label}, geometry:polysToGj(r.zona.polys)}]}};
+  const capas = [...cs, area], base = archivo(r.zona.label) + "-ia", tit = `Análisis SAT Tolima: ${r.zona.label} (${new Date().toLocaleDateString("es-CO")})`;
+  if (fmt0 === "gj") return descargar(new Blob([GeoExport.geojson(capas)], {type:"application/geo+json"}), base + ".geojson");
+  if (fmt0 === "kml") return descargar(new Blob([GeoExport.kml(capas, tit)], {type:"application/vnd.google-earth.kml+xml"}), base + ".kml");
+  if (fmt0 === "shp") return descargar(GeoExport.shpZip(capas), base + "-shapefile.zip");
+  toast("Preparando el Excel…"); await loadXls();
+  descargar(await GeoExport.excel(capas, tit, "Fuentes: IA geoai.js (WALDO, OpenEarthMap, SlimSAM) sobre ortofoto Alcaldía de Ibagué / Esri; área quemada: Sentinel-2 (ESA Copernicus)."), base + ".xlsx"); }
