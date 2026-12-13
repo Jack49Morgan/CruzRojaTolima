@@ -16,7 +16,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" data-export="inline"></script>
 <script src="vendor/leaflet-geoman-2.17.0/leaflet-geoman.min.js" data-export="drop"></script>
 <script src="vendor/supabase-2.118.0.min.js" data-export="drop"></script>
-<script src="incstore.js?v=41" data-export="drop"></script>
+<script src="incstore.js?v=42" data-export="drop"></script>
 <script src="wa.js?v=1"></script>
 <script src="vendor/proj4-2.15.0/proj4.js" data-export="drop"></script>
 <script src="mapadd.js?v=2" data-export="drop"></script>
@@ -33,7 +33,7 @@
 <script src="sol3d.js?v=1" data-export="drop" defer></script>
 <script src="mivuc.js?v=4" data-export="drop" defer></script>
 <script src="modelo3d.js?v=1" data-export="drop" defer></script>
-<script src="edif3d.js?v=10" data-export="drop" defer></script>
+<script src="edif3d.js?v=11" data-export="drop" defer></script>
 <style>
 :root{
   --bg:#f4f6f5; --panel:#fff; --fg:#17221f; --muted:#5c6b66; --line:#d6dcda;
@@ -460,7 +460,7 @@ const BASES = [
     L.tileLayer(ESRI + "Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", {maxNativeZoom:17, maxZoom:23})])},
   // 📷 Ortofotos de la Alcaldía de Ibagué (MIVUC, Falcon Precision; mivuc.js): urbana 2025 hasta zoom 21 y rural; fuera, la imagen de Esri.
   // Sin mivuc.js (archivo .html exportado) queda solo la imagen de Esri. "Guardar mapa sin señal" guarda la urbana (la rural no tiene CORS).
-  {id:"ibg", n:"Ortofoto Ibagué (Alcaldía)", tpl:"https://xyz-ibague-col.falconprecision.co/Z{z}/{y}/{x}.png", max:20, attr:"Ortofoto © Alcaldía de Ibagué (MIVUC) · Falcon Precision; Esri World Imagery", make:() => {
+  {id:"ibg", jack:true, n:"Ortofoto Ibagué (Alcaldía)", tpl:"https://xyz-ibague-col.falconprecision.co/Z{z}/{y}/{x}.png", max:20, attr:"Ortofoto © Alcaldía de Ibagué (MIVUC) · Falcon Precision; Esri World Imagery", make:() => {
     const sat = L.tileLayer(ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}", {maxNativeZoom:19, maxZoom:23, attribution:"Imágenes © Esri — Esri, Maxar, Earthstar Geographics, Airbus DS, USDA, USGS, IGN"});
     return L.layerGroup([typeof MIVUC !== "undefined" ? MIVUC.ortoLeaflet(L, sat, 23) : sat,
       L.tileLayer(ESRI + "Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", {maxNativeZoom:17, maxZoom:23})]); }},
@@ -469,6 +469,10 @@ const BASES = [
   {id:"otm", n:"Relieve (OpenTopoMap)", tpl:"https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", max:17, attr:"OpenTopoMap (CC-BY-SA), © OpenStreetMap", make:() => L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", {subdomains:"abc", maxNativeZoom:17, maxZoom:23, attribution:'Mapa © OpenTopoMap (CC-BY-SA) · datos ' + OSM_ATTR})},
   {id:"none", n:"Sin mapa base", make:() => L.layerGroup()},
 ];
+// bases marked jack (orthophotos) are still in trial: only Jack sees them (IncStore.esJack(), Jack 2026-12-13); for anyone else
+// a plan saved with one shows the Esri satellite image (the plan keeps its choice)
+let JACK = false;
+const baseVis = id => BASES.find(x => x.id === id && (!x.jack || JACK)) || (BASES.some(x => x.id === id && x.jack) ? BASES[0] : null);
 
 // ---------- start: embedded file, shared link, or the team's editor ----------
 let OFFLINE = false;
@@ -478,6 +482,7 @@ if ("serviceWorker" in navigator && location.protocol === "https:" && !document.
 async function start(){
   if (EMBED) { plan = EMBED.plan; urls = EMBED.urls || {}; canEdit = false; return openPlan(); }
   try { await IncStore.ready(); } catch {}
+  try { JACK = !!IncStore.user() && !!IncStore.esJack && await IncStore.esJack(); } catch { JACK = false; }
   if (TOKEN) {
     // the last copy is kept on this phone, so the link still opens without signal in the field
     const KEY = "satTolima.op." + TOKEN, saved = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
@@ -604,9 +609,9 @@ function sideTxt(){ const min = $("#side").classList.contains("min"), movil = ma
   b.textContent = movil ? (min ? "▴" : "▾") : (min ? "◂" : "▸"); b.title = min ? "Mostrar el panel" : "Recoger el panel (más mapa)"; }
 const fmtWhen = s => { const d = new Date(s); return isNaN(d) ? s : d.toLocaleString("es-CO", {day:"numeric", month:"short", year:"numeric", hour:"2-digit", minute:"2-digit"}); };
 function setBase(id){
-  const b = BASES.find(x => x.id === id) || BASES[0];
+  const b = baseVis(id) || BASES[0];
   if (baseLayer) map.removeLayer(baseLayer);
-  baseLayer = b.make().addTo(map); D().base = b.id;
+  baseLayer = b.make().addTo(map); if (b.id === id || !BASES.some(x => x.id === id)) D().base = b.id;
 }
 function fitAll(first){
   const b = L.latLngBounds([]);
@@ -1343,7 +1348,7 @@ function analisisControl(){
 }
 function paneCapas(){
   const p = $("#p-capas"), d = D();
-  p.innerHTML = `${EMBED ? "" : `<div class="note" style="border-left-color:var(--navy)">📴 <b>Sin señal en el terreno:</b> el plan queda guardado en este celular. Para el mapa base, acerque la zona del operativo y pulse <button class="btn sm" type="button" id="guardarmapa">📥 Guardar mapa sin señal</button></div>`}<h3>Mapa base</h3><div class="bases">${BASES.map(b => `<label><input type="radio" name="base" value="${b.id}" ${b.id === d.base ? "checked" : ""}>${esc(b.n)}</label>`).join("")}</div>
+  p.innerHTML = `${EMBED ? "" : `<div class="note" style="border-left-color:var(--navy)">📴 <b>Sin señal en el terreno:</b> el plan queda guardado en este celular. Para el mapa base, acerque la zona del operativo y pulse <button class="btn sm" type="button" id="guardarmapa">📥 Guardar mapa sin señal</button></div>`}<h3>Mapa base</h3><div class="bases">${BASES.filter(b => !b.jack || JACK).map(b => `<label><input type="radio" name="base" value="${b.id}" ${b.id === (baseVis(d.base) || BASES[0]).id ? "checked" : ""}>${esc(b.n)}</label>`).join("")}</div>
     <h3>Ortomosaicos y modelos de elevación del dron</h3>${d.capas.map(c => `<div class="lay" data-id="${c.id}"><div class="hd"><input type="checkbox" ${c.visible !== false ? "checked" : ""} title="Mostrar"><b>${c.dem ? "⛰️" : "🛰️"} ${esc(c.nombre)}</b>${c.dem ? `<button class="btn sm" data-a="vol" type="button" title="Medir un volumen sobre este modelo">📦</button>` : ""}<button class="btn sm" data-a="z" type="button" title="Acercar">🔍</button>${canEdit ? `<button class="btn sm ed" data-a="rm" type="button" title="Quitar">🗑️</button>` : ""}</div>
       ${c.dem ? `<div class="muted small"><span class="ramp" style="background:${OpDem.rampCss()}"></span>${esc(DEM_TIPOS[c.dem.tipo] || "Modelo de elevación")} · ${OpDem.fmtZ(c.dem.zmin)} a ${OpDem.fmtZ(c.dem.zmax)}</div>` : ""}
       <div class="muted small">${(c.gsd * 100).toFixed(1).replace(".", ",")} cm/px · ${c.ancho}×${c.alto} px${c.tam ? " · " + OpUtil.fmtMB(c.tam) : ""}${c.proj ? " · origen " + esc(c.proj) : ""}</div>
@@ -2310,7 +2315,7 @@ $("#dlbtn").onclick = () => {
     ${!EMBED && !canEdit ? `<h4 style="margin:14px 0 4px">Este enlace sin señal</h4><div class="small muted">Guarda en este celular el ortomosaico, las fotos y el plan, para abrir este mismo enlace en el terreno sin datos (el mapa base solo donde ya lo haya visto).</div>
       <div style="margin-top:8px"><button class="btn" type="button" id="xoff">💾 Guardar para usar sin señal</button></div>` : ""}
     <div id="xst" class="small" style="margin-top:10px"></div>`, [["Cerrar"]]);
-  const st = m => $("#xst").textContent = m, base = BASES.find(b => b.id === D().base);
+  const st = m => $("#xst").textContent = m, base = baseVis(D().base);
   const run = async (btn, fn) => { btn.disabled = true; try { await fn(); } catch (e) { st("⚠️ " + e.message); console.error(e); } btn.disabled = false; };
   $("#xpdf").onclick = ev => run(ev.target, async () => {
     const r = await OpExport.geopdf({map, plan, urls, base, size:$("#xsize").value, legend:legendItems(), sci:sciForPdf(), onStep:st});
@@ -2596,7 +2601,7 @@ async function linkRefrescar(aMano){
 }
 // 📥 guardar el mapa base de la zona del plan en este celular (los mosaicos quedan en la copia del service worker)
 async function guardarMapa(callado){
-  const b = BASES.find(x => x.id === D().base) || BASES[0];
+  const b = baseVis(D().base) || BASES[0];
   if (!b.tpl) return aviso("Este mapa base no se puede guardar. Elija otro en Capas.");
   const bb = L.latLngBounds([]); try { bb.extend(map.getBounds()); } catch {}
   const z0 = Math.max(10, Math.floor(map.getZoom()) - (callado ? 1 : 2)), z1 = Math.min(b.max || 18, callado ? Math.floor(map.getZoom()) + 2 : 18), tope = callado ? 400 : 2500;

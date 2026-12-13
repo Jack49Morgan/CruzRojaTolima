@@ -148,6 +148,9 @@ const STYLES = [
 const BASES = Object.fromEntries(STYLES.map(st => { const t = L.tileLayer(st.t, {maxZoom:st.orto ? 21 : 19, maxNativeZoom:st.z, attribution:st.a});
   return [st.n, st.orto && typeof MIVUC !== "undefined" ? MIVUC.ortoLeaflet(L, t, 21) : t]; }));
 let styleN = "Calles (OSM)";
+// the orthophoto base is still in trial: only Jack sees it, even among the analistas (IncStore.esJack(), Jack 2026-12-13)
+let JACK = false;
+const stylesVis = () => STYLES.filter(st => !st.orto || JACK);
 let base = BASES[styleN].addTo(map);
 map.attributionControl.setPrefix(false);
 map.createPane("unid").style.zIndex = 380; map.createPane("edif").style.zIndex = 390; map.createPane("zona").style.zIndex = 420;
@@ -504,7 +507,7 @@ const V3 = {map:null, data:null, sol:null,
       this.map.on("load", () => this.layers());
       if (window.Sol3D) { this.sol = Sol3D.attach(this.map, $("#v3"), {pos:"top", edif:() => this.data, onToggle:v => $("#v3sol").classList.toggle("on", v)}); $("#v3sol").onclick = () => this.sol.toggle(); }
       else $("#v3sol").hidden = true;
-      $("#v3s").innerHTML = STYLES.map(st => `<button type="button" class="chip${st.n === styleN ? " on" : ""}" data-s="${esc(st.n)}">${esc(st.n)}</button>`).join("");
+      $("#v3s").innerHTML = stylesVis().map(st => `<button type="button" class="chip${st.n === styleN ? " on" : ""}" data-s="${esc(st.n)}">${esc(st.n)}</button>`).join("");
       $$("#v3s button").forEach(b => b.onclick = () => setStyle(b.dataset.s));
       $("#v3m3d").onclick = () => this.toggleModelo();
     } else { this.map.resize(); this.map.jumpTo({center:[c.lng, c.lat], zoom:Math.max(map.getZoom() - .5, 12), pitch:62}); }
@@ -546,7 +549,7 @@ function panels(){
   const cnt = {}; for (const p of S.osm.p) cnt[p[2]] = (cnt[p[2]] || 0) + 1;
   $("#catchips").innerHTML = Object.keys(CAT).filter(k => cnt[k]).map(k => `<button type="button" class="chip${S.catOn.has(k) ? " on" : ""}" data-c="${k}"><span class="d" style="background:${CAT[k][2]}">${CAT[k][1]}</span>${esc(CAT[k][0])} <b>${cnt[k]}</b></button>`).join("");
   $$("#catchips .chip").forEach(b => b.onclick = () => { const k = b.dataset.c; S.catOn.has(k) ? S.catOn.delete(k) : S.catOn.add(k); b.classList.toggle("on"); drawLug(); });
-  $("#bases").innerHTML = STYLES.map(st => `<button type="button" class="chip${st.n === styleN ? " on" : ""}" data-s="${esc(st.n)}">${esc(st.n)}</button>`).join("");
+  $("#bases").innerHTML = stylesVis().map(st => `<button type="button" class="chip${st.n === styleN ? " on" : ""}" data-s="${esc(st.n)}">${esc(st.n)}</button>`).join("");
   $$("#bases button").forEach(b => b.onclick = () => setStyle(b.dataset.s));
   const t = S.res.total;
   $("#sources").innerHTML = [
@@ -576,6 +579,7 @@ async function start(){
     if (st === null) { gate.innerHTML = `<h2>📊 Análisis espacial</h2><div id="lb"></div>`; incLoginBox($("#lb"), () => location.reload(), "Inicie sesión para usar Análisis."); }
     else gate.innerHTML = `<h2>📊 Análisis espacial</h2><p>${st === "sql" ? "Falta activar Análisis en la base de datos: corra <b>supabase/analisis.sql</b> en Supabase &gt; SQL Editor." : "Por ahora Análisis está disponible solo para algunas cuentas del equipo."}</p><a class="btn" href="index.html">← Volver al tablero</a>`;
     $("#motor").hidden = true; return; }
+  try { JACK = IncStore.esJack ? await IncStore.esJack() : false; } catch { JACK = false; }
   $("#app").hidden = false; map.invalidateSize(); $("#v3x").onclick = () => V3.close();
   [S.lim, S.res, S.osm] = await Promise.all(["limites", "resumen", "osm"].map(n => getJSON(`${D}${n}.json`)));
   S.tileSet = new Set(S.res.teselas);
