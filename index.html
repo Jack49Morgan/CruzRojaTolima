@@ -4903,6 +4903,14 @@ function renderMap(){
       const r = baseUpdate.apply(this, arguments);
       let last = null;
       const bh = document.createElement("div"); bh.className = "lgrp"; bh.innerHTML = `Mapa base ${infoBtn("mapabase", "el mapa base")}`; this._baseLayersList.prepend(bh);
+      // satellite images and orthophotos (bases marked dark) go in their own category below the maps (Jack 2026-12-13)
+      const imgs = [...this._baseLayersList.querySelectorAll("label")].filter(lab => {
+        const inp = lab.querySelector("input"), lay = inp && this._getLayer(inp.layerId); return lay && baseLayer.get(lay.layer)?.dark; });
+      if (imgs.length) { const ih = document.createElement("div"); ih.className = "lgrp"; ih.textContent = "Imágenes satelitales / Ortofotos";
+        this._baseLayersList.append(ih); imgs.forEach(lab => this._baseLayersList.append(lab));
+        // the emergency images (Vantor, Planet; admins only) are a checkbox on top of the map, but belong here too
+        for (const lab of [...this._overlaysList.children]) { const inp = lab.querySelector("input");
+          if (inp && groupOf.get(inp.layerId) === "Imágenes satelitales") this._baseLayersList.append(lab); } }
       const ob = document.createElement("button"); ob.type = "button"; ob.className = "lorto"; ob.textContent = "📋 Ortofotos: resolución, fecha y áreas";
       ob.onclick = e => { e.stopPropagation(); this.collapse(); abrirOrtofotos(); }; this._baseLayersList.append(ob);
       for (const lab of [...this._overlaysList.children]) {
