@@ -369,6 +369,16 @@ h2 button.info{vertical-align:2px}
 /* "Ubicar coordenadas" under the map: closed by default */
 .fechaimg{background:#0b2a5bdd;color:#fff;border-radius:8px;padding:4px 8px;font-size:12px;line-height:1.35;cursor:pointer;max-width:260px;box-shadow:0 1px 4px #0004}
 .fechaimg .fx{display:none}.fechaimg.abierta .fx{display:inline}
+.fechaimg .verorto{cursor:pointer;text-decoration:underline}
+.leaflet-bottom.leaflet-left{z-index:1001}
+#infodlg .otabla{max-height:50vh;overflow:auto;border:1px solid var(--line);border-radius:8px}
+#infodlg .otabla table{border-collapse:collapse;font-size:12px;width:100%}
+#infodlg .otabla th,#infodlg .otabla td{padding:3px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+#infodlg .otabla th{position:sticky;top:0;background:var(--panel)}
+#infodlg .ores{display:inline-block;color:#fff;font-weight:600;border-radius:6px;padding:0 5px;font-size:11px;white-space:nowrap;text-shadow:0 0 2px #0008}
+#infodlg .ozoom{padding:1px 6px;font-size:12px}
+#infodlg .ofuente{font-size:12px;color:var(--muted)}
+#infodlg:has(.otabla){max-width:min(780px,calc(100vw - 24px))}
 .coordbox{margin-top:8px;border:1px solid var(--line);border-radius:8px;padding:0 10px;font-size:13px}
 .coordbox summary{cursor:pointer;padding:6px 0;font-weight:600;color:var(--navy, #0b2a5b)}
 .coordbox[open]{padding-bottom:8px}
@@ -906,7 +916,7 @@ const fmtPeople = n => n == null ? "sin dato" : n < 10 ? "menos de 10" : "~" + (
 <script src="mivehiculo.js?v=7"></script>
 <script src="firms.js?v=3"></script>
 <script src="mivuc.js?v=3"></script>
-<script src="igac-orto.js?v=1"></script>
+<script src="igac-orto.js?v=2"></script>
 <script>
 
 // Incidents on the dashboard: a pane with one card per incident and a map layer with markers and boundaries.
@@ -4188,11 +4198,44 @@ let CUR_BASE = "osm", setBase = () => {};
 function initFechaImagen(map){
   const box = L.control({position:"bottomleft"}); let el = null, timer = 0, seq = 0, last = null;
   box.onAdd = () => { el = L.DomUtil.create("div", "fechaimg"); el.hidden = true; L.DomEvent.disableClickPropagation(el);
-    el.onclick = () => { if (last) el.classList.toggle("abierta"); }; return el; };
+    el.onclick = e => { if (e.target.closest(".verorto")) { verOrtofotos(); return; } if (last) el.classList.toggle("abierta"); }; return el; };
   box.addTo(map);
   const MES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
   const fecha = a => { const t = String(a["DATE (YYYYMMDD)"] || a.SRC_DATE || ""); if (/^\d{8}$/.test(t)) return `${+t.slice(6)} ${MES[+t.slice(4, 6) - 1]} ${t.slice(0, 4)}`;
     const m = String(a.SRC_DATE2 || "").match(/^(\d+)\/(\d+)\/(\d{4})/); return m ? `${+m[2]} ${MES[+m[1] - 1]} ${m[3]}` : ""; };
+  const VER = `<br><u class="verorto">📋 Todas las ortofotos y sus datos</u>`;
+  // 📋 Catalogue of every orthophoto SAT can show: Esri (date at the centre), Alcaldía de Ibagué and IGAC (department 3 m and
+  // the 66 municipal / cabecera / centro poblado photos of 10-50 cm), with resolution, capture date, sensor and coverage.
+  // "Ver en el mapa" draws the coverage boxes (colour = resolution); tapping a box or a row's 🔍 shows/zooms to it.
+  let areas = null;
+  const areasCapa = () => { if (areas) return areas; areas = L.layerGroup();
+    for (const t of IgacOrto.tomas()) { const b = t.b, c = IgacOrto.COLOR(t);
+      L.rectangle([[b[1], b[0]], [b[3], b[2]]], {color:c, weight:2, dashArray:"5 4", fillColor:c, fillOpacity:0.06, interactive:true})
+        .bindPopup(`<b>📷 ${esc(t.mun)} · ${esc(t.lugar)}</b><br>Resolución: <b>${esc(t.res)}</b><br>Toma: <b>${fechaIso(t.fecha)}</b>${t.sensor ? `<br>Sensor: ${esc(t.sensor)}` : ""}<br>IGAC, Colombia en Mapas (CC BY 4.0)<br><small>El recuadro es el área aproximada; la foto puede no cubrirlo todo.</small>`)
+        .addTo(areas); }
+    return areas; };
+  const verAreas = on => { const a = areasCapa(); if (on) { if (!map.hasLayer(a)) a.addTo(map); } else map.removeLayer(a); };
+  function verOrtofotos(){
+    const d = document.getElementById("infodlg"), ts = IgacOrto.tomas().slice()
+      .sort((a, b) => a.mun.localeCompare(b.mun, "es") || IgacOrto.cm(a) - IgacOrto.cm(b) || b.fecha.localeCompare(a.fecha));
+    const fila = (t, i) => `<tr><td>${esc(t.mun)}</td><td>${esc(t.lugar)}</td><td><span class="ores" style="background:${IgacOrto.COLOR(t)}">${esc(t.res)}</span></td><td>${fechaIso(t.fecha)}</td><td>${esc(t.sensor || "—")}</td><td><button type="button" class="btn ozoom" data-i="${i}" title="Ver en el mapa">🔍</button></td></tr>`;
+    const o = IgacOrto.DEP, mo = typeof MIVUC !== "undefined" ? MIVUC.ORTO : null;
+    document.getElementById("infot").textContent = "📋 Ortofotos e imágenes del mapa";
+    document.getElementById("infob").innerHTML = `
+      <p><b>Imagen satelital (Esri)</b>: mosaico mundial de varias fechas y satélites (en Ibagué: WorldView-2, 0,5 m, 2 sep 2025). La fecha del lugar que mira aparece en la etiqueta 🛰️ abajo a la izquierda.</p>
+      ${mo ? `<p><b>Ortofoto Ibagué (Alcaldía)</b>: ${esc(mo.u.n)}, hasta unos 7 cm, ${esc(mo.u.fecha)}; ${esc(mo.r.n)}, hasta unos 60 cm, ${esc(mo.r.fecha)}. Alcaldía de Ibagué (MIVUC) · Falcon Precision.</p>` : ""}
+      <p><b>Ortoimágenes IGAC</b> (mapa base "Ortoimágenes IGAC"): todo el Tolima a <b>${o.res}</b>, ${o.sensor}, toma del <b>${fechaIso(o.fecha)}</b>; y encima, desde zoom 12, estas ${ts.length} ortofotos de 10 a 50 cm:</p>
+      <p><label><input type="checkbox" id="oareas" ${map.hasLayer(areasCapa()) ? "checked" : ""}> Ver sus áreas en el mapa</label>
+        <span class="oley">${[["10 cm", "#e0322b"], ["20 cm", "#f08c00"], ["30 cm", "#9b4dca"], ["50 cm", "#2f7bd8"]].map(([r, c]) => `<span class="ores" style="background:${c}">${r}</span>`).join(" ")}</span></p>
+      <div class="otabla"><table><thead><tr><th>Municipio</th><th>Lugar</th><th>Resol.</th><th>Toma</th><th>Sensor</th><th></th></tr></thead>
+        <tbody>${ts.map((t, i) => fila(t, i)).join("")}</tbody></table></div>
+      <p class="ofuente">Fuente: IGAC, <a href="${IgacOrto.CATALOGO}" target="_blank" rel="noopener">Colombia en Mapas</a> (CC BY 4.0). Fechas de toma y sensores según el catálogo (el sensor solo cuando el catálogo lo dice). Las áreas son rectángulos aproximados.</p>`;
+    d.querySelector("#oareas").onchange = e => verAreas(e.target.checked);
+    d.querySelectorAll(".ozoom").forEach(btn => btn.onclick = () => { const t = ts[+btn.dataset.i], b = t.b;
+      if (CUR_BASE !== "igac") setBase("igac");
+      verAreas(true); d.close(); map.fitBounds([[b[1], b[0]], [b[3], b[2]]], {maxZoom:17}); });
+    if (!d.open) d.showModal();
+  }
   const fechaIso = d => { const m = String(d).match(/^(\d{4})-(\d\d)-(\d\d)/); return m ? `${+m[3]} ${MES[+m[2] - 1]} ${m[1]}` : d; };
   const SAT = {WV02:"WorldView-2", WV03:"WorldView-3", WV04:"WorldView-4", GE01:"GeoEye-1", QB02:"QuickBird", PHR1A:"Pléiades", PHR1B:"Pléiades"};
   async function pedir(){
@@ -4202,15 +4245,15 @@ function initFechaImagen(map){
       const ts = map.getZoom() >= 12 ? IgacOrto.tomasEn(c.lng, c.lat) : [], f = d => fechaIso(d);
       last = o;
       el.innerHTML = ts.length
-        ? `📷 Ortofoto IGAC ${esc(ts[0].n)}: <b>${f(ts[0].fecha)}</b> · ${esc(ts[0].res)}<span class="fx"><br>${ts.slice(1, 4).map(t => `${esc(t.n)}: ${f(t.fecha)} · ${esc(t.res)}`).join("<br>")}${ts.length > 1 ? "<br>" : ""}Donde no hay foto municipal se ve la de 3 m (${f(o.fecha)})</span>`
-        : `🛰️ ${esc(o.n)}: <b>${f(o.fecha)}</b><span class="fx"><br>IGAC · ${o.sensor} · ${o.res} por píxel${map.getZoom() < 12 ? "<br>Acerque el mapa para ver las ortofotos municipales de 10-50 cm" : ""}<br>Fuera del Tolima se ve la imagen de Esri</span>`;
+        ? `📷 Ortofoto IGAC ${esc(ts[0].mun)} · ${esc(ts[0].lugar)}: <b>${f(ts[0].fecha)}</b> · ${esc(ts[0].res)}<span class="fx"><br>${ts.slice(1, 4).map(t => `${esc(t.mun)} · ${esc(t.lugar)}: ${f(t.fecha)} · ${esc(t.res)}`).join("<br>")}${ts.length > 1 ? "<br>" : ""}Donde no hay foto municipal se ve la de 3 m (${f(o.fecha)})${VER}</span>`
+        : `🛰️ ${esc(o.n)}: <b>${f(o.fecha)}</b><span class="fx"><br>IGAC · ${o.sensor} · ${o.res} por píxel${map.getZoom() < 12 ? "<br>Acerque el mapa para ver las ortofotos municipales de 10-50 cm" : ""}<br>Fuera del Tolima se ve la imagen de Esri${VER}</span>`;
       el.hidden = false; return; }
     if ((CUR_BASE !== "sat" && CUR_BASE !== "ibg") || map.getZoom() < 10) { el.hidden = true; return; }
     const c = map.getCenter(), b = map.getBounds(), s = map.getSize(), z = Math.round(map.getZoom());
     // 📷 over the Alcaldía's orthophotos: their own date instead of Esri's
     const ok = CUR_BASE === "ibg" && ["u", "r"].find(k => MIVUC.enOrto(k, c.lng, c.lat) && (k === "r" || z >= 12));
     if (ok) { const o = MIVUC.ORTO[ok]; last = o;
-      el.innerHTML = `📷 ${esc(o.n)}: <b>${esc(o.fecha)}</b><span class="fx"><br>Alcaldía de Ibagué (MIVUC) · Falcon Precision · ${ok === "u" ? "hasta unos 7 cm" : "hasta unos 60 cm"} por píxel<br>Fuera de la ortofoto se ve la imagen de Esri</span>`;
+      el.innerHTML = `📷 ${esc(o.n)}: <b>${esc(o.fecha)}</b><span class="fx"><br>Alcaldía de Ibagué (MIVUC) · Falcon Precision · ${ok === "u" ? "hasta unos 7 cm" : "hasta unos 60 cm"} por píxel<br>Fuera de la ortofoto se ve la imagen de Esri${VER}</span>`;
       el.hidden = false; return; }
     const q = new URLSearchParams({geometry:`${c.lng},${c.lat}`, geometryType:"esriGeometryPoint", sr:"4326", layers:"all", tolerance:"0", returnGeometry:"false",
       mapExtent:[b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].join(","), imageDisplay:`${s.x},${s.y},96`, f:"json"});
@@ -4219,7 +4262,7 @@ function initFechaImagen(map){
       const a = rs.find(a => +a.MinMapLevel <= z && z <= +a.MaxMapLevel) || rs[0];
       if (!a) { el.hidden = true; return; } last = a;
       const res = +a["RESOLUTION (M)"] || +a.SRC_RES, sat = SAT[a.DESCRIPTION] || a.DESCRIPTION || "";
-      el.innerHTML = `🛰️ Imagen del <b>${fecha(a)}</b><span class="fx"><br>${esc([a.SOURCE || a.NICE_NAME, sat].filter(Boolean).join(" · "))}${res ? ` · ${String(res).replace(".", ",")} m por píxel` : ""}<br>Fecha en el centro del mapa (Esri World Imagery)</span>`;
+      el.innerHTML = `🛰️ Imagen del <b>${fecha(a)}</b><span class="fx"><br>${esc([a.SOURCE || a.NICE_NAME, sat].filter(Boolean).join(" · "))}${res ? ` · ${String(res).replace(".", ",")} m por píxel` : ""}<br>Fecha en el centro del mapa (Esri World Imagery)${VER}</span>`;
       el.hidden = false;
     } catch (e) { if (id === seq) el.hidden = true; } }
   const pide = () => { clearTimeout(timer); timer = setTimeout(pedir, 500); };
