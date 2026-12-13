@@ -364,8 +364,8 @@ async function exportXlsx(r){
 // ---------- tools ----------
 const RADIOS = [100, 250, 500, 1000, 2000, 5000];
 const radSel = (id, v = 500) => `<select id="${id}">${RADIOS.map(m => `<option value="${m}"${m === v ? " selected" : ""}>${fmtDist(m)}</option>`).join("")}</select>`;
-function stopDraw(){ S.draw = null; G.draw.clearLayers(); $(".maphint")?.remove(); map.getContainer().style.cursor = ""; map.doubleClickZoom.enable(); }
-function hint(html){ $(".maphint")?.remove(); const d = document.createElement("div"); d.className = "maphint"; d.innerHTML = html; $(".mapwrap").append(d); return d; }
+function stopDraw(){ S.draw = null; G.draw.clearLayers(); $(".maphint:not(.ia)")?.remove(); map.getContainer().style.cursor = ""; map.doubleClickZoom.enable(); }
+function hint(html){ $(".maphint:not(.ia)")?.remove(); const d = document.createElement("div"); d.className = "maphint"; d.innerHTML = html; $(".mapwrap").append(d); return d; }
 function pickUnidad(t, i){
   if (t === "m") { const [n, pob, gj] = S.lim.mun[i]; setZona({polys:gjToPolys(gj), label:n, sub:`Municipio · ${fmt(pob)} hab. (GHS-POP)`, unidad:{t, i}}); }
   else { const f = S.lim.v[i]; setZona({polys:f[2].map(p => p.map(decPoly)), label:`Vereda ${f[1]}`, sub:`${S.lim.vm[f[0]]} · ${fmt(S.lim.vp[i])} hab. (GHS-POP)`, unidad:{t, i}}); } }
@@ -374,8 +374,9 @@ const TOOLS = {
       <label id="drl" hidden>Radio del círculo ${radSel("dr", 500)}</label><div class="hint" id="dh"></div>`,
     init(){ let kind = "pol"; const start = () => { stopDraw(); S.draw = {kind, pts:[]}; map.getContainer().style.cursor = "crosshair"; map.doubleClickZoom.disable();
         $("#drl").hidden = kind !== "cir";
-        const h = hint(kind === "pol" ? `Toque los vértices; para cerrar toque el primero o <button class="btn" id="fin" disabled>Terminar</button> <button class="btn" id="und">↶</button>` : kind === "rect" ? "Toque dos esquinas opuestas" : "Toque el centro del círculo");
-        h.querySelector("#fin")?.addEventListener("click", finish); h.querySelector("#und")?.addEventListener("click", () => { S.draw?.pts.pop(); paint(); }); };
+        const h = hint(kind === "pol" ? `Toque los vértices; para cerrar toque el primero o <button class="btn" id="fin" disabled>Terminar</button> <button class="btn" id="und">↶ Deshacer</button> <button class="btn" id="rst">🗑 Empezar de nuevo</button>` : kind === "rect" ? "Toque dos esquinas opuestas" : "Toque el centro del círculo");
+        h.querySelector("#fin")?.addEventListener("click", finish); h.querySelector("#und")?.addEventListener("click", () => { S.draw?.pts.pop(); paint(); });
+        h.querySelector("#rst")?.addEventListener("click", () => { if (S.draw) S.draw.pts = []; paint(); }); L.DomEvent.disableClickPropagation(h); };
       $$("#dk button").forEach(b => b.onclick = () => { $$("#dk button").forEach(x => x.classList.toggle("on", x === b)); kind = b.dataset.k; start(); });
       start(); } }; },
   unidad(){ const ms = S.lim.mun.map(([n], i) => [n, i]).sort((a, b) => a[0].localeCompare(b[0], "es"));
@@ -428,7 +429,7 @@ map.on("click", e => { if (typeof iaTap === "function" && iaTap(e)) return; cons
 // no finishing on double click: on phones and iPads two quick taps were read as a double click and closed the polygon by
 // itself (Jack, 2026-12-13). The polygon ends with "Terminar" or by tapping the first vertex again.
 $$("#tools .tool").forEach(b => b.onclick = () => {
-  stopDraw(); $$("#tools .tool").forEach(x => x.classList.toggle("on", x === b));
+  stopDraw(); if (typeof samModo === "function") samModo(null); $$("#tools .tool").forEach(x => x.classList.toggle("on", x === b));
   const t = TOOLS[b.dataset.t](), f = $("#form"); f.hidden = false; f.innerHTML = t.html; t.init(); S.tool = b.dataset.t; });
 
 async function deslizamientos(m, mun){
