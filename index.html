@@ -367,6 +367,8 @@ h2 button.info{vertical-align:2px}
 .btn.sm{padding:3px 9px;font-size:12.5px}
 .btn.more{margin-left:auto}
 /* "Ubicar coordenadas" under the map: closed by default */
+.fechaimg{background:#0b2a5bdd;color:#fff;border-radius:8px;padding:4px 8px;font-size:12px;line-height:1.35;cursor:pointer;max-width:260px;box-shadow:0 1px 4px #0004}
+.fechaimg .fx{display:none}.fechaimg.abierta .fx{display:inline}
 .coordbox{margin-top:8px;border:1px solid var(--line);border-radius:8px;padding:0 10px;font-size:13px}
 .coordbox summary{cursor:pointer;padding:6px 0;font-weight:600;color:var(--navy, #0b2a5b)}
 .coordbox[open]{padding-bottom:8px}
@@ -4149,9 +4151,10 @@ const BASEMAPS = [
   // Esri World Imagery (Maxar, Airbus and others) with place-name and boundary labels on top
   {id:"sat", name:"Imagen satelital (Esri)", short:"Imagen satelital", src:"Esri World Imagery", dark:true,
    make:() => L.layerGroup([
-     L.tileLayer(ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}", {maxZoom:17,
-       attribution:"Imágenes © Esri — Esri, Maxar, Earthstar Geographics, Airbus DS, USDA, USGS, IGN y la comunidad de usuarios SIG"}),
-     L.tileLayer(ESRI + "Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", {maxZoom:17})])},
+     // zoom 19 (0,5 m Vantor over Ibagué, 2025): the same imagery and sharpness as the Alcaldía's MIVUC viewer
+     L.tileLayer(ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}", {maxZoom:19,
+       attribution:"Imágenes © Esri — Esri, Vantor (Maxar), Earthstar Geographics, Airbus DS, USDA, USGS, IGN y la comunidad de usuarios SIG"}),
+     L.tileLayer(ESRI + "Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", {maxZoom:19})])},
   ...(GOOGLE_TILES_KEY ? [
     {id:"groad", name:"Google · Mapa", short:"Google Mapa", src:"Google", make:() => googleBase("roadmap")},
     {id:"gsat", name:"Google · Satélite", short:"Google Satélite", src:"Google", dark:true, make:() => googleBase("satellite")},
@@ -4161,6 +4164,34 @@ const BASEMAPS = [
 const baseOf = id => BASEMAPS.find(b => b.id === id) || BASEMAPS.find(b => b.id === (/^g(sat|hyb)$/.test(id || "") ? "sat" : "osm"));
 const BASE_PREF = "satTolima.base";
 let CUR_BASE = "osm", setBase = () => {};
+// 🛰️ Date of the satellite image: while "Imagen satelital" is the base map, a small label (bottom left) says when the
+// image under the centre of the map was taken, with its satellite and resolution (Esri World Imagery metadata, CORS open).
+// Over Ibagué it is Vantor WorldView-2, 0,5 m, 2 Sep 2025 (as of Dec 2026). Tapping the label shows the details.
+function initFechaImagen(map){
+  const box = L.control({position:"bottomleft"}); let el = null, timer = 0, seq = 0, last = null;
+  box.onAdd = () => { el = L.DomUtil.create("div", "fechaimg"); el.hidden = true; L.DomEvent.disableClickPropagation(el);
+    el.onclick = () => { if (last) el.classList.toggle("abierta"); }; return el; };
+  box.addTo(map);
+  const MES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+  const fecha = a => { const t = String(a["DATE (YYYYMMDD)"] || a.SRC_DATE || ""); if (/^\d{8}$/.test(t)) return `${+t.slice(6)} ${MES[+t.slice(4, 6) - 1]} ${t.slice(0, 4)}`;
+    const m = String(a.SRC_DATE2 || "").match(/^(\d+)\/(\d+)\/(\d{4})/); return m ? `${+m[2]} ${MES[+m[1] - 1]} ${m[3]}` : ""; };
+  const SAT = {WV02:"WorldView-2", WV03:"WorldView-3", WV04:"WorldView-4", GE01:"GeoEye-1", QB02:"QuickBird", PHR1A:"Pléiades", PHR1B:"Pléiades"};
+  async function pedir(){
+    const id = ++seq; if (CUR_BASE !== "sat" || map.getZoom() < 10) { el.hidden = true; return; }
+    const c = map.getCenter(), b = map.getBounds(), s = map.getSize(), z = Math.round(map.getZoom());
+    const q = new URLSearchParams({geometry:`${c.lng},${c.lat}`, geometryType:"esriGeometryPoint", sr:"4326", layers:"all", tolerance:"0", returnGeometry:"false",
+      mapExtent:[b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].join(","), imageDisplay:`${s.x},${s.y},96`, f:"json"});
+    try { const r = await fetch(ESRI + "World_Imagery/MapServer/identify?" + q); const d = await r.json(); if (id !== seq) return;
+      const rs = (d.results || []).map(x => x.attributes).filter(a => fecha(a));
+      const a = rs.find(a => +a.MinMapLevel <= z && z <= +a.MaxMapLevel) || rs[0];
+      if (!a) { el.hidden = true; return; } last = a;
+      const res = +a["RESOLUTION (M)"] || +a.SRC_RES, sat = SAT[a.DESCRIPTION] || a.DESCRIPTION || "";
+      el.innerHTML = `🛰️ Imagen del <b>${fecha(a)}</b><span class="fx"><br>${esc([a.SOURCE || a.NICE_NAME, sat].filter(Boolean).join(" · "))}${res ? ` · ${String(res).replace(".", ",")} m por píxel` : ""}<br>Fecha en el centro del mapa (Esri World Imagery)</span>`;
+      el.hidden = false;
+    } catch (e) { if (id === seq) el.hidden = true; } }
+  const pide = () => { clearTimeout(timer); timer = setTimeout(pedir, 500); };
+  map.on("moveend baselayerchange", pide); pide();
+}
 // Google Map Tiles API: one session per map type (valid about two weeks), tiles from /v1/2dtiles, and the credits
 // for the visible area from /tile/v1/viewport, which must be shown together with the Google logo.
 function googleBase(mapType, layerTypes){
@@ -4687,6 +4718,7 @@ function renderMap(){
         l.on("mouseover", () => l.setStyle({fillOpacity:0.08}));
         l.on("mouseout", () => l.setStyle({fillOpacity:0}));
       }}).addTo(map);
+    initFechaImagen(map);
     const dep = L.geoJSON(TOLIMA_GEO.dep, {interactive:false, style:{color:"#17221f", weight:2.5, opacity:0.85, fill:false}}).addTo(map);
     map.fitBounds(dep.getBounds(), {padding:[8,8]});
     layer = L.layerGroup().addTo(map);
