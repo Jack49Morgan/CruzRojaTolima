@@ -101,20 +101,29 @@
     if (innerWidth < 600) box.classList.add("min"), box.querySelector(".e3pt span").textContent = "▸";
   }
   function layers(){ if (!m.isStyleLoaded()) return m.once("idle", layers);
-    if (!m.getSource("dem")) { m.addSource("dem", TERRAIN); m.setTerrain({source:"dem", exaggeration:1.3}); }
+    if (!m.getSource("dem")) { m.addSource("dem", TERRAIN); m.setTerrain({source:"dem", exaggeration:(typeof Modelo3D !== "undefined" && m && Modelo3D.activo(m)) ? 1 : 1.3}); }
     if (!m.getSource("hs")) { m.addSource("hs", TERRAIN); m.addLayer({id:"hs", type:"hillshade", source:"hs", paint:{"hillshade-exaggeration":.3, "hillshade-shadow-color":"#3a2f26"}}); }
     if (!m.getSource("edif")) m.addSource("edif", {type:"geojson", data:FC});
     if (!m.getLayer("edif")) m.addLayer({id:"edif", type:"fill-extrusion", source:"edif", paint:{
       "fill-extrusion-color":["interpolate", ["linear"], ["get", "h"], ...RAMP.flat()],
       "fill-extrusion-height":["get", "h"], "fill-extrusion-base":["coalesce", ["get", "base"], 0], "fill-extrusion-opacity":.95, "fill-extrusion-vertical-gradient":true}});
-    m.setLayoutProperty("edif", "visibility", verEdif ? "visible" : "none");
+    m.setLayoutProperty("edif", "visibility", verEdif && !modelo() ? "visible" : "none");
     extras(); }
   // 🏠 buildings on/off, their legend box closed/open, ⬆ back to north
   function pintarEdif(){
     el.querySelector(".e3ed").classList.toggle("on", verEdif);
     el.querySelector(".e3l").hidden = !verEdif || leyCerrada;
     el.querySelector(".e3lo").hidden = !verEdif || !leyCerrada;
-    if (m?.getLayer("edif")) m.setLayoutProperty("edif", "visibility", verEdif ? "visible" : "none"); sol3?.refresh(); }
+    if (m?.getLayer("edif")) m.setLayoutProperty("edif", "visibility", verEdif && !modelo() ? "visible" : "none"); sol3?.refresh(); }
+  // 🛩️ the Alcaldía's photographic 3D model of Ibagué (modelo3d.js) inside this view; the estimated/catastro blocks hide while it shows
+  const modelo = () => typeof Modelo3D !== "undefined" && !!m && Modelo3D.activo(m);
+  async function toggleModelo(){
+    const b = el.querySelector(".e3m3d"), note = el.querySelector(".e3n");
+    if (modelo()) { Modelo3D.apagar(m); b.classList.remove("on"); pintarEdif(); return; }
+    b.disabled = true; b.classList.add("on");
+    try { await Modelo3D.encender(m, {onEstado:t => { note.textContent = t; }}); pintarEdif(); }
+    catch (e) { b.classList.remove("on"); note.textContent = "🛩️ No se pudo cargar el modelo 3D: " + e.message; }
+    b.disabled = false; }
   // change only the base tiles: relief, buildings and the plan's layers stay loaded
   function setBase(id){ base = id; try { localStorage.setItem("satTolima.base3d", id); } catch (e) {}
     el.querySelectorAll(".e3b button").forEach(b => b.classList.toggle("on", b.dataset.b === id));
@@ -133,7 +142,7 @@
 #edif3d .e3t{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 10px;padding-top:max(8px,env(safe-area-inset-top));background:#0b2a5b;color:#fff}
 #edif3d .e3t b{font-size:15px;margin-right:auto}
 #edif3d button{font:600 13px inherit;border-radius:8px;border:1px solid #ffffff55;background:#ffffff18;color:#fff;padding:6px 10px;cursor:pointer}
-#edif3d a.e3m3d{font:600 13px inherit;border-radius:8px;border:1px solid #ffffff55;background:#ffffff18;color:#fff;padding:6px 10px;text-decoration:none;white-space:nowrap}#edif3d a.e3m3d[hidden]{display:none}
+#edif3d .e3o button.e3m3d.on{background:#9fe3ff;color:#06263f;border-color:#9fe3ff}
 #edif3d .e3x{background:#fff;color:#0b2a5b;border-color:#fff}
 #edif3d .e3b{display:flex;gap:4px;flex-wrap:wrap}#edif3d .e3b button.on{background:#fff;color:#0b2a5b}
 #edif3d .e3m{flex:1;min-height:0;position:relative}
@@ -153,13 +162,14 @@
 @media (max-width:1000px){#edif3d .sol-on .e3l,#edif3d .sol-on .e3lo{display:none}}
 @media (max-width:600px){#edif3d .e3h{display:none}#edif3d .e3b{flex-wrap:nowrap;overflow-x:auto;width:100%;scrollbar-width:none}#edif3d .e3b button{white-space:nowrap}#edif3d .e3l{font-size:11px;padding:6px 8px}}
 </style>
-<div class="e3t"><button type="button" class="e3x">← Volver al mapa</button><b>🏙️ Edificaciones en 3D</b><span class="e3o"><button type="button" class="e3ed on" title="Mostrar u ocultar las edificaciones">🏠 Edificaciones</button><button type="button" class="e3cat" hidden title="Ibagué: usar los pisos reales del Observatorio Catastral de la Alcaldía (MIVUC) en lugar de la altura estimada">🏛️ Catastro</button><a class="e3m3d" hidden target="_blank" rel="noopener" title="Modelo 3D fotográfico de Ibagué 2025 de la Alcaldía (MIVUC, Falcon Precision): se abre en otra pestaña">🛩️ Modelo 3D Alcaldía</a><button type="button" class="e3sol" title="Luz del sol a cualquier fecha y hora: sombras de edificaciones y montañas, amanecer y atardecer">☀️ Sol</button><button type="button" class="e3no" title="Girar el mapa para que el norte quede arriba">⬆ Norte</button><button type="button" class="e3cap" title="Guardar una imagen de esta vista con el emblema de la Cruz Roja Seccional Tolima">📷 Imagen</button></span><span class="e3b">${BASES.map(b => `<button type="button" data-b="${b.id}">${esc(b.n)}</button>`).join("")}</span></div>
+<div class="e3t"><button type="button" class="e3x">← Volver al mapa</button><b>🏙️ Edificaciones en 3D</b><span class="e3o"><button type="button" class="e3ed on" title="Mostrar u ocultar las edificaciones">🏠 Edificaciones</button><button type="button" class="e3cat" hidden title="Ibagué: usar los pisos reales del Observatorio Catastral de la Alcaldía (MIVUC) en lugar de la altura estimada">🏛️ Catastro</button><button type="button" class="e3m3d" hidden title="Modelo 3D fotográfico de Ibagué 2025 de la Alcaldía (MIVUC, Falcon Precision) en esta misma vista, en lugar de los bloques de edificaciones">🛩️ Modelo 3D</button><button type="button" class="e3sol" title="Luz del sol a cualquier fecha y hora: sombras de edificaciones y montañas, amanecer y atardecer">☀️ Sol</button><button type="button" class="e3no" title="Girar el mapa para que el norte quede arriba">⬆ Norte</button><button type="button" class="e3cap" title="Guardar una imagen de esta vista con el emblema de la Cruz Roja Seccional Tolima">📷 Imagen</button></span><span class="e3b">${BASES.map(b => `<button type="button" data-b="${b.id}">${esc(b.n)}</button>`).join("")}</span></div>
 <div class="e3m"><div id="edif3dmap" style="position:absolute;inset:0"></div><div class="e3p" hidden></div>
 <button type="button" class="e3lo" hidden>🏠 Altura de las edificaciones</button><div class="e3l"><button type="button" class="e3lx" title="Cerrar">✕</button><b>Altura de las edificaciones</b><div class="e3g"></div><div class="e3k">${RAMP.map(r => `<span>${r[0]}${r === RAMP[RAMP.length - 1] ? "+" : ""} m</span>`).join("")}</div><div class="e3n">Cargando…</div></div>
 <div class="e3h">Girar e inclinar: clic derecho y arrastrar · en celular, dos dedos</div></div>`;
     document.body.appendChild(el);
     el.querySelector(".e3x").onclick = close;
     el.querySelector(".e3ed").onclick = () => { verEdif = !verEdif; pintarEdif(); };
+    el.querySelector(".e3m3d").onclick = toggleModelo;
     el.querySelector(".e3cat").onclick = () => { usarCat = !usarCat; try { localStorage.setItem("satTolima.cat3d", usarCat ? "1" : "0"); } catch (e) {}
       if (usarCat && !verEdif) { verEdif = true; pintarEdif(); }   // 🏛️ on with 🏠 off showed nothing: turning the catastro on shows the buildings too
       if (VB) edificaciones(); };
@@ -173,7 +183,7 @@
     el.querySelectorAll(".e3b button").forEach(b => b.onclick = () => setBase(b.dataset.b));
     document.addEventListener("keydown", e => { if (e.key === "Escape" && !el.hidden && !document.querySelector("dialog[open]")) close(); });
   }
-  function close(){ sol3?.pause(); if (el) el.hidden = true; document.documentElement.style.overflow = pending || ""; pending = null; }
+  function close(){ sol3?.pause(); if (modelo()) { Modelo3D.apagar(m); el.querySelector(".e3m3d").classList.remove("on"); } if (el) el.hidden = true; document.documentElement.style.overflow = pending || ""; pending = null; }
 
   async function open(lmap, baseId, extra){
     if (!el) build();
@@ -205,7 +215,8 @@
     const b = VB, id = ++carga, note = el.querySelector(".e3n");
     const hayCat = typeof MIVUC !== "undefined" && MIVUC.cubre(b), bc = el.querySelector(".e3cat");
     bc.hidden = !hayCat; bc.classList.toggle("on", usarCat);
-    const m3 = el.querySelector(".e3m3d"); m3.hidden = !hayCat; if (hayCat) m3.href = MIVUC.ORTO.m3d;
+    const hay3d = typeof Modelo3D !== "undefined" && Modelo3D.cubre(b), m3 = el.querySelector(".e3m3d"); m3.hidden = !hay3d;
+    if (!hay3d && modelo()) { Modelo3D.apagar(m); m3.classList.remove("on"); }
     let K; try { K = await known(); } catch (e) { K = {tes:null, b:[]}; }
     // 🏛️ catastro de Ibagué: un polígono por piso → losas de 3 m; las huellas estimadas o de OSM que caen dentro se quitan
     let cat = null, catErr = "";
