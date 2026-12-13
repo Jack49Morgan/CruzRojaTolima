@@ -475,6 +475,9 @@ let OFFLINE = false;
 // without signal: the same file addresses without their signature; the page's service worker answers them from its copy
 const offlineUrls = () => Object.fromEntries(OpStore.filesOf(plan).map(r => [r, `${INC_CONFIG.url}/storage/v1/object/sign/${OP_BUCKET}/${r}`]));
 if ("serviceWorker" in navigator && location.protocol === "https:" && !document.getElementById("plan-embed")) navigator.serviceWorker.register("sw.js").catch(() => {});
+// tell the worker this tab is the planner (it only handles the planner's tabs; it may have restarted since the page opened)
+const swSoyPlanner = () => { try { navigator.serviceWorker?.controller?.postMessage("planner"); } catch {} };
+if ("serviceWorker" in navigator) { swSoyPlanner(); navigator.serviceWorker.addEventListener?.("controllerchange", swSoyPlanner); }
 async function start(){
   if (EMBED) { plan = EMBED.plan; urls = EMBED.urls || {}; canEdit = false; return openPlan(); }
   try { await IncStore.ready(); } catch {}
@@ -2606,6 +2609,7 @@ async function guardarMapa(callado){
     for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) urlsT.push(b.tpl.replace("{s}", "abc"[(x + y) % 3]).replace("{z}", z).replace("{x}", x).replace("{y}", y)); }
   if (callado) urlsT.length = Math.min(urlsT.length, tope);
   else if (urlsT.length >= 2500 && !await askBox("La zona es grande: se guardarán 2.500 mosaicos (unos 40 MB). Para menos, acerque el mapa a la zona del operativo. ¿Seguir?", {ok:"Guardar"})) return;
+  swSoyPlanner();
   let ok = 0, n = 0; const msg = () => callado || toast(`📥 Guardando el mapa sin señal… ${Math.round(n / urlsT.length * 100)} %`);
   const cola = [...urlsT]; msg();
   await Promise.all(Array.from({length:6}, async () => { while (cola.length) { const u = cola.shift();
