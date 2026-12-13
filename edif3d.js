@@ -160,7 +160,9 @@
     document.body.appendChild(el);
     el.querySelector(".e3x").onclick = close;
     el.querySelector(".e3ed").onclick = () => { verEdif = !verEdif; pintarEdif(); };
-    el.querySelector(".e3cat").onclick = () => { usarCat = !usarCat; try { localStorage.setItem("satTolima.cat3d", usarCat ? "1" : "0"); } catch (e) {} if (VB) edificaciones(); };
+    el.querySelector(".e3cat").onclick = () => { usarCat = !usarCat; try { localStorage.setItem("satTolima.cat3d", usarCat ? "1" : "0"); } catch (e) {}
+      if (usarCat && !verEdif) { verEdif = true; pintarEdif(); }   // 🏛️ on with 🏠 off showed nothing: turning the catastro on shows the buildings too
+      if (VB) edificaciones(); };
     el.querySelector(".e3lx").onclick = () => { leyCerrada = true; pintarEdif(); };
     el.querySelector(".e3lo").onclick = () => { leyCerrada = false; pintarEdif(); };
     el.querySelector(".e3sol").onclick = () => { if (!m || !window.Sol3D) return; sol3 ||= Sol3D.attach(m, el.querySelector(".e3m"), {edif:() => verEdif ? FC : null,
