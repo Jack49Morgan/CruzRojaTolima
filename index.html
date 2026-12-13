@@ -4301,12 +4301,9 @@ function googleBase(mapType, layerTypes){
 let SATBASE = false;
 // k thickens lines when zoomed out (set from the map zoom); on satellite every border gets a dark casing underneath
 let BK = 1;
-const BSTY = () => SATBASE
-  ? {mun:{color:"#ffe14d", weight:2*BK, opacity:1}, munCase:{color:"#000", weight:2*BK + 3, opacity:0.6},
-     dep:{color:"#ffffff", weight:3.2*BK, opacity:1}, depCase:{color:"#000", weight:3.2*BK + 4, opacity:0.65},
-     ver:{color:"#ffffff", weight:0.8, opacity:BK > 1 ? 0.45 : 0.75}, munHalo:{color:"#000", weight:2.4*BK + 3, opacity:0.6}, munLine:{color:"#ffe14d", weight:2.4*BK}}
-  : {mun:{color:"#3d4a46", weight:0.8, opacity:0.7}, dep:{color:"#17221f", weight:2.5, opacity:0.85},
-     ver:{color:"#9a7b4f", weight:0.6, opacity:0.7}, munHalo:{color:"#fff", weight:4.5, opacity:0.85}, munLine:{color:"#0b2a5b", weight:2}};
+// Jack 2026-12-13: the same thin grey borders on every base map, satellite included (no white/yellow lines, no dark casing)
+const BSTY = () => ({mun:{color:"#3d4a46", weight:0.8, opacity:0.7}, dep:{color:"#17221f", weight:2.5, opacity:0.85},
+     ver:{color:"#9a7b4f", weight:0.6, opacity:0.7}, munHalo:{color:"#fff", weight:4.5, opacity:0.85}, munLine:{color:"#0b2a5b", weight:2}});
 function buildVeredaLayer(munLayer){
   const g = L.featureGroup(); let built = false, halo, line; const vp = [];
   g.restyle = () => { if (!built) return; const b = BSTY(); vp.forEach(p => p.setStyle(b.ver)); halo.setStyle(b.munHalo); line.setStyle(b.munLine); };
@@ -4825,7 +4822,7 @@ function renderMap(){
     const applyBorders = () => {
       const z = map.getZoom(); BK = z <= 8 ? 1.5 : z <= 10 ? 1.2 : 1; const b = BSTY(), vOn = map.hasLayer(verL);
       mun.setStyle({...b.mun, opacity: vOn ? 0 : b.mun.opacity}); dep.setStyle(b.dep); verL.restyle();
-      const showCase = (c, base, on, sty) => { if (SATBASE && on) { if (!map.hasLayer(c)) { c.addTo(map); c.bringToBack(); } c.setStyle({...sty, fill:false}); } else if (map.hasLayer(c)) map.removeLayer(c); };
+      const showCase = (c, base, on, sty) => { if (SATBASE && on && sty) { if (!map.hasLayer(c)) { c.addTo(map); c.bringToBack(); } c.setStyle({...sty, fill:false}); } else if (map.hasLayer(c)) map.removeLayer(c); };
       showCase(munCase, mun, map.hasLayer(mun) && !vOn, b.munCase); showCase(depCase, dep, map.hasLayer(dep), b.depCase);
     };
     map.on("baselayerchange", e => { const b = baseLayer.get(e.layer); if (!b) return;
