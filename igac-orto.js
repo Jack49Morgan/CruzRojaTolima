@@ -47,11 +47,12 @@ const IgacOrto = (() => {
   const guardar = () => { try { localStorage.setItem(OFF_KEY, JSON.stringify([...off])); } catch (e) {} };
   let grupo = null, LL = null; const capas = new Map();   // one Leaflet layer per ImageServer
   // Drawing: ONE request per service and tile, whose mosaicRule keeps only the photos that are switched on
-  // (OR of their filters) and puts the smallest pixel on top (lowps ascending), so 10 cm always wins over 50 cm.
+  // (OR of their filters) and puts the smallest pixel on top, so 10 cm always wins over 50 cm. IGAC's servers draw the
+  // LAST raster of the sort on top: with ascending:true the 50 cm photo covered the 10 cm one (checked on Chicoral).
   // One layer per photo made up to 10 heavy requests per tile to the same service, which saturated IGAC's
   // servers ("503 Wait timeout") and left the 10 cm photos undrawn.
   const regla = ts => encodeURIComponent(JSON.stringify({mosaicMethod:"esriMosaicAttribute", sortField:"lowps", sortValue:"0",
-    ascending:true, where:ts.map(t => `(${t.where})`).join(" OR ")}));
+    ascending:false, where:ts.map(t => `(${t.where})`).join(" OR ")}));
   const extra = ts => `format=png32&transparent=true&bandIds=0,1,2&mosaicRule=${regla(ts)}`;
   const caja = ts => ts.reduce((a, t) => [Math.min(a[0], t.b[0]), Math.min(a[1], t.b[1]), Math.max(a[2], t.b[2]), Math.max(a[3], t.b[3])], [180, 90, -180, -90]);
   // IGAC answers 503 when busy: try a failed tile again up to 3 times (after 3, 8 and 20 s)
