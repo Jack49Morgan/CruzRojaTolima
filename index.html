@@ -4163,11 +4163,32 @@ const BASEMAPS = [
      MIVUC.ortoLeaflet(L, L.tileLayer(ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}", {maxNativeZoom:19, maxZoom:22,
        attribution:"Imágenes © Esri — Esri, Vantor (Maxar), Earthstar Geographics, Airbus DS, USDA, USGS, IGN"})),
      L.tileLayer(ESRI + "Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", {maxNativeZoom:19, maxZoom:22})])},
+  // 🛰️ Ortoimagen del IGAC de todo el Tolima (Colombia en Mapas): mosaico PlanetScope del 23 ene 2025, 3 m por píxel, color
+  // natural. IGAC lo publica como ArcGIS ImageServer (sin teselas en caché): cada tesela se pide con exportImage
+  // (512 px, unos 3-4 s cada una), así que carga más lento que Esri. Fuera del Tolima, la imagen de Esri.
+  {id:"igac", name:"Ortoimagen IGAC Tolima 2025 (3 m)", short:"Ortoimagen IGAC 2025", src:"IGAC, Ortoimagen del Departamento del Tolima 2025 (PlanetScope, 3 m) + Esri World Imagery", dark:true,
+   make:() => L.layerGroup([
+     L.tileLayer(ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}", {maxZoom:19,
+       attribution:"Imágenes © Esri — Esri, Vantor (Maxar), Earthstar Geographics, Airbus DS, USDA, USGS, IGN"}),
+     igacOrto(),
+     L.tileLayer(ESRI + "Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", {maxZoom:19})])},
   ...(GOOGLE_TILES_KEY ? [
     {id:"groad", name:"Google · Mapa", short:"Google Mapa", src:"Google", make:() => googleBase("roadmap")},
     {id:"gsat", name:"Google · Satélite", short:"Google Satélite", src:"Google", dark:true, make:() => googleBase("satellite")},
     {id:"ghyb", name:"Google · Híbrido", short:"Google Híbrido", src:"Google", dark:true, make:() => googleBase("satellite", ["layerRoadmap"])},
     {id:"gter", name:"Google · Relieve", short:"Google Relieve", src:"Google", make:() => googleBase("terrain", ["layerRoadmap"])}] : [])];
+// IGAC ImageServer → Leaflet tiles: the Web Mercator box of each 512-px tile goes to exportImage (raster function "Truecolor")
+const IGAC_ORTO = {url:"https://mapas2.igac.gov.co/image2/rest/services/orto/orto73tolima8b2025/ImageServer",
+  b:[-76.128, 2.856, -74.379, 5.346], n:"Ortoimagen IGAC del Tolima", fecha:"23 ene 2025", res:"3 m", sensor:"PlanetScope"};
+function igacOrto(){
+  const R = 20037508.342789244, rr = encodeURIComponent(JSON.stringify({rasterFunction:"Truecolor"}));
+  const T = L.TileLayer.extend({getTileUrl(c){
+    const s = 2 * R / 2 ** this._getZoomForUrl(), x0 = -R + c.x * s, y1 = R - c.y * s;
+    return `${IGAC_ORTO.url}/exportImage?bbox=${x0},${y1 - s},${x0 + s},${y1}&bboxSR=3857&imageSR=3857&size=512,512&format=jpg&renderingRule=${rr}&f=image`; }});
+  const b = IGAC_ORTO.b;
+  return new T("", {tileSize:512, zoomOffset:-1, minZoom:7, maxNativeZoom:16, maxZoom:19, keepBuffer:4, updateWhenZooming:false,
+    bounds:L.latLngBounds([b[1], b[0]], [b[3], b[2]]), attribution:"Ortoimagen © IGAC (Colombia en Mapas, CC BY 4.0)"});
+}
 // a base map id from a shared link or a saved choice; Google ones fall back to Esri when no key is set
 const baseOf = id => BASEMAPS.find(b => b.id === id) || BASEMAPS.find(b => b.id === (/^g(sat|hyb)$/.test(id || "") ? "sat" : "osm"));
 const BASE_PREF = "satTolima.base";
@@ -4185,7 +4206,12 @@ function initFechaImagen(map){
     const m = String(a.SRC_DATE2 || "").match(/^(\d+)\/(\d+)\/(\d{4})/); return m ? `${+m[2]} ${MES[+m[1] - 1]} ${m[3]}` : ""; };
   const SAT = {WV02:"WorldView-2", WV03:"WorldView-3", WV04:"WorldView-4", GE01:"GeoEye-1", QB02:"QuickBird", PHR1A:"Pléiades", PHR1B:"Pléiades"};
   async function pedir(){
-    const id = ++seq; if ((CUR_BASE !== "sat" && CUR_BASE !== "ibg") || map.getZoom() < 10) { el.hidden = true; return; }
+    const id = ++seq;
+    if (CUR_BASE === "igac") { const c = map.getCenter(), o = IGAC_ORTO, en = c.lng > o.b[0] && c.lng < o.b[2] && c.lat > o.b[1] && c.lat < o.b[3];
+      if (!en) { el.hidden = true; return; } last = o;
+      el.innerHTML = `🛰️ ${esc(o.n)}: <b>${o.fecha}</b><span class="fx"><br>IGAC · ${o.sensor} · ${o.res} por píxel<br>Fuera del Tolima se ve la imagen de Esri</span>`;
+      el.hidden = false; return; }
+    if ((CUR_BASE !== "sat" && CUR_BASE !== "ibg") || map.getZoom() < 10) { el.hidden = true; return; }
     const c = map.getCenter(), b = map.getBounds(), s = map.getSize(), z = Math.round(map.getZoom());
     // 📷 over the Alcaldía's orthophotos: their own date instead of Esri's
     const ok = CUR_BASE === "ibg" && ["u", "r"].find(k => MIVUC.enOrto(k, c.lng, c.lat) && (k === "r" || z >= 12));
