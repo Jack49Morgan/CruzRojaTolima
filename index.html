@@ -917,7 +917,7 @@ const fmtPeople = n => n == null ? "sin dato" : n < 10 ? "menos de 10" : "~" + (
 <script src="mivehiculo.js?v=7"></script>
 <script src="firms.js?v=3"></script>
 <script src="mivuc.js?v=3"></script>
-<script src="igac-orto.js?v=4"></script>
+<script src="igac-orto.js?v=5"></script>
 <script>
 
 // Incidents on the dashboard: a pane with one card per incident and a map layer with markers and boundaries.
@@ -4252,8 +4252,9 @@ function initFechaImagen(map){
       if (!IgacOrto.dentro(o.b, c.lng, c.lat)) { el.hidden = true; return; }
       const ts = map.getZoom() >= 12 ? IgacOrto.tomasEn(c.lng, c.lat) : [], f = d => fechaIso(d);
       last = o;
+      const est = ts.length ? IgacOrto.estado(ts[0]) : "ok";
       el.innerHTML = ts.length
-        ? `📷 Ortofoto IGAC ${esc(ts[0].mun)} · ${esc(ts[0].lugar)}: <b>${f(ts[0].fecha)}</b> · ${esc(ts[0].res)}<span class="fx"><br>${ts.slice(1, 4).map(t => `${esc(t.mun)} · ${esc(t.lugar)}: ${f(t.fecha)} · ${esc(t.res)}`).join("<br>")}${ts.length > 1 ? "<br>" : ""}Donde no hay foto municipal se ve la de 3 m (${f(o.fecha)})${VER}</span>`
+        ? `📷 Ortofoto IGAC ${esc(ts[0].mun)} · ${esc(ts[0].lugar)}: <b>${f(ts[0].fecha)}</b> · ${esc(ts[0].res)}${est === "cargando" ? " · ⏳ cargando del IGAC…" : est === "error" ? " · ⚠️ el servidor del IGAC no responde ahora (se ve la imagen de abajo)" : ""}<span class="fx"><br>${ts.slice(1, 4).map(t => `${esc(t.mun)} · ${esc(t.lugar)}: ${f(t.fecha)} · ${esc(t.res)}`).join("<br>")}${ts.length > 1 ? "<br>" : ""}Donde no hay foto municipal se ve la de 3 m (${f(o.fecha)})${VER}</span>`
         : `🛰️ ${esc(o.n)}: <b>${f(o.fecha)}</b><span class="fx"><br>IGAC · ${o.sensor} · ${o.res} por píxel${map.getZoom() < 12 ? "<br>Acerque el mapa para ver las ortofotos municipales de 10-50 cm" : ""}<br>Fuera del Tolima se ve la imagen de Esri${VER}</span>`;
       el.hidden = false; return; }
     if ((CUR_BASE !== "sat" && CUR_BASE !== "ibg") || map.getZoom() < 10) { el.hidden = true; return; }
@@ -4278,6 +4279,7 @@ function initFechaImagen(map){
     .observe(el, {childList:true});
   const pide = () => { clearTimeout(timer); timer = setTimeout(pedir, 500); };
   map.on("moveend baselayerchange", pide); pide();
+  if (typeof IgacOrto !== "undefined") IgacOrto.alCambiar = () => { if (CUR_BASE === "igac") pedir(); };
 }
 // Google Map Tiles API: one session per map type (valid about two weeks), tiles from /v1/2dtiles, and the credits
 // for the visible area from /tile/v1/viewport, which must be shown together with the Google logo.

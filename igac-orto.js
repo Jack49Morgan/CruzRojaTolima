@@ -46,6 +46,9 @@ const IgacOrto = (() => {
   let off = new Set(); try { off = new Set(JSON.parse(localStorage.getItem(OFF_KEY) || "[]")); } catch (e) {}
   const guardar = () => { try { localStorage.setItem(OFF_KEY, JSON.stringify([...off])); } catch (e) {} };
   let grupo = null, LL = null; const capas = new Map();
+  // the 📷 label asks how the photo under the map centre is doing; it is told when tiles arrive or fail
+  let alCambiar = null, tAviso = 0;
+  const aviso = () => { clearTimeout(tAviso); tAviso = setTimeout(() => alCambiar && alCambiar(), 300); };
   // Drawing: one layer per service AND resolution (10 / 20 / 30 / 50 cm), coarse below and fine on top. Each tile is one
   // request whose mosaicRule keeps only the photos of that resolution that are switched on (OR of their filters).
   // Photos of different resolutions must not share a request: IGAC's servers ignore the sort order we ask for and drew
@@ -55,8 +58,8 @@ const IgacOrto = (() => {
   const extra = ts => `format=png32&transparent=true&bandIds=0,1,2&mosaicRule=${regla(ts)}`;
   const caja = ts => ts.reduce((a, t) => [Math.min(a[0], t.b[0]), Math.min(a[1], t.b[1]), Math.max(a[2], t.b[2]), Math.max(a[3], t.b[3])], [180, 90, -180, -90]);
   // IGAC answers 503 when busy: try a failed tile again up to 3 times (after 3, 8 and 20 s)
-  const reintentar = l => l.on("tileerror", e => { const img = e.tile, n = (img._igacN || 0) + 1; if (n > 3) return;
-    img._igacN = n; const src = img.src.replace(/&_r=\d+$/, "");
+  const reintentar = l => l.on("tileload tileerror", aviso).on("tileerror", e => { const img = e.tile, n = (img._igacN || 0) + 1;
+    img._igacN = n; if (n > 3) return; const src = img.src.replace(/&_r=\d+$/, "");
     setTimeout(() => { if (img.isConnected) img.src = `${src}&_r=${n}`; }, [3000, 8000, 20000][n - 1]); });
   // groups of photos drawn together: same service, same resolution
   const GRUPOS = MUN.flatMap(m => [...new Set(m.tomas.map(cm))].map(c => ({k:`${m.url}|${c}`, url:m.url, c, tomas:m.tomas.filter(t => cm(t) === c)})))
@@ -78,10 +81,17 @@ const IgacOrto = (() => {
   // turn one photo (or a list) on or off: only the services involved are redrawn
   const mostrar = (ts, on) => { ts = [].concat(ts); for (const t of ts) on ? off.delete(t.id) : off.add(t.id); guardar();
     for (const g of GRUPOS) if (ts.some(t => g.tomas.includes(t))) ponerGrupo(g); };
+  // state of a photo on screen: "ok" (some tile arrived), "cargando" (IGAC still working on it) or "error" (IGAC did not
+  // answer, even after 3 retries); the label then says so instead of claiming 10 cm while the 3 m mosaic shows
+  const estado = t => { const g = GRUPOS.find(g => g.tomas.includes(t)), l = g && capas.get(g.k);
+    if (!l || !l._map) return "ok";
+    const ts = Object.values(l._tiles || {}).filter(x => x.current).map(x => x.el);
+    if (!ts.length || ts.some(el => el.complete && el.naturalWidth > 0)) return "ok";
+    return ts.every(el => (el._igacN || 0) > 3) ? "error" : "cargando"; };
   const dentro = (b, lon, lat) => lon > b[0] && lon < b[2] && lat > b[1] && lat < b[3];
   // the photos whose box holds a point, finest first (then newest)
   const tomasEn = (lon, lat) => tomas().filter(t => visible(t) && dentro(t.b, lon, lat))
     .sort((a, b) => cm(a) - cm(b) || b.fecha.localeCompare(a.fecha));
   const COLOR = t => ({10:"#e0322b", 20:"#f08c00", 30:"#9b4dca", 50:"#2f7bd8"})[cm(t)] || "#888";
-  return {DEP, MUN, CATALOGO, leaflet, dentro, tomasEn, tomas, cm, COLOR, visible, mostrar};
+  return {DEP, MUN, CATALOGO, leaflet, dentro, tomasEn, tomas, cm, COLOR, visible, mostrar, estado, set alCambiar(f) { alCambiar = f; }};
 })();
