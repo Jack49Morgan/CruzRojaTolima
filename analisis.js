@@ -464,17 +464,26 @@ const altura = a => a < 40 ? 3 : a < 120 ? 4.5 : a < 400 ? 7 : 10;
 const TERRAIN = {type:"raster-dem", tiles:["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"], encoding:"terrarium", tileSize:256, maxzoom:14,
   attribution:'Relieve: <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Mapzen/AWS Terrain Tiles</a>'};
 const V3 = {map:null, data:null, sol:null,
+  // 🛩️ the Alcaldía's photographic 3D model of Ibagué (modelo3d.js) inside this view; the blocks hide while it shows
+  modelo(){ return typeof Modelo3D !== "undefined" && !!this.map && Modelo3D.activo(this.map); },
+  async toggleModelo(){ const m = this.map, b = $("#v3m3d");
+    if (this.modelo()) { Modelo3D.apagar(m); b.classList.remove("on"); if (m.getLayer("edif")) m.setLayoutProperty("edif", "visibility", "visible"); return; }
+    b.disabled = true; b.classList.add("on");
+    try { await Modelo3D.encender(m, {onEstado:t => $("#v3n").textContent = t}); if (m.getLayer("edif")) m.setLayoutProperty("edif", "visibility", "none"); }
+    catch (e) { b.classList.remove("on"); $("#v3n").textContent = "🛩️ No se pudo cargar el modelo 3D: " + e.message; }
+    b.disabled = false; },
   styleObj(){ const st = STYLES.find(x => x.n === styleN);
     const o = st.orto && typeof MIVUC !== "undefined";
     return {version:8, glyphs:"https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf", sources:{base:{type:"raster", tiles:[st.t], tileSize:256, attribution:st.a, maxzoom:st.z}, ...(o ? {orto:MIVUC.ortoML()} : {})},
       layers:[{id:"base", type:"raster", source:"base"}, ...(o ? [{id:"orto", type:"raster", source:"orto"}] : [])]}; },
   style(){ this.map.setStyle(this.styleObj()); this.map.once("styledata", () => this.layers()); $$("#v3s button").forEach(x => x.classList.toggle("on", x.dataset.s === styleN)); },
   layers(){ const m = this.map; if (!m.isStyleLoaded()) return m.once("idle", () => this.layers());
-    if (!m.getSource("dem")) { m.addSource("dem", TERRAIN); m.setTerrain({source:"dem", exaggeration:1.4}); }
+    if (!m.getSource("dem")) { m.addSource("dem", TERRAIN); m.setTerrain({source:"dem", exaggeration:this.modelo() ? 1 : 1.4}); }
     if (!m.getSource("hs")) { m.addSource("hs", TERRAIN); m.addLayer({id:"hs", type:"hillshade", source:"hs", paint:{"hillshade-exaggeration":.35, "hillshade-shadow-color":"#3a2f26"}}); }
     if (!m.getSource("edif")) m.addSource("edif", {type:"geojson", data:this.data || {type:"FeatureCollection", features:[]}});
     if (!m.getLayer("edif")) m.addLayer({id:"edif", type:"fill-extrusion", source:"edif", paint:{"fill-extrusion-color":["case", ["get", "in"], "#e53950", "#4f7fc4"],
       "fill-extrusion-height":["get", "h"], "fill-extrusion-base":["coalesce", ["get", "base"], 0], "fill-extrusion-opacity":.92}});
+    m.setLayoutProperty("edif", "visibility", this.modelo() ? "none" : "visible");
     if (S.zona) { const z = {type:"Feature", geometry:polysToGj(S.zona.polys)};
       if (!m.getSource("zona")) m.addSource("zona", {type:"geojson", data:z}); else m.getSource("zona").setData(z);
       if (!m.getLayer("zona")) { m.addLayer({id:"zonaf", type:"fill", source:"zona", paint:{"fill-color":"#c8102e", "fill-opacity":.08}}); m.addLayer({id:"zona", type:"line", source:"zona", paint:{"line-color":"#c8102e", "line-width":3}}); } } },
@@ -489,10 +498,13 @@ const V3 = {map:null, data:null, sol:null,
       else $("#v3sol").hidden = true;
       $("#v3s").innerHTML = STYLES.map(st => `<button type="button" class="chip${st.n === styleN ? " on" : ""}" data-s="${esc(st.n)}">${esc(st.n)}</button>`).join("");
       $$("#v3s button").forEach(b => b.onclick = () => setStyle(b.dataset.s));
+      $("#v3m3d").onclick = () => this.toggleModelo();
     } else { this.map.resize(); this.map.jumpTo({center:[c.lng, c.lat], zoom:Math.max(map.getZoom() - .5, 12), pitch:62}); }
     // buildings: the analysed area (plus 300 m around), else the 2D map's view
     let b; if (z) { const q = zoneBox(z), d = .003; b = {s:q.s - d, n:q.n + d, w:q.w - d, e:q.e + d}; } else { const v = map.getBounds(); b = {s:v.getSouth(), n:v.getNorth(), w:v.getWest(), e:v.getEast()}; }
     const keys = tileKeys(b), test = z ? makeTest(z) : null, feats = [];
+    const hay3d = typeof Modelo3D !== "undefined" && Modelo3D.cubre(b); $("#v3m3d").hidden = !hay3d;
+    if (!hay3d && this.modelo()) { Modelo3D.apagar(this.map); $("#v3m3d").classList.remove("on"); }
     // 🏛️ Ibagué: every floor of the Alcaldía's catastro as a 3 m slab (mivuc.js); estimated roofs inside it are left out
     let cat = null, enCat = null;
     if (typeof MIVUC !== "undefined" && MIVUC.cubre(b)) { $("#v3n").textContent = "Cargando los pisos del catastro de Ibagué…";
@@ -512,7 +524,7 @@ const V3 = {map:null, data:null, sol:null,
     if (z) this.map.fitBounds([[b.w, b.s], [b.e, b.n]], {padding:40, pitch:62, bearing:-20, duration:0});
     $("#v3n").textContent = (nCat ? `🏛️ ${fmt(nCat)} pisos del catastro de Ibagué (Alcaldía, MIVUC; 3 m por piso)${cat.parcial ? ", solo el centro" : ""} · ${fmt(feats.length - nCat)} techos más con ` : `${fmt(feats.length)} techos en 3D · `)
       + "altura estimada (3 a 10 m según el tamaño del techo; Google no publica alturas) · relieve exagerado 1,4×"; },
-  close(){ this.sol?.pause(); $("#v3").hidden = true; },
+  close(){ this.sol?.pause(); if (this.modelo()) { Modelo3D.apagar(this.map); $("#v3m3d").classList.remove("on"); } $("#v3").hidden = true; },
 };
 
 // ---------- panels ----------
