@@ -238,6 +238,15 @@ function textoIA(r){ const o = r.ia, l = []; if (!o && !r.sam?.length) return l;
 function samModo(m){ IA_UI.sam = m; IA_UI.caja = null; G.draw?.clearLayers();
   $("#samp")?.classList.toggle("on", m === "p"); $("#samb")?.classList.toggle("on", m === "b"); $("#samm")?.classList.toggle("on", m === "m");
   map.getContainer().style.cursor = m ? "crosshair" : ""; if (m) map.doubleClickZoom.disable(); else map.doubleClickZoom.enable();
+  // a bar on the map while marking, so undo / delete are at hand (Jack, 2026-12-13)
+  $(".maphint.ia")?.remove();
+  if (m) { const h = document.createElement("div"); h.className = "maphint ia";
+    h.innerHTML = `${m === "m" ? "📍 Marcando a mano" : "✂️ SAM"} <button class="btn" data-h="un">↶ Deshacer</button> <button class="btn" data-h="all">🗑 Borrar todo</button> <button class="btn" data-h="fin">Terminar</button>`;
+    h.querySelector('[data-h="un"]').onclick = () => { IA_UI.rec.pop(); samPintar(); if (IA_UI.res.car) iaPintar(); };
+    h.querySelector('[data-h="all"]').onclick = e => { const b = e.currentTarget; if (!b.dataset.ok) { b.dataset.ok = 1; b.textContent = "¿Seguro? Toque otra vez"; setTimeout(() => { b.dataset.ok = ""; b.textContent = "🗑 Borrar todo"; }, 3000); return; }
+      IA_UI.rec = []; samPintar(); if (IA_UI.res.car) iaPintar(); b.dataset.ok = ""; b.textContent = "🗑 Borrar todo"; };
+    h.querySelector('[data-h="fin"]').onclick = () => samModo(null);
+    L.DomEvent.disableClickPropagation(h); $(".mapwrap").append(h); }
   const st = $("#samst"); if (st && !IA_UI.samBusy) { st.hidden = !m; st.textContent = m === "p" ? "Toque un objeto en el mapa (puede tocar varios). Toque el botón otra vez para terminar." : m === "b" ? "Toque dos esquinas opuestas del rectángulo que encierra el objeto." : m === "m" ? "Toque cada elemento que falte (uno por toque). Toque el botón otra vez para terminar." : ""; } }
 // map tap while SAM is on: returns true when it used the tap
 function iaTap(e){ const m = IA_UI.sam; if (!m || S.draw) return false;
@@ -272,8 +281,8 @@ function samPintar(){ const g = samCapa(); g.clearLayers();
   const por = {}; for (const f of IA_UI.rec) { const k = f.properties.clase; (por[k] ||= [0, 0]); por[k][0]++; por[k][1] += GeoExport.areaM2(f.geometry); }
   el.innerHTML = IA_UI.rec.length ? Object.entries(por).map(([k, [n, a]]) => `<div class="bar"><span class="nm"><span class="dot" style="background:${SAM_CL[k][2]}"></span>${SAM_CL[k][0]} ${esc(SAM_CL[k][1])}</span><span class="nb">${fmt(n)}${a ? ` · ${fmtArea(a)}` : ""}</span></div>`).join("")
     + `<div class="row" style="margin-top:4px"><button type="button" class="btn sm" id="samun">↶ Deshacer el último</button><button type="button" class="btn sm" id="samcl">Borrar todo lo marcado</button></div>` : "";
-  if ($("#samun")) $("#samun").onclick = () => { IA_UI.rec.pop(); samPintar(); };
-  if ($("#samcl")) $("#samcl").onclick = () => { IA_UI.rec = []; samPintar(); };
+  if ($("#samun")) $("#samun").onclick = () => { IA_UI.rec.pop(); samPintar(); if (IA_UI.res.car) iaPintar(); };
+  if ($("#samcl")) $("#samcl").onclick = e => { const b = e.currentTarget; if (!b.dataset.ok) { b.dataset.ok = 1; b.textContent = "¿Seguro? Toque otra vez"; return; } IA_UI.rec = []; samPintar(); if (IA_UI.res.car) iaPintar(); };
   if (S.result) S.result.sam = IA_UI.rec;
   expPintar(); }
 document.addEventListener("click", e => {
