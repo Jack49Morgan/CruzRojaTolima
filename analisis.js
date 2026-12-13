@@ -123,7 +123,7 @@ async function analizar(z){
   await vias();
   for (const v of S.vias) for (let k = 1; k < v.pts.length; k++) { const a = v.pts[k - 1], b = v.pts[k];
     if (test((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)) out.vias[v.c] += dist(a, b); }
-  await analizarAbiertos(z, test, out);
+  await Promise.all([analizarAbiertos(z, test, out), analizarMivuc(z, test, out)]);
   const c = centroid(z);
   out.ms = Math.round(performance.now() - t0);
   return out; }
@@ -142,8 +142,11 @@ const STYLES = [
   {n:"Satélite", t:ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}", a:"Imagen: Esri, Maxar", z:19},
   {n:"Calles (OSM)", t:"https://tile.openstreetmap.org/{z}/{x}/{y}.png", a:OSM_A, z:19},
   {n:"Claro", t:ESRI + "Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", a:"Mapa base: Esri", z:16},
+  // 📷 ortofotos de la Alcaldía de Ibagué (mivuc.js): en 2D urbana + rural sobre la imagen de Esri; en 3D solo la urbana (la rural no tiene CORS)
+  {n:"Ortofoto Ibagué", t:ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}", a:"Imagen: Esri, Maxar", z:19, orto:true},
 ];
-const BASES = Object.fromEntries(STYLES.map(st => [st.n, L.tileLayer(st.t, {maxZoom:19, maxNativeZoom:st.z, attribution:st.a})]));
+const BASES = Object.fromEntries(STYLES.map(st => { const t = L.tileLayer(st.t, {maxZoom:st.orto ? 21 : 19, maxNativeZoom:st.z, attribution:st.a});
+  return [st.n, st.orto && typeof MIVUC !== "undefined" ? MIVUC.ortoLeaflet(L, t, 21) : t]; }));
 let styleN = "Calles (OSM)";
 let base = BASES[styleN].addTo(map);
 map.attributionControl.setPrefix(false);
@@ -163,6 +166,7 @@ const LAY = {
   cob:{n:"Cobertura del suelo", d:"ESA WorldCover 10 m · celdas de 1 km²", e:"🌳", on:false, g:L.layerGroup()},
   zppa:{n:"Protección producción de alimentos", d:"UPRA · ZPPA", e:"🛡️", on:false, g:L.layerGroup()},
 };
+Object.assign(LAY, mvLayers());   // 🏙️ Ibagué (Alcaldía, MIVUC): analisis-mivuc.js
 for (const k in LAY) if (LAY[k].on) LAY[k].g.addTo(map);
 const b3 = L.control({position:"topleft"});
 b3.onAdd = () => { const d = L.DomUtil.create("button", "btn3d"); d.type = "button"; d.textContent = "3D"; d.title = "Ver en 3D (relieve y edificaciones)"; L.DomEvent.disableClickPropagation(d); d.onclick = () => V3.open(); return d; };
@@ -191,10 +195,11 @@ const popEdif = (b, ins) => popCard("🏠 Edificación", ins ? "Dentro del área
   `Fuente: ${["Google Open Buildings", "Microsoft (vía Overture Maps)", "OpenStreetMap (vía Overture Maps)", "Esri (vía Overture Maps)"][b.f || 0]} · personas: GHS-POP 2025, repartidas por área de techo`);
 const redrawEdif = () => { for (const [, l] of shown) LAY.edif.g.removeLayer(l); shown.clear(); drawEdif(); };
 let lugZ = null;
+map.on("moveend zoomend", mvRedibujar);
 map.on("moveend zoomend", () => { clearTimeout(edifTimer); edifTimer = setTimeout(() => { drawEdif(); drawVer(); drawVias(); const z = map.getZoom() >= 12; if (z !== lugZ) { lugZ = z; drawLug(); } }, 120); });
 function legend(){ const d = $("#leg"); if (!d) return; const rows = [];
   if (map.hasLayer(LAY.edif.g)) if (map.getZoom() >= 15) rows.push(`<b>Edificaciones</b><div class="r"><i style="background:#3a6db5"></i>Techo (Google)</div><div class="r"><i style="background:#6b8fc9;outline:1px dashed #0b2a5b"></i>Techo (Microsoft u OSM)</div>${S.zona ? `<div class="r"><i style="background:#e53950"></i>Dentro del área</div>` : ""}`);
-  legendAbiertos(rows);
+  legendAbiertos(rows); legendMivuc(rows);
   d.innerHTML = rows.join(""); d.hidden = !rows.length; }
 
 // places, events, landslides
@@ -286,6 +291,7 @@ function render(r){
     ${r.ev.length ? `<div class="list">${r.ev.map((e, i) => `<div class="li" data-ev="${i}"><span class="pin" style="width:20px;height:20px;background:${EST_COL[e.estado] || "#c8102e"};font-size:10px">🚨</span><span class="n">${esc(e.titulo || INC_TIPOS[e.tipo]?.[0] || "Evento")}</span><span class="s">${esc(INC_ESTADOS[e.estado] || "")} · ${esc(fechaEv(e))}</span></div>`).join("")}</div>`
       : `<div class="hint">Ningún evento del SAT tiene su punto dentro del área.</div>`}
     ${htmlAbiertos(r)}
+    ${htmlMivuc(r)}
     <div class="actions">
       <button type="button" class="btn red" id="xls">⬇ Excel (EDAN)</button>
       <button type="button" class="btn" id="cpy">📋 Copiar resumen</button>
@@ -305,7 +311,7 @@ function render(r){
   $("#xls").onclick = () => exportXlsx(r).catch(e => toast(e.message));
   $("#cpy").onclick = () => navigator.clipboard.writeText(resumenTexto(r)).then(() => toast("Resumen copiado. Péguelo en WhatsApp o en un informe."), () => toast("No se pudo copiar."));
   $("#v3b").onclick = () => V3.open();
-  bindAbiertos(r);
+  bindAbiertos(r); bindMivuc(r);
   $("#gjs").onclick = () => descargar(new Blob([JSON.stringify({type:"Feature", properties:{nombre:z.label}, geometry:polysToGj(z.polys)})], {type:"application/geo+json"}), archivo(z.label) + ".geojson");
 }
 function resumenTexto(r){
@@ -314,7 +320,7 @@ function resumenTexto(r){
     `🗺️ Tamaño del área: ${fmtArea(r.area)}`, `🏠 Edificaciones: ${fmt(r.edif.n)}`, `👥 Personas estimadas: ${fmt(r.edif.p)}`,
     `🛣️ Vías: ${fmt1(r.vias.reduce((s, x) => s + x, 0) / 1000)} km`, `⛰️ Movimientos en masa históricos: ${r.mm.length}`,
     ...Object.keys(CAT).filter(k => cats[k]).map(k => `${CAT[k][1]} ${CAT[k][0]}: ${cats[k]}`),
-    r.ev.length ? `🚨 Eventos en el área: ${r.ev.length}` : "", ...textoAbiertos(r),
+    r.ev.length ? `🚨 Eventos en el área: ${r.ev.length}` : "", ...textoAbiertos(r), ...textoMivuc(r),
     `_Fuentes: Google Open Buildings, Microsoft y OpenStreetMap vía Overture Maps (edificaciones), GHS-POP 2025 (personas), OpenStreetMap (lugares y vías), DANE (límites), SGC SIMMA (movimientos en masa), ${FUENTES_TXT}. Son estimaciones._`].filter(Boolean).join("\n"); }
 const archivo = s => "analisis-" + String(s).normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^\w]+/g, "-").replace(/^-|-$/g, "").toLowerCase().slice(0, 60);
 function descargar(blob, name){ const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); }
@@ -347,7 +353,7 @@ async function exportXlsx(r){
   for (const p of [...r.lug].sort((a, b) => a[2].localeCompare(b[2]) || a[3].localeCompare(b[3]))) w2.addRow([CAT[p[2]][0], p[3], p[4], p[0], p[1], p[5]]);
   const w3 = wb.addWorksheet("Edificaciones"); head(w3, [{header:"N°", width:8}, {header:"Latitud", width:11}, {header:"Longitud", width:11}, {header:"Área techo (m²)", width:15}, {header:"Personas estimadas", width:18}, {header:"Municipio", width:20}, {header:"Vereda", width:28}, {header:"Fuente", width:12}, {header:"Visitada (EDAN)", width:16}, {header:"Observaciones", width:30}]);
   lista.slice(0, 50000).forEach((b, i) => w3.addRow([i + 1, +b.lat.toFixed(6), +b.lon.toFixed(6), Math.round(b.a), +b.p.toFixed(1), b.mn ?? munName(b.m), b.vn ?? (b.v >= 0 ? verName(b.v) : "Cabecera / centro poblado"), FU_N[b.f || 0], "", ""]));
-  const xab = excelAbiertos(wb, head, r); for (const [k, v] of xab) { const row = w0.addRow([k, v]); row.getCell(2).numFmt = "#,##0"; }
+  const xab = [...excelAbiertos(wb, head, r), ...excelMivuc(wb, head, r)]; for (const [k, v] of xab) { const row = w0.addRow([k, v]); row.getCell(2).numFmt = "#,##0"; }
   if (r.ev.length) { const w4 = wb.addWorksheet("Eventos"); head(w4, [{header:"Evento", width:36}, {header:"Tipo", width:24}, {header:"Estado", width:12}, {header:"Fecha", width:18}, {header:"Municipio", width:20}]);
     for (const e of r.ev) w4.addRow([e.titulo, INC_TIPOS[e.tipo]?.[0] || e.tipo, INC_ESTADOS[e.estado] || e.estado, e.fecha, e.municipio]); }
   descargar(new Blob([await wb.xlsx.writeBuffer()], {type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}), archivo(r.zona.label) + ".xlsx"); }
@@ -458,15 +464,26 @@ const altura = a => a < 40 ? 3 : a < 120 ? 4.5 : a < 400 ? 7 : 10;
 const TERRAIN = {type:"raster-dem", tiles:["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"], encoding:"terrarium", tileSize:256, maxzoom:14,
   attribution:'Relieve: <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Mapzen/AWS Terrain Tiles</a>'};
 const V3 = {map:null, data:null, sol:null,
+  // 🛩️ the Alcaldía's photographic 3D model of Ibagué (modelo3d.js) inside this view; the blocks hide while it shows
+  modelo(){ return typeof Modelo3D !== "undefined" && !!this.map && Modelo3D.activo(this.map); },
+  async toggleModelo(){ const m = this.map, b = $("#v3m3d");
+    if (this.modelo()) { Modelo3D.apagar(m); b.classList.remove("on"); if (m.getLayer("edif")) m.setLayoutProperty("edif", "visibility", "visible"); return; }
+    b.disabled = true; b.classList.add("on");
+    try { await Modelo3D.encender(m, {onEstado:t => $("#v3n").textContent = t}); if (m.getLayer("edif")) m.setLayoutProperty("edif", "visibility", "none"); }
+    catch (e) { b.classList.remove("on"); $("#v3n").textContent = "🛩️ No se pudo cargar el modelo 3D: " + e.message; }
+    b.disabled = false; },
   styleObj(){ const st = STYLES.find(x => x.n === styleN);
-    return {version:8, glyphs:"https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf", sources:{base:{type:"raster", tiles:[st.t], tileSize:256, attribution:st.a, maxzoom:st.z}}, layers:[{id:"base", type:"raster", source:"base"}]}; },
+    const o = st.orto && typeof MIVUC !== "undefined";
+    return {version:8, glyphs:"https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf", sources:{base:{type:"raster", tiles:[st.t], tileSize:256, attribution:st.a, maxzoom:st.z}, ...(o ? {orto:MIVUC.ortoML()} : {})},
+      layers:[{id:"base", type:"raster", source:"base"}, ...(o ? [{id:"orto", type:"raster", source:"orto"}] : [])]}; },
   style(){ this.map.setStyle(this.styleObj()); this.map.once("styledata", () => this.layers()); $$("#v3s button").forEach(x => x.classList.toggle("on", x.dataset.s === styleN)); },
   layers(){ const m = this.map; if (!m.isStyleLoaded()) return m.once("idle", () => this.layers());
-    if (!m.getSource("dem")) { m.addSource("dem", TERRAIN); m.setTerrain({source:"dem", exaggeration:1.4}); }
+    if (!m.getSource("dem")) { m.addSource("dem", TERRAIN); m.setTerrain({source:"dem", exaggeration:this.modelo() ? 1 : 1.4}); }
     if (!m.getSource("hs")) { m.addSource("hs", TERRAIN); m.addLayer({id:"hs", type:"hillshade", source:"hs", paint:{"hillshade-exaggeration":.35, "hillshade-shadow-color":"#3a2f26"}}); }
     if (!m.getSource("edif")) m.addSource("edif", {type:"geojson", data:this.data || {type:"FeatureCollection", features:[]}});
     if (!m.getLayer("edif")) m.addLayer({id:"edif", type:"fill-extrusion", source:"edif", paint:{"fill-extrusion-color":["case", ["get", "in"], "#e53950", "#4f7fc4"],
-      "fill-extrusion-height":["get", "h"], "fill-extrusion-base":0, "fill-extrusion-opacity":.92}});
+      "fill-extrusion-height":["get", "h"], "fill-extrusion-base":["coalesce", ["get", "base"], 0], "fill-extrusion-opacity":.92}});
+    m.setLayoutProperty("edif", "visibility", this.modelo() ? "none" : "visible");
     if (S.zona) { const z = {type:"Feature", geometry:polysToGj(S.zona.polys)};
       if (!m.getSource("zona")) m.addSource("zona", {type:"geojson", data:z}); else m.getSource("zona").setData(z);
       if (!m.getLayer("zona")) { m.addLayer({id:"zonaf", type:"fill", source:"zona", paint:{"fill-color":"#c8102e", "fill-opacity":.08}}); m.addLayer({id:"zona", type:"line", source:"zona", paint:{"line-color":"#c8102e", "line-width":3}}); } } },
@@ -481,22 +498,33 @@ const V3 = {map:null, data:null, sol:null,
       else $("#v3sol").hidden = true;
       $("#v3s").innerHTML = STYLES.map(st => `<button type="button" class="chip${st.n === styleN ? " on" : ""}" data-s="${esc(st.n)}">${esc(st.n)}</button>`).join("");
       $$("#v3s button").forEach(b => b.onclick = () => setStyle(b.dataset.s));
+      $("#v3m3d").onclick = () => this.toggleModelo();
     } else { this.map.resize(); this.map.jumpTo({center:[c.lng, c.lat], zoom:Math.max(map.getZoom() - .5, 12), pitch:62}); }
     // buildings: the analysed area (plus 300 m around), else the 2D map's view
     let b; if (z) { const q = zoneBox(z), d = .003; b = {s:q.s - d, n:q.n + d, w:q.w - d, e:q.e + d}; } else { const v = map.getBounds(); b = {s:v.getSouth(), n:v.getNorth(), w:v.getWest(), e:v.getEast()}; }
     const keys = tileKeys(b), test = z ? makeTest(z) : null, feats = [];
+    const hay3d = typeof Modelo3D !== "undefined" && Modelo3D.cubre(b); $("#v3m3d").hidden = !hay3d;
+    if (!hay3d && this.modelo()) { Modelo3D.apagar(this.map); $("#v3m3d").classList.remove("on"); }
+    // 🏛️ Ibagué: every floor of the Alcaldía's catastro as a 3 m slab (mivuc.js); estimated roofs inside it are left out
+    let cat = null, enCat = null;
+    if (typeof MIVUC !== "undefined" && MIVUC.cubre(b)) { $("#v3n").textContent = "Cargando los pisos del catastro de Ibagué…";
+      try { cat = await MIVUC.pisos(b, {max:60000, onProg:(k, n) => $("#v3n").textContent = `Cargando los pisos del catastro de Ibagué… ${Math.round(100 * k / n)} %`}); } catch (e) { console.warn("MIVUC", e); }
+      if (cat?.f.length) { enCat = MIVUC.indice(cat.f); feats.push(...MIVUC.losas(cat.f, f => ({in:!!(test && test(f.ring[0][1], f.ring[0][0]))}))); } }
+    const nCat = feats.length;
     $("#v3n").textContent = keys.length > 40 ? "Área muy grande para 3D: acérquese o elija un área más pequeña (se muestran los techos del centro)." : "Cargando techos…";
     for (const bs of await Promise.all(keys.slice(0, 40).map(tile))) for (const x of bs) {
       if (x.lat < b.s || x.lat > b.n || x.lon < b.w || x.lon > b.e) continue;
+      if (enCat && enCat(x.lon, x.lat)) continue;
       feats.push({type:"Feature", properties:{h:altura(x.a), in:!!(test && test(x.lat, x.lon))}, geometry:{type:"Polygon", coordinates:[[...ringOf(x), ringOf(x)[0]].map(([a, o]) => [o, a])]}});
-      if (feats.length > 60000) break; }
+      if (feats.length > nCat + 60000) break; }
     this.data = {type:"FeatureCollection", features:feats};
     if (this.map.getSource("edif")) this.map.getSource("edif").setData(this.data);
     if (this.map.isStyleLoaded()) this.layers();
     this.sol?.refresh();
     if (z) this.map.fitBounds([[b.w, b.s], [b.e, b.n]], {padding:40, pitch:62, bearing:-20, duration:0});
-    $("#v3n").textContent = `${fmt(feats.length)} techos en 3D · altura estimada (3 a 10 m según el tamaño del techo; Google no publica alturas) · relieve exagerado 1,4×`; },
-  close(){ this.sol?.pause(); $("#v3").hidden = true; },
+    $("#v3n").textContent = (nCat ? `🏛️ ${fmt(nCat)} pisos del catastro de Ibagué (Alcaldía, MIVUC; 3 m por piso)${cat.parcial ? ", solo el centro" : ""} · ${fmt(feats.length - nCat)} techos más con ` : `${fmt(feats.length)} techos en 3D · `)
+      + "altura estimada (3 a 10 m según el tamaño del techo; Google no publica alturas) · relieve exagerado 1,4×"; },
+  close(){ this.sol?.pause(); if (this.modelo()) { Modelo3D.apagar(this.map); $("#v3m3d").classList.remove("on"); } $("#v3").hidden = true; },
 };
 
 // ---------- panels ----------
@@ -505,7 +533,8 @@ function panels(){
   $("#layers").innerHTML = Object.entries(LAY).map(([k, l]) => `<div class="lay"><span class="sw">${l.e}</span><span class="tx">${l.n}<small>${l.d}</small></span><label class="sw2"><input type="checkbox" data-l="${k}"${map.hasLayer(l.g) ? " checked" : ""}><span></span></label></div>`).join("");
   const DRAW_AB = {col:drawCol, sal:drawSal, zppa:drawZppa, cob:drawCob};
   $$("#layers input").forEach(i => i.onchange = async () => { const k = i.dataset.l, l = LAY[k].g;
-    if (i.checked) { l.addTo(map); drawEdif(); drawVer(); drawVias(); if (DRAW_AB[k] && !l.getLayers().length) { await AB.load(); DRAW_AB[k](); } } else map.removeLayer(l); legend(); });
+    if (i.checked) { l.addTo(map); drawEdif(); drawVer(); drawVias(); if (DRAW_AB[k] && !l.getLayers().length) { await AB.load(); DRAW_AB[k](); }
+      if (LAY[k].mv) { legend(); await mvDraw(LAY[k].mv); } } else map.removeLayer(l); legend(); });
   const cnt = {}; for (const p of S.osm.p) cnt[p[2]] = (cnt[p[2]] || 0) + 1;
   $("#catchips").innerHTML = Object.keys(CAT).filter(k => cnt[k]).map(k => `<button type="button" class="chip${S.catOn.has(k) ? " on" : ""}" data-c="${k}"><span class="d" style="background:${CAT[k][2]}">${CAT[k][1]}</span>${esc(CAT[k][0])} <b>${cnt[k]}</b></button>`).join("");
   $$("#catchips .chip").forEach(b => b.onclick = () => { const k = b.dataset.c; S.catOn.has(k) ? S.catOn.delete(k) : S.catOn.add(k); b.classList.toggle("on"); drawLug(); });
@@ -520,7 +549,7 @@ function panels(){
     ["🗺️ Límites", "Municipios y veredas DANE 2020, los del tablero."],
     ["⛰️ Movimientos en masa", `Inventario SIMMA del Servicio Geológico Colombiano (${S.lim.mm.length} puntos en el Tolima).`],
     ["🚨 Eventos", "Base de datos del SAT (Supabase / PostgreSQL), en vivo."],
-    ...(AB.ab ? FUENTES_ABIERTOS() : []),
+    ...(AB.ab ? FUENTES_ABIERTOS() : []), ...FUENTES_MIVUC(),
   ].map(([a, b]) => `<div class="src"><b>${a}</b>${esc(b)}</div>`).join("");
   $("#motorinfo").innerHTML = S.motor === "postgis"
     ? "✅ <b>PostGIS activo.</b> Las edificaciones se cuentan en la base de datos de Supabase (PostgreSQL + PostGIS), con los mismos datos que se dibujan en el mapa."
