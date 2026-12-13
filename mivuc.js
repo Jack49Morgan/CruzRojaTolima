@@ -80,5 +80,23 @@ const MIVUC = (() => {
     geometry:{type:"Polygon", coordinates:[f.ring]}}));
   const FUENTE = "Observatorio Catastral MIVUC, Alcaldía de Ibagué (un polígono por piso; 3 m por piso)";
 
-  return {R, EXT, PISO, cubre, q, env, zonaEsri, contar, porGrupo, geojson, pisos, indice, losas, FUENTE, stat};
+  // 📷 Ortofotos de la Alcaldía (visores "Ortofoto urbana/rural" de MIVUC), teselas XYZ de Falcon Precision; ¡ojo: la ruta es Z{z}/{y}/{x}!
+  // Urbana: vuelo 2025 (teselas generadas el 2 jun 2025), hasta zoom 21 (~7 cm), con CORS (sirve también en 3D y en imágenes).
+  // Rural: todo el municipio hasta zoom 18 (~60 cm), SIN CORS: solo en mapas Leaflet (2D), no en MapLibre ni en capturas.
+  const ORTO = {
+    u:{t:"https://xyz-ibague-col.falconprecision.co/Z{z}/{y}/{x}.png", z:21, b:[-75.278, 4.372, -75.102, 4.480], cors:true,
+       n:"Ortofoto urbana de Ibagué", fecha:"2025 (procesada el 2 jun 2025)"},
+    r:{t:"https://xyz1.falconprecision.co/ibague-rural-v1/Z{z}/{y}/{x}.png", z:18, b:[-75.59, 4.19, -74.88, 4.75], cors:false,
+       n:"Ortofoto rural de Ibagué", fecha:"sin fecha publicada"},
+    a:"Ortofoto © Alcaldía de Ibagué (MIVUC) · Falcon Precision",
+    m3d:"https://3d-ibague-col.falconprecision.co/", v360:"https://360-ibague.kasay.com.co/"};
+  const enOrto = (k, lon, lat) => { const b = ORTO[k].b; return lon > b[0] && lon < b[2] && lat > b[1] && lat < b[3]; };
+  // Leaflet: imagen de Esri debajo (fuera de las ortofotos), rural encima y urbana arriba
+  const ortoLeaflet = (Lf, sat, max = 22) => Lf.layerGroup([sat,
+    ...["r", "u"].map(k => Lf.tileLayer(ORTO[k].t, {maxNativeZoom:ORTO[k].z, maxZoom:max, minZoom:k === "u" ? 12 : 10,
+      bounds:Lf.latLngBounds([ORTO[k].b[1], ORTO[k].b[0]], [ORTO[k].b[3], ORTO[k].b[2]]), attribution:k === "u" ? ORTO.a : ""}))]);
+  // MapLibre: solo la urbana (la rural no tiene CORS)
+  const ortoML = () => ({type:"raster", tiles:[ORTO.u.t], tileSize:256, minzoom:12, maxzoom:ORTO.u.z, bounds:ORTO.u.b, attribution:ORTO.a});
+
+  return {ORTO, enOrto, ortoLeaflet, ortoML, R, EXT, PISO, cubre, q, env, zonaEsri, contar, porGrupo, geojson, pisos, indice, losas, FUENTE, stat};
 })();

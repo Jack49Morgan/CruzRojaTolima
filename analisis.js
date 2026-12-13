@@ -142,8 +142,11 @@ const STYLES = [
   {n:"Satélite", t:ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}", a:"Imagen: Esri, Maxar", z:19},
   {n:"Calles (OSM)", t:"https://tile.openstreetmap.org/{z}/{x}/{y}.png", a:OSM_A, z:19},
   {n:"Claro", t:ESRI + "Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", a:"Mapa base: Esri", z:16},
+  // 📷 ortofotos de la Alcaldía de Ibagué (mivuc.js): en 2D urbana + rural sobre la imagen de Esri; en 3D solo la urbana (la rural no tiene CORS)
+  {n:"Ortofoto Ibagué", t:ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}", a:"Imagen: Esri, Maxar", z:19, orto:true},
 ];
-const BASES = Object.fromEntries(STYLES.map(st => [st.n, L.tileLayer(st.t, {maxZoom:19, maxNativeZoom:st.z, attribution:st.a})]));
+const BASES = Object.fromEntries(STYLES.map(st => { const t = L.tileLayer(st.t, {maxZoom:st.orto ? 21 : 19, maxNativeZoom:st.z, attribution:st.a});
+  return [st.n, st.orto && typeof MIVUC !== "undefined" ? MIVUC.ortoLeaflet(L, t, 21) : t]; }));
 let styleN = "Calles (OSM)";
 let base = BASES[styleN].addTo(map);
 map.attributionControl.setPrefix(false);
@@ -462,7 +465,9 @@ const TERRAIN = {type:"raster-dem", tiles:["https://s3.amazonaws.com/elevation-t
   attribution:'Relieve: <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Mapzen/AWS Terrain Tiles</a>'};
 const V3 = {map:null, data:null, sol:null,
   styleObj(){ const st = STYLES.find(x => x.n === styleN);
-    return {version:8, glyphs:"https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf", sources:{base:{type:"raster", tiles:[st.t], tileSize:256, attribution:st.a, maxzoom:st.z}}, layers:[{id:"base", type:"raster", source:"base"}]}; },
+    const o = st.orto && typeof MIVUC !== "undefined";
+    return {version:8, glyphs:"https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf", sources:{base:{type:"raster", tiles:[st.t], tileSize:256, attribution:st.a, maxzoom:st.z}, ...(o ? {orto:MIVUC.ortoML()} : {})},
+      layers:[{id:"base", type:"raster", source:"base"}, ...(o ? [{id:"orto", type:"raster", source:"orto"}] : [])]}; },
   style(){ this.map.setStyle(this.styleObj()); this.map.once("styledata", () => this.layers()); $$("#v3s button").forEach(x => x.classList.toggle("on", x.dataset.s === styleN)); },
   layers(){ const m = this.map; if (!m.isStyleLoaded()) return m.once("idle", () => this.layers());
     if (!m.getSource("dem")) { m.addSource("dem", TERRAIN); m.setTerrain({source:"dem", exaggeration:1.4}); }
