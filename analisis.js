@@ -254,7 +254,8 @@ function setZona(z){
   S.zona = z; G.zona.clearLayers(); G.sel.clearLayers(); iaLimpiar(); qmLimpiar();
   if (!z) { redrawEdif(); return; }
   L.polygon(z.polys, {pane:"zona", color:"#c8102e", weight:2.5, fillColor:"#c8102e", fillOpacity:.08, dashArray:null, interactive:false}).addTo(G.zona);
-  map.fitBounds(L.polygon(z.polys).getBounds(), {padding:[30, 30], maxZoom:16});
+  // move the map only when the area is not already fully in view (a drawn area stays as it was drawn, no zooming out)
+  const zb = L.polygon(z.polys).getBounds(); if (!map.getBounds().contains(zb)) map.fitBounds(zb, {padding:[30, 30], maxZoom:Math.max(16, map.getZoom())});
   redrawEdif(); run(z); }
 let runId = 0;
 async function run(z){
@@ -373,7 +374,7 @@ const TOOLS = {
       <label id="drl" hidden>Radio del círculo ${radSel("dr", 500)}</label><div class="hint" id="dh"></div>`,
     init(){ let kind = "pol"; const start = () => { stopDraw(); S.draw = {kind, pts:[]}; map.getContainer().style.cursor = "crosshair"; map.doubleClickZoom.disable();
         $("#drl").hidden = kind !== "cir";
-        const h = hint(kind === "pol" ? `Toque el mapa para marcar los vértices <button class="btn" id="fin" disabled>Terminar</button> <button class="btn" id="und">↶</button>` : kind === "rect" ? "Toque dos esquinas opuestas" : "Toque el centro del círculo");
+        const h = hint(kind === "pol" ? `Toque los vértices; para cerrar toque el primero o <button class="btn" id="fin" disabled>Terminar</button> <button class="btn" id="und">↶</button>` : kind === "rect" ? "Toque dos esquinas opuestas" : "Toque el centro del círculo");
         h.querySelector("#fin")?.addEventListener("click", finish); h.querySelector("#und")?.addEventListener("click", () => { S.draw?.pts.pop(); paint(); }); };
       $$("#dk button").forEach(b => b.onclick = () => { $$("#dk button").forEach(x => x.classList.toggle("on", x === b)); kind = b.dataset.k; start(); });
       start(); } }; },
@@ -418,10 +419,14 @@ function finish(){ const d = S.draw; if (!d || d.pts.length < 3) return; const p
 map.on("click", e => { if (typeof iaTap === "function" && iaTap(e)) return; const d = S.draw; if (!d) return tapMapa([e.latlng.lat, e.latlng.lng]); const ll = [e.latlng.lat, e.latlng.lng];
   if (d.kind === "pt") return d.cb(ll);
   if (d.kind === "cir") { const m = +$("#dr").value; stopDraw(); setZona({polys:[[circle(ll, m)]], label:"Círculo dibujado", sub:`Radio ${fmtDist(m)}`}); return; }
+  if (d.kind === "pol" && d.pts.length) { const px = map.latLngToContainerPoint(ll), near = q => map.latLngToContainerPoint(q).distanceTo(px) < 14;
+    if (d.pts.length >= 3 && near(d.pts[0])) return finish();   // tapped the first vertex: close the polygon
+    if (near(d.pts.at(-1))) return; }                             // same spot twice: one vertex only
   d.pts.push(ll);
   if (d.kind === "rect" && d.pts.length === 2) { const [a, b] = d.pts; stopDraw(); setZona({polys:[[[a, [a[0], b[1]], b, [b[0], a[1]]]]], label:"Rectángulo dibujado", sub:""}); return; }
   paint(); });
-map.on("dblclick", () => { if (S.draw?.kind === "pol") finish(); });
+// no finishing on double click: on phones and iPads two quick taps were read as a double click and closed the polygon by
+// itself (Jack, 2026-12-13). The polygon ends with "Terminar" or by tapping the first vertex again.
 $$("#tools .tool").forEach(b => b.onclick = () => {
   stopDraw(); $$("#tools .tool").forEach(x => x.classList.toggle("on", x === b));
   const t = TOOLS[b.dataset.t](), f = $("#form"); f.hidden = false; f.innerHTML = t.html; t.init(); S.tool = b.dataset.t; });
