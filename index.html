@@ -369,8 +369,9 @@ h2 button.info{vertical-align:2px}
 /* "Ubicar coordenadas" under the map: closed by default */
 .fechaimg{background:#0b2a5bdd;color:#fff;border-radius:8px;padding:4px 8px;font-size:12px;line-height:1.35;cursor:pointer;max-width:260px;box-shadow:0 1px 4px #0004}
 .fechaimg .fx{display:none}.fechaimg.abierta .fx{display:inline}
-.fechaimg .verorto{cursor:pointer;text-decoration:underline}
-.leaflet-bottom.leaflet-left{z-index:1001}
+.fechaimg .verorto{cursor:pointer;white-space:nowrap;background:#fff3;border-radius:6px;padding:0 5px;margin-left:2px;font-weight:600}
+.leaflet-control-layers .lorto{display:block;margin:6px 0 2px;padding:4px 8px;border:1px solid #1f6fb2;border-radius:8px;background:#eef5fc;color:#1f6fb2;font:600 12px/1.3 var(--sans);cursor:pointer;text-align:left}
+.leaflet-bottom.leaflet-right{z-index:999}.leaflet-top.leaflet-right{z-index:1002}
 #infodlg .otabla{max-height:50vh;overflow:auto;border:1px solid var(--line);border-radius:8px}
 #infodlg .otabla table{border-collapse:collapse;font-size:12px;width:100%}
 #infodlg .otabla th,#infodlg .otabla td{padding:3px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
@@ -916,7 +917,7 @@ const fmtPeople = n => n == null ? "sin dato" : n < 10 ? "menos de 10" : "~" + (
 <script src="mivehiculo.js?v=7"></script>
 <script src="firms.js?v=3"></script>
 <script src="mivuc.js?v=3"></script>
-<script src="igac-orto.js?v=2"></script>
+<script src="igac-orto.js?v=3"></script>
 <script>
 
 // Incidents on the dashboard: a pane with one card per incident and a map layer with markers and boundaries.
@@ -4195,6 +4196,7 @@ let CUR_BASE = "osm", setBase = () => {};
 // 🛰️ Date of the satellite image: while "Imagen satelital" is the base map, a small label (bottom left) says when the
 // image under the centre of the map was taken, with its satellite and resolution (Esri World Imagery metadata, CORS open).
 // Over Ibagué it is Vantor WorldView-2, 0,5 m, 2 Sep 2025 (as of Dec 2026). Tapping the label shows the details.
+let abrirOrtofotos = () => {};
 function initFechaImagen(map){
   const box = L.control({position:"bottomleft"}); let el = null, timer = 0, seq = 0, last = null;
   box.onAdd = () => { el = L.DomUtil.create("div", "fechaimg"); el.hidden = true; L.DomEvent.disableClickPropagation(el);
@@ -4203,7 +4205,7 @@ function initFechaImagen(map){
   const MES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
   const fecha = a => { const t = String(a["DATE (YYYYMMDD)"] || a.SRC_DATE || ""); if (/^\d{8}$/.test(t)) return `${+t.slice(6)} ${MES[+t.slice(4, 6) - 1]} ${t.slice(0, 4)}`;
     const m = String(a.SRC_DATE2 || "").match(/^(\d+)\/(\d+)\/(\d{4})/); return m ? `${+m[2]} ${MES[+m[1] - 1]} ${m[3]}` : ""; };
-  const VER = `<br><u class="verorto">📋 Todas las ortofotos y sus datos</u>`;
+  const VER = "";
   // 📋 Catalogue of every orthophoto SAT can show: Esri (date at the centre), Alcaldía de Ibagué and IGAC (department 3 m and
   // the 66 municipal / cabecera / centro poblado photos of 10-50 cm), with resolution, capture date, sensor and coverage.
   // "Ver en el mapa" draws the coverage boxes (colour = resolution); tapping a box or a row's 🔍 shows/zooms to it.
@@ -4215,10 +4217,11 @@ function initFechaImagen(map){
         .addTo(areas); }
     return areas; };
   const verAreas = on => { const a = areasCapa(); if (on) { if (!map.hasLayer(a)) a.addTo(map); } else map.removeLayer(a); };
+  abrirOrtofotos = () => verOrtofotos();
   function verOrtofotos(){
     const d = document.getElementById("infodlg"), ts = IgacOrto.tomas().slice()
       .sort((a, b) => a.mun.localeCompare(b.mun, "es") || IgacOrto.cm(a) - IgacOrto.cm(b) || b.fecha.localeCompare(a.fecha));
-    const fila = (t, i) => `<tr><td>${esc(t.mun)}</td><td>${esc(t.lugar)}</td><td><span class="ores" style="background:${IgacOrto.COLOR(t)}">${esc(t.res)}</span></td><td>${fechaIso(t.fecha)}</td><td>${esc(t.sensor || "—")}</td><td><button type="button" class="btn ozoom" data-i="${i}" title="Ver en el mapa">🔍</button></td></tr>`;
+    const fila = (t, i) => `<tr><td><input type="checkbox" class="oon" data-i="${i}" ${IgacOrto.visible(t) ? "checked" : ""} aria-label="Mostrar ${esc(t.mun)} ${esc(t.lugar)} ${esc(t.res)}"></td><td>${esc(t.mun)}</td><td>${esc(t.lugar)}</td><td><span class="ores" style="background:${IgacOrto.COLOR(t)}">${esc(t.res)}</span></td><td>${fechaIso(t.fecha)}</td><td>${esc(t.sensor || "—")}</td><td><button type="button" class="btn ozoom" data-i="${i}" title="Ver en el mapa">🔍</button></td></tr>`;
     const o = IgacOrto.DEP, mo = typeof MIVUC !== "undefined" ? MIVUC.ORTO : null;
     document.getElementById("infot").textContent = "📋 Ortofotos e imágenes del mapa";
     document.getElementById("infob").innerHTML = `
@@ -4227,10 +4230,15 @@ function initFechaImagen(map){
       <p><b>Ortoimágenes IGAC</b> (mapa base "Ortoimágenes IGAC"): todo el Tolima a <b>${o.res}</b>, ${o.sensor}, toma del <b>${fechaIso(o.fecha)}</b>; y encima, desde zoom 12, estas ${ts.length} ortofotos de 10 a 50 cm:</p>
       <p><label><input type="checkbox" id="oareas" ${map.hasLayer(areasCapa()) ? "checked" : ""}> Ver sus áreas en el mapa</label>
         <span class="oley">${[["10 cm", "#e0322b"], ["20 cm", "#f08c00"], ["30 cm", "#9b4dca"], ["50 cm", "#2f7bd8"]].map(([r, c]) => `<span class="ores" style="background:${c}">${r}</span>`).join(" ")}</span></p>
-      <div class="otabla"><table><thead><tr><th>Municipio</th><th>Lugar</th><th>Resol.</th><th>Toma</th><th>Sensor</th><th></th></tr></thead>
+      <p class="otodas"><button type="button" class="btn" data-on="1">✅ Mostrar todas</button> <button type="button" class="btn" data-on="0">⬜ Ocultar todas</button>
+        <span class="ofuente">Quite la marca para ocultar una ortofoto (se ve la siguiente debajo). Encima siempre va la más fina y reciente.</span></p>
+      <div class="otabla"><table><thead><tr><th title="Mostrar en el mapa">Ver</th><th>Municipio</th><th>Lugar</th><th>Resol.</th><th>Toma</th><th>Sensor</th><th></th></tr></thead>
         <tbody>${ts.map((t, i) => fila(t, i)).join("")}</tbody></table></div>
       <p class="ofuente">Fuente: IGAC, <a href="${IgacOrto.CATALOGO}" target="_blank" rel="noopener">Colombia en Mapas</a> (CC BY 4.0). Fechas de toma y sensores según el catálogo (el sensor solo cuando el catálogo lo dice). Las áreas son rectángulos aproximados.</p>`;
     d.querySelector("#oareas").onchange = e => verAreas(e.target.checked);
+    d.querySelectorAll(".oon").forEach(cb => cb.onchange = () => { IgacOrto.mostrar(ts[+cb.dataset.i], cb.checked); pide(); });
+    d.querySelectorAll(".otodas button").forEach(btn => btn.onclick = () => { const on = btn.dataset.on === "1";
+      IgacOrto.mostrar(ts, on); d.querySelectorAll(".oon").forEach(cb => cb.checked = on); pide(); });
     d.querySelectorAll(".ozoom").forEach(btn => btn.onclick = () => { const t = ts[+btn.dataset.i], b = t.b;
       if (CUR_BASE !== "igac") setBase("igac");
       verAreas(true); d.close(); map.fitBounds([[b[1], b[0]], [b[3], b[2]]], {maxZoom:17}); });
@@ -4265,6 +4273,9 @@ function initFechaImagen(map){
       el.innerHTML = `🛰️ Imagen del <b>${fecha(a)}</b><span class="fx"><br>${esc([a.SOURCE || a.NICE_NAME, sat].filter(Boolean).join(" · "))}${res ? ` · ${String(res).replace(".", ",")} m por píxel` : ""}<br>Fecha en el centro del mapa (Esri World Imagery)${VER}</span>`;
       el.hidden = false;
     } catch (e) { if (id === seq) el.hidden = true; } }
+  // 📋 always visible at the end of the label: opens the list of every orthophoto with its resolution and date
+  new MutationObserver(() => { if (el && !el.querySelector(".verorto")) el.insertAdjacentHTML("beforeend", ` <span class="verorto" role="button" title="Todas las ortofotos: resolución, fecha de toma y área">📋 Datos</span>`); })
+    .observe(el, {childList:true});
   const pide = () => { clearTimeout(timer); timer = setTimeout(pedir, 500); };
   map.on("moveend baselayerchange", pide); pide();
 }
@@ -4890,6 +4901,8 @@ function renderMap(){
       const r = baseUpdate.apply(this, arguments);
       let last = null;
       const bh = document.createElement("div"); bh.className = "lgrp"; bh.innerHTML = `Mapa base ${infoBtn("mapabase", "el mapa base")}`; this._baseLayersList.prepend(bh);
+      const ob = document.createElement("button"); ob.type = "button"; ob.className = "lorto"; ob.textContent = "📋 Ortofotos: resolución, fecha y áreas";
+      ob.onclick = e => { e.stopPropagation(); this.collapse(); abrirOrtofotos(); }; this._baseLayersList.append(ob);
       for (const lab of [...this._overlaysList.children]) {
         const inp = lab.querySelector("input"); if (!inp) continue;
         const gname = groupOf.get(inp.layerId) || "Emergencias";
