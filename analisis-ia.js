@@ -17,7 +17,10 @@ const IA = (() => {
     // WALDO 3.0 (YOLOv8m, drone and aerial imagery), only its light vehicles, trucks and buses (the
     // "car-detection" model of geoai.js found almost nothing on the 7 cm orthophoto or on Esri, tested at zoom 17 to 21)
     car:{id:"object-detection", n:"Vehículos", e:"🚗", kind:"det", z:{orto:19, esri:19}, pz:2, max:{orto:.6, esri:.6}, col:"#ff2d55", what:"vehículos"},
-    bld:{id:"building-detection", dtype:"q8", n:"Edificaciones", e:"🏠", kind:"det", z:{orto:19, esri:18}, pz:3, max:{orto:1, esri:3}, col:"#ff9100", what:"edificaciones"},
+    // 🏠 Techos: geobase "building-detection" (boxes) was very poor (Jack 2026-12-14: "really bad"; it missed most roofs that touch
+    // each other in town centres). The land-cover model, which works well, already paints every roof pixel ("buildings" class):
+    // its roof polygons are used instead. Touching roofs come out as one block, so it gives roof AREA reliably and blocks, not houses.
+    bld:{id:"land-cover-classification", dtype:"fp32", n:"Techos", e:"🏠", kind:"lc", techos:true, z:{orto:18, esri:18}, pz:4, max:{orto:1.5, esri:1.5}, col:"#ff9100", what:"techos"},
     lc:{id:"land-cover-classification", dtype:"fp32", n:"Cobertura del suelo", e:"🌳", kind:"lc", z:{orto:18, esri:18}, pz:4, max:{orto:1.5, esri:1.5}},
   };
   // land-cover classes of the model (OpenEarthMap): Spanish name, colour, group for "urbano / rural"
@@ -89,6 +92,14 @@ const IA = (() => {
       if (m) { m.b = {w:Math.min(m.b.w, d.b.w), e:Math.max(m.b.e, d.b.e), s:Math.min(m.b.s, d.b.s), n:Math.max(m.b.n, d.b.n)}; m.score = Math.max(m.score ?? 0, d.score ?? 0); m.n++; }
       else out.push({...d, n:1}); }
     return out; }
+  // roofs from the land-cover result: every "buildings" polygon of at least 12 m² whose centre is inside the area
+  const esTecho = c => c === "buildings" || lcOf(c)[0] === "Edificaciones";
+  function techos(idx, polys){ const objs = [];
+    for (const x of idx) if (esTecho(x.c)) for (const p of (x.g?.type === "Polygon" ? [x.g.coordinates] : x.g?.type === "MultiPolygon" ? x.g.coordinates : [])) {
+      const rr = p.map(r => r.map(([lo, la]) => [la, lo])), a = ringM2(rr[0]) - rr.slice(1).reduce((s2, h) => s2 + ringM2(h), 0); if (a < 12) continue;
+      const c = rr[0].reduce((m, q) => [m[0] + q[0] / rr[0].length, m[1] + q[1] / rr[0].length], [0, 0]);
+      if (inZona(polys, c[0], c[1])) objs.push({g:{type:"Polygon", coordinates:p}, a}); }
+    return {objs, m2:objs.reduce((s2, o) => s2 + o.a, 0), fc:{type:"FeatureCollection", features:objs.map(o => ({type:"Feature", properties:{tipo:"Techo", area_m2:Math.round(o.a)}, geometry:o.g}))}}; }
   const boxGj = (b, props) => ({type:"Feature", properties:props, geometry:{type:"Polygon", coordinates:[[[b.w, b.s], [b.e, b.s], [b.e, b.n], [b.w, b.n], [b.w, b.s]]]}});
 
   // run one task over the area. prog(text, fraction|null)
@@ -129,6 +140,8 @@ const IA = (() => {
       out.sinClase = tot ? 100 * (cnt._ || 0) / tot : 0;
       const g = {urb:0, verde:0, otro:0}; for (const [c, p2] of out.pct) g[lcOf(c)[2]] += p2; out.grupos = g;
       out.fc = {type:"FeatureCollection", features:idx.map(x => ({type:"Feature", properties:{clase:lcOf(x.c)[0]}, geometry:x.g}))};
+      out.idx = idx;
+      if (t.techos) Object.assign(out, techos(idx, polys));
     }
     out.secs = (performance.now() - t0) / 1000;
     return out; }
@@ -154,7 +167,7 @@ const IA = (() => {
     return {fs, fuente:f, z, secs:(performance.now() - t0) / 1000}; }
   const polysOfG = g => g?.type === "Polygon" ? [g.coordinates] : g?.type === "MultiPolygon" ? g.coordinates : [];
 
-  return {esVeh, sam, TAREAS, LC, lcOf, OBJ, objOf, FUENTES, fuenteDe, zonaM2, piezas, correr, lib, webgpu:!!navigator.gpu};
+  return {esVeh, sam, techos, TAREAS, LC, lcOf, OBJ, objOf, FUENTES, fuenteDe, zonaM2, piezas, correr, lib, webgpu:!!navigator.gpu};
 })();
 
 // ---------- Análisis page: card in the results + layer on the map ----------
@@ -178,7 +191,7 @@ function htmlIA(r){
     <div class="row"><select id="samc" style="width:auto">${Object.entries(SAM_CL).map(([k, c]) => `<option value="${k}">${c[0]} ${c[1]}</option>`).join("")}</select>
       <button type="button" class="btn" id="samp">👆 Tocar objetos</button><button type="button" class="btn" id="samb">▭ Encerrar</button><button type="button" class="btn" id="samm" title="Sin IA: un punto donde toque">📍 Marcar a mano</button></div>
     <div id="samst" class="hint" hidden></div><div id="samres"></div>
-    <div class="fu2">Modelos de IA abiertos (geoai.js, Decision Labs, MIT) que corren en este navegador: no se envía nada a un servidor. La primera vez se descarga cada modelo (de 10 a 100 MB) y queda guardado. Áreas máximas: vehículos ${IA.TAREAS.car.max[f]} km², edificaciones ${IA.TAREAS.bld.max[f]} km², cobertura ${IA.TAREAS.lc.max[f]} km². Son conteos automáticos: revíselos sobre la imagen (prenda el mapa base Satélite u Ortofoto Ibagué).</div>`; }
+    <div class="fu2">Modelos de IA abiertos (geoai.js, Decision Labs, MIT) que corren en este navegador: no se envía nada a un servidor. La primera vez se descarga cada modelo (de 10 a 100 MB) y queda guardado. Áreas máximas: vehículos ${IA.TAREAS.car.max[f]} km², techos ${IA.TAREAS.bld.max[f]} km², cobertura ${IA.TAREAS.lc.max[f]} km². Son conteos automáticos: revíselos sobre la imagen (prenda el mapa base Satélite u Ortofoto Ibagué).</div>`; }
 function bindIA(r){
   iaLimpiar(); IA_UI.stop = false;
   $("#samp").onclick = () => samModo(IA_UI.sam === "p" ? null : "p");
@@ -190,6 +203,9 @@ function bindIA(r){
     const k = b.dataset.ia, t = IA.TAREAS[k], st = $("#iastat"), zona = r.zona;
     IA_UI.busy = true; IA_UI.stop = false; $$("#res [data-ia]").forEach(x => x.disabled = true); st.hidden = false;
     const prog = (txt, fr) => { if (S.result === r) st.innerHTML = `<span class="spin"></span> ${esc(txt)}${fr != null ? ` (${Math.round(fr * 100)} %)` : ""}`; };
+    // 🏠 techos after 🌳 cobertura: the same model already ran on this area, its roof pixels are reused (instant)
+    if (k === "bld" && IA_UI.res.lc?.idx) { IA_UI.res.bld = {...IA_UI.res.lc, t, clave:"bld", ...IA.techos(IA_UI.res.lc.idx, zona.polys)}; r.ia = IA_UI.res;
+      IA_UI.busy = false; $$("#res [data-ia]").forEach(x => x.disabled = false); st.hidden = true; iaPintar(); return; }
     prog("Cargando la IA…");
     try { const o = await IA.correr(k, zona.polys, prog, {cancelado:() => IA_UI.stop || S.result !== r});
       if (S.result !== r) return;
@@ -213,15 +229,18 @@ function iaPintar(){
   for (const k of ["car", "bld"]) { const d = o[k]; if (!d) continue; const t = d.t;
     L.geoJSON(d.fc, {style:ft => { const c = k === "car" ? (Object.values(IA.OBJ).find(v => v[0] === ft.properties.tipo) || [0, t.col])[1] : t.col; return {color:c, weight:2, fillOpacity:.12}; },
       onEachFeature:(ft, l) => l.bindPopup(popCard(`${t.e} ${esc(ft.properties.tipo || t.n)} (IA)`, "Detectado por la IA en la imagen",
-        [popRow("Confianza", ft.properties.confianza != null ? `${fmt(ft.properties.confianza * 100)} %` : "")], esc(IA.FUENTES[d.fuente].c) + `<br><a href="#" data-iadel="${k}|${d.fc.features.indexOf(ft)}">✕ Quitar: la IA se equivocó</a>`), {className:"an"})}).addTo(g);
+        [popRow("Confianza", ft.properties.confianza != null ? `${fmt(ft.properties.confianza * 100)} %` : ""), popRow("Área del techo", ft.properties.area_m2 ? `${fmt(ft.properties.area_m2)} m²` : "")], esc(IA.FUENTES[d.fuente].c) + `<br><a href="#" data-iadel="${k}|${d.fc.features.indexOf(ft)}">✕ Quitar: la IA se equivocó</a>`), {className:"an"})}).addTo(g);
     if (k === "car") {
       const filas = Object.entries(d.por).sort((a, b) => b[1] - a[1]);
       const man = IA_UI.rec.filter(f => f.properties.clase === "vehiculo").length;
       h.push(`<div class="kpis"><div class="kpi red" style="grid-column:1/-1"><span class="e">🚗</span><div class="v">${fmt(d.veh + man)}</div><div class="l">vehículos (carros, camionetas, camiones y buses)${man ? `: ${fmt(d.veh)} de la IA + ${fmt(man)} marcados por usted` : ""}${d.quitados ? ` · ${fmt(d.quitados)} quitados` : ""}</div></div></div>
         ${filas.map(([l, n]) => `<div class="bar"><span class="nm"><span class="dot" style="background:${IA.objOf(l)[1]}"></span>${esc(IA.objOf(l)[0])}</span><span class="nb">${fmt(n)}</span></div>`).join("")}
         <div class="fu2">Modelo WALDO 3.0 (YOLOv8, imágenes de dron y aéreas) sobre ${esc(IA.FUENTES[d.fuente].n)}, zoom ${d.z} · ${fmt1(d.km2 * 100)} ha en ${d.partes} partes · ${fmtS(d.secs)}. Es lo que había el día de la foto, no ahora. No cuenta motos ni personas (el modelo no las ve bien). Bajo árboles o techos no se ve.</div>`);
-    } else h.push(`<div class="kpis" style="grid-template-columns:auto 1fr;align-items:center"><div class="kpi" style="min-width:110px"><span class="e">${t.e}</span><div class="v">${fmt(d.objs.length)}</div><div class="l">${esc(t.what)}</div></div>
-      <div class="hint">Techos que la IA ve en la imagen (rectángulos). En zonas densas se le escapan techos pegados: el conteo de arriba (Google, Microsoft, OSM) o la cobertura con IA son más completos. ${fmt1(d.km2 * 100)} ha en ${d.partes} partes · ${fmtS(d.secs)}.</div></div>`); }
+    } else { const rr = S.result, pct = d.km2 ? 100 * d.m2 / (d.km2 * 1e6) : 0;
+      h.push(`<div class="kpis k3"><div class="kpi"><span class="e">${t.e}</span><div class="v">${fmtArea(d.m2)}</div><div class="l">de techos vistos por la IA (${fmt1(pct)} % del área)</div></div>
+        <div class="kpi"><span class="e">🧱</span><div class="v">${fmt(d.objs.length)}</div><div class="l">techos o bloques de techos pegados</div></div>
+        ${rr?.edif ? `<div class="kpi"><span class="e">🛰️</span><div class="v">${fmtArea(rr.edif.a)}</div><div class="l">de techos según Google, Microsoft y OSM (${fmt(rr.edif.n)} edificaciones)</div></div>` : ""}</div>
+        <div class="fu2">La IA pinta cada pixel de techo (modelo de cobertura del suelo, OpenEarthMap) sobre ${esc(IA.FUENTES[d.fuente].n)}, zoom ${d.z}. Mide bien el área de techos y muestra lo construido después de Google, pero los techos pegados salen como un solo bloque: para contar casas use el conteo de arriba${rr?.mv?.cons ? " o el catastro de Ibagué" : ""}. ${fmt1(d.km2 * 100)} ha en ${d.partes} partes · ${fmtS(d.secs)}.</div>`); } }
   if (Object.keys(o).length) h.push(`<div class="row" style="margin-top:6px"><button type="button" class="btn sm" id="iaclr">Quitar resultados IA del mapa</button></div>`);
   $("#iares").innerHTML = h.join("");
   if ($("#iaclr")) $("#iaclr").onclick = () => { IA_UI.res = {}; if (S.result) S.result.ia = null; iaPintar(); };
@@ -230,7 +249,7 @@ function iaPintar(){
 function textoIA(r){ const o = r.ia, l = []; if (!o && !r.sam?.length) return l;
   if (r.sam?.length) l.push(`✂️ Marcados (SAM y a mano): ${Object.entries(SAM_CL).map(([k, c]) => [c[1], r.sam.filter(f => f.properties.clase === k).length]).filter(x => x[1]).map(([n, c]) => `${n} ${c}`).join(", ")}`);
   if (o?.car) l.push(`🚗 Vehículos detectados con IA: ${fmt(o.car.veh + (r.sam || []).filter(f => f.properties.clase === "vehiculo").length)} (imagen del ${o.car.fuente === "orto" ? "vuelo 2025 de la Alcaldía" : "satélite Esri"})`);
-  if (o?.bld) l.push(`🏠 Edificaciones detectadas con IA: ${fmt(o.bld.objs.length)}`);
+  if (o?.bld) l.push(`🏠 Techos vistos con IA: ${fmtArea(o.bld.m2)} en ${fmt(o.bld.objs.length)} techos o bloques`);
   if (o?.lc) l.push(`🌳 Cobertura con IA: urbano ${fmt(o.lc.grupos.urb)} %, verde ${fmt(o.lc.grupos.verde)} % (árboles ${fmt((o.lc.pct.find(x => x[0] === "tree") || [0, 0])[1])} %)`);
   return l; }
 
@@ -294,7 +313,7 @@ document.addEventListener("click", e => {
 function expCapas(){ const r = S.result; if (!r) return []; const o = IA_UI.res, out = [];
   if (o.car?.fc.features.length) out.push({n:"Vehículos (IA)", fc:o.car.fc, col:"#ff2d55"});
   if (o.lc?.fc.features.length) out.push({n:"Cobertura del suelo (IA)", fc:o.lc.fc, col:"#2e7d32"});
-  if (o.bld?.fc.features.length) out.push({n:"Edificaciones (IA)", fc:o.bld.fc, col:"#ff9100"});
+  if (o.bld?.fc.features.length) out.push({n:"Techos (IA)", fc:o.bld.fc, col:"#ff9100"});
   for (const [k, c] of Object.entries(SAM_CL)) { const fs = IA_UI.rec.filter(f => f.properties.clase === k), pol = fs.filter(f => f.geometry.type !== "Point"), pt = fs.filter(f => f.geometry.type === "Point");
     if (pol.length) out.push({n:`${c[1]} (SAM)`, fc:{type:"FeatureCollection", features:pol}, col:c[2]});
     if (pt.length) out.push({n:`${c[1]} (a mano)`, fc:{type:"FeatureCollection", features:pt}, col:c[2]}); }
