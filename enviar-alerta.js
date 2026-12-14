@@ -124,7 +124,7 @@ body.addEventListener("click", async e => {
   b.disabled = false;
 });
 
-// "🕘 Historial de alertas": the notifications sent by the page (push), administrators only (RLS with es_admin() in supabase/historial-alertas.sql).
+// "🕘 Historial de alertas": the notifications sent by the page (push), accounts with "Historial" in 🔑 Permisos (RLS with puede_pagina('historial')).
 // SMS rows are left out for now (Jack, 2026-12-09)
 async function history(){
   dlg.querySelector("#sat_t").textContent = "Historial de alertas";
@@ -153,7 +153,8 @@ if (send) {
 }
 const hist = document.getElementById("histalertbtn");
 if (hist) {
-  const show = async () => { hist.hidden = !(IncStore.user() && await IncStore.esAdmin().catch(() => false)); };
+  // accounts with "Historial" in 🔑 Permisos (IncStore.puede; administrators until permisos.sql is run)
+  const show = async () => { hist.hidden = !(IncStore.user() && await IncStore.puede("historial").catch(() => false)); };
   IncStore.ready().then(show); IncStore.onAuth(show);
   hist.addEventListener("click", history);
 }

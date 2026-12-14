@@ -148,7 +148,7 @@ function incLocalStore(){
     return {id:m.id, name:m.name, type:m.type, updId:m.updId || null, url:urls.get(m.id), blob:m.blob}; };
   const S = {
     remote:false,
-    ready: async () => null, user: () => null, esAdmin: async () => true, esJack: async () => false, handle: () => null, setHandle: async () => {}, onAuth: () => {}, signIn: async () => {}, signOut: async () => {},
+    ready: async () => null, user: () => null, esAdmin: async () => true, esJack: async () => false, puede: async () => true, handle: () => null, setHandle: async () => {}, onAuth: () => {}, signIn: async () => {}, signOut: async () => {},
     sendAlert: async () => { throw new Error("Las alertas necesitan la conexión a Supabase"); },
     smsInfo: async () => { throw new Error("Los SMS necesitan la conexión a Supabase"); }, sendSms: async () => {}, smsStatus: async () => {},
     list: () => tx(["inc"], "readonly", t => req(t.objectStore("inc").getAll()))
@@ -229,7 +229,7 @@ function incSupabaseStore(cfg){
     if (s) listen(); else if (channel) { sb.removeChannel(channel); channel = null; }
     if (was !== !!s) authFns.forEach(f => f(s));
   });
-  const signedCache = {}; let adminOf = {}, jackOf = {};
+  const signedCache = {}; let adminOf = {}, jackOf = {}, paginaOf = {};
   // signed out = public read-only view: only these columns are readable (no team e-mails), no photos
   const PUB = {incidentes:"id,datos,estado,afectados,fecha,creado,actualizado", actualizaciones:"id,incidente_id,creado,texto,estado,afectados"};
   const cols = t => session ? "*" : PUB[t];
@@ -304,6 +304,12 @@ function incSupabaseStore(cfg){
     esJack: async () => { if (!session) return false; const u = session.user.id;
       if (!jackOf.p || jackOf.u !== u) jackOf = {u, p:sb.rpc("puede_permisos").then(({data, error}) => !error && data === true, () => false)};
       return jackOf.p; },
+    // 🔑 Permisos per page: "mapas" (Mapa para compartir + Mapas guardados), "vehiculos" (🚑 Vehículos), "historial"
+    // (🕘 Historial de alertas): public.acceso_paginas via puede_pagina() (supabase/permisos.sql). Until that SQL is run,
+    // the old rule: mapas/vehículos for the whole team, historial for administrators. The database checks again.
+    puede: async p => { if (!session) return false; const u = session.user.id, k = u + "|" + p;
+      paginaOf[k] ??= sb.rpc("puede_pagina", {p}).then(({data, error}) => error ? (p === "historial" ? S.esAdmin() : true) : data === true, () => false);
+      return paginaOf[k]; },
     save: async (inc, add = [], drop = []) => {
       const {id, estado, afectados, fecha, creado, actualizado, autor, ...datos} = inc;
       const isNew = !creado;

@@ -132,6 +132,8 @@ if (btn) {
 
 /* ---------------- map layer ---------------- */
 let map = null, ctrl = null, layer = null, trail = null, channel = null, marks = {}, rows = {}, tick = null, shown = false;
+// 🔑 Permisos: the 🚑 Vehículos panel (list, QR codes, fichas, informe) is for accounts with "Vehículos" (IncStore.puede)
+let vehOk = false;
 let admin = false;   // public.admins = coordinators: ficha of the vehicles, manual kilometraje, predeberes download
 const COLORS = {persona:"#1f6fb2", vehiculo:"#c8102e"};
 // white boxy 5-door wagon with a red cross, nose to the right (the Cruz Roja Tolima "móviles")
@@ -220,7 +222,7 @@ const popup = r => `<div class="locpop"><b>${esc(r.nombre)}</b>${r.estado === "f
     ${admin ? `<button type="button" class="btn" data-odo="${esc(r.clave)}">Kilometraje</button>` : ""}
     ${r.estado ? `<button type="button" class="btn" data-est="${esc(r.clave)}" data-v="">▶ Reiniciar</button>`
       : `<button type="button" class="btn" data-est="${esc(r.clave)}" data-v="pausa">⏸ Pausar</button>`}<button type="button" class="btn" data-est="${esc(r.clave)}" data-v="fin">🅿 Terminar recorrido</button>` : ""}
-  ${/^d:\d+$/.test(r.clave) ? `<button type="button" class="btn" data-popqr="${esc(r.clave.slice(2))}">Código QR</button>` : ""}</div></div>`;
+  ${/^d:\d+$/.test(r.clave) && vehOk ? `<button type="button" class="btn" data-popqr="${esc(r.clave.slice(2))}">Código QR</button>` : ""}</div></div>`;
 const tip = r => `${esc(r.nombre)} <span>${r.estado === "fin" ? "estacionado" : r.estado === "pausa" ? "en pausa" : esc(visto(r.creado).replace("visto ", ""))}</span>`;
 function put(r){
   rows[r.clave] = r;
@@ -383,7 +385,7 @@ window.initUbicaciones = (m, c) => {
     const rn = e.target.closest("[data-rename]"); if (rn) rename(rn.dataset.rename);
     const od = e.target.closest("[data-odo]"); if (od) odometro(od.dataset.odo);
     const es = e.target.closest("[data-est]"); if (es) estado(es.dataset.est, es.dataset.v || null);
-    const pq = e.target.closest("[data-popqr]"); if (pq && vbtn) { map.closePopup(); openVeh(+pq.dataset.popqr); } });
+    const pq = e.target.closest("[data-popqr]"); if (pq && vbtn && vehOk) { map.closePopup(); openVeh(+pq.dataset.popqr); } });
   map.on("overlayremove", e => { if (e.layer === layer) { trail.clearLayers(); trailBar.hidden = true; } });
   const sync = () => IncStore.user() ? on() : off();
   IncStore.ready().then(sync).catch(() => {}); IncStore.onAuth(sync);
@@ -462,7 +464,7 @@ async function avisosFicha(){
     (document.getElementById("miveh") || document.querySelector("header"))?.after(el); }
   list.sort((a, b) => a.dias - b.dias);
   el.innerHTML = `<span>⚠ ${list.map(a => `<b class="${a.dias < 0 ? "mal" : ""}">${esc(a.v)}</b>: ${esc(avisoTxt(a))}`).join(" · ")}</span>
-    ${vbtn ? `<button type="button" class="btn" data-vehavisos>Ver vehículos</button>` : ""}`;
+    ${vbtn && vehOk ? `<button type="button" class="btn" data-vehavisos>Ver vehículos</button>` : ""}`;
 }
 document.addEventListener("click", e => { if (e.target.closest?.("[data-vehavisos]")) openVeh(); });
 function fichaHtml(v){
@@ -532,6 +534,7 @@ async function showQr(id, nueva = false){
   vbody().dataset.print = card(v, await qrSvg(link, 420));
 }
 async function openVeh(qrId){
+  if (!vehOk) return;
   const d = vdlg();
   // tap outside the panel (on the dark backdrop) closes it; Esc closes it natively
   if (!d.dataset.fuera) { d.dataset.fuera = 1; d.addEventListener("click", e => { if (e.target !== d) return; const r = d.getBoundingClientRect();
@@ -677,7 +680,8 @@ if (vbtn) {
 const auth = async () => {
   const u = IncStore.user();
   if (btn) btn.hidden = !u;
-  if (vbtn) vbtn.hidden = !u;
+  vehOk = !!u && await IncStore.puede("vehiculos").catch(() => false);
+  if (vbtn) vbtn.hidden = !vehOk;
   if (!u) { if (sharing()) stop(false); return; }
   // "Compartir mi ubicación" was removed from the dashboard (vehicles report through OwnTracks): a phone that was still
   // sharing from an older version stops and its point is taken off the map
