@@ -671,6 +671,33 @@ body.sprint #shbar{display:flex} #shbar b{margin-right:auto} #shbar .btn[aria-pr
 .ios-app .wrap{padding-top:max(calc(env(safe-area-inset-top) + 22px),64px)}
 /* iPhone Safari: keep map tiles clipped inside the map box (otherwise they can paint over the page after scrolling or zooming) */
 .leaflet-container{isolation:isolate;contain:paint;-webkit-transform:translateZ(0);transform:translateZ(0)}
+/* 📱 Celular y tableta (Jack 2026-12-14): encabezado compacto para llegar rápido al mapa, botones del tamaño del dedo,
+   ventanas que caben en la pantalla y sin el zoom de iPhone al escribir. En el computador nada cambia. */
+@media (pointer:coarse){
+  /* iPhone/iPad agranda la página al tocar una casilla con letra menor de 16 px y no la devuelve */
+  input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]),select,textarea{font-size:16px!important}
+  .leaflet-touch .leaflet-bar a,.medir .mbtn{width:36px;height:36px;line-height:36px}
+  .leaflet-touch .leaflet-control-layers-toggle{width:44px;height:44px}
+  .leaflet-popup-content .btn,#mapdlg .dlgx,#archdlg .dlgx,.mcopy,.medir .mmode button,.medir .mact button{min-height:36px}
+  .medir .mx{padding:6px 8px;font-size:17px}
+  .mdraw .btn{min-height:38px}
+}
+@media (max-width:600px){
+  .wrap{padding-left:max(10px,env(safe-area-inset-left));padding-right:max(10px,env(safe-area-inset-right));gap:12px}
+  header{padding:12px;gap:10px}
+  header .sub{display:none}
+  .controls{gap:6px;width:100%}
+  header .controls .btn{flex:1 1 auto;justify-content:center;text-align:center;font-size:13px;padding:7px 9px;min-height:38px;display:inline-flex;align-items:center;gap:4px}
+  .main .panel{padding:10px}
+  .leaflet-popup-content{max-width:calc(100vw - 80px)}
+  .leaflet-popup-content img,.leaflet-popup-content video{max-width:100%;height:auto}
+  .leaflet-control-layers-expanded{max-width:calc(100vw - 70px)}
+  .mdraw{max-width:calc(100% - 70px);left:calc(50% + 22px);padding:6px 8px}
+  #mapdlg,#archdlg{max-width:calc(100vw - 12px);width:calc(100vw - 12px);padding:12px;max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px)}
+  #mapdlg .row select,#mapdlg .row input[type=search]{min-width:0}
+  #mapdlg .mlayers,#mapdlg .mvl{grid-template-columns:1fr}
+  #archdlg input[type=search]{min-width:0}
+}
 </style>
 </head>
 <body>
