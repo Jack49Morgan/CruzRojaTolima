@@ -52,7 +52,7 @@ const MIVUC = (() => {
     n = Math.min(n, max); if (!n) return {f:[], b:bb, parcial};
     const [x0, y1] = aMerc(bb.w - .001, bb.n + .001), [x1, y0] = aMerc(bb.e + .001, bb.s - .001);
     const quant = {mode:"view", originPosition:"upperLeft", tolerance:.25, extent:{xmin:x0, ymin:y0, xmax:x1, ymax:y1, spatialReference:{wkid:3857}}};
-    const p = {...env(bb), where:WHERE_P, outFields:"N_PISOS", outSR:3857, quantizationParameters:quant, orderByFields:"OBJECTID", f:"json"};
+    const p = {...env(bb), where:WHERE_P, outFields:"N_PISOS,OBJECTID", outSR:3857, quantizationParameters:quant, orderByFields:"OBJECTID", f:"json"};
     const pags = []; for (let o = 0; o < n; o += 2000) pags.push(o);
     const out = []; let hechas = 0;
     const pag = async o => { const d = await q(SVC_P, LY_P, {...p, resultOffset:o, resultRecordCount:Math.min(2000, n - o)});
@@ -61,10 +61,35 @@ const MIVUC = (() => {
         const ring = []; let qx = 0, qy = 0;
         for (const [dx, dy] of rs[0]) { qx += dx; qy += dy; ring.push(merc(tx + qx * sx, ty - qy * sy)); }
         if (ring.length < 4) continue;
-        out.push({ring, p:f.attributes.N_PISOS}); }
+        out.push({ring, p:f.attributes.N_PISOS, id:f.attributes.OBJECTID}); }
       onProg?.(++hechas, pags.length); };
     for (let k = 0; k < pags.length; k += 6) await Promise.all(pags.slice(k, k + 6).map(pag));
     return {f:out, b:bb, parcial}; }
+  // ---------- construcciones (no polígonos) ----------
+  // El catastro parte cada piso en varios polígonos y los apartamentos de un edificio (propiedad horizontal) repiten la planta
+  // de cada piso: contar polígonos del piso 1 daba unas 3 veces más que Google. Una construcción = predio + letra de la
+  // construcción (A, B, C… casa, anexo, bodega); en propiedad horizontal (posición 22 = 9) el predio matriz + edificio (torre).
+  // Agrupado en el servidor (MAX de N_PISOS por construcción): así se sabe cuántas construcciones tienen 1, 2, 3… pisos.
+  const CONS_G = "CASE WHEN SUBSTRING(codigo,22,1)='9' THEN SUBSTRING(codigo,1,24) ELSE codigo END,identifica";
+  async function construcciones(geo, {max = 80000} = {}){
+    const p = {...geo, where:WHERE_P, groupByFieldsForStatistics:CONS_G, orderByFields:CONS_G, outStatistics:[stat("N_PISOS", "max", "p")], f:"json"};
+    const hist = {}, lotes = new Set(); let n = 0, parcial = false;
+    for (let o = 0; ; o += 8000) {
+      const ds = await Promise.all([0, 2000, 4000, 6000].map(k => q(SVC_P, LY_P, {...p, resultOffset:o + k, resultRecordCount:2000})));
+      let fin = false;
+      for (const d of ds) { const fs = d.features || [];
+        for (const f of fs) { const a = f.attributes, k = String(a.EXPR_1 ?? Object.entries(a).find(([c]) => /^expr/i.test(c))?.[1] ?? "");
+          n++; hist[a.p] = (hist[a.p] || 0) + 1; lotes.add(k.slice(0, 21)); }
+        if (fs.length < 2000) fin = true; }
+      if (fin) break; if (n >= max) { parcial = true; break; } }
+    return {n, lotes:lotes.size, hist, parcial}; }
+  // la construcción del catastro bajo un punto: sus pisos (el más alto), código y área de la planta baja
+  async function enPunto(lon, lat){
+    const d = await q(SVC_P, LY_P, {geometry:{x:lon, y:lat, spatialReference:{wkid:4326}}, geometryType:"esriGeometryPoint", inSR:4326, spatialRel:"esriSpatialRelIntersects",
+      where:WHERE_P, outFields:"codigo,identifica,N_PISOS,Area_Sh", returnGeometry:false, f:"json"});
+    const fs = (d.features || []).map(f => f.attributes); if (!fs.length) return null;
+    const top = fs.reduce((a, b) => b.N_PISOS > a.N_PISOS ? b : a), uno = fs.find(f => f.N_PISOS === 1) || top;
+    return {pisos:top.N_PISOS, codigo:uno.codigo, letra:uno.identifica, area:uno.Area_Sh, ph:String(uno.codigo || "")[21] === "9"}; }
   // ¿un punto (lon, lat) cae dentro de alguna construcción del catastro? (rejilla de ~55 m para no recorrer todo)
   function indice(fs){
     const G = new Map(), K = 2000, key = (i, j) => i * 1e6 + j;
@@ -102,5 +127,5 @@ const MIVUC = (() => {
   // MapLibre: solo la urbana (la rural no tiene CORS)
   const ortoML = () => ({type:"raster", tiles:[ORTO.u.t], tileSize:256, minzoom:12, maxzoom:ORTO.u.z, bounds:ORTO.u.b, attribution:ORTO.a});
 
-  return {ORTO, enOrto, ortoLeaflet, ortoML, R, EXT, PISO, cubre, q, env, zonaEsri, contar, porGrupo, geojson, pisos, indice, losas, FUENTE, stat};
+  return {ORTO, enOrto, ortoLeaflet, ortoML, R, EXT, PISO, cubre, q, env, zonaEsri, contar, porGrupo, geojson, pisos, indice, losas, FUENTE, stat, construcciones, enPunto};
 })();
