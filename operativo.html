@@ -288,7 +288,7 @@ dialog .ft{display:flex;gap:8px;justify-content:flex-end;padding:10px 14px;borde
 
 body.ro .ed{display:none!important}
 body:not(.ro) .roonly{display:none!important}
-@media (max-width:900px){
+@media (max-width:900px) and (orientation:portrait), (max-width:560px){
   #evbox{width:auto;border-left:0;border-top:1px solid var(--line);max-height:36vh}
   #evbox.min{width:auto;max-height:none}
   #evbox.min .evh{padding:6px 12px}
@@ -296,7 +296,7 @@ body:not(.ro) .roonly{display:none!important}
 }
 @media print{#evbox{display:none!important}}
 #sidetg{flex:none !important;width:38px;font-size:15px}
-@media (min-width:901px){
+@media (min-width:901px), (min-width:561px) and (orientation:landscape){
   #side.min{width:40px}
   #side.min .pane{display:none}
   #side.min .tabs{flex-direction:column-reverse;justify-content:flex-end;border-bottom:0;flex:1}
@@ -304,7 +304,7 @@ body:not(.ro) .roonly{display:none!important}
   #side.min .tabs button.on{border-left-color:var(--red)}
   #side.min #sidetg{writing-mode:initial;width:auto}
 }
-@media (max-width:900px){
+@media (max-width:900px) and (orientation:portrait), (max-width:560px){
   .stage{flex-direction:column}
   #side{width:auto;border-left:0;border-top:1px solid var(--line);height:44vh;flex:none}
   #side.min{height:auto} #side.min .pane{display:none}
@@ -376,6 +376,65 @@ body.sprint .vtpanel .vtbtns,body.sprint .vtpanel .vtx,body.sprint .vtpanel .vth
 .vtpanel.min .vtcapas{display:none}
 .lbtn3d a{font:800 12px/30px system-ui,sans-serif!important;color:#0b2a5b!important;letter-spacing:-.3px}
 .lbtnfire a{font-size:16px!important;line-height:30px!important}
+
+/* 📱 Celular y tableta (Jack 2026-12-14): más mapa, botones del tamaño del dedo y sin el zoom de iPhone al escribir. En el computador nada cambia. */
+@media (pointer:coarse){
+  /* iPhone/iPad agranda la página al tocar una casilla con letra menor de 16 px y no la devuelve */
+  input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]),select,textarea{font-size:16px!important}
+  .leaflet-touch .leaflet-bar a{width:36px;height:36px;line-height:36px}
+  .leaflet-touch .leaflet-bar a.gpsbtn,.lbtn3d a,.lbtnfire a{line-height:36px!important}
+  .tabs button{min-height:44px}
+  .pal button{min-height:40px}
+  .items .it{min-height:40px}
+  .items .it .del{padding:6px 8px;font-size:17px}
+  .btn.sm{padding:6px 10px}
+  #buscabox{left:58px}
+}
+@media (max-width:480px){ .hide-xs{display:none} header{gap:6px} header .btn{padding:7px 9px} }
+@media (max-width:900px){
+  /* herramientas rápidas: una sola fila que se desliza de lado, en vez de dos filas encima del mapa */
+  #quick{left:56px;right:54px;max-width:none;flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;padding:2px 2px 6px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent)}
+  #quick::-webkit-scrollbar{display:none}
+  #quick button{flex:none;min-height:40px;min-width:40px;justify-content:center}
+  .leaflet-control-attribution{font-size:9.5px;max-width:65vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .leaflet-control-attribution:active,.leaflet-control-attribution:hover{white-space:normal}
+  .leaflet-top .leaflet-control{margin-top:8px}
+  .leaflet-control-scale-line{font-size:10px;padding:0 4px}
+  .leaflet-popup-content{max-width:min(280px,calc(100vw - 70px))}
+  .leaflet-popup-content img{max-width:100%}
+}
+@media (max-width:900px) and (orientation:portrait), (max-width:560px){
+  /* Safari: dvh no cambia de tamaño cuando aparece o se esconde la barra de direcciones */
+  #side{height:44vh;height:44dvh}
+  #evbox{max-height:36vh;max-height:36dvh}
+  #side .tabs{position:relative;padding-top:6px}
+  #side .tabs::before{content:"";position:absolute;left:50%;top:3px;width:38px;height:4px;margin-left:-19px;border-radius:2px;background:var(--muted);opacity:.45}
+  #side{padding-bottom:env(safe-area-inset-bottom)}
+  #side.min{padding-bottom:max(0px,calc(env(safe-area-inset-bottom) - 10px))}
+}
+/* celular de lado: poco alto, el panel va a la derecha y el encabezado se achica */
+@media (max-height:500px) and (orientation:landscape){
+  header{padding-top:max(4px,env(safe-area-inset-top));padding-bottom:4px;border-bottom-width:3px}
+  header .sub,header .hide-s{display:none}
+  header h1{font-size:15.5px}
+  #side{width:min(320px,42vw);padding-right:env(safe-area-inset-right)}
+  #evbox{width:min(270px,34vw)}
+  .tabs button{padding:6px 3px;min-height:38px;font-size:12.5px}
+  .leaflet-left{left:env(safe-area-inset-left)}
+  #quick{max-width:calc(100% - 110px)}
+  #quick button .tx{display:none}
+  .lgd{max-height:38vh}
+  dialog .bd{max-height:calc(100vh - 120px);max-height:calc(100dvh - 120px)}
+}
+@media (max-width:600px){
+  dialog{max-width:calc(100vw - 12px)}
+  dialog .bd{max-height:calc(100vh - 150px);max-height:calc(100dvh - 150px)}
+  dialog .hd{padding:8px 12px}
+  dialog .ft{padding:8px 12px}
+  dialog .ft .btn{flex:1 1 auto;justify-content:center}
+  #ask{max-width:calc(100vw - 24px)}
+  #ask .ft .btn{flex:1;justify-content:center;min-height:42px}
+}
 </style>
 </head>
 <body>
@@ -384,12 +443,12 @@ body.sprint .vtpanel .vtbtns,body.sprint .vtpanel .vtx,body.sprint .vtpanel .vth
   <img class="logo" id="logo" src="icon-192.png" alt="" hidden>
   <div class="t"><h1 id="title">🧭 Planificación de operativo</h1><div class="sub" id="sub">Cruz Roja Colombiana · Seccional Tolima</div></div>
   <span class="chip hide-s" id="saved" hidden></span>
-  <button class="btn ed" id="sharebtn" type="button" hidden title="Enlace o archivo para que otros vean este plan sin cuenta">🔗 Compartir</button>
-  <button class="btn" id="seguirbtn" type="button" hidden title="Enviar un enlace a alguien en el terreno para ver su ubicación y su recorrido por GPS en este mapa">📡 Seguir en campo</button>
-  <button class="btn ed" id="evbtn" type="button" hidden title="Vincular un evento del SAT y ver sus actualizaciones al lado del plan">🚨 Evento</button>
-  <button class="btn" id="xlsbtn" type="button" hidden title="Excel con el plan (SCI 201, recursos con horas, elementos y recorridos con coordenadas) y el informe de cada evento vinculado">📊 Excel</button>
+  <button class="btn ed" id="sharebtn" type="button" hidden title="Enlace o archivo para que otros vean este plan sin cuenta">🔗 <span class="hide-xs">Compartir</span></button>
+  <button class="btn" id="seguirbtn" type="button" hidden title="Enviar un enlace a alguien en el terreno para ver su ubicación y su recorrido por GPS en este mapa">📡 <span class="hide-xs">Seguir en campo</span></button>
+  <button class="btn ed" id="evbtn" type="button" hidden title="Vincular un evento del SAT y ver sus actualizaciones al lado del plan">🚨 <span class="hide-xs">Evento</span></button>
+  <button class="btn" id="xlsbtn" type="button" hidden title="Excel con el plan (SCI 201, recursos con horas, elementos y recorridos con coordenadas) y el informe de cada evento vinculado">📊 <span class="hide-xs">Excel</span></button>
   <button class="btn" id="actbtn" type="button" hidden title="Traer lo último que el coordinador puso en el mapa">⟳ <span class="hide-s">Actualizar</span></button>
-  <button class="btn" id="dlbtn" type="button" hidden title="GeoPDF, GeoTIFF y KML para usar en el terreno (QField, QGIS, Google Earth)">⬇ Mapa</button>
+  <button class="btn" id="dlbtn" type="button" hidden title="GeoPDF, GeoTIFF y KML para usar en el terreno (QField, QGIS, Google Earth)">⬇ <span class="hide-xs">Mapa</span></button>
   <button class="btn hide-s" id="printbtn" type="button" hidden title="Imprimir el mapa y la información del operativo">🖨️</button>
   <button class="btn" id="loginbtn" type="button" hidden>Entrar (equipo)</button>
 </header>
@@ -450,6 +509,8 @@ const QS = new URLSearchParams(location.search), TOKEN = QS.get("c");
 let COORD = false;   // opened with the coordinator's link: may write updates to the linked events
 let plan = null, canEdit = false, urls = {}, map = null, modo = "local", APORTES = false;
 const D = () => plan.datos;
+// panel below the map (phone held upright, or very narrow); a phone on its side keeps the panel at the right like a computer
+const APILADO = "(max-width:900px) and (orientation:portrait), (max-width:560px)";
 
 // ---------- base maps (the same ones as the dashboard) ----------
 const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/";
@@ -593,11 +654,14 @@ function openPlan(){
   if (d.vista) map.setView(d.vista.c, d.vista.z); else fitAll(true);
   if (canEdit) { map.on("moveend", () => { d.vista = {c:[+map.getCenter().lat.toFixed(6), +map.getCenter().lng.toFixed(6)], z:map.getZoom()}; save(); }); initDraw(); }
   drawOrthos(); drawVectors(); drawElems(); drawFotos(); drawLimites(); panes(); campoStart(); altReadout(); evStart(); if (TOKEN) linkRefrescoStart(); if (canEdit) { vivosCargar(); setInterval(vivosCargar, 30e3); }
-  $$(".tabs [data-tab]").forEach(b => b.onclick = () => { $$(".tabs [data-tab]").forEach(x => x.classList.toggle("on", x === b));
+  $$(".tabs [data-tab]").forEach(b => b.onclick = () => {
+    // en el celular, tocar otra vez la pestaña abierta baja el panel (más mapa), como el ▾
+    if (b.classList.contains("on") && !$("#side").classList.contains("min") && matchMedia(APILADO).matches) { $("#side").classList.add("min"); sideTxt(); setTimeout(() => map.invalidateSize(), 50); return; }
+    $$(".tabs [data-tab]").forEach(x => x.classList.toggle("on", x === b));
     $$(".pane").forEach(p => p.hidden = p.id !== "p-" + b.dataset.tab); $("#side").classList.remove("min"); sideTxt();
     if (matchMedia("(max-width:900px)").matches && !$("#evbox").hidden && !$("#evbox").classList.contains("min")) { $("#evbox").classList.add("min"); evDraw(); } setTimeout(() => map.invalidateSize(), 50); });
   $("#sidetg").onclick = () => { $("#side").classList.toggle("min"); sideTxt(); setTimeout(() => map.invalidateSize(), 50); };
-  sideTxt(); matchMedia("(max-width:900px)").addEventListener?.("change", sideTxt);
+  sideTxt(); matchMedia(APILADO).addEventListener?.("change", () => { sideTxt(); if (EVS.length) evDraw(); setTimeout(() => map.invalidateSize(), 60); });
 }
 function setTitle(){
   $("#title").textContent = "🧭 " + plan.titulo;
@@ -605,7 +669,7 @@ function setTitle(){
   $("#sub").textContent = [i.tipo, i.lugar, i.inicio && fmtWhen(i.inicio)].filter(Boolean).join(" · ") || "Planificación de operativo · Cruz Roja Colombiana, Seccional Tolima";
 }
 // ▾/▴ on the phone (panel below the map), ▸/◂ on the computer (panel at the right); the panel keeps its tabs when it is collapsed
-function sideTxt(){ const min = $("#side").classList.contains("min"), movil = matchMedia("(max-width:900px)").matches, b = $("#sidetg");
+function sideTxt(){ const min = $("#side").classList.contains("min"), movil = matchMedia(APILADO).matches, b = $("#sidetg");
   b.textContent = movil ? (min ? "▴" : "▾") : (min ? "◂" : "▸"); b.title = min ? "Mostrar el panel" : "Recoger el panel (más mapa)"; }
 const fmtWhen = s => { const d = new Date(s); return isNaN(d) ? s : d.toLocaleString("es-CO", {day:"numeric", month:"short", year:"numeric", hour:"2-digit", minute:"2-digit"}); };
 function setBase(id){
@@ -1066,6 +1130,8 @@ function hint(html, btns = []){
 function startTool(k){
   if (k === "volumen" && !dems().length) { stopTool(); return aviso("Para medir un volumen primero agregue un modelo de elevación (DSM o DTM en GeoTIFF) en la pestaña Capas: ＋ Modelo de elevación."); }
   stopTool(); const cat = OP_CAT[k]; drawing = {cat:k};
+  // celular parado: bajar el panel para dibujar sobre todo el mapa (también desde la barra rápida)
+  if (matchMedia(APILADO).matches && !$("#side").classList.contains("min")) { $("#side").classList.add("min"); sideTxt(); setTimeout(() => map.invalidateSize(), 50); }
   $$(`#quick button, .pal button`).forEach(b => b.classList.toggle("on", b.dataset.k === k));
   map.closePopup();
   const cancel = ["Cancelar", "", "x"];
@@ -1334,7 +1400,8 @@ function abrirDeslizamientos(){
 function analisisControl(){
   if (window.VientoTerreno) VientoTerreno.init(map, {posicion:"topright"});
   if (window.DeslizaTrigrs) DeslizaTrigrs.init(map, {posicion:"topright"});
-  const c = L.control({position:"topleft"});
+  // en el celular parado va a la derecha, bajo el norte: a la izquierda ya no cabe con la regla y los créditos
+  const c = L.control({position:matchMedia(APILADO + ", (max-height:500px)").matches ? "topright" : "topleft"});
   c.onAdd = () => { const d = L.DomUtil.create("div", "leaflet-bar lbtn3d"),
       a = L.DomUtil.create("a", "", d), f = L.DomUtil.create("a", "lbtnfire", d), t = L.DomUtil.create("a", "lbtnfire", d);
     a.href = f.href = t.href = "#"; a.setAttribute("role", "button"); f.setAttribute("role", "button"); t.setAttribute("role", "button");
@@ -2411,12 +2478,12 @@ function evMin(on){ $("#evbox").classList.toggle("min", on);
   if (!on && matchMedia("(max-width:900px)").matches) { $("#side").classList.add("min"); sideTxt(); }
   evDraw(); setTimeout(() => map.invalidateSize(), 60); }
 function evDraw(){
-  const box = $("#evbox"), was = box.hidden, movil = matchMedia("(max-width:900px)").matches;
+  const box = $("#evbox"), was = box.hidden, movil = matchMedia(APILADO).matches;
   if (!evLayer) evLayer = L.layerGroup().addTo(map);
   evLayer.clearLayers();
   box.hidden = !EVS.length;
   $("#evbtn").classList.toggle("on", !!EVS.length);
-  $("#evbtn").textContent = EVS.length > 1 ? `🚨 Eventos (${EVS.length})` : "🚨 Evento";
+  $("#evbtn").innerHTML = EVS.length > 1 ? `🚨 <span class="hide-xs">Eventos </span>(${EVS.length})` : `🚨 <span class="hide-xs">Evento</span>`;
   if (was !== box.hidden) setTimeout(() => map.invalidateSize(), 60);
   if (!EVS.length) return;
   const min = box.classList.contains("min"), varios = EVS.length > 1;
