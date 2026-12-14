@@ -302,8 +302,7 @@ legend{font-size:12.5px;font-weight:600;color:var(--muted);padding:0 4px}
     <label class="f"><span>Introducción</span><textarea name="intro" rows="5" maxlength="3000"></textarea></label>
     <label class="f"><span>Desarrollo (un renglón por momento; empiece con la hora, ej. «14:45 Se inició el servicio…»)</span><textarea name="desarrollo" rows="8" maxlength="8000"></textarea></label>
     <div class="hint" id="infinc"></div>
-    <div class="two"><label class="f"><span>Firma (nombre)</span><input name="firmanombre" maxlength="120"></label>
-      <label class="f"><span>Cargo de quien firma</span><input name="firmacargo" maxlength="200"></label></div>
+    <div class="f"><span>Firma (sale de su 👤 Mi perfil)</span><div id="inffirma" class="hint" style="margin:0"></div></div>
     <div class="err" id="inferr"></div>
     <div class="acts"><button class="btn" value="cancel" formnovalidate>Cancelar</button><button class="btn red" type="submit" id="infgo">📄 Crear PDF</button></div>
   </form>
@@ -959,12 +958,15 @@ async function pdfAct(a, btn){
   { const n = CalPersonas.participantes(a).length, ns = (a.detalles?.soportes || []).length;
     $("infinc").innerHTML = `Se incluyen siempre: 👥 <b>${n}</b> ${n === 1 ? "persona" : "personas"} en la tabla del personal${vehDe(a).length ? ` y ${vehDe(a).length === 1 ? "el vehículo" : "los vehículos"}` : ""}, y 📷 <b>${ns}</b> ${ns === 1 ? "foto" : "fotos"} de soporte.`
       + (ns && !IncStore.user() ? " <b>Ingrese</b> para que salgan las fotos (son privadas)." : "") + (!ns ? " Para agregar fotos: ✏️ Editar → Fotos de soporte." : ""); }
-  f.elements.firmanombre.value = inf.firmanombre || p.nombre || IncStore.handle?.() || "";
-  f.elements.firmacargo.value = inf.firmacargo || p.cargo || "Cruz Roja Colombiana Seccional Tolima";
+  // who signs is always the person making the PDF, with the name, cargo and signature of their 👤 Mi perfil (Jack 2026-12-14)
+  const firmaNom = (p.nombre || "").trim(), firmaCar = (p.cargo || "").trim() || "Cruz Roja Colombiana Seccional Tolima";
+  $("inffirma").innerHTML = firmaNom ? `<b>${esc(firmaNom.toUpperCase())}</b><br>${esc(firmaCar).replace(/\n/g, "<br>")}<br>${p.firma ? "✍️ Con su firma guardada." : "Sin firma guardada: agréguela en 👤 Mi perfil."} Para cambiar nombre o cargo, edite 👤 Mi perfil.`
+    : `<span style="color:#b00">Escriba su nombre en 👤 Mi perfil antes de crear el informe: la firma sale de ahí.</span>`;
+  $("infgo").disabled = !firmaNom;
   $("inferr").textContent = ""; $("infdlg").returnValue = ""; $("infdlg").showModal();
   const ok = await new Promise(r => { f.onsubmit = e => { e.preventDefault(); r(true); }; $("infdlg").addEventListener("close", () => r(false), {once:true}); });
   if (!ok) return;
-  const datos = Object.fromEntries(["lugarfecha", "para", "paracargo", "paraciudad", "intro", "desarrollo", "firmanombre", "firmacargo"].map(k => [k, f.elements[k].value.trim()]));
+  const datos = {...Object.fromEntries(["lugarfecha", "para", "paracargo", "paraciudad", "intro", "desarrollo"].map(k => [k, f.elements[k].value.trim()])), firmanombre:firmaNom, firmacargo:firmaCar};
   $("infgo").disabled = true; $("infgo").textContent = "Preparando…";
   // keep what was written with the activity (editors), so the next PDF starts from it
   if (editor) { try { const b = {...a, detalles:{...(a.detalles || {}), informe:datos}}; delete b.creado; delete b.creado_por; await S.save(b); a.detalles = b.detalles; } catch {} }

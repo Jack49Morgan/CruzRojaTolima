@@ -48,8 +48,15 @@ function ponerCoordinador(yo){
   if (!yo && p.nombre) l = l.filter(x => sinTilde(x.nombre) !== sinTilde(p.nombre) || asignado(p.nombre));
   if (c.nombre) l.unshift({nombre:c.nombre, doc:c.docnum, carne:c.carne, rh:c.rh});
   R.personal = l.length ? l : [{nombre:"", doc:"", carne:"", rh:""}];
-  R.firmaNombre = c.nombre || R.firmaNombre;
-  if (!yo) R.firma = "";
+  // the name at the foot of the PDF always comes from a Mi perfil: mine when I coordinate, else the coordinator signs from their own account
+  if (yo) firmante(); else { R.firma = ""; R.firmaPor = ""; R.firmaNombre = c.nombre || ""; R.firmaCargo = CARGO; }
+}
+// signer = the signed-in person's 👤 Mi perfil (nombre + cargo, and the signature image when "Firmar" is pressed)
+const CARGO = "Cruz Roja Colombiana Seccional Tolima";
+const miNombre = () => (ctx.perfil?.nombre || "").trim();
+function firmante(conFirma){
+  R.firmaNombre = miNombre(); R.firmaCargo = (ctx.perfil?.cargo || "").trim() || CARGO;
+  if (conFirma) { R.firma = ctx.perfil?.firma || ""; R.firmaPor = ctx.correo || miNombre(); }
 }
 function nuevo(a, perfil){
   const p = {...(leer(PERFIL) || {}), ...Object.fromEntries(Object.entries(perfil || {}).filter(([, v]) => v))};
@@ -80,7 +87,7 @@ function nuevo(a, perfil){
     alojamiento:"", telefonos:"",
     personal:personal.length ? personal : [{nombre:"", doc:"", carne:"", rh:""}],
     oficio:"", externos:[],
-    firma:"", firmaNombre:p.nombre || "", firmaCargo:p.cargo || "Cruz Roja Colombiana Seccional Tolima", vobo:"",
+    firma:"", firmaPor:"", firmaNombre:p.nombre || "", firmaCargo:p.cargo || CARGO, vobo:"",
   };
 }
 
@@ -122,7 +129,10 @@ function css(){
 @media (max-width:560px){ #rsdlg .prow{grid-template-columns:1fr 1fr} #rsdlg .prow>:first-child{grid-column:1/-1} }
 #rsdlg .rsf{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;padding:10px 14px;border-top:1px solid var(--line);flex:none}
 #rsdlg .rsf .l{margin-right:auto}
-#rsdlg canvas.firma{width:100%;max-width:420px;height:140px;border:1px dashed var(--line);border-radius:8px;background:#fff;touch-action:none;display:block}
+#rsdlg .firmab{display:flex;gap:12px;align-items:center;flex-wrap:wrap;border:1px solid var(--line);border-radius:10px;padding:10px;background:#fff;color:#111}
+#rsdlg .firmab img,#rsdlg .firmab .sinf{width:180px;height:60px;object-fit:contain;border-bottom:1px solid #999}
+#rsdlg .firmab .sinf{display:flex;align-items:flex-end;justify-content:center;color:#999;font-size:12px}
+#rsdlg .firmab .pre{white-space:pre-wrap;font-size:13px}
 #rsdlg .msg{font-size:13.5px;padding:0 14px 8px;color:var(--muted)}
 #rsdlg .msg.bad{color:#b83a3a}
 #rsdlg .hint{font-size:12.5px;color:var(--muted);margin:-4px 0 10px}
@@ -178,13 +188,20 @@ function html(){
   <div class="sub">Personal externo previamente autorizado (externos)</div>
   <div class="g">${inp("oficio", "Según oficio No.")}</div>
   <div id="rs-ext"></div><button class="btn sm" type="button" data-add="externos">＋ Persona externa</button></section>
-<section data-s="firma"><h3>✍️ Firma</h3>
-  <div class="g">${inp("firmaNombre", "Nombre de quien firma")}${inp("vobo", "Vo. Bo. (nombre, opcional)")}</div>
-  <div class="g w">${inp("firmaCargo", "Cargo (aparece debajo del nombre)", {area:1, rows:3})}</div>
-  <p class="hint">Firme con el dedo o el mouse. Queda guardada con el reporte.</p>
-  <canvas class="firma" id="rs-firma" width="840" height="280"></canvas>
-  <div style="margin-top:6px">${ctx.perfil?.firma && R.yoCoord !== false ? `<button class="btn sm red" type="button" data-firmar>✍️ Firmar</button> ` : ""}<button class="btn sm" type="button" data-borrarfirma>Borrar firma</button></div>
-  ${ctx.perfil?.firma ? "" : `<p class="hint">Guarde su firma en 👤 Mi perfil y aquí solo tendrá que pulsar «Firmar».</p>`}</section>`;
+<section data-s="firma"><h3>✍️ Firma</h3>${firmaHtml()}
+  <div class="g">${inp("vobo", "Vo. Bo. (nombre, opcional)")}</div></section>`;
+}
+
+// the signer's name and cargo are not typed: they come from 👤 Mi perfil (Jack 2026-12-14)
+function firmaHtml(){
+  const yo = miNombre(), firmado = !!R.firma, mio = firmado && R.firmaPor && R.firmaPor === (ctx.correo || yo);
+  const otro = R.yoCoord === false && R.coord?.nombre && sinTilde(R.coord.nombre) !== sinTilde(yo);
+  return `<div class="firmab">${firmado ? `<img src="${R.firma}" alt="Firma">` : `<div class="sinf">Sin firmar</div>`}
+    <div><b>${esc(R.firmaNombre || "—")}</b><div class="pre">${esc(R.firmaCargo || "")}</div>
+    <div class="hint">${firmado ? `Firmado${mio ? " por usted" : ""} con 👤 Mi perfil.` : otro ? `Debe firmar ${esc(R.coord.nombre)} desde su propia cuenta: al abrir este reporte y pulsar «Firmar», su nombre, cargo y firma salen de su 👤 Mi perfil. Si firma usted, sale su nombre.` : "Nombre y cargo salen de su 👤 Mi perfil."}</div></div></div>
+  ${yo ? "" : `<p class="hint" style="color:#b00">Para firmar, escriba su nombre en 👤 Mi perfil.</p>`}
+  ${yo && !ctx.perfil?.firma ? `<p class="hint">Guarde su firma en 👤 Mi perfil y aquí solo tendrá que pulsar «Firmar».</p>` : ""}
+  <div style="margin-top:6px">${yo && ctx.perfil?.firma && !mio ? `<button class="btn sm red" type="button" data-firmar>✍️ Firmar${otro ? " yo (con mi perfil)" : ""}</button> ` : ""}${firmado ? `<button class="btn sm" type="button" data-borrarfirma>Quitar firma</button>` : ""}</div>`;
 }
 
 function filas(){
@@ -199,23 +216,19 @@ function filas(){
 }
 
 function firmaPad(){
-  const c = dlg.querySelector("#rs-firma"), g = c.getContext("2d");
-  g.lineWidth = 3; g.lineCap = "round"; g.strokeStyle = "#1a2a6c";
-  if (R.firma) { const im = new Image(); im.onload = () => g.drawImage(im, 0, 0, c.width, c.height); im.src = R.firma; }
-  let on = false;
-  const pt = e => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) * c.width / r.width, (e.clientY - r.top) * c.height / r.height]; };
-  c.onpointerdown = e => { on = true; c.setPointerCapture(e.pointerId); g.beginPath(); g.moveTo(...pt(e)); };
-  c.onpointermove = e => { if (!on) return; g.lineTo(...pt(e)); g.stroke(); };
-  c.onpointerup = c.onpointercancel = () => { if (on) { on = false; R.firma = c.toDataURL("image/png"); } };
-  dlg.querySelector("[data-borrarfirma]").onclick = () => { g.clearRect(0, 0, c.width, c.height); R.firma = ""; };
-  const fb = dlg.querySelector("[data-firmar]");
-  if (fb) fb.onclick = () => { const im = new Image(); im.onload = () => { g.clearRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height); R.firma = c.toDataURL("image/png"); msg("✅ Firmado."); }; im.src = ctx.perfil.firma; };
+  const box = dlg.querySelector('[data-s="firma"]'), pinta = () => { box.innerHTML = `<h3>✍️ Firma</h3>${firmaHtml()}<div class="g">${inp("vobo", "Vo. Bo. (nombre, opcional)")}</div>`; firmaPad(); };
+  const fb = box.querySelector("[data-firmar]");
+  if (fb) fb.onclick = () => {
+    firmante(true); pinta(); msg("✅ Firmado con su 👤 Mi perfil."); };
+  const bb = box.querySelector("[data-borrarfirma]");
+  if (bb) bb.onclick = () => { R.firma = ""; R.firmaPor = ""; pinta(); };
 }
 
 function msg(t, bad){ const m = dlg.querySelector(".msg"); m.textContent = t || ""; m.classList.toggle("bad", !!bad); }
 
 function recordar(){
-  const c = R.coord; escribir(PERFIL, {...c, seccional:R.seccional, cargo:R.firmaCargo});
+  // only my own data goes back to this device's copy of Mi perfil (never another coordinator's, never the cargo: that is edited in Mi perfil)
+  if (R.yoCoord !== false) escribir(PERFIL, {...(leer(PERFIL) || {}), ...R.coord, seccional:R.seccional});
   const g = leer(GENTE) || {};
   for (const p of R.personal) if (p.nombre?.trim()) g[p.nombre.trim()] = {doc:p.doc, carne:p.carne, rh:p.rh};
   escribir(GENTE, g);
@@ -230,6 +243,11 @@ function abrir(o){
   if (R.t.vehiculo && !R.t.placa) R.t.placa = o.placas?.[R.t.vehiculo] || "";   // placa from the vehicle's profile (🚑 Vehículos > Ficha)
   // a saved report keeps its own data; only empty coordinator fields are taken from the profile
   if (o.actividad.reporte && o.perfil) { const n = nuevo(o.actividad, o.perfil).coord; for (const k in n) if (!R.coord[k] && n[k]) R.coord[k] = n[k]; }
+  // the signer's name and cargo follow their 👤 Mi perfil: my signature is refreshed from my profile; unsigned, it shows me when I coordinate
+  if (o.actividad.reporte && miNombre()) {
+    if (R.firma && R.firmaPor && R.firmaPor === (o.correo || miNombre())) firmante(true);
+    else if (!R.firma && R.yoCoord !== false) firmante();
+  }
   dlg?.remove();
   dlg = document.createElement("dialog"); dlg.id = "rsdlg";
   dlg.innerHTML = `<div class="rs"><div class="rsh"><h2>📝 Reporte de salida a misión</h2><button class="btn sm" type="button" data-cerrar>✕ Cerrar</button></div>
@@ -246,7 +264,9 @@ function abrir(o){
     ponerCoordinador(e.target.checked); body.innerHTML = html(); filas(); firmaPad(); msg(e.target.checked ? "✅ Usted es el coordinador." : "Coordinador: el asignado en la actividad."); });
   dlg.addEventListener("input", e => {
     const k = e.target.dataset.k;
-    if (k) { set(k, e.target.type === "checkbox" ? e.target.checked : e.target.value); return; }
+    if (k) { set(k, e.target.type === "checkbox" ? e.target.checked : e.target.value);
+      if (k === "coord.nombre" && R.yoCoord === false && !R.firma) { R.firmaNombre = e.target.value.trim(); const b = dlg.querySelector(".firmab b"); if (b) b.textContent = R.firmaNombre || "—"; }
+      return; }
     const row = e.target.closest("[data-row]"); if (!row) return;
     const [lst, i] = row.dataset.row.split(":"), p = R[lst][+i]; p[e.target.dataset.p] = e.target.value;
     if (lst === "personal" && e.target.dataset.p === "nombre") { const g = (leer(GENTE) || {})[e.target.value.trim()];
