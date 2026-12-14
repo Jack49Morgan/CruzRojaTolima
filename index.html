@@ -698,7 +698,7 @@ body.sprint #shbar{display:flex} #shbar b{margin-right:auto} #shbar .btn[aria-pr
       <button class="btn" id="refresh">Actualizar</button>
       <button class="btn" id="alertbtn" type="button" aria-haspopup="dialog">🔔 Recibir alertas</button>
       <button class="btn new" id="sendalertbtn" type="button" aria-haspopup="dialog" hidden>📣 Enviar alerta</button>
-      <button class="btn" id="histalertbtn" type="button" aria-haspopup="dialog" hidden title="Solo administradores">🕘 Historial de alertas</button>
+      <button class="btn" id="histalertbtn" type="button" aria-haspopup="dialog" hidden title="Cuentas con permiso de Historial de alertas">🕘 Historial de alertas</button>
       <button class="btn" id="vehbtn" type="button" aria-haspopup="dialog" hidden>🚑 Vehículos</button>
       <button class="btn" id="mivehbtn" type="button" hidden>🚑 Mi vehículo</button>
       <button class="btn new" type="button" data-newinc hidden>＋ Emergencia</button>
@@ -908,15 +908,15 @@ const fmtPeople = n => n == null ? "sin dato" : n < 10 ? "menos de 10" : "~" + (
   </form>
 </dialog>
 <script src="vendor/supabase-2.118.0.min.js"></script>
-<script src="incstore.js?v=42"></script>
+<script src="incstore.js?v=43"></script>
 <script src="wa.js?v=1"></script>
 <script src="incexport.js?v=42"></script>
 <script src="mapexport.js?v=jpg1"></script>
 <script src="mapadd.js?v=1"></script>
 <script src="alertas.js?v=4" defer></script>
-<script src="enviar-alerta.js?v=3" defer></script>
+<script src="enviar-alerta.js?v=4" defer></script>
 <script src="informe-vehiculos.js?v=1"></script>
-<script src="ubicaciones.js?v=27"></script>
+<script src="ubicaciones.js?v=28"></script>
 <script src="mivehiculo.js?v=7"></script>
 <script src="firms.js?v=3"></script>
 <script src="mivuc.js?v=4"></script>
@@ -3450,7 +3450,8 @@ function shareBuildPage(){
 // ---- The builder (team members only)
 function shareBuilder(){
   const btn = document.getElementById("sharebtn"); if (!btn || typeof IncStore === "undefined") return;
-  const show = () => { btn.hidden = !IncStore.user(); };
+  // 🗺️ Mapa para compartir and 📁 Mapas guardados: accounts with "Mapas" in 🔑 Permisos (IncStore.puede; the database checks again)
+  const show = () => { if (!IncStore.user()) { btn.hidden = true; return; } IncStore.puede("mapas").then(a => { btn.hidden = !a; }, () => {}); };
   IncStore.ready().then(show, () => {}); IncStore.onAuth(show);
   // Planificación de operativo: in trial, administrators only (operativo.html checks again)
   const pb = document.getElementById("planbtn"), showPlan = () => IncStore.esAdmin().then(a => { pb.hidden = !a; }, () => {});
@@ -3494,7 +3495,8 @@ function shareBuilder(){
   const thumbUrl = f => f ? `${INC_CONFIG.url}/storage/v1/object/public/mapas/${encodeURIComponent(f)}` : "";
   btn.addEventListener("click", () => open());
   const archBtn = document.getElementById("archbtn");
-  if (archBtn) { const showA = () => { archBtn.hidden = !IncStore.user() || !IncStore.client; }; IncStore.ready().then(showA, () => {}); IncStore.onAuth(showA); archBtn.onclick = openArchive; }
+  if (archBtn) { const showA = () => { if (!IncStore.user() || !IncStore.client) { archBtn.hidden = true; return; } IncStore.puede("mapas").then(a => { archBtn.hidden = !a; }, () => {}); };
+    IncStore.ready().then(showA, () => {}); IncStore.onAuth(showA); archBtn.onclick = openArchive; }
   // the map's picture for link previews: the shared view in a hidden frame, only its map at 1200 x 630
   async function thumbnail(enc){
     const f = document.createElement("iframe"); f.setAttribute("aria-hidden", "true"); f.tabIndex = -1;
@@ -3592,6 +3594,7 @@ ${r.para ? `Para: ${r.para}
         note.remove();
         if (!map) { alert("El tablero tardó demasiado en cargar. Abra el mapa otra vez y toque «Editar este mapa»."); return; }
         if (!IncStore.user()) { alert("Inicie sesión para editar el mapa."); return; }
+        if (!await IncStore.puede("mapas")) { alert("Su cuenta no tiene acceso a los mapas (se da en 🔑 Permisos)."); return; }
         try { await editMap(job.id, job.raw); } catch (e) { console.error(e); alert("No se pudo abrir el mapa para editar: " + e.message); } }, () => note.remove()); } }
   window.shAddPoint = (ll, n) => { drawnGroup().f.push({t:"p", n:n || "", g:ll}); open();
     const m = dlg.querySelector("#mdl_imsg"); if (m) m.textContent = `✓ Punto agregado${n ? ` «${n}»` : ""} en Elementos propios.`;

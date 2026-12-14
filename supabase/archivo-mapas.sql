@@ -23,11 +23,15 @@ drop policy if exists "equipo ve" on public.mapas;
 drop policy if exists "equipo guarda" on public.mapas;
 drop policy if exists "autor o admin edita" on public.mapas;
 drop policy if exists "autor o admin borra" on public.mapas;
-create policy "equipo ve" on public.mapas for select to authenticated using (true);
-create policy "equipo guarda" on public.mapas for insert to authenticated with check (creado_por = auth.uid());
-create policy "autor o admin edita" on public.mapas for update to authenticated
-  using (creado_por = auth.uid() or public.es_admin()) with check (true);
-create policy "autor o admin borra" on public.mapas for delete to authenticated using (creado_por = auth.uid() or public.es_admin());
+-- if permisos.sql was run, only accounts with "Mapas" in 🔑 Permisos (public.puede_pagina('mapas')); otherwise the whole team
+do $$ declare a text := case when to_regprocedure('public.puede_pagina(text)') is not null then 'public.puede_pagina(''mapas'')' else 'true' end;
+begin
+  execute format('create policy "equipo ve" on public.mapas for select to authenticated using (%s)', a);
+  execute format('create policy "equipo guarda" on public.mapas for insert to authenticated with check (creado_por = auth.uid() and %s)', a);
+  execute format('create policy "autor o admin edita" on public.mapas for update to authenticated
+    using (%s and (creado_por = auth.uid() or public.es_admin())) with check (true)', a);
+  execute format('create policy "autor o admin borra" on public.mapas for delete to authenticated using (%s and (creado_por = auth.uid() or public.es_admin()))', a);
+end $$;
 
 -- quien tiene el enlace corto (sin sesión) solo puede pedir ESE mapa por su id; no puede listar el archivo
 create or replace function public.mapa_enlace(p_id uuid) returns text
@@ -38,5 +42,8 @@ grant execute on function public.mapa_enlace(uuid) to anon, authenticated;
 -- miniaturas: públicas (WhatsApp y otros las leen para la vista previa); solo el equipo las sube o borra
 insert into storage.buckets (id, name, public) values ('mapas', 'mapas', true) on conflict (id) do update set public = true;
 drop policy if exists "equipo miniaturas" on storage.objects;
-create policy "equipo miniaturas" on storage.objects for all to authenticated
-  using (bucket_id = 'mapas') with check (bucket_id = 'mapas');
+do $$ declare a text := case when to_regprocedure('public.puede_pagina(text)') is not null then ' and public.puede_pagina(''mapas'')' else '' end;
+begin
+  execute format('create policy "equipo miniaturas" on storage.objects for all to authenticated
+    using (bucket_id = ''mapas''%1$s) with check (bucket_id = ''mapas''%1$s)', a);
+end $$;

@@ -341,9 +341,14 @@ end $$;
 create or replace function public.vehiculo_qr(id bigint, nueva boolean default false) returns text
 language plpgsql security definer set search_path = public, extensions as $$
 #variable_conflict use_column
-declare d public.dispositivos; k text;
+declare d public.dispositivos; k text; ok boolean;
 begin
   if auth.uid() is null then raise exception 'Inicie sesión'; end if;
+  -- 🔑 Permisos (permisos.sql): only accounts with Vehículos get the QR keys; permisos.sql repeats this function
+  if to_regprocedure('public.puede_pagina(text)') is not null then
+    execute 'select public.puede_pagina($1)' into ok using 'vehiculos';
+    if not ok then raise exception 'Su cuenta no tiene acceso a 🚑 Vehículos (se da en 🔑 Permisos)'; end if;
+  end if;
   select * into d from public.dispositivos where dispositivos.id = vehiculo_qr.id and tipo <> 'servidor';
   if d.id is null then raise exception 'No existe ese vehículo'; end if;
   if d.clave_qr is not null and not nueva then return d.clave_qr; end if;

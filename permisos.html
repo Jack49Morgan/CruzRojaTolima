@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
 <script src="vendor/supabase-2.118.0.min.js"></script>
-<script src="incstore.js?v=42"></script>
+<script src="incstore.js?v=43"></script>
 <script src="voluntario-cr.js"></script>
 <style>
 :root{
@@ -94,18 +94,22 @@ details.ayuda dd{margin:0}
       <details class="ayuda">
         <summary>¿Qué permite cada permiso?</summary>
         <dl>
-          <dt>Administrador</dt><dd>Vehículos (agregar, editar, clave nueva, ficha y kilometraje), 🧭 Planificación de operativo, 🕘 Historial de alertas, fotos y descarga de predeberes, marcar eventos de práctica, editar o borrar mapas de otros.</dd>
+          <dt>Administrador</dt><dd>Dentro de 🚑 Vehículos: agregar, editar, clave nueva, ficha y kilometraje. 🧭 Planificación de operativo, fotos y descarga de predeberes, marcar eventos de práctica, editar o borrar mapas de otros.</dd>
           <dt>Calendario</dt><dd>📅 Crear, editar y borrar actividades del calendario (Reporte de salida, horas del mes, subir fotos y documentos). Sin este permiso la cuenta solo ve el calendario.</dd>
+          <dt>Mapas</dt><dd>🗺️ Mapa para compartir y 📁 Mapas guardados (crear, ver y editar mapas). Los enlaces de mapas ya enviados siguen abriendo para cualquiera.</dd>
+          <dt>Vehículos</dt><dd>🚑 Vehículos: la lista, los códigos QR, las fichas, el historial de recorridos y el Excel. 🚑 Mi vehículo (el conductor que escanea el QR) no lo necesita.</dd>
+          <dt>Historial de alertas</dt><dd>🕘 Ver las alertas enviadas desde la página.</dd>
           <dt>Análisis</dt><dd>📊 Análisis espacial.</dd>
           <dt>Vigías</dt><dd>📻 Vigías comunitarios (reporte por radio).</dd>
+          <dt>Convocatorias</dt><dd>📰 Convocatorias (ver y editar fuentes y palabras clave).</dd>
           <dt>Permisos</dt><dd>Abrir esta página y cambiar los permisos de todos.</dd>
           <dt>Bloqueada</dt><dd>La cuenta ya no puede iniciar sesión (no se borra nada; se puede desbloquear).</dd>
         </dl>
-        <div class="muted small">Todas las cuentas, sin permisos extra, pueden registrar eventos, ver el calendario, usar Mi vehículo y enviar alertas. Para crear una cuenta nueva: Supabase › Authentication › Users › Invite user; aparece aquí en cuanto exista.</div>
+        <div class="muted small">Todas las cuentas, sin permisos extra, pueden registrar eventos, ver el calendario, usar Mi vehículo y enviar alertas. Las cuentas nuevas empiezan sin Mapas ni Vehículos: actívelos aquí. Para crear una cuenta nueva: Supabase › Authentication › Users › Invite user; aparece aquí en cuanto exista.</div>
       </details>
       <div class="tools">
         <input type="search" id="qc" placeholder="Buscar por nombre o correo">
-        <select id="fc"><option value="">Todas</option><option value="admin">Administradores</option><option value="calendario">Editan el calendario</option><option value="bloqueado">Bloqueadas</option><option value="nunca">Nunca han entrado</option></select>
+        <select id="fc"><option value="">Todas</option><option value="admin">Administradores</option><option value="calendario">Editan el calendario</option><option value="mapas">Mapas</option><option value="vehiculos">Vehículos</option><option value="historial">Historial de alertas</option><option value="analisis">Análisis</option><option value="vigias">Vigías</option><option value="convocatorias">Convocatorias</option><option value="bloqueado">Bloqueadas</option><option value="nunca">Nunca han entrado</option></select>
         <span class="count" id="nc"></span>
       </div>
       <div class="lista" id="lc"></div>
@@ -137,7 +141,12 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 const sb = () => IncStore.client;
-const PERMISOS = [["admin", "Administrador"], ["calendario", "Calendario"], ["analisis", "Análisis"], ["vigias", "Vigías"], ["permisos", "Permisos"], ["bloqueado", "Bloqueada"]];
+// [key, label, what it opens] (supabase/permisos.sql: permisos_cuentas / permisos_cambiar)
+const PERMISOS = [["admin", "Administrador", "Funciones de administrador del tablero"], ["calendario", "Calendario", "Crear y editar actividades"],
+  ["mapas", "Mapas", "🗺️ Mapa para compartir y 📁 Mapas guardados"], ["vehiculos", "Vehículos", "🚑 Vehículos: lista, códigos QR, fichas e informe"],
+  ["historial", "Historial de alertas", "🕘 Historial de alertas enviadas"], ["analisis", "Análisis", "📊 Análisis espacial"],
+  ["vigias", "Vigías", "📻 Vigías comunitarios"], ["convocatorias", "Convocatorias", "📰 Convocatorias"],
+  ["permisos", "Permisos", "🔑 Esta página"], ["bloqueado", "Bloqueada", "No puede iniciar sesión"]];
 const ROLES = ["Coordinador", "Voluntario", "Aux. de enfermería", "Médico", "Conductor"];
 let CUENTAS = [], PERSONAS = [], YO = null, personasError = null;
 
@@ -158,7 +167,7 @@ function pintarCuentas(){
       <div class="quien"><b>${esc(c.nombre || per?.nombre || c.email.split("@")[0])}${c.user_id === YO ? `<span class="yo">usted</span>` : ""}</b>
         <div class="m">${esc(c.email)}</div>
         <div class="m">${c.ultimo_ingreso ? "Último ingreso " + fecha(c.ultimo_ingreso) : c.confirmado ? "Nunca ha entrado" : "Invitación sin aceptar"} · creada ${fecha(c.creado)}</div></div>
-      <div class="sw">${PERMISOS.map(([k, t]) => `<button class="tg${k === "bloqueado" ? " danger" : ""}${c[k] ? " on" : ""}" data-k="${k}" aria-pressed="${!!c[k]}"
+      <div class="sw">${PERMISOS.map(([k, t]) => `<button class="tg${k === "bloqueado" ? " danger" : ""}${c[k] ? " on" : ""}" data-k="${k}" aria-pressed="${!!c[k]}" title="${esc(PERMISOS.find(p => p[0] === k)[2])}"
         ${c.user_id === YO && (k === "permisos" || k === "bloqueado") ? `disabled title="No se puede quitar a sí mismo"` : ""}>${t}</button>`).join("")}</div>
       <div class="extra">${per ? `Persona vinculada: ${esc(per.nombre)}${per.carne ? " · carné " + esc(per.carne) : ""}` : "Sin persona vinculada en la lista de voluntarios/funcionarios"}</div>
     </div>`; }).join("") || `<div class="muted">Ninguna cuenta coincide.</div>`;
