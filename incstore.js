@@ -148,7 +148,7 @@ function incLocalStore(){
     return {id:m.id, name:m.name, type:m.type, updId:m.updId || null, url:urls.get(m.id), blob:m.blob}; };
   const S = {
     remote:false,
-    ready: async () => null, user: () => null, esAdmin: async () => true, handle: () => null, setHandle: async () => {}, onAuth: () => {}, signIn: async () => {}, signOut: async () => {},
+    ready: async () => null, user: () => null, esAdmin: async () => true, esJack: async () => false, handle: () => null, setHandle: async () => {}, onAuth: () => {}, signIn: async () => {}, signOut: async () => {},
     sendAlert: async () => { throw new Error("Las alertas necesitan la conexión a Supabase"); },
     smsInfo: async () => { throw new Error("Los SMS necesitan la conexión a Supabase"); }, sendSms: async () => {}, smsStatus: async () => {},
     list: () => tx(["inc"], "readonly", t => req(t.objectStore("inc").getAll()))
@@ -229,7 +229,7 @@ function incSupabaseStore(cfg){
     if (s) listen(); else if (channel) { sb.removeChannel(channel); channel = null; }
     if (was !== !!s) authFns.forEach(f => f(s));
   });
-  const signedCache = {}; let adminOf = {};
+  const signedCache = {}; let adminOf = {}, jackOf = {};
   // signed out = public read-only view: only these columns are readable (no team e-mails), no photos
   const PUB = {incidentes:"id,datos,estado,afectados,fecha,creado,actualizado", actualizaciones:"id,incidente_id,creado,texto,estado,afectados"};
   const cols = t => session ? "*" : PUB[t];
@@ -299,6 +299,11 @@ function incSupabaseStore(cfg){
     esAdmin: async () => { if (!session) return false; const u = session.user.id;
       if (!adminOf.p || adminOf.u !== u) adminOf = {u, p:sb.rpc("es_admin").then(({data, error}) => !error && !!data, () => false)};
       return adminOf.p; },
+    // the main administrator only (Jack): public.permisos_admin via puede_permisos() (supabase/permisos.sql). Used for things
+    // still in trial that only he sees, e.g. the orthophotos (Jack 2026-12-13); docenciatolima@ and other admins do not.
+    esJack: async () => { if (!session) return false; const u = session.user.id;
+      if (!jackOf.p || jackOf.u !== u) jackOf = {u, p:sb.rpc("puede_permisos").then(({data, error}) => !error && data === true, () => false)};
+      return jackOf.p; },
     save: async (inc, add = [], drop = []) => {
       const {id, estado, afectados, fecha, creado, actualizado, autor, ...datos} = inc;
       const isNew = !creado;

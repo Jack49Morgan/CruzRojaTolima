@@ -335,6 +335,8 @@ h2 button.info{vertical-align:2px}
 .seglg .sub{color:#5c6b80;font-size:11px;margin:-2px 0 3px}
 .maplegend .hd{font-weight:600;font-size:12.5px;margin-bottom:5px;white-space:nowrap}
 .maplegend .hd span{font-weight:400;color:#5c6b80;font-size:11px;margin-left:4px}
+.maplegend .lgx{float:right;margin:-3px -5px 0 8px;border:0;background:none;color:#5c6b80;font-size:14px;line-height:1;padding:2px 4px;cursor:pointer;border-radius:6px}
+.maplegend .lgx:hover{background:#0b2a5b14;color:#0b2a5b}
 .maplegend .scale{display:grid;grid-template-columns:repeat(5,auto);gap:0 10px;align-items:end}
 .maplegend .st{display:grid;justify-items:center;gap:2px;text-align:center}
 .maplegend .dr{height:24px;display:flex;align-items:flex-end}
@@ -598,6 +600,7 @@ body.smode #map{height:max(420px,calc(100vh - 150px));border-radius:6px}
 .shdot{display:inline-block;width:11px;height:11px;border-radius:50%;border:1px solid #1b1b1b}
 #shlgmore{display:none} body.sprint #shlgmore{display:block} #shlgmore .maplegend{float:none;clear:none;margin:6px 0 0}
 #shlgmore .maplegend{box-shadow:none;border:1px solid var(--line);border-left:4px solid var(--red);margin-top:6px;display:block}
+#shlgmore .maplegend .lgx{display:none}
 body.sthumb #map{position:fixed!important;left:0;top:0;width:1200px!important;height:630px!important;z-index:99999;border-radius:0}
 body.sthumb #map .leaflet-control-container{display:none}
 .shgh{display:flex;align-items:center;gap:6px;font-weight:600;margin:6px 0 2px}
@@ -905,7 +908,7 @@ const fmtPeople = n => n == null ? "sin dato" : n < 10 ? "menos de 10" : "~" + (
   </form>
 </dialog>
 <script src="vendor/supabase-2.118.0.min.js"></script>
-<script src="incstore.js?v=41"></script>
+<script src="incstore.js?v=42"></script>
 <script src="wa.js?v=1"></script>
 <script src="incexport.js?v=42"></script>
 <script src="mapexport.js?v=jpg1"></script>
@@ -4170,7 +4173,7 @@ const BASEMAPS = [
      L.tileLayer(ESRI + "Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", {maxZoom:19})])},
   // 📷 Ortofotos de la Alcaldía de Ibagué (visores MIVUC, Falcon Precision): urbana 2025 hasta zoom 21 y rural de todo el municipio;
   // fuera de Ibagué se ve la imagen de Esri (mivuc.js: MIVUC.ORTO)
-  {id:"ibg", name:"Ortofoto Ibagué (Alcaldía)", short:"Ortofoto Ibagué", src:"Ortofotos de la Alcaldía de Ibagué (MIVUC, Falcon Precision) + Esri World Imagery", dark:true,
+  {id:"ibg", jack:true, name:"Ortofoto Ibagué (Alcaldía)", short:"Ortofoto Ibagué", src:"Ortofotos de la Alcaldía de Ibagué (MIVUC, Falcon Precision) + Esri World Imagery", dark:true,
    make:() => L.layerGroup([
      MIVUC.ortoLeaflet(L, L.tileLayer(ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}", {maxNativeZoom:19, maxZoom:22,
        attribution:"Imágenes © Esri — Esri, Vantor (Maxar), Earthstar Geographics, Airbus DS, USDA, USGS, IGN"})),
@@ -4178,7 +4181,7 @@ const BASEMAPS = [
   // 🛰️ Ortoimágenes del IGAC (Colombia en Mapas; igac-orto.js): todo el Tolima a 3 m (PlanetScope, 23 ene 2025) y, desde zoom 12,
   // las ortofotos de 10 a 50 cm de municipios, cabeceras y centros poblados encima. Servidas directo del IGAC (lentas: 3-7 s por tesela).
   // Fuera del Tolima, la imagen de Esri.
-  {id:"igac", name:"Ortoimágenes IGAC (3 m + 10-50 cm)", short:"Ortoimágenes IGAC", src:"IGAC, Colombia en Mapas: Ortoimagen del Tolima 2025 (3 m) y ortofotos municipales de 10-50 cm + Esri World Imagery", dark:true,
+  {id:"igac", jack:true, name:"Ortoimágenes IGAC (3 m + 10-50 cm)", short:"Ortoimágenes IGAC", src:"IGAC, Colombia en Mapas: Ortoimagen del Tolima 2025 (3 m) y ortofotos municipales de 10-50 cm + Esri World Imagery", dark:true,
    make:() => L.layerGroup([
      L.tileLayer(ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}", {maxNativeZoom:19, maxZoom:22,
        attribution:"Imágenes © Esri — Esri, Vantor (Maxar), Earthstar Geographics, Airbus DS, USDA, USGS, IGN"}),
@@ -4189,8 +4192,11 @@ const BASEMAPS = [
     {id:"gsat", name:"Google · Satélite", short:"Google Satélite", src:"Google", dark:true, make:() => googleBase("satellite")},
     {id:"ghyb", name:"Google · Híbrido", short:"Google Híbrido", src:"Google", dark:true, make:() => googleBase("satellite", ["layerRoadmap"])},
     {id:"gter", name:"Google · Relieve", short:"Google Relieve", src:"Google", make:() => googleBase("terrain", ["layerRoadmap"])}] : [])];
+// Orthophotos (bases marked jack): still in trial, only Jack sees them (IncStore.esJack(), Jack 2026-12-13); for anyone
+// else a saved or shared orthophoto base falls back to the Esri satellite image
+let JACK = false;
 // a base map id from a shared link or a saved choice; Google ones fall back to Esri when no key is set
-const baseOf = id => BASEMAPS.find(b => b.id === id) || BASEMAPS.find(b => b.id === (/^g(sat|hyb)$/.test(id || "") ? "sat" : "osm"));
+const baseOf = id => BASEMAPS.find(b => b.id === id && (!b.jack || JACK)) || (BASEMAPS.some(b => b.id === id && b.jack) ? BASEMAPS.find(b => b.id === "sat") : null) || BASEMAPS.find(b => b.id === (/^g(sat|hyb)$/.test(id || "") ? "sat" : "osm"));
 const BASE_PREF = "satTolima.base";
 let CUR_BASE = "osm", setBase = () => {};
 // 🛰️ Date of the satellite image: while "Imagen satelital" is the base map, a small label (bottom left) says when the
@@ -4275,7 +4281,7 @@ function initFechaImagen(map){
       el.hidden = false;
     } catch (e) { if (id === seq) el.hidden = true; } }
   // 📋 always visible at the end of the label: opens the list of every orthophoto with its resolution and date
-  new MutationObserver(() => { if (el && !el.querySelector(".verorto")) el.insertAdjacentHTML("beforeend", ` <span class="verorto" role="button" title="Todas las ortofotos: resolución, fecha de toma y área">📋 Datos</span>`); })
+  new MutationObserver(() => { if (el && JACK && !el.querySelector(".verorto")) el.insertAdjacentHTML("beforeend", ` <span class="verorto" role="button" title="Todas las ortofotos: resolución, fecha de toma y área">📋 Datos</span>`); })
     .observe(el, {childList:true});
   const pide = () => { clearTimeout(timer); timer = setTimeout(pedir, 500); };
   map.on("moveend baselayerchange", pide); pide();
@@ -4792,7 +4798,7 @@ function renderMap(){
     initMapFull(map);
     // base maps (see BASEMAPS); the dashboard remembers the last one chosen on this device, a shared map uses the link's
     const BASES = {}, baseLayer = new Map();
-    for (const b of BASEMAPS) { b.layer = b.make(); BASES[b.name] = b.layer; baseLayer.set(b.layer, b); }
+    for (const b of BASEMAPS) { b.layer = b.make(); if (!b.jack) BASES[b.name] = b.layer; baseLayer.set(b.layer, b); }
     { let saved = null; if (!SHARE) try { saved = localStorage.getItem(BASE_PREF); } catch (e) {}
       const b0 = baseOf(SHARE ? SHARE.b : saved); CUR_BASE = b0.id; SATBASE = !!b0.dark; b0.layer.addTo(map); }
     // municipal boundaries (hover shows the name) and the department outline
@@ -4906,13 +4912,13 @@ function renderMap(){
       // satellite images and orthophotos (bases marked dark) go in their own category below the maps (Jack 2026-12-13)
       const imgs = [...this._baseLayersList.querySelectorAll("label")].filter(lab => {
         const inp = lab.querySelector("input"), lay = inp && this._getLayer(inp.layerId); return lay && baseLayer.get(lay.layer)?.dark; });
-      if (imgs.length) { const ih = document.createElement("div"); ih.className = "lgrp"; ih.textContent = "Imágenes satelitales / Ortofotos";
+      if (imgs.length) { const ih = document.createElement("div"); ih.className = "lgrp"; ih.textContent = JACK ? "Imágenes satelitales / Ortofotos" : "Imágenes satelitales";
         this._baseLayersList.append(ih); imgs.forEach(lab => this._baseLayersList.append(lab));
         // the emergency images (Vantor, Planet; admins only) are a checkbox on top of the map, but belong here too
         for (const lab of [...this._overlaysList.children]) { const inp = lab.querySelector("input");
           if (inp && groupOf.get(inp.layerId) === "Imágenes satelitales") this._baseLayersList.append(lab); } }
-      const ob = document.createElement("button"); ob.type = "button"; ob.className = "lorto"; ob.textContent = "📋 Ortofotos: resolución, fecha y áreas";
-      ob.onclick = e => { e.stopPropagation(); this.collapse(); abrirOrtofotos(); }; this._baseLayersList.append(ob);
+      if (JACK) { const ob = document.createElement("button"); ob.type = "button"; ob.className = "lorto"; ob.textContent = "📋 Ortofotos: resolución, fecha y áreas";
+        ob.onclick = e => { e.stopPropagation(); this.collapse(); abrirOrtofotos(); }; this._baseLayersList.append(ob); }
       for (const lab of [...this._overlaysList.children]) {
         const inp = lab.querySelector("input"); if (!inp) continue;
         const gname = groupOf.get(inp.layerId) || "Emergencias";
@@ -4929,20 +4935,34 @@ function renderMap(){
     if (!SHARE || SHARE.L.includes("inc")) {   // in a shared map only when chosen; vehicle positions never
       initIncidents(map, ctrl); const inc = ctrl._layers.find(o => o.name === "Emergencias registradas"); if (inc) inc.layer._shId = "inc"; }
     if (!SHARE) window.initUbicaciones?.(map, ctrl);
-    // Imágenes de emergencia (Vantor, Planet): for now only the administrators (public.admins, checked by the database)
-    // see it in the layer list, while it is being made easier to use; never in shared maps
-    if (!SHARE && typeof IncStore !== "undefined") {
+    // "Imágenes satelitales / Ortofotos": the orthophoto bases (Alcaldía de Ibagué, IGAC), their 📋 list and the emergency
+    // images (Vantor, Planet) are still in trial, so only Jack sees them (IncStore.esJack(): public.permisos_admin; Jack 2026-12-13).
+    // The Esri satellite image stays for everyone. Never in shared maps.
+    if (!SHARE && typeof IncStore !== "undefined" && IncStore.esJack) {
       const isL = buildImgSatLayer(), isLab = `Imágenes de emergencia (Vantor, Planet) ${infoBtn("imgsat", "imágenes satelitales de emergencia")}`;
       isL._shId = "imgsat"; groupOf.set(L.stamp(isL), "Imágenes satelitales"); let isOn = false;
-      const isSync = async () => { const adm = !!IncStore.user() && await IncStore.esAdmin().catch(() => false);
-        if (adm && !isOn) { ctrl.addOverlay(isL, isLab); isOn = true; }
-        else if (!adm && isOn) { ctrl.removeLayer(isL); map.removeLayer(isL); isOn = false; } };
-      IncStore.ready().then(isSync, () => {}); IncStore.onAuth(isSync);
+      const jackBases = BASEMAPS.filter(b => b.jack);
+      const jkSync = async () => { const j = !!IncStore.user() && await IncStore.esJack().catch(() => false);
+        if (j === isOn) return; JACK = j; isOn = j;
+        if (j) { for (const b of jackBases) ctrl.addBaseLayer(b.layer, b.name); ctrl.addOverlay(isL, isLab);
+          let saved = null; try { saved = localStorage.getItem(BASE_PREF); } catch (e) {}
+          if (jackBases.some(b => b.id === saved) && CUR_BASE === "sat") setBase(saved); }
+        else { const back = jackBases.some(b => b.id === CUR_BASE);
+          if (back) { const cur = BASEMAPS.find(b => b.id === CUR_BASE), sat = BASEMAPS.find(b => b.id === "sat");
+            let pref = null; try { pref = localStorage.getItem(BASE_PREF); } catch (e) {}
+            map.removeLayer(cur.layer); sat.layer.addTo(map); map.fire("baselayerchange", {layer:sat.layer, name:sat.name});
+            try { if (pref) localStorage.setItem(BASE_PREF, pref); } catch (e) {} }   // Jack gets his orthophoto back when he signs in
+          for (const b of jackBases) ctrl.removeLayer(b.layer); ctrl.removeLayer(isL); map.removeLayer(isL);
+          document.querySelectorAll(".fechaimg .verorto").forEach(x => x.remove()); }
+        ctrl._update(); };
+      IncStore.ready().then(jkSync, () => {}); IncStore.onAuth(jkSync);
     }
     const lg = L.control({position:"bottomleft"});
     lg.onAdd = () => { const d = L.DomUtil.create("div", "maplegend");
-      d.innerHTML = `<div class="hd">Lluvia últimas 24 h <span>mm</span></div><div class="scale">`
+      d.innerHTML = `<div class="hd"><button type="button" class="lgx" title="Cerrar" aria-label="Cerrar la leyenda de lluvia">✕</button>Lluvia últimas 24 h <span>mm</span></div><div class="scale">`
         + RBINS.map(b => `<div class="st"><span class="dr">${triSvg(b.color, b.size, b.max === 0 ? "#8a97a8" : "#0b2a5b", 1.2)}</span><b>${b.short}</b><span class="lg-l">${b.label}</span></div>`).join("") + `</div>`;
+      // ✕ closes the box until the page is opened again (Jack 2026-12-13)
+      d.querySelector(".lgx").onclick = e => { L.DomEvent.stop(e); lg.remove(); };
       L.DomEvent.disableClickPropagation(d); return d; };
     if (!SHARE || SHARE.L.includes("est")) lg.addTo(map);
     if (SHARE) shareAfterMap({ctrl, hl:shHl, adds:shAdd});
