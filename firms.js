@@ -1,5 +1,6 @@
 // Focos de calor: NASA FIRMS (VIIRS, MODIS) + GOES-19 (geoestacionario), with a time control.
-// Data: focos.json, built every 10 minutes by .github/workflows/focos-firms.yml (tools/firms_focos.py) on the branch focos-datos.
+// Data: focos.json, built every 5 minutes by .github/workflows/focos-firms.yml (tools/firms_focos.py) on the branch focos-datos,
+// plus a direct reading of NASA FIRMS for the last 2 days (loadDirect) so new fires show as soon as FIRMS has them.
 // Row: [lat, lon, t (minutes since 1970 UTC), sat, conf, frp (MW) | null, dn ("D"/"N"/"")]
 // Used by index.html (Clima actual > Focos de calor) and operativo.html (Planificación de operativo, Capas).
 (function(){
@@ -37,13 +38,71 @@
 .firmsctl.fmin .fbody{display:none}
 @media (prefers-color-scheme:dark){.legend .firms .fbtn{background:#1f2630;color:#e8eaed;border-color:#3a4350}}`;
   if (!document.getElementById("firms-css")) { const st = document.createElement("style"); st.id = "firms-css"; st.textContent = CSS; document.head.appendChild(st); }
+  // Direct reading from NASA FIRMS in the browser (the same keyless service the FIRMS viewer uses when you click the map;
+  // it allows other sites), for the last 2 days, so a new fire shows within minutes of FIRMS having it even if the GitHub
+  // Action that builds focos.json is late. 4 circles of 1° radius cover Tolima. If FIRMS does not answer, focos.json alone is used.
+  const FIRMS_API = "https://firms.modaps.eosdis.nasa.gov/api/identify/csv/";
+  const DIRECT = [["VIIRS_NOAA20_NRT/N20", "N20"], ["VIIRS_NOAA21_NRT/N21", "N21"], ["MODIS_NRT/A", "MODIS-A"], ["MODIS_NRT/T", "MODIS-T"], ["GOES_NRT/G19", "G19"]];
+  const CIRC = [[-75.75, 3.45], [-74.85, 3.45], [-75.75, 4.75], [-74.85, 4.75]];
+  let direct = null, directAt = 0, directBusy = null;
+  async function loadDirect(){
+    const ymd = ms => new Date(ms).toISOString().slice(0, 10), rng = ymd(Date.now() - 864e5) + ".." + ymd(Date.now());
+    const jobs = [];
+    for (const [path, sat] of DIRECT) for (const [lon, lat] of CIRC) jobs.push((async () => {
+      const r = await fetch(`${FIRMS_API}${path}/${rng}/${lon},${lat},1`);
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      const lines = (await r.text()).trim().split("\n"), h = lines.shift().split(","), ix = k => h.indexOf(k), out = [];
+      for (const l of lines) {
+        const c = l.split(","), satRow = c[ix("satellite")];
+        if (sat === "G19" && satRow !== "G19") continue;   // the GOES service also gives GOES-18 (West)
+        const lat = +c[ix("latitude")], lon = +c[ix("longitude")], t = Date.parse(c[ix("acquire_time")].replace(" ", "T") + "Z");
+        if (!isFinite(lat) || !isFinite(lon) || !isFinite(t)) continue;
+        const cf = c[ix("confidence")], fr = parseFloat(c[ix("frp")]);
+        out.push([+lat.toFixed(4), +lon.toFixed(4), Math.floor(t / 6e4), sat,
+          sat === "G19" || sat.startsWith("MODIS") ? Math.round(parseFloat(cf)) : (cf || "n").slice(0, 1).toLowerCase(),
+          isFinite(fr) && fr >= 0 ? Math.round(fr * 10) / 10 : null, sat === "G19" ? "" : (c[ix("daynight")] || "").slice(0, 1)]);
+      }
+      return out;
+    })());
+    const res = await Promise.allSettled(jobs), rows = res.filter(x => x.status === "fulfilled").flatMap(x => x.value);
+    if (!res.some(x => x.status === "fulfilled")) throw new Error("FIRMS no respondió");
+    return {rows, ok:res.filter(x => x.status === "fulfilled").length, n:res.length};
+  }
+  async function getDirect(force){
+    if (direct && (!force || Date.now() - directAt < 4 * 6e4) && Date.now() - directAt < 10 * 6e4) return direct;
+    if (!directBusy) directBusy = loadDirect().then(d => { direct = d; directAt = Date.now(); return d; }).finally(() => { directBusy = null; });
+    try { return await directBusy; } catch (e) { return direct; }   // keep the last good reading
+  }
+  // adds the direct rows that focos.json does not have yet; a GOES pixel takes the position already used for that pixel
+  function merge(base, extra){
+    const key = r => `${r[3]}|${r[2]}|${Math.round(r[0] * 500)}|${Math.round(r[1] * 500)}`, seen = new Set(base.map(key));
+    const gpx = base.filter(r => r[3] === "G19"), out = base.slice();
+    let added = 0;
+    for (const r0 of extra) {
+      let r = r0;
+      if (r[3] === "G19") {
+        const q = gpx.find(g => Math.abs(g[0] - r[0]) < .012 && Math.abs(g[1] - r[1]) < .012);
+        if (q) r = [q[0], q[1], ...r.slice(2)];
+        if (gpx.some(g => g[2] === r[2] && g[0] === r[0] && g[1] === r[1])) continue;
+        gpx.push(r);
+      } else if (base.some(b => b[3] === r[3] && Math.abs(b[2] - r[2]) <= 1 && Math.abs(b[0] - r[0]) < .003 && Math.abs(b[1] - r[1]) < .003)) continue;
+      if (seen.has(key(r))) continue;
+      seen.add(key(r)); out.push(r); added++;
+    }
+    return {rows:out, added};
+  }
+
   let cache = null, cacheAt = 0;
   async function load(force){
-    if (cache && !force && Date.now() - cacheAt < 5 * 6e4) return cache;
-    const r = await fetch(URL + "?t=" + Math.floor(Date.now() / 3e5), {cache:"no-store"});
-    if (!r.ok) throw new Error("HTTP " + r.status);
-    const j = await r.json();
-    j.f = (j.f || []).map(x => { const ms = x[2] * 6e4; return {r:x, lat:x[0], lon:x[1], ms, sat:x[3], fam:fam(x[3]), frp:x[5], dn:x[6]}; });
+    if (cache && !force && Date.now() - cacheAt < 4 * 6e4) return cache;
+    const [js, dr] = await Promise.allSettled([
+      fetch(URL + "?t=" + Math.floor(Date.now() / 6e4), {cache:"no-store"}).then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }),
+      getDirect(force)]);
+    if (js.status !== "fulfilled" && !(dr.status === "fulfilled" && dr.value)) throw (js.reason || new Error("sin datos"));
+    const j = js.status === "fulfilled" ? js.value : {f:[], sinJson:true}, d = dr.status === "fulfilled" ? dr.value : null;
+    const m = d ? merge(j.f || [], d.rows) : {rows:j.f || [], added:0};
+    j.directo = d ? {at:directAt, added:m.added, ok:d.ok, n:d.n} : null;
+    j.f = m.rows.map(x => { const ms = x[2] * 6e4; return {r:x, lat:x[0], lon:x[1], ms, sat:x[3], fam:fam(x[3]), frp:x[5], dn:x[6]}; });
     cache = j; cacheAt = Date.now(); return j;
   }
 
@@ -148,18 +207,29 @@
       // always show every sensor, also with 0, so "no GOES detections" is not mistaken for "GOES missing"
       const gh = data.fuentes?.goes_hasta ? Date.parse(data.fuentes.goes_hasta) : null;
       sum.innerHTML += `<br>${FAM.filter(([k]) => st.fams[k]).map(([k]) => `${k}: <b>${by[k] || 0}</b>${k === "GOES" && gDet > (by.GOES || 0) ? ` ${by.GOES === 1 ? "píxel" : "píxeles"} (${gDet} detecciones)` : ""}`).join(" · ")}`
-        + ` <span class="sub">· FIRMS leído a las ${fmtS(Date.parse(data.gen))}${gh ? ` · última imagen GOES ${fmtS(gh)}` : ""}.</span>`
+        + estado(data, gh)
         + (st.fams.GOES && !by.GOES ? `<br><span class="sub">GOES-19 revisa cada 10 minutos, pero solo ve fuegos grandes o muy calientes (píxel de 2 km); con lluvia y quemas pequeñas es normal que no marque nada.</span>` : "");
+    }
+    // how fresh the data is: copy made by the GitHub Action (focos.json) and the direct reading from FIRMS
+    function estado(d, gh){
+      const now = Date.now(), gen = d.gen ? Date.parse(d.gen) : null, lag = gen ? (now - gen) / 6e4 : 1e9, dir = d.directo;
+      const ageTxt = ms => `${fmtS(ms)} (${ago((now - ms) / 36e5)})`;
+      let t = `<br><span class="sub">Actualizado: ${dir ? `<b>NASA FIRMS consultado directamente ${ageTxt(dir.at)}</b>${dir.ok < dir.n ? ` (${dir.n - dir.ok} de ${dir.n} consultas sin respuesta)` : ""}${dir.added ? ` · ${dir.added} ${dir.added === 1 ? "detección nueva" : "detecciones nuevas"} que aún no estaban en la copia` : ""} · ` : ""}`
+        + `copia de 7 días ${gen ? ageTxt(gen) : "no disponible"}${gh ? ` · última imagen GOES leída ${fmtS(gh)}` : ""}.</span>`;
+      if (!dir && lag > 30) t += `<br><span style="color:#b35900;font-weight:600">⚠ Los datos tienen ${ago(lag / 60).replace("hace ", "")} de retraso y no se pudo consultar NASA FIRMS directamente. Revise también el <a href="https://firms.modaps.eosdis.nasa.gov/map/#d:24hrs;@-75.2,4.0,9.0z" target="_blank" rel="noopener">visor de NASA FIRMS</a>.</span>`;
+      return t + `<br><span class="sub">Los satélites VIIRS/MODIS pasan unas 4 veces al día y NASA publica sus focos 1 a 3 horas después de la pasada; GOES-19 llega a los 10-20 minutos.</span>`;
     }
     async function refresh(force){
       try { data = await load(force); if (box && !box.querySelector(".firms")) ui(); else if (box) { const rg = box.querySelector(".frange"); rg.max = Math.ceil(Date.now() / 6e5) * 6e5; if (st.live) rg.value = rg.max; } draw(); }
       catch (e) { if (box) { if (!box.querySelector(".firms")) ui(); box.querySelector(".fsum").textContent = "No se pudieron cargar los focos de calor (FIRMS / GOES). Se intentará de nuevo en unos minutos."; } }
       if (box && opt.box) box.hidden = false;
     }
+    // back on the tab after a while (phone in the pocket, other tab): read again at once
+    const onVis = () => { if (!document.hidden && Date.now() - cacheAt > 3 * 6e4) refresh(true); };
     g.on("add", () => {
       if (ctl) { ctl.addTo(map); box = ctl.getContainer(); }
-      ui(); refresh(); timer = setInterval(() => refresh(true), 10 * 6e4); });
-    g.on("remove", () => { clearInterval(timer); stop(); if (ctl) { ctl.remove(); box = null; } else if (box) box.hidden = true; });
+      ui(); refresh(); timer = setInterval(() => { if (!document.hidden) refresh(true); }, 5 * 6e4); document.addEventListener("visibilitychange", onVis); });
+    g.on("remove", () => { clearInterval(timer); document.removeEventListener("visibilitychange", onVis); stop(); if (ctl) { ctl.remove(); box = null; } else if (box) box.hidden = true; });
     g.points = async (bounds) => { const d = await load(); return d.f.filter(p => !bounds || bounds.contains([p.lat, p.lon])); };
     return g;
   }

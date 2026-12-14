@@ -4,10 +4,15 @@ name: Focos de calor (NASA FIRMS + GOES-19)
 # surroundings. Publishes focos.json on the branch "focos-datos" (one commit, replaced each run, so main's history and
 # the Pages deploys are not touched). The map and Planificación de operativo read
 # https://raw.githubusercontent.com/<repo>/focos-datos/focos.json. No key or secret needed.
-# GitHub can run scheduled jobs a few minutes late.
+#
+# GitHub's own schedule is not reliable here (in December 2026 the "every 10 minutes" cron ran about twice a day, so the
+# map showed fires 6+ hours late). So each run stays alive for about 5 h 40 min, refreshing every 5 minutes, and before
+# it ends it starts the next run itself (workflow_dispatch is allowed with the built-in token), as fews-niveles.yml does.
+# The hourly schedule only restarts the chain if it ever breaks. The browser also asks FIRMS directly for the last
+# 2 days (firms.js), so a late run here does not hide new fires. Public repository: Actions minutes are free.
 on:
   schedule:
-    - cron: "2-59/10 * * * *"
+    - cron: "11 * * * *"
   workflow_dispatch:
   push:
     branches: [main]
@@ -16,32 +21,45 @@ on:
       - tools/firms_focos.py
 permissions:
   contents: write
+  actions: write
 concurrency:
   group: focos-firms
-  cancel-in-progress: false
+  cancel-in-progress: true   # a new run (push, restart) replaces the running loop at once
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 355
     steps:
       - uses: actions/checkout@v4
-      - name: Leer la copia anterior (focos GOES ya leídos)
-        run: |
-          git fetch --depth=1 origin focos-datos 2>/dev/null && git show FETCH_HEAD:focos.json > "$RUNNER_TEMP/anterior.json" || echo '{}' > "$RUNNER_TEMP/anterior.json"
       - name: Instalar lector de NetCDF
         run: pip install --quiet netCDF4 numpy
-      - name: Consultar FIRMS y GOES-19
-        run: python3 tools/firms_focos.py "$RUNNER_TEMP/anterior.json" "$RUNNER_TEMP/salida/focos.json"
-      - name: Publicar en la rama focos-datos
+      - name: Leer FIRMS y GOES-19 cada 5 minutos y publicar en la rama focos-datos
         env:
           TOKEN: ${{ github.token }}
         run: |
-          cd "$RUNNER_TEMP"
-          [ -f salida/focos.json ] || { echo "Nada que publicar."; exit 0; }
-          cd salida
-          git init -q -b focos-datos
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add focos.json
-          git commit -q -m "Focos de calor (FIRMS, GOES-19)"
-          git push -q -f "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" focos-datos
+          W="$RUNNER_TEMP"
+          git fetch --depth=1 origin focos-datos 2>/dev/null && git show FETCH_HEAD:focos.json > "$W/anterior.json" || echo '{}' > "$W/anterior.json"
+          END=$(( $(date +%s) + 340*60 ))
+          N=0
+          while [ "$(date +%s)" -lt "$END" ]; do
+            # the 7-day FIRMS files at the start and every hour; in between the small 24 h files (merged with what was read)
+            if [ $(( N % 12 )) -eq 0 ]; then export FIRMS_PERIODO=7d; else export FIRMS_PERIODO=24h; fi
+            rm -rf "$W/salida"
+            if python3 tools/firms_focos.py "$W/anterior.json" "$W/salida/focos.json" > "$W/log.txt" 2>&1 && [ -f "$W/salida/focos.json" ]; then
+              tail -1 "$W/log.txt"
+              cp "$W/salida/focos.json" "$W/anterior.json"
+              ( cd "$W/salida" && git init -q -b focos-datos \
+                && git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" add focos.json \
+                && git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Focos de calor (FIRMS, GOES-19) $(date -u +%FT%RZ)" \
+                && git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" focos-datos ) && echo "  publicado $(date -u +%T) ($FIRMS_PERIODO)"
+            else
+              echo "Falló la lectura $(date -u +%T)"; tail -5 "$W/log.txt"
+            fi
+            N=$(( N + 1 ))
+            sleep 300
+          done
+      - name: Encadenar la siguiente ejecución
+        if: success() || failure()   # not when someone cancels it or a newer run replaces it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run focos-firms.yml --repo "${{ github.repository }}" --ref main

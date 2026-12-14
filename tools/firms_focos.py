@@ -16,6 +16,7 @@ Sources (no key needed):
     from NOAA's open bucket on AWS. These are the same NOAA FDC detections FIRMS shows as "GOES East (NOAA FDC)".
     Each run reads only the files that came out since the previous run (key kept in "goes_ult").
 
+FIRMS_PERIODO=24h reads the small 24-hour files instead and keeps the earlier polar detections of the previous JSON.
 Usage: firms_focos.py <previous.json or missing> <out.json>
 Offline test: FIRMS_CSV_DIR=<dir with the CSV files> skips the FIRMS download; GOES_MAX_FILES limits GOES files read.
 """
@@ -63,7 +64,9 @@ def tmin(dt):
 def firms_rows():
     out, ok = [], []
     local = os.environ.get("FIRMS_CSV_DIR")
+    per = "24h" if os.environ.get("FIRMS_PERIODO") == "24h" else "7d"
     for sat0, path in FIRMS_FILES:
+        path = path.replace("_7d.csv", f"_{per}.csv")
         name = path.rsplit("/", 1)[1]
         try:
             raw = open(os.path.join(local, name), "rb").read() if local else get(f"{FIRMS}/{path}", timeout=120)
@@ -210,9 +213,11 @@ def main():
     cutoff = tmin(now - timedelta(days=KEEP_DAYS))
 
     polar, ok = firms_rows()
-    # a FIRMS file that failed this run keeps the detections of the previous run for that satellite
+    # a FIRMS file that failed this run keeps the detections of the previous run for that satellite; with the small
+    # 24 h files (FIRMS_PERIODO=24h) every earlier detection is kept too (NRT detections are not withdrawn)
     fam = lambda s: "MODIS" if s.startswith("MODIS") else s  # noqa: E731
-    kept_polar = [r for r in prev.get("f", []) if r[3] != "G19" and fam(r[3]) not in ok]
+    keep_all = os.environ.get("FIRMS_PERIODO") == "24h"
+    kept_polar = [r for r in prev.get("f", []) if r[3] != "G19" and (keep_all or fam(r[3]) not in ok)]
 
     try:
         # goes_v 2: the first run reads GOES_BACKFILL_H hours back (version 1 only read 6 h)
