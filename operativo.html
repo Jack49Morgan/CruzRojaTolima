@@ -33,7 +33,8 @@
 <script src="sol3d.js?v=1" data-export="drop" defer></script>
 <script src="mivuc.js?v=5" data-export="drop" defer></script>
 <script src="modelo3d.js?v=1" data-export="drop" defer></script>
-<script src="edif3d.js?v=12" data-export="drop" defer></script>
+<script src="humo3d.js?v=1" data-export="drop" defer></script>
+<script src="edif3d.js?v=13" data-export="drop" defer></script>
 <style>
 :root{
   --bg:#f4f6f5; --panel:#fff; --fg:#17221f; --muted:#5c6b66; --line:#d6dcda;
@@ -1379,7 +1380,10 @@ function capas3D(){
   const ley = legendItems();
   if (EVS.length) EVS.forEach((v, n) => ley.unshift({sym:`<div class="evpin" style="--c:${esc(v.color || "#616161")}">🚨${EVS.length > 1 ? `<i>${n + 1}</i>` : ""}</div>`,
     n:`Evento${EVS.length > 1 ? " " + (n + 1) : ""}: ${v.titulo || ""}`}));
-  return {titulo:plan.titulo || "Plan", feats:{type:"FeatureCollection", features:feats}, marks, imgs, ley};
+  // 💨 humo: los eventos de incendio forestal vinculados con punto (humo3d.js)
+  const fuegos = EVS.filter(v => /incendio forestal/i.test(v.tipoN || "") && Array.isArray(v.punto)).map(v => ({lat:+v.punto[0], lon:+v.punto[1], n:v.titulo || "Incendio forestal",
+    ha:v.ha || null}));
+  return {titulo:plan.titulo || "Plan", feats:{type:"FeatureCollection", features:feats}, marks, imgs, ley, fuegos};
 }
 function abrirIncendio(){
   if (!window.VientoTerreno) return;
@@ -2433,7 +2437,7 @@ function evVista(inc, ups){
     estadoN:INC_ESTADOS[inc.estado] || inc.estado || "", municipio:inc.municipio || "", lugar:inc.lugar || "", fecha:inc.fecha || null, fechaTxt:IncUtil.fechaEv ? IncUtil.fechaEv(inc) : "",
     desc:inc.descripcion || "", aff:IncUtil.afectIconos(inc), imp:IncUtil.impacto(inc), resp:IncUtil.respCR(inc), registra:IncUtil.registra(inc) || "",
     noticias:IncUtil.noticias ? IncUtil.noticias(inc) : [],
-    punto:inc.punto || null, geo:inc.geo || null, practica:!!inc.practica, actualizado:inc.actualizado || null,
+    punto:inc.punto || null, geo:inc.geo || null, ha:+inc.datos?.ha || null, practica:!!inc.practica, actualizado:inc.actualizado || null,
     ups:[...ups].sort((a, b) => a.creado < b.creado ? 1 : -1).map(u => ({id:u.id, creado:u.creado, texto:u.texto || "",
       estadoN:u.estado ? INC_ESTADOS[u.estado] || u.estado : "", afect:u.afectados ? IncUtil.afect(u.afectados) : "", autor:u.autor ? IncUtil.autor(u.autor) : ""}))};
 }

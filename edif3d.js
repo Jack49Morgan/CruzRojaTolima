@@ -31,7 +31,7 @@
   const fmt = n => Math.round(n).toLocaleString("es-CO");
   const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;"}[c]));
 
-  let mlP = null, dataP = null, m = null, sol3 = null, el = null, base = "osm", pending = null, verEdif = true, leyCerrada = false, VB = null, carga = 0;
+  let mlP = null, dataP = null, m = null, sol3 = null, humo = null, el = null, base = "osm", pending = null, verEdif = true, leyCerrada = false, VB = null, carga = 0;
   // sources on/off, remembered on this device: 🏛️ pisos reales del Observatorio Catastral (mivuc.js) and 🏠 Google/Microsoft/OSM
   const SRC = {cat:true, huellas:true};
   try { const g = JSON.parse(localStorage.getItem("satTolima.edif3d.src") || "null"); if (g) Object.assign(SRC, g); else if (localStorage.getItem("satTolima.cat3d") === "0") SRC.cat = false; } catch (e) {}
@@ -172,12 +172,14 @@
 #edif3d .e3ep label.off{opacity:.5}#edif3d .e3ep select{font:inherit;padding:6px;border-radius:8px;border:1px solid #c9d1d8;background:#fff;color:#17221f;width:100%}
 #edif3d .e3ep .e3eh{display:flex;justify-content:space-between;align-items:center}#edif3d .e3ep .e3eh button{background:none;border:0;color:#555;font-size:18px;padding:0 4px}
 #edif3d .e3ep .e3es{font-size:11.5px;color:#5f6c78;line-height:1.35}
+#edif3d .e3o button.e3hum.on{background:#ffb27a;color:#3b1600;border-color:#ffb27a}#edif3d .e3o button.e3hum.hay:not(.on){border-color:#ff9a4d;box-shadow:0 0 0 1px #ff9a4d}
+#edif3d .humo-on .e3h{display:none}@media (max-width:600px){#edif3d .humo-on .e3p,#edif3d .humo-on .e3l,#edif3d .humo-on .e3lo{display:none}}
 #edif3d .e3o button.e3sol.on{background:#ffd27a;color:#3b2500;border-color:#ffd27a}
 #edif3d .sol-on .e3h{display:none}
 @media (max-width:1000px){#edif3d .sol-on .e3l,#edif3d .sol-on .e3lo{display:none}}
 @media (max-width:600px){#edif3d .e3ep{right:10px;left:10px;width:auto;top:8px;max-height:62%}#edif3d .e3ep .e3es{display:none}#edif3d .e3h{display:none}#edif3d .e3b{flex-wrap:nowrap;overflow-x:auto;width:100%;scrollbar-width:none}#edif3d .e3b button{white-space:nowrap}#edif3d .e3l{font-size:11px;padding:6px 8px}}
 </style>
-<div class="e3t"><button type="button" class="e3x">← Volver al mapa</button><b>🏙️ Edificaciones en 3D</b><span class="e3o"><button type="button" class="e3ed on" title="Edificaciones: catastro de Ibagué y Google/OpenStreetMap (prender o apagar cada una) y el área a cargar">🏠 Edificaciones ▾</button><button type="button" class="e3m3d" hidden title="Modelo 3D fotográfico de Ibagué 2025 de la Alcaldía (MIVUC, Falcon Precision) en esta misma vista, en lugar de los bloques de edificaciones">🛩️ Modelo 3D</button><button type="button" class="e3sol" title="Luz del sol a cualquier fecha y hora: sombras de edificaciones y montañas, amanecer y atardecer">☀️ Sol</button><button type="button" class="e3no" title="Girar el mapa para que el norte quede arriba">⬆ Norte</button><button type="button" class="e3cap" title="Guardar una imagen de esta vista con el emblema de la Cruz Roja Seccional Tolima">📷 Imagen</button></span><span class="e3b">${BASES.map(b => `<button type="button" data-b="${b.id}">${esc(b.n)}</button>`).join("")}</span></div>
+<div class="e3t"><button type="button" class="e3x">← Volver al mapa</button><b>🏙️ Edificaciones en 3D</b><span class="e3o"><button type="button" class="e3ed on" title="Edificaciones: catastro de Ibagué y Google/OpenStreetMap (prender o apagar cada una) y el área a cargar">🏠 Edificaciones ▾</button><button type="button" class="e3m3d" hidden title="Modelo 3D fotográfico de Ibagué 2025 de la Alcaldía (MIVUC, Falcon Precision) en esta misma vista, en lugar de los bloques de edificaciones">🛩️ Modelo 3D</button><button type="button" class="e3hum" title="Humo de un incendio forestal: hacia dónde y a qué altura va con el viento pronosticado, y dónde llega al suelo (orientativo)">💨 Humo</button><button type="button" class="e3sol" title="Luz del sol a cualquier fecha y hora: sombras de edificaciones y montañas, amanecer y atardecer">☀️ Sol</button><button type="button" class="e3no" title="Girar el mapa para que el norte quede arriba">⬆ Norte</button><button type="button" class="e3cap" title="Guardar una imagen de esta vista con el emblema de la Cruz Roja Seccional Tolima">📷 Imagen</button></span><span class="e3b">${BASES.map(b => `<button type="button" data-b="${b.id}">${esc(b.n)}</button>`).join("")}</span></div>
 <div class="e3m"><div id="edif3dmap" style="position:absolute;inset:0"></div><div class="e3p" hidden></div><div class="e3ep" hidden></div>
 <button type="button" class="e3lo" hidden>🏠 Altura de las edificaciones</button><div class="e3l"><button type="button" class="e3lx" title="Cerrar">✕</button><b>Altura de las edificaciones</b><div class="e3g"></div><div class="e3k">${RAMP.map(r => `<span>${r[0]}${r === RAMP[RAMP.length - 1] ? "+" : ""} m</span>`).join("")}</div><div class="e3n">Cargando…</div></div>
 <div class="e3h">Girar e inclinar: clic derecho y arrastrar · en celular, dos dedos</div></div>`;
@@ -188,14 +190,17 @@
     el.querySelector(".e3lx").onclick = () => { leyCerrada = true; pintarEdif(); };
     el.querySelector(".e3lo").onclick = () => { leyCerrada = false; pintarEdif(); };
     el.querySelector(".e3sol").onclick = () => { if (!m || !window.Sol3D) return; sol3 ||= Sol3D.attach(m, el.querySelector(".e3m"), {edif:() => verEdif ? FC : null,
-      onToggle:v => el.querySelector(".e3sol").classList.toggle("on", v)}); sol3.toggle(); };
+      onToggle:v => el.querySelector(".e3sol").classList.toggle("on", v)}); if (sol3.toggle() && innerWidth <= 600 && humo?.on) humo.toggle(false); };
+    // 💨 humo del incendio (humo3d.js): fuegos = eventos de incendio forestal del plan (extra.fuegos), focos FIRMS o un punto tocado
+    el.querySelector(".e3hum").onclick = () => { if (!m || !window.Humo3D) return; humo ||= Humo3D.attach(m, el.querySelector(".e3m"), {fuentes:() => X?.fuegos || [],
+      onToggle:v => el.querySelector(".e3hum").classList.toggle("on", v)}); if (humo.toggle() && innerWidth <= 600 && sol3?.on) sol3.toggle(false); };
     el.querySelector(".e3no").onclick = () => m?.easeTo({bearing:0, duration:800});
     el.querySelector(".e3cap").onclick = async ev => { const b = ev.currentTarget, t = b.textContent; b.disabled = true; b.textContent = "⏳ Imagen…";
       try { await captura(); } catch (e) { alert("No se pudo crear la imagen: " + e.message); } b.disabled = false; b.textContent = t; };
     el.querySelectorAll(".e3b button").forEach(b => b.onclick = () => setBase(b.dataset.b));
     document.addEventListener("keydown", e => { if (e.key === "Escape" && !el.hidden && !document.querySelector("dialog[open]")) close(); });
   }
-  function close(){ sol3?.pause(); if (modelo()) { Modelo3D.apagar(m); el.querySelector(".e3m3d").classList.remove("on"); } if (el) el.hidden = true; document.documentElement.style.overflow = pending || ""; pending = null; }
+  function close(){ sol3?.pause(); humo?.pause(); if (modelo()) { Modelo3D.apagar(m); el.querySelector(".e3m3d").classList.remove("on"); } if (el) el.hidden = true; document.documentElement.style.overflow = pending || ""; pending = null; }
 
   async function open(lmap, baseId, extra, opts){
     if (!el) build();
@@ -228,6 +233,8 @@
       { const st = BASES.find(x => x.id === base) || BASES[0]; if (m.getSource("base")?.tiles?.[0] !== st.t || !!m.getSource("orto") !== hayOrto(st)) setBase(base); }
       if (m.isStyleLoaded()) extras(); else m.once("idle", layers); }
     marcadores(); leyenda();
+    el.querySelector(".e3hum").classList.toggle("hay", !!X?.fuegos?.length); el.querySelector(".e3hum").hidden = !window.Humo3D;
+    humo?.refresh(); humo?.resume();
     // first load: the area the 2D map shows (a margin around it so tilting does not show an empty edge), or the cut
     const dy = (v.getNorth() - v.getSouth()) * .25, dx = (v.getEast() - v.getWest()) * .25;
     VB = {s:v.getSouth() - dy, n:v.getNorth() + dy, w:v.getWest() - dx, e:v.getEast() + dx};
