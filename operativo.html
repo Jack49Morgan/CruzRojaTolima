@@ -2691,10 +2691,20 @@ function incLeyenda(){
   inb.forEach(p => { by[p.fam] = (by[p.fam] || 0) + 1; if (p.fam === "GOES") gp.add(p.lat + "," + p.lon); });
   const dot = (c, r = 6) => `<svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" viewBox="0 0 30 30"><circle cx="15" cy="15" r="${r * 1.6}" fill="${c}" stroke="#fff" stroke-width="2"/></svg>`;
   const sq = `<svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" viewBox="0 0 30 30"><rect x="4" y="4" width="22" height="22" fill="#e3001b40" stroke="#e3001b" stroke-width="2.5" stroke-dasharray="4 3"/></svg>`;
-  const F = FocosFirms, out = [{sym:dot("#e3001b"), n:`Focos de calor NASA FIRMS / GOES-19 del ${F.fmt(v.from)} al ${F.fmt(v.to)} (hora Colombia): ${inb.length} en el mapa`}];
-  if (v.fams.VIIRS) out.push({sym:dot("#e3001b", 5), n:`VIIRS 375 m (NOAA-20, NOAA-21, Suomi NPP): ${by.VIIRS || 0} focos`});
-  if (v.fams.MODIS) out.push({sym:dot("#e3001b", 5).replace('stroke="#fff"', 'stroke="#222"'), n:`MODIS 1 km (Aqua, Terra): ${by.MODIS || 0} focos`});
-  if (v.fams.GOES) out.push({sym:sq, n:`GOES-19 y GOES-18, 2 km (cada 10 min): ${gp.size} píxeles, ${by.GOES || 0} detecciones`});
+  const F = FocosFirms, fr = x => String(Math.round(x * 10) / 10).replace(".", ","), hm = ms => F.fmt(ms).slice(0, 5) + " " + F.fmt(ms).slice(11, 16);
+  const out = [{sym:dot("#e3001b"), n:`Focos de calor en el mapa (NASA FIRMS / NOAA GOES), del ${F.fmt(v.from)} al ${F.fmt(v.to)}, hora Colombia: ${inb.length} detecciones`}];
+  // only what is on the map: one line per satellite pass (VIIRS/MODIS) with its time, count and FRP; GOES per satellite and algorithm
+  const pas = new Map();
+  for (const p of inb.filter(p => p.fam !== "GOES")) { const k = p.sat + "|" + p.ms; (pas.get(k) || pas.set(k, []).get(k)).push(p); }
+  const pasos = [...pas.values()].sort((x, y) => y[0].ms - x[0].ms), MAXP = 6;
+  pasos.slice(0, MAXP).forEach(g => { const p = g[0], fs = g.map(q => q.frp).filter(x => x != null), sat = (F.SAT[p.sat]?.n || p.sat).split(" · ").pop();
+    out.push({sym:p.fam === "MODIS" ? dot("#e3001b", 5).replace('stroke="#fff"', 'stroke="#222"') : dot("#e3001b", 5),
+      n:`${hm(p.ms)} · ${p.fam} ${sat}: ${g.length} ${g.length === 1 ? "foco" : "focos"}${fs.length ? ` · FRP ${fs.length > 1 ? fr(Math.min(...fs)) + "–" : ""}${fr(Math.max(...fs))} MW` : ""}`}); });
+  if (pasos.length > MAXP) out.push({sym:dot("#bbb", 4), n:`y ${pasos.length - MAXP} pasadas más antiguas (${pasos.slice(MAXP).reduce((a, g) => a + g.length, 0)} focos)`});
+  const gs = new Map(); for (const p of inb.filter(p => p.fam === "GOES")) (gs.get(p.sat) || gs.set(p.sat, []).get(p.sat)).push(p);
+  for (const [sat, g] of gs) { g.sort((x, y) => x.ms - y.ms); const u = g.at(-1), fs = g.map(q => q.frp).filter(x => x != null), px = new Set(g.map(q => q.lat + "," + q.lon)).size, frp = /FRP$/.test(sat);
+    out.push({sym:frp ? sq.replace('stroke-dasharray="4 3"', 'stroke-dasharray="1 4"') : sq,
+      n:`${sat.startsWith("G18") ? "GOES-18" : "GOES-19"} ${frp ? "KCL/IPMA" : "NOAA FDC"} (2 km, cada 10 min): ${g.length} detecciones en ${px} ${px === 1 ? "píxel" : "píxeles"}, de ${hm(g[0].ms)} a ${hm(u.ms)}; última ${hm(u.ms)}${u.frp != null ? ` (${fr(u.frp)} MW)` : ""}${fs.length ? ` · FRP máx. ${fr(Math.max(...fs))} MW` : ""}`}); }
   const grad = `<svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" viewBox="0 0 30 30">${F.AGE.map(([, c], i) => `<circle cx="${6 + i * 6}" cy="15" r="5" fill="${c}"/>`).join("")}</svg>`;
   out.push({sym:grad, n:"Color = edad del foco al final del periodo: " + F.AGE.map(a => a[2]).join(", ") + ". Tamaño según la FRP; MODIS con borde oscuro."});
   return out;
