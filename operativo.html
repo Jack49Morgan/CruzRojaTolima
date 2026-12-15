@@ -268,7 +268,9 @@ dialog .ft{display:flex;gap:8px;justify-content:flex-end;padding:10px 14px;borde
 #evbox .evpie{font-size:11.5px;color:var(--muted);padding:6px 12px;border-top:1px solid var(--line);flex:none;display:flex;gap:6px;align-items:center}
 #evbox .evpie i{width:8px;height:8px;border-radius:50%;background:#2f8f6b;flex:none}#evbox .evpie i.off{background:#9a6400}
 #evbox.min{width:42px;cursor:pointer}
-#evbox .incal,.incal{background:#ffe9d6;border-left:4px solid #e3001b;border-radius:6px;padding:4px 8px;margin-top:6px;font-size:12.5px;animation:evnew 2s ease-out 2}
+#evbox .incal,.incal{color:var(--fg);border-left:3px solid #e3001b;padding:2px 8px;margin-top:6px;font-size:12.5px}
+.incmk{width:22px;height:22px;border-radius:50%;background:#fff;border:2px solid #e3001b;display:grid;place-items:center;font-size:12px;box-shadow:0 1px 4px #0006;animation:incpulso 2.4s ease-out infinite}
+@keyframes incpulso{0%{box-shadow:0 0 0 0 #e3001b66}70%{box-shadow:0 0 0 10px #e3001b00}100%{box-shadow:0 0 0 0 #e3001b00}}
 #evbox .incmed{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:6px;margin-top:4px}
 #evbox .incmed figure{margin:0}#evbox .incmed img,#evbox .incmed video{width:100%;max-height:110px;object-fit:cover;border-radius:6px;display:block;background:var(--bg)}
 #evbox .incmed figcaption{font-size:11px;color:var(--muted);margin-top:2px}
@@ -2498,7 +2500,7 @@ async function incMedia(f, files){
 // descending pass, 290 km swath). Orbits (TLE from CelesTrak) come in focos.json; satellite.js (SGP4) does the rest.
 const INC_PASOS = [["N20", "VIIRS · NOAA-20", 1500, 36], ["N21", "VIIRS · NOAA-21", 1500, 36], ["SNPP", "VIIRS · Suomi NPP", 1500, 36],
   ["MODIS-A", "MODIS · Aqua", 1165, 36], ["MODIS-T", "MODIS · Terra", 1165, 36], ["S2A", "Sentinel-2A", 145, 288], ["S2B", "Sentinel-2B", 145, 288], ["S2C", "Sentinel-2C", 145, 288]];
-const incUlt = new Map();   // last detection seen per fire (toast when a new one arrives)
+const incUlt = new Map(); let incMks = null;   // last detection seen per fire (toast when a new one arrives)
 let incSatJs = null; const incPas = new Map(), incLb = new Set(), incPasAbierto = new Set();   // per fire, not saved
 function incPasos(lat, lon){
   const tle = focosL?.ventana?.tle?.s, S = window.satellite; if (!tle || !S) return null;
@@ -2595,6 +2597,13 @@ function incDraw(){
     </section>`;
   };
   const cards = lista.map(card).join("");
+  // on the map: 🔔 at the fires with detections in the last 3 h
+  incMks ||= L.layerGroup().addTo(map); incMks.clearLayers();
+  for (const f of lista) { const g = incGeom(f), s3 = g && incStats(f); if (!s3?.n3) continue;
+    const b = L.latLngBounds(g.g.c);
+    L.marker([b.getNorth(), b.getEast()], {pane:"lineas", icon:L.divIcon({className:"", html:'<div class="incmk">🔔</div>', iconSize:[22, 22], iconAnchor:[4, 18]})})
+      .bindTooltip(`${esc(f.n)}: ${s3.n3} ${s3.n3 === 1 ? "detección" : "detecciones"} en las últimas 3 h (última ${esc(F.fmt(s3.ult3).slice(11))})`)
+      .on("click", () => { evMin(false); setTimeout(() => $(`#evbox [data-inc="${CSS.escape(f.id)}"]`)?.scrollIntoView({block:"start", behavior:"smooth"}), 80); }).addTo(incMks); }
   document.title = (alertas ? `🔔 (${alertas}) ` : "") + plan.titulo + " · Monitoreo de incendios";
   box.innerHTML = `<div class="evh"><div class="evk"><span>🔥 Incendios (${lista.length})${alertas ? ` · 🔔 ${alertas}` : ""}</span><button class="btn" type="button" data-i="min" title="${min ? "Mostrar" : "Recoger"}">${min ? "◂" : "▸"}</button></div>
       <div class="small muted">${v ? `Focos del ${esc(F.fmt(v.from))} al ${esc(F.fmt(v.to))}${v.live ? " (en vivo)" : ""}. Cambie el periodo abajo a la izquierda.` : "Cargando focos de calor de NASA FIRMS…"}</div>
