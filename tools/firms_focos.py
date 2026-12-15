@@ -35,6 +35,7 @@ FIRMS_FILES = [   # (sat label default, path)
     ("MODIS", "modis-c6.1/csv/MODIS_C6_1_South_America_7d.csv"),
 ]
 GOES_BUCKET = "https://noaa-goes19.s3.amazonaws.com"
+GOES_BUCKETS = {"G19": GOES_BUCKET, "G18": "https://noaa-goes18.s3.amazonaws.com"}   # East and West: FIRMS shows both (Jack: all relevant GOES points)
 GOES_PRODUCT = "ABI-L2-FDCF"
 GOES_BACKFILL_H = int(os.environ.get("GOES_BACKFILL_H", "168"))   # first run (no previous file): read this many hours back
 GOES_FIRE = {10, 11, 12, 13, 14, 30, 31, 32, 33, 34}   # good, saturated, cloudy, high and medium probability (low = 15/35 left out, as FIRMS does)
@@ -104,14 +105,14 @@ def firms_rows():
 
 
 # ---------- GOES-19 ABI Fire Detection (FDC), full disk ----------
-def goes_keys(since_key, now):
+def goes_keys(since_key, now, bucket=GOES_BUCKET):
     """Keys of full-disk fire files newer than since_key, oldest first (looks back at most KEEP_DAYS)."""
     start = now - timedelta(hours=GOES_BACKFILL_H) if not since_key else max(now - timedelta(days=KEEP_DAYS), key_time(since_key) - timedelta(hours=1))
     keys, h = [], start.replace(minute=0, second=0, microsecond=0)
     while h <= now:
         prefix = f"{GOES_PRODUCT}/{h:%Y}/{h.timetuple().tm_yday:03d}/{h:%H}/"
         try:
-            xml = get(f"{GOES_BUCKET}/?list-type=2&prefix={prefix}", timeout=30)
+            xml = get(f"{bucket}/?list-type=2&prefix={prefix}", timeout=30)
             ns = {"s": "http://s3.amazonaws.com/doc/2006-03-01/"}
             keys += [k.text for k in ET.fromstring(xml).findall("s:Contents/s:Key", ns)]
         except Exception as e:  # noqa: BLE001
@@ -154,7 +155,7 @@ def geos_latlon(x, y, p):
     return lat, lon
 
 
-def goes_file(path, key):
+def goes_file(path, key, sat="G19"):
     import numpy as np
     import netCDF4
     out = []
@@ -178,13 +179,14 @@ def goes_file(path, key):
         t = tmin(key_time(key))   # scan start, as FIRMS labels GOES detections
         for la, lo, m, fr in zip(lat, lon, mask[rr, cc], power[rr, cc]):
             if inside(la, lo):
-                out.append([round(float(la), 4), round(float(lo), 4), t, "G19", int(m), None if math.isnan(fr) else round(float(fr), 1), ""])
+                out.append([round(float(la), 4), round(float(lo), 4), t, sat, int(m), None if math.isnan(fr) else round(float(fr), 1), ""])
     return out
 
 
-def goes_rows(prev_key, now):
+def goes_rows(prev_key, now, sat="G19"):
     max_files = int(os.environ.get("GOES_MAX_FILES", "1100"))
-    keys = goes_keys(prev_key, now)
+    bucket = GOES_BUCKETS[sat]
+    keys = goes_keys(prev_key, now, bucket)
     if len(keys) > max_files:   # long gap: keep the newest files (the time slider still shows what was read)
         keys = keys[-max_files:]
     out, last = [], prev_key
@@ -192,14 +194,14 @@ def goes_rows(prev_key, now):
         for k in keys:
             fp = os.path.join(tmp, "f.nc")
             try:
-                open(fp, "wb").write(get(f"{GOES_BUCKET}/{k}", timeout=90))
-                rows = goes_file(fp, k)
+                open(fp, "wb").write(get(f"{bucket}/{k}", timeout=90))
+                rows = goes_file(fp, k, sat)
             except Exception as e:  # noqa: BLE001
                 print(f"GOES {k}: {e}", file=sys.stderr)
                 continue
             out += rows
             last = k
-            print(f"GOES {k.rsplit('/', 1)[1][:40]}…: {len(rows)} píxeles con fuego")
+            print(f"{sat} {k.rsplit('/', 1)[1][:40]}…: {len(rows)} píxeles con fuego")
     return out, last, len(keys)
 
 
@@ -237,17 +239,22 @@ def main():
     # 24 h files (FIRMS_PERIODO=24h) every earlier detection is kept too (NRT detections are not withdrawn)
     fam = lambda s: "MODIS" if s.startswith("MODIS") else s  # noqa: E731
     keep_all = os.environ.get("FIRMS_PERIODO") == "24h"
-    kept_polar = [r for r in prev.get("f", []) if r[3] != "G19" and (keep_all or fam(r[3]) not in ok)]
+    kept_polar = [r for r in prev.get("f", []) if r[3] not in GOES_BUCKETS and (keep_all or fam(r[3]) not in ok)]
 
-    try:
-        # goes_v 2: the first run reads GOES_BACKFILL_H hours back (version 1 only read 6 h)
-        # a changed area (BBOX) reads the GOES images again from GOES_BACKFILL_H back: images already read used the old area
-        same = prev.get("goes_v") == 3 and prev.get("bbox") == list(BBOX)   # goes_v 3: first run with the area east to -73.8
-        goes_new, goes_last, n_files = goes_rows(prev.get("goes_ult") if same else None, now)
-    except Exception as e:  # noqa: BLE001
-        print(f"GOES: {e}", file=sys.stderr)
-        goes_new, goes_last, n_files = [], prev.get("goes_ult"), 0
-    goes_old = [r for r in prev.get("f", []) if r[3] == "G19"]
+    # a changed area (BBOX) reads the GOES images again from GOES_BACKFILL_H back: images already read used the old area
+    same = prev.get("goes_v") == 3 and prev.get("bbox") == list(BBOX)   # goes_v 3: area east to -73.8 + GOES-18
+    goes_new, goes_old, n_files = [], [], 0
+    goes_last, g18_last = prev.get("goes_ult"), prev.get("goes18_ult")
+    for sat, k_prev in (("G19", "goes_ult"), ("G18", "goes18_ult")):
+        try:
+            rows, last, n = goes_rows(prev.get(k_prev) if same else None, now, sat)
+            goes_new += rows; n_files += n
+            if sat == "G19": goes_last = last
+            else: g18_last = last
+            goes_old += [r for r in prev.get("f", []) if r[3] == sat] if same else []
+        except Exception as e:  # noqa: BLE001
+            print(f"{sat}: {e}", file=sys.stderr)
+            goes_old += [r for r in prev.get("f", []) if r[3] == sat]
 
     rows = [r for r in polar + kept_polar + goes_old + goes_new if r[2] >= cutoff]
     seen, uniq = set(), []
@@ -258,7 +265,7 @@ def main():
             uniq.append(r)
     if not ok and not n_files and prev:
         print("Nada nuevo: FIRMS y GOES fallaron.", file=sys.stderr)
-    data = {"gen": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "bbox": list(BBOX), "goes_ult": goes_last, "goes_v": 3,
+    data = {"gen": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "bbox": list(BBOX), "goes_ult": goes_last, "goes18_ult": g18_last, "goes_v": 3,
             "fuentes": {"firms": ok, "goes_archivos": n_files, "goes_hasta": key_time(goes_last).strftime("%Y-%m-%dT%H:%M:%SZ") if goes_last else None}, "tle": tles(prev), "f": uniq}
     os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
     with open(out_path, "w") as fh:

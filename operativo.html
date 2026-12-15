@@ -28,7 +28,7 @@
 <script src="incexport.js?v=42" data-export="drop"></script>
 <script src="vientoterreno.js?v=5" data-export="drop"></script>
 <script src="deslizatrigrs.js?v=2" data-export="drop"></script>
-<script src="firms.js?v=7" data-export="drop"></script>
+<script src="firms.js?v=8" data-export="drop"></script>
 <script src="lugar-osm.js?v=1" data-export="drop"></script>
 <script src="sol3d.js?v=1" data-export="drop" defer></script>
 <script src="mivuc.js?v=5" data-export="drop" defer></script>
@@ -1644,7 +1644,7 @@ const TAB_CAPAS = {
     // GOES repeats the same 2 km pixel every 10 minutes: one point per pixel (last detection, times seen, highest FRP)
     const by = new Map();
     for (const p of D.f) { if (p.ms < desde || !bb.contains([p.lat, p.lon])) continue;
-      const k = p.sat === "G19" ? "g" + p.lat + "," + p.lon : by.size + "p", q = by.get(k);
+      const k = /^G1[89]$/.test(p.sat) ? "g" + p.lat + "," + p.lon : by.size + "p", q = by.get(k);
       if (!q) by.set(k, {...p, n:1, first:p.ms, max:p.frp}); else { q.n++; q.first = Math.min(q.first, p.ms); if ((p.frp ?? -1) > (q.max ?? -1)) q.max = p.frp; if (p.ms > q.ms) Object.assign(q, {ms:p.ms, frp:p.frp, r:p.r}); } }
     const f = [...by.values()].map(p => ({t:"p", n:`Foco ${FocosFirms.fmt(p.ms)}`, g:[p.lat, p.lon], a:Object.fromEntries(Object.entries({Satélite:S[p.sat]?.n || p.sat,
       "Detectado (hora Colombia)":p.n > 1 ? `${FocosFirms.fmt(p.first)} a ${FocosFirms.fmt(p.ms)} (${p.n} veces)` : FocosFirms.fmt(p.ms),
@@ -2670,7 +2670,7 @@ function incLeyenda(){
   const F = FocosFirms, out = [{sym:dot("#e3001b"), n:`Focos de calor NASA FIRMS / GOES-19 del ${F.fmt(v.from)} al ${F.fmt(v.to)} (hora Colombia): ${inb.length} en el mapa`}];
   if (v.fams.VIIRS) out.push({sym:dot("#e3001b", 5), n:`VIIRS 375 m (NOAA-20, NOAA-21, Suomi NPP): ${by.VIIRS || 0} focos`});
   if (v.fams.MODIS) out.push({sym:dot("#e3001b", 5).replace('stroke="#fff"', 'stroke="#222"'), n:`MODIS 1 km (Aqua, Terra): ${by.MODIS || 0} focos`});
-  if (v.fams.GOES) out.push({sym:sq, n:`GOES-19 2 km (cada 10 min): ${gp.size} píxeles, ${by.GOES || 0} detecciones`});
+  if (v.fams.GOES) out.push({sym:sq, n:`GOES-19 y GOES-18, 2 km (cada 10 min): ${gp.size} píxeles, ${by.GOES || 0} detecciones`});
   const grad = `<svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" viewBox="0 0 30 30">${F.AGE.map(([, c], i) => `<circle cx="${6 + i * 6}" cy="15" r="5" fill="${c}"/>`).join("")}</svg>`;
   out.push({sym:grad, n:"Color = edad del foco al final del periodo: " + F.AGE.map(a => a[2]).join(", ") + ". Tamaño según la FRP; MODIS con borde oscuro."});
   return out;
