@@ -173,11 +173,11 @@
       const to = st.to ?? Date.now(), from = to - st.win * 36e5;
       when.textContent = `Del ${fmt(from)} al ${fmt(to)} (hora Colombia)${st.live ? " · en vivo" : ""}`;
       const sel = data.f.filter(p => p.ms > from && p.ms <= to && st.fams[p.fam]);
-      g.ventana = {from, to, live:st.live, fams:{...st.fams}, sel}; opt.onDraw?.(g.ventana);
+      g.ventana = {from, to, live:st.live, fams:{...st.fams}, sel, all:data.f, tle:data.tle}; opt.onDraw?.(g.ventana);
       // GOES sees the same 2 km pixel every 10 minutes: one marker per pixel, with how many times and the strongest FRP
       const goes = new Map(), pts = [];
       for (const p of sel) {
-        if (p.sat !== "G19") { pts.push({...p, n:1}); continue; }
+        if (p.sat !== "G19" || opt.separar) { pts.push({...p, n:1}); continue; }
         const k = p.lat + "," + p.lon, q = goes.get(k);
         if (!q) goes.set(k, {...p, n:1, first:p.ms, frpMax:p.frp});
         else { q.n++; q.first = Math.min(q.first, p.ms); q.frpMax = Math.max(q.frpMax ?? -1, p.frp ?? -1); if (p.ms > q.ms) Object.assign(q, {ms:p.ms, frp:p.frp, r:p.r}); if (q.frpMax < 0) q.frpMax = null; }
@@ -185,13 +185,18 @@
       const all = [...goes.values(), ...pts].sort((a, b) => a.ms - b.ms);
       for (const p of all) {
         const h = (to - p.ms) / 36e5, [, col] = AGE.find(a => h < a[0]), f = p.frpMax ?? p.frp ?? 1, rad = Math.min(16, 4 + Math.sqrt(Math.max(0, f)) * 1.1);
-        const m = p.sat === "G19"
+        // opt.separar (Monitoreo de incendios): every detection on its own; far out GOES is a fixed-size dashed square
+        // (its real 2 km pixel would look like a VIIRS dot) and MODIS has a dark rim
+        const lejos = opt.separar && map.getZoom() < 11;
+        const m = p.sat === "G19" && lejos
+          ? L.marker([p.lat, p.lon], {pane:"focos", icon:L.divIcon({className:"", iconSize:[14, 14], iconAnchor:[7, 7], html:`<div style="width:14px;height:14px;box-sizing:border-box;border:2.5px dashed ${col};background:${col}55;outline:1px solid #fff"></div>`})})
+          : p.sat === "G19"
           ? L.rectangle([[p.lat - .009, p.lon - .009], [p.lat + .009, p.lon + .009]], {renderer:rend, color:col, weight:2, fillColor:col, fillOpacity:.25, dashArray:"3 2"})
-          : L.circleMarker([p.lat, p.lon], {renderer:rend, radius:rad, color:"#fff", weight:1.2, fillColor:col, fillOpacity:.95});
+          : L.circleMarker([p.lat, p.lon], {renderer:rend, radius:rad, color:opt.separar && p.fam === "MODIS" ? "#222" : "#fff", weight:opt.separar && p.fam === "MODIS" ? 2 : 1.2, fillColor:col, fillOpacity:.95});
         m.bindTooltip(`${esc(SAT[p.sat]?.n || p.sat)} · ${fmtS(p.ms)} · FRP ${frpTxt(p.frp)}`, {direction:"top"})
           .bindPopup(() => popupHtml(p, opt, Date.now(), sel), {maxWidth:Math.min(340, innerWidth - 50)}).addTo(g);
         // several detections at the same spot: number on top (GOES pixel seen again, or several satellites)
-        const nAt = p.sat === "G19" ? sel.filter(q => Math.abs(q.lat - p.lat) <= .0095 && Math.abs(q.lon - p.lon) <= .0095).length : 0;
+        const nAt = opt.separar ? 0 : p.sat === "G19" ? sel.filter(q => Math.abs(q.lat - p.lat) <= .0095 && Math.abs(q.lon - p.lon) <= .0095).length : 0;
         if (nAt > 1) L.marker([p.lat + .009, p.lon + .009], {pane:"focos", interactive:false, keyboard:false,
           icon:L.divIcon({className:"fcnt", iconSize:[26, 20], iconAnchor:[13, 10], html:`<span style="background:${col}">${nAt}</span>`})}).addTo(g);
       }
@@ -227,10 +232,12 @@
     }
     // back on the tab after a while (phone in the pocket, other tab): read again at once
     const onVis = () => { if (!document.hidden && Date.now() - cacheAt > 3 * 6e4) refresh(true); };
+    const zr = () => { const l = map.getZoom() < 11; if (l !== g._lejos) { g._lejos = l; draw(); } };
     g.on("add", () => {
+      if (opt.separar) { g._lejos = map.getZoom() < 11; map.on("zoomend", zr); }
       if (ctl) { ctl.addTo(map); box = ctl.getContainer(); }
       ui(); refresh(); timer = setInterval(() => { if (!document.hidden) refresh(true); }, 5 * 6e4); document.addEventListener("visibilitychange", onVis); });
-    g.on("remove", () => { clearInterval(timer); document.removeEventListener("visibilitychange", onVis); stop(); if (ctl) { ctl.remove(); box = null; } else if (box) box.hidden = true; });
+    g.on("remove", () => { map.off("zoomend", zr); clearInterval(timer); document.removeEventListener("visibilitychange", onVis); stop(); if (ctl) { ctl.remove(); box = null; } else if (box) box.hidden = true; });
     g.points = async (bounds) => { const d = await load(); return d.f.filter(p => !bounds || bounds.contains([p.lat, p.lon])); };
     return g;
   }
