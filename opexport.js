@@ -93,6 +93,12 @@ const OpExport = (() => {
     // aportes de campo (fotos, fallecidos, daños)
     for (const c of plan._campo || []) { const [a, b] = px([c.lat, c.lon]), S = 26 * k;
       try { ctx.drawImage(await svgImg(campoSymbol(c.tipo, Math.round(S), c.autor)), a - S / 2, b - S / 2, S, S); } catch {} }
+    // focos de calor (Monitoreo de incendios): VIIRS/MODIS círculos, GOES-19 píxel de 2 km; color por edad
+    for (const f of plan._focos || []) { const [a, b] = px([f.lat, f.lon]);
+      if (f.goes) { const [c, d] = px([f.lat + .009, f.lon + .009]), hw = Math.abs(c - a);
+        ctx.globalAlpha = .25; ctx.fillStyle = f.c; ctx.fillRect(a - hw, b - hw, hw * 2, hw * 2); ctx.globalAlpha = 1;
+        ctx.setLineDash([3 * k, 2 * k]); ctx.strokeStyle = f.c; ctx.lineWidth = 2 * k; ctx.strokeRect(a - hw, b - hw, hw * 2, hw * 2); ctx.setLineDash([]); continue; }
+      ctx.beginPath(); ctx.arc(a, b, f.r * k, 0, 2 * Math.PI); ctx.fillStyle = f.c; ctx.fill(); ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.2 * k; ctx.stroke(); }
     ctx.restore();
     return {nw:[latOf(Y1), lonOf(X0)], se:[latOf(Y1 - h * mpp), lonOf(X0 + w * mpp)], baseOk, baseFail};
   }
@@ -163,7 +169,7 @@ const OpExport = (() => {
 
   // ---------- GeoPDF: page 1 = situational map with legend; page 2 = SCI 201 ----------
   const SIZES = {A4:[842, 595], A3:[1191, 842], carta:[792, 612]};
-  async function geopdf({map, plan, urls, base, size = "A4", dpi = 200, legend, sci, onStep}){
+  async function geopdf({map, plan, urls, base, size = "A4", dpi = 200, legend, sci, onStep, soloImagen}){
     const [PW, PH] = SIZES[size] || SIZES.A4, s = dpi / 72, k = s * .75;   // canvas px per point; symbols a bit smaller than on screen
     const cv = document.createElement("canvas"); cv.width = Math.round(PW * s); cv.height = Math.round(PH * s);
     const ctx = cv.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, cv.width, cv.height);
@@ -173,7 +179,7 @@ const OpExport = (() => {
     try { const lg = await img("icon-192.png"); ctx.fillStyle = "#fff"; ctx.fillRect(M * s, 7 * s, 32 * s, 32 * s); ctx.drawImage(lg, M * s, 7 * s, 32 * s, 32 * s); } catch {}
     ctx.fillStyle = "#fff"; ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
     ctx.font = `700 ${16 * s}px Arial,Helvetica,sans-serif`; ctx.fillText(plan.titulo, (M + 40) * s, 22 * s, (PW - M * 2 - 200) * s);
-    ctx.font = `${10 * s}px Arial,Helvetica,sans-serif`; ctx.fillText(`SCI · Mapa situacional · ${sci.subt}`, (M + 40) * s, 37 * s, (PW - M * 2 - 200) * s);
+    ctx.font = `${10 * s}px Arial,Helvetica,sans-serif`; ctx.fillText(sci.cab || `SCI · Mapa situacional · ${sci.subt}`, (M + 40) * s, 37 * s, (PW - M * 2 - 200) * s);
     ctx.textAlign = "right"; ctx.fillText("Cruz Roja Colombiana · Seccional Tolima", (PW - M) * s, 22 * s);
     ctx.fillText("Impreso " + new Date().toLocaleString("es-CO", {day:"numeric", month:"short", year:"numeric", hour:"2-digit", minute:"2-digit"}), (PW - M) * s, 37 * s);
     // map box
@@ -205,9 +211,9 @@ const OpExport = (() => {
       ctx.font = `${8.5 * s}px Arial`; ctx.fillStyle = "#111"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
       const lines = wrap(ctx, it.n, lw - sw - 6 * s); lines.forEach((t, i) => ctx.fillText(t, lx + sw + 5 * s, ly + sw / 2 + i * 10 * s)); ctx.textBaseline = "alphabetic";
       ly += Math.max(sw + 3 * s, lines.length * 10 * s + 3 * s);
-      if (ly > (by + bh * .62) * s) break;
+      if (ly > (by + bh * (sci.titulo ? .5 : .62)) * s) break;
     }
-    ly += 6 * s; head("Resumen SCI 201");
+    ly += 6 * s; head(sci.titulo || "Resumen SCI 201");
     ctx.font = `${8 * s}px Arial`; ctx.fillStyle = "#111";
     for (const [a, b] of sci.key) { if (ly > (by + bh - 10) * s) break;
       ctx.font = `700 ${7.5 * s}px Arial`; ctx.fillStyle = "#555"; ctx.fillText(a.toUpperCase(), lx, ly + 7 * s); ly += 10 * s;
@@ -216,7 +222,8 @@ const OpExport = (() => {
       ly += 3 * s; }
     // footer
     ctx.font = `${7.5 * s}px Arial`; ctx.fillStyle = "#555"; ctx.textAlign = "left";
-    ctx.fillText(`GeoPDF georreferenciado (WGS84 / Web Mercator). Ábralo en QField, QGIS u otra app de mapas para ver su ubicación GPS. Mapa base: ${base?.attr || "sin mapa base"}${r.baseFail && !r.baseOk ? " (no se pudo descargar)" : ""}.`, M * s, (PH - 10) * s, (bw + 4) * s);
+    ctx.fillText((sci.pie || "GeoPDF georreferenciado (WGS84 / Web Mercator). Ábralo en QField, QGIS u otra app de mapas para ver su ubicación GPS.") + ` Mapa base: ${base?.attr || "sin mapa base"}${r.baseFail && !r.baseOk ? " (no se pudo descargar)" : ""}.`, M * s, (PH - 10) * s, (bw + 4) * s);
+    if (soloImagen) { const blob = await new Promise(ok => cv.toBlob(ok, "image/jpeg", .9)); cv.width = cv.height = 0; return {blob, base:r}; }
     onStep?.("Armando el PDF…");
     const p1 = {w:PW, h:PH, iw:cv.width, ih:cv.height, jpeg:await jpegOf(cv),
       vp:{box:[bx, PH - by - bh, bx + bw, PH - by], nw:r.nw, se:r.se}};
