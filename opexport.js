@@ -13,7 +13,7 @@ const OpExport = (() => {
 
   // Draws the plan into ctx inside the box (x, y, w, h), for the area centred on (cx, cy) Web Mercator metres at mpp
   // metres per pixel. k scales lines and symbols (1 = screen size). Returns the box's corners in lat/lon.
-  async function drawMap(ctx, {x, y, w, h, cx, cy, mpp, k = 1, plan, urls, base, onStep}){
+  async function drawMap(ctx, {x, y, w, h, cx, cy, mpp, k = 1, plan, urls, base, onStep, tileEsc}){
     const X0 = cx - w / 2 * mpp, Y1 = cy + h / 2 * mpp;
     const px = ll => [x + (mx(ll[1]) - X0) / mpp, y + (Y1 - my(ll[0])) / mpp];
     ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
@@ -21,7 +21,8 @@ const OpExport = (() => {
     let baseOk = 0, baseFail = 0;
     // base map tiles (Esri / OSM / OpenTopoMap)
     if (base?.tpl) {
-      const z = Math.max(0, Math.min(base.max, Math.round(Math.log2(2 * Math.PI * R / (256 * mpp / Math.min(2, k))))));
+      // tileEsc = canvas px per tile px (bigger = lower zoom, base map labels readable on paper); default: 2 tile px per canvas px... as before
+      const z = Math.max(0, Math.min(base.max, Math.round(Math.log2(2 * Math.PI * R / (256 * (tileEsc ? mpp * tileEsc : mpp / Math.min(2, k)))))));
       const ts = 2 * Math.PI * R / 2 ** z, tx0 = Math.floor((X0 + Math.PI * R) / ts), tx1 = Math.floor((X0 + w * mpp + Math.PI * R) / ts);
       const ty0 = Math.floor((Math.PI * R - Y1) / ts), ty1 = Math.floor((Math.PI * R - (Y1 - h * mpp)) / ts);
       const jobs = [];
@@ -169,7 +170,7 @@ const OpExport = (() => {
 
   // ---------- GeoPDF: page 1 = situational map with legend; page 2 = SCI 201 ----------
   const SIZES = {A4:[842, 595], A3:[1191, 842], carta:[792, 612]};
-  async function geopdf({map, plan, urls, base, size = "A4", dpi = 200, legend, sci, onStep, soloImagen}){
+  async function geopdf({map, plan, urls, base, size = "A4", dpi = 200, legend, sci, onStep, soloImagen, textoBase}){
     const [PW, PH] = SIZES[size] || SIZES.A4, s = dpi / 72, k = s * .75;   // canvas px per point; symbols a bit smaller than on screen
     const cv = document.createElement("canvas"); cv.width = Math.round(PW * s); cv.height = Math.round(PH * s);
     const ctx = cv.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, cv.width, cv.height);
@@ -186,7 +187,7 @@ const OpExport = (() => {
     const bx = M, by = HEAD + 3 + 8, bw = PW - M * 2 - SIDE - 10, bh = PH - by - FOOT - 6;
     const f = frame(map, bw * s, bh * s);
     onStep?.("Dibujando el mapa…");
-    const r = await drawMap(ctx, {x:bx * s, y:by * s, w:bw * s, h:bh * s, ...f, k, plan, urls, base, onStep});
+    const r = await drawMap(ctx, {x:bx * s, y:by * s, w:bw * s, h:bh * s, ...f, k, plan, urls, base, onStep, tileEsc:textoBase ? k * textoBase : undefined});
     ctx.strokeStyle = "#111"; ctx.lineWidth = 1 * s; ctx.strokeRect(bx * s, by * s, bw * s, bh * s);
     // north arrow + scale
     const nx = (bx + bw - 22) * s, ny = (by + 14) * s;
@@ -233,7 +234,7 @@ const OpExport = (() => {
       ctx.font = `700 ${9 * s}px Arial`; ctx.fillStyle = "#c8102e"; ctx.textAlign = "left"; ctx.fillText("UBICACIÓN", ix * s, (iy - 4) * s);
       lim = iy - 14;
     }
-    ly += 6 * s; head(sci.titulo || "Resumen SCI 201");
+    ly += 6 * s; if (sci.key?.length) head(sci.titulo || "Resumen SCI 201");
     ctx.font = `${8 * s}px Arial`; ctx.fillStyle = "#111";
     for (const [a, b] of sci.key) { if (ly > (lim - 10) * s) break;
       ctx.font = `700 ${7.5 * s}px Arial`; ctx.fillStyle = "#555"; ctx.fillText(a.toUpperCase(), lx, ly + 7 * s); ly += 10 * s;
