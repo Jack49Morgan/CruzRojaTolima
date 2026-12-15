@@ -25,6 +25,7 @@ const OP_CATS = [
     {k:"caliente", n:"Zona caliente (peligro)", g:"polygon", c:"#d62828", f:.32, desc:"Solo personal con EPP y autorización"},
     {k:"tibia",    n:"Zona tibia (soporte)", g:"polygon", c:"#f4a300", f:.28},
     {k:"fria",     n:"Zona fría (apoyo)", g:"polygon", c:"#2a9d4b", f:.22},
+    {k:"perincendio", n:"Perímetro de incendio", g:"polygon", c:"#ff4d00", f:.16, w:3, desc:"Contorno de un incendio (a mano o automático desde los focos VIIRS en Monitoreo de incendios)"},
     {k:"afectada", n:"Área afectada", g:"polygon", c:"#8d5524", f:.3},
     {k:"sector",   n:"Sector / división de trabajo", g:"polygon", c:"#1f6fb2", f:.12, d:"6 4", auto:"Sector "},
     {k:"anillos",  n:"Anillos de seguridad", g:"rings", c:"#d62828", desc:"Un clic en el centro: caliente, tibia y fría a la vez"},
@@ -433,7 +434,7 @@ const OpStore = (() => {
       if (!error) return !!data;
       return IncStore.esAdmin();   // the SQL has not been run yet
     },
-    list: async () => (await S.modo()) === "nube" ? ok(await sb().from("operativos").select("id,titulo,incidente_id,creado,actualizado,datos->info,datos->capas").order("actualizado", {ascending:false})) : local.list(),
+    list: async () => (await S.modo()) === "nube" ? ok(await sb().from("operativos").select("id,titulo,incidente_id,creado,actualizado,datos->info,datos->capas,datos->monitoreo").order("actualizado", {ascending:false})) : local.list(),
     get: async id => (await S.modo()) === "nube" ? ok(await sb().from("operativos").select("*").eq("id", id).maybeSingle()) : local.get(id),
     save: async p => { p.actualizado = new Date().toISOString();
       if ((await S.modo()) === "nube") ok(await sb().from("operativos").upsert({id:p.id, titulo:p.titulo, incidente_id:p.incidente_id || null, datos:p.datos, autor:p.autor || who(), actualizado:p.actualizado}));

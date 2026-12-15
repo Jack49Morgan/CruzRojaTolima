@@ -133,7 +133,7 @@
     if (!map.getPane("focos")) { map.createPane("focos"); map.getPane("focos").style.zIndex = 460; }   // above borders and other overlays
     const g = L.layerGroup(), rend = opt.renderer || L.canvas({padding:.3, pane:"focos"});
     let box = opt.box, ctl = null, data = null, timer = null, play = null;
-    const st = {win:24, to:null, fams:{VIIRS:true, MODIS:true, GOES:true}, live:true};
+    const st = {win:opt.win || 24, to:null, fams:{VIIRS:true, MODIS:true, GOES:true}, live:true};
     if (!box) {
       ctl = L.control({position:opt.position || "bottomleft"});
       ctl.onAdd = () => { const d = L.DomUtil.create("div", "firmsctl leaflet-bar"); L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d); return d; };
@@ -173,6 +173,7 @@
       const to = st.to ?? Date.now(), from = to - st.win * 36e5;
       when.textContent = `Del ${fmt(from)} al ${fmt(to)} (hora Colombia)${st.live ? " · en vivo" : ""}`;
       const sel = data.f.filter(p => p.ms > from && p.ms <= to && st.fams[p.fam]);
+      g.ventana = {from, to, live:st.live, fams:{...st.fams}, sel}; opt.onDraw?.(g.ventana);
       // GOES sees the same 2 km pixel every 10 minutes: one marker per pixel, with how many times and the strongest FRP
       const goes = new Map(), pts = [];
       for (const p of sel) {
@@ -233,5 +234,5 @@
     g.points = async (bounds) => { const d = await load(); return d.f.filter(p => !bounds || bounds.contains([p.lat, p.lon])); };
     return g;
   }
-  window.FocosFirms = {URL, SAT, load, layer, fmt, confTxt, frpTxt};
+  window.FocosFirms = {URL, SAT, FAM, AGE, load, layer, fmt, confTxt, frpTxt};
 })();
