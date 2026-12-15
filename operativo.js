@@ -25,7 +25,7 @@ const OP_CATS = [
     {k:"caliente", n:"Zona caliente (peligro)", g:"polygon", c:"#d62828", f:.32, desc:"Solo personal con EPP y autorización"},
     {k:"tibia",    n:"Zona tibia (soporte)", g:"polygon", c:"#f4a300", f:.28},
     {k:"fria",     n:"Zona fría (apoyo)", g:"polygon", c:"#2a9d4b", f:.22},
-    {k:"perincendio", n:"Perímetro de incendio", g:"polygon", c:"#ff4d00", f:.16, w:3, desc:"Contorno de un incendio (a mano o automático desde los focos VIIRS en Monitoreo de incendios)"},
+    {k:"perincendio", n:"Perímetro de incendio", g:"polygon", c:"#d400ff", f:.1, w:4, desc:"Contorno de un incendio (a mano o automático desde los focos VIIRS en Monitoreo de incendios)"},
     {k:"afectada", n:"Área afectada", g:"polygon", c:"#8d5524", f:.3},
     {k:"sector",   n:"Sector / división de trabajo", g:"polygon", c:"#1f6fb2", f:.12, d:"6 4", auto:"Sector "},
     {k:"anillos",  n:"Anillos de seguridad", g:"rings", c:"#d62828", desc:"Un clic en el centro: caliente, tibia y fría a la vez"},
