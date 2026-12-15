@@ -436,9 +436,11 @@ const OpStore = (() => {
       return IncStore.esAdmin();   // the SQL has not been run yet
     },
     list: async () => (await S.modo()) === "nube" ? ok(await sb().from("operativos").select("id,titulo,incidente_id,creado,actualizado,datos->info,datos->capas,datos->monitoreo").order("actualizado", {ascending:false})) : local.list(),
+    // when the saved copy last changed (to notice changes made in another tab or device before saving over them)
+    actualizado: async id => (await S.modo()) === "nube" ? ok(await sb().from("operativos").select("actualizado").eq("id", id).maybeSingle())?.actualizado || null : null,
     get: async id => (await S.modo()) === "nube" ? ok(await sb().from("operativos").select("*").eq("id", id).maybeSingle()) : local.get(id),
     save: async p => { p.actualizado = new Date().toISOString();
-      if ((await S.modo()) === "nube") ok(await sb().from("operativos").upsert({id:p.id, titulo:p.titulo, incidente_id:p.incidente_id || null, datos:p.datos, autor:p.autor || who(), actualizado:p.actualizado}));
+      if ((await S.modo()) === "nube") { const r = ok(await sb().from("operativos").upsert({id:p.id, titulo:p.titulo, incidente_id:p.incidente_id || null, datos:p.datos, autor:p.autor || who(), actualizado:p.actualizado}).select("actualizado").maybeSingle()); if (r?.actualizado) p.actualizado = r.actualizado; }
       else await local.save(p);
       return p; },
     remove: async p => {
