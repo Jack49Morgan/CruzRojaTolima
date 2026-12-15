@@ -225,6 +225,58 @@ def tles(prev):
     return out if out["s"] else old
 
 
+# ---------- GOES FRP-PIXEL (KCL/IPMA) via FIRMS ----------
+# FIRMS shows each GOES image with two algorithms: G19/G18 = NOAA FDC (read above from AWS) and G19FRP/G18FRP = the
+# KCL/IPMA FRP-PIXEL product, more sensitive to small fires (Jack 2026-12-15: Cerro Gordo every 10 min in FRP-PIXEL while
+# FDC had stopped). No files of it on AWS: read from the keyless FIRMS "identify" service (the one its map uses on a click),
+# one day at a time, 4 circles of 1° that cover BBOX.
+FIRMS_ID = "https://firms.modaps.eosdis.nasa.gov/api/identify/csv/"
+FRP_SATS = ("G19FRP", "G18FRP")
+FRP_CIRC = [(-75.7, 3.3), (-74.4, 3.3), (-75.7, 4.9), (-74.4, 4.9)]
+
+
+def frp_rows(now, days):
+    out, ok, err = {}, 0, 0
+    for d in range(days - 1, -1, -1):
+        dia = (now - timedelta(days=d)).strftime("%Y-%m-%d")
+        for sat in FRP_SATS:
+            for lon, lat in FRP_CIRC:
+                url = f"{FIRMS_ID}GOES_NRT/{sat}/{dia}..{dia}/{lon},{lat},1"
+                try:
+                    txt = get(url, timeout=90, tries=2).decode("utf-8", "replace").strip().splitlines()
+                    ok += 1
+                except Exception as e:  # noqa: BLE001
+                    err += 1
+                    print(f"  {sat} {dia} ({lon},{lat}): {e}", file=sys.stderr)
+                    continue
+                if not txt:
+                    continue
+                h = txt[0].split(",")
+                ix = {k: h.index(k) for k in ("latitude", "longitude", "acquire_time", "satellite", "confidence", "frp") if k in h}
+                if len(ix) < 4:
+                    print(f"  {sat} {dia}: respuesta inesperada {txt[0][:120]}", file=sys.stderr)
+                    continue
+                for line in txt[1:]:
+                    c = line.split(",")
+                    try:
+                        s = c[ix["satellite"]] if "satellite" in ix else sat
+                        if s not in FRP_SATS:
+                            continue
+                        la, lo = float(c[ix["latitude"]]), float(c[ix["longitude"]])
+                        if not inside(la, lo):
+                            continue
+                        t = datetime.strptime(c[ix["acquire_time"]][:16], "%Y-%m-%d %H:%M").replace(tzinfo=timezone.utc)
+                        cf = c[ix["confidence"]] if "confidence" in ix else ""
+                        fr = float(c[ix["frp"]]) if "frp" in ix and c[ix["frp"]] not in ("", "n/a") else None
+                        r = [round(la, 4), round(lo, 4), tmin(t), s, int(round(float(cf))) if cf.replace(".", "", 1).isdigit() else None,
+                             round(fr, 1) if fr is not None and fr >= 0 else None, ""]
+                        out[(r[0], r[1], r[2], r[3])] = r
+                    except (ValueError, IndexError):
+                        continue
+    print(f"GOES FRP-PIXEL (KCL/IPMA): {len(out)} detecciones, {ok} consultas bien, {err} fallidas")
+    return list(out.values()), ok
+
+
 def main():
     prev_path, out_path = sys.argv[1], sys.argv[2]
     try:
@@ -256,7 +308,17 @@ def main():
             print(f"{sat}: {e}", file=sys.stderr)
             goes_old += [r for r in prev.get("f", []) if r[3] == sat]
 
-    rows = [r for r in polar + kept_polar + goes_old + goes_new if r[2] >= cutoff]
+    # KCL/IPMA FRP-PIXEL: 7 days the first time, then the last 2 days each run; rows already read are kept
+    frp_first = prev.get("frp_v") != 1
+    try:
+        frp_new, frp_ok = frp_rows(now, 7 if frp_first else 2)
+    except Exception as e:  # noqa: BLE001
+        print(f"FRP-PIXEL: {e}", file=sys.stderr)
+        frp_new, frp_ok = [], 0
+    frp_old = [r for r in prev.get("f", []) if r[3] in FRP_SATS]
+    kept_polar = [r for r in kept_polar if r[3] not in FRP_SATS]
+
+    rows = [r for r in polar + kept_polar + goes_old + goes_new + frp_old + frp_new if r[2] >= cutoff]
     seen, uniq = set(), []
     for r in sorted(rows, key=lambda r: (r[2], r[3], r[0], r[1])):
         k = (r[0], r[1], r[2], r[3])
@@ -265,8 +327,8 @@ def main():
             uniq.append(r)
     if not ok and not n_files and prev:
         print("Nada nuevo: FIRMS y GOES fallaron.", file=sys.stderr)
-    data = {"gen": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "bbox": list(BBOX), "goes_ult": goes_last, "goes18_ult": g18_last, "goes_v": 3,
-            "fuentes": {"firms": ok, "goes_archivos": n_files, "goes_hasta": key_time(goes_last).strftime("%Y-%m-%dT%H:%M:%SZ") if goes_last else None}, "tle": tles(prev), "f": uniq}
+    data = {"gen": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "bbox": list(BBOX), "goes_ult": goes_last, "goes18_ult": g18_last, "goes_v": 3, "frp_v": 1 if (frp_ok or not frp_first) else 0,
+            "fuentes": {"firms": ok, "goes_archivos": n_files, "goes_frp_consultas": frp_ok, "goes_hasta": key_time(goes_last).strftime("%Y-%m-%dT%H:%M:%SZ") if goes_last else None}, "tle": tles(prev), "f": uniq}
     os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
     with open(out_path, "w") as fh:
         json.dump(data, fh, separators=(",", ":"), ensure_ascii=False)
