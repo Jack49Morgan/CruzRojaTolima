@@ -28,7 +28,7 @@
 <script src="incexport.js?v=42" data-export="drop"></script>
 <script src="vientoterreno.js?v=5" data-export="drop"></script>
 <script src="deslizatrigrs.js?v=2" data-export="drop"></script>
-<script src="firms.js?v=8" data-export="drop"></script>
+<script src="firms.js?v=9" data-export="drop"></script>
 <script src="lugar-osm.js?v=1" data-export="drop"></script>
 <script src="sol3d.js?v=1" data-export="drop" defer></script>
 <script src="mivuc.js?v=5" data-export="drop" defer></script>
@@ -1651,7 +1651,7 @@ const TAB_CAPAS = {
     // GOES repeats the same 2 km pixel every 10 minutes: one point per pixel (last detection, times seen, highest FRP)
     const by = new Map();
     for (const p of D.f) { if (p.ms < desde || !bb.contains([p.lat, p.lon])) continue;
-      const k = /^G1[89]$/.test(p.sat) ? "g" + p.lat + "," + p.lon : by.size + "p", q = by.get(k);
+      const k = /^G1[89](FRP)?$/.test(p.sat) ? "g" + p.lat + "," + p.lon : by.size + "p", q = by.get(k);
       if (!q) by.set(k, {...p, n:1, first:p.ms, max:p.frp}); else { q.n++; q.first = Math.min(q.first, p.ms); if ((p.frp ?? -1) > (q.max ?? -1)) q.max = p.frp; if (p.ms > q.ms) Object.assign(q, {ms:p.ms, frp:p.frp, r:p.r}); } }
     const f = [...by.values()].map(p => ({t:"p", n:`Foco ${FocosFirms.fmt(p.ms)}`, g:[p.lat, p.lon], a:Object.fromEntries(Object.entries({Satélite:S[p.sat]?.n || p.sat,
       "Detectado (hora Colombia)":p.n > 1 ? `${FocosFirms.fmt(p.first)} a ${FocosFirms.fmt(p.ms)} (${p.n} veces)` : FocosFirms.fmt(p.ms),

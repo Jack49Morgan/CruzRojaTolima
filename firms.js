@@ -9,10 +9,12 @@
   const SAT = {
     N20:{n:"VIIRS · NOAA-20", s:"VIIRS", res:"375 m"}, N21:{n:"VIIRS · NOAA-21", s:"VIIRS", res:"375 m"}, SNPP:{n:"VIIRS · Suomi NPP", s:"VIIRS", res:"375 m"},
     "MODIS-A":{n:"MODIS · Aqua", s:"MODIS", res:"1 km"}, "MODIS-T":{n:"MODIS · Terra", s:"MODIS", res:"1 km"},
-    G19:{n:"GOES-19 (GOES Este) · ABI", s:"GOES", res:"2 km"}, G18:{n:"GOES-18 (GOES Oeste) · ABI", s:"GOES", res:"2 km"}};
+    G19:{n:"GOES-19 (GOES Este) · ABI", s:"GOES", res:"2 km"}, G18:{n:"GOES-18 (GOES Oeste) · ABI", s:"GOES", res:"2 km"},
+    G19FRP:{n:"GOES-19 (GOES Este) · ABI, algoritmo FRP-PIXEL (KCL/IPMA)", s:"GOES", res:"2 km"}, G18FRP:{n:"GOES-18 (GOES Oeste) · ABI, algoritmo FRP-PIXEL (KCL/IPMA)", s:"GOES", res:"2 km"}};
   // both geostationary satellites see Colombia (FIRMS shows both): all relevant GOES points are kept (Jack 2026-12-15)
-  const isG = s => s === "G19" || s === "G18";
-  const FAM = [["VIIRS", "VIIRS (375 m)"], ["MODIS", "MODIS (1 km)"], ["GOES", "GOES-19 y GOES-18 geoestacionarios (2 km, cada 10 min)"]];
+  const isG = s => /^G1[89](FRP)?$/.test(s), isFRP = s => /^G1[89]FRP$/.test(s);
+  const gName = s => (s.startsWith("G18") ? "GOES-18" : "GOES-19") + (isFRP(s) ? " (KCL/IPMA)" : " (NOAA FDC)");
+  const FAM = [["VIIRS", "VIIRS (375 m)"], ["MODIS", "MODIS (1 km)"], ["GOES", "GOES-19 y GOES-18 geoestacionarios (2 km, cada 10 min; algoritmos NOAA FDC y KCL/IPMA)"]];
   const GOES_CONF = {10:"alta (fuego bien caracterizado)", 11:"alta (píxel saturado)", 12:"media (con nubes)", 13:"alta probabilidad", 14:"probabilidad media"};
   const WIN = [[3, "3 h"], [6, "6 h"], [12, "12 h"], [24, "24 h"], [48, "48 h"], [168, "7 días"]];
   const AGE = [[1, "#7a0010", "última hora"], [6, "#e3001b", "1 a 6 h"], [24, "#ff7a00", "6 a 24 h"], [1e9, "#f2c200", "más de 24 h"]];
@@ -23,7 +25,7 @@
   const fmt = ms => { const b = bog(ms); return `${b.d}/${b.m}/${b.y} ${b.h}:${b.mi}`; };
   const fmtS = ms => { const b = bog(ms); return `${b.d}/${b.m} ${b.h}:${b.mi}`; };
   const ago = h => h < 1 ? `hace ${Math.max(1, Math.round(h * 60))} min` : h < 48 ? `hace ${Math.round(h)} h` : `hace ${Math.round(h / 24)} días`;
-  const confTxt = r => isG(r[3]) ? (GOES_CONF[r[4] >= 30 ? r[4] - 20 : r[4]] || String(r[4])) + (r[4] >= 30 ? " · confirmado en imágenes anteriores" : "")
+  const confTxt = r => isFRP(r[3]) ? (r[4] != null ? r[4] + " %" : "—") : isG(r[3]) ? (GOES_CONF[r[4] >= 30 ? r[4] - 20 : r[4]] || String(r[4])) + (r[4] >= 30 ? " · confirmado en imágenes anteriores" : "")
     : typeof r[4] === "number" ? `${r[4]} %` : ({l:"baja", n:"nominal", h:"alta"}[r[4]] || r[4]);
   const frpTxt = f => f == null ? "sin dato" : `${String(f).replace(".", ",")} MW`;
   const fam = s => SAT[s]?.s || s;
@@ -44,7 +46,7 @@
   // it allows other sites), for the last 2 days, so a new fire shows within minutes of FIRMS having it even if the GitHub
   // Action that builds focos.json is late. 4 circles of 1° radius cover Tolima. If FIRMS does not answer, focos.json alone is used.
   const FIRMS_API = "https://firms.modaps.eosdis.nasa.gov/api/identify/csv/";
-  const DIRECT = [["VIIRS_NOAA20_NRT/N20", "N20"], ["VIIRS_NOAA21_NRT/N21", "N21"], ["MODIS_NRT/A", "MODIS-A"], ["MODIS_NRT/T", "MODIS-T"], ["GOES_NRT/G19", "G19"]];
+  const DIRECT = [["VIIRS_NOAA20_NRT/N20", "N20"], ["VIIRS_NOAA21_NRT/N21", "N21"], ["MODIS_NRT/A", "MODIS-A"], ["MODIS_NRT/T", "MODIS-T"], ["GOES_NRT/G19", "G19"], ["GOES_NRT/G19FRP", "G19"], ["GOES_NRT/G18FRP", "G19"]];   // G19/G18 = NOAA FDC; G19FRP/G18FRP = KCL/IPMA FRP-PIXEL
   const CIRC = [[-75.75, 3.45], [-74.85, 3.45], [-75.75, 4.75], [-74.85, 4.75]];
   let direct = null, directAt = 0, directBusy = null;
   async function loadDirect(){
@@ -57,7 +59,7 @@
       const lines = (await r.text()).trim().split("\n"), h = lines.shift().split(","), ix = k => h.indexOf(k), out = [];
       for (const l of lines) {
         const c = l.split(","), satRow = c[ix("satellite")];
-        if (sat === "G19" && !isG(satRow)) continue;   // the GOES service gives GOES-19 (East) and GOES-18 (West): both kept
+        if (sat === "G19" && !isG(satRow)) continue;   // the GOES service gives GOES-19 (East) and GOES-18 (West), each with two algorithms: all kept
         const lat = +c[ix("latitude")], lon = +c[ix("longitude")], t = Date.parse(c[ix("acquire_time")].replace(" ", "T") + "Z");
         if (!isFinite(lat) || !isFinite(lon) || !isFinite(t)) continue;
         const cf = c[ix("confidence")], fr = parseFloat(c[ix("frp")]);
@@ -114,7 +116,7 @@
     const d = isG(p.sat) ? .0095 : .006;
     const near = sel.filter(q => Math.abs(q.lat - p.lat) <= d && Math.abs(q.lon - p.lon) <= d).sort((a, b) => b.ms - a.ms);
     if (near.length < 2) return "";
-    const rows = near.slice(0, 60).map(q => `<tr><td>${fmtS(q.ms)}</td><td>${esc(SAT[q.sat]?.s === "GOES" ? (q.sat === "G18" ? "GOES-18" : "GOES-19") : SAT[q.sat]?.n || q.sat)}</td><td>${frpTxt(q.frp)}</td><td>${esc(confTxt(q.r))}</td></tr>`).join("");
+    const rows = near.slice(0, 60).map(q => `<tr><td>${fmtS(q.ms)}</td><td>${esc(SAT[q.sat]?.s === "GOES" ? gName(q.sat) : SAT[q.sat]?.n || q.sat)}</td><td>${frpTxt(q.frp)}</td><td>${esc(confTxt(q.r))}</td></tr>`).join("");
     return `<div style="margin-top:4px"><b>${near.length} detecciones en este punto</b> (ventana elegida, la más reciente arriba):</div>
       <div style="max-height:180px;overflow:auto"><table class="fdet"><tr><th>Hora</th><th>Satélite</th><th>FRP</th><th>Confianza</th></tr>${rows}</table></div>${near.length > 60 ? `<div class="sub">Se muestran las 60 más recientes.</div>` : ""}`;
   }
@@ -194,9 +196,9 @@
         // (its real 2 km pixel would look like a VIIRS dot) and MODIS has a dark rim
         const lejos = opt.separar && map.getZoom() < 11;
         const m = isG(p.sat) && lejos
-          ? L.marker([p.lat, p.lon], {pane:"focos", icon:L.divIcon({className:"", iconSize:[14, 14], iconAnchor:[7, 7], html:`<div style="width:14px;height:14px;box-sizing:border-box;border:2.5px dashed ${col};background:${col}${Math.round(st.gop * 255).toString(16).padStart(2, "0")};outline:1px solid #fff;opacity:${Math.min(1, st.gop * 3)}"></div>`})})
+          ? L.marker([p.lat, p.lon], {pane:"focos", icon:L.divIcon({className:"", iconSize:[14, 14], iconAnchor:[7, 7], html:`<div style="width:14px;height:14px;box-sizing:border-box;border:2.5px ${isFRP(p.sat) ? "dotted" : "dashed"} ${col};background:${col}${Math.round(st.gop * 255).toString(16).padStart(2, "0")};outline:1px solid #fff;opacity:${Math.min(1, st.gop * 3)}"></div>`})})
           : isG(p.sat)
-          ? L.rectangle([[p.lat - .009, p.lon - .009], [p.lat + .009, p.lon + .009]], {renderer:rend, color:col, weight:2, opacity:opt.separar ? Math.min(1, st.gop * 3) : 1, fillColor:col, fillOpacity:opt.separar ? st.gop : .25, dashArray:"3 2"})
+          ? L.rectangle([[p.lat - .009, p.lon - .009], [p.lat + .009, p.lon + .009]], {renderer:rend, color:col, weight:2, opacity:opt.separar ? Math.min(1, st.gop * 3) : 1, fillColor:col, fillOpacity:opt.separar ? st.gop : .25, dashArray:isFRP(p.sat) ? "1 4" : "3 2"})
           : L.circleMarker([p.lat, p.lon], {renderer:rend, radius:rad, color:opt.separar && p.fam === "MODIS" ? "#222" : "#fff", weight:opt.separar && p.fam === "MODIS" ? 2 : 1.2, fillColor:col, fillOpacity:.95});
         m.bindTooltip(`${esc(SAT[p.sat]?.n || p.sat)} · ${fmtS(p.ms)} · FRP ${frpTxt(p.frp)}`, {direction:"top"})
           .bindPopup(() => popupHtml(p, opt, Date.now(), sel), {maxWidth:Math.min(340, innerWidth - 50)}).addTo(g);
