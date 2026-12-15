@@ -324,3 +324,12 @@ Uso: en **Planificación de operativo**, botón **⛰️** del mapa (o Capas > *
 ## 🏠 Alturas de edificaciones corregidas (vista 3D)
 1. SQL Editor: correr [`edif-alturas.sql`](edif-alturas.sql) (tabla `edif_alturas`).
 Uso: en la vista 3D de Planificación toque una edificación > *Corregir la altura* (pisos o metros) > Guardar. Todos la ven; solo el equipo con sesión corrige.
+
+## 🔗 Pegar enlace (Monitoreo de incendios)
+
+Trae el texto, el autor, la fecha y las fotos de una publicación de X, Facebook, Instagram o de una noticia, y la agrega a un incendio con su fuente y el enlace. Las fotos se copian a un bucket **público** (`enlaces`) para que no se pierdan si borran la publicación.
+
+1. SQL Editor: correr [`enlaces.sql`](enlaces.sql) (crea el bucket público `enlaces`).
+2. Edge Functions > Deploy a new function > nombre `enlace-publicacion`, pegar `functions/enlace-publicacion/index.ts`, **Verify JWT activado**. No necesita secretos.
+
+Facebook e Instagram a veces solo dejan leer la primera foto y parte del texto (lo que muestran en la vista previa de WhatsApp).

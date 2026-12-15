@@ -34,7 +34,7 @@
 <script src="mivuc.js?v=5" data-export="drop" defer></script>
 <script src="modelo3d.js?v=1" data-export="drop" defer></script>
 <script src="humo3d.js?v=1" data-export="drop" defer></script>
-<script src="edif3d.js?v=14" data-export="drop" defer></script>
+<script src="edif3d.js?v=15" data-export="drop" defer></script>
 <style>
 :root{
   --bg:#f4f6f5; --panel:#fff; --fg:#17221f; --muted:#5c6b66; --line:#d6dcda;
@@ -274,6 +274,7 @@ dialog .ft{display:flex;gap:8px;justify-content:flex-end;padding:10px 14px;borde
 #evbox .incmed{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:6px;margin-top:4px}
 #evbox .incmed figure{margin:0}#evbox .incmed img,#evbox .incmed video{width:100%;max-height:110px;object-fit:cover;border-radius:6px;display:block;background:var(--bg)}
 #evbox .incmed figcaption{font-size:11px;color:var(--muted);margin-top:2px}
+#evbox .inclink{border:1px solid var(--line);border-radius:6px;padding:6px 8px;margin:3px 0 4px;font-size:13px}
 #evbox .incpas summary{cursor:pointer;margin-top:12px}#evbox .incpas summary h4{margin:0}
 #evbox .evc{border-left:4px solid var(--c);background:var(--bg);border-radius:8px;padding:8px 10px;margin-bottom:10px}
 #evbox .evch{display:flex;gap:6px;align-items:flex-start}
@@ -2588,12 +2589,13 @@ function incDraw(){
         ${f.media?.length ? `<div class="incmed">${f.media.map(m => `<figure>${m.video ? (urls[m.ruta] ? `<video src="${esc(urls[m.ruta])}" controls preload="metadata" playsinline></video>` : "")
           : urls[m.mini || m.ruta] ? `<a href="${esc(urls[m.ruta] || urls[m.mini])}" target="_blank" rel="noopener"><img src="${esc(urls[m.mini] || urls[m.ruta])}" alt="" loading="lazy"></a>` : ""}
           <figcaption>${esc([m.hora && "🕒 " + m.hora, m.fuente && "Fuente: " + m.fuente].filter(Boolean).join(" · ") || "Sin hora ni fuente")}${ed ? ` <a href="#" data-i="cap" data-m="${esc(m.id)}">✏️</a>` : ""}</figcaption></figure>`).join("")}</div>` : ""}
+        ${ed ? `<button class="btn sm" type="button" data-i="enl" style="margin-top:5px" title="Pegar el enlace de una publicación (X, Facebook, Instagram) o noticia: trae el texto, el autor, la fecha y las fotos, con su fuente">🔗 Pegar enlace</button> ` : ""}
         ${ed ? `<label class="btn sm" style="margin-top:5px">📷 Agregar fotos o videos<input type="file" accept="image/*,video/*" multiple hidden data-i="media"></label>` : ""}
         <details class="incpas"${incPasAbierto.has(f.id) ? " open" : ""} data-pas="${esc(f.id)}"><summary><h4 style="display:inline">Pasos de satélite (recientes y próximos)</h4></summary>${incPasosHtml(f, s)}</details>
         <h4>Actualizaciones${f.ups?.length ? ` (${f.ups.length})` : ""}</h4>
         ${ed ? `<form class="evq" data-inc="${esc(f.id)}"><textarea name="t" maxlength="4000" placeholder="Escriba una actualización del incendio…"></textarea>
           <div class="r"><button class="btn sm red" type="submit">Publicar</button><span class="small muted">Se guardan también los focos de ese momento.</span></div></form>` : ""}
-        <ul>${(f.ups || []).map(u => `<li><time>${esc(fmtWhen(u.t))}${u.autor ? " · " + esc(u.autor) : ""}</time>${esc(u.txt)}${u.s ? `<span class="um">${esc(u.s)}</span>` : ""}</li>`).join("") || `<li class="small muted">Sin actualizaciones.</li>`}</ul></div>`}
+        <ul>${(f.ups || []).map(u => `<li><time>${esc(fmtWhen(u.t))}${u.autor ? " · " + esc(u.autor) : ""}</time>${u.link ? incLinkHtml(u.link) : ""}${esc(u.txt)}${u.s ? `<span class="um">${esc(u.s)}</span>` : ""}</li>`).join("") || `<li class="small muted">Sin actualizaciones.</li>`}</ul></div>`}
     </section>`;
   };
   const cards = lista.map(card).join("");
@@ -2641,6 +2643,7 @@ function incStart(){
       const h = await askText("Hora de la foto o video (puede ser aproximada), por ejemplo 15/12 10:30", m.hora || ""); if (h === null) return;
       const fu = await askText("Fuente (quién la tomó o de dónde viene)", m.fuente || ""); if (fu === null) return;
       m.hora = h.trim(); m.fuente = fu.trim(); save(); incDraw(); return; }
+    if (a === "enl") return incEnlace(f);
     if (a === "ren") { const n = await askText("Nombre del incendio", f.n); if (n === null || !n.trim()) return; f.n = n.trim(); const g = incGeom(f); if (g) g.nombre = f.n; save(); drawElems(); incDraw(); return; }
     if (a === "rm") { if (!await ask(`¿Quitar "${f.n}" de la lista (con su perímetro y actualizaciones)?`)) return;
       d.elementos = d.elementos.filter(x => x.id !== f.el); d.monitoreo.incendios = incLista().filter(x => x !== f); save(); drawElems(); panes(); incDraw(); }
@@ -2682,6 +2685,26 @@ async function incUbic(lat, lon, w, h){
     plan:{datos:{capas:[], fotos:[], vectores:[], elementos:D().elementos.filter(e => e.cat === "perincendio")}}, urls, base:BASES.find(x => x.id === "topo")});
   ctx.beginPath(); ctx.arc(w / 2, h / 2, 8, 0, 7); ctx.lineWidth = 4; ctx.strokeStyle = "#fff"; ctx.stroke(); ctx.lineWidth = 2.5; ctx.strokeStyle = "#e3001b"; ctx.stroke();
   return cv;
+}
+// 🔗 Pegar enlace: the function enlace-publicacion reads the post on the server (text, author, date, photos) and copies the
+// photos to the public bucket "enlaces"; they are shown credited with the source and a link to the original
+async function incEnlace(f){
+  const url = await askText("Pegue el enlace de la publicación (X, Facebook, Instagram) o de la noticia", ""); if (!url || !url.trim()) return;
+  toast("Leyendo la publicación…");
+  let p = null;
+  try { const {data, error} = await IncStore.client.functions.invoke("enlace-publicacion", {body:{url:url.trim()}}); if (error) throw error; if (data?.error) throw new Error(data.error); p = data; }
+  catch (e) { const fu = await askText(`No se pudo leer la publicación (${e.message || e}). ¿Guardar solo el enlace? Escriba la fuente (medio o cuenta):`, (() => { try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return ""; } })());
+    if (fu === null) return; p = {url:url.trim(), fuente:fu.trim(), autor:"", fecha:null, titulo:"", texto:"", fotos:[]}; }
+  (f.ups ||= []).unshift({t:new Date().toISOString(), autor:OpStore.who(), txt:"", s:incStatsTxt(incStats(f)),
+    link:{url:p.url, fuente:p.fuente || "", autor:p.autor || "", fecha:p.fecha || null, titulo:(p.titulo || "").slice(0, 300), texto:(p.texto || "").slice(0, 3000), fotos:(p.fotos || []).slice(0, 4)}});
+  save(true); incDraw(); toast("Publicación agregada.");
+}
+function incLinkHtml(k){
+  const cred = [k.fuente, k.autor].filter(Boolean).join(" · ");
+  return `<div class="inclink"><div class="small"><b>🔗 ${esc(k.fuente || "Enlace")}</b>${k.autor ? " · " + esc(k.autor) : ""}${k.fecha ? " · " + esc(fmtWhen(k.fecha)) : ""}</div>
+    ${k.titulo ? `<div><b>${esc(k.titulo)}</b></div>` : ""}${k.texto ? `<div style="white-space:pre-wrap">${esc(k.texto)}</div>` : ""}
+    ${k.fotos?.length ? `<div class="incmed">${k.fotos.map(u => `<figure><a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="" loading="lazy"></a><figcaption>Foto: ${esc(cred)}</figcaption></figure>`).join("")}</div>` : ""}
+    <a class="small" href="${esc(k.url)}" target="_blank" rel="noopener">Ver la publicación original ↗</a></div>`;
 }
 function incImagen(){
   if (!focosL?.ventana) return aviso("Espere a que carguen los focos de calor.");
