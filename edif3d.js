@@ -179,7 +179,7 @@
 @media (max-width:1000px){#edif3d .sol-on .e3l,#edif3d .sol-on .e3lo{display:none}}
 @media (max-width:600px){#edif3d .e3ep{right:10px;left:10px;width:auto;top:8px;max-height:62%}#edif3d .e3ep .e3es{display:none}#edif3d .e3h{display:none}#edif3d .e3b{flex-wrap:nowrap;overflow-x:auto;width:100%;scrollbar-width:none}#edif3d .e3b button{white-space:nowrap}#edif3d .e3l{font-size:11px;padding:6px 8px}}
 </style>
-<div class="e3t"><button type="button" class="e3x">← Volver al mapa</button><b>🏙️ Edificaciones en 3D</b><span class="e3o"><button type="button" class="e3ed on" title="Edificaciones: catastro de Ibagué y Google/OpenStreetMap (prender o apagar cada una) y el área a cargar">🏠 Edificaciones ▾</button><button type="button" class="e3m3d" hidden title="Modelo 3D fotográfico de Ibagué 2025 de la Alcaldía (MIVUC, Falcon Precision) en esta misma vista, en lugar de los bloques de edificaciones">🛩️ Modelo 3D</button><button type="button" class="e3hum" title="Humo de un incendio forestal: hacia dónde y a qué altura va con el viento pronosticado, y dónde llega al suelo (orientativo)">💨 Humo</button><button type="button" class="e3sol" title="Luz del sol a cualquier fecha y hora: sombras de edificaciones y montañas, amanecer y atardecer">☀️ Sol</button><button type="button" class="e3no" title="Girar el mapa para que el norte quede arriba">⬆ Norte</button><button type="button" class="e3cap" title="Guardar una imagen de esta vista con el emblema de la Cruz Roja Seccional Tolima">📷 Imagen</button></span><span class="e3b">${BASES.map(b => `<button type="button" data-b="${b.id}">${esc(b.n)}</button>`).join("")}</span></div>
+<div class="e3t"><button type="button" class="e3x">← Volver al mapa</button><b>🏙️ Edificaciones en 3D</b><span class="e3o"><button type="button" class="e3ed on" title="Edificaciones: catastro de Ibagué y Google/OpenStreetMap (prender o apagar cada una) y el área a cargar">🏠 Edificaciones ▾</button><button type="button" class="e3m3d" hidden title="Modelo 3D fotográfico de Ibagué 2025 de la Alcaldía (MIVUC, Falcon Precision) en esta misma vista, en lugar de los bloques de edificaciones">🛩️ Modelo 3D</button><button type="button" class="e3hum" title="Humo de un incendio forestal: hacia dónde y a qué altura va con el viento pronosticado, y dónde llega al suelo (orientativo)">💨 Humo</button><button type="button" class="e3sol" title="Luz del sol a cualquier fecha y hora: sombras de edificaciones y montañas, amanecer y atardecer">☀️ Sol</button><button type="button" class="e3no" title="Girar el mapa para que el norte quede arriba">⬆ Norte</button><button type="button" class="e3cap" title="Guardar una imagen de esta vista con el emblema de la Cruz Roja Seccional Tolima">📷 Imagen</button><button type="button" class="e3gif" title="GIF animado: la cámara da una vuelta completa alrededor del centro de la vista (para enviar por WhatsApp)">🎞️ GIF</button></span><span class="e3b">${BASES.map(b => `<button type="button" data-b="${b.id}">${esc(b.n)}</button>`).join("")}</span></div>
 <div class="e3m"><div id="edif3dmap" style="position:absolute;inset:0"></div><div class="e3p" hidden></div><div class="e3ep" hidden></div>
 <button type="button" class="e3lo" hidden>🏠 Altura de las edificaciones</button><div class="e3l"><button type="button" class="e3lx" title="Cerrar">✕</button><b>Altura de las edificaciones</b><div class="e3g"></div><div class="e3k">${RAMP.map(r => `<span>${r[0]}${r === RAMP[RAMP.length - 1] ? "+" : ""} m</span>`).join("")}</div><div class="e3n">Cargando…</div></div>
 <div class="e3h">Girar e inclinar: clic derecho y arrastrar · en celular, dos dedos</div></div>`;
@@ -195,6 +195,8 @@
     el.querySelector(".e3hum").onclick = () => { if (!m || !window.Humo3D) return; humo ||= Humo3D.attach(m, el.querySelector(".e3m"), {fuentes:() => X?.fuegos || [],
       onToggle:v => el.querySelector(".e3hum").classList.toggle("on", v)}); if (humo.toggle() && innerWidth <= 600 && sol3?.on) sol3.toggle(false); };
     el.querySelector(".e3no").onclick = () => m?.easeTo({bearing:0, duration:800});
+    el.querySelector(".e3gif").onclick = async ev => { const b = ev.currentTarget, t = b.textContent; b.disabled = true;
+      try { await gif(n => b.textContent = `⏳ ${n}%`); } catch (e) { alert("No se pudo crear el GIF: " + e.message); } b.disabled = false; b.textContent = t; };
     el.querySelector(".e3cap").onclick = async ev => { const b = ev.currentTarget, t = b.textContent; b.disabled = true; b.textContent = "⏳ Imagen…";
       try { await previa(); } catch (e) { alert("No se pudo crear la imagen: " + e.message); } b.disabled = false; b.textContent = t; };
     el.querySelectorAll(".e3b button").forEach(b => b.onclick = () => setBase(b.dataset.b));
@@ -499,6 +501,32 @@
     ov.querySelector("[data-a=ok]").onclick = async () => { leer(); r = await captura(txt); ov.remove(); await guardar(r); };
   }
   async function guardar(r){ return guardar_(r); }
+  // 🎞️ orbit GIF: 30 frames turning 360° around the centre of the view, 540 px wide, with the title bar (gifenc, MIT)
+  async function gif(prog){
+    if (!window.gifenc) await new Promise((ok, ko) => { const sc = document.createElement("script"); sc.src = "vendor/gifenc-1.0.3.js"; sc.onload = ok; sc.onerror = () => ko(new Error("no cargó gifenc")); document.head.append(sc); });
+    const {GIFEncoder, quantize, applyPalette} = window.gifenc, b0 = m.getBearing(), N = 30, W = 540;   // ~3-4 MB: fits WhatsApp
+    const titulo = txt?.titulo || (X ? X.titulo : "Vista 3D"), enc = GIFEncoder();
+    if (m.getPitch() < 40) m.setPitch(60);
+    let cv = null, ctx = null;
+    for (let i = 0; i < N; i++) {
+      m.jumpTo({bearing:b0 + i * 360 / N});
+      await new Promise(ok => m.once("idle", ok));
+      const f = await fotoMapa(), H = Math.round(f.height * W / f.width), HEAD = 34;
+      if (!cv) { cv = document.createElement("canvas"); cv.width = W; cv.height = H + HEAD; ctx = cv.getContext("2d", {willReadFrequently:true}); }
+      ctx.fillStyle = "#9cc3e6"; ctx.fillRect(0, HEAD, W, H); ctx.drawImage(f, 0, HEAD, W, H);
+      ctx.fillStyle = "#c8102e"; ctx.fillRect(0, 0, W, HEAD); ctx.fillStyle = "#fff"; ctx.textBaseline = "middle";
+      ctx.font = "700 15px Arial,Helvetica,sans-serif"; ctx.textAlign = "left"; ctx.fillText(titulo, 10, HEAD / 2, W - 230);
+      ctx.font = "11px Arial,Helvetica,sans-serif"; ctx.textAlign = "right"; ctx.fillText("Cruz Roja Colombiana · Seccional Tolima", W - 10, HEAD / 2);
+      const data = ctx.getImageData(0, 0, cv.width, cv.height).data, pal = quantize(data, 256), idx = applyPalette(data, pal);
+      enc.writeFrame(idx, cv.width, cv.height, {palette:pal, delay:120});
+      prog?.(Math.round((i + 1) / N * 100));
+    }
+    enc.finish(); m.jumpTo({bearing:b0});
+    const blob = new Blob([enc.bytes()], {type:"image/gif"}), nombre = `3D ${titulo} giro.gif`.replace(/[\\/:*?"<>|]/g, "-");
+    const file = new File([blob], nombre, {type:"image/gif"});
+    if (navigator.canShare?.({files:[file]}) && /Android|iPhone|iPad/i.test(navigator.userAgent)) { try { await navigator.share({files:[file], title:titulo}); return; } catch (e) { if (e.name === "AbortError") return; } }
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = nombre; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }
   async function captura(T = {}){
     const mapa = await fotoMapa(), r = m.getContainer().getBoundingClientRect(), k = mapa.width / r.width;
     const HEAD = Math.round(58 * k), cv = document.createElement("canvas"); cv.width = mapa.width; cv.height = mapa.height + HEAD;
