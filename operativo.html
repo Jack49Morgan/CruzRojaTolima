@@ -2691,10 +2691,20 @@ function incLeyenda(){
   inb.forEach(p => { by[p.fam] = (by[p.fam] || 0) + 1; if (p.fam === "GOES") gp.add(p.lat + "," + p.lon); });
   const dot = (c, r = 6) => `<svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" viewBox="0 0 30 30"><circle cx="15" cy="15" r="${r * 1.6}" fill="${c}" stroke="#fff" stroke-width="2"/></svg>`;
   const sq = `<svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" viewBox="0 0 30 30"><rect x="4" y="4" width="22" height="22" fill="#e3001b40" stroke="#e3001b" stroke-width="2.5" stroke-dasharray="4 3"/></svg>`;
-  const F = FocosFirms, out = [{sym:dot("#e3001b"), n:`Focos de calor NASA FIRMS / GOES-19 del ${F.fmt(v.from)} al ${F.fmt(v.to)} (hora Colombia): ${inb.length} en el mapa`}];
-  if (v.fams.VIIRS) out.push({sym:dot("#e3001b", 5), n:`VIIRS 375 m (NOAA-20, NOAA-21, Suomi NPP): ${by.VIIRS || 0} focos`});
-  if (v.fams.MODIS) out.push({sym:dot("#e3001b", 5).replace('stroke="#fff"', 'stroke="#222"'), n:`MODIS 1 km (Aqua, Terra): ${by.MODIS || 0} focos`});
-  if (v.fams.GOES) out.push({sym:sq, n:`GOES-19 y GOES-18, 2 km (cada 10 min): ${gp.size} píxeles, ${by.GOES || 0} detecciones`});
+  const F = FocosFirms, fr = x => String(Math.round(x * 10) / 10).replace(".", ","), hm = ms => F.fmt(ms).slice(0, 5) + " " + F.fmt(ms).slice(11, 16);
+  const out = [{sym:dot("#e3001b"), n:`Focos de calor en el mapa (NASA FIRMS / NOAA GOES), del ${F.fmt(v.from)} al ${F.fmt(v.to)}, hora Colombia: ${inb.length} detecciones`}];
+  // only what is on the map: one line per satellite pass (VIIRS/MODIS) with its time, count and FRP; GOES per satellite and algorithm
+  const pas = new Map();
+  for (const p of inb.filter(p => p.fam !== "GOES")) { const k = p.sat + "|" + p.ms; (pas.get(k) || pas.set(k, []).get(k)).push(p); }
+  const pasos = [...pas.values()].sort((x, y) => y[0].ms - x[0].ms), MAXP = 6;
+  pasos.slice(0, MAXP).forEach(g => { const p = g[0], fs = g.map(q => q.frp).filter(x => x != null), sat = (F.SAT[p.sat]?.n || p.sat).split(" · ").pop();
+    out.push({sym:p.fam === "MODIS" ? dot("#e3001b", 5).replace('stroke="#fff"', 'stroke="#222"') : dot("#e3001b", 5),
+      n:`${hm(p.ms)} · ${p.fam} ${sat}: ${g.length} ${g.length === 1 ? "foco" : "focos"}${fs.length ? ` · FRP ${fs.length > 1 ? fr(Math.min(...fs)) + "–" : ""}${fr(Math.max(...fs))} MW` : ""}`}); });
+  if (pasos.length > MAXP) out.push({sym:dot("#bbb", 4), n:`y ${pasos.length - MAXP} pasadas más antiguas (${pasos.slice(MAXP).reduce((a, g) => a + g.length, 0)} focos)`});
+  const gs = new Map(); for (const p of inb.filter(p => p.fam === "GOES")) (gs.get(p.sat) || gs.set(p.sat, []).get(p.sat)).push(p);
+  for (const [sat, g] of gs) { g.sort((x, y) => x.ms - y.ms); const u = g.at(-1), fs = g.map(q => q.frp).filter(x => x != null), px = new Set(g.map(q => q.lat + "," + q.lon)).size, frp = /FRP$/.test(sat);
+    out.push({sym:frp ? sq.replace('stroke-dasharray="4 3"', 'stroke-dasharray="1 4"') : sq,
+      n:`${sat.startsWith("G18") ? "GOES-18" : "GOES-19"} ${frp ? "KCL/IPMA" : "NOAA FDC"} (2 km, cada 10 min): ${g.length} detecciones en ${px} ${px === 1 ? "píxel" : "píxeles"}, de ${hm(g[0].ms)} a ${hm(u.ms)}; última ${hm(u.ms)}${u.frp != null ? ` (${fr(u.frp)} MW)` : ""}${fs.length ? ` · FRP máx. ${fr(Math.max(...fs))} MW` : ""}`}); }
   const grad = `<svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" viewBox="0 0 30 30">${F.AGE.map(([, c], i) => `<circle cx="${6 + i * 6}" cy="15" r="5" fill="${c}"/>`).join("")}</svg>`;
   out.push({sym:grad, n:"Color = edad del foco al final del periodo: " + F.AGE.map(a => a[2]).join(", ") + ". Tamaño según la FRP; MODIS con borde oscuro."});
   return out;
@@ -2751,11 +2761,113 @@ function incImagen(){
     <div style="display:grid;grid-template-columns:auto 1fr;gap:6px 8px;align-items:center;margin-top:12px" class="small">
       <label>Título</label><input id="imti" value="${esc(plan.titulo)}"><label>Subtítulo</label><input id="imsu" placeholder="(automático: periodo de los focos)">
       <label>Pie (fecha y fuente)</label><input id="impi" placeholder="Ej.: Tomada el ${esc(new Date().toLocaleDateString("es-CO", {day:"2-digit", month:"2-digit", year:"numeric"}))} · Fuente: NASA FIRMS, Cruz Roja"></div>
-    <div style="margin-top:12px;display:flex;gap:6px;flex-wrap:wrap"><button class="btn" type="button" id="imver">👁 Vista previa</button><button class="btn red" type="button" id="imgo">⬇ Guardar imagen JPG</button></div>
+    <div style="margin-top:12px;display:flex;gap:6px;flex-wrap:wrap"><button class="btn" type="button" id="imver">👁 Vista previa</button><button class="btn red" type="button" id="imgo">⬇ Guardar imagen JPG</button><button class="btn" type="button" id="imgif" title="Animación de la evolución de los focos con hora, leyenda y viento">🎞️ GIF de análisis</button></div>
     <div id="imst" class="small" style="margin-top:8px"></div><img id="imprev" alt="" hidden style="width:100%;margin-top:8px;border:1px solid var(--line)">`, [["Cerrar"]]);
   const T = () => ({titulo:$("#imti").value.trim(), sub:$("#imsu").value.trim(), pie:$("#impi").value.trim()}), km = () => $("#iminset").checked ? +$("#imkm").value : 0;
   $("#imver").onclick = async () => { const b = await incImagenHacer(km(), T(), true); if (b) { const im = $("#imprev"); if (im.src) URL.revokeObjectURL(im.src); im.src = URL.createObjectURL(b); im.hidden = false; } };
   $("#imgo").onclick = () => incImagenHacer(km(), T());
+  $("#imgif").onclick = () => incGif();
+}
+// 🎞️ GIF de análisis: time-lapse of the hotspots over the chosen period (2D, like the loops weather services send):
+// each frame adds the detections up to its time, coloured by their age at that moment, with a big Colombia-time clock,
+// fixed legend (sensors, age, FRP size, perimeter), north arrow, scale, title, source and optional wind at the fire (Open-Meteo)
+function incGif(){
+  if (!focosL?.ventana) return aviso("Espere a que carguen los focos de calor.");
+  const v = focosL.ventana, F = window.FocosFirms;
+  dialog("🎞️ GIF de análisis", `<div class="small muted" style="margin-bottom:10px">Animación de los focos de calor del periodo elegido en el panel de focos (${esc(F.fmt(v.from))} a ${esc(F.fmt(v.to))}), sobre lo que se ve ahora en el mapa. Cada cuadro suma los focos hasta su hora, con el color según su edad en ese momento.</div>
+    <div style="display:grid;grid-template-columns:auto 1fr;gap:6px 8px;align-items:center" class="small">
+      <label>Título</label><input id="gfti" value="${esc(plan.titulo)}"><label>Subtítulo</label><input id="gfsu" placeholder="(automático: periodo)">
+      <label>Cuadros</label><select id="gfn"><option value="16">16 (más liviano)</option><option value="24" selected>24</option><option value="36">36 (más detalle)</option></select></div>
+    <label class="small" style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="gfvi" checked> Viento a 10 m en el centro del mapa (Open-Meteo), por hora</label>
+    <div style="margin-top:12px;display:flex;gap:6px;flex-wrap:wrap"><button class="btn red" type="button" id="gfgo">🎞️ Hacer GIF</button></div>
+    <div id="gfst" class="small" style="margin-top:8px"></div><img id="gfprev" alt="" hidden style="width:100%;margin-top:8px;border:1px solid var(--line)">`, [["Cerrar"]]);
+  $("#gfgo").onclick = async () => { const b = $("#gfgo"); b.disabled = true;
+    try { const blob = await incGifHacer({titulo:$("#gfti").value.trim() || plan.titulo, sub:$("#gfsu").value.trim(), n:+$("#gfn").value, viento:$("#gfvi").checked}, t => $("#gfst").textContent = t);
+      const im = $("#gfprev"); if (im.src) URL.revokeObjectURL(im.src); im.src = URL.createObjectURL(blob); im.hidden = false;
+      $("#gfst").textContent = `Listo: ${(blob.size / 1048576).toFixed(1)} MB.`; download(blob, fname("gif").replace(/\.gif$/, "-focos.gif")); }
+    catch (e) { aviso("No se pudo hacer el GIF: " + (e.message || e)); console.error(e); }
+    finally { b.disabled = false; } };
+}
+async function incGifHacer(T, st){
+  const v = focosL.ventana, F = window.FocosFirms, W = 720, H = 560, HEAD = 46, FOOT = 22, MW = W, MH = H - HEAD - FOOT;
+  if (!window.gifenc) await new Promise((ok, ko) => { const sc = document.createElement("script"); sc.src = "vendor/gifenc-1.0.3.js"; sc.onload = ok; sc.onerror = () => ko(new Error("no cargó gifenc")); document.head.append(sc); });
+  const {GIFEncoder, quantize, applyPalette} = window.gifenc;
+  // map frame = current view
+  const R = 6378137, rad = Math.PI / 180, mx = lon => R * lon * rad, my = lat => R * Math.log(Math.tan(Math.PI / 4 + lat * rad / 2));
+  const bb = map.getBounds(), c = map.getCenter(), mpp = Math.max((mx(bb.getEast()) - mx(bb.getWest())) / MW, (my(bb.getNorth()) - my(bb.getSouth())) / MH);
+  const cx = mx(c.lng), cy = my(c.lat), X0 = cx - MW / 2 * mpp, Y1 = cy + MH / 2 * mpp, px = (la, lo) => [(mx(lo) - X0) / mpp, HEAD + (Y1 - my(la)) / mpp];
+  st("Dibujando el mapa base…");
+  const base = document.createElement("canvas"); base.width = W; base.height = H; const bx = base.getContext("2d");
+  bx.fillStyle = "#fff"; bx.fillRect(0, 0, W, H);
+  await OpExport.drawMap(bx, {x:0, y:HEAD, w:MW, h:MH, cx, cy, mpp, k:.8, plan:{datos:{capas:[], fotos:[], vectores:[], elementos:D().elementos.filter(e => e.cat === "perincendio")}}, urls, base:baseVis(D().base)});
+  // header
+  bx.fillStyle = "#c8102e"; bx.fillRect(0, 0, W, HEAD); bx.fillStyle = "#0b2a5b"; bx.fillRect(0, HEAD - 3, W, 3);
+  bx.fillStyle = "#fff"; bx.textBaseline = "alphabetic"; bx.textAlign = "left"; bx.font = "700 17px Arial"; bx.fillText(T.titulo, 10, 20, W - 230);
+  bx.font = "11.5px Arial"; bx.fillText(T.sub || `Focos de calor del ${F.fmt(v.from)} al ${F.fmt(v.to)} (hora Colombia)`, 10, 37, W - 230);
+  bx.textAlign = "right"; bx.font = "700 11px Arial"; bx.fillText("Cruz Roja Colombiana", W - 10, 20); bx.font = "11px Arial"; bx.fillText("Seccional Tolima · SAT", W - 10, 36);
+  // footer: source
+  bx.fillStyle = "#f2f2f2"; bx.fillRect(0, H - FOOT, W, FOOT); bx.fillStyle = "#444"; bx.font = "10px Arial"; bx.textAlign = "left";
+  bx.fillText("Fuente: NASA FIRMS (VIIRS, MODIS, GOES KCL/IPMA), NOAA GOES-19/18 FDC (AWS)" + (T.viento ? ", viento Open-Meteo" : "") + ". Perímetros: Cruz Roja.", 8, H - 7, W - 16);
+  // north arrow + scale
+  bx.fillStyle = "rgba(255,255,255,.9)"; bx.fillRect(W - 36, HEAD + 8, 26, 36); bx.fillStyle = "#111";
+  bx.beginPath(); bx.moveTo(W - 23, HEAD + 12); bx.lineTo(W - 31, HEAD + 30); bx.lineTo(W - 23, HEAD + 26); bx.lineTo(W - 15, HEAD + 30); bx.closePath(); bx.fill();
+  bx.font = "700 10px Arial"; bx.textAlign = "center"; bx.fillText("N", W - 23, HEAD + 41);
+  const mReal = mpp * Math.cos(c.lat * rad), nice = [100, 200, 500, 1e3, 2e3, 5e3, 1e4, 2e4, 5e4, 1e5].find(m => m / mReal > 70) || 1e5, sw = nice / mReal, sy = H - FOOT - 14;
+  bx.fillStyle = "rgba(255,255,255,.85)"; bx.fillRect(8, sy - 16, sw + 50, 24); bx.fillStyle = "#111"; bx.fillRect(14, sy, sw, 4);
+  bx.textAlign = "left"; bx.font = "10px Arial"; bx.fillText(nice >= 1e3 ? nice / 1e3 + " km" : nice + " m", 18 + sw, sy + 5);
+  // legend (bottom right)
+  const LW = 196, LH = 150, lx = W - LW - 8, ly = H - FOOT - LH - 8;
+  bx.fillStyle = "rgba(255,255,255,.92)"; bx.fillRect(lx, ly, LW, LH); bx.strokeStyle = "#999"; bx.lineWidth = 1; bx.strokeRect(lx + .5, ly + .5, LW, LH);
+  bx.fillStyle = "#c8102e"; bx.font = "700 10px Arial"; bx.fillText("EDAD DEL FOCO (en ese momento)", lx + 8, ly + 14);
+  F.AGE.forEach((a, i) => { const y = ly + 28 + i * 14; bx.beginPath(); bx.arc(lx + 14, y - 3, 5, 0, 7); bx.fillStyle = a[1]; bx.fill(); bx.fillStyle = "#111"; bx.font = "10px Arial"; bx.fillText(a[2], lx + 24, y); });
+  let y2 = ly + 90; const row = (draw, t) => { draw(lx + 14, y2 - 3); bx.fillStyle = "#111"; bx.font = "10px Arial"; bx.fillText(t, lx + 26, y2); y2 += 14; };
+  row((x, y) => { bx.beginPath(); bx.arc(x, y, 5, 0, 7); bx.fillStyle = "#e3001b"; bx.fill(); bx.strokeStyle = "#fff"; bx.lineWidth = 1; bx.stroke(); }, "VIIRS 375 m (tamaño = FRP)");
+  row((x, y) => { bx.beginPath(); bx.arc(x, y, 5, 0, 7); bx.fillStyle = "#e3001b"; bx.fill(); bx.lineWidth = 2; bx.strokeStyle = "#222"; bx.stroke(); }, "MODIS 1 km (borde oscuro)");
+  row((x, y) => { bx.setLineDash([3, 2]); bx.strokeStyle = "#e3001b"; bx.lineWidth = 2; bx.strokeRect(x - 6, y - 6, 12, 12); bx.setLineDash([1, 3]); bx.strokeRect(x + 10, y - 6, 12, 12); bx.setLineDash([]); }, "      GOES 2 km: FDC / KCL-IPMA");
+  row((x, y) => { bx.strokeStyle = "#d400ff"; bx.lineWidth = 3; bx.strokeRect(x - 6, y - 5, 12, 10); }, "Perímetro del incendio");
+  // wind (hourly, Open-Meteo) at the centre of the view
+  let viento = null;
+  if (T.viento) try { st("Leyendo el viento (Open-Meteo)…");
+    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${c.lat.toFixed(3)}&longitude=${c.lng.toFixed(3)}&hourly=wind_speed_10m,wind_direction_10m&past_days=7&forecast_days=1&timezone=GMT&wind_speed_unit=kmh`);
+    const j = await r.json(); viento = j.hourly.time.map((t, i) => [Date.parse(t + "Z"), j.hourly.wind_speed_10m[i], j.hourly.wind_direction_10m[i]]); } catch { viento = null; }
+  // frames
+  const pts = v.sel.filter(p => bb.contains([p.lat, p.lon])).sort((a, b) => a.ms - b.ms), N = T.n || 24, t0 = v.from, t1 = v.to;
+  const enc = GIFEncoder(), cv = document.createElement("canvas"); cv.width = W; cv.height = H; const ctx = cv.getContext("2d", {willReadFrequently:true});
+  const CARD = ["N", "NE", "E", "SE", "S", "SO", "O", "NO"];
+  for (let i = 0; i < N; i++) {
+    const t = t0 + (t1 - t0) * (i + 1) / N, tp = t0 + (t1 - t0) * i / N; st(`Cuadro ${i + 1} de ${N}…`);
+    ctx.drawImage(base, 0, 0);
+    ctx.save(); ctx.beginPath(); ctx.rect(0, HEAD, MW, MH); ctx.clip();
+    let nNew = 0;
+    // GOES repeats the same 2 km pixel every 10 min: draw each pixel once, with its latest detection up to this time
+    const gUlt = new Map(); for (const p of pts) { if (p.ms > t) break; if (p.fam === "GOES") gUlt.set(p.sat + p.lat + "," + p.lon, p); }
+    for (const p of pts) { if (p.ms > t) break; if (p.fam === "GOES" && gUlt.get(p.sat + p.lat + "," + p.lon) !== p) { if (p.ms > tp) nNew++; continue; }
+      const h = (t - p.ms) / 36e5, col = F.AGE.find(a => h < a[0])[1], [a, b] = px(p.lat, p.lon), nuevo = p.ms > tp;
+      if (nuevo) nNew++;
+      if (p.fam === "GOES") { const [c2] = px(p.lat, p.lon + .009), hw = Math.max(c2 - a, 5);
+        ctx.globalAlpha = .22; ctx.fillStyle = col; ctx.fillRect(a - hw, b - hw, hw * 2, hw * 2); ctx.globalAlpha = 1;
+        ctx.setLineDash(/FRP$/.test(p.sat) ? [1, 3] : [3, 2]); ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.strokeRect(a - hw, b - hw, hw * 2, hw * 2); ctx.setLineDash([]); continue; }
+      const r0 = Math.min(13, 3 + Math.sqrt(Math.max(0, p.frp || 1)) * .9);
+      if (nuevo) { ctx.beginPath(); ctx.arc(a, b, r0 + 5, 0, 7); ctx.strokeStyle = "#fff"; ctx.lineWidth = 2.5; ctx.stroke(); }
+      ctx.beginPath(); ctx.arc(a, b, r0, 0, 7); ctx.fillStyle = col; ctx.fill(); ctx.strokeStyle = p.fam === "MODIS" ? "#222" : "#fff"; ctx.lineWidth = p.fam === "MODIS" ? 2 : 1; ctx.stroke(); }
+    // perimeters on top, so the squares do not hide them
+    for (const e of D().elementos.filter(e => e.cat === "perincendio" && e.g?.c?.length > 2)) { ctx.beginPath(); e.g.c.forEach((q, j) => { const [a, b] = px(q[0], q[1]); j ? ctx.lineTo(a, b) : ctx.moveTo(a, b); }); ctx.closePath();
+      ctx.strokeStyle = "#fff"; ctx.lineWidth = 6; ctx.stroke(); ctx.strokeStyle = "#d400ff"; ctx.lineWidth = 3.5; ctx.stroke(); }
+    ctx.restore();
+    // clock + progress
+    ctx.fillStyle = "rgba(11,42,91,.9)"; ctx.fillRect(8, HEAD + 8, 238, viento ? 62 : 44);
+    ctx.fillStyle = "#fff"; ctx.textAlign = "left"; ctx.font = "700 20px Arial"; ctx.fillText(F.fmt(t).slice(0, 16), 16, HEAD + 31);
+    ctx.font = "10.5px Arial"; ctx.fillText(`hora Colombia · ${pts.filter(p => p.ms <= t).length} detecciones, ${nNew} nuevas (aro blanco)`, 16, HEAD + 46);
+    if (viento) { const w = viento.reduce((m, x) => Math.abs(x[0] - t) < Math.abs(m[0] - t) ? x : m, viento[0]);
+      if (Math.abs(w[0] - t) < 2 * 36e5) { const ax = 226, ay = HEAD + 56, ang = (w[2] + 180) * rad;   // arrow points where the wind goes
+        ctx.fillText(`Viento ${Math.round(w[1])} km/h desde el ${CARD[Math.round(w[2] / 45) % 8]}`, 16, HEAD + 62);
+        ctx.save(); ctx.translate(ax, ay); ctx.rotate(ang); ctx.beginPath(); ctx.moveTo(0, -10); ctx.lineTo(6, 6); ctx.lineTo(0, 2); ctx.lineTo(-6, 6); ctx.closePath(); ctx.fillStyle = "#7fd3ff"; ctx.fill(); ctx.restore(); } }
+    ctx.fillStyle = "rgba(255,255,255,.5)"; ctx.fillRect(0, HEAD + MH - 4, MW, 4); ctx.fillStyle = "#c8102e"; ctx.fillRect(0, HEAD + MH - 4, MW * (i + 1) / N, 4);
+    const data = ctx.getImageData(0, 0, W, H).data, pal = quantize(data, 256), idx = applyPalette(data, pal);
+    enc.writeFrame(idx, W, H, {palette:pal, delay:i === N - 1 ? 2500 : 450});
+    await new Promise(r => setTimeout(r, 0));
+  }
+  enc.finish(); return new Blob([enc.bytes()], {type:"image/gif"});
 }
 async function incImagenHacer(insetKm, T = {}, previa){
   const v = focosL?.ventana, F = window.FocosFirms, b = map.getBounds(), btn = $("#imgo") || $("#imgbtn"), st = t => { const x = $("#imst"); if (x) x.textContent = t; };
