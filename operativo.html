@@ -2412,6 +2412,8 @@ function incNuevoPlan(titulo){
       vista:{c:[4.05, -75.15], z:8}, limites:{dep:true, mun:true}, monitoreo:{incendios:[]}}};
 }
 const incLista = () => D().monitoreo.incendios;
+// ?f=<fire id> (shared read-only link of one fire): only that card, map on its perimeter
+const INC_SOLO = QS.get("f") || ""; let incSoloZoom = false;
 const incFuego = id => incLista().find(f => f.id === id);
 const incGeom = f => { const e = D().elementos.find(x => x.id === f.el); return e?.g?.t === "pg" ? e : null; };
 const incM = (a, b) => Math.hypot((a.lon - b.lon) * 111320 * Math.cos(a.lat * Math.PI / 180), (a.lat - b.lat) * 110540);
@@ -2508,7 +2510,7 @@ async function incMedia(f, files){
 const INC_PASOS = [["N20", "VIIRS · NOAA-20", 1500, 36], ["N21", "VIIRS · NOAA-21", 1500, 36], ["SNPP", "VIIRS · Suomi NPP", 1500, 36],
   ["MODIS-A", "MODIS · Aqua", 1165, 36], ["MODIS-T", "MODIS · Terra", 1165, 36], ["S2A", "Sentinel-2A", 145, 288], ["S2B", "Sentinel-2B", 145, 288], ["S2C", "Sentinel-2C", 145, 288]];
 const incUlt = new Map(); let incMks = null;   // last detection seen per fire (toast when a new one arrives)
-let incSatJs = null; const incPas = new Map(), incLb = new Set(), incPasAbierto = new Set();   // per fire, not saved
+let incSatJs = null; const incPas = new Map(), incLb = new Set(), incPasAbierto = new Set(), incUpsCerrado = new Set();   // per fire, not saved
 function incPasos(lat, lon){
   const tle = focosL?.ventana?.tle?.s, S = window.satellite; if (!tle || !S) return null;
   const R = Math.PI / 180, km = (a, b, c, d) => 6371 * 2 * Math.asin(Math.sqrt(Math.sin((c - a) * R / 2) ** 2 + Math.cos(a * R) * Math.cos(c * R) * Math.sin((d - b) * R / 2) ** 2));
@@ -2567,7 +2569,8 @@ function incDraw(){
   incSucio = false;
   const was = box.hidden; box.hidden = false; if (was) setTimeout(() => map.invalidateSize(), 60);
   box.style.setProperty("--c", "#ff4d00");
-  const v = focosL?.ventana, F = window.FocosFirms, lista = incLista(), min = box.classList.contains("min"), ed = canEdit;
+  const v = focosL?.ventana, F = window.FocosFirms, lista = INC_SOLO && !canEdit && incLista().some(f => f.id === INC_SOLO) ? incLista().filter(f => f.id === INC_SOLO) : incLista(), min = box.classList.contains("min"), ed = canEdit;
+  if (INC_SOLO && !incSoloZoom && lista[0]?.id === INC_SOLO) { const g = incGeom(lista[0]); if (g) { incSoloZoom = true; setTimeout(() => map.fitBounds(L.latLngBounds(g.g.c).pad(.6), {maxZoom:15}), 50); } }
   const recs = f => D().elementos.filter(r => r.inc === f.id && OP_CAT[r.cat]?.inst);
   let alertas = 0;
   const card = (f, i) => { const k = incColor(i); if (!f.lugar) setTimeout(() => incLugar(f), 0);
@@ -2577,7 +2580,7 @@ function incDraw(){
     const [ee, en] = INC_EST[f.est] || INC_EST.activo, cerr = f.cerr;
     return `<section class="evc${cerr ? " cerr" : ""}" data-inc="${esc(f.id)}" style="--k:${k};--c:${f.est === "extinguido" ? "#616161" : f.est === "controlado" ? "#f39c12" : "#ff4d00"}">
       <div class="evch"><div class="evn"><span class="incnum">${i + 1}</span><b>${esc(f.n)}</b> <span class="small">${ee} ${esc(en)}</span></div>
-        <button class="btn sm" type="button" data-i="ver" title="Acercar el mapa a este incendio">🔍</button><button class="btn sm" type="button" data-i="tg" title="${cerr ? "Mostrar todo" : "Recoger"}">${cerr ? "▸" : "▾"}</button></div>
+        ${ed ? `<button class="btn sm" type="button" data-i="lnk" title="Copiar un enlace de solo lectura de este incendio (para WhatsApp), sin cuenta">🔗</button>` : ""}<button class="btn sm" type="button" data-i="ver" title="Acercar el mapa a este incendio">🔍</button><button class="btn sm" type="button" data-i="tg" title="${cerr ? "Mostrar todo" : "Recoger"}">${cerr ? "▸" : "▾"}</button></div>
       ${s ? `<div class="evemo" style="flex-direction:column;gap:2px;font-size:14px"><span title="Focos VIIRS (píxeles de 375 m)">🛰️ VIIRS: <b>${s.by.VIIRS}</b> ${s.by.VIIRS === 1 ? "detección" : "detecciones"}</span><span title="Focos MODIS (píxeles de 1 km)">🛰️ MODIS: <b>${s.by.MODIS}</b> ${s.by.MODIS === 1 ? "detección" : "detecciones"}</span><span title="GOES-19/GOES-18: una imagen cada 10 min; el mismo píxel de 2 km puede detectar el fuego muchas veces">🛰️ GOES: <b>${s.by.GOES}</b> ${s.by.GOES === 1 ? "detección" : "detecciones"}${s.gpix ? ` en <b>${s.gpix}</b> ${s.gpix === 1 ? "píxel" : "píxeles"} de 2 km` : ""}</span></div>
         <div class="small" style="margin-top:4px">Último foco: <b>${s.ult ? esc(F.fmt(s.ult)) : "ninguno en la ventana"}</b>${s.pri && s.pri !== s.ult ? `<br>Primero: ${esc(F.fmt(s.pri))}` : ""}<br>Área del perímetro: ${esc(OpUtil.fmtA(s.area))}<br>FRP máximo: desde el inicio${s.ini ? ` (${esc(F.fmt(s.ini).slice(0, 5))})` : ""} <b>${s.frpIni ? esc(F.frpTxt(s.frpIni)) : "—"}</b> · hoy <b>${s.frpHoy ? esc(F.frpTxt(s.frpHoy)) : "—"}</b>${s.frp ? ` · en la ventana ${esc(F.frpTxt(s.frp))}` : ""}</div>`
         : `<div class="small muted" style="margin-top:4px">${incGeom(f) ? "Cargando focos…" : "Sin perímetro: dibújelo o créelo desde los focos VIIRS."}</div>`}
@@ -2598,10 +2601,10 @@ function incDraw(){
         ${ed ? `<button class="btn sm" type="button" data-i="enl" style="margin-top:5px" title="Pegar el enlace de una publicación (X, Facebook, Instagram) o noticia: trae el texto, el autor, la fecha y las fotos, con su fuente">🔗 Pegar enlace</button> ` : ""}
         ${ed ? `<label class="btn sm" style="margin-top:5px">📷 Agregar fotos o videos<input type="file" accept="image/*,video/*" multiple hidden data-i="media"></label>` : ""}
         <details class="incpas"${incPasAbierto.has(f.id) ? " open" : ""} data-pas="${esc(f.id)}"><summary><h4 style="display:inline">Pasos de satélite (recientes y próximos)</h4></summary>${incPasosHtml(f, s)}</details>
-        <h4>Actualizaciones${f.ups?.length ? ` (${f.ups.length})` : ""}</h4>
+        <details class="incpas"${incUpsCerrado.has(f.id) ? "" : " open"} data-ups="${esc(f.id)}"><summary><h4 style="display:inline">Actualizaciones${f.ups?.length ? ` (${f.ups.length})` : ""}</h4>${f.ups?.[0] ? `<span class="small muted"> · última ${esc(fmtWhen(f.ups[0].t))}</span>` : ""}</summary>
         ${ed ? `<form class="evq" data-inc="${esc(f.id)}"><textarea name="t" maxlength="4000" placeholder="Escriba una actualización del incendio…"></textarea>
           <div class="r"><button class="btn sm red" type="submit">Publicar</button><span class="small muted">Se guardan también los focos de ese momento.</span></div></form>` : ""}
-        <ul>${(f.ups || []).map(u => `<li>${ed ? `<a href="#" class="small" style="float:right;text-decoration:none" data-i="uprm" data-t="${esc(u.t)}" title="Borrar esta actualización">🗑️</a>` : ""}<time>${esc(fmtWhen(u.t))}${u.autor ? " · " + esc(u.autor) : ""}</time>${u.link ? incLinkHtml(u.link) : ""}${esc(u.txt)}${u.s ? `<span class="um">${esc(u.s)}</span>` : ""}</li>`).join("") || `<li class="small muted">Sin actualizaciones.</li>`}</ul></div>`}
+        <ul>${(f.ups || []).map(u => `<li>${ed ? `<a href="#" class="small" style="float:right;text-decoration:none" data-i="uprm" data-t="${esc(u.t)}" title="Borrar esta actualización">🗑️</a>` : ""}<time>${esc(fmtWhen(u.t))}${u.autor ? " · " + esc(u.autor) : ""}</time>${u.link ? incLinkHtml(u.link) : ""}${esc(u.txt)}${u.s ? `<span class="um">${esc(u.s)}</span>` : ""}</li>`).join("") || `<li class="small muted">Sin actualizaciones.</li>`}</ul></details></div>`}
     </section>`;
   };
   const cards = lista.map((f, i) => card(f, i)).join("");
@@ -2629,7 +2632,8 @@ function incStart(){
   $("#evbtn").hidden = true; $("#imgbtn").hidden = false; $("#imgbtn").onclick = incImagen;
   const box = $("#evbox");
   if (matchMedia("(max-width:900px)").matches) box.classList.add("min");
-  box.addEventListener("toggle", e => { const d = e.target.closest?.("details[data-pas]"); if (d) d.open ? incPasAbierto.add(d.dataset.pas) : incPasAbierto.delete(d.dataset.pas); }, true);
+  box.addEventListener("toggle", e => { const d = e.target.closest?.("details[data-pas]"); if (d) d.open ? incPasAbierto.add(d.dataset.pas) : incPasAbierto.delete(d.dataset.pas);
+    const u = e.target.matches?.("details[data-ups]") && e.target; if (u) u.open ? incUpsCerrado.delete(u.dataset.ups) : incUpsCerrado.add(u.dataset.ups); }, true);
   box.addEventListener("focusout", () => setTimeout(() => { if (incSucio && !box.contains(document.activeElement)) incDraw(); }, 200));
   box.addEventListener("click", async e => {
     const b = e.target.closest("[data-i]");
@@ -2654,6 +2658,7 @@ function incStart(){
       const fu = await askText("Fuente (quién la tomó o de dónde viene)", m.fuente || ""); if (fu === null) return;
       m.hora = h.trim(); m.fuente = fu.trim(); save(); incDraw(); return; }
     if (a === "enl") return incEnlace(f);
+    if (a === "lnk") return incCompartir(f);
     if (a === "uprm") { const u = (f.ups || []).find(x => x.t === b.dataset.t); if (!u) return;
       if (!await ask(u.link ? "¿Borrar esta publicación (y sus fotos copiadas)?" : "¿Borrar esta actualización?")) return;
       f.ups = f.ups.filter(x => x !== u); save(true); incDraw();
@@ -2717,6 +2722,20 @@ async function incEnlace(f){
 }
 const INC_COL = ["#1565c0", "#2e7d32", "#ef6c00", "#00838f", "#6d4c41", "#283593", "#c62828", "#558b2f"];
 const incColor = i => INC_COL[i % INC_COL.length];
+// 🔗 per fire: a read-only link (no account) that opens only this fire's card and its map; reuses a valid read-only link of the period
+async function incCompartir(f){
+  if (modo !== "nube") return aviso("El enlace necesita la nube (los periodos guardados solo en este navegador no se pueden compartir).");
+  let l = null;
+  try { save(true); const ls = await OpStore.links(plan.id);
+    l = ls.find(x => !x.aportes && !x.coordinador && (!x.vence || Date.parse(x.vence) > Date.now() + 7 * 864e5)) || await OpStore.addLink(plan.id, 60, false, false); }
+  catch (e) { return aviso("No se pudo crear el enlace: " + (e.message || e)); }
+  const u = OpStore.shareUrl(l.token) + "&f=" + encodeURIComponent(f.id), s = incStats(f);
+  const txt = `🔥 *${f.n}*${incLugarTxt(f) ? " · " + incLugarTxt(f) : ""}\n${INC_EST[f.est]?.[1] || "Activo"}${s?.ult ? " · último foco " + FocosFirms.fmt(s.ult) : ""}\nMapa y seguimiento del incendio (solo lectura, sin cuenta):\n${u}`;
+  dialog("🔗 Enlace de este incendio", `<div class="small muted" style="margin-bottom:8px">Abre solo la tarjeta de <b>${esc(f.n)}</b> y su mapa, actualizados, sin cuenta y sin poder cambiar nada.</div>
+    <textarea id="inclnk" readonly style="width:100%;min-height:110px">${esc(txt)}</textarea>
+    <div style="margin-top:8px"><button class="btn red" type="button" id="inclnkc">📋 Copiar para WhatsApp</button></div>`, [["Cerrar"]]);
+  $("#inclnkc").onclick = e => copiar(txt, e.currentTarget);
+}
 function incLinkHtml(k){
   const cred = [k.fuente, k.autor].filter(Boolean).join(" · ");
   return `<div class="inclink"><div class="small"><b>🔗 ${esc(k.fuente || "Enlace")}</b>${k.autor ? " · " + esc(k.autor) : ""}${k.fecha ? " · " + esc(fmtWhen(k.fecha)) : ""}</div>
