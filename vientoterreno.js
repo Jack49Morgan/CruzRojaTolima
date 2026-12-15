@@ -90,7 +90,7 @@ window.VientoTerreno = (() => {
   async function abrir(inc, ll){
     if (!map) return;
     cerrar();
-    actual = {inc, ll, r:null, aviso:""};
+    actual = {inc, ll, r:null, aviso:"", centro:ll ? [+ll[0], +ll[1]] : null};
     panel(); setMsg("Cargando…");
     if (ll) map.setView(ll, Math.max(map.getZoom(), 13));
     try { actual.r = await leer(inc.id); } catch (e) { setMsg(e.message, true); return; }
@@ -122,7 +122,7 @@ window.VientoTerreno = (() => {
   }
 
   function cerrar(){
-    clearInterval(sondeo);
+    clearInterval(sondeo); if (actual?.mk) map.removeLayer(actual.mk);
     if (capa) { map.removeLayer(capa); capa = null; }
     if (ctl) { ctl.remove(); ctl = null; }
     actual = null; gwisCapas();
@@ -231,8 +231,15 @@ window.VientoTerreno = (() => {
         const b = e.target.closest("button"); if (!b) return;
         if (b.dataset.vt === "x") { cerrar(); return; }
         if (b.dataset.vt === "min") { mini = !mini; panel(); return; }
+        if (b.dataset.vt === "centro") {   // elegir el centro del área tocando el mapa
+          map.getContainer().style.cursor = "crosshair"; setMsg("Toque en el mapa el centro del área a analizar.");
+          map.once("click", ev => { map.getContainer().style.cursor = ""; actual.centro = [+ev.latlng.lat.toFixed(5), +ev.latlng.lng.toFixed(5)];
+            if (actual.mk) map.removeLayer(actual.mk);
+            actual.mk = L.circleMarker(ev.latlng, {radius:9, color:"#111", weight:3, fillColor:"#ffd400", fillOpacity:1}).bindTooltip("Centro del análisis").addTo(map);
+            panel(); setMsg(`Centro elegido: ${actual.centro.join(", ")}. Pulse «${actual.r?.resultado ? "↻ Volver a calcular" : "Calcular ahora"}».`); });
+          return; }
         if (b.dataset.vt === "calc") {
-          const c = map.getCenter(); actual.ll = [c.lat, c.lng];        // el cálculo es para el centro del mapa
+          const c = map.getCenter(); actual.ll = actual.centro || [c.lat, c.lng];        // el centro elegido (📍) o el centro del mapa
           b.disabled = true; setMsg("Enviando el pedido…");
           try { actual.aviso = await pedir(actual.inc, actual.ll, +(el.querySelector("[name=rad]")?.value || 5));
             actual.r = {...(actual.r || {}), estado:"pendiente", pedido:new Date().toISOString(), mensaje:null}; panel(); vigilar(); }
@@ -262,7 +269,8 @@ window.VientoTerreno = (() => {
       ${R ? `
         <label class="vth">Hora: <b>${esc(horaTxt(H.t))}</b><input type="range" name="h" min="0" max="${R.horas.length - 1}" value="${hora}" step="1"></label>
         <div class="vtclima">Viento general ${Math.round(H.vel0)} km/h del ${card(H.dir0)} · en el terreno hasta <b>${Math.round(H.vmax)} km/h</b><br>
-          ${H.temp} °C · humedad ${H.hr} % · nubes ${H.nubes} % · ${R.sin_lluvia} día(s) sin llover · ${R.lluvia7} mm en 7 días</div>
+          ${H.temp} °C · humedad ${H.hr} % · nubes ${H.nubes} % · ${R.sin_lluvia} día(s) sin llover · ${R.lluvia7} mm en 7 días
+          <br><span class="sub">Fuente del tiempo (temperatura, humedad, nubes, lluvia y viento general): pronóstico Open-Meteo (${esc(R.fuente_viento || "modelos meteorológicos")}); viento en el terreno: ${esc(R.modelo || "WindNinja")}.</span></div>
         ${CAPAS_HTML}
         ${ver.flechas ? `<div class="vtleg"><b>Viento</b> ${VEL.map(([m, c], i) => `<span><i style="background:${c}"></i>${i ? VEL[i - 1][0] : 0}${m === Infinity ? "+" : "–" + m}</span>`).join("")} <span class="sub">km/h</span></div>` : ""}
         ${ver.riesgo ? `<div class="vtleg"><b>Riesgo</b> ${RIESGO.slice(1).map(([n, c]) => `<span><i style="background:${c}"></i>${n}</span>`).join("")}</div>` : ""}
@@ -271,10 +279,10 @@ window.VientoTerreno = (() => {
         ${ver.cob ? `<div class="vtleg"><b>Cobertura</b> ${Object.entries(COB_COLOR).filter(([n]) => R.cob && Object.values(R.cob_leyenda).some(v => v[0] === n)).map(([n, c]) => `<span><i style="background:${c}"></i>${n}</span>`).join("")}</div>` : ""}
         ${GW_HTML}
         <div class="sub vtfuente">Toque el área para ver un punto. Riesgo orientativo (pendiente, sol en cada ladera, combustible, sequedad y viento): no reemplaza la evaluación en campo.</div>
-        <details class="sub vtfuente"><summary>Fuentes y hora del cálculo</summary>Calculado ${new Date(R.calculado).toLocaleString("es-CO", {day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit"})} · ${esc(R.modelo)} · DEM ${esc(R.dem)} · viento inicial ${esc(R.fuente_viento)} · combustible ${esc(R.combustible)}</details>` : ""}
+        <details class="sub vtfuente" open><summary>Fuentes y hora del cálculo</summary>Calculado ${new Date(R.calculado).toLocaleString("es-CO", {day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit"})} · ${esc(R.modelo)} · DEM ${esc(R.dem)} · viento inicial ${esc(R.fuente_viento)} · combustible ${esc(R.combustible)}</details>` : ""}
       ${R ? "" : CAPAS_HTML + GW_HTML}
-      ${puede ? `<div class="sub">Se calcula para el <b>centro del mapa</b>: ubique el incendio en el centro antes de pulsar.</div>
-        <div class="vtbtns"><button type="button" class="btn sm red redbtn" data-vt="calc"${r && ["pendiente", "corriendo"].includes(r.estado) ? " disabled" : ""}>${R ? "↻ Volver a calcular" : "Calcular ahora"}</button>
+      ${puede ? `<div class="sub">Se calcula para ${actual.centro ? "el <b>centro elegido</b> (📍)" : "el <b>centro del mapa</b>, o toque 📍 Elegir centro"}.</div>
+        <div class="vtbtns"><button type="button" class="btn sm" data-vt="centro" title="Tocar en el mapa el centro del área a analizar">📍 ${actual.centro ? "Centro elegido" : "Elegir centro"}</button><button type="button" class="btn sm red redbtn" data-vt="calc"${r && ["pendiente", "corriendo"].includes(r.estado) ? " disabled" : ""}>${R ? "↻ Volver a calcular" : "Calcular ahora"}</button>
         <label class="sub">Área <select name="rad">${[3, 5, 8].map(k => `<option value="${k}"${(r?.radio_km || 5) == k ? " selected" : ""}>${2 * k}×${2 * k} km</option>`).join("")}</select></label></div>
         ${r && r.estado === "listo" ? `<div class="sub">Durante 24 h después de pedirlo se recalcula solo cada 3 h con el pronóstico nuevo.</div>` : ""}`
         : !R ? `<div class="sub">Inicie sesión (equipo) para pedir el cálculo.</div>` : ""}

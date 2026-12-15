@@ -48,8 +48,9 @@
   async function loadDirect(){
     const ymd = ms => new Date(ms).toISOString().slice(0, 10), rng = ymd(Date.now() - 864e5) + ".." + ymd(Date.now());
     const jobs = [];
-    for (const [path, sat] of DIRECT) for (const [lon, lat] of CIRC) jobs.push((async () => {
-      const r = await fetch(`${FIRMS_API}${path}/${rng}/${lon},${lat},1`);
+    // GOES (every 10 min, many rows) asks one day at a time: a 2-day answer can come cut, losing the newest detections
+    for (const [path, sat] of DIRECT) for (const [lon, lat] of CIRC) for (const rg of sat === "G19" ? [ymd(Date.now() - 864e5) + ".." + ymd(Date.now() - 864e5), ymd(Date.now()) + ".." + ymd(Date.now())] : [rng]) jobs.push((async () => {
+      const r = await fetch(`${FIRMS_API}${path}/${rg}/${lon},${lat},1`, {cache:"no-store"});
       if (!r.ok) throw new Error("HTTP " + r.status);
       const lines = (await r.text()).trim().split("\n"), h = lines.shift().split(","), ix = k => h.indexOf(k), out = [];
       for (const l of lines) {
@@ -133,7 +134,7 @@
     if (!map.getPane("focos")) { map.createPane("focos"); map.getPane("focos").style.zIndex = 460; }   // above borders and other overlays
     const g = L.layerGroup(), rend = opt.renderer || L.canvas({padding:.3, pane:"focos"});
     let box = opt.box, ctl = null, data = null, timer = null, play = null;
-    const st = {win:opt.win || 24, to:null, fams:{VIIRS:true, MODIS:true, GOES:true}, live:true};
+    const st = {gop:.25, win:opt.win || 24, to:null, fams:{VIIRS:true, MODIS:true, GOES:true}, live:true};
     if (!box) {
       ctl = L.control({position:opt.position || "bottomleft"});
       ctl.onAdd = () => { const d = L.DomUtil.create("div", "firmsctl leaflet-bar"); L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d); return d; };
@@ -149,10 +150,12 @@
           <button type="button" class="fbtn" data-a="play" title="Animar la ventana hacia adelante">▶</button><button type="button" class="fbtn" data-a="now" title="Volver a ahora">Ahora</button></div>
         <div class="frow fwhen"></div>
         <div class="frow">${FAM.map(([k, t]) => `<label class="fchk"><input type="checkbox" data-f="${k}" ${st.fams[k] ? "checked" : ""}>${t}</label>`).join("")}</div>
+        ${opt.separar ? `<div class="frow"><span>Opacidad GOES:</span><input type="range" class="fgop" min="0" max="100" value="${Math.round(st.gop * 100)}" style="flex:1;min-width:100px;accent-color:#c8102e" aria-label="Opacidad de los píxeles GOES"></div>` : ""}
         <div class="frow fkey">${AGE.map(([, c, l]) => `<i style="background:${c}"></i>${l}`).join(" ")} · <span>tamaño según la FRP</span> · <span class="fsq"></span> GOES</div>
         <div class="fsum"></div></div></div>`;
       box.querySelector("[data-a=x]").onclick = () => box.classList.toggle("fmin");
       box.querySelectorAll("[data-w]").forEach(b => b.onclick = () => { st.win = +b.dataset.w; box.querySelectorAll("[data-w]").forEach(x => x.setAttribute("aria-pressed", String(x === b))); draw(); });
+      const go = box.querySelector(".fgop"); if (go) go.oninput = () => { st.gop = +go.value / 100; draw(); };
       const rg = box.querySelector(".frange");
       rg.oninput = () => { st.to = +rg.value; st.live = st.to >= +rg.max; if (st.live) st.to = null; draw(); };
       box.querySelector("[data-a=now]").onclick = () => { stop(); st.to = null; st.live = true; rg.value = rg.max; draw(); };
@@ -173,7 +176,7 @@
       const to = st.to ?? Date.now(), from = to - st.win * 36e5;
       when.textContent = `Del ${fmt(from)} al ${fmt(to)} (hora Colombia)${st.live ? " · en vivo" : ""}`;
       const sel = data.f.filter(p => p.ms > from && p.ms <= to && st.fams[p.fam]);
-      g.ventana = {from, to, live:st.live, fams:{...st.fams}, sel, all:data.f, tle:data.tle}; opt.onDraw?.(g.ventana);
+      g.ventana = {gop:st.gop, from, to, live:st.live, fams:{...st.fams}, sel, all:data.f, tle:data.tle}; opt.onDraw?.(g.ventana);
       // GOES sees the same 2 km pixel every 10 minutes: one marker per pixel, with how many times and the strongest FRP
       const goes = new Map(), pts = [];
       for (const p of sel) {
@@ -189,9 +192,9 @@
         // (its real 2 km pixel would look like a VIIRS dot) and MODIS has a dark rim
         const lejos = opt.separar && map.getZoom() < 11;
         const m = p.sat === "G19" && lejos
-          ? L.marker([p.lat, p.lon], {pane:"focos", icon:L.divIcon({className:"", iconSize:[14, 14], iconAnchor:[7, 7], html:`<div style="width:14px;height:14px;box-sizing:border-box;border:2.5px dashed ${col};background:${col}55;outline:1px solid #fff"></div>`})})
+          ? L.marker([p.lat, p.lon], {pane:"focos", icon:L.divIcon({className:"", iconSize:[14, 14], iconAnchor:[7, 7], html:`<div style="width:14px;height:14px;box-sizing:border-box;border:2.5px dashed ${col};background:${col}${Math.round(st.gop * 255).toString(16).padStart(2, "0")};outline:1px solid #fff;opacity:${Math.min(1, st.gop * 3)}"></div>`})})
           : p.sat === "G19"
-          ? L.rectangle([[p.lat - .009, p.lon - .009], [p.lat + .009, p.lon + .009]], {renderer:rend, color:col, weight:2, fillColor:col, fillOpacity:.25, dashArray:"3 2"})
+          ? L.rectangle([[p.lat - .009, p.lon - .009], [p.lat + .009, p.lon + .009]], {renderer:rend, color:col, weight:2, opacity:opt.separar ? Math.min(1, st.gop * 3) : 1, fillColor:col, fillOpacity:opt.separar ? st.gop : .25, dashArray:"3 2"})
           : L.circleMarker([p.lat, p.lon], {renderer:rend, radius:rad, color:opt.separar && p.fam === "MODIS" ? "#222" : "#fff", weight:opt.separar && p.fam === "MODIS" ? 2 : 1.2, fillColor:col, fillOpacity:.95});
         m.bindTooltip(`${esc(SAT[p.sat]?.n || p.sat)} · ${fmtS(p.ms)} · FRP ${frpTxt(p.frp)}`, {direction:"top"})
           .bindPopup(() => popupHtml(p, opt, Date.now(), sel), {maxWidth:Math.min(340, innerWidth - 50)}).addTo(g);

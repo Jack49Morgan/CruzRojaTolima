@@ -196,7 +196,7 @@
       onToggle:v => el.querySelector(".e3hum").classList.toggle("on", v)}); if (humo.toggle() && innerWidth <= 600 && sol3?.on) sol3.toggle(false); };
     el.querySelector(".e3no").onclick = () => m?.easeTo({bearing:0, duration:800});
     el.querySelector(".e3cap").onclick = async ev => { const b = ev.currentTarget, t = b.textContent; b.disabled = true; b.textContent = "⏳ Imagen…";
-      try { await captura(); } catch (e) { alert("No se pudo crear la imagen: " + e.message); } b.disabled = false; b.textContent = t; };
+      try { await previa(); } catch (e) { alert("No se pudo crear la imagen: " + e.message); } b.disabled = false; b.textContent = t; };
     el.querySelectorAll(".e3b button").forEach(b => b.onclick = () => setBase(b.dataset.b));
     document.addEventListener("keydown", e => { if (e.key === "Escape" && !el.hidden && !document.querySelector("dialog[open]")) close(); });
   }
@@ -477,7 +477,29 @@
   const fotoMapa = () => new Promise(ok => { m.once("render", () => { const c = m.getCanvas(), cv = document.createElement("canvas");
     cv.width = c.width; cv.height = c.height; cv.getContext("2d").drawImage(c, 0, 0); ok(cv); }); m.triggerRepaint(); });
   function envolver(ctx, t, w){ const out = []; let l = ""; for (const p of String(t).split(/\s+/)) { const x = l ? l + " " + p : p; if (ctx.measureText(x).width > w && l) { out.push(l); l = p; } else l = x; } if (l) out.push(l); return out; }
-  async function captura(){
+  // preview before saving: title, subtitle and a caption (when / source) can be changed; then download or share
+  let txt = null;
+  async function previa(){
+    txt ||= {titulo:X ? X.titulo : "Edificaciones en 3D", sub:"Vista 3D · SAT Tolima", pie:"", ubic:!!X?.ubic};
+    const ov = document.createElement("div");
+    ov.style.cssText = "position:fixed;inset:0;z-index:99999;background:#000c;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:10px;font:14px system-ui,sans-serif;color:#fff";
+    ov.innerHTML = `<img alt="" style="max-width:100%;max-height:58vh;background:#fff;border-radius:4px">
+      <div style="display:grid;grid-template-columns:auto 1fr;gap:5px 8px;align-items:center;width:min(640px,100%)">
+        <label>Título</label><input data-k="titulo"><label>Subtítulo</label><input data-k="sub"><label>Pie (fecha y fuente)</label><input data-k="pie" placeholder="Ej.: Tomada el 15/12/2026 10:30 · Fuente: NASA FIRMS, Cruz Roja">
+        ${X?.ubic ? `<span></span><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-k="ubic"> Mapa de ubicación</label>` : ""}</div>
+      <div style="display:flex;gap:8px"><button type="button" data-a="ok" style="padding:7px 14px;background:#c8102e;color:#fff;border:0;border-radius:8px;font-weight:700">⬇ Guardar imagen</button>
+        <button type="button" data-a="up" style="padding:7px 14px;border-radius:8px;border:0">↻ Actualizar vista previa</button><button type="button" data-a="x" style="padding:7px 14px;border-radius:8px;border:0">Cerrar</button></div>`;
+    document.body.appendChild(ov);
+    ov.querySelectorAll("[data-k]").forEach(i => { if (i.type === "checkbox") i.checked = !!txt[i.dataset.k]; else i.value = txt[i.dataset.k] || ""; });
+    const leer = () => ov.querySelectorAll("[data-k]").forEach(i => txt[i.dataset.k] = i.type === "checkbox" ? i.checked : i.value.trim());
+    let r = null; const ver = async () => { leer(); ov.querySelector("img").style.opacity = .4; r = await captura(txt); ov.querySelector("img").src = r.cv.toDataURL("image/jpeg", .8); ov.querySelector("img").style.opacity = 1; };
+    await ver();
+    ov.querySelector("[data-a=up]").onclick = ver;
+    ov.querySelector("[data-a=x]").onclick = () => ov.remove();
+    ov.querySelector("[data-a=ok]").onclick = async () => { leer(); r = await captura(txt); ov.remove(); await guardar(r); };
+  }
+  async function guardar(r){ return guardar_(r); }
+  async function captura(T = {}){
     const mapa = await fotoMapa(), r = m.getContainer().getBoundingClientRect(), k = mapa.width / r.width;
     const HEAD = Math.round(58 * k), cv = document.createElement("canvas"); cv.width = mapa.width; cv.height = mapa.height + HEAD;
     const ctx = cv.getContext("2d"), F = (px, w = 400) => `${w} ${px * k}px Arial,Helvetica,sans-serif`;
@@ -499,9 +521,9 @@
     ctx.fillStyle = "#c8102e"; ctx.fillRect(0, 0, cv.width, HEAD); ctx.fillStyle = "#0b2a5b"; ctx.fillRect(0, HEAD - 3 * k, cv.width, 3 * k);
     try { const lg = await cargarImg("emblema-cr-tolima.jpg"); ctx.fillStyle = "#fff"; ctx.fillRect(8 * k, 6 * k, 43 * k, 43 * k); ctx.drawImage(lg, 9 * k, 7 * k, 41 * k, 41 * k); } catch {}
     ctx.textBaseline = "alphabetic"; ctx.textAlign = "left"; ctx.fillStyle = "#fff";
-    const titulo = X ? X.titulo : "Edificaciones en 3D";
+    const titulo = T.titulo || (X ? X.titulo : "Edificaciones en 3D");
     ctx.font = F(17, 700); ctx.fillText(titulo, 60 * k, 26 * k, cv.width - 330 * k);
-    ctx.font = F(11.5); ctx.fillText("Vista 3D · SAT Tolima", 60 * k, 44 * k, cv.width - 330 * k);
+    ctx.font = F(11.5); ctx.fillText(T.sub || "Vista 3D · SAT Tolima", 60 * k, 44 * k, cv.width - 330 * k);
     ctx.textAlign = "right"; ctx.font = F(12, 700); ctx.fillText("Cruz Roja Colombiana · Seccional Tolima", cv.width - 12 * k, 26 * k);
     ctx.font = F(11); ctx.fillText(new Date().toLocaleString("es-CO", {day:"2-digit", month:"2-digit", year:"numeric", hour:"2-digit", minute:"2-digit"}), cv.width - 12 * k, 44 * k);
     // north arrow, turned with the map
@@ -514,7 +536,7 @@
     ctx.font = F(11); const filas = ley.map(it => envolver(ctx, it.n, lw - sw - 30 * k));
     const hE = verEdif ? 40 * k : 0, alto = 30 * k + filas.reduce((a, f) => a + Math.max(sw + 4 * k, f.length * 13 * k + 4 * k), 0) + hE;
     if (ley.length || verEdif) {
-      let y = cv.height - alto - 10 * k; const x = 10 * k;
+      let y = cv.height - alto - (T.pie ? 38 : 10) * k; const x = 10 * k;
       ctx.fillStyle = "#fffffff0"; ctx.fillRect(x, y, lw, alto); ctx.strokeStyle = "#0b2a5b55"; ctx.lineWidth = 1 * k; ctx.strokeRect(x, y, lw, alto);
       ctx.fillStyle = "#c8102e"; ctx.font = F(11, 700); ctx.textAlign = "left"; ctx.fillText(ley.length ? "CONVENCIONES" : "ALTURA DE LAS EDIFICACIONES", x + 10 * k, y + 18 * k); y += 26 * k;
       for (let i = 0; i < ley.length; i++) { const it = ley[i], lx = x + 10 * k;
@@ -529,8 +551,20 @@
         ctx.fillStyle = g; ctx.fillRect(gx, y + 15 * k, gw, 8 * k); ctx.fillStyle = "#555"; ctx.font = F(9.5);
         RAMP.forEach((c, i) => { ctx.textAlign = i ? i === RAMP.length - 1 ? "right" : "center" : "left"; ctx.fillText(c[0] + (i === RAMP.length - 1 ? "+" : "") + " m", gx + gw * i / (RAMP.length - 1), y + 34 * k); }); ctx.textAlign = "left"; }
     }
+    // location map at a larger scale (Monitoreo de incendios: X.ubic draws it), bottom right
+    if (T.ubic && X?.ubic) { try { const iw = Math.round(230 * k), ih = Math.round(170 * k), c = m.getCenter(), u = await X.ubic(c.lat, c.lng, iw, ih);
+      const ix = cv.width - iw - 10 * k, iy = cv.height - ih - 26 * k;
+      ctx.fillStyle = "#fff"; ctx.fillRect(ix - 3 * k, iy - 18 * k, iw + 6 * k, ih + 21 * k); ctx.drawImage(u, ix, iy, iw, ih);
+      ctx.strokeStyle = "#111"; ctx.lineWidth = 1 * k; ctx.strokeRect(ix, iy, iw, ih);
+      ctx.fillStyle = "#c8102e"; ctx.font = F(10, 700); ctx.textAlign = "left"; ctx.fillText("UBICACIÓN", ix, iy - 5 * k); } catch (e) { console.warn(e); } }
+    // caption: when it was taken and the source (written by the user in the preview)
+    if (T.pie) { ctx.font = F(10.5, 600); ctx.textAlign = "left"; const pw = Math.min(ctx.measureText(T.pie).width, cv.width * .6);
+      ctx.fillStyle = "#ffffffe6"; ctx.fillRect(0, cv.height - 34 * k, pw + 20 * k, 17 * k); ctx.fillStyle = "#111"; ctx.fillText(T.pie, 10 * k, cv.height - 21.5 * k, cv.width * .6); }
     ctx.fillStyle = "#ffffffd0"; ctx.font = F(9); ctx.textAlign = "right"; const src = "Relieve: Mapzen/AWS · Edificaciones: Google, Microsoft, OpenStreetMap · Mapa base: " + (BASES.find(x => x.id === base)?.a || "").replace(/<[^>]+>/g, "");
     const tw = ctx.measureText(src).width; ctx.fillRect(cv.width - tw - 16 * k, cv.height - 16 * k, tw + 16 * k, 16 * k); ctx.fillStyle = "#333"; ctx.fillText(src, cv.width - 8 * k, cv.height - 5 * k);
+    return {cv, titulo};
+  }
+  async function guardar_({cv, titulo}){
     const blob = await new Promise(ok => cv.toBlob(ok, "image/jpeg", .9));
     const nombre = `3D ${titulo} ${new Date().toISOString().slice(0, 16).replace("T", " ").replace(":", "h")}.jpg`.replace(/[\\/:*?"<>|]/g, "-");
     const file = new File([blob], nombre, {type:"image/jpeg"});

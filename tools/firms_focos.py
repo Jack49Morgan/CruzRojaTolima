@@ -24,7 +24,7 @@ import csv, io, json, math, os, re, sys, tempfile, time, urllib.request
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 
-BBOX = (-76.3, 2.7, -74.3, 5.5)   # W, S, E, N: Tolima and a margin around it
+BBOX = (-76.3, 2.7, -73.8, 5.5)   # W, S, E, N: Tolima and a margin around it (east to -73.8: fires on the Cundinamarca side, e.g. Cerro Gordo)
 KEEP_DAYS = 7
 UA = {"User-Agent": "SAT-Tolima focos de calor (GitHub Actions)"}
 FIRMS = "https://firms.modaps.eosdis.nasa.gov/data/active_fire"
