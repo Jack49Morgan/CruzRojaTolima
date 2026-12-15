@@ -416,7 +416,8 @@ const OpStore = (() => {
     del: rutas => tx(["archivos"], "readwrite", t => { rutas.forEach(r => t.objectStore("archivos").delete(r)); }),
     blob: ruta => tx(["archivos"], "readonly", t => rq(t.objectStore("archivos").get(ruta))),
   };
-  const filesOf = p => [...(p.datos?.capas || []).flatMap(c => [...(c.tiles || []).map(t => t.ruta), c.dem?.ruta]), ...(p.datos?.fotos || []).flatMap(f => [f.ruta, f.mini])].filter(Boolean);
+  const filesOf = p => [...(p.datos?.capas || []).flatMap(c => [...(c.tiles || []).map(t => t.ruta), c.dem?.ruta]), ...(p.datos?.fotos || []).flatMap(f => [f.ruta, f.mini]),
+    ...(p.datos?.monitoreo?.incendios || []).flatMap(f => (f.media || []).flatMap(m => [m.ruta, m.mini]))].filter(Boolean);
   let modo = null;   // "nube" | "local"
   const S = {
     filesOf,

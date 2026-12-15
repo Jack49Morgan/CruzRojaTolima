@@ -203,6 +203,26 @@ def goes_rows(prev_key, now):
     return out, last, len(keys)
 
 
+# orbits (TLE, CelesTrak) of the fire satellites and Sentinel-2, for "próximos pasos" in Monitoreo de incendios:
+# refreshed every 12 h, otherwise the previous copy is kept
+TLE_SATS = {"N20": 43013, "N21": 54234, "SNPP": 37849, "MODIS-A": 27424, "MODIS-T": 25994, "S2A": 40697, "S2B": 42063, "S2C": 60989}
+
+
+def tles(prev):
+    old = prev.get("tle") or {}
+    if old.get("t") and (datetime.now(timezone.utc) - datetime.fromisoformat(old["t"].replace("Z", "+00:00"))) < timedelta(hours=12):
+        return old
+    out = {"t": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "s": dict(old.get("s") or {})}
+    for k, n in TLE_SATS.items():
+        try:
+            ln = [x.strip() for x in get(f"https://celestrak.org/NORAD/elements/gp.php?CATNR={n}&FORMAT=TLE", 30, 2).decode().splitlines() if x.strip()]
+            if len(ln) >= 3 and ln[1].startswith("1 ") and ln[2].startswith("2 "):
+                out["s"][k] = [ln[1], ln[2]]
+        except Exception as e:  # noqa: BLE001
+            print(f"TLE {k}: {e}", file=sys.stderr)
+    return out if out["s"] else old
+
+
 def main():
     prev_path, out_path = sys.argv[1], sys.argv[2]
     try:
@@ -237,7 +257,7 @@ def main():
     if not ok and not n_files and prev:
         print("Nada nuevo: FIRMS y GOES fallaron.", file=sys.stderr)
     data = {"gen": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "bbox": list(BBOX), "goes_ult": goes_last, "goes_v": 2,
-            "fuentes": {"firms": ok, "goes_archivos": n_files, "goes_hasta": key_time(goes_last).strftime("%Y-%m-%dT%H:%M:%SZ") if goes_last else None}, "f": uniq}
+            "fuentes": {"firms": ok, "goes_archivos": n_files, "goes_hasta": key_time(goes_last).strftime("%Y-%m-%dT%H:%M:%SZ") if goes_last else None}, "tle": tles(prev), "f": uniq}
     os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
     with open(out_path, "w") as fh:
         json.dump(data, fh, separators=(",", ":"), ensure_ascii=False)

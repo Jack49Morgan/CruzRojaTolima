@@ -95,10 +95,10 @@ const OpExport = (() => {
       try { ctx.drawImage(await svgImg(campoSymbol(c.tipo, Math.round(S), c.autor)), a - S / 2, b - S / 2, S, S); } catch {} }
     // focos de calor (Monitoreo de incendios): VIIRS/MODIS círculos, GOES-19 píxel de 2 km; color por edad
     for (const f of plan._focos || []) { const [a, b] = px([f.lat, f.lon]);
-      if (f.goes) { const [c, d] = px([f.lat + .009, f.lon + .009]), hw = Math.abs(c - a);
+      if (f.goes) { const [c, d] = px([f.lat + .009, f.lon + .009]), hw = Math.max(Math.abs(c - a), 6 * k);   // far out: still a visible square
         ctx.globalAlpha = .25; ctx.fillStyle = f.c; ctx.fillRect(a - hw, b - hw, hw * 2, hw * 2); ctx.globalAlpha = 1;
         ctx.setLineDash([3 * k, 2 * k]); ctx.strokeStyle = f.c; ctx.lineWidth = 2 * k; ctx.strokeRect(a - hw, b - hw, hw * 2, hw * 2); ctx.setLineDash([]); continue; }
-      ctx.beginPath(); ctx.arc(a, b, f.r * k, 0, 2 * Math.PI); ctx.fillStyle = f.c; ctx.fill(); ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.2 * k; ctx.stroke(); }
+      ctx.beginPath(); ctx.arc(a, b, f.r * k, 0, 2 * Math.PI); ctx.fillStyle = f.c; ctx.fill(); ctx.strokeStyle = f.m ? "#222" : "#fff"; ctx.lineWidth = (f.m ? 2 : 1.2) * k; ctx.stroke(); }
     ctx.restore();
     return {nw:[latOf(Y1), lonOf(X0)], se:[latOf(Y1 - h * mpp), lonOf(X0 + w * mpp)], baseOk, baseFail};
   }
@@ -211,14 +211,34 @@ const OpExport = (() => {
       ctx.font = `${8.5 * s}px Arial`; ctx.fillStyle = "#111"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
       const lines = wrap(ctx, it.n, lw - sw - 6 * s); lines.forEach((t, i) => ctx.fillText(t, lx + sw + 5 * s, ly + sw / 2 + i * 10 * s)); ctx.textBaseline = "alphabetic";
       ly += Math.max(sw + 3 * s, lines.length * 10 * s + 3 * s);
-      if (ly > (by + bh * (sci.titulo ? .5 : .62)) * s) break;
+      if (ly > (by + bh * (sci.inset ? .44 : sci.titulo ? .55 : .62)) * s) break;
+    }
+    // optional location map at a larger scale (Monitoreo de incendios): bottom of the legend column, with the main frame in red
+    let lim = by + bh;
+    if (sci.inset) {
+      const iw = SIDE, ih = Math.round(SIDE * .78), ix = PW - M - SIDE, iy = by + bh - ih, c = map.getCenter();
+      // at least 3 times the main map's width, so the red frame fits inside
+      const anchoKm = (mx(r.se[1]) - mx(r.nw[1])) / 1000 * Math.cos(c.lat * rad), km = Math.max(sci.inset.km, anchoKm * 3);
+      const mpp2 = km * 1000 / (iw * s), cx = mx(c.lng), cy = my(c.lat);
+      onStep?.("Dibujando el mapa de ubicación…");
+      await drawMap(ctx, {x:ix * s, y:iy * s, w:iw * s, h:ih * s, cx, cy, mpp:mpp2, k:s * .45, plan:{datos:{capas:[], fotos:[], vectores:[], elementos:sci.inset.elementos || []}, _focos:plan._focos}, urls, base:sci.inset.base});
+      const X0 = cx - iw * s / 2 * mpp2, Y1 = cy + ih * s / 2 * mpp2, P = ll => [ix * s + (mx(ll[1]) - X0) / mpp2, iy * s + (Y1 - my(ll[0])) / mpp2];
+      const [a1, b1] = P(r.nw), [a2, b2] = P(r.se), w2 = Math.max(a2 - a1, 6 * s), h2 = Math.max(b2 - b1, 6 * s);
+      ctx.save(); ctx.beginPath(); ctx.rect(ix * s, iy * s, iw * s, ih * s); ctx.clip();
+      ctx.strokeStyle = "#fff"; ctx.lineWidth = 4 * s; ctx.strokeRect(a1 - (w2 - (a2 - a1)) / 2, b1 - (h2 - (b2 - b1)) / 2, w2, h2);
+      ctx.strokeStyle = "#e3001b"; ctx.lineWidth = 2 * s; ctx.strokeRect(a1 - (w2 - (a2 - a1)) / 2, b1 - (h2 - (b2 - b1)) / 2, w2, h2);
+      ctx.restore();
+      ctx.strokeStyle = "#111"; ctx.lineWidth = 1 * s; ctx.strokeRect(ix * s, iy * s, iw * s, ih * s);
+      scaleBar(ctx, (ix + 8) * s, (iy + ih - 8) * s, mpp2, c.lat, s * .8, 70 * s);
+      ctx.font = `700 ${9 * s}px Arial`; ctx.fillStyle = "#c8102e"; ctx.textAlign = "left"; ctx.fillText("UBICACIÓN", ix * s, (iy - 4) * s);
+      lim = iy - 14;
     }
     ly += 6 * s; head(sci.titulo || "Resumen SCI 201");
     ctx.font = `${8 * s}px Arial`; ctx.fillStyle = "#111";
-    for (const [a, b] of sci.key) { if (ly > (by + bh - 10) * s) break;
+    for (const [a, b] of sci.key) { if (ly > (lim - 10) * s) break;
       ctx.font = `700 ${7.5 * s}px Arial`; ctx.fillStyle = "#555"; ctx.fillText(a.toUpperCase(), lx, ly + 7 * s); ly += 10 * s;
       ctx.font = `${8.5 * s}px Arial`; ctx.fillStyle = "#111";
-      for (const t of wrap(ctx, b, lw).slice(0, 4)) { if (ly > (by + bh - 8) * s) break; ctx.fillText(t, lx, ly + 8 * s); ly += 10.5 * s; }
+      for (const t of wrap(ctx, b, lw).slice(0, 6)) { if (ly > (lim - 8) * s) break; ctx.fillText(t, lx, ly + 8 * s); ly += 10.5 * s; }
       ly += 3 * s; }
     // footer
     ctx.font = `${7.5 * s}px Arial`; ctx.fillStyle = "#555"; ctx.textAlign = "left";
