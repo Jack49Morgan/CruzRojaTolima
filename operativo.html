@@ -2595,7 +2595,7 @@ function incDraw(){
         <h4>Actualizaciones${f.ups?.length ? ` (${f.ups.length})` : ""}</h4>
         ${ed ? `<form class="evq" data-inc="${esc(f.id)}"><textarea name="t" maxlength="4000" placeholder="Escriba una actualización del incendio…"></textarea>
           <div class="r"><button class="btn sm red" type="submit">Publicar</button><span class="small muted">Se guardan también los focos de ese momento.</span></div></form>` : ""}
-        <ul>${(f.ups || []).map(u => `<li><time>${esc(fmtWhen(u.t))}${u.autor ? " · " + esc(u.autor) : ""}</time>${u.link ? incLinkHtml(u.link) : ""}${esc(u.txt)}${u.s ? `<span class="um">${esc(u.s)}</span>` : ""}</li>`).join("") || `<li class="small muted">Sin actualizaciones.</li>`}</ul></div>`}
+        <ul>${(f.ups || []).map(u => `<li>${ed ? `<a href="#" class="small" style="float:right;text-decoration:none" data-i="uprm" data-t="${esc(u.t)}" title="Borrar esta actualización">🗑️</a>` : ""}<time>${esc(fmtWhen(u.t))}${u.autor ? " · " + esc(u.autor) : ""}</time>${u.link ? incLinkHtml(u.link) : ""}${esc(u.txt)}${u.s ? `<span class="um">${esc(u.s)}</span>` : ""}</li>`).join("") || `<li class="small muted">Sin actualizaciones.</li>`}</ul></div>`}
     </section>`;
   };
   const cards = lista.map(card).join("");
@@ -2644,6 +2644,12 @@ function incStart(){
       const fu = await askText("Fuente (quién la tomó o de dónde viene)", m.fuente || ""); if (fu === null) return;
       m.hora = h.trim(); m.fuente = fu.trim(); save(); incDraw(); return; }
     if (a === "enl") return incEnlace(f);
+    if (a === "uprm") { const u = (f.ups || []).find(x => x.t === b.dataset.t); if (!u) return;
+      if (!await ask(u.link ? "¿Borrar esta publicación (y sus fotos copiadas)?" : "¿Borrar esta actualización?")) return;
+      f.ups = f.ups.filter(x => x !== u); save(true); incDraw();
+      const rutas = (u.link?.fotos || []).map(x => x.split("/object/public/enlaces/")[1]).filter(Boolean);
+      if (rutas.length) IncStore.client.storage.from("enlaces").remove(rutas.map(decodeURIComponent)).catch(() => {});
+      return toast("Borrada."); }
     if (a === "ren") { const n = await askText("Nombre del incendio", f.n); if (n === null || !n.trim()) return; f.n = n.trim(); const g = incGeom(f); if (g) g.nombre = f.n; save(); drawElems(); incDraw(); return; }
     if (a === "rm") { if (!await ask(`¿Quitar "${f.n}" de la lista (con su perímetro y actualizaciones)?`)) return;
       d.elementos = d.elementos.filter(x => x.id !== f.el); d.monitoreo.incendios = incLista().filter(x => x !== f); save(); drawElems(); panes(); incDraw(); }
