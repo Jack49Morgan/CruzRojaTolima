@@ -241,7 +241,9 @@ def main():
 
     try:
         # goes_v 2: the first run reads GOES_BACKFILL_H hours back (version 1 only read 6 h)
-        goes_new, goes_last, n_files = goes_rows(prev.get("goes_ult") if prev.get("goes_v") == 2 else None, now)
+        # a changed area (BBOX) reads the GOES images again from GOES_BACKFILL_H back: images already read used the old area
+        same = prev.get("goes_v") == 3 and prev.get("bbox") == list(BBOX)   # goes_v 3: first run with the area east to -73.8
+        goes_new, goes_last, n_files = goes_rows(prev.get("goes_ult") if same else None, now)
     except Exception as e:  # noqa: BLE001
         print(f"GOES: {e}", file=sys.stderr)
         goes_new, goes_last, n_files = [], prev.get("goes_ult"), 0
@@ -256,7 +258,7 @@ def main():
             uniq.append(r)
     if not ok and not n_files and prev:
         print("Nada nuevo: FIRMS y GOES fallaron.", file=sys.stderr)
-    data = {"gen": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "bbox": list(BBOX), "goes_ult": goes_last, "goes_v": 2,
+    data = {"gen": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "bbox": list(BBOX), "goes_ult": goes_last, "goes_v": 3,
             "fuentes": {"firms": ok, "goes_archivos": n_files, "goes_hasta": key_time(goes_last).strftime("%Y-%m-%dT%H:%M:%SZ") if goes_last else None}, "tle": tles(prev), "f": uniq}
     os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
     with open(out_path, "w") as fh:
