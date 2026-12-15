@@ -2569,6 +2569,23 @@ function incNuevo(auto){
   if (!auto) return crear(null);
   incTocar("<b>Nuevo incendio desde VIIRS</b>: toque un foco de calor VIIRS (o muy cerca) en el mapa.", seed => { const r = incAuto(seed); if (r) crear(r); });
 }
+// 🎯 tap any hotspot (VIIRS, MODIS or GOES): VIIRS → automatic perimeter from the VIIRS pixels around it; MODIS/GOES → the
+// VIIRS pixels within 3 km if there are any, else the footprint of its own pixel (MODIS 1 km, GOES 2 km)
+function incNuevoFoco(){
+  incTocar("<b>Nuevo incendio desde foco</b>: toque un foco de calor (VIIRS, MODIS o GOES) en el mapa.", seed => {
+    const sel = focosL?.ventana?.sel || [], p = sel.reduce((a, q) => !a || incM(q, seed) < incM(a, seed) ? q : a, null);
+    if (!p || incM(p, seed) > (p.fam === "GOES" ? 2500 : 1500)) return aviso("No hay un foco ahí en la ventana elegida. Toque encima de un foco (o amplíe la ventana, abajo a la izquierda).");
+    const vi = sel.filter(q => q.fam === "VIIRS");
+    let r = (p.fam === "VIIRS" || vi.some(q => incM(q, p) <= 3000)) ? incAuto({lat:p.lat, lon:p.lon}) : null;
+    if (!r) { const h = p.fam === "GOES" ? .009 : .0045; r = {c:[[p.lat - h, p.lon - h], [p.lat - h, p.lon + h], [p.lat + h, p.lon + h], [p.lat + h, p.lon - h]]}; }
+    incNuevoCon(r); });
+}
+async function incNuevoCon(r){
+  const n = await askText("Nombre del incendio (por ejemplo: Incendio vereda La Cima, Ibagué)", "Incendio " + (incLista().length + 1));
+  if (n === null) return;
+  const f = {id:OpUtil.uid(), n:n.trim() || "Incendio " + (incLista().length + 1), est:"activo", creado:new Date().toISOString(), autor:OpStore.who(), ups:[]};
+  incLista().push(f); save(); incSetPerim(f, r.c); evMin(false);
+}
 function incDibujar(f){ startTool("perincendio"); incPend = f.id; }
 function incDraw(){
   const box = $("#evbox"); if (!box || !plan?.datos?.monitoreo) return;
@@ -2607,6 +2624,7 @@ function incDraw(){
           <figcaption>${esc([m.hora && "🕒 " + m.hora, m.fuente && "Fuente: " + m.fuente].filter(Boolean).join(" · ") || "Sin hora ni fuente")}${ed ? ` <a href="#" data-i="cap" data-m="${esc(m.id)}">✏️</a>` : ""}</figcaption></figure>`).join("")}</div>` : ""}
         ${ed ? `<button class="btn sm" type="button" data-i="enl" style="margin-top:5px" title="Pegar el enlace de una publicación (X, Facebook, Instagram) o noticia: trae el texto, el autor, la fecha y las fotos, con su fuente">🔗 Pegar enlace</button> ` : ""}
         ${ed ? `<label class="btn sm" style="margin-top:5px">📷 Agregar fotos o videos<input type="file" accept="image/*,video/*" multiple hidden data-i="media"></label>` : ""}
+        <details class="incpas"${incPasAbierto.has("frp" + f.id) ? " open" : ""} data-pas="frp${esc(f.id)}"><summary><h4 style="display:inline">📈 FRP: gráfico y lista</h4>${(() => { const t = incPasAbierto.has("frp" + f.id) ? null : incFrpDatos(f)?.tend; return t ? `<span class="small muted"> · ${t.txt}</span>` : ""; })()}</summary>${incPasAbierto.has("frp" + f.id) ? incFrpHtml(f) : ""}</details>
         <details class="incpas"${incPasAbierto.has(f.id) ? " open" : ""} data-pas="${esc(f.id)}"><summary><h4 style="display:inline">Pasos de satélite (recientes y próximos)</h4></summary>${incPasosHtml(f, s)}</details>
         <details class="incpas"${incUpsCerrado.has(f.id) ? "" : " open"} data-ups="${esc(f.id)}"><summary><h4 style="display:inline">Actualizaciones${f.ups?.length ? ` (${f.ups.length})` : ""}</h4>${f.ups?.[0] ? `<span class="small muted"> · última ${esc(fmtWhen(f.ups[0].t))}</span>` : ""}</summary>
         ${ed ? `<form class="evq" data-inc="${esc(f.id)}"><textarea name="t" maxlength="4000" placeholder="Escriba una actualización del incendio…"></textarea>
@@ -2629,7 +2647,7 @@ function incDraw(){
   document.title = (alertas ? `🔔 (${alertas}) ` : "") + plan.titulo + " · Monitoreo de incendios";
   box.innerHTML = `<div class="evh"><div class="evk"><span>🔥 Incendios (${lista.length})${alertas ? ` · 🔔 ${alertas}` : ""}</span><button class="btn" type="button" data-i="min" title="${min ? "Mostrar" : "Recoger"}">${min ? "◂" : "▸"}</button></div>
       <div class="small muted">${v ? `Focos del ${esc(F.fmt(v.from))} al ${esc(F.fmt(v.to))}${v.live ? " (en vivo)" : ""}. Cambie el periodo abajo a la izquierda.` : "Cargando focos de calor de NASA FIRMS…"}</div>
-      ${ed ? `<div class="evbt" style="margin-top:6px"><button class="btn sm red" type="button" data-i="nauto">🛰️ Nuevo desde focos VIIRS</button><button class="btn sm" type="button" data-i="nman">✏️ Nuevo dibujando</button></div>` : ""}</div>
+      ${ed ? `<div class="evbt" style="margin-top:6px"><button class="btn sm red" type="button" data-i="nauto">🛰️ Nuevo desde focos VIIRS</button><button class="btn sm" type="button" data-i="nman">✏️ Nuevo dibujando</button><button class="btn sm" type="button" data-i="nfoco" title="Toque cualquier foco (VIIRS, MODIS o GOES) en el mapa">🎯 Nuevo incendio desde foco</button></div>` : ""}</div>
     ${alertas ? `<div class="incal" style="margin:6px 12px 0">🔔 <b>${alertas} ${alertas === 1 ? "incendio tiene" : "incendios tienen"} detecciones en las últimas 3 horas</b></div>` : ""}
     <div class="evb">${lista.length ? cards : `<div class="small muted">Todavía no hay incendios. Mire los focos en el mapa y pulse <b>🛰️ Nuevo desde focos VIIRS</b> (y toque un foco) o <b>✏️ Nuevo dibujando</b>.</div>`}</div>
     <div class="evpie"><a href="?modo=incendios&lista=1">📂 Otros periodos de monitoreo</a></div>`;
@@ -2639,7 +2657,7 @@ function incStart(){
   $("#evbtn").hidden = true; $("#imgbtn").hidden = false; $("#imgbtn").onclick = incImagen;
   const box = $("#evbox");
   if (matchMedia("(max-width:900px)").matches) box.classList.add("min");
-  box.addEventListener("toggle", e => { const d = e.target.closest?.("details[data-pas]"); if (d) d.open ? incPasAbierto.add(d.dataset.pas) : incPasAbierto.delete(d.dataset.pas);
+  box.addEventListener("toggle", e => { const d = e.target.matches?.("details[data-pas]") && e.target; if (d) { d.open ? incPasAbierto.add(d.dataset.pas) : incPasAbierto.delete(d.dataset.pas); if (d.open && d.dataset.pas.startsWith("frp") && !d.querySelector(".incfrpc")) incDraw(); }
     const u = e.target.matches?.("details[data-ups]") && e.target; if (u) u.open ? incUpsCerrado.delete(u.dataset.ups) : incUpsCerrado.add(u.dataset.ups); }, true);
   box.addEventListener("focusout", () => setTimeout(() => { if (incSucio && !box.contains(document.activeElement)) incDraw(); }, 200));
   box.addEventListener("click", async e => {
@@ -2650,6 +2668,7 @@ function incStart(){
     if (a === "min") return evMin(!box.classList.contains("min"));
     if (a === "nauto") return incNuevo(true);
     if (a === "nman") return incNuevo(false);
+    if (a === "nfoco") return incNuevoFoco();
     if (!f) return;
     if (a === "tg") { f.cerr = !f.cerr; return incDraw(); }
     if (a === "desasig") { e.preventDefault(); const r = D().elementos.find(x => x.id === b.dataset.r); if (r) { delete r.inc; save(); incDraw(); } return; }
@@ -2760,6 +2779,69 @@ function incLinkHtml(k){
     ${k.fotos?.length ? `<div class="incmed">${k.fotos.map(u => `<figure><a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="" loading="lazy"></a><figcaption>Foto: ${esc(cred)}</figcaption></figure>`).join("")}</div>` : ""}
     <a class="small" href="${esc(k.url)}" target="_blank" rel="noopener">Ver la publicación original ↗</a></div>`;
 }
+// 📈 FRP of a fire: every detection inside the perimeter (all loaded days), as a table and a chart. GOES: per 10-min
+// scan, the FRP of its pixels in the perimeter is summed (NOAA FDC and KCL/IPMA kept apart), with an exponentially
+// weighted average (α 0.3, only scans with data); VIIRS/MODIS as separate points. Trend from the average of the last hour.
+function incFrpDatos(f){
+  const s = incStats(f); if (!s?.todos?.length) return null;
+  const pts = s.todos.filter(p => p.frp != null).sort((a, b) => a.ms - b.ms), series = {};
+  for (const p of pts.filter(p => p.fam === "GOES")) { const k = /FRP$/.test(p.sat) ? "KCL/IPMA" : "NOAA FDC", m = (series[k] ||= new Map()); m.set(p.ms, (m.get(p.ms) || 0) + p.frp); }
+  const S = Object.entries(series).map(([k, m]) => { let e = null; const r = [...m].sort((a, b) => a[0] - b[0]).map(([t, v]) => { e = e == null ? v : .3 * v + .7 * e; return {t, v, e}; }); return {k, r}; });
+  const polar = pts.filter(p => p.fam !== "GOES");
+  // trend: the main GOES series (KCL/IPMA if any) now vs. one hour before; without GOES, the last two passes
+  let tend = null; const main = S.find(x => x.k === "KCL/IPMA") || S[0];
+  if (main && main.r.length >= 3) { const u = main.r.at(-1), a = [...main.r].reverse().find(x => x.t <= u.t - 36e5) || main.r[0], q = u.e / Math.max(a.e, .1);
+    tend = {q, txt:q > 1.15 ? "creciendo" : q < .85 ? "bajando" : "estable", de:a.t, a:u.t, k:main.k}; }
+  else if (polar.length) { const by = new Map(); polar.forEach(p => by.set(p.ms, Math.max(by.get(p.ms) || 0, p.frp))); const v = [...by].sort((a, b) => a[0] - b[0]);
+    if (v.length >= 2) { const q = v.at(-1)[1] / Math.max(v.at(-2)[1], .1); tend = {q, txt:q > 1.15 ? "creciendo" : q < .85 ? "bajando" : "estable", de:v.at(-2)[0], a:v.at(-1)[0], k:"VIIRS/MODIS"}; } }
+  return {pts, S, polar, tend};
+}
+const INC_FRP_COL = {"KCL/IPMA":"#c2185b", "NOAA FDC":"#e65100", VIIRS:"#1565c0", MODIS:"#2e7d32"};
+function incFrpSvg(d, W = 330, H = 180, titulo = ""){
+  const F = window.FocosFirms, all = [...d.S.flatMap(x => x.r.map(r => ({t:r.t, v:r.v}))), ...d.polar.map(p => ({t:p.ms, v:p.frp}))];
+  if (!all.length) return "";
+  const t0 = Math.min(...all.map(x => x.t)), t1 = Math.max(t0 + 36e5, ...all.map(x => x.t)), vmax = Math.max(1, ...all.map(x => x.v)) * 1.08;
+  const L = 38, R = 20, T = titulo ? 26 : 10, B = 34, X = t => L + (t - t0) / (t1 - t0) * (W - L - R), Y = v => T + (1 - v / vmax) * (H - T - B);
+  const step = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000].find(s => vmax / s <= 5) || 5000;
+  let g = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="Arial,sans-serif" font-size="10"><rect width="${W}" height="${H}" fill="#fff"/>`;
+  if (titulo) g += `<text x="${L}" y="16" font-size="12" font-weight="700" fill="#111">${esc(titulo)}</text>`;
+  for (let v = 0; v <= vmax; v += step) g += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#e5e5e5"/><text x="${L - 4}" y="${Y(v) + 3}" text-anchor="end" fill="#555">${v}</text>`;
+  g += `<text x="10" y="${T + (H - T - B) / 2}" transform="rotate(-90 10 ${T + (H - T - B) / 2})" text-anchor="middle" fill="#555">FRP (MW)</text>`;
+  const nt = Math.max(2, Math.min(6, Math.floor((W - L - R) / 70)));
+  for (let i = 0; i <= nt; i++) { const t = t0 + (t1 - t0) * i / nt, s = F.fmt(t); g += `<line x1="${X(t)}" x2="${X(t)}" y1="${H - B}" y2="${H - B + 3}" stroke="#888"/><text x="${X(t)}" y="${H - B + 13}" text-anchor="middle" fill="#555">${s.slice(11, 16)}</text><text x="${X(t)}" y="${H - B + 24}" text-anchor="middle" fill="#888" font-size="9">${s.slice(0, 5)}</text>`; }
+  g += `<line x1="${L}" x2="${W - R}" y1="${H - B}" y2="${H - B}" stroke="#888"/>`;
+  for (const s of d.S) { const c = INC_FRP_COL[s.k];
+    g += s.r.map(r => `<circle cx="${X(r.t).toFixed(1)}" cy="${Y(r.v).toFixed(1)}" r="1.8" fill="${c}" fill-opacity=".45"/>`).join("");
+    // the average line breaks where there was no detection for more than 1 h (no data is not zero)
+    const tramos = []; s.r.forEach((r, j) => { if (!j || r.t - s.r[j - 1].t > 36e5) tramos.push([]); tramos.at(-1).push(r); });
+    for (const tr of tramos) if (tr.length > 1) g += `<polyline fill="none" stroke="${c}" stroke-width="2.2" points="${tr.map(r => X(r.t).toFixed(1) + "," + Y(r.e).toFixed(1)).join(" ")}"/>`; }
+  for (const p of d.polar) g += `<rect x="${X(p.ms) - 3.5}" y="${Y(p.frp) - 3.5}" width="7" height="7" transform="rotate(45 ${X(p.ms)} ${Y(p.frp)})" fill="${INC_FRP_COL[p.fam]}" stroke="#fff"/>`;
+  // legend line
+  let lx = L; const ly = H - 3, it = (c, t, sym) => { g += sym === "d" ? `<rect x="${lx}" y="${ly - 7}" width="6" height="6" transform="rotate(45 ${lx + 3} ${ly - 4})" fill="${c}"/>` : `<line x1="${lx}" x2="${lx + 12}" y1="${ly - 4}" y2="${ly - 4}" stroke="${c}" stroke-width="2.2"/>`; g += `<text x="${lx + 15}" y="${ly}" fill="#333" font-size="9">${t}</text>`; lx += 15 + t.length * 5.6 + 10; };
+  d.S.forEach(s => it(INC_FRP_COL[s.k], s.k === "NOAA FDC" ? "GOES FDC" : "GOES " + s.k)); if (d.polar.some(p => p.fam === "VIIRS")) it(INC_FRP_COL.VIIRS, "VIIRS", "d"); if (d.polar.some(p => p.fam === "MODIS")) it(INC_FRP_COL.MODIS, "MODIS", "d");
+  return g + "</svg>";
+}
+function incFrpHtml(f){
+  const d = incFrpDatos(f), F = window.FocosFirms; if (!d) return `<div class="small muted">Sin detecciones con FRP dentro del perímetro.</div>`;
+  const T = d.tend ? `<div style="margin:4px 0"><b style="color:${d.tend.txt === "creciendo" ? "#c62828" : d.tend.txt === "bajando" ? "#2e7d32" : "#555"}">${d.tend.txt === "creciendo" ? "▲ Creciendo" : d.tend.txt === "bajando" ? "▼ Bajando" : "▬ Estable"}</b>
+    <span class="small muted">(${esc(d.tend.k)}: promedio ${d.tend.q >= 1 ? "+" : ""}${Math.round((d.tend.q - 1) * 100)} % entre ${esc(F.fmt(d.tend.de).slice(11, 16))} y ${esc(F.fmt(d.tend.a).slice(11, 16))})</span></div>` : "";
+  const nom = p => p.fam === "GOES" ? (p.sat.startsWith("G18") ? "GOES-18" : "GOES-19") + (/FRP$/.test(p.sat) ? " KCL/IPMA" : " FDC") : (F.SAT[p.sat]?.n || p.sat).replace(" · ", " ");
+  const filas = d.pts.slice().reverse().map(p => `<tr><td>${esc(F.fmt(p.ms).slice(0, 16))}</td><td>${esc(nom(p))}</td><td style="text-align:right">${esc(F.frpTxt(p.frp))}</td></tr>`).join("");
+  return `<div class="incfrpc">${T}<div>${incFrpSvg(d).replace('width="330" height="180"', 'width="100%" style="height:auto"')}</div><div class="small muted">Línea = promedio ponderado (α 0,3) de la suma de FRP por imagen GOES; puntos claros = cada imagen; rombos = VIIRS/MODIS.</div>
+    <details style="margin-top:4px"><summary class="small">Todas las detecciones (${d.pts.length})</summary><div style="max-height:220px;overflow:auto"><table class="small" style="width:100%;border-collapse:collapse"><tr><th align="left">Hora (Colombia)</th><th align="left">Satélite</th><th align="right">FRP</th></tr>${filas}</table></div></details></div>`;
+}
+// adds a strip under the image with one FRP chart per fire in view (up to 3)
+async function incConFrp(blob, fuegos){
+  const ds = fuegos.map(f => [f, incFrpDatos(f)]).filter(([, d]) => d).slice(0, 3); if (!ds.length) return blob;
+  const im = await createImageBitmap(blob), W = im.width, n = ds.length, h = Math.round(W * .2), cv = document.createElement("canvas");
+  cv.width = W; cv.height = im.height + h + 20; const ctx = cv.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, cv.width, cv.height); ctx.drawImage(im, 0, 0);
+  const w = Math.floor((W - 40) / n), esc2 = 2.4;
+  for (let i = 0; i < n; i++) { const [f, d] = ds[i], t = d.tend ? ` · ${d.tend.txt} (${d.tend.q >= 1 ? "+" : ""}${Math.round((d.tend.q - 1) * 100)} % en 1 h)` : "";
+    const svg = incFrpSvg(d, Math.round(w / esc2), Math.round(h / esc2), `FRP · ${f.n}${t}`), img = new Image();
+    await new Promise((ok, ko) => { img.onload = ok; img.onerror = ko; img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg); });
+    ctx.drawImage(img, 20 + i * w, im.height + 6, w - 10, h); }
+  return await new Promise(ok => cv.toBlob(ok, "image/jpeg", .9));
+}
 function incImagen(){
   if (!focosL?.ventana) return aviso("Espere a que carguen los focos de calor.");
   const LEY = [...incLeyenda(), ...legendItems()];
@@ -2772,11 +2854,12 @@ function incImagen(){
       <label>Texto del mapa base</label><select id="imtx"><option value="0">Pequeño (más detalle)</option><option value="1">Normal</option><option value="1.5" selected>Grande (fácil de leer)</option><option value="2.2">Muy grande</option></select></div>
     <details style="margin-top:10px" open><summary class="small"><b>Qué va en las convenciones</b></summary>
       <div id="imley" class="small" style="max-height:220px;overflow:auto;margin-top:6px;display:grid;gap:3px">${LEY.map((it, i) => `<label style="display:flex;gap:6px;align-items:flex-start"><input type="checkbox" data-l="${i}" checked><span>${esc(it.n)}</span></label>`).join("")}
+        <label style="display:flex;gap:6px;align-items:flex-start;margin-top:4px"><input type="checkbox" id="imfrp"><span><b>📈 Gráfico de FRP</b> de cada incendio a la vista (franja debajo del mapa)</span></label>
         <label style="display:flex;gap:6px;align-items:flex-start;margin-top:4px"><input type="checkbox" id="imkey" checked><span><b>Lista de incendios</b> a la vista (estado, lugar, focos, FRP, última actualización)</span></label></div></details>
     <div style="margin-top:12px;display:flex;gap:6px;flex-wrap:wrap"><button class="btn" type="button" id="imver">👁 Vista previa</button><button class="btn red" type="button" id="imgo">⬇ Guardar imagen JPG</button><button class="btn" type="button" id="imgif" title="Animación de la evolución de los focos con hora, leyenda y viento">🎞️ GIF de análisis</button></div>
     <div id="imst" class="small" style="margin-top:8px"></div><img id="imprev" alt="" hidden style="width:100%;margin-top:8px;border:1px solid var(--line)">`, [["Cerrar"]]);
   const T = () => ({titulo:$("#imti").value.trim(), sub:$("#imsu").value.trim(), pie:$("#impi").value.trim(), texto:+$("#imtx").value,
-    ley:LEY.filter((_, i) => $(`#imley [data-l="${i}"]`)?.checked), key:$("#imkey").checked}), km = () => $("#iminset").checked ? +$("#imkm").value : 0;
+    ley:LEY.filter((_, i) => $(`#imley [data-l="${i}"]`)?.checked), key:$("#imkey").checked, frp:$("#imfrp").checked}), km = () => $("#iminset").checked ? +$("#imkm").value : 0;
   $("#imver").onclick = async () => { const b = await incImagenHacer(km(), T(), true); if (b) { const im = $("#imprev"); if (im.src) URL.revokeObjectURL(im.src); im.src = URL.createObjectURL(b); im.hidden = false; } };
   $("#imgo").onclick = () => incImagenHacer(km(), T());
   $("#imgif").onclick = () => incGif();
@@ -2895,6 +2978,7 @@ async function incImagenHacer(insetKm, T = {}, previa){
     inset:insetKm ? {km:insetKm, base:BASES.find(x => x.id === "topo"), elementos:D().elementos.filter(e => e.cat === "perincendio")} : null};
   btn.disabled = true; st("Preparando la imagen…"); const tit0 = plan.titulo; if (T.titulo) plan.titulo = T.titulo;
   try { const r = await OpExport.geopdf({map, plan, urls, base:baseVis(D().base), size:"A4", legend:T.ley || [...incLeyenda(), ...legendItems()], sci, soloImagen:true, onStep:st, textoBase:T.texto});
+    if (T.frp) { st("Agregando el gráfico de FRP…"); r.blob = await incConFrp(r.blob, visibles); }
     if (previa) { st("Vista previa lista (abajo)."); return r.blob; }
     download(r.blob, fname("jpg")); st("Lista."); }
   catch (e) { aviso("No se pudo hacer la imagen: " + e.message); console.error(e); }
