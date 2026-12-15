@@ -276,7 +276,13 @@ dialog .ft{display:flex;gap:8px;justify-content:flex-end;padding:10px 14px;borde
 #evbox .incmed figcaption{font-size:11px;color:var(--muted);margin-top:2px}
 #evbox .inclink{border:1px solid var(--line);border-radius:6px;padding:6px 8px;margin:3px 0 4px;font-size:13px}
 #evbox .incpas summary{cursor:pointer;margin-top:12px}#evbox .incpas summary h4{margin:0}
-#evbox .evc{border-left:4px solid var(--c);background:var(--bg);border-radius:8px;padding:8px 10px;margin-bottom:10px}
+#evbox .evc{border:2px solid var(--k);border-left-width:8px;background:var(--bg);border-radius:8px;padding:0 10px 8px;margin-bottom:16px;box-shadow:0 2px 6px #0002}
+#evbox .evc .evch{background:var(--k);color:#fff;margin:0 -10px 8px;padding:6px 8px 6px 6px;border-radius:5px 5px 0 0;align-items:center}
+#evbox .evc .evch .small{color:#fff;opacity:.95}
+#evbox .evc .evch .btn{background:#fff;color:#222;border-color:#fff}
+.incnum{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 4px;border-radius:11px;background:#fff;color:var(--k);font-weight:800;font-size:13px;margin-right:4px;box-shadow:0 0 0 2px var(--k)}
+.inclbl{background:var(--k);color:#fff;font:700 12px/1.2 system-ui,sans-serif;padding:3px 7px 3px 3px;border-radius:12px;white-space:nowrap;box-shadow:0 1px 4px #0007;border:2px solid #fff;transform:translateX(-50%);display:inline-flex;align-items:center;gap:4px;cursor:pointer}
+.inclbl .incnum{width:18px;min-width:18px;height:18px;font-size:11px;margin:0;box-shadow:none}
 #evbox .evch{display:flex;gap:6px;align-items:flex-start}
 #evbox .evch .evn{flex:1}
 #evbox .evch .btn{padding:1px 8px;flex:none}
@@ -2564,13 +2570,13 @@ function incDraw(){
   const v = focosL?.ventana, F = window.FocosFirms, lista = incLista(), min = box.classList.contains("min"), ed = canEdit;
   const recs = f => D().elementos.filter(r => r.inc === f.id && OP_CAT[r.cat]?.inst);
   let alertas = 0;
-  const card = f => { if (!f.lugar) setTimeout(() => incLugar(f), 0);
+  const card = (f, i) => { const k = incColor(i); if (!f.lugar) setTimeout(() => incLugar(f), 0);
     const s = incStats(f);
     if (s?.n3) { alertas++; const prev = incUlt.get(f.id); if (prev && s.ult3 > prev) toast(`🔔 Nueva detección en <b>${esc(f.n)}</b> (${esc(F.fmt(s.ult3).slice(11))})`); }
     if (s?.ult3) incUlt.set(f.id, s.ult3); else if (s && !incUlt.has(f.id)) incUlt.set(f.id, 0);
     const [ee, en] = INC_EST[f.est] || INC_EST.activo, cerr = f.cerr;
-    return `<section class="evc${cerr ? " cerr" : ""}" data-inc="${esc(f.id)}" style="--c:${f.est === "extinguido" ? "#616161" : f.est === "controlado" ? "#f39c12" : "#ff4d00"}">
-      <div class="evch"><div class="evn"><b>🔥 ${esc(f.n)}</b> <span class="small">${ee} ${esc(en)}</span></div>
+    return `<section class="evc${cerr ? " cerr" : ""}" data-inc="${esc(f.id)}" style="--k:${k};--c:${f.est === "extinguido" ? "#616161" : f.est === "controlado" ? "#f39c12" : "#ff4d00"}">
+      <div class="evch"><div class="evn"><span class="incnum">${i + 1}</span><b>${esc(f.n)}</b> <span class="small">${ee} ${esc(en)}</span></div>
         <button class="btn sm" type="button" data-i="ver" title="Acercar el mapa a este incendio">🔍</button><button class="btn sm" type="button" data-i="tg" title="${cerr ? "Mostrar todo" : "Recoger"}">${cerr ? "▸" : "▾"}</button></div>
       ${s ? `<div class="evemo"><span title="Focos VIIRS (375 m)">🛰️ VIIRS <b>${s.by.VIIRS}</b></span><span title="Focos MODIS (1 km)">MODIS <b>${s.by.MODIS}</b></span><span title="Píxeles GOES-19 (2 km) y detecciones">GOES <b>${s.gpix}</b>${s.by.GOES > s.gpix ? ` <span class="small">(${s.by.GOES} det.)</span>` : ""}</span></div>
         <div class="small" style="margin-top:4px">Último foco: <b>${s.ult ? esc(F.fmt(s.ult)) : "ninguno en la ventana"}</b>${s.pri && s.pri !== s.ult ? `<br>Primero: ${esc(F.fmt(s.pri))}` : ""}<br>Área del perímetro: ${esc(OpUtil.fmtA(s.area))}<br>FRP máximo: desde el inicio${s.ini ? ` (${esc(F.fmt(s.ini).slice(0, 5))})` : ""} <b>${s.frpIni ? esc(F.frpTxt(s.frpIni)) : "—"}</b> · hoy <b>${s.frpHoy ? esc(F.frpTxt(s.frpHoy)) : "—"}</b>${s.frp ? ` · en la ventana ${esc(F.frpTxt(s.frp))}` : ""}</div>`
@@ -2598,9 +2604,13 @@ function incDraw(){
         <ul>${(f.ups || []).map(u => `<li>${ed ? `<a href="#" class="small" style="float:right;text-decoration:none" data-i="uprm" data-t="${esc(u.t)}" title="Borrar esta actualización">🗑️</a>` : ""}<time>${esc(fmtWhen(u.t))}${u.autor ? " · " + esc(u.autor) : ""}</time>${u.link ? incLinkHtml(u.link) : ""}${esc(u.txt)}${u.s ? `<span class="um">${esc(u.s)}</span>` : ""}</li>`).join("") || `<li class="small muted">Sin actualizaciones.</li>`}</ul></div>`}
     </section>`;
   };
-  const cards = lista.map(card).join("");
-  // on the map: 🔔 at the fires with detections in the last 3 h
+  const cards = lista.map((f, i) => card(f, i)).join("");
+  // on the map: numbered label in the card's colour at each fire, and 🔔 at the fires with detections in the last 3 h
   incMks ||= L.layerGroup().addTo(map); incMks.clearLayers();
+  const irA = f => () => { evMin(false); setTimeout(() => $(`#evbox [data-inc="${CSS.escape(f.id)}"]`)?.scrollIntoView({block:"start", behavior:"smooth"}), 80); };
+  lista.forEach((f, i) => { const g = incGeom(f); if (!g) return; const b = L.latLngBounds(g.g.c);
+    L.marker([b.getNorth(), b.getCenter().lng], {pane:"lineas", icon:L.divIcon({className:"", html:`<div class="inclbl" style="--k:${incColor(i)}"><span class="incnum">${i + 1}</span>${esc(f.n)}</div>`, iconSize:null, iconAnchor:[0, 26]})})
+      .on("click", irA(f)).addTo(incMks); });
   for (const f of lista) { const g = incGeom(f), s3 = g && incStats(f); if (!s3?.n3) continue;
     const b = L.latLngBounds(g.g.c);
     L.marker([b.getNorth(), b.getEast()], {pane:"lineas", icon:L.divIcon({className:"", html:'<div class="incmk">🔔</div>', iconSize:[22, 22], iconAnchor:[4, 18]})})
@@ -2705,6 +2715,8 @@ async function incEnlace(f){
     link:{url:p.url, fuente:p.fuente || "", autor:p.autor || "", fecha:p.fecha || null, titulo:(p.titulo || "").slice(0, 300), texto:(p.texto || "").slice(0, 3000), fotos:(p.fotos || []).slice(0, 4)}});
   save(true); incDraw(); toast("Publicación agregada.");
 }
+const INC_COL = ["#1565c0", "#2e7d32", "#ef6c00", "#00838f", "#6d4c41", "#283593", "#c62828", "#558b2f"];
+const incColor = i => INC_COL[i % INC_COL.length];
 function incLinkHtml(k){
   const cred = [k.fuente, k.autor].filter(Boolean).join(" · ");
   return `<div class="inclink"><div class="small"><b>🔗 ${esc(k.fuente || "Enlace")}</b>${k.autor ? " · " + esc(k.autor) : ""}${k.fecha ? " · " + esc(fmtWhen(k.fecha)) : ""}</div>
