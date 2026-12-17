@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="copyright" content="© 2026 Cruz Roja Colombiana, Seccional Tolima. Todos los derechos reservados.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ibagué Vivo · SAT Tolima</title>
+<meta name="theme-color" content="#c8102e">
+<meta name="robots" content="noindex">
+<link rel="icon" href="icon-192.png" type="image/png">
+<!-- 🏙️ Ibagué Vivo (prueba, solo Jack, 2026-12-17): una maqueta 3D viva y liviana de la Comuna 1, al estilo de Living DC.
+     Carga rápido porque no transmite un modelo fotográfico: un solo archivo con las construcciones del catastro (pisos de la
+     Alcaldía, tools/ibague_vivo.py) que la tarjeta gráfica levanta en 3D, sobre un mapa base OSM estilizado y el relieve.
+     Lo "vivo": el sol y las sombras a la hora real (o la que elija), la noche con luces, y la lluvia y el viento actuales
+     de Open-Meteo. -->
+<link rel="preload" href="data/ibague-vivo/comuna1.json" as="fetch" crossorigin>
+<link rel="preload" href="vendor/maplibre-gl-5.24.1/maplibre-gl.js" as="script">
+<link rel="stylesheet" href="vendor/maplibre-gl-5.24.1/maplibre-gl.css">
+<script src="vendor/supabase-2.118.0.min.js"></script>
+<script src="incstore.js?v=43"></script>
+<style>
+:root{--red:#c8102e; --navy:#0b2a5b; --sans:system-ui,-apple-system,"Segoe UI",sans-serif}
+*{box-sizing:border-box} [hidden]{display:none!important}
+html,body{margin:0;height:100%;background:#d9d2c5;font:14px/1.35 var(--sans);color:#1d2421}
+#map{position:fixed;inset:0}
+#rain{position:fixed;inset:0;pointer-events:none;z-index:2}
+#night{position:fixed;inset:0;pointer-events:none;z-index:1;background:radial-gradient(ellipse at 50% 30%,rgba(20,30,70,0),rgba(8,12,35,.45));opacity:0;transition:opacity 1.2s}
+.card{position:fixed;z-index:3;background:rgba(255,255,255,.88);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-radius:12px;box-shadow:0 2px 14px rgba(0,0,0,.18);padding:10px 12px}
+#hud{left:max(10px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));max-width:min(330px,calc(100vw - 20px))}
+#hud h1{margin:0;font:600 19px/1.1 Georgia,"Times New Roman",serif}
+#hud .sub{font-size:12px;color:#55605c;margin:2px 0 8px}
+#hud .row{display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap}
+#hud .big{font-size:22px;font-weight:600}
+#hud input[type=range]{flex:1;min-width:120px}
+.btn{font:inherit;font-size:13px;border:1px solid #c9cfcc;background:#fff;border-radius:8px;padding:5px 9px;cursor:pointer;color:inherit;text-decoration:none}
+.btn.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+#foot{right:max(10px,env(safe-area-inset-right));bottom:max(24px,env(safe-area-inset-bottom));font-size:11.5px;color:#55605c;max-width:290px}
+#gate{left:50%;top:50%;transform:translate(-50%,-50%);width:min(380px,calc(100vw - 24px))}
+body.noche .card{background:rgba(20,26,40,.82);color:#e8ecf4} body.noche #hud .sub,body.noche #foot{color:#aab4c8}
+body.noche .btn{background:#2a3350;color:#e8ecf4;border-color:#46507a}
+</style>
+</head>
+<body>
+<div id="map"></div><div id="night"></div><canvas id="rain"></canvas>
+<div id="gate" class="card" hidden></div>
+<div id="hud" class="card" hidden>
+  <h1>Ibagué Vivo</h1>
+  <div class="sub">Comuna 1 · prueba · <span id="t_carga">cargando…</span></div>
+  <div class="row"><span class="big" id="t_hora">--:--</span><span id="t_sol"></span></div>
+  <div class="row"><input type="range" id="hora" min="0" max="1439" step="5" aria-label="Hora del día"><button class="btn on" id="ahora">Ahora</button></div>
+  <div class="row" id="t_clima">Clima: consultando…</div>
+  <div class="row">
+    <button class="btn" id="b_lluvia" title="Ver cómo se vería con lluvia fuerte">🌧️ Simular lluvia</button>
+    <button class="btn" id="b_giro" title="Girar la cámara despacio">🔄 Girar</button>
+    <a class="btn" href="index.html">← Tablero</a>
+  </div>
+</div>
+<div id="foot" class="card" hidden>Construcciones: Observatorio Catastral MIVUC, Alcaldía de Ibagué (3 m por piso) · Mapa: © colaboradores de OpenStreetMap · Relieve: Mapzen/AWS · Clima: Open-Meteo</div>
+<script>
+"use strict";
+const T0 = performance.now();
+const $ = s => document.querySelector(s);
+const CEN = [-75.2495, 4.4485];
+// start downloading everything at once, while the account is checked
+const datosP = fetch("data/ibague-vivo/comuna1.json").then(r => r.json());
+const mlP = new Promise((ok, no) => { const s = document.createElement("script"); s.src = "vendor/maplibre-gl-5.24.1/maplibre-gl.js"; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+
+// ---------- sun (NOAA approximation): altitude and azimuth in degrees, for a Date ----------
+function sol(d, lat = CEN[1], lon = CEN[0]){
+  const R = Math.PI / 180, jd = d.getTime() / 864e5 + 2440587.5, n = jd - 2451545;
+  const L = (280.46 + .9856474 * n) % 360, g = (357.528 + .9856003 * n) % 360 * R;
+  const lam = (L + 1.915 * Math.sin(g) + .02 * Math.sin(2 * g)) * R, eps = (23.439 - 4e-7 * n) * R;
+  const dec = Math.asin(Math.sin(eps) * Math.sin(lam)), ra = Math.atan2(Math.cos(eps) * Math.sin(lam), Math.cos(lam));
+  const gmst = (280.46061837 + 360.98564736629 * n) % 360, H = (gmst + lon) * R - ra;
+  const alt = Math.asin(Math.sin(lat * R) * Math.sin(dec) + Math.cos(lat * R) * Math.cos(dec) * Math.cos(H));
+  const az = Math.atan2(-Math.sin(H), Math.tan(dec) * Math.cos(lat * R) - Math.sin(lat * R) * Math.cos(H));
+  return {alt:alt / R, az:(az / R + 360) % 360};
+}
+
+// ---------- buildings: delta-coded rings (1e-6°) -> GeoJSON with base/top in metres ----------
+function edificios(d){
+  const feats = d.p.map(([b, t, rings]) => ({type:"Feature", properties:{b:b * 3, t:t * 3, r:Math.random()},
+    geometry:{type:"Polygon", coordinates:rings.map(e => { const r = []; let x = 0, y = 0;
+      for (let k = 0; k < e.length; k += 2) { x += e[k]; y += e[k + 1]; r.push([x / 1e6, y / 1e6]); } r.push(r[0]); return r; })}}));
+  return {type:"FeatureCollection", features:feats};
+}
+
+let m = null, horaFija = null, lluviaSim = false, clima = null, giro = false;
+const DIA = {bg:"#e9e2d4", ed:["interpolate", ["linear"], ["get", "t"], 3, "#efe6d6", 9, "#e6d6bf", 18, "#d6c0a3", 36, "#b9a083"], sat:-.75, bmin:.18, bmax:1};
+// night: about 4 in 10 blocks have their lights on (warm), the rest stay dark blue
+const NOCHE = {bg:"#1b2236", ed:["case", ["<", ["get", "r"], .42], ["interpolate", ["linear"], ["get", "r"], 0, "#ffd27a", .42, "#e9a54f"],
+  ["interpolate", ["linear"], ["get", "t"], 3, "#323a5c", 30, "#4a4f78"]], sat:-.9, bmin:0, bmax:.28};
+
+function aplicarHora(){
+  const d = horaFija == null ? new Date() : (() => { const x = new Date(); const u = x.getTime() + x.getTimezoneOffset() * 6e4 - 5 * 36e5;   // Colombia = UTC-5
+    const c = new Date(u); c.setHours(0, 0, 0, 0); return new Date(c.getTime() + horaFija * 6e4 + 5 * 36e5 - x.getTimezoneOffset() * 6e4); })();
+  const s = sol(d), noche = s.alt < -2, crep = s.alt >= -2 && s.alt < 8;
+  const co = new Date(d.getTime() + d.getTimezoneOffset() * 6e4 - 5 * 36e5);
+  $("#t_hora").textContent = co.toTimeString().slice(0, 5);
+  if (horaFija == null) $("#hora").value = co.getHours() * 60 + co.getMinutes();
+  $("#t_sol").textContent = noche ? "🌙 Noche" : crep ? (co.getHours() < 12 ? "🌅 Amanecer" : "🌇 Atardecer") : `☀️ Sol a ${Math.round(s.alt)}°`;
+  document.body.classList.toggle("noche", noche); $("#night").style.opacity = noche ? 1 : crep ? .35 : 0;
+  if (!m || !m.getLayer("edif")) return;
+  const P = noche ? NOCHE : DIA;
+  m.setPaintProperty("fondo", "background-color", P.bg);
+  m.setPaintProperty("fuera", "fill-color", noche ? "#141a2b" : "#d9d2c5");
+  m.setPaintProperty("osm", "raster-saturation", P.sat);
+  m.setPaintProperty("osm", "raster-brightness-min", P.bmin);
+  m.setPaintProperty("osm", "raster-brightness-max", P.bmax);
+  m.setPaintProperty("edif", "fill-extrusion-color", P.ed);
+  // MapLibre light: azimuthal = direction the light comes FROM (0 = north, clockwise), polar = from straight up
+  const alt = Math.max(s.alt, 6);
+  m.setLight({anchor:"map", position:[1.5, s.az, 90 - alt], color:noche ? "#9fb0ff" : crep ? "#ffc58a" : "#fff6e6", intensity:noche ? .25 : crep ? .45 : .55});
+  m.setSky({"sky-color":noche ? "#0b1230" : crep ? "#f2a76b" : "#9cc9ef", "horizon-color":noche ? "#2a3560" : crep ? "#ffd8a8" : "#e8f1f7",
+    "fog-color":noche ? "#1b2236" : "#efe8dc", "sky-horizon-blend":.6, "horizon-fog-blend":.5, "fog-ground-blend":.6});
+}
+
+// ---------- live weather (Open-Meteo, no key), every 10 min ----------
+async function leerClima(){
+  try {
+    const u = `https://api.open-meteo.com/v1/forecast?latitude=${CEN[1]}&longitude=${CEN[0]}&current=temperature_2m,precipitation,rain,cloud_cover,wind_speed_10m,wind_direction_10m,is_day&timezone=America%2FBogota`;
+    clima = (await (await fetch(u)).json()).current;
+    $("#t_clima").textContent = `🌡️ ${Math.round(clima.temperature_2m)} °C · ${clima.precipitation > 0 ? `🌧️ ${clima.precipitation} mm/h` : "sin lluvia"} · ☁️ ${clima.cloud_cover}% · 💨 ${Math.round(clima.wind_speed_10m)} km/h`;
+  } catch { $("#t_clima").textContent = "Clima: sin datos ahora"; }
+}
+
+// ---------- rain: streaks on a canvas, density from mm/h, tilted by the wind ----------
+const cv = $("#rain"), cx = cv.getContext("2d"); let gotas = [];
+function lluvia(){
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  if (cv.width !== innerWidth * dpr) { cv.width = innerWidth * dpr; cv.height = innerHeight * dpr; }
+  const mm = lluviaSim ? 12 : (clima?.precipitation || 0), n = Math.min(900, Math.round(mm * 70));
+  while (gotas.length < n) gotas.push({x:Math.random() * cv.width, y:Math.random() * cv.height, v:.7 + Math.random() * .6});
+  gotas.length = n; cx.clearRect(0, 0, cv.width, cv.height);
+  if (n) {
+    const viento = (clima?.wind_speed_10m || 5) / 30, dx = Math.sin(((clima?.wind_direction_10m || 90) + 180) * Math.PI / 180) * viento * 6 * dpr;
+    cx.strokeStyle = document.body.classList.contains("noche") ? "rgba(190,205,255,.45)" : "rgba(90,110,140,.42)"; cx.lineWidth = dpr; cx.beginPath();
+    for (const g of gotas) { const L = 16 * g.v * dpr; cx.moveTo(g.x, g.y); cx.lineTo(g.x + dx, g.y + L);
+      g.y += 22 * g.v * dpr; g.x += dx * .6; if (g.y > cv.height) { g.y = -L; g.x = Math.random() * cv.width; } }
+    cx.stroke();
+  }
+  if (giro && m) m.setBearing(m.getBearing() + .06);
+  requestAnimationFrame(lluvia);
+}
+
+async function abrir(){
+  $("#hud").hidden = $("#foot").hidden = false;
+  await mlP;
+  m = new maplibregl.Map({container:"map", center:CEN, zoom:15.4, pitch:62, bearing:-25, maxPitch:80, minZoom:13, attributionControl:false,
+    maxBounds:[[-75.32, 4.40], [-75.18, 4.50]], canvasContextAttributes:{antialias:true},
+    style:{version:8, sources:{
+      osm:{type:"raster", tiles:["https://tile.openstreetmap.org/{z}/{x}/{y}.png"], tileSize:256, maxzoom:19},
+      dem:{type:"raster-dem", tiles:["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"], encoding:"terrarium", tileSize:256, maxzoom:13}},
+      layers:[{id:"fondo", type:"background", paint:{"background-color":DIA.bg}},
+        {id:"osm", type:"raster", source:"osm", paint:{"raster-saturation":DIA.sat, "raster-contrast":-.1, "raster-brightness-min":DIA.bmin, "raster-fade-duration":0}}]}});
+  m.addControl(new maplibregl.NavigationControl({visualizePitch:true}), "bottom-left");
+  const d = await datosP;
+  await new Promise(ok => m.loaded() ? ok() : m.once("load", ok));
+  m.setTerrain({source:"dem", exaggeration:1});
+  // outside Comuna 1: faded
+  const mundo = [[-180, -85], [180, -85], [180, 85], [-180, 85], [-180, -85]];
+  const huecos = d.comuna.type === "MultiPolygon" ? d.comuna.coordinates.map(p => p[0]) : [d.comuna.coordinates[0]];
+  m.addSource("fuera", {type:"geojson", data:{type:"Feature", geometry:{type:"Polygon", coordinates:[mundo, ...huecos]}}});
+  m.addLayer({id:"fuera", type:"fill", source:"fuera", paint:{"fill-color":"#d9d2c5", "fill-opacity":.72}});
+  m.addSource("borde", {type:"geojson", data:{type:"Feature", geometry:d.comuna}});
+  m.addLayer({id:"borde", type:"line", source:"borde", paint:{"line-color":"#c8102e", "line-width":2, "line-opacity":.7}});
+  m.addSource("edif", {type:"geojson", data:edificios(d), tolerance:.2, buffer:16});
+  m.addLayer({id:"edif", type:"fill-extrusion", source:"edif", paint:{"fill-extrusion-color":DIA.ed,
+    "fill-extrusion-base":["get", "b"], "fill-extrusion-height":["get", "t"], "fill-extrusion-vertical-gradient":true, "fill-extrusion-opacity":1}});
+  aplicarHora();
+  m.once("idle", () => { $("#t_carga").textContent = `lista en ${((performance.now() - T0) / 1000).toFixed(1)} s · ${d.p.length.toLocaleString("es-CO")} bloques`; });
+}
+
+$("#hora").oninput = e => { horaFija = +e.target.value; $("#ahora").classList.remove("on"); aplicarHora(); };
+$("#ahora").onclick = () => { horaFija = null; $("#ahora").classList.add("on"); aplicarHora(); };
+$("#b_lluvia").onclick = e => { lluviaSim = !lluviaSim; e.target.classList.toggle("on", lluviaSim); };
+$("#b_giro").onclick = e => { giro = !giro; e.target.classList.toggle("on", giro); };
+setInterval(() => { if (horaFija == null) aplicarHora(); }, 60e3);
+
+(async () => {
+  // only the main administrator (Jack) for now: IncStore.esJack() = rpc puede_permisos. The data itself is public.
+  await IncStore.ready().catch(() => {});
+  const gate = $("#gate");
+  if (!IncStore.remote) { gate.hidden = false; gate.textContent = "No hay conexión con el servidor. Esta página necesita internet."; return; }
+  if (!IncStore.user()) { gate.hidden = false; return incLoginBox(gate, () => location.reload(), "Ibagué Vivo: en prueba, solo para el administrador principal. Inicie sesión."); }
+  if (!(await IncStore.esJack().catch(() => false))) { gate.hidden = false; gate.textContent = "Ibagué Vivo está en prueba y por ahora solo la puede abrir el administrador principal."; return; }
+  leerClima(); setInterval(leerClima, 10 * 60e3);
+  requestAnimationFrame(lluvia);
+  abrir().catch(e => { $("#t_carga").textContent = "error: " + e.message; });
+})();
+</script>
+</body>
+</html>
