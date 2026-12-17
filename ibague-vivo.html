@@ -13,13 +13,13 @@
      Alcaldía, tools/ibague_vivo.py) que la tarjeta gráfica levanta en 3D, sobre un mapa base OSM estilizado y el relieve.
      Lo "vivo": el sol y las sombras a la hora real (o la que elija), la noche con luces, y la lluvia y el viento actuales
      de Open-Meteo. -->
-<link rel="preload" href="data/ibague-vivo/comuna1.json" as="fetch" crossorigin>
+<link rel="preload" href="data/ibague-vivo/comuna1.json?v=2026-12-17c" as="fetch" crossorigin>
 <link rel="preload" href="vendor/maplibre-gl-5.24.1/maplibre-gl.js" as="script">
-<link rel="preload" href="data/ibague-vivo/modelo-centro.bin" as="fetch" crossorigin>
+<link rel="preload" href="data/ibague-vivo/modelo-centro.bin?v=2026-12-17c" as="fetch" crossorigin>
 <link rel="stylesheet" href="vendor/maplibre-gl-5.24.1/maplibre-gl.css">
 <script src="vendor/supabase-2.118.0.min.js"></script>
 <script src="incstore.js?v=43"></script>
-<script src="ivmodelo.js"></script>
+<script src="ivmodelo.js?v=2026-12-17c"></script>
 <style>
 :root{--red:#c8102e; --navy:#0b2a5b; --sans:system-ui,-apple-system,"Segoe UI",sans-serif}
 *{box-sizing:border-box} [hidden]{display:none!important}
@@ -62,13 +62,20 @@ body.noche .btn{background:#2a3350;color:#e8ecf4;border-color:#46507a}
 <script>
 "use strict";
 const T0 = performance.now();
+// the browser may keep an old copy of this page (GitHub Pages lets it cache 10 min): compare with the server's copy and,
+// if this one is older, reload once (Jack 2026-12-17: "no recarga"). Change VER on every change of the page or its data.
+const VER = "2026-12-17c";
+if (location.protocol === "https:") fetch(location.pathname, {cache:"no-store"}).then(r => r.text()).then(t => {
+  const v = (t.match(/const VER = "([^"]+)"/) || [])[1];
+  if (v && v !== VER && sessionStorage.getItem("ivRecarga") !== v) { sessionStorage.setItem("ivRecarga", v); location.reload(); }
+}).catch(() => {});
 const $ = s => document.querySelector(s);
 const CEN = [-75.2495, 4.4485];
 // 🛩️ ejemplo (Jack 2026-12-17): ~250 m alrededor de la Plaza de Bolívar con los edificios del modelo 3D de la Alcaldía
 // (formas, sin foto; ivmodelo.js); el resto de la comuna sigue con el catastro. ?ed=cat = solo catastro.
-const MOD = {c:[-75.2424, 4.4447], r:250, url:"data/ibague-vivo/modelo-centro.bin"}, CON_MODELO = new URLSearchParams(location.search).get("ed") !== "cat";
+const MOD = {c:[-75.2424, 4.4447], r:250, url:"data/ibague-vivo/modelo-centro.bin?v=2026-12-17c"}, CON_MODELO = new URLSearchParams(location.search).get("ed") !== "cat";
 // start downloading everything at once, while the account is checked
-const datosP = fetch("data/ibague-vivo/comuna1.json").then(r => r.json());
+const datosP = fetch("data/ibague-vivo/comuna1.json?v=2026-12-17c").then(r => r.json());
 const mlP = new Promise((ok, no) => { const s = document.createElement("script"); s.src = "vendor/maplibre-gl-5.24.1/maplibre-gl.js"; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
 
 // ---------- sun (NOAA approximation): altitude and azimuth in degrees, for a Date ----------
