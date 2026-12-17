@@ -15,9 +15,11 @@
      de Open-Meteo. -->
 <link rel="preload" href="data/ibague-vivo/comuna1.json" as="fetch" crossorigin>
 <link rel="preload" href="vendor/maplibre-gl-5.24.1/maplibre-gl.js" as="script">
+<link rel="preload" href="data/ibague-vivo/modelo-centro.bin" as="fetch" crossorigin>
 <link rel="stylesheet" href="vendor/maplibre-gl-5.24.1/maplibre-gl.css">
 <script src="vendor/supabase-2.118.0.min.js"></script>
 <script src="incstore.js?v=43"></script>
+<script src="ivmodelo.js"></script>
 <style>
 :root{--red:#c8102e; --navy:#0b2a5b; --sans:system-ui,-apple-system,"Segoe UI",sans-serif}
 *{box-sizing:border-box} [hidden]{display:none!important}
@@ -52,15 +54,19 @@ body.noche .btn{background:#2a3350;color:#e8ecf4;border-color:#46507a}
   <div class="row">
     <button class="btn" id="b_lluvia" title="Ver cómo se vería con lluvia fuerte">🌧️ Simular lluvia</button>
     <button class="btn" id="b_giro" title="Girar la cámara despacio">🔄 Girar</button>
+    <button class="btn" id="b_ed" title="Edificios del centro: modelo 3D de la Alcaldía (formas) o bloques del catastro"></button>
     <a class="btn" href="index.html">← Tablero</a>
   </div>
 </div>
-<div id="foot" class="card" hidden>Construcciones: Observatorio Catastral MIVUC, Alcaldía de Ibagué (3 m por piso) · Mapa: © colaboradores de OpenStreetMap · Relieve: Mapzen/AWS · Clima: Open-Meteo</div>
+<div id="foot" class="card" hidden>Construcciones: Observatorio Catastral MIVUC (3 m por piso) y, en el centro, formas del Modelo 3D de Ibagué 2025 (Alcaldía, Falcon Precision) · Mapa: © colaboradores de OpenStreetMap · Relieve: Mapzen/AWS · Clima: Open-Meteo</div>
 <script>
 "use strict";
 const T0 = performance.now();
 const $ = s => document.querySelector(s);
 const CEN = [-75.2495, 4.4485];
+// 🛩️ ejemplo (Jack 2026-12-17): ~250 m alrededor de la Plaza de Bolívar con los edificios del modelo 3D de la Alcaldía
+// (formas, sin foto; ivmodelo.js); el resto de la comuna sigue con el catastro. ?ed=cat = solo catastro.
+const MOD = {c:[-75.2424, 4.4447], r:250, url:"data/ibague-vivo/modelo-centro.bin"}, CON_MODELO = new URLSearchParams(location.search).get("ed") !== "cat";
 // start downloading everything at once, while the account is checked
 const datosP = fetch("data/ibague-vivo/comuna1.json").then(r => r.json());
 const mlP = new Promise((ok, no) => { const s = document.createElement("script"); s.src = "vendor/maplibre-gl-5.24.1/maplibre-gl.js"; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
@@ -100,7 +106,10 @@ function aplicarHora(){
   if (horaFija == null) $("#hora").value = co.getHours() * 60 + co.getMinutes();
   $("#t_sol").textContent = noche ? "🌙 Noche" : crep ? (co.getHours() < 12 ? "🌅 Amanecer" : "🌇 Atardecer") : `☀️ Sol a ${Math.round(s.alt)}°`;
   document.body.classList.toggle("noche", noche); $("#night").style.opacity = noche ? 1 : crep ? .35 : 0;
+  const R = Math.PI / 180, al = Math.max(s.alt, 6) * R;
+  if (typeof IVModelo !== "undefined") IVModelo.sol([Math.sin(s.az * R) * Math.cos(al), Math.cos(s.az * R) * Math.cos(al), Math.sin(al)], noche ? 1 : 0);
   if (!m || !m.getLayer("edif")) return;
+  m.triggerRepaint();
   const P = noche ? NOCHE : DIA;
   m.setPaintProperty("fondo", "background-color", P.bg);
   m.setPaintProperty("fuera", "fill-color", noche ? "#141a2b" : "#d9d2c5");
@@ -146,7 +155,7 @@ function lluvia(){
 async function abrir(){
   $("#hud").hidden = $("#foot").hidden = false;
   await mlP;
-  m = new maplibregl.Map({container:"map", center:CEN, zoom:15.4, pitch:62, bearing:-25, maxPitch:80, minZoom:13, attributionControl:false,
+  m = new maplibregl.Map({container:"map", center:CON_MODELO ? MOD.c : CEN, zoom:CON_MODELO ? 16.6 : 15.4, pitch:62, bearing:-25, maxPitch:80, minZoom:13, attributionControl:false,
     maxBounds:[[-75.32, 4.40], [-75.18, 4.50]], canvasContextAttributes:{antialias:true},
     style:{version:8, sources:{
       osm:{type:"raster", tiles:["https://tile.openstreetmap.org/{z}/{x}/{y}.png"], tileSize:256, maxzoom:19},
@@ -164,9 +173,15 @@ async function abrir(){
   m.addLayer({id:"fuera", type:"fill", source:"fuera", paint:{"fill-color":"#d9d2c5", "fill-opacity":.72}});
   m.addSource("borde", {type:"geojson", data:{type:"Feature", geometry:d.comuna}});
   m.addLayer({id:"borde", type:"line", source:"borde", paint:{"line-color":"#c8102e", "line-width":2, "line-opacity":.7}});
-  m.addSource("edif", {type:"geojson", data:edificios(d), tolerance:.2, buffer:16});
+  const ed = edificios(d);
+  if (CON_MODELO) {   // inside the model's circle the model draws the buildings
+    const kx = 111320 * Math.cos(MOD.c[1] * Math.PI / 180);
+    ed.features = ed.features.filter(f => { const [x, y] = f.geometry.coordinates[0][0]; return Math.hypot((x - MOD.c[0]) * kx, (y - MOD.c[1]) * 110574) > MOD.r; });
+  }
+  m.addSource("edif", {type:"geojson", data:ed, tolerance:.2, buffer:16});
   m.addLayer({id:"edif", type:"fill-extrusion", source:"edif", paint:{"fill-extrusion-color":DIA.ed,
     "fill-extrusion-base":["get", "b"], "fill-extrusion-height":["get", "t"], "fill-extrusion-vertical-gradient":true, "fill-extrusion-opacity":1}});
+  if (CON_MODELO) await IVModelo.poner(m, MOD.url).catch(e => { $("#t_carga").textContent = "modelo: " + e.message; });
   aplicarHora();
   m.once("idle", () => { $("#t_carga").textContent = `lista en ${((performance.now() - T0) / 1000).toFixed(1)} s · ${d.p.length.toLocaleString("es-CO")} bloques`; });
 }
@@ -174,6 +189,8 @@ async function abrir(){
 $("#hora").oninput = e => { horaFija = +e.target.value; $("#ahora").classList.remove("on"); aplicarHora(); };
 $("#ahora").onclick = () => { horaFija = null; $("#ahora").classList.add("on"); aplicarHora(); };
 $("#b_lluvia").onclick = e => { lluviaSim = !lluviaSim; e.target.classList.toggle("on", lluviaSim); };
+$("#b_ed").textContent = CON_MODELO ? "🏛️ Ver solo catastro" : "🛩️ Ver modelo 3D";
+$("#b_ed").onclick = () => { location.search = CON_MODELO ? "?ed=cat" : ""; };
 $("#b_giro").onclick = e => { giro = !giro; e.target.classList.toggle("on", giro); };
 setInterval(() => { if (horaFija == null) aplicarHora(); }, 60e3);
 
