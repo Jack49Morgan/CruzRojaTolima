@@ -1,13 +1,14 @@
 # Ibagué Vivo: trees of Comuna 1 from the Censo de Arbolado urbano de Ibagué (Alcaldía, datos.gov.co am4p-tz7w), each at its
 # own point with its own height, trunk and crown, drawn with the shape of its species (Jack 2026-12-18).
 #   curl "https://www.datos.gov.co/resource/am4p-tz7w.json?comuna=1&\$limit=50000" -o censo.json
-#   python3 tools/ibague_vivo_arboles.py censo.json data/ibague-vivo/comuna1.json data/ibague-vivo/arboles.bin
+#   python3 tools/ibague_vivo_arboles.py censo.json data/ibague-vivo/comuna1.json data/ibague-vivo/arboles.bin data/ibague-vivo/arboles-info.json
+# arboles-info.json (same order as arboles.bin) feeds the card shown when a tree is clicked.
 # Coordinates: MAGNA-SIRGAS / Colombia Bogotá zone (EPSG:3116). The export lost its decimal points, so x/y keep 6 integer
 # digits ("8828670887" = 882867.0887 m) and heights/diameters >= 13 are tenths ("65" = 6,5 m).
 # The ground height is NOT stored: ivciudad.js reads it from the same terrain tiles the map draws, so nothing floats.
 import sys, json, struct
 from pyproj import Transformer
-censo, cj, outb = sys.argv[1:4]
+censo, cj, outb, outi = sys.argv[1:5]
 D = json.load(open(cj)); lon0, lat0 = D["o"]; h0 = D["h0"]
 import math
 KX, KY = 111320 * math.cos(math.radians(lat0)), 110574
@@ -33,7 +34,13 @@ def forma(nom, hab, alt):
     if hab == "Arbusto": return 6
     if nom.startswith(SOMBRILLA): return 1
     return 0
-ARB = []
+# flowering group (colour and months live in ivciudad.js FLORES): 1 ocobo pink, 2 gualanday/jacaranda lilac, 3 guayacán yellow,
+# 4 vainillo/acacio amarillo yellow, 5 tulipán africano orange-red, 6 cámbulo/cachimbo orange, 7 flamboyán/acacio rojo red,
+# 8 san joaquín/carbonero red (shrubs, all year), 9 veranera magenta (all year), 10 clavellino orange, 11 chicalá yellow
+FLOR = [("Ocobo", 1), ("Gualanday", 2), ("Jacaranda", 2), ("Guayacan", 3), ("Vainillo", 4), ("Acacio_amarillo", 4),
+        ("Tulipan", 5), ("Cambulo", 6), ("Cachimbo", 6), ("Flamboyan", 7), ("Acacio_rojo", 7), ("San_joaquin", 8), ("Carbonero", 8),
+        ("Veranera", 9), ("Clavellino", 10), ("Chicala", 11)]
+ARB, INFO = [], []
 for t in json.load(open(censo)):
     try: X = float(t["x"][:6] + "." + t["x"][6:]); Y = float(t["y"][:6] + "." + t["y"][6:])
     except Exception: continue
@@ -43,10 +50,15 @@ for t in json.load(open(censo)):
     nom = t.get("nom_comun") or ""; f = forma(nom, t.get("habito_creciemiento") or "", alt)
     tono = 3 if f in (2, 3) else 0 if nom.startswith(OSCURO) else 2 if nom.startswith(CLARO) else 1
     if t.get("densidad_follaje") == "Ralo": cop *= .85
-    ARB.append((ex, ny, 0, alt, fus, cop / 2, f + 10 * tono))
+    gr = next((v for k, v in FLOR if nom.startswith(k)), 0)
+    ARB.append((ex, ny, 0, alt, fus, cop / 2, f + 10 * tono + 100 * gr))
+    lim = lambda k: (t.get(k) or "").replace("_", " ")
+    INFO.append([lim("nom_comun"), lim("nom_cientifico"), lim("familia"), lim("procedencia"), lim("estado_fisico"), lim("estado_sanitario"),
+                 lim("emplazamiento"), lim("barrio"), t.get("num_arbol") or "", round(alt, 1), round(cop, 1)])
 with open(outb, "wb") as fo:
     # IVA2: f64 lon0, lat0, h0, u32 n, then f32[n*7]: x, y (m east/north of lon0/lat0), 0 (ground: read at run time),
-    # total height, trunk height, crown radius, shape + 10*tone
+    # total height, trunk height, crown radius, shape + 10*tone + 100*flowering group
     fo.write(b"IVA2" + struct.pack("<3dI", lon0, lat0, h0, len(ARB)))
     for a in ARB: fo.write(struct.pack("<7f", *a))
+json.dump(INFO, open(outi, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
 import collections; print(len(ARB), collections.Counter(a[6] % 10 for a in ARB), file=sys.stderr)
