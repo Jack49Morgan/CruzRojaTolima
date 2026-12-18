@@ -263,7 +263,7 @@ window.VientoTerreno = (() => {
       <div class="sub">${ver.dc ? `DC ${valTxt("dc", ix?.dc)}: sequedad de troncos y ramas gruesas (1000 h) y del suelo orgánico. ` : ""}${ver.bui ? `BUI ${valTxt("bui", ix?.bui)}: biomasa leñosa y arbustiva disponible para arder. ` : ""}
         ${ix === undefined ? "Consultando…" : `En el ${R ? "punto calculado" : "centro del mapa"}, ${esc(dia.slice(8))}/${esc(dia.slice(5, 7))}.`} Copernicus GWIS (CFFDRS, ECMWF, ~9 km).</div>` : "";
     ctl.getContainer().innerHTML = `
-      <div class="vthd"><b>🔥 Análisis de incendio</b><span>${R ? `<button type="button" class="vtx" data-vt="min" aria-label="${mini ? "Mostrar más" : "Mostrar menos"}" title="${mini ? "Mostrar leyenda y datos" : "Achicar el panel"}">${mini ? "▴" : "▾"}</button> ` : ""}<button type="button" class="vtx" data-vt="x" aria-label="Cerrar">✕</button></span></div>
+      <div class="vthd"><b>🔥 Análisis de incendio</b><span>${R ? `<button type="button" class="vtx" data-vt="min" aria-label="${mini ? "Mostrar más" : "Mostrar menos"}" title="${mini ? "Mostrar leyenda y datos" : "Achicar el panel"}">${mini ? "▴" : "▾"}</button> ` : ""}<button type="button" class="vtcerrar" data-vt="x" title="Cerrar este análisis (para hacer otro)">✕ Cerrar</button></span></div>
       <div class="sub">${esc(actual.inc.titulo || "")}</div>
       ${est ? `<div class="vtest">${esc(est)}</div>` : ""}
       ${R ? `

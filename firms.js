@@ -16,7 +16,7 @@
   const gName = s => (s.startsWith("G18") ? "GOES-18" : "GOES-19") + (isFRP(s) ? " (KCL/IPMA)" : " (NOAA FDC)");
   const FAM = [["VIIRS", "VIIRS (375 m)"], ["MODIS", "MODIS (1 km)"], ["GOES", "GOES-19 y GOES-18 geoestacionarios (2 km, cada 10 min; algoritmos NOAA FDC y KCL/IPMA)"]];
   const GOES_CONF = {10:"alta (fuego bien caracterizado)", 11:"alta (píxel saturado)", 12:"media (con nubes)", 13:"alta probabilidad", 14:"probabilidad media"};
-  const WIN = [[3, "3 h"], [6, "6 h"], [12, "12 h"], [24, "24 h"], [48, "48 h"], [168, "7 días"]];
+  const WIN = [[1, "1 h"], [3, "3 h"], [6, "6 h"], [12, "12 h"], [24, "24 h"], [48, "48 h"], [168, "7 días"]];
   const AGE = [[1, "#7a0010", "última hora"], [6, "#e3001b", "1 a 6 h"], [24, "#ff7a00", "6 a 24 h"], [1e9, "#f2c200", "más de 24 h"]];
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
   const p2 = n => String(n).padStart(2, "0");
