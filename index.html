@@ -947,7 +947,7 @@ const fmtPeople = n => n == null ? "sin dato" : n < 10 ? "menos de 10" : "~" + (
 <script src="informe-vehiculos.js?v=1"></script>
 <script src="ubicaciones.js?v=28"></script>
 <script src="mivehiculo.js?v=7"></script>
-<script src="firms.js?v=9"></script>
+<script src="firms.js?v=10"></script>
 <script src="mivuc.js?v=5"></script>
 <script src="igac-orto.js?v=5"></script>
 <script src="calaviso.js?v=1"></script>
@@ -3897,7 +3897,7 @@ ${r.para ? `Para: ${r.para}
         for (const p of polys) { const c = p.getCenter(); if (inRingP(c.lng, c.lat, ring)) { hlSet(p._v[0], p._v[1], true); p.setStyle(sty(...p._v)); } }
         area = null; }
       else if (a === "ok") { mc.removeEventListener("click", onClick, true); mc.classList.remove("measuring"); map.doubleClickZoom.enable();
-        lay.remove(); tmp.remove(); bar.remove(); picking = false; dlg.showModal(); showPrev(); dlg._hlRedraw?.(); return; }
+        lay.remove(); tmp.remove(); map.removeLayer(ren); bar.remove(); picking = false; dlg.showModal(); showPrev(); dlg._hlRedraw?.(); return; }
       redrawArea(); drawBar(); });
   }
   // ---- drawing on the dashboard map: the dialog hides, a bar over the map guides the user
