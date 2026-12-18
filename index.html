@@ -940,7 +940,7 @@ const fmtPeople = n => n == null ? "sin dato" : n < 10 ? "menos de 10" : "~" + (
 <script src="incstore.js?v=43"></script>
 <script src="wa.js?v=1"></script>
 <script src="incexport.js?v=42"></script>
-<script src="mapexport.js?v=jpg1"></script>
+<script src="mapexport.js?v=rot1"></script>
 <script src="mapadd.js?v=1"></script>
 <script src="alertas.js?v=4" defer></script>
 <script src="enviar-alerta.js?v=4" defer></script>
@@ -952,6 +952,7 @@ const fmtPeople = n => n == null ? "sin dato" : n < 10 ? "menos de 10" : "~" + (
 <script src="igac-orto.js?v=5"></script>
 <script src="calaviso.js?v=1"></script>
 <script src="swipe.js?v=1"></script>
+<script src="mapacaptura.js?v=1"></script>
 <script>window.CalAviso?.iniciar();</script>
 <script>
 
@@ -4984,6 +4985,7 @@ function renderMap(){
     };
     map.on("baselayerchange", e => { const b = baseLayer.get(e.layer); if (b && typeof Swipe !== "undefined") Swipe.izquierda(map, b.short || b.name); });
     buildMeasureTool(map);
+    if (!SHARE && typeof MapaCaptura !== "undefined") MapaCaptura.iniciar(map);   // 📷 image with title, legends, north and scale (signed in)
     { // close button at the top of the open layers panel
       const x = L.DomUtil.create("button", "lclose"); x.type = "button"; x.innerHTML = "✕"; x.title = "Cerrar"; x.setAttribute("aria-label", "Cerrar el panel de capas");
       ctrl._section.prepend(x); L.DomEvent.disableClickPropagation(x);
