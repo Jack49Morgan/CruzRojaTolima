@@ -132,11 +132,31 @@
       <div class="sub">${p.lat.toFixed(4)}, ${p.lon.toFixed(4)} · <a href="https://firms.modaps.eosdis.nasa.gov/map/#d:24hrs;@${p.lon.toFixed(3)},${p.lat.toFixed(3)},12.0z" target="_blank" rel="noopener">Ver en NASA FIRMS</a></div></div>`;
   }
 
+  // a canvas renderer that lets taps through where it has no hotspot: the click goes on to whatever is under it
+  // (a municipio, a vereda, an event pin…), so the hotspots layer never blocks the rest of the map
+  function pasante(rend){
+    const orig = rend._onClick;
+    rend._onClick = function(e){
+      if (!this._map || e.type !== "click") return orig.call(this, e);
+      const pt = this._map.mouseEventToLayerPoint(e); let hit = false;
+      for (let o = this._drawFirst; o; o = o.next) { const l = o.layer; if (l.options.interactive && l._containsPoint(pt) && !this._map._draggableMoved(l)) { hit = true; break; } }
+      if (hit) return orig.call(this, e);
+      const c = this._container; c.style.pointerEvents = "none";
+      const under = document.elementFromPoint(e.clientX, e.clientY); c.style.pointerEvents = "";
+      if (!under || under === c || !this._map.getContainer().contains(under) || under === this._map.getContainer()) return orig.call(this, e);
+      L.DomEvent.stop(e);
+      under.dispatchEvent(new MouseEvent("click", {bubbles:true, cancelable:true, view:window, clientX:e.clientX, clientY:e.clientY, screenX:e.screenX, screenY:e.screenY}));
+    };
+    return rend;
+  }
   // layer(map, opt): opt.box = element for the controls (else a Leaflet control is added), opt.munName(lon, lat) -> name,
   // opt.onlyIn(lat, lon) -> bool (keep only these points in the summary), opt.renderer, opt.title, opt.infoBtn (html)
   function layer(map, opt = {}){
     if (!map.getPane("focos")) { map.createPane("focos"); map.getPane("focos").style.zIndex = 460; }   // above borders and other overlays
-    const g = L.layerGroup(), rend = opt.renderer || L.canvas({padding:.3, pane:"focos"});
+    const g = L.layerGroup(), rend = opt.renderer || pasante(L.canvas({padding:.3, pane:"focos"}));
+    // Leaflet leaves a renderer on the map after its layers go: the empty canvas would keep covering the map and
+    // swallow every tap on the shapes below (municipios, veredas…), leaving only the hand cursor
+    if (!opt.renderer) g.on("remove", () => { if (map.hasLayer(rend)) map.removeLayer(rend); });
     let box = opt.box, ctl = null, data = null, timer = null, play = null;
     const st = {gop:.25, win:opt.win || 24, to:null, fams:{VIIRS:true, MODIS:true, GOES:true}, live:true};
     if (!box) {

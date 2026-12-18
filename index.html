@@ -940,16 +940,51 @@ const fmtPeople = n => n == null ? "sin dato" : n < 10 ? "menos de 10" : "~" + (
 <script src="incstore.js?v=43"></script>
 <script src="wa.js?v=1"></script>
 <script src="incexport.js?v=42"></script>
-<script src="mapexport.js?v=jpg1"></script>
+<script src="mapexport.js?v=rot1"></script>
 <script src="mapadd.js?v=1"></script>
 <script src="alertas.js?v=4" defer></script>
 <script src="enviar-alerta.js?v=4" defer></script>
 <script src="informe-vehiculos.js?v=1"></script>
 <script src="ubicaciones.js?v=28"></script>
 <script src="mivehiculo.js?v=7"></script>
-<script src="firms.js?v=9"></script>
+<script src="firms.js?v=10"></script>
 <script src="mivuc.js?v=5"></script>
 <script src="igac-orto.js?v=5"></script>
+<script src="calaviso.js?v=1"></script>
+<script src="swipe.js?v=1"></script>
+<script src="mapacaptura.js?v=1"></script>
+<script>window.CalAviso?.iniciar();
+// ▾ every panel of the tablero folds to its title (phone and tablet: less scrolling); remembered on this device (Jack 2026-12-17)
+(() => {
+  const KEY = "satTolima.plegados", st = new Set((() => { try { return JSON.parse(localStorage.getItem(KEY) || "[]"); } catch { return []; } })());
+  const css = document.createElement("style");
+  css.textContent = `.plg{margin-left:auto;flex:none;border:1px solid var(--line,#d6dce6);background:#fff;color:var(--navy,#0b2a5b);border-radius:8px;min-width:34px;height:30px;font:700 14px/1 system-ui,sans-serif;cursor:pointer}
+    h2 > .plg{float:right;margin:-4px 0 0 8px}.detail-head > .plg{order:99}
+    .panel.plegado > :not(.phead){display:none!important}.panel.plegado{padding-bottom:6px}.panel.plegado .detail-head > :not(h2):not(.plg){display:none!important}
+    @media (pointer:coarse){.plg{min-width:40px;height:36px}}`;
+  document.head.append(css);
+  const panels = [["incidents", "#incidents"], ["estaciones", "#tbl"], ["detalle", "#detail"], ["historico", "#hist"], ["clima", "#clima"]];
+  for (const [k, q] of panels) {
+    const el = document.querySelector(q)?.closest(".panel"); if (!el) continue;
+    const head = el.querySelector(":scope > .detail-head") || el.querySelector(":scope > h2"); if (!head) continue;
+    head.classList.add("phead");
+    const b = document.createElement("button"); b.type = "button"; b.className = "plg";
+    const pintar = () => { const on = el.classList.contains("plegado"); b.textContent = on ? "▸" : "▾"; b.title = on ? "Mostrar" : "Recoger"; b.setAttribute("aria-expanded", String(!on)); };
+    b.onclick = e => { e.stopPropagation(); el.classList.toggle("plegado"); el.classList.contains("plegado") ? st.add(k) : st.delete(k);
+      try { localStorage.setItem(KEY, JSON.stringify([...st])); } catch {} pintar(); };
+    if (st.has(k)) el.classList.add("plegado");
+    head.append(b); pintar();
+  }
+  // under the map: the conventions (station legend and the boxes of the layers that are on) fold into one line
+  const lg = document.getElementById("legend");
+  if (lg) { const b = document.createElement("button"); b.type = "button"; b.className = "plg plgl";
+    const box = lg.parentElement, pintar = () => { const on = box.classList.contains("leyplegada"); b.textContent = on ? "▸ Convenciones del mapa" : "▾ Convenciones del mapa"; b.setAttribute("aria-expanded", String(!on)); };
+    b.onclick = () => { box.classList.toggle("leyplegada"); box.classList.contains("leyplegada") ? st.add("ley") : st.delete("ley"); try { localStorage.setItem(KEY, JSON.stringify([...st])); } catch {} pintar(); };
+    if (st.has("ley")) box.classList.add("leyplegada");
+    lg.before(b); pintar(); }
+  css.textContent += `.plgl{display:block;margin:6px 0 2px;padding:0 10px;font-size:13px;font-weight:600}.leyplegada > .legend{display:none!important}`;
+})();
+</script>
 <script>
 
 // Incidents on the dashboard: a pane with one card per incident and a map layer with markers and boundaries.
@@ -3901,7 +3936,7 @@ ${r.para ? `Para: ${r.para}
         for (const p of polys) { const c = p.getCenter(); if (inRingP(c.lng, c.lat, ring)) { hlSet(p._v[0], p._v[1], true); p.setStyle(sty(...p._v)); } }
         area = null; }
       else if (a === "ok") { mc.removeEventListener("click", onClick, true); mc.classList.remove("measuring"); map.doubleClickZoom.enable();
-        lay.remove(); tmp.remove(); bar.remove(); picking = false; dlg.showModal(); showPrev(); dlg._hlRedraw?.(); return; }
+        lay.remove(); tmp.remove(); map.removeLayer(ren); bar.remove(); picking = false; dlg.showModal(); showPrev(); dlg._hlRedraw?.(); return; }
       redrawArea(); drawBar(); });
   }
   // ---- drawing on the dashboard map: the dialog hides, a bar over the map guides the user
@@ -4364,9 +4399,14 @@ function googleBase(mapType, layerTypes){
 let SATBASE = false;
 // k thickens lines when zoomed out (set from the map zoom); on satellite every border gets a dark casing underneath
 let BK = 1;
-// Jack 2026-12-13: the same thin grey borders on every base map, satellite included (no white/yellow lines, no dark casing)
-const BSTY = () => ({mun:{color:"#3d4a46", weight:0.8, opacity:0.7}, dep:{color:"#17221f", weight:2.5, opacity:0.85},
-     ver:{color:"#9a7b4f", weight:0.6, opacity:0.7}, munHalo:{color:"#fff", weight:4.5, opacity:0.85}, munLine:{color:"#0b2a5b", weight:2}});
+// Jack 2026-12-17: back to the original look on satellite (light lines with a dark casing) but softer and thinner, so they
+// can be seen on the image without glaring; on the plain maps the thin grey borders as before
+const BSTY = () => SATBASE
+  ? {mun:{color:"#f2e4a4", weight:1.3*BK, opacity:.85}, munCase:{color:"#000", weight:1.3*BK + 2, opacity:.3},
+     dep:{color:"#f4f4f4", weight:2.2*BK, opacity:.9}, depCase:{color:"#000", weight:2.2*BK + 2.5, opacity:.35},
+     ver:{color:"#ffffff", weight:.6, opacity:BK > 1 ? .3 : .5}, munHalo:{color:"#000", weight:1.6*BK + 2, opacity:.3}, munLine:{color:"#f2e4a4", weight:1.6*BK}}
+  : {mun:{color:"#3d4a46", weight:0.8, opacity:0.7}, dep:{color:"#17221f", weight:2.5, opacity:0.85},
+     ver:{color:"#9a7b4f", weight:0.6, opacity:0.7}, munHalo:{color:"#fff", weight:4.5, opacity:0.85}, munLine:{color:"#0b2a5b", weight:2}};
 function buildVeredaLayer(munLayer){
   const g = L.featureGroup(); let built = false, halo, line; const vp = [];
   g.restyle = () => { if (!built) return; const b = BSTY(); vp.forEach(p => p.setStyle(b.ver)); halo.setStyle(b.munHalo); line.setStyle(b.munLine); };
@@ -4961,6 +5001,10 @@ function renderMap(){
         // the emergency images (Vantor, Planet; admins only) are a checkbox on top of the map, but belong here too
         for (const lab of [...this._overlaysList.children]) { const inp = lab.querySelector("input");
           if (inp && groupOf.get(inp.layerId) === "Imágenes satelitales") this._baseLayersList.append(lab); } }
+      // ↔️ split view: the current base on the left, another image / orthophoto on the right (swipe.js; Jack 2026-12-17)
+      if (imgs.length && typeof Swipe !== "undefined") { const sb = document.createElement("button"); sb.type = "button"; sb.className = "lorto";
+        sb.textContent = Swipe.activo(map) ? "↔️ Terminar la comparación" : "↔️ Comparar imágenes con deslizador";
+        sb.onclick = e => { e.stopPropagation(); this.collapse(); compararBases(); }; this._baseLayersList.append(sb); }
       if (JACK) { const ob = document.createElement("button"); ob.type = "button"; ob.className = "lorto"; ob.textContent = "📋 Ortofotos: resolución, fecha y áreas";
         ob.onclick = e => { e.stopPropagation(); this.collapse(); abrirOrtofotos(); }; this._baseLayersList.append(ob); }
       for (const lab of [...this._overlaysList.children]) {
@@ -4971,7 +5015,16 @@ function renderMap(){
       return r;
     };
     ctrl.addTo(map);
+    const compararBases = () => {
+      if (Swipe.activo(map)) { Swipe.cerrar(map); ctrl._update(); return; }
+      const ops = BASEMAPS.filter(b => !b.jack || JACK).map(b => ({id:b.id, name:b.short || b.name, make:b.make}));
+      const der = BASEMAPS.find(b => b.dark && b.id !== CUR_BASE && (!b.jack || JACK)) || BASEMAPS.find(b => b.id !== CUR_BASE);
+      Swipe.abrir(map, {opciones:ops, derecha:der.id, izquierda:baseOf(CUR_BASE).short || baseOf(CUR_BASE).name, alCerrar:() => ctrl._update()});
+      ctrl._update();
+    };
+    map.on("baselayerchange", e => { const b = baseLayer.get(e.layer); if (b && typeof Swipe !== "undefined") Swipe.izquierda(map, b.short || b.name); });
     buildMeasureTool(map);
+    if (!SHARE && typeof MapaCaptura !== "undefined") MapaCaptura.iniciar(map);   // 📷 image with title, legends, north and scale (signed in)
     { // close button at the top of the open layers panel
       const x = L.DomUtil.create("button", "lclose"); x.type = "button"; x.innerHTML = "✕"; x.title = "Cerrar"; x.setAttribute("aria-label", "Cerrar el panel de capas");
       ctrl._section.prepend(x); L.DomEvent.disableClickPropagation(x);

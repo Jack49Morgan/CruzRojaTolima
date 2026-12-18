@@ -23,7 +23,7 @@
   const TERRAIN = {type:"raster-dem", tiles:["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"], encoding:"terrarium", tileSize:256, maxzoom:13,   // 13 (~19 m) is plenty for 1.3× relief and halves the tiles to fetch
     attribution:'Relieve: <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Mapzen/AWS Terrain Tiles</a>'};
   const ML = "vendor/maplibre-gl-5.24.1/maplibre-gl";
-  const MAX_TILES = 36, MAX_FEATS = 80000;
+  const MAX_TILES = 36, MAX_FEATS = matchMedia("(pointer:coarse)").matches ? 45000 : 90000;
   // same estimate as Análisis (Google publishes no heights): 3 to 10 m from the roof area
   const altura = a => a < 40 ? 3 : a < 120 ? 4.5 : a < 400 ? 7 : 10;
   // colour by height, warm "poster" ramp
@@ -227,6 +227,9 @@
         fadeDuration:0, maxTileCacheSize:1500, pixelRatio:Math.min(devicePixelRatio || 1, 2), refreshExpiredTiles:false});
       m.addControl(new maplibregl.NavigationControl({visualizePitch:true}), "top-right");
       m.on("load", layers);
+      // out of graphics memory (too many buildings for the device): say so and draw again with less
+      m.on("webglcontextlost", () => { el.querySelector(".e3n").innerHTML = "<b>El equipo se quedó sin memoria gráfica para tantas edificaciones.</b> Acérquese o recorte un área (✂️); se vuelven a dibujar."; });
+      m.on("webglcontextrestored", () => { layers(); armarPronto(); });
       m.on("click", "edif", e => { const p = e.features[0]?.properties; if (!p) return; popupEdif(FC.features[p.i], e.lngLat); });
       m.on("mouseenter", "edif", () => m.getCanvas().style.cursor = "pointer"); m.on("mouseleave", "edif", () => m.getCanvas().style.cursor = "");
       // buildings follow the map: what comes into view is loaded (with a cut, only inside it)
@@ -246,7 +249,9 @@
   }
   // ---------- loading ----------
   const CELL = 200;                       // catastro cells of 0.005° (~550 m; up to ~4,000 floor polygons in the centre of Ibagué)
-  const CAT_MAX = 160000;                 // floor polygons kept in memory at most
+  const TACTIL = matchMedia("(pointer:coarse)").matches;
+  const CAT_MAX = TACTIL ? 70000 : 160000;  // floor polygons kept in memory at most
+  const CAT_DRAW = TACTIL ? 30000 : 70000;  // … and drawn at once (graphics memory)
   const cats = new Map();                 // cell key → {st:"cargando"|"ok"|"err", fs, idx, b}
   const huellas = new Map();              // tile key → array (once loaded)
   const cellKey = (lon, lat) => `${Math.floor(lat * CELL)}_${Math.floor(lon * CELL)}`;
@@ -284,7 +289,7 @@
       const k = `${i}_${j}`, b = cellBox(k); if (!MIVUC.cubre(b)) continue;
       if (REC && !celdaEnRec(b)) continue; ck.push(k); }
     ck.sort((p, q) => d2(p.split("_").map(Number), CELL) - d2(q.split("_").map(Number), CELL));
-    const muchas = ck.length > 64, cks = ck.slice(0, 64);
+    const NCEL = TACTIL ? 30 : 64, muchas = ck.length > NCEL, cks = ck.slice(0, NCEL);
     let pend = 0; const listo = () => { pend--; armarPronto(); };
     for (const k of tk.slice(0, MAX_TILES)) if (!huellas.has(k)) { pend++; tile(k).then(bs => { huellas.set(k, bs); }).finally(listo); }
     const falta = cks.filter(k => !cats.has(k));
@@ -297,7 +302,7 @@
     ESTADO.muchas = muchas; ESTADO.region = r;
     armar(); if (primera && REC) verRec(0);
   }
-  const ESTADO = {muchas:false, region:null};
+  const ESTADO = {muchas:false, region:null, tope:false};
   function celdaEnRec(b){ const t = REC.test; if (!cruza(b, REC.box)) return false;
     for (let a = 0; a <= 4; a++) for (let c = 0; c <= 4; c++) if (t(b.s + (b.n - b.s) * a / 4, b.w + (b.e - b.w) * c / 4)) return true;
     return REC.polys.some(p => p[0].some(([la, lo]) => la >= b.s && la <= b.n && lo >= b.w && lo <= b.e)); }
@@ -316,8 +321,16 @@
     const ab = ampliar(r, .35), test = recTest(REC), note = el.querySelector(".e3n");
     let K; try { K = await known(); } catch (e) { K = {tes:null, b:[]}; }
     const feats = [], seen = new Set(); let nCat = 0, catErr = "", cargando = 0;
-    if (SRC.cat) for (const [, c] of cats) { if (!cruza(c.b, ab)) continue;
+    // catastro floors are one polygon each: past a budget the browser (above all iPad / phones) runs out of graphics memory
+    // and the whole 3D layer vanishes after loading. Nearest cells first, up to the budget; the rest of the area keeps its
+    // Google/Microsoft/OSM blocks (Jack 2026-12-17: "the edificaciones load then disappear")
+    const rcx = (r.w + r.e) / 2, rcy = (r.s + r.n) / 2, dC = c => ((c.b.s + c.b.n) / 2 - rcy) ** 2 + (((c.b.w + c.b.e) / 2 - rcx) * Math.cos(rcy * Math.PI / 180)) ** 2;
+    const catLista = SRC.cat ? [...cats.values()].filter(c => cruza(c.b, ab)).sort((a, b) => dC(a) - dC(b)) : [];
+    const usadas = new Set(); ESTADO.tope = false;
+    for (const c of catLista) {
       if (c.st === "cargando") { cargando++; continue; } if (c.st === "err") { catErr = c.err; continue; }
+      if (nCat + c.fs.length > CAT_DRAW) { ESTADO.tope = true; continue; }
+      usadas.add(c);
       for (const f of c.fs) { if (seen.has(f.id)) continue; seen.add(f.id);
         if (test && !test(f.ring[0][1], f.ring[0][0])) continue;
         feats.push({type:"Feature", properties:{h:f.p * MIVUC.PISO, base:(f.p - 1) * MIVUC.PISO, cat:1, piso:f.p}, geometry:{type:"Polygon", coordinates:[f.ring]}}); nCat++; } }
@@ -330,7 +343,7 @@
         if (SRC.cat && typeof MIVUC !== "undefined" && MIVUC.cubre({w:x.lon, e:x.lon, s:x.lat, n:x.lat})) {   // the catastro has its floors
           const c = cats.get(cellKey(x.lon, x.lat));
           if (c?.st === "cargando") continue;
-          if (c?.st === "ok" && c.idx(x.lon, x.lat)) continue; }
+          if (c?.st === "ok" && usadas.has(c) && c.idx(x.lon, x.lat)) continue; }
         const rr = realEn(K, x.lon, x.lat);
         if (rr) { if (!reales.has(rr)) { reales.add(rr); feats.push({type:"Feature", properties:{h:rr.h, real:true, k:rr.real}, geometry:{type:"Polygon", coordinates:[[...rr.ring, rr.ring[0]]]}}); nReal++; } continue; }   // OSM has its height
         feats.push({type:"Feature", properties:{h:altura(x.a), real:false}, geometry:{type:"Polygon", coordinates:[ringOf(x)]}}); est++; } }
@@ -345,10 +358,10 @@
     const otras = feats.length - nCat, partes = [];
     if (REC) partes.push(`✂️ <b>${esc(REC.label)}</b>: solo sus edificaciones.`);
     else partes.push("Edificaciones de lo que muestra el mapa: al moverlo se cargan las demás.");
-    if (SRC.cat && (nCat || cargando || catErr)) partes.push(nCat ? `🏛️ <b>${fmt(nCat)}</b> pisos del catastro de Ibagué (Alcaldía, MIVUC), 3 m cada uno.` : "");
+    if (SRC.cat && (nCat || cargando || catErr)) partes.push(nCat ? "🏛️ Pisos reales del catastro de Ibagué (Alcaldía, MIVUC), 3 m cada piso." : "");   // no total of floors (Jack 2026-12-17)
     if (cargando) partes.push(`Cargando el catastro… (${cargando} ${cargando === 1 ? "parte" : "partes"})`);
     if (catErr) partes.push(`🏛️ No se pudo leer parte del catastro de Ibagué (${esc(catErr)}).`);
-    if (ESTADO.muchas && SRC.cat) partes.push("🏛️ Catastro: solo el centro; acérquese o recorte un área para verlo todo.");
+    if ((ESTADO.muchas || ESTADO.tope) && SRC.cat) partes.push("🏛️ Catastro: solo cerca del centro (alrededor, los bloques de Google/Microsoft/OSM); acérquese o recorte un área para verlo todo.");
     if (otras) partes.push(`${fmt(otras)} de Google, Microsoft u OpenStreetMap${nReal ? ` (<b>${fmt(nReal)}</b> con altura de OpenStreetMap${corr ? `, <b>${fmt(corr)}</b> corregidas por el equipo` : ""})` : corr ? ` (<b>${fmt(corr)}</b> corregidas por el equipo)` : ""}; altura estimada por el techo (3 a 10 m) en ${fmt(est)}.`);
     if (feats.length >= MAX_FEATS) partes.push("<b>Muchas edificaciones:</b> acérquese o recorte un área.");
     if (!SRC.cat && !SRC.huellas) partes.push("Las dos fuentes están apagadas (menú 🏠 Edificaciones).");
@@ -398,7 +411,7 @@
       <label${hayIbg ? "" : ' class="off"'}><input type="checkbox" data-s="cat"${SRC.cat ? " checked" : ""}${hayIbg ? "" : " disabled"}> 🏛️ Catastro de Ibagué <small>pisos reales de cada construcción (Alcaldía, MIVUC); solo en Ibagué</small></label>
       <label><input type="checkbox" data-s="huellas"${SRC.huellas ? " checked" : ""}> 🛰️ Google, Microsoft y OpenStreetMap <small>techos vistos desde el satélite; altura de OpenStreetMap o estimada</small></label>
       <b>✂️ Área</b>
-      <select data-t><option value="">Todo lo que muestra el mapa</option>${OPTS.recorte ? `<option value="an">${esc(OPTS.recorte.label || "Área analizada")} (área analizada)</option>` : ""}
+      <select data-t><option value="">Todo lo que muestra el mapa</option>${OPTS.recorte ? `<option value="an">${esc(OPTS.recorte.label || "Área analizada")} (área elegida)</option>` : ""}
         <option value="m">Un municipio…</option><option value="v">Una vereda…</option>${hayIbg ? `<option value="c">Una comuna de Ibagué…</option><option value="b">Un barrio de Ibagué…</option>` : ""}</select>
       <select data-m hidden></select><select data-i hidden></select>
       <div class="e3es"></div>`;
