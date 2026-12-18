@@ -953,7 +953,38 @@ const fmtPeople = n => n == null ? "sin dato" : n < 10 ? "menos de 10" : "~" + (
 <script src="calaviso.js?v=1"></script>
 <script src="swipe.js?v=1"></script>
 <script src="mapacaptura.js?v=1"></script>
-<script>window.CalAviso?.iniciar();</script>
+<script>window.CalAviso?.iniciar();
+// ▾ every panel of the tablero folds to its title (phone and tablet: less scrolling); remembered on this device (Jack 2026-12-17)
+(() => {
+  const KEY = "satTolima.plegados", st = new Set((() => { try { return JSON.parse(localStorage.getItem(KEY) || "[]"); } catch { return []; } })());
+  const css = document.createElement("style");
+  css.textContent = `.plg{margin-left:auto;flex:none;border:1px solid var(--line,#d6dce6);background:#fff;color:var(--navy,#0b2a5b);border-radius:8px;min-width:34px;height:30px;font:700 14px/1 system-ui,sans-serif;cursor:pointer}
+    h2 > .plg{float:right;margin:-4px 0 0 8px}.detail-head > .plg{order:99}
+    .panel.plegado > :not(.phead){display:none!important}.panel.plegado{padding-bottom:6px}.panel.plegado .detail-head > :not(h2):not(.plg){display:none!important}
+    @media (pointer:coarse){.plg{min-width:40px;height:36px}}`;
+  document.head.append(css);
+  const panels = [["incidents", "#incidents"], ["estaciones", "#tbl"], ["detalle", "#detail"], ["historico", "#hist"], ["clima", "#clima"]];
+  for (const [k, q] of panels) {
+    const el = document.querySelector(q)?.closest(".panel"); if (!el) continue;
+    const head = el.querySelector(":scope > .detail-head") || el.querySelector(":scope > h2"); if (!head) continue;
+    head.classList.add("phead");
+    const b = document.createElement("button"); b.type = "button"; b.className = "plg";
+    const pintar = () => { const on = el.classList.contains("plegado"); b.textContent = on ? "▸" : "▾"; b.title = on ? "Mostrar" : "Recoger"; b.setAttribute("aria-expanded", String(!on)); };
+    b.onclick = e => { e.stopPropagation(); el.classList.toggle("plegado"); el.classList.contains("plegado") ? st.add(k) : st.delete(k);
+      try { localStorage.setItem(KEY, JSON.stringify([...st])); } catch {} pintar(); };
+    if (st.has(k)) el.classList.add("plegado");
+    head.append(b); pintar();
+  }
+  // under the map: the conventions (station legend and the boxes of the layers that are on) fold into one line
+  const lg = document.getElementById("legend");
+  if (lg) { const b = document.createElement("button"); b.type = "button"; b.className = "plg plgl";
+    const box = lg.parentElement, pintar = () => { const on = box.classList.contains("leyplegada"); b.textContent = on ? "▸ Convenciones del mapa" : "▾ Convenciones del mapa"; b.setAttribute("aria-expanded", String(!on)); };
+    b.onclick = () => { box.classList.toggle("leyplegada"); box.classList.contains("leyplegada") ? st.add("ley") : st.delete("ley"); try { localStorage.setItem(KEY, JSON.stringify([...st])); } catch {} pintar(); };
+    if (st.has("ley")) box.classList.add("leyplegada");
+    lg.before(b); pintar(); }
+  css.textContent += `.plgl{display:block;margin:6px 0 2px;padding:0 10px;font-size:13px;font-weight:600}.leyplegada > .legend{display:none!important}`;
+})();
+</script>
 <script>
 
 // Incidents on the dashboard: a pane with one card per incident and a map layer with markers and boundaries.
