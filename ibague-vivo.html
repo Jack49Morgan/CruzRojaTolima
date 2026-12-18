@@ -13,13 +13,13 @@
      Alcaldía, tools/ibague_vivo.py) que la tarjeta gráfica levanta en 3D, sobre un mapa base OSM estilizado y el relieve.
      Lo "vivo": el sol y las sombras a la hora real (o la que elija), la noche con luces, y la lluvia y el viento actuales
      de Open-Meteo. -->
-<link rel="preload" href="data/ibague-vivo/comuna1.json?v=2026-12-18d" as="fetch" crossorigin>
+<link rel="preload" href="data/ibague-vivo/comuna1.json?v=2026-12-18e" as="fetch" crossorigin>
 <link rel="preload" href="vendor/maplibre-gl-5.24.1/maplibre-gl.js" as="script">
-<link rel="preload" href="data/ibague-vivo/arboles.bin?v=2026-12-18d" as="fetch" crossorigin>
+<link rel="preload" href="data/ibague-vivo/arboles.bin?v=2026-12-18e" as="fetch" crossorigin>
 <link rel="stylesheet" href="vendor/maplibre-gl-5.24.1/maplibre-gl.css">
 <script src="vendor/supabase-2.118.0.min.js"></script>
 <script src="incstore.js?v=43"></script>
-<script src="ivciudad.js?v=2026-12-18d"></script>
+<script src="ivciudad.js?v=2026-12-18e"></script>
 <style>
 :root{--red:#c8102e; --navy:#0b2a5b; --sans:system-ui,-apple-system,"Segoe UI",sans-serif}
 *{box-sizing:border-box} [hidden]{display:none!important}
@@ -44,6 +44,8 @@ body.sints .ts{display:none}
 #hud .big{font-size:22px;font-weight:600}
 #hud input[type=range]{flex:1;min-width:120px}
 .btn{font:inherit;font-size:13px;border:1px solid #c9cfcc;background:#fff;border-radius:8px;padding:5px 9px;cursor:pointer;color:inherit;text-decoration:none}
+.maplibregl-popup-content{border-radius:10px;font:13px/1.35 var(--sans);padding:10px 12px}
+.arb h3{margin:0 0 2px;font:600 15px/1.2 Georgia,serif} .arb i{color:#55605c} .arb table{border-collapse:collapse;margin-top:6px} .arb td{padding:1px 8px 1px 0;vertical-align:top} .arb td:first-child{color:#55605c}
 .btn.on{background:var(--navy);color:#fff;border-color:var(--navy)}
 #foot{right:max(10px,env(safe-area-inset-right));bottom:max(24px,env(safe-area-inset-bottom));font-size:11.5px;color:#55605c;max-width:290px}
 #gate{left:50%;top:50%;transform:translate(-50%,-50%);width:min(380px,calc(100vw - 24px))}
@@ -59,6 +61,7 @@ body.noche .btn{background:#2a3350;color:#e8ecf4;border-color:#46507a}
   <div class="sub">Comuna 1 · prueba · <span id="t_carga">cargando…</span></div>
   <div class="row"><span class="big" id="t_hora">--:--</span><span id="t_sol"></span></div>
   <div class="row"><input type="range" id="hora" min="0" max="1439" step="5" aria-label="Hora del día"><button class="btn on" id="ahora">Ahora</button></div>
+  <div class="row">📅 <select id="mes" class="btn" title="Mes: los árboles florecen en su temporada (aproximada)"><option value="">Este mes</option></select><span id="t_flor" class="sub" style="margin:0"></span></div>
   <div class="row" id="t_clima">Clima: consultando…</div>
   <div class="row">
     <button class="btn" id="b_lluvia" title="Ver cómo se vería con lluvia fuerte">🌧️ Simular lluvia</button>
@@ -75,7 +78,7 @@ body.noche .btn{background:#2a3350;color:#e8ecf4;border-color:#46507a}
 const T0 = performance.now();
 // the browser may keep an old copy of this page (GitHub Pages lets it cache 10 min): compare with the server's copy and,
 // if this one is older, reload once (Jack 2026-12-17: "no recarga"). Change VER on every change of the page or its data.
-const VER = "2026-12-18d";
+const VER = "2026-12-18e";
 if (location.protocol === "https:") fetch(location.pathname, {cache:"no-store"}).then(r => r.text()).then(t => {
   const v = (t.match(/const VER = "([^"]+)"/) || [])[1];
   if (v && v !== VER && sessionStorage.getItem("ivRecarga") !== v) { sessionStorage.setItem("ivRecarga", v); location.reload(); }
@@ -85,9 +88,9 @@ const CEN = [-75.2495, 4.4485];
 // 🧸 ciudad de juguete (Jack 2026-12-18, como Living DC y el video "The North Wind Goes South"): cada bloque del catastro lleva el
 // color de su techo en el modelo 3D de la Alcaldía (tools/ibague_vivo_colores.py), fachadas claras pintadas, árboles redondos
 // del Censo de Arbolado (ivciudad.js) y desenfoque de miniatura.
-const ARB = "data/ibague-vivo/arboles.bin?v=2026-12-18d"; let NARB = 0;
+const ARB = "data/ibague-vivo/arboles.bin?v=2026-12-18e"; let NARB = 0;
 // start downloading everything at once, while the account is checked
-const datosP = fetch("data/ibague-vivo/comuna1.json?v=2026-12-18d").then(r => r.json());
+const datosP = fetch("data/ibague-vivo/comuna1.json?v=2026-12-18e").then(r => r.json());
 const mlP = new Promise((ok, no) => { const s = document.createElement("script"); s.src = "vendor/maplibre-gl-5.24.1/maplibre-gl.js"; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
 
 // ---------- sun (NOAA approximation): altitude and azimuth in degrees, for a Date ----------
@@ -230,6 +233,12 @@ async function abrir(){
   // first corner rounded to ~4 m, so the stacked floors of one building share it
   const info = await IVCiudad.poner(m, d, d.p.map((q, i) => juguete(d.c?.[i], Math.round(q[2][0][0] / 40) * 7919 + Math.round(q[2][0][1] / 40))), ARB).catch(e => { $("#t_carga").textContent = "ciudad: " + e.message; return null; });
   if (info) NARB = info.arboles;
+  // 🌸 fallen petals, draped on the terrain like the ground paint (so they lie exactly on it)
+  m.addSource("petalos", {type:"geojson", data:IVCiudad.petalos(d)});
+  m.addLayer({id:"petalos", type:"circle", source:"petalos", minzoom:16, paint:{"circle-color":["get", "c"], "circle-pitch-alignment":"map", "circle-pitch-scale":"map",
+    "circle-radius":["interpolate", ["exponential", 2], ["zoom"], 16, .35, 20, 5.5], "circle-opacity":0, "circle-blur":.3}}, "fuera");
+  aplicarMes(); m.on("click", clicArbol);
+  m.on("mousemove", e => { m.getCanvas().style.cursor = IVCiudad.arbolEn(e.point.x, e.point.y) != null ? "pointer" : ""; });
   aplicarHora();
   m.once("idle", () => { $("#t_carga").textContent = `lista en ${((performance.now() - T0) / 1000).toFixed(1)} s · ${d.p.length.toLocaleString("es-CO")} edificios · ${NARB.toLocaleString("es-CO")} árboles del censo`; });
 }
@@ -276,6 +285,30 @@ $("#b_trafico").onclick = e => {
   if (trafico && !m.getSource("tt")) ttPoner(k);
   for (const id of ["tt", "tt_autos"]) if (m.getLayer(id)) m.setLayoutProperty(id, "visibility", trafico ? "visible" : "none");
 };
+// 📅 month for the flowering: "Este mes" follows the calendar
+const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+MESES.forEach((n, i) => $("#mes").add(new Option(n[0].toUpperCase() + n.slice(1), i)));
+function aplicarMes(){ const v = $("#mes").value, mm = v === "" ? new Date().getMonth() : +v; IVCiudad.mes(mm);
+  // petals on the ground: only under trees in bloom, thicker in full bloom
+  if (m?.getLayer("petalos")) { const op = ["match", ["get", "g"]]; for (let g = 1; g <= 11; g++) { const f = IVCiudad.floracion(g, mm); if (f) op.push(g, f.nivel >= .25 ? .35 + .6 * f.nivel : 0); }
+    op.push(0); m.setPaintProperty("petalos", "circle-opacity", op); }
+  const en = [1, 2, 3, 4, 6, 7, 11].map(g => IVCiudad.floracion(g, mm)).filter(f => f.nivel >= .5).map(f => f.nombre);
+  $("#t_flor").textContent = en.length ? "🌸 En flor: " + en.join(", ") : "🌳 Pocos árboles en flor"; }
+$("#mes").onchange = aplicarMes; aplicarMes();
+// 🌳 click a tree: its card from the Censo de Arbolado
+let INFO = null, popup = null;
+async function clicArbol(e){
+  const i = IVCiudad.arbolEn(e.point.x, e.point.y); if (i == null) return;
+  INFO ??= await fetch("data/ibague-vivo/arboles-info.json?v=" + VER).then(r => r.json()).catch(() => []);
+  const t = INFO[i]; if (!t) return;
+  const [nom, cien, fam, proc, fis, san, empl, barrio, num, alt, cop] = t, esc = x => String(x ?? "").replace(/[<>&"]/g, c => ({"<":"&lt;", ">":"&gt;", "&":"&amp;", '"':"&quot;"})[c]);
+  popup?.remove();
+  popup = new maplibregl.Popup({maxWidth:"280px"}).setLngLat(e.lngLat).setHTML(`<div class="arb"><h3>🌳 ${esc(nom)}</h3><i>${esc(cien)}</i> · ${esc(fam)}
+    <table><tr><td>Altura</td><td>${esc(alt)} m</td></tr><tr><td>Copa</td><td>${esc(cop)} m de diámetro</td></tr>
+    <tr><td>Estado</td><td>${esc(fis)} · ${esc(san)}</td></tr><tr><td>Origen</td><td>${esc(proc)}</td></tr>
+    <tr><td>Sitio</td><td>${esc(empl)} · ${esc(barrio)}</td></tr><tr><td>N.º árbol</td><td>${esc(num)}</td></tr></table>
+    <div style="margin-top:6px;font-size:11px;color:#55605c">Censo de Arbolado urbano, Alcaldía de Ibagué</div></div>`).addTo(m);
+}
 $("#b_giro").onclick = e => { giro = !giro; e.target.classList.toggle("on", giro); };
 setInterval(() => { if (horaFija == null) aplicarHora(); }, 60e3);
 
