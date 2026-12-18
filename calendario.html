@@ -43,7 +43,7 @@ main{max-width:1440px;margin:0 auto;padding:14px max(14px,env(safe-area-inset-le
 @media (max-width:1000px){ main{grid-template-columns:1fr} }
 .note{grid-column:1/-1;background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--warn);border-radius:8px;padding:9px 12px;font-size:13.5px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}
-.cal-h{display:flex;align-items:center;gap:6px;margin-bottom:10px}
+.cal-h{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:10px}
 .cal-h h2{flex:1;margin:0;font-size:18px;text-transform:capitalize}
 .grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
 .dow{font-size:11.5px;font-weight:600;color:var(--muted);text-align:center;padding:2px 0;text-transform:uppercase}
@@ -1155,6 +1155,19 @@ $("prev").onclick = () => { ver.setMonth(ver.getMonth() - 1); pintarMes(); };
 $("next").onclick = () => { ver.setMonth(ver.getMonth() + 1); pintarMes(); };
 $("hoy").onclick = () => { ver = new Date(); ver.setDate(1); sel = null; pintar(); };
 
+// ▾ the month, the list and the current activities fold to their title (phone/tablet), remembered on this device
+{ const KEY = "satTolima.cal.plegados"; let st; try { st = new Set(JSON.parse(localStorage.getItem(KEY) || "[]")); } catch { st = new Set(); }
+  const css = document.createElement("style");
+  css.textContent = `.plg{flex:none;margin-left:6px;border:1px solid var(--line,#d6dce6);background:#fff;color:var(--navy,#0b2a5b);border-radius:8px;min-width:34px;height:30px;font:700 14px/1 system-ui,sans-serif;cursor:pointer}
+    h2 > .plg{float:right}.card.plegado > :not(.phead){display:none!important}
+    @media (pointer:coarse){.plg{min-width:40px;height:36px}}`;
+  document.head.append(css);
+  for (const [k, card, head] of [["mes", $("grid").closest(".card"), $("grid").closest(".card").querySelector(".cal-h")], ["lista", $("lista").closest(".card"), $("ltit")], ["actuales", $("actuales"), $("actuales").querySelector("h2")]]) {
+    if (!card || !head) continue; head.classList.add("phead");
+    const b = document.createElement("button"); b.type = "button"; b.className = "plg";
+    const pintar = () => { const on = card.classList.contains("plegado"); b.textContent = on ? "▸" : "▾"; b.title = on ? "Mostrar" : "Recoger"; b.setAttribute("aria-expanded", String(!on)); };
+    b.onclick = e => { e.stopPropagation(); card.classList.toggle("plegado"); card.classList.contains("plegado") ? st.add(k) : st.delete(k); try { localStorage.setItem(KEY, JSON.stringify([...st])); } catch {} pintar(); };
+    if (st.has(k)) card.classList.add("plegado"); head.append(b); pintar(); } }
 // 📅 aviso de cambios (calaviso.js): tapping a change shows that day and opens the activity
 function abrirAct(id){ const a = items.find(x => String(x.id) === String(id)); if (!a) return aviso("Esa actividad ya no está en el calendario.");
   sel = a.fecha; ver = parse(a.fecha); ver.setDate(1); pintar(); verAct(a); }
