@@ -115,6 +115,14 @@ const Sol3D = (() => {
       out[k] = mx; }
     return out;
   }
+  // the same, in one direction only, from where the 3D camera is (its height above the sea): seen from up there the sun
+  // stays above the mountains longer than from the ground (Jack 2026-12-17: "the sun disappears before it reaches the horizon")
+  function rayo(g, lon, lat, h0, az, ex = 1){
+    const kx = 111320 * Math.cos(lat * rad), a = az * rad, sx = Math.sin(a), sy = Math.cos(a); let mx = -90;
+    for (let d = 200; d <= 60000; d += d < 4000 ? 200 : d < 15000 ? 500 : 1000) { const hh = altura(g, lon + sx * d / kx, lat + sy * d / 111320); if (hh == null) break;
+      const an = Math.atan2(hh * ex - h0 - d * d / 14.6e6, d) / rad; if (an > mx) mx = an; }
+    return mx;
+  }
   const horiz = (H, az) => { if (!H) return 0; const f = ((az % 360) + 360) % 360 / 2, i = Math.floor(f) % 180, t = f - Math.floor(f); return H[i] * (1 - t) + H[(i + 1) % 180] * t; };
 
   // ---------- sombras de las edificaciones ----------
@@ -174,7 +182,7 @@ const Sol3D = (() => {
   function attach(m, host, opt = {}){
     if (!cssOk) { const st = document.createElement("style"); st.textContent = CSS; document.head.appendChild(st); cssOk = true; }
     const pos = opt.pos || "bottom";
-    let on = false, t = Date.now(), play = null, verEdif = true, verRel = true, hsOrig = null, lightOrig = null, skyOrig, grid = null, gridP = null, H = null, Hkey = "", h0 = 0, ultimo = null;
+    let on = false, t = Date.now(), play = null, verEdif = true, verRel = true, hsOrig = null, lightOrig = null, skyOrig, grid = null, gridP = null, H = null, gH = null, Hkey = "", h0 = 0, ultimo = null;
     const box = document.createElement("div"); box.className = "s3p " + pos; box.hidden = true;
     box.innerHTML = `<div class="s3h"><b><span class="tx">☀️ Luz del sol</span></b><span class="s3i"></span><button type="button" class="s3det" title="Ver amanecer, atardecer y detalles">ℹ️</button><button type="button" class="s3min" title="Minimizar">▾</button><button type="button" class="s3x" title="Quitar la luz del sol">✕</button></div>
 <div class="s3body"><div class="s3row"><button type="button" data-d="-1" title="Día anterior">◀</button><span class="s3f"><button type="button" class="s3fecha"></button><input type="date" aria-label="Fecha"></span><button type="button" data-d="1" title="Día siguiente">▶</button>
@@ -263,7 +271,7 @@ const Sol3D = (() => {
       const c = centro(), k = `${c.lon.toFixed(2)}/${c.lat.toFixed(2)}`; if (k === Hkey) return; Hkey = k;
       try { const g = await malla(10, c.lon, c.lat, 5); if (Hkey !== k) return;
         let hh = null; if (grid) hh = altura(grid, c.lon, c.lat); if (hh == null) hh = altura(g, c.lon, c.lat);
-        h0 = (hh ?? 0) + 2; H = horizonte(g, c.lon, c.lat, h0); if (on) { textos(sol(t, c.lat, c.lon)); dibujarRosa(sol(t, c.lat, c.lon)); ubicarSol(); } } catch (e) { H = null; }
+        h0 = (hh ?? 0) + 2; gH = g; H = horizonte(g, c.lon, c.lat, h0); if (on) { textos(sol(t, c.lat, c.lon)); dibujarRosa(sol(t, c.lat, c.lon)); ubicarSol(); } } catch (e) { H = null; }
     }
 
     // ---------- textos, rosa, barra del día ----------
@@ -318,8 +326,13 @@ const Sol3D = (() => {
     function ubicarSol(){
       if (!on) { disco.hidden = true; return; }
       const c = centro(), s = sol(t, c.lat, c.lon);
-      if (s.alt < -1 || (H && s.alt < horiz(H, s.az) - .5)) { disco.hidden = true; return; }
-      const b = m.getBearing() * rad, p = m.getPitch() * rad, a = s.az * rad, e = Math.max(s.alt, 0) * rad;
+      // behind the mountains as the camera sees them (the camera's height, the relief as exaggerated in the view)
+      let hz = null;
+      try { const p = m.getFreeCameraOptions().position, ll = p.toLngLat(), ex = m.getTerrain?.()?.exaggeration || 1;
+        if (gH) hz = rayo(gH, ll.lng, ll.lat, p.toAltitude(), s.az, ex); } catch (e) {}
+      if (hz == null && H) hz = horiz(H, s.az);
+      if (s.alt < -1.5 || (hz != null && s.alt < hz - .3)) { disco.hidden = true; return; }
+      const b = m.getBearing() * rad, p = m.getPitch() * rad, a = s.az * rad, e = Math.max(s.alt, -1.5) * rad;
       const S = [Math.sin(a) * Math.cos(e), Math.cos(a) * Math.cos(e), Math.sin(e)], F = [Math.sin(b) * Math.sin(p), Math.cos(b) * Math.sin(p), -Math.cos(p)];
       const Rr = [Math.cos(b), -Math.sin(b), 0], U = [Rr[1] * F[2] - Rr[2] * F[1], Rr[2] * F[0] - Rr[0] * F[2], Rr[0] * F[1] - Rr[1] * F[0]];
       const dot = (u, v) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2], z = dot(S, F); if (z <= .05) { disco.hidden = true; return; }
