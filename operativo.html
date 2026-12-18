@@ -199,8 +199,8 @@ body.campo .leaflet-bottom.leaflet-left{bottom:96px}
 .cam{position:relative}
 .cam .cone{position:absolute;left:50%;top:50%;width:0;height:0;border-left:11px solid transparent;border-right:11px solid transparent;border-bottom:22px solid #ffffffb0;transform-origin:50% 100%;margin-left:-11px;margin-top:-22px}
 .cam .dot{position:absolute;inset:4px;border-radius:50%;background:#111;border:2px solid #fff;display:grid;place-items:center;font-size:10px;box-shadow:0 1px 4px #0008}
-.limlbl{transform:translate(-50%,-50%);white-space:nowrap;font:700 12px/1.1 var(--sans);color:#0b2a5b;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 2px #fff;pointer-events:none}
-.limlbl.v{font:600 11px/1.1 var(--sans);color:#5a3608}
+.limlbl{transform:translate(-50%,-50%);white-space:nowrap;font:800 12.5px/1.1 var(--sans);color:#ffd600;text-shadow:0 0 3px #000,0 0 3px #000,0 0 2px #000,0 0 1px #000;pointer-events:none}
+.limlbl.v{font:700 11px/1.1 var(--sans);color:#fff}
 #buscabox{position:absolute;left:54px;top:10px;z-index:1002;width:min(380px,calc(100% - 70px));background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 2px 14px #0004;padding:8px 10px}
 #buscabox .bh{display:flex;align-items:center;gap:6px;margin-bottom:6px}#buscabox .bh b{flex:1}#buscabox input{width:100%}
 .buscapin{font-size:28px;line-height:1;filter:drop-shadow(0 1px 2px #0008)}
@@ -1550,10 +1550,10 @@ function paneCapas(){
 // ---------- 🗺️ Límites: departamento, municipios y veredas (DANE 2020, los mismos del tablero) y 🔎 buscar un lugar (OpenStreetMap) ----------
 // Se cargan al prender la capa (veredas.js + limites-tolima.js); lo que se prende queda en el plan (D().limites) para quien lo abra
 let limG = null, limData = null, limBusy = null, buscaMk = null;
-// colores originales (rojo / azul / café punteado), finos, con un borde claro suave debajo para que se vean sobre el satélite sin encandilar
-const LIM = {dep:{n:"Departamento del Tolima", c:"#c8102e", w:2.6, hw:4.6, o:.85}, mun:{n:"Municipios", c:"#0b2a5b", w:1.6, hw:3.4, o:.85}, ver:{n:"Veredas (DANE 2020)", c:"#7a4b12", w:1, hw:2.4, o:.8, ds:"3 3"}};
-const limHalo = k => ({renderer:limG.r, pane:"limites", color:"#fff", weight:LIM[k].hw, opacity:.45, fill:false, interactive:false});
-const limLinea = k => ({renderer:limG.r, pane:"limites", color:LIM[k].c, weight:LIM[k].w, opacity:LIM[k].o, dashArray:LIM[k].ds || null});
+// colores fuertes con un borde oscuro debajo, para que se vean igual sobre el satélite y sobre los mapas claros
+const LIM = {dep:{n:"Departamento del Tolima", c:"#ff1744", w:3.6, hw:7}, mun:{n:"Municipios", c:"#ffd600", w:2.4, hw:5}, ver:{n:"Veredas (DANE 2020)", c:"#00e5ff", w:1.4, hw:3.2}};
+const limHalo = k => ({renderer:limG.r, pane:"limites", color:"#000", weight:LIM[k].hw, opacity:.55, fill:false, interactive:false});
+const limLinea = k => ({renderer:limG.r, pane:"limites", color:LIM[k].c, weight:LIM[k].w, opacity:1});
 const limDec = s => { const out = []; let i = 0, x = 0, y = 0;
   const nx = () => { let r = 0, sh = 0, b; do { b = s.charCodeAt(i++) - 63; r |= (b & 31) << sh; sh += 5; } while (b >= 32); return r & 1 ? ~(r >> 1) : r >> 1; };
   while (i < s.length) { y += nx(); x += nx(); out.push([y / 1e4, x / 1e4]); } return out; };
