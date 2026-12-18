@@ -57,5 +57,15 @@ const LugarOSM = (() => {
     return caja;
   }
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"}[c]));
-  return {adjuntar, buscar};
+  // name of the place at a point (for "Ubicar en mapa" when the Lugar box is empty)
+  async function reverso(lat, lon){
+    const espera = 1100 - (Date.now() - ultima); if (espera > 0) await new Promise(r => setTimeout(r, espera));
+    ultima = Date.now();
+    const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&zoom=17&accept-language=es&lat=${lat}&lon=${lon}`, {headers:{Accept:"application/json"}});
+    if (!r.ok) throw new Error("OpenStreetMap respondió " + r.status);
+    const x = await r.json(), a = x.address || {}, m = muni(a);
+    const nombre = x.name || a.road || a.hamlet || a.neighbourhood || a.suburb || "";
+    return [nombre, a.hamlet || a.neighbourhood || a.suburb, m].filter((v, i, l) => v && l.indexOf(v) === i).join(", ");
+  }
+  return {adjuntar, buscar, reverso};
 })();
