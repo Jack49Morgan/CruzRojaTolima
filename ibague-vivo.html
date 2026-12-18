@@ -13,13 +13,13 @@
      Alcaldía, tools/ibague_vivo.py) que la tarjeta gráfica levanta en 3D, sobre un mapa base OSM estilizado y el relieve.
      Lo "vivo": el sol y las sombras a la hora real (o la que elija), la noche con luces, y la lluvia y el viento actuales
      de Open-Meteo. -->
-<link rel="preload" href="data/ibague-vivo/comuna1.json?v=2026-12-18b" as="fetch" crossorigin>
+<link rel="preload" href="data/ibague-vivo/comuna1.json?v=2026-12-18d" as="fetch" crossorigin>
 <link rel="preload" href="vendor/maplibre-gl-5.24.1/maplibre-gl.js" as="script">
-<link rel="preload" href="data/ibague-vivo/arboles.bin?v=2026-12-18b" as="fetch" crossorigin>
+<link rel="preload" href="data/ibague-vivo/arboles.bin?v=2026-12-18d" as="fetch" crossorigin>
 <link rel="stylesheet" href="vendor/maplibre-gl-5.24.1/maplibre-gl.css">
 <script src="vendor/supabase-2.118.0.min.js"></script>
 <script src="incstore.js?v=43"></script>
-<script src="ivciudad.js?v=2026-12-18b"></script>
+<script src="ivciudad.js?v=2026-12-18d"></script>
 <style>
 :root{--red:#c8102e; --navy:#0b2a5b; --sans:system-ui,-apple-system,"Segoe UI",sans-serif}
 *{box-sizing:border-box} [hidden]{display:none!important}
@@ -27,7 +27,9 @@ html,body{margin:0;height:100%;background:#d9d2c5;font:14px/1.35 var(--sans);col
 #map{position:fixed;inset:0}
 #rain{position:fixed;inset:0;pointer-events:none;z-index:2}
 /* 📷 miniatura (tilt-shift): the top and bottom of the view are blurred, so the city looks like a toy model on a table */
-#map canvas{filter:saturate(1.15) contrast(1.04)}
+#map canvas{filter:saturate(1.06) contrast(1.05) sepia(.05)}
+/* Living DC look: a soft dark vignette at the corners */
+#vin{position:fixed;inset:0;pointer-events:none;z-index:1;background:radial-gradient(ellipse 75% 70% at 50% 50%,rgba(40,32,24,0) 55%,rgba(40,32,24,.32))}
 body.noche #map canvas{filter:none}
 .ts{position:fixed;left:0;right:0;pointer-events:none;z-index:1;backdrop-filter:blur(2.5px);-webkit-backdrop-filter:blur(2.5px)}
 #ts1{top:0;height:34%;mask-image:linear-gradient(#000,transparent);-webkit-mask-image:linear-gradient(#000,transparent)}
@@ -50,7 +52,7 @@ body.noche .btn{background:#2a3350;color:#e8ecf4;border-color:#46507a}
 </style>
 </head>
 <body>
-<div id="map"></div><div class="ts" id="ts1"></div><div class="ts" id="ts2"></div><div id="night"></div><canvas id="rain"></canvas>
+<div id="map"></div><div class="ts" id="ts1"></div><div class="ts" id="ts2"></div><div id="night"></div><div id="vin"></div><canvas id="rain"></canvas>
 <div id="gate" class="card" hidden></div>
 <div id="hud" class="card" hidden>
   <h1>Ibagué Vivo</h1>
@@ -63,17 +65,17 @@ body.noche .btn{background:#2a3350;color:#e8ecf4;border-color:#46507a}
     <button class="btn" id="b_giro" title="Girar la cámara despacio">🔄 Girar</button>
     <button class="btn on" id="b_ts" title="Desenfoque arriba y abajo: la ciudad se ve como una maqueta">📷 Miniatura</button>
     <button class="btn" id="b_trafico" title="Tráfico en tiempo real (TomTom). La clave se guarda solo en este navegador">🚗 Tráfico</button>
-    <button class="btn" id="b_suelo" title="Suelo: ortofoto 2025 de la Alcaldía o mapa sencillo">🗺️ Suelo sencillo</button>
+    <button class="btn" id="b_suelo" title="Suelo: maqueta pintada, ortofoto 2025 de la Alcaldía o mapa OSM">📷 Suelo: foto</button>
     <a class="btn" href="index.html">← Tablero</a>
   </div>
 </div>
-<div id="foot" class="card" hidden>Construcciones: Observatorio Catastral MIVUC (3 m por piso), colores del Modelo 3D de Ibagué 2025 · Árboles: Censo de Arbolado urbano (Alcaldía de Ibagué, datos.gov.co) · Suelo: ortofoto urbana 2025 (Alcaldía de Ibagué, Falcon Precision) o © colaboradores de OpenStreetMap · Relieve: Mapzen/AWS · Clima: Open-Meteo<span id="c_tt" hidden> · Tráfico: © TomTom</span></div>
+<div id="foot" class="card" hidden>Construcciones: Observatorio Catastral MIVUC (3 m por piso), colores del Modelo 3D de Ibagué 2025 · Árboles: Censo de Arbolado urbano (Alcaldía de Ibagué, datos.gov.co) · Suelo: predios y parques del MIVUC, ortofoto urbana 2025 (Alcaldía de Ibagué, Falcon Precision) o © colaboradores de OpenStreetMap · Relieve: Mapzen/AWS · Clima: Open-Meteo<span id="c_tt" hidden> · Tráfico: © TomTom</span></div>
 <script>
 "use strict";
 const T0 = performance.now();
 // the browser may keep an old copy of this page (GitHub Pages lets it cache 10 min): compare with the server's copy and,
 // if this one is older, reload once (Jack 2026-12-17: "no recarga"). Change VER on every change of the page or its data.
-const VER = "2026-12-18c";
+const VER = "2026-12-18d";
 if (location.protocol === "https:") fetch(location.pathname, {cache:"no-store"}).then(r => r.text()).then(t => {
   const v = (t.match(/const VER = "([^"]+)"/) || [])[1];
   if (v && v !== VER && sessionStorage.getItem("ivRecarga") !== v) { sessionStorage.setItem("ivRecarga", v); location.reload(); }
@@ -83,9 +85,9 @@ const CEN = [-75.2495, 4.4485];
 // 🧸 ciudad de juguete (Jack 2026-12-18, como Living DC y el video "The North Wind Goes South"): cada bloque del catastro lleva el
 // color de su techo en el modelo 3D de la Alcaldía (tools/ibague_vivo_colores.py), fachadas claras pintadas, árboles redondos
 // del Censo de Arbolado (ivciudad.js) y desenfoque de miniatura.
-const ARB = "data/ibague-vivo/arboles.bin?v=2026-12-18b"; let NARB = 0;
+const ARB = "data/ibague-vivo/arboles.bin?v=2026-12-18d"; let NARB = 0;
 // start downloading everything at once, while the account is checked
-const datosP = fetch("data/ibague-vivo/comuna1.json?v=2026-12-18b").then(r => r.json());
+const datosP = fetch("data/ibague-vivo/comuna1.json?v=2026-12-18d").then(r => r.json());
 const mlP = new Promise((ok, no) => { const s = document.createElement("script"); s.src = "vendor/maplibre-gl-5.24.1/maplibre-gl.js"; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
 
 // ---------- sun (NOAA approximation): altitude and azimuth in degrees, for a Date ----------
@@ -110,7 +112,9 @@ function edificios(d){
 
 // toy paint: the model's roof colour, brighter and cleaner; walls a light painted version of it
 // painted facades of a Colombian town, like toy houses: each block picks one, tinted a little towards its roof colour
-const FACHADAS = [[.93,.89,.78], [.96,.84,.62], [.94,.74,.62], [.80,.90,.80], [.78,.87,.95], [.95,.80,.84], [.98,.95,.88], [.88,.84,.94], [.97,.91,.66]];
+// muted, like Living DC / Living Boston (Jack 2026-12-18: follow that look, no pink): white and cream stucco, beige stone,
+// exposed brick, concrete grey, ochre; white stucco and brick come up most often, as in the centre of Ibagué
+const FACHADAS = [[.90,.88,.83], [.90,.88,.83], [.86,.81,.70], [.78,.72,.62], [.62,.40,.30], [.70,.48,.37], [.70,.69,.66], [.80,.69,.52], [.84,.83,.79], [.66,.67,.68]];
 function juguete(hex, i = 0){
   if (!hex) hex = "c9b9a3";
   let [r, g, b] = [0, 2, 4].map(k => parseInt(hex.slice(k, k + 2), 16) / 255);
@@ -120,11 +124,16 @@ function juguete(hex, i = 0){
   const hsl = (h, s, l) => { const c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs(h % 2 - 1)), m0 = l - c / 2;
     const [a, b2, c2] = h < 1 ? [c, x, 0] : h < 2 ? [x, c, 0] : h < 3 ? [0, c, x] : h < 4 ? [0, x, c] : h < 5 ? [x, 0, c] : [c, 0, x];
     return "#" + [a, b2, c2].map(v => Math.round((v + m0) * 255).toString(16).padStart(2, "0")).join(""); };
-  s = Math.min(1, s * 1.45 + .06); const l = Math.min(.8, Math.max(.42, l0 * 1.08 + .04));
+  s = Math.min(.55, s * .9); const l = Math.min(.66, Math.max(.36, l0));
   const f = FACHADAS[(i * 2654435761 >>> 0) % FACHADAS.length], rg = [r, g, b], cw = "#" + f.map((v, k) => Math.round((v * .82 + rg[k] * .18) * 255).toString(16).padStart(2, "0")).join("");
   return {cr:hsl(h, s, l), cw};
 }
-let suelo = "orto";
+let suelo = "pint";
+// 🗺️ painted ground (Living DC style): lots, parks and streams from the Alcaldía (tools/ibague_vivo_suelo.py); streets are the gaps
+const SUELO_C = {dia:{calle:"#8f8b84", lote:["#cdc5b3", "#c9c1ae", "#d2cab8", "#c6bfae"], parque:"#a3b57c", verde:"#adbb85", bosque:"#869b68", agua:"#5f8e99", acera:"#bdb5a6"},
+  noche:{calle:"#1b2236", lote:["#2b3046", "#2a2f44", "#2d3248", "#292e42"], parque:"#22302f", verde:"#24322f", bosque:"#1d2a28", agua:"#1a2a3c", acera:"#363b52"}};
+function sueloColor(P){ return ["match", ["get", "k"], "lote", ["match", ["get", "v"], 0, P.lote[0], 1, P.lote[1], 2, P.lote[2], P.lote[3]],
+  "parque", P.parque, "verde", P.verde, "bosque", P.bosque, "agua", P.agua, P.lote[0]]; }
 let m = null, horaFija = null, lluviaSim = false, clima = null, giro = false;
 const DIA = {bg:"#e9e2d4", ed:["get", "cw"], te:["get", "cr"], sat:-.75, bmin:.18, bmax:1};
 // night: about 4 in 10 blocks have their lights on (warm), the rest stay dark blue
@@ -145,7 +154,9 @@ function aplicarHora(){
   if (!m || !m.getLayer("ciudad")) return;
   m.triggerRepaint();
   const P = noche ? NOCHE : DIA;
-  m.setPaintProperty("fondo", "background-color", P.bg);
+  const SC = noche ? SUELO_C.noche : SUELO_C.dia;
+  m.setPaintProperty("fondo", "background-color", suelo === "pint" ? SC.calle : P.bg);
+  if (m.getLayer("suelo")) { m.setPaintProperty("calles", "fill-color", SC.calle); m.setPaintProperty("suelo", "fill-color", sueloColor(SC)); m.setPaintProperty("aceras", "line-color", SC.acera); }
   m.setPaintProperty("fuera", "fill-color", noche ? "#141a2b" : "#d9d2c5");
   for (const id of ["osm", "orto"]) {
     m.setPaintProperty(id, "raster-saturation", id === "orto" ? (noche ? -.6 : .25) : P.sat);
@@ -197,7 +208,7 @@ async function abrir(){
       dem:{type:"raster-dem", tiles:["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"], encoding:"terrarium", tileSize:256, maxzoom:13}},
       layers:[{id:"fondo", type:"background", paint:{"background-color":DIA.bg}},
         {id:"osm", type:"raster", source:"osm", layout:{visibility:"none"}, paint:{"raster-saturation":DIA.sat, "raster-contrast":-.1, "raster-brightness-min":DIA.bmin, "raster-fade-duration":0}},
-        {id:"orto", type:"raster", source:"orto", paint:{"raster-saturation":.25, "raster-contrast":.08, "raster-fade-duration":0}}]}});
+        {id:"orto", type:"raster", source:"orto", layout:{visibility:"none"}, paint:{"raster-saturation":.25, "raster-contrast":.08, "raster-fade-duration":0}}]}});
   m.addControl(new maplibregl.NavigationControl({visualizePitch:true}), "bottom-left");
   const d = await datosP;
   await new Promise(ok => m.loaded() ? ok() : m.once("load", ok));
@@ -205,6 +216,12 @@ async function abrir(){
   // outside Comuna 1: faded
   const mundo = [[-180, -85], [180, -85], [180, 85], [-180, 85], [-180, -85]];
   const huecos = d.comuna.type === "MultiPolygon" ? d.comuna.coordinates.map(p => p[0]) : [d.comuna.coordinates[0]];
+  // painted ground of the comuna (default): lots beige, parks green, streams blue; the streets are the grey background
+  m.addSource("suelo", {type:"geojson", data:"data/ibague-vivo/suelo.json?v=" + VER});
+  m.addSource("calles", {type:"geojson", data:{type:"Feature", geometry:d.comuna}});   // asphalt under the lots = the streets
+  m.addLayer({id:"calles", type:"fill", source:"calles", paint:{"fill-color":SUELO_C.dia.calle}});
+  m.addLayer({id:"suelo", type:"fill", source:"suelo", paint:{"fill-color":sueloColor(SUELO_C.dia), "fill-antialias":true}});
+  m.addLayer({id:"aceras", type:"line", source:"suelo", filter:["==", ["get", "k"], "lote"], paint:{"line-color":SUELO_C.dia.acera, "line-width":["interpolate", ["linear"], ["zoom"], 15, .3, 18, 1.6]}});
   m.addSource("fuera", {type:"geojson", data:{type:"Feature", geometry:{type:"Polygon", coordinates:[mundo, ...huecos]}}});
   m.addLayer({id:"fuera", type:"fill", source:"fuera", paint:{"fill-color":"#d9d2c5", "fill-opacity":.72}});
   m.addSource("borde", {type:"geojson", data:{type:"Feature", geometry:d.comuna}});
@@ -221,9 +238,11 @@ $("#hora").oninput = e => { horaFija = +e.target.value; $("#ahora").classList.re
 $("#ahora").onclick = () => { horaFija = null; $("#ahora").classList.add("on"); aplicarHora(); };
 $("#b_lluvia").onclick = e => { lluviaSim = !lluviaSim; e.target.classList.toggle("on", lluviaSim); };
 $("#b_ts").onclick = e => { e.target.classList.toggle("on", !document.body.classList.toggle("sints")); };
-$("#b_suelo").onclick = e => { if (!m) return; suelo = suelo === "orto" ? "osm" : "orto";
+// ground: painted (maqueta) → Alcaldía orthophoto → OSM map → painted …
+$("#b_suelo").onclick = e => { if (!m) return; suelo = {pint:"orto", orto:"osm", osm:"pint"}[suelo];
   m.setLayoutProperty("orto", "visibility", suelo === "orto" ? "visible" : "none"); m.setLayoutProperty("osm", "visibility", suelo === "osm" ? "visible" : "none");
-  e.target.textContent = suelo === "orto" ? "🗺️ Suelo sencillo" : "📷 Suelo ortofoto"; };
+  for (const id of ["calles", "suelo", "aceras"]) m.setLayoutProperty(id, "visibility", suelo === "pint" ? "visible" : "none");
+  e.target.textContent = {pint:"📷 Suelo: foto", orto:"🗺️ Suelo: mapa", osm:"🧸 Suelo: maqueta"}[suelo]; aplicarHora(); };
 // 🚗 real traffic: TomTom Orbis Traffic Flow vector tiles (layer "Traffic flow", relative_speed 0..1 vs free flow,
 // road_closure). The key is NOT in the repo: Jack types it once and it stays in this browser (localStorage).
 // Tiles refresh every 5 min; source maxzoom 16 (overzoomed above) keeps requests inside TomTom's free daily allowance.
