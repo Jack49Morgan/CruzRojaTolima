@@ -951,6 +951,7 @@ const fmtPeople = n => n == null ? "sin dato" : n < 10 ? "menos de 10" : "~" + (
 <script src="mivuc.js?v=5"></script>
 <script src="igac-orto.js?v=5"></script>
 <script src="calaviso.js?v=1"></script>
+<script src="swipe.js?v=1"></script>
 <script>window.CalAviso?.iniciar();</script>
 <script>
 
@@ -3506,9 +3507,9 @@ function shareBuilder(){
       .then(({data, error}) => { cb.hidden = !!error || data !== true; }, () => {});
   if (cb) { IncStore.ready().then(showConv, () => {}); IncStore.onAuth(showConv); }
   // 🏙️ Ibagué Vivo: in trial, only the main administrator (IncStore.esJack(); ibague-vivo.html checks again)
-  const vb = document.getElementById("vivobtn"), showVivo = () => !IncStore.user() || !IncStore.esJack ? (vb.hidden = true)
-    : IncStore.esJack().then(j => { vb.hidden = !j; }, () => { vb.hidden = true; });
-  if (vb) { IncStore.ready().then(showVivo, () => {}); IncStore.onAuth(showVivo); }
+  const ivb = document.getElementById("vivobtn"), showVivo = () => !IncStore.user() || !IncStore.esJack ? (ivb.hidden = true)
+    : IncStore.esJack().then(j => { ivb.hidden = !j; }, () => { ivb.hidden = true; });
+  if (ivb) { IncStore.ready().then(showVivo, () => {}); IncStore.onAuth(showVivo); }
   const dlg = document.createElement("dialog"); dlg.id = "mapdlg"; dlg.setAttribute("aria-labelledby", "mdl_t");
   document.body.appendChild(dlg);
   // highlight groups, each with its colour and an optional name; sel: municipio -> Set of vereda names ("*" = the whole municipio)
@@ -4960,6 +4961,10 @@ function renderMap(){
         // the emergency images (Vantor, Planet; admins only) are a checkbox on top of the map, but belong here too
         for (const lab of [...this._overlaysList.children]) { const inp = lab.querySelector("input");
           if (inp && groupOf.get(inp.layerId) === "Imágenes satelitales") this._baseLayersList.append(lab); } }
+      // ↔️ split view: the current base on the left, another image / orthophoto on the right (swipe.js; Jack 2026-12-17)
+      if (imgs.length && typeof Swipe !== "undefined") { const sb = document.createElement("button"); sb.type = "button"; sb.className = "lorto";
+        sb.textContent = Swipe.activo(map) ? "↔️ Terminar la comparación" : "↔️ Comparar imágenes con deslizador";
+        sb.onclick = e => { e.stopPropagation(); this.collapse(); compararBases(); }; this._baseLayersList.append(sb); }
       if (JACK) { const ob = document.createElement("button"); ob.type = "button"; ob.className = "lorto"; ob.textContent = "📋 Ortofotos: resolución, fecha y áreas";
         ob.onclick = e => { e.stopPropagation(); this.collapse(); abrirOrtofotos(); }; this._baseLayersList.append(ob); }
       for (const lab of [...this._overlaysList.children]) {
@@ -4970,6 +4975,14 @@ function renderMap(){
       return r;
     };
     ctrl.addTo(map);
+    const compararBases = () => {
+      if (Swipe.activo(map)) { Swipe.cerrar(map); ctrl._update(); return; }
+      const ops = BASEMAPS.filter(b => !b.jack || JACK).map(b => ({id:b.id, name:b.short || b.name, make:b.make}));
+      const der = BASEMAPS.find(b => b.dark && b.id !== CUR_BASE && (!b.jack || JACK)) || BASEMAPS.find(b => b.id !== CUR_BASE);
+      Swipe.abrir(map, {opciones:ops, derecha:der.id, izquierda:baseOf(CUR_BASE).short || baseOf(CUR_BASE).name, alCerrar:() => ctrl._update()});
+      ctrl._update();
+    };
+    map.on("baselayerchange", e => { const b = baseLayer.get(e.layer); if (b && typeof Swipe !== "undefined") Swipe.izquierda(map, b.short || b.name); });
     buildMeasureTool(map);
     { // close button at the top of the open layers panel
       const x = L.DomUtil.create("button", "lclose"); x.type = "button"; x.innerHTML = "✕"; x.title = "Cerrar"; x.setAttribute("aria-label", "Cerrar el panel de capas");
