@@ -29,10 +29,10 @@ const IVModelo = (() => {
   function arboles(a){
     const P = [], C = [], I = [];
     for (let k = 0; k < a.length; k += 5) {
-      const [x, y, g, t, r] = a.subarray(k, k + 5), ch = Math.max(2, Math.min(t - g - 1.2, r * 2.2)), cz = t - ch / 2, n0 = P.length / 3;
+      const [x, y, g, t, r] = a.subarray(k, k + 5), ch = Math.max(2, Math.min(t - g - 1.5, r * 1.9)), cz = t - ch / 2, n0 = P.length / 3;
       const hs = Math.abs(Math.sin(x * 12.9898 + y * 78.233) * 43758.5453) % 1;
-      const verde = [[86,128,62], [74,116,58], [104,140,70], [64,104,56]][Math.floor(hs * 4)];
-      for (const [vx, vy, vz] of ICO.v) { const j = 1 + .12 * (Math.sin(vx * 7 + hs * 9) * Math.cos(vy * 5 + vz * 3));   // a little irregular
+      const verde = [[96,160,70], [80,145,66], [120,172,80], [70,130,62]][Math.floor(hs * 4)];   // toy greens
+      for (const [vx, vy, vz] of ICO.v) { const j = 1 + .05 * (Math.sin(vx * 7 + hs * 9) * Math.cos(vy * 5 + vz * 3));   // a little irregular
         P.push(x + vx * r * j, y + vy * r * j, cz + vz * ch / 2 * j); C.push(...verde); }
       for (const f of ICO.f) I.push(n0 + f[0], n0 + f[1], n0 + f[2]);
       const b0 = P.length / 3, w = Math.max(.18, r * .07), zt = cz - ch * .3;   // trunk: a thin box from the ground into the crown
