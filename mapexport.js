@@ -66,17 +66,21 @@ const MapExport = (() => {
       if (el instanceof SVGElement) return;
       // the box: background and borders
       draw(a, clip, () => {
+        // rotated boxes (e.g. diamond markers, transform: rotate(45deg)): draw the untransformed box turned around its centre
+        let q = r; const M = cs.transform && cs.transform !== "none" ? new DOMMatrix(cs.transform) : null;
+        if (M && (Math.abs(M.b) > 1e-3 || Math.abs(M.c) > 1e-3) && el.offsetWidth) { ctx.translate(r.x + r.w / 2, r.y + r.h / 2); ctx.transform(M.a, M.b, M.c, M.d, 0, 0);
+          q = {x:-el.offsetWidth / 2, y:-el.offsetHeight / 2, w:el.offsetWidth, h:el.offsetHeight}; }
         const bgc = cs.backgroundColor, bT = px(cs.borderTopWidth), bL = px(cs.borderLeftWidth), bB = px(cs.borderBottomWidth), bR = px(cs.borderRightWidth);
-        let rad = cs.borderTopLeftRadius; rad = rad.endsWith("%") ? px(rad) / 100 * Math.min(r.w, r.h) : px(rad);
-        if (bgc && !/rgba\(0, 0, 0, 0\)|transparent/.test(bgc) && r.w && r.h) { ctx.fillStyle = bgc; rrect(ctx, r.x, r.y, r.w, r.h, rad); ctx.fill(); }
+        let rad = cs.borderTopLeftRadius; rad = rad.endsWith("%") ? px(rad) / 100 * Math.min(q.w, q.h) : px(rad);
+        if (bgc && !/rgba\(0, 0, 0, 0\)|transparent/.test(bgc) && q.w && q.h) { ctx.fillStyle = bgc; rrect(ctx, q.x, q.y, q.w, q.h, rad); ctx.fill(); }
         const on = (w, st) => w > 0 && st !== "none" && st !== "hidden";
         if (on(bT, cs.borderTopStyle) && on(bL, cs.borderLeftStyle) && on(bB, cs.borderBottomStyle) && on(bR, cs.borderRightStyle) && cs.borderTopColor === cs.borderLeftColor) {
-          ctx.strokeStyle = cs.borderTopColor; ctx.lineWidth = bT; rrect(ctx, r.x + bT / 2, r.y + bT / 2, r.w - bT, r.h - bT, Math.max(0, rad - bT / 2)); ctx.stroke(); return; }
+          ctx.strokeStyle = cs.borderTopColor; ctx.lineWidth = bT; rrect(ctx, q.x + bT / 2, q.y + bT / 2, q.w - bT, q.h - bT, Math.max(0, rad - bT / 2)); ctx.stroke(); return; }
         const side = (w, st, c, x1, y1, x2, y2) => { if (!on(w, st)) return; ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); };
-        side(bT, cs.borderTopStyle, cs.borderTopColor, r.x, r.y + bT / 2, r.x + r.w, r.y + bT / 2);
-        side(bB, cs.borderBottomStyle, cs.borderBottomColor, r.x, r.y + r.h - bB / 2, r.x + r.w, r.y + r.h - bB / 2);
-        side(bL, cs.borderLeftStyle, cs.borderLeftColor, r.x + bL / 2, r.y, r.x + bL / 2, r.y + r.h);
-        side(bR, cs.borderRightStyle, cs.borderRightColor, r.x + r.w - bR / 2, r.y, r.x + r.w - bR / 2, r.y + r.h);
+        side(bT, cs.borderTopStyle, cs.borderTopColor, q.x, q.y + bT / 2, q.x + q.w, q.y + bT / 2);
+        side(bB, cs.borderBottomStyle, cs.borderBottomColor, q.x, q.y + q.h - bB / 2, q.x + q.w, q.y + q.h - bB / 2);
+        side(bL, cs.borderLeftStyle, cs.borderLeftColor, q.x + bL / 2, q.y, q.x + bL / 2, q.y + q.h);
+        side(bR, cs.borderRightStyle, cs.borderRightColor, q.x + q.w - bR / 2, q.y, q.x + q.w - bR / 2, q.y + q.h);
       });
       const sub = el.classList.contains("leaflet-container") || cs.overflow === "hidden" ? inter(clip, r) : clip;
       // children in paint order: by z-index where set (Leaflet panes: tiles 200, shapes 400, markers 600, labels 650), else page order

@@ -28,13 +28,13 @@
 <script src="incexport.js?v=42" data-export="drop"></script>
 <script src="vientoterreno.js?v=6" data-export="drop"></script>
 <script src="deslizatrigrs.js?v=2" data-export="drop"></script>
-<script src="firms.js?v=10" data-export="drop"></script>
-<script src="lugar-osm.js?v=1" data-export="drop"></script>
-<script src="sol3d.js?v=1" data-export="drop" defer></script>
+<script src="firms.js?v=11" data-export="drop"></script>
+<script src="lugar-osm.js?v=3" data-export="drop"></script>
+<script src="sol3d.js?v=2" data-export="drop" defer></script>
 <script src="mivuc.js?v=5" data-export="drop" defer></script>
 <script src="modelo3d.js?v=1" data-export="drop" defer></script>
 <script src="humo3d.js?v=1" data-export="drop" defer></script>
-<script src="edif3d.js?v=15" data-export="drop" defer></script>
+<script src="edif3d.js?v=16" data-export="drop" defer></script>
 <style>
 :root{
   --bg:#f4f6f5; --panel:#fff; --fg:#17221f; --muted:#5c6b66; --line:#d6dcda;
@@ -203,6 +203,9 @@ body.campo .leaflet-bottom.leaflet-left{bottom:96px}
 .limlbl.v{font:700 11px/1.1 var(--sans);color:#fff}
 #buscabox{position:absolute;left:54px;top:10px;z-index:1002;width:min(380px,calc(100% - 70px));background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 2px 14px #0004;padding:8px 10px}
 #buscabox .bh{display:flex;align-items:center;gap:6px;margin-bottom:6px}#buscabox .bh b{flex:1}#buscabox input{width:100%}
+#recbox{position:absolute;left:54px;top:10px;z-index:1002;width:min(360px,calc(100% - 70px));background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 2px 14px #0004;padding:8px 10px;display:flex;flex-direction:column;gap:6px}
+#recbox .bh{display:flex;align-items:center;gap:6px}#recbox .bh b{flex:1}#recbox select{width:100%}
+.recon a{background:#c8102e!important;color:#fff!important}
 .buscapin{font-size:28px;line-height:1;filter:drop-shadow(0 1px 2px #0008)}
 .zlbl{font:700 12px/1.1 var(--sans);color:#111;text-shadow:0 0 3px #fff,0 0 3px #fff;white-space:nowrap;background:none;border:0}
 .leaflet-popup-content{font:13.5px/1.4 var(--sans);margin:10px 12px}
@@ -311,6 +314,7 @@ dialog .ft{display:flex;gap:8px;justify-content:flex-end;padding:10px 14px;borde
 .evlist button{font:inherit;text-align:left;border:1px solid var(--line);border-left:5px solid var(--c);border-radius:8px;background:var(--bg);color:var(--fg);padding:7px 9px;cursor:pointer;display:grid;gap:2px}
 .evlist button.on{outline:3px solid var(--navy)}
 .evlist button small{color:var(--muted)}
+.evpin.evmov{width:36px;height:36px;font-size:18px;outline:3px dashed #111;outline-offset:2px;cursor:grab}
 .evpin{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--c);border:3px solid #fff;box-shadow:0 1px 5px #0008;font-size:15px}
 
 body.ro .ed{display:none!important}
@@ -700,6 +704,7 @@ function openPlan(){
   L.control.scale({imperial:false, maxWidth:160}).addTo(map);
   gpsControl();
   buscarControl();
+  recorteControl();
   analisisControl();
   $("#dlbtn").hidden = canEdit;   // the team finds it in 🔗 Compartir > Descargar
   if (OFFLINE) { $("#saved").hidden = false; setSaved("Sin señal · copia guardada en este celular"); }
@@ -709,7 +714,7 @@ function openPlan(){
   lgd = L.control({position:"bottomleft"}); lgd.onAdd = () => { const c = L.DomUtil.create("div", "lgd" + (matchMedia("(max-width:900px)").matches ? " min" : "")); L.DomEvent.disableClickPropagation(c); L.DomEvent.disableScrollPropagation(c); return c; }; lgd.addTo(map);
   if (d.vista) map.setView(d.vista.c, d.vista.z); else fitAll(true);
   if (canEdit) { map.on("moveend", () => { d.vista = {c:[+map.getCenter().lat.toFixed(6), +map.getCenter().lng.toFixed(6)], z:map.getZoom()}; save(); }); initDraw(); }
-  drawOrthos(); drawVectors(); drawElems(); drawFotos(); drawLimites(); panes(); campoStart(); altReadout(); INC ? incStart() : evStart(); if (TOKEN) linkRefrescoStart(); if (canEdit) { vivosCargar(); setInterval(vivosCargar, 30e3); }
+  drawOrthos(); drawVectors(); drawElems(); drawFotos(); drawLimites(); drawRecorte(); panes(); campoStart(); altReadout(); INC ? incStart() : evStart(); if (TOKEN) linkRefrescoStart(); if (canEdit) { vivosCargar(); setInterval(vivosCargar, 30e3); }
   $$(".tabs [data-tab]").forEach(b => b.onclick = () => {
     // en el celular, tocar otra vez la pestaña abierta baja el panel (más mapa), como el ▾
     if (b.classList.contains("on") && !$("#side").classList.contains("min") && matchMedia(APILADO).matches) { $("#side").classList.add("min"); sideTxt(); setTimeout(() => map.invalidateSize(), 50); return; }
@@ -1191,6 +1196,7 @@ function initDraw(){
   if (map.pm) { map.pm.setLang?.("es"); map.pm.setGlobalOptions({snappable:false, allowSelfIntersection:true, finishOn:null, tooltips:true}); }
   map.on("pm:create", ({layer, shape}) => {
     if (!drawing) { map.removeLayer(layer); return; }
+    if (drawing.onPoly) { const fn = drawing.onPoly, c = layer.getLatLngs()[0].map(p => [+p.lat.toFixed(7), +p.lng.toFixed(7)]); map.removeLayer(layer); stopTool(); return fn(c); }
     const cat = drawing.cat; let g;
     if (shape === "Polygon" || shape === "Rectangle") g = {t:"pg", c:layer.getLatLngs()[0].map(p => [+p.lat.toFixed(7), +p.lng.toFixed(7)])};
     else if (shape === "Line") g = {t:"ln", c:layer.getLatLngs().map(p => [+p.lat.toFixed(7), +p.lng.toFixed(7)])};
@@ -1439,7 +1445,7 @@ function gpsControl(){
 }
 // ---------- 🏙️ edificaciones en 3D y 🔥 análisis de incendio (WindNinja, pendiente, sol, combustible, riesgo) ----------
 function abrir3D(){
-  if (window.Edif3D) Edif3D.open(map, D().base, capas3D());
+  if (window.Edif3D) Edif3D.open(map, D().base, capas3D(), D().recorte?.polys?.length ? {recorte:{polys:D().recorte.polys, label:D().recorte.label}} : undefined);
 }
 // lo que está dibujado en el mapa 2D (zonas, líneas, recursos, PMU, eventos, aportes, recorridos, análisis de incendio)
 // pasado a la vista 3D: GeoJSON para áreas y líneas, el mismo ícono HTML para los puntos, y las convenciones
@@ -1636,8 +1642,85 @@ function buscarControl(){
     L.DomEvent.on(a, "click", e => { L.DomEvent.stop(e); buscarAbrir(); }); L.DomEvent.disableClickPropagation(d); return d; };
   c.addTo(map);
 }
+// ---------- ✂️ Recortar el mapa (2D y 3D) por municipio, vereda, comuna o barrio de Ibagué, una zona del plan o un polígono ----------
+// Fuera del recorte el mapa queda tapado (gris claro) y el borde en rojo; el 🏙️ 3D abre con el mismo recorte (Jack 2026-12-17).
+// Queda en el plan (D().recorte = {k, label, polys:[[[lat,lon]…]…]}) para quien lo abra.
+let recG = null;
+function recorteControl(){
+  const c = L.control({position:"topleft"});
+  c.onAdd = () => { const d = L.DomUtil.create("div", "leaflet-bar recctl"), a = L.DomUtil.create("a", "", d);
+    a.href = "#"; a.setAttribute("role", "button"); a.textContent = "✂️"; a.title = "Recortar el mapa: un municipio, vereda, comuna, barrio o polígono"; a.style.fontSize = "15px";
+    L.DomEvent.on(a, "click", e => { L.DomEvent.stop(e); recAbrir(); }); L.DomEvent.disableClickPropagation(d); return d; };
+  c.addTo(map);
+}
+function drawRecorte(){
+  if (!map.getPane("recorte")) { map.createPane("recorte").style.zIndex = 430; map.getPane("recorte").style.pointerEvents = "none"; }
+  recG?.remove(); recG = null;
+  const r = D().recorte; document.querySelector(".recctl")?.classList.toggle("recon", !!r?.polys?.length);
+  if (!r?.polys?.length) return;
+  const mundo = [[-89, -179.9], [-89, 179.9], [89, 179.9], [89, -179.9]];
+  recG = L.layerGroup([
+    L.polygon([mundo, ...r.polys.map(p => p[0])], {pane:"recorte", stroke:false, fillColor:"#eceff3", fillOpacity:.9, interactive:false}),
+    L.polygon(r.polys, {pane:"recorte", color:"#fff", weight:6, opacity:.85, fill:false, interactive:false}),
+    L.polygon(r.polys, {pane:"recorte", color:"#c8102e", weight:2.6, dashArray:"7 5", fill:false, interactive:false})]).addTo(map);
+}
+function recPoner(rec, ajustar = true){
+  if (rec) D().recorte = rec; else delete D().recorte;
+  drawRecorte(); if (canEdit) save();
+  if (rec && ajustar) { const b = L.latLngBounds(rec.polys.flatMap(p => p[0])); if (b.isValid()) map.fitBounds(b.pad(.08), {maxZoom:18}); }
+  recAbrir(true);
+}
+const recPolysGJ = g => { const P = g.type === "MultiPolygon" ? g.coordinates : g.type === "Polygon" ? [g.coordinates] : []; return P.map(p => p.map(r => r.map(([x, y]) => [y, x]))); };
+async function recAbrir(refrescar){
+  let box = $("#recbox");
+  if (box && !refrescar) { box.hidden = !box.hidden; if (box.hidden) return; }
+  if (!box) { if (refrescar) return; box = document.createElement("div"); box.id = "recbox"; $("#mapwrap").append(box); L.DomEvent.disableClickPropagation(box); L.DomEvent.disableScrollPropagation(box); }
+  $("#buscabox") && ($("#buscabox").hidden = true);
+  const r = D().recorte, zonas = D().elementos.filter(e => e.g?.t === "pg");
+  box.innerHTML = `<div class="bh"><b>✂️ Recortar el mapa</b><button type="button" class="btn sm" data-x title="Cerrar">✕</button></div>
+    <div class="small">${r ? `Ahora: <b>${esc(r.label)}</b>. Fuera del área el mapa queda tapado; la vista 🏙️ 3D abre con el mismo recorte.` : "Elija un área: lo de afuera queda tapado y la vista 🏙️ 3D abre solo con ella."}</div>
+    <select data-t><option value="">${r ? "Cambiar el recorte…" : "Recortar por…"}</option><option value="m">Un municipio</option><option value="v">Una vereda</option>
+      ${typeof MIVUC !== "undefined" ? `<option value="c">Una comuna de Ibagué</option><option value="b">Un barrio de Ibagué</option>` : ""}
+      ${zonas.length ? `<option value="z">Una zona dibujada en el plan</option>` : ""}<option value="p">Dibujar un polígono</option></select>
+    <select data-m hidden></select><select data-i hidden></select>
+    ${r ? `<div class="r" style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn sm" data-ver>🔍 Ver el área</button><button type="button" class="btn sm red" data-q>✕ Quitar el recorte</button></div>` : ""}
+    <div class="small muted" data-msg></div>`;
+  const selT = box.querySelector("[data-t]"), selM = box.querySelector("[data-m]"), selI = box.querySelector("[data-i]"), msg = box.querySelector("[data-msg]");
+  box.querySelector("[data-x]").onclick = () => { box.hidden = true; };
+  box.querySelector("[data-q]")?.addEventListener("click", () => recPoner(null));
+  box.querySelector("[data-ver]")?.addEventListener("click", () => { const b = L.latLngBounds(D().recorte.polys.flatMap(p => p[0])); if (b.isValid()) map.fitBounds(b.pad(.08), {maxZoom:18}); });
+  const norm = t => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  selT.onchange = async () => { const t = selT.value; selM.hidden = selI.hidden = true; msg.textContent = "";
+    if (!canEdit && t) msg.textContent = "Solo usted lo ve: el recorte no se guarda en el plan.";
+    if (t === "p") { box.hidden = true; stopTool(); drawing = {cat:"recorte", onPoly:c => recPoner({k:"p", label:"Polígono dibujado", polys:[[c]]})};
+      map.pm.enableDraw("Polygon", {pathOptions:{color:"#c8102e", fillOpacity:.05}, templineStyle:{color:"#c8102e"}, hintlineStyle:{color:"#c8102e", dashArray:"5 5"}});
+      const h = hint("<b>✂️ Recorte</b>: toque las esquinas del área; toque la primera para cerrar.", [["Terminar", "red", "ok"], ["Cancelar", "", "x"]]);
+      h.querySelector("[data-h=x]").onclick = stopTool;
+      h.querySelector("[data-h=ok]").onclick = () => { const dr = map.pm.Draw.Polygon; if (dr?._layer?.getLatLngs?.().length >= 3) dr._finishShape(); else stopTool(); };
+      return; }
+    if (t === "z") { selI.innerHTML = `<option value="">Elija la zona…</option>` + zonas.map((e, i) => `<option value="${i}">${esc(elemLabel(e))}</option>`).join(""); selI.hidden = false;
+      selI.onchange = () => { const e = zonas[+selI.value]; if (e) recPoner({k:"z", label:elemLabel(e), polys:[[e.g.c]]}); }; return; }
+    if (t === "m" || t === "v") { msg.textContent = "Cargando límites…"; let d; try { d = await limCargar(); } catch (e) { msg.textContent = e.message; return; } msg.textContent = "";
+      const ms = [...new Set(d.mun.map(x => x.n))].sort((a, b) => a.localeCompare(b, "es"));
+      if (t === "m") { selI.innerHTML = `<option value="">Elija el municipio…</option>` + ms.map(n => `<option>${esc(n)}</option>`).join(""); selI.hidden = false;
+        selI.onchange = () => { const xs = d.mun.filter(x => x.n === selI.value); if (xs.length) recPoner({k:"m", label:selI.value, polys:xs.flatMap(x => x.rings.map(rg => [rg]))}); }; }
+      else { selM.innerHTML = `<option value="">Municipio de la vereda…</option>` + ms.map(n => `<option>${esc(n)}</option>`).join(""); selM.hidden = false;
+        selM.onchange = () => { const vs = d.ver.map((v, i) => [v, i]).filter(([v]) => norm(v.m) === norm(selM.value)).sort((a, b) => a[0].n.localeCompare(b[0].n, "es"));
+          selI.innerHTML = `<option value="">Elija la vereda…</option>` + vs.map(([v, i]) => `<option value="${i}">${esc(v.n)}</option>`).join(""); selI.hidden = false; };
+        selI.onchange = () => { const v = d.ver[+selI.value]; if (v) recPoner({k:"v", label:`Vereda ${v.n} (${v.m})`, polys:v.polys}); }; }
+      return; }
+    if (t === "c" || t === "b") { selI.innerHTML = `<option value="">Cargando…</option>`; selI.hidden = false;
+      try { const fc = await MIVUC.geojson("Mapa_Informativo_MIVUC", t === "b" ? 5 : 3, {outFields:t === "b" ? "barrios,comuna" : "COMUNAS", maxAllowableOffset:.00002});
+        const tit = x => String(x ?? "").trim().toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase());
+        const xs = fc.features.filter(f => f.geometry).map(f => ({n:tit(t === "b" ? f.properties.barrios : f.properties.COMUNAS), com:f.properties.comuna, g:f.geometry})).filter(x => x.n)
+          .sort((a, b) => a.n.localeCompare(b.n, "es", {numeric:true}));
+        selI.innerHTML = `<option value="">${t === "b" ? "Elija el barrio…" : "Elija la comuna…"}</option>` + xs.map((x, i) => `<option value="${i}">${esc(x.n)}${t === "b" && x.com ? ` · comuna ${esc(x.com)}` : ""}</option>`).join("");
+        selI.onchange = () => { const x = xs[+selI.value]; if (x) recPoner({k:t, label:t === "b" ? `Barrio ${x.n} (Ibagué)` : `${x.n} (Ibagué)`, polys:recPolysGJ(x.g)}); }; }
+      catch (e) { selI.innerHTML = `<option value="">No se pudieron leer (${esc(e.message)})</option>`; } } };
+  box.hidden = false;
+}
 function buscarAbrir(){
-  let box = $("#buscabox");
+  let box = $("#buscabox"); if ($("#recbox")) $("#recbox").hidden = true;
   if (box) { box.hidden = !box.hidden; if (!box.hidden) box.querySelector("input").focus(); return; }
   box = document.createElement("div"); box.id = "buscabox";
   box.innerHTML = `<div class="bh"><b>🔎 Buscar un lugar</b><button type="button" class="btn sm" data-x title="Cerrar">✕</button></div><input type="search" placeholder="Vereda, barrio, sitio, puente, escuela…" enterkeyhint="search" autocomplete="off">`;
@@ -3524,6 +3607,7 @@ function evDraw(){
       <div class="evbt">
         ${evHay() && !v.gone ? `<a class="btn sm" href="incidente.html?id=${encodeURIComponent(v.id)}" target="_blank" rel="noopener">Abrir evento ↗</a>` : ""}
         ${v.punto || v.geo ? `<button class="btn sm" type="button" data-ev="mapa">📍 Ver en el mapa</button>` : ""}
+        ${evHay() && IncStore.user() && !v.gone && !OFFLINE ? `<button class="btn sm" type="button" data-ev="mover" title="Llevar el punto del evento a otro sitio (por ejemplo al foco de calor más reciente)">✥ ${v.punto ? "Mover" : "Ubicar"} el evento</button>` : ""}
         ${canEdit ? `<button class="btn sm" type="button" data-ev="quitar">Quitar vínculo</button>` : ""}
       </div></div>`}
     </section>`; };
@@ -3542,6 +3626,7 @@ function evDraw(){
       if (v.geo) try { b.extend(L.geoJSON(v.geo).getBounds()); } catch {}
       if (v.punto) b.extend(v.punto);
       if (b.isValid()) map.fitBounds(b.pad(.3), {maxZoom:18}); });
+    sec.querySelector("[data-ev=mover]")?.addEventListener("click", () => evMover(v));
     sec.querySelector("[data-ev=quitar]")?.addEventListener("click", async () => {
       if (!await askBox(`¿Quitar el vínculo con «${v.titulo}»? El evento no se borra.`, {ok:"Quitar vínculo"})) return;
       evSetIds(evIds().filter(x => x !== v.id)); evSeen.delete(v.id); save(true); paneInfo(); evCargar(); });
@@ -3556,6 +3641,46 @@ function evDraw(){
         fm.reset(); await evCargar(); }
       catch (err) { msg.textContent = "No se pudo publicar: " + (/operativo_evento_actualizar/.test(err.message) ? "falta correr supabase/operativos-coordinador.sql en Supabase." : err.message); btn.disabled = false; } };
   });
+}
+// ✥ Mover el evento desde la Planificación (Jack 2026-12-17: p. ej. un incendio cuando llegan focos nuevos de FIRMS):
+// arrastrar el 🚨 o tocar el mapa; al guardar cambia el punto del evento (y su área, si tiene, se corre lo mismo), su municipio
+// si cae en otro, y queda una actualización «📍 Ubicación actualizada» en el evento
+function evMover(v){
+  stopTool(); map.closePopup();
+  if (matchMedia(APILADO).matches) { evMin(true); if (!$("#side").classList.contains("min")) { $("#side").classList.add("min"); sideTxt(); } setTimeout(() => map.invalidateSize(), 60); }
+  const desde = v.punto ? L.latLng(v.punto) : map.getCenter();
+  if (v.punto && !map.getBounds().contains(desde)) map.setView(desde, Math.max(map.getZoom(), 14));
+  let pos = desde;
+  const mk = L.marker(desde, {draggable:true, zIndexOffset:2000, pane:"lineas", icon:L.divIcon({className:"", html:`<div class="evpin evmov" style="--c:${esc(v.color || "#c8102e")}">🚨</div>`, iconSize:[36, 36], iconAnchor:[18, 18]})}).addTo(map);
+  const linea = L.polyline([desde, desde], {pane:"lineas", color:"#111", weight:2, dashArray:"5 5", interactive:false}).addTo(map);
+  const poner = ll => { pos = ll; mk.setLatLng(ll); linea.setLatLngs([desde, ll]); texto(); };
+  const texto = () => { const d = v.punto ? map.distance(desde, pos) : 0;
+    $("#hint span").innerHTML = `<b>✥ ${esc(v.titulo)}</b>: arrastre 🚨 o toque el mapa en el sitio nuevo.${v.punto ? ` <span class="muted">Se mueve ${d < 1000 ? Math.round(d) + " m" : (d / 1000).toLocaleString("es-CO", {maximumFractionDigits:1}) + " km"}.</span>` : ""}`; };
+  mk.on("drag", () => { pos = mk.getLatLng(); linea.setLatLngs([desde, pos]); texto(); });
+  drawing = {cat:"evmover", click:ev => poner(ev.latlng)}; map.on("click", drawing.click);
+  map.getContainer().style.cursor = "crosshair";
+  const fin = () => { map.removeLayer(mk); map.removeLayer(linea); stopTool(); };
+  const h = hint("…", [["💾 Guardar", "red", "ok"], ["Cancelar", "", "x"]]); texto();
+  h.querySelector("[data-h=x]").onclick = fin;
+  h.querySelector("[data-h=ok]").onclick = async () => {
+    const lat = +pos.lat.toFixed(6), lon = +pos.lng.toFixed(6), b = h.querySelector("[data-h=ok]"); b.disabled = true; b.textContent = "Guardando…";
+    try {
+      const inc = await IncStore.get(v.id); if (!inc) throw new Error("no se encontró el evento");
+      const antes = inc.punto, n = {...inc, punto:[lat, lon]};
+      // the area goes along with the point
+      if (inc.geo && antes) { const dy = lat - antes[0], dx = lon - antes[1];
+        const mv = c => typeof c[0] === "number" ? [c[0] + dx, c[1] + dy, ...c.slice(2)] : c.map(mv);
+        try { n.geo = JSON.parse(JSON.stringify(inc.geo), (k, val) => val); const walk = g => { if (!g) return; if (g.type === "FeatureCollection") g.features.forEach(f => walk(f.geometry));
+          else if (g.type === "Feature") walk(g.geometry); else if (g.coordinates) g.coordinates = mv(g.coordinates); else if (g.geometries) g.geometries.forEach(walk); }; walk(n.geo); } catch { n.geo = inc.geo; } }
+      // municipio where the new point falls (the Tolima limits, also used for Capas > Límites)
+      try { const d = await limCargar(), inR = r => { let k = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [yi, xi] = r[i], [yj, xj] = r[j]; if ((yi > lat) !== (yj > lat) && lon < (xj - xi) * (lat - yi) / (yj - yi) + xi) k = !k; } return k; };
+        const m = d.mun.find(x => x.rings.some(inR)); if (m && m.n !== inc.municipio) n.municipio = m.n; } catch {}
+      await IncStore.save(n);
+      const dist = antes ? map.distance(L.latLng(antes), pos) : 0;
+      await IncStore.addUpdate(v.id, {texto:`📍 Ubicación actualizada desde la Planificación${antes ? ` (se movió ${dist < 1000 ? Math.round(dist) + " m" : (dist / 1000).toLocaleString("es-CO", {maximumFractionDigits:1}) + " km"})` : ""}: ${lat.toFixed(5)}, ${lon.toFixed(5)}${n.municipio !== inc.municipio ? ` · ${n.municipio}` : ""}.`, estado:null, afectados:null}).catch(() => {});
+      fin(); toast(`🚨 ${esc(v.titulo)}: ubicación guardada.`); evCargar();
+    } catch (e) { b.disabled = false; b.textContent = "💾 Guardar"; aviso("No se pudo mover el evento: " + e.message); }
+  };
 }
 async function evElegir(){
   dialog("🚨 Vincular eventos", `<p class="small" style="margin-top:0">Los eventos quedan al lado del plan, uno debajo de otro (Evento 1, 2…), con sus actualizaciones en vivo. También los ve quien abre el enlace del plan.</p>
