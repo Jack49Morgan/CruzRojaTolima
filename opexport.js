@@ -13,7 +13,9 @@ const OpExport = (() => {
 
   // Draws the plan into ctx inside the box (x, y, w, h), for the area centred on (cx, cy) Web Mercator metres at mpp
   // metres per pixel. k scales lines and symbols (1 = screen size). Returns the box's corners in lat/lon.
-  async function drawMap(ctx, {x, y, w, h, cx, cy, mpp, k = 1, plan, urls, base, onStep, tileEsc}){
+  // lim (Monitoreo de incendios): {data:{dep, mun, ver}, on:{dep, mun, ver}, sat} = Tolima borders (limites-tolima.js, veredas.js),
+  // drawn soft (thin light or dark lines, names with a halo) so they read on paper without hiding the map; ciudades = main towns
+  async function drawMap(ctx, {x, y, w, h, cx, cy, mpp, k = 1, plan, urls, base, onStep, tileEsc, lim, ciudades}){
     const X0 = cx - w / 2 * mpp, Y1 = cy + h / 2 * mpp;
     const px = ll => [x + (mx(ll[1]) - X0) / mpp, y + (Y1 - my(ll[0])) / mpp];
     ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
@@ -41,6 +43,8 @@ const OpExport = (() => {
         try { const b = await bitmap(u), nw = px([t.b[1][0], t.b[0][1]]), se = px([t.b[0][0], t.b[1][1]]);   // t.b = [[s, w], [n, e]]
           ctx.drawImage(b, nw[0], nw[1], se[0] - nw[0], se[1] - nw[1]); b.close?.(); } catch {} }
       ctx.globalAlpha = 1; }
+    if (lim?.data) limites(ctx, {x, y, w, h, X0, Y1, mpp, k, lim});
+    if (ciudades) pueblos(ctx, {x, y, w, h, X0, Y1, mpp, k, sat:lim?.sat});
     // zones, routes, rings
     const els = plan.datos.elementos || [], cat = e => OP_CAT[e.cat] || OP_CAT.texto;
     const path = pts => { ctx.beginPath(); pts.forEach((p, i) => { const [a, b] = px(p); i ? ctx.lineTo(a, b) : ctx.moveTo(a, b); }); };
@@ -102,6 +106,52 @@ const OpExport = (() => {
       ctx.beginPath(); ctx.arc(a, b, f.r * k, 0, 2 * Math.PI); ctx.fillStyle = f.c; ctx.fill(); ctx.strokeStyle = f.m ? "#222" : "#fff"; ctx.lineWidth = (f.m ? 2 : 1.2) * k; ctx.stroke(); }
     ctx.restore();
     return {nw:[latOf(Y1), lonOf(X0)], se:[latOf(Y1 - h * mpp), lonOf(X0 + w * mpp)], baseOk, baseFail};
+  }
+  // names placed only where they do not overlap one already written
+  const libre = (usados, r) => !usados.some(u => r[0] < u[2] && r[2] > u[0] && r[1] < u[3] && r[3] > u[1]);
+  function etiqueta(ctx, t, X, Y, size, {sat, peso = 600, usados, mayus} = {}){
+    const tx = mayus ? t.toUpperCase() : t; ctx.font = `${peso} ${size}px Arial,Helvetica,sans-serif`;
+    const tw = ctx.measureText(tx).width, r = [X - tw / 2 - 3, Y - size * .7, X + tw / 2 + 3, Y + size * .7];
+    if (usados && !libre(usados, r)) return false; usados?.push(r);
+    ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineJoin = "round";
+    ctx.lineWidth = size * .28; ctx.strokeStyle = sat ? "rgba(0,0,0,.72)" : "rgba(255,255,255,.92)"; ctx.strokeText(tx, X, Y);
+    ctx.fillStyle = sat ? "#f4f4f4" : "#3a3a3a"; ctx.fillText(tx, X, Y); return true;
+  }
+  function limites(ctx, {x, y, w, h, X0, Y1, mpp, k, lim}){
+    const {data, on = {}, sat} = lim, px = ll => [x + (mx(ll[1]) - X0) / mpp, y + (Y1 - my(ll[0])) / mpp];
+    const visto = c => { const [a, b] = px(c); return a > x && a < x + w && b > y && b < y + h; };
+    const anillo = r => { r.forEach((p, i) => { const [a, b] = px(p); i ? ctx.lineTo(a, b) : ctx.moveTo(a, b); }); ctx.closePath(); };
+    const trazo = (rings, ancho, color, halo) => { ctx.beginPath(); rings.forEach(anillo); ctx.lineJoin = "round";
+      if (halo) { ctx.lineWidth = ancho + 2 * k; ctx.strokeStyle = halo; ctx.stroke(); } ctx.lineWidth = ancho; ctx.strokeStyle = color; ctx.stroke(); };
+    ctx.save(); ctx.setLineDash([]);
+    if (on.ver && data.ver) for (const v of data.ver) trazo(v.polys.map(p => p[0]), .8 * k, sat ? "rgba(255,255,255,.4)" : "rgba(60,60,60,.35)");
+    if (on.mun && data.mun) for (const m of data.mun) trazo(m.rings, 1.1 * k, sat ? "rgba(255,255,255,.75)" : "rgba(90,90,90,.75)", sat ? "rgba(0,0,0,.35)" : null);
+    if (on.dep && data.dep) for (const p of data.dep) trazo(p, 2.2 * k, sat ? "rgba(255,255,255,.95)" : "rgba(40,40,40,.85)", sat ? "rgba(0,0,0,.5)" : "rgba(255,255,255,.7)");
+    const usados = [];
+    // municipio names (veredas when zoomed in), soft white or dark grey with a halo, never on top of each other
+    const vpx = 1 / mpp;   // pixels per metre
+    if (on.ver && data.ver && vpx * 1000 > 2.2 * k) for (const v of data.ver) { if (visto(v.c)) { const [a, b] = px(v.c); etiqueta(ctx, v.n, a, b, 9 * k, {sat, peso:500, usados}); } }
+    else if (on.mun && data.mun && lim.nombres !== false) for (const m of data.mun) { if (visto(m.c)) { const [a, b] = px(m.c); etiqueta(ctx, m.n, a, b, 10.5 * k, {sat, usados}); } }
+    ctx.restore();
+  }
+  // main towns of the region (location map): dot + name
+  const PUEBLOS = [["Ibagué", 4.4389, -75.2322, 3], ["Bogotá", 4.711, -74.0721, 3], ["Neiva", 2.9273, -75.2819, 2], ["Manizales", 5.0703, -75.5138, 2], ["Pereira", 4.8133, -75.6961, 2],
+    ["Armenia", 4.5339, -75.6811, 2], ["Medellín", 6.2442, -75.5812, 2], ["Cali", 3.4516, -76.532, 2], ["Villavicencio", 4.142, -73.6266, 2], ["Girardot", 4.3047, -74.8039, 1],
+    ["Honda", 5.2045, -74.7376, 1], ["Chaparral", 3.7236, -75.4836, 1], ["Líbano", 4.9213, -75.0627, 1], ["Mariquita", 5.1989, -74.8933, 1], ["Espinal", 4.1497, -74.8839, 1],
+    ["Melgar", 4.2047, -74.6409, 1], ["Purificación", 3.8586, -74.9316, 1], ["Planadas", 3.1967, -75.6445, 1], ["Natagaima", 3.6236, -75.0939, 1], ["Fresno", 5.1528, -75.0361, 1],
+    ["Ataco", 3.5906, -75.3825, 1], ["Rovira", 4.2389, -75.2408, 1], ["Cajamarca", 4.4414, -75.4278, 1], ["Lérida", 4.8619, -74.9097, 1], ["Ortega", 3.9361, -75.2211, 1], ["Rioblanco", 3.5297, -75.6447, 1]];
+  function pueblos(ctx, {x, y, w, h, X0, Y1, mpp, k, sat}){
+    const usados = [];
+    for (const [n, la, lo, r] of PUEBLOS) { const a = x + (mx(lo) - X0) / mpp, b = y + (Y1 - my(la)) / mpp; if (a < x + 6 || a > x + w - 6 || b < y + 6 || b > y + h - 6) continue;
+      const sz = (r === 3 ? 12 : r === 2 ? 11 : 9.5) * k;
+      if (!etiqueta(ctx, n, a, b - sz * 1.05, sz, {sat, peso:r >= 2 ? 700 : 600, usados})) continue;
+      ctx.beginPath(); ctx.arc(a, b, (r === 3 ? 3.6 : 2.6) * k, 0, 7); ctx.fillStyle = "#222"; ctx.fill(); ctx.lineWidth = 1.2 * k; ctx.strokeStyle = "#fff"; ctx.stroke(); }
+  }
+  // Red Cross emblem: a crisp red cross on a white square (the PNG logo's small text could not be read)
+  function emblema(ctx, x, y, s){
+    ctx.save(); ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, s, s, s * .12) : ctx.rect(x, y, s, s); ctx.fill();
+    const a = s * .24, l = s * .72, o = (s - l) / 2; ctx.fillStyle = "#e3001b";
+    ctx.fillRect(x + (s - a) / 2, y + o, a, l); ctx.fillRect(x + o, y + (s - a) / 2, l, a); ctx.restore();
   }
   function arrows(ctx, P, color, k){
     if (P.length < 2) return;
@@ -170,14 +220,14 @@ const OpExport = (() => {
 
   // ---------- GeoPDF: page 1 = situational map with legend; page 2 = SCI 201 ----------
   const SIZES = {A4:[842, 595], A3:[1191, 842], carta:[792, 612]};
-  async function geopdf({map, plan, urls, base, size = "A4", dpi = 200, legend, sci, onStep, soloImagen, textoBase}){
+  async function geopdf({map, plan, urls, base, size = "A4", dpi = 200, legend, sci, onStep, soloImagen, textoBase, lim:limBordes}){
     const [PW, PH] = SIZES[size] || SIZES.A4, s = dpi / 72, k = s * .75;   // canvas px per point; symbols a bit smaller than on screen
     const cv = document.createElement("canvas"); cv.width = Math.round(PW * s); cv.height = Math.round(PH * s);
     const ctx = cv.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, cv.width, cv.height);
     const M = 16, HEAD = 46, FOOT = 26, SIDE = Math.round(PW * .24);
     // header
     ctx.fillStyle = "#c8102e"; ctx.fillRect(0, 0, cv.width, HEAD * s); ctx.fillStyle = "#0b2a5b"; ctx.fillRect(0, HEAD * s, cv.width, 3 * s);
-    try { const lg = await img("icon-192.png"); ctx.fillStyle = "#fff"; ctx.fillRect(M * s, 7 * s, 32 * s, 32 * s); ctx.drawImage(lg, M * s, 7 * s, 32 * s, 32 * s); } catch {}
+    emblema(ctx, M * s, 7 * s, 32 * s);
     ctx.fillStyle = "#fff"; ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
     ctx.font = `700 ${16 * s}px Arial,Helvetica,sans-serif`; ctx.fillText(plan.titulo, (M + 40) * s, 22 * s, (PW - M * 2 - 200) * s);
     ctx.font = `${10 * s}px Arial,Helvetica,sans-serif`; ctx.fillText(sci.cab || `SCI · Mapa situacional · ${sci.subt}`, (M + 40) * s, 37 * s, (PW - M * 2 - 200) * s);
@@ -187,7 +237,7 @@ const OpExport = (() => {
     const bx = M, by = HEAD + 3 + 8, bw = PW - M * 2 - SIDE - 10, bh = PH - by - FOOT - 6;
     const f = frame(map, bw * s, bh * s);
     onStep?.("Dibujando el mapa…");
-    const r = await drawMap(ctx, {x:bx * s, y:by * s, w:bw * s, h:bh * s, ...f, k, plan, urls, base, onStep, tileEsc:textoBase ? k * textoBase : undefined});
+    const r = await drawMap(ctx, {x:bx * s, y:by * s, w:bw * s, h:bh * s, ...f, k, plan, urls, base, onStep, tileEsc:textoBase ? k * textoBase : undefined, lim:limBordes});
     ctx.strokeStyle = "#111"; ctx.lineWidth = 1 * s; ctx.strokeRect(bx * s, by * s, bw * s, bh * s);
     // north arrow + scale
     const nx = (bx + bw - 22) * s, ny = (by + 14) * s;
@@ -222,7 +272,13 @@ const OpExport = (() => {
       const anchoKm = (mx(r.se[1]) - mx(r.nw[1])) / 1000 * Math.cos(c.lat * rad), km = Math.max(sci.inset.km, anchoKm * 3);
       const mpp2 = km * 1000 / (iw * s), cx = mx(c.lng), cy = my(c.lat);
       onStep?.("Dibujando el mapa de ubicación…");
-      await drawMap(ctx, {x:ix * s, y:iy * s, w:iw * s, h:ih * s, cx, cy, mpp:mpp2, k:s * .45, plan:{datos:{capas:[], fotos:[], vectores:[], elementos:sci.inset.elementos || []}, _focos:plan._focos}, urls, base:sci.inset.base});
+      // light grey base without labels + Tolima, municipios and the main towns written by us, so the names read at this size
+      await drawMap(ctx, {x:ix * s, y:iy * s, w:iw * s, h:ih * s, cx, cy, mpp:mpp2, k:s * .45, plan:{datos:{capas:[], fotos:[], vectores:[], elementos:sci.inset.elementos || []}, _focos:plan._focos}, urls, base:sci.inset.base,
+        lim:sci.inset.lim ? {data:sci.inset.lim, on:{dep:true, mun:mpp2 * iw * s < 260000}, sat:false, nombres:false} : null, ciudades:true});
+      if (sci.inset.lim?.dep) { const X0i = cx - iw * s / 2 * mpp2, Y1i = cy + ih * s / 2 * mpp2, Pi = ll => [ix * s + (mx(ll[1]) - X0i) / mpp2, iy * s + (Y1i - my(ll[0])) / mpp2];
+        let sx = 0, sy = 0, n = 0; sci.inset.lim.dep.forEach(p => p[0].forEach(q => { sx += q[0]; sy += q[1]; n++; }));
+        const [a, b] = Pi([sx / n - .25, sy / n + .15]); ctx.save(); ctx.beginPath(); ctx.rect(ix * s, iy * s, iw * s, ih * s); ctx.clip();
+        etiqueta(ctx, "TOLIMA", a, b, 12 * s * .8, {peso:800}); ctx.restore(); }
       const X0 = cx - iw * s / 2 * mpp2, Y1 = cy + ih * s / 2 * mpp2, P = ll => [ix * s + (mx(ll[1]) - X0) / mpp2, iy * s + (Y1 - my(ll[0])) / mpp2];
       const [a1, b1] = P(r.nw), [a2, b2] = P(r.se), w2 = Math.max(a2 - a1, 6 * s), h2 = Math.max(b2 - b1, 6 * s);
       ctx.save(); ctx.beginPath(); ctx.rect(ix * s, iy * s, iw * s, ih * s); ctx.clip();
@@ -316,5 +372,5 @@ const OpExport = (() => {
       SampleFormat:[1, 1, 1], ModelPixelScale:[f.mpp, f.mpp, 0], ModelTiepoint:[0, 0, 0, X0, Y1, 0], GTModelTypeGeoKey:1, GTRasterTypeGeoKey:1, ProjectedCSTypeGeoKey:3857});
     return {blob:new Blob([ab], {type:"image/tiff"}), base:r};
   }
-  return {geopdf, geotiff, drawMap};
+  return {geopdf, geotiff, drawMap, emblema};
 })();
