@@ -13,13 +13,13 @@
      Alcaldía, tools/ibague_vivo.py) que la tarjeta gráfica levanta en 3D, sobre un mapa base OSM estilizado y el relieve.
      Lo "vivo": el sol y las sombras a la hora real (o la que elija), la noche con luces, y la lluvia y el viento actuales
      de Open-Meteo. -->
-<link rel="preload" href="data/ibague-vivo/comuna1.json?v=2026-12-18a" as="fetch" crossorigin>
+<link rel="preload" href="data/ibague-vivo/comuna1.json?v=2026-12-18b" as="fetch" crossorigin>
 <link rel="preload" href="vendor/maplibre-gl-5.24.1/maplibre-gl.js" as="script">
-<link rel="preload" href="data/ibague-vivo/arboles.bin?v=2026-12-18a" as="fetch" crossorigin>
+<link rel="preload" href="data/ibague-vivo/arboles.bin?v=2026-12-18b" as="fetch" crossorigin>
 <link rel="stylesheet" href="vendor/maplibre-gl-5.24.1/maplibre-gl.css">
 <script src="vendor/supabase-2.118.0.min.js"></script>
 <script src="incstore.js?v=43"></script>
-<script src="ivmodelo.js?v=2026-12-18a"></script>
+<script src="ivciudad.js?v=2026-12-18b"></script>
 <style>
 :root{--red:#c8102e; --navy:#0b2a5b; --sans:system-ui,-apple-system,"Segoe UI",sans-serif}
 *{box-sizing:border-box} [hidden]{display:none!important}
@@ -27,10 +27,11 @@ html,body{margin:0;height:100%;background:#d9d2c5;font:14px/1.35 var(--sans);col
 #map{position:fixed;inset:0}
 #rain{position:fixed;inset:0;pointer-events:none;z-index:2}
 /* 📷 miniatura (tilt-shift): the top and bottom of the view are blurred, so the city looks like a toy model on a table */
-#map canvas{filter:saturate(1.28) contrast(1.06) brightness(1.03)}
-.ts{position:fixed;left:0;right:0;pointer-events:none;z-index:1;backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px)}
-#ts1{top:0;height:42%;mask-image:linear-gradient(#000 25%,transparent);-webkit-mask-image:linear-gradient(#000 25%,transparent)}
-#ts2{bottom:0;height:34%;mask-image:linear-gradient(transparent,#000 70%);-webkit-mask-image:linear-gradient(transparent,#000 70%)}
+#map canvas{filter:saturate(1.15) contrast(1.04)}
+body.noche #map canvas{filter:none}
+.ts{position:fixed;left:0;right:0;pointer-events:none;z-index:1;backdrop-filter:blur(2.5px);-webkit-backdrop-filter:blur(2.5px)}
+#ts1{top:0;height:34%;mask-image:linear-gradient(#000,transparent);-webkit-mask-image:linear-gradient(#000,transparent)}
+#ts2{bottom:0;height:16%;backdrop-filter:blur(1.2px);-webkit-backdrop-filter:blur(1.2px);mask-image:linear-gradient(transparent,#000);-webkit-mask-image:linear-gradient(transparent,#000)}
 body.sints .ts{display:none}
 #night{position:fixed;inset:0;pointer-events:none;z-index:1;background:radial-gradient(ellipse at 50% 30%,rgba(20,30,70,0),rgba(8,12,35,.45));opacity:0;transition:opacity 1.2s}
 .card{position:fixed;z-index:3;background:rgba(255,255,255,.88);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-radius:12px;box-shadow:0 2px 14px rgba(0,0,0,.18);padding:10px 12px}
@@ -65,13 +66,13 @@ body.noche .btn{background:#2a3350;color:#e8ecf4;border-color:#46507a}
     <a class="btn" href="index.html">← Tablero</a>
   </div>
 </div>
-<div id="foot" class="card" hidden>Construcciones: Observatorio Catastral MIVUC (3 m por piso), colores y árboles del Modelo 3D de Ibagué 2025 · Suelo: ortofoto urbana 2025 (Alcaldía de Ibagué, Falcon Precision) o © colaboradores de OpenStreetMap · Relieve: Mapzen/AWS · Clima: Open-Meteo</div>
+<div id="foot" class="card" hidden>Construcciones: Observatorio Catastral MIVUC (3 m por piso), colores del Modelo 3D de Ibagué 2025 · Árboles: Censo de Arbolado urbano (Alcaldía de Ibagué, datos.gov.co) · Suelo: ortofoto urbana 2025 (Alcaldía de Ibagué, Falcon Precision) o © colaboradores de OpenStreetMap · Relieve: Mapzen/AWS · Clima: Open-Meteo</div>
 <script>
 "use strict";
 const T0 = performance.now();
 // the browser may keep an old copy of this page (GitHub Pages lets it cache 10 min): compare with the server's copy and,
 // if this one is older, reload once (Jack 2026-12-17: "no recarga"). Change VER on every change of the page or its data.
-const VER = "2026-12-18a";
+const VER = "2026-12-18b";
 if (location.protocol === "https:") fetch(location.pathname, {cache:"no-store"}).then(r => r.text()).then(t => {
   const v = (t.match(/const VER = "([^"]+)"/) || [])[1];
   if (v && v !== VER && sessionStorage.getItem("ivRecarga") !== v) { sessionStorage.setItem("ivRecarga", v); location.reload(); }
@@ -80,10 +81,10 @@ const $ = s => document.querySelector(s);
 const CEN = [-75.2495, 4.4485];
 // 🧸 ciudad de juguete (Jack 2026-12-18, como Living DC y el video "The North Wind Goes South"): cada bloque del catastro lleva el
 // color de su techo en el modelo 3D de la Alcaldía (tools/ibague_vivo_colores.py), fachadas claras pintadas, árboles redondos
-// del modelo (ivmodelo.js) y desenfoque de miniatura.
-const ARB = "data/ibague-vivo/arboles.bin?v=2026-12-18a";
+// del Censo de Arbolado (ivciudad.js) y desenfoque de miniatura.
+const ARB = "data/ibague-vivo/arboles.bin?v=2026-12-18b"; let NARB = 0;
 // start downloading everything at once, while the account is checked
-const datosP = fetch("data/ibague-vivo/comuna1.json?v=2026-12-18a").then(r => r.json());
+const datosP = fetch("data/ibague-vivo/comuna1.json?v=2026-12-18b").then(r => r.json());
 const mlP = new Promise((ok, no) => { const s = document.createElement("script"); s.src = "vendor/maplibre-gl-5.24.1/maplibre-gl.js"; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
 
 // ---------- sun (NOAA approximation): altitude and azimuth in degrees, for a Date ----------
@@ -107,7 +108,9 @@ function edificios(d){
 }
 
 // toy paint: the model's roof colour, brighter and cleaner; walls a light painted version of it
-function juguete(hex){
+// painted facades of a Colombian town, like toy houses: each block picks one, tinted a little towards its roof colour
+const FACHADAS = [[.93,.89,.78], [.96,.84,.62], [.94,.74,.62], [.80,.90,.80], [.78,.87,.95], [.95,.80,.84], [.98,.95,.88], [.88,.84,.94], [.97,.91,.66]];
+function juguete(hex, i = 0){
   if (!hex) hex = "c9b9a3";
   let [r, g, b] = [0, 2, 4].map(k => parseInt(hex.slice(k, k + 2), 16) / 255);
   const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l0 = (mx + mn) / 2, dd = mx - mn;
@@ -117,7 +120,8 @@ function juguete(hex){
     const [a, b2, c2] = h < 1 ? [c, x, 0] : h < 2 ? [x, c, 0] : h < 3 ? [0, c, x] : h < 4 ? [0, x, c] : h < 5 ? [x, 0, c] : [c, 0, x];
     return "#" + [a, b2, c2].map(v => Math.round((v + m0) * 255).toString(16).padStart(2, "0")).join(""); };
   s = Math.min(1, s * 1.45 + .06); const l = Math.min(.8, Math.max(.42, l0 * 1.08 + .04));
-  return {cr:hsl(h, s, l), cw:hsl(h, Math.min(.55, s * .55), Math.min(.92, .78 + l * .14))};
+  const f = FACHADAS[(i * 2654435761 >>> 0) % FACHADAS.length], rg = [r, g, b], cw = "#" + f.map((v, k) => Math.round((v * .82 + rg[k] * .18) * 255).toString(16).padStart(2, "0")).join("");
+  return {cr:hsl(h, s, l), cw};
 }
 let suelo = "orto";
 let m = null, horaFija = null, lluviaSim = false, clima = null, giro = false;
@@ -136,8 +140,8 @@ function aplicarHora(){
   $("#t_sol").textContent = noche ? "🌙 Noche" : crep ? (co.getHours() < 12 ? "🌅 Amanecer" : "🌇 Atardecer") : `☀️ Sol a ${Math.round(s.alt)}°`;
   document.body.classList.toggle("noche", noche); $("#night").style.opacity = noche ? 1 : crep ? .35 : 0;
   const R = Math.PI / 180, al = Math.max(s.alt, 6) * R;
-  if (typeof IVModelo !== "undefined") IVModelo.sol([Math.sin(s.az * R) * Math.cos(al), Math.cos(s.az * R) * Math.cos(al), Math.sin(al)], noche ? 1 : 0);
-  if (!m || !m.getLayer("edif")) return;
+  if (typeof IVCiudad !== "undefined") IVCiudad.sol([Math.sin(s.az * R) * Math.cos(al), Math.cos(s.az * R) * Math.cos(al), Math.sin(al)], noche ? 1 : 0);
+  if (!m || !m.getLayer("ciudad")) return;
   m.triggerRepaint();
   const P = noche ? NOCHE : DIA;
   m.setPaintProperty("fondo", "background-color", P.bg);
@@ -145,8 +149,6 @@ function aplicarHora(){
   for (const id of ["osm", "orto"]) {
     m.setPaintProperty(id, "raster-saturation", id === "orto" ? (noche ? -.6 : .25) : P.sat);
     m.setPaintProperty(id, "raster-brightness-min", P.bmin); m.setPaintProperty(id, "raster-brightness-max", P.bmax); }
-  m.setPaintProperty("edif", "fill-extrusion-color", P.ed);
-  m.setPaintProperty("techo", "fill-extrusion-color", P.te);
   // MapLibre light: azimuthal = direction the light comes FROM (0 = north, clockwise), polar = from straight up
   const alt = Math.max(s.alt, 6);
   m.setLight({anchor:"map", position:[1.5, s.az, 90 - alt], color:noche ? "#9fb0ff" : crep ? "#ffc58a" : "#fff6e6", intensity:noche ? .25 : crep ? .45 : .55});
@@ -206,16 +208,12 @@ async function abrir(){
   m.addLayer({id:"fuera", type:"fill", source:"fuera", paint:{"fill-color":"#d9d2c5", "fill-opacity":.72}});
   m.addSource("borde", {type:"geojson", data:{type:"Feature", geometry:d.comuna}});
   m.addLayer({id:"borde", type:"line", source:"borde", paint:{"line-color":"#c8102e", "line-width":2, "line-opacity":.7}});
-  const ed = edificios(d);
-  m.addSource("edif", {type:"geojson", data:ed, tolerance:.2, buffer:16});
-  m.addLayer({id:"edif", type:"fill-extrusion", source:"edif", paint:{"fill-extrusion-color":DIA.ed,
-    "fill-extrusion-base":["get", "b"], "fill-extrusion-height":["-", ["get", "t"], .45], "fill-extrusion-vertical-gradient":true, "fill-extrusion-opacity":1}});
-  // the roof: a thin slab in the roof colour on top of every block (toy look: painted walls, coloured lids)
-  m.addLayer({id:"techo", type:"fill-extrusion", source:"edif", paint:{"fill-extrusion-color":DIA.te,
-    "fill-extrusion-base":["-", ["get", "t"], .45], "fill-extrusion-height":["get", "t"], "fill-extrusion-vertical-gradient":false, "fill-extrusion-opacity":1}});
-  await IVModelo.poner(m, ARB).catch(e => { $("#t_carga").textContent = "árboles: " + e.message; });
+  // buildings with facade details and the census trees, one WebGL layer (ivciudad.js); the facade colour comes from the
+  // first corner rounded to ~4 m, so the stacked floors of one building share it
+  const info = await IVCiudad.poner(m, d, d.p.map((q, i) => juguete(d.c?.[i], Math.round(q[2][0][0] / 40) * 7919 + Math.round(q[2][0][1] / 40))), ARB).catch(e => { $("#t_carga").textContent = "ciudad: " + e.message; return null; });
+  if (info) NARB = info.arboles;
   aplicarHora();
-  m.once("idle", () => { $("#t_carga").textContent = `lista en ${((performance.now() - T0) / 1000).toFixed(1)} s · ${d.p.length.toLocaleString("es-CO")} bloques`; });
+  m.once("idle", () => { $("#t_carga").textContent = `lista en ${((performance.now() - T0) / 1000).toFixed(1)} s · ${d.p.length.toLocaleString("es-CO")} edificios · ${NARB.toLocaleString("es-CO")} árboles del censo`; });
 }
 
 $("#hora").oninput = e => { horaFija = +e.target.value; $("#ahora").classList.remove("on"); aplicarHora(); };

@@ -1,10 +1,12 @@
 # Ibagué Vivo "ciudad de juguete": colours of every catastro block of Comuna 1 from the Alcaldía 3D model (Falcon 2025),
 # plus tree crowns found in the model. Reads data/ibague-vivo/comuna1.json (tools/ibague_vivo.py) and the model's b3dm tiles.
-# python3 tools/ibague_vivo_colores.py comuna1.json arboles.bin tiles/*.b3dm   (rewrites comuna1.json with "c": colours)
+# python3 tools/ibague_vivo_colores.py comuna1.json arboles.bin censo-comuna1.json tiles/*.b3dm
+# (rewrites comuna1.json with "c": roof colours and "g": ground height of each block, m above the arboles.bin h0)
+# censo: https://www.datos.gov.co/resource/am4p-tz7w.json?comuna=1&$limit=50000 (Censo de Arbolado urbano, Alcaldía de Ibagué)
 import sys, struct, json, math, io
 import numpy as np
 from PIL import Image, ImageFilter
-CJ, outb, tiles = sys.argv[1], sys.argv[2], sys.argv[3:]
+CJ, outb, censo, tiles = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4:]
 D = json.load(open(CJ))
 CT = {5120: np.int8, 5121: np.uint8, 5122: np.int16, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
 NC = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}
@@ -64,8 +66,15 @@ def dentro(px, py, ring):
     for xi, yi in r:
         m = ((yi > py) != (yj > py)) & (px < (xj - xi) * (py - yi) / ((yj - yi) or 1e-12) + xi); c ^= m; xj, yj = xi, yi
     return c
+# ground under a block or tree: lowest 5th percentile of the 3x3 cells around it (36 m), finer than the 60 m used above
+G3 = sliding_window_view(np.pad(G, 1, constant_values=np.inf), (3, 3)).min(axis=(2, 3))
+GF = np.where(np.isfinite(G3), G3, np.nan); GMED = float(np.nanmedian(GF))
+def suelo(x_, y_):
+    i, j = int(math.floor(x_ / C)) - i0, int(math.floor(y_ / C)) - j0
+    if 0 <= i < G3.shape[0] and 0 <= j < G3.shape[1] and np.isfinite(G3[i, j]): return float(G3[i, j])
+    return GMED
 def hexc(c): return "%02x%02x%02x" % tuple(int(max(0, min(255, round(v)))) for v in c)
-cols = []; usados = np.zeros(len(E), bool); sin = 0
+cols = []; gs = []; usados = np.zeros(len(E), bool); sin = 0
 for b0, t, rings in D["p"]:
     e = rings[0]; xs, ys, px_, py_ = [], [], 0, 0
     for k in range(0, len(e), 2): px_ += e[k]; py_ += e[k + 1]; xs.append((px_ / 1e6 - lon0) * KX); ys.append((py_ / 1e6 - lat0) * KY)
@@ -79,44 +88,35 @@ for b0, t, rings in D["p"]:
         if len(techo) < 3: techo = ids
         usados[ids[ins]] = True
     else: techo = ids
+    gs.append(suelo(np.mean(xs), np.mean(ys)))
     if len(techo): cols.append(hexc(np.median(COL[techo], 0)))
     else: cols.append(""); sin += 1
 D["c"] = cols
 print("bloques sin color", sin, file=sys.stderr)
+# real trees: the census (one point per tree, EPSG:3116 MAGNA-SIRGAS Bogotá; the export lost its decimal points, so
+# x/y keep 6 integer digits and heights/diameters >= 13 are read as tenths, e.g. "65" = 6,5 m)
+from pyproj import Transformer
+tr = Transformer.from_crs(3116, 4326, always_xy=True)
+def num(v, cap=13):
+    try: f = float(v)
+    except Exception: return None
+    return f / 10 if f >= cap else f
+FLOR = {"Ocobo": 1, "Guayacan": 2, "Acacio_amarillo": 2, "Cana_fistula": 2, "Tulipan_africano": 3, "Cambulo": 3, "Gualanday": 4, "Jacaranda": 4}
+ARB = []
+for t_ in json.load(open(censo)):
+    try: X_ = float(t_["x"][:6] + "." + t_["x"][6:]); Y_ = float(t_["y"][:6] + "." + t_["y"][6:])
+    except Exception: continue
+    lo_, la_ = tr.transform(X_, Y_); ex, ny = (lo_ - lon0) * KX, (la_ - lat0) * KY
+    alt = num(t_.get("altura_total")) or 5; fus = num(t_.get("altura_fuste")) or min(2, alt / 3); cop = num(t_.get("diametro_copa")) or 3
+    alt = min(max(alt, 1.5), 30); fus = min(max(fus, .3), alt * .8); cop = min(max(cop, 1), 20)
+    nom = t_.get("nom_comun") or ""; tipo = 9 if nom.startswith("Palma") else next((v for k, v in FLOR.items() if nom.startswith(k)), 0)
+    ARB.append((ex, ny, suelo(ex, ny), alt, fus, cop / 2, tipo))
+print("arboles del censo", len(ARB), file=sys.stderr)
+h0 = math.floor(GMED - 60)
+D["g"] = [round(g_ - h0, 1) for g_ in gs]; D["h0"] = h0; D["o"] = [lon0, lat0]
 json.dump(D, open(CJ, "w"), separators=(",", ":"))
-# toy trees: green vertices more than 2.5 m above the ground and outside the blocks, in 3 m cells joined into crowns
-gx = COL[:, 1] * 2 - COL[:, 0] - COL[:, 2]
-veg = (gx > 22) & (COL[:, 1] > COL[:, 2]) & (hag > 2.5) & (hag < 35) & ~usados
-vid = np.flatnonzero(veg); print("vertices verdes", len(vid), file=sys.stderr)
-CS2 = 3; gi, gj = np.floor(E[vid] / CS2).astype(int), np.floor(Nn[vid] / CS2).astype(int)
-cells = {}
-for k, c in enumerate(zip(gi.tolist(), gj.tolist())): cells.setdefault(c, []).append(vid[k])
-cells = {c: v for c, v in cells.items() if len(v) >= 3}
-lab = {}; ARB = []
-for c in cells:
-    if c in lab: continue
-    pila = [c]; lab[c] = 1; comp = []
-    while pila:
-        q = pila.pop(); comp.append(q)
-        for d in ((1,0),(-1,0),(0,1),(0,-1),(1,1),(-1,-1),(1,-1),(-1,1)):
-            nb = (q[0] + d[0], q[1] + d[1])
-            if nb in cells and nb not in lab: lab[nb] = 1; pila.append(nb)
-    grupos = {}
-    for q in comp: grupos.setdefault((q[0] // 3, q[1] // 3), []).append(q)
-    for gq in grupos.values():
-        if len(gq) < 2: continue
-        ids = np.array([i for q in gq for i in cells[q]])
-        top = np.percentile(h[ids], 85); gr = np.median(h[ids] - hag[ids])
-        if top - gr < 3: continue
-        r = min(max(math.sqrt(len(gq) * CS2 * CS2 / math.pi) * 1.15, 1.8), 7.0)
-        ARB.append((E[ids].mean(), Nn[ids].mean(), gr, top, r))
-print("copas", len(ARB), file=sys.stderr)
-# keep only crowns inside Comuna 1
-cm = D["comuna"]; polys = cm["coordinates"] if cm["type"] == "MultiPolygon" else [cm["coordinates"]]
-ax = np.array([a_[0] for a_ in ARB]); ay = np.array([a_[1] for a_ in ARB]); okc = np.zeros(len(ARB), bool)
-for pg in polys: okc |= dentro(ax, ay, [((lo_ - lon0) * KX, (la_ - lat0) * KY) for lo_, la_ in pg[0]])
-ARB = [a_ for a_, k in zip(ARB, okc) if k]; print("copas en la comuna", len(ARB), file=sys.stderr)
-h0 = math.floor(min(a_[2] for a_ in ARB))
 with open(outb, "wb") as f:
-    f.write(b"IVM2" + struct.pack("<3d2I", lon0, lat0, h0, 0, 0))
-    f.write(struct.pack("<I", len(ARB))); f.write(np.array([(x_, y_, g_ - h0, t_ - h0, r_) for x_, y_, g_, t_, r_ in ARB], dtype=np.float32).tobytes())
+    # IVA1: f64 lon0, lat0, h0, u32 n, then f32[n*7]: x, y (m east/north), ground (m above h0), total height, trunk height, crown radius, kind
+    # (0 green, 1 pink ocobo, 2 yellow, 3 orange, 4 purple, 9 palm)
+    f.write(b"IVA1" + struct.pack("<3dI", lon0, lat0, h0, len(ARB)))
+    f.write(np.array([(x_, y_, g_ - h0, a_, b2, r_, k_) for x_, y_, g_, a_, b2, r_, k_ in ARB], dtype=np.float32).tobytes())
