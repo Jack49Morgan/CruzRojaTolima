@@ -203,7 +203,7 @@ const IVCiudad = (() => {
       for (const [, , rings] of d.p) { let x = 0, y = 0; const e = rings[0]; for (let k = 0; k < e.length; k += 2) { x += e[k]; y += e[k + 1];
         const X = (x / 1e6 - lon0) * KX, Y = (y / 1e6 - lat0) * KY; if (X < x0) x0 = X; if (X > x1) x1 = X; if (Y < y0) y0 = Y; if (Y > y1) y1 = Y; } }
       const dem = await suelo(lon0, lat0, x0 - 200, y0 - 200, x1 + 200, y1 + 200);
-      const G = construir(d, colores.map(({cr, cw}) => ({cr:hex(cr.replace("#", "")), cw:hex(cw.replace("#", ""))})), arb, dem); map.addLayer(capa(G, d.h0)); return {vertices:G.F.length / 8, arboles:arb.length / 7}; },
+      const G = construir(d, colores.map(({cr, cw}) => ({cr:hex(cr.replace("#", "")), cw:hex(cw.replace("#", ""))})), arb, dem); map.addLayer(capa(G, d.h0)); return {vertices:G.F.length / 8, arboles:arb.length / 7, dem}; },
     sol(dir, n){ sun = dir; noche = n; }
   };
 })();
