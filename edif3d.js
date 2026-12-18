@@ -411,7 +411,7 @@
       <label${hayIbg ? "" : ' class="off"'}><input type="checkbox" data-s="cat"${SRC.cat ? " checked" : ""}${hayIbg ? "" : " disabled"}> 🏛️ Catastro de Ibagué <small>pisos reales de cada construcción (Alcaldía, MIVUC); solo en Ibagué</small></label>
       <label><input type="checkbox" data-s="huellas"${SRC.huellas ? " checked" : ""}> 🛰️ Google, Microsoft y OpenStreetMap <small>techos vistos desde el satélite; altura de OpenStreetMap o estimada</small></label>
       <b>✂️ Área</b>
-      <select data-t><option value="">Todo lo que muestra el mapa</option>${OPTS.recorte ? `<option value="an">${esc(OPTS.recorte.label || "Área analizada")} (área analizada)</option>` : ""}
+      <select data-t><option value="">Todo lo que muestra el mapa</option>${OPTS.recorte ? `<option value="an">${esc(OPTS.recorte.label || "Área analizada")} (área elegida)</option>` : ""}
         <option value="m">Un municipio…</option><option value="v">Una vereda…</option>${hayIbg ? `<option value="c">Una comuna de Ibagué…</option><option value="b">Un barrio de Ibagué…</option>` : ""}</select>
       <select data-m hidden></select><select data-i hidden></select>
       <div class="e3es"></div>`;
