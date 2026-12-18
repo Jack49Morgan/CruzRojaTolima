@@ -1,0 +1,15 @@
+name: Revisar scripts
+# Fails a pull request when any page has a JavaScript syntax error (which leaves the page blank or stuck on "Cargando…")
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  revisar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: python3 tools/revisar_scripts.py
