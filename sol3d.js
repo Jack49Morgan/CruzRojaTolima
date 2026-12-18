@@ -357,7 +357,9 @@ const Sol3D = (() => {
     const altoPanel = () => host.style.setProperty("--s3h", box.offsetHeight + "px");
     $(".s3be").onclick = e => { verEdif = !verEdif; e.currentTarget.classList.toggle("on", verEdif); ultimo = null; aplicar(); };
     $(".s3br").onclick = e => { verRel = !verRel; e.currentTarget.classList.toggle("on", verRel); relKey = ""; aplicar(); };
-    const girar = d => { const c = centro(), s = sol(t, c.lat, c.lon); m.easeTo({bearing:(s.az + d + 540) % 360 - 180, pitch:Math.max(m.getPitch(), 68), duration:1600}); };
+    const girar = d => { const c = centro(), s = sol(t, c.lat, c.lon); m.easeTo({bearing:(s.az + d + 540) % 360 - 180,
+      // a low sun (sunrise, sunset) only fits in the picture with the camera almost level: tilt up to the maximum
+      pitch:d === 0 && s.alt < 14 ? Math.min(m.getMaxPitch?.() || 80, 85) : Math.max(m.getPitch(), 68), duration:1600}); };
     $(".s3mira").onclick = () => girar(0); $(".s3esp").onclick = () => girar(180);
     function parar(){ if (play) { cancelAnimationFrame(play.raf); play = null; $(".s3play").innerHTML = '▶<span class="tx"> Ver el día</span>'; $(".s3play").classList.remove("on"); } }
     $(".s3play").onclick = () => {

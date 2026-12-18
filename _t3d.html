@@ -1,0 +1,8 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="mivuc.js"></script><script src="sol3d.js"></script><script src="edif3d.js"></script>
+</head><body><div id="m" style="height:400px"></div><script>
+const lm = L.map("m").setView([4.4386, -75.2322], 16);
+window.go = () => Edif3D.open(lm, "osm", null, {});
+</script></body></html>

@@ -299,6 +299,7 @@ dialog .ft{display:flex;gap:8px;justify-content:flex-end;padding:10px 14px;borde
 .evlist button{font:inherit;text-align:left;border:1px solid var(--line);border-left:5px solid var(--c);border-radius:8px;background:var(--bg);color:var(--fg);padding:7px 9px;cursor:pointer;display:grid;gap:2px}
 .evlist button.on{outline:3px solid var(--navy)}
 .evlist button small{color:var(--muted)}
+.evpin.evmov{width:36px;height:36px;font-size:18px;outline:3px dashed #111;outline-offset:2px;cursor:grab}
 .evpin{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--c);border:3px solid #fff;box-shadow:0 1px 5px #0008;font-size:15px}
 
 body.ro .ed{display:none!important}
@@ -3189,6 +3190,7 @@ function evDraw(){
       <div class="evbt">
         ${evHay() && !v.gone ? `<a class="btn sm" href="incidente.html?id=${encodeURIComponent(v.id)}" target="_blank" rel="noopener">Abrir evento ↗</a>` : ""}
         ${v.punto || v.geo ? `<button class="btn sm" type="button" data-ev="mapa">📍 Ver en el mapa</button>` : ""}
+        ${evHay() && IncStore.user() && !v.gone && !OFFLINE ? `<button class="btn sm" type="button" data-ev="mover" title="Llevar el punto del evento a otro sitio (por ejemplo al foco de calor más reciente)">✥ ${v.punto ? "Mover" : "Ubicar"} el evento</button>` : ""}
         ${canEdit ? `<button class="btn sm" type="button" data-ev="quitar">Quitar vínculo</button>` : ""}
       </div></div>`}
     </section>`; };
@@ -3207,6 +3209,7 @@ function evDraw(){
       if (v.geo) try { b.extend(L.geoJSON(v.geo).getBounds()); } catch {}
       if (v.punto) b.extend(v.punto);
       if (b.isValid()) map.fitBounds(b.pad(.3), {maxZoom:18}); });
+    sec.querySelector("[data-ev=mover]")?.addEventListener("click", () => evMover(v));
     sec.querySelector("[data-ev=quitar]")?.addEventListener("click", async () => {
       if (!await askBox(`¿Quitar el vínculo con «${v.titulo}»? El evento no se borra.`, {ok:"Quitar vínculo"})) return;
       evSetIds(evIds().filter(x => x !== v.id)); evSeen.delete(v.id); save(true); paneInfo(); evCargar(); });
@@ -3221,6 +3224,46 @@ function evDraw(){
         fm.reset(); await evCargar(); }
       catch (err) { msg.textContent = "No se pudo publicar: " + (/operativo_evento_actualizar/.test(err.message) ? "falta correr supabase/operativos-coordinador.sql en Supabase." : err.message); btn.disabled = false; } };
   });
+}
+// ✥ Mover el evento desde la Planificación (Jack 2026-12-17: p. ej. un incendio cuando llegan focos nuevos de FIRMS):
+// arrastrar el 🚨 o tocar el mapa; al guardar cambia el punto del evento (y su área, si tiene, se corre lo mismo), su municipio
+// si cae en otro, y queda una actualización «📍 Ubicación actualizada» en el evento
+function evMover(v){
+  stopTool(); map.closePopup();
+  if (matchMedia(APILADO).matches) { evMin(true); if (!$("#side").classList.contains("min")) { $("#side").classList.add("min"); sideTxt(); } setTimeout(() => map.invalidateSize(), 60); }
+  const desde = v.punto ? L.latLng(v.punto) : map.getCenter();
+  if (v.punto && !map.getBounds().contains(desde)) map.setView(desde, Math.max(map.getZoom(), 14));
+  let pos = desde;
+  const mk = L.marker(desde, {draggable:true, zIndexOffset:2000, pane:"lineas", icon:L.divIcon({className:"", html:`<div class="evpin evmov" style="--c:${esc(v.color || "#c8102e")}">🚨</div>`, iconSize:[36, 36], iconAnchor:[18, 18]})}).addTo(map);
+  const linea = L.polyline([desde, desde], {pane:"lineas", color:"#111", weight:2, dashArray:"5 5", interactive:false}).addTo(map);
+  const poner = ll => { pos = ll; mk.setLatLng(ll); linea.setLatLngs([desde, ll]); texto(); };
+  const texto = () => { const d = v.punto ? map.distance(desde, pos) : 0;
+    $("#hint span").innerHTML = `<b>✥ ${esc(v.titulo)}</b>: arrastre 🚨 o toque el mapa en el sitio nuevo.${v.punto ? ` <span class="muted">Se mueve ${d < 1000 ? Math.round(d) + " m" : (d / 1000).toLocaleString("es-CO", {maximumFractionDigits:1}) + " km"}.</span>` : ""}`; };
+  mk.on("drag", () => { pos = mk.getLatLng(); linea.setLatLngs([desde, pos]); texto(); });
+  drawing = {cat:"evmover", click:ev => poner(ev.latlng)}; map.on("click", drawing.click);
+  map.getContainer().style.cursor = "crosshair";
+  const fin = () => { map.removeLayer(mk); map.removeLayer(linea); stopTool(); };
+  const h = hint("…", [["💾 Guardar", "red", "ok"], ["Cancelar", "", "x"]]); texto();
+  h.querySelector("[data-h=x]").onclick = fin;
+  h.querySelector("[data-h=ok]").onclick = async () => {
+    const lat = +pos.lat.toFixed(6), lon = +pos.lng.toFixed(6), b = h.querySelector("[data-h=ok]"); b.disabled = true; b.textContent = "Guardando…";
+    try {
+      const inc = await IncStore.get(v.id); if (!inc) throw new Error("no se encontró el evento");
+      const antes = inc.punto, n = {...inc, punto:[lat, lon]};
+      // the area goes along with the point
+      if (inc.geo && antes) { const dy = lat - antes[0], dx = lon - antes[1];
+        const mv = c => typeof c[0] === "number" ? [c[0] + dx, c[1] + dy, ...c.slice(2)] : c.map(mv);
+        try { n.geo = JSON.parse(JSON.stringify(inc.geo), (k, val) => val); const walk = g => { if (!g) return; if (g.type === "FeatureCollection") g.features.forEach(f => walk(f.geometry));
+          else if (g.type === "Feature") walk(g.geometry); else if (g.coordinates) g.coordinates = mv(g.coordinates); else if (g.geometries) g.geometries.forEach(walk); }; walk(n.geo); } catch { n.geo = inc.geo; } }
+      // municipio where the new point falls (the Tolima limits, also used for Capas > Límites)
+      try { const d = await limCargar(), inR = r => { let k = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [yi, xi] = r[i], [yj, xj] = r[j]; if ((yi > lat) !== (yj > lat) && lon < (xj - xi) * (lat - yi) / (yj - yi) + xi) k = !k; } return k; };
+        const m = d.mun.find(x => x.rings.some(inR)); if (m && m.n !== inc.municipio) n.municipio = m.n; } catch {}
+      await IncStore.save(n);
+      const dist = antes ? map.distance(L.latLng(antes), pos) : 0;
+      await IncStore.addUpdate(v.id, {texto:`📍 Ubicación actualizada desde la Planificación${antes ? ` (se movió ${dist < 1000 ? Math.round(dist) + " m" : (dist / 1000).toLocaleString("es-CO", {maximumFractionDigits:1}) + " km"})` : ""}: ${lat.toFixed(5)}, ${lon.toFixed(5)}${n.municipio !== inc.municipio ? ` · ${n.municipio}` : ""}.`, estado:null, afectados:null}).catch(() => {});
+      fin(); toast(`🚨 ${esc(v.titulo)}: ubicación guardada.`); evCargar();
+    } catch (e) { b.disabled = false; b.textContent = "💾 Guardar"; aviso("No se pudo mover el evento: " + e.message); }
+  };
 }
 async function evElegir(){
   dialog("🚨 Vincular eventos", `<p class="small" style="margin-top:0">Los eventos quedan al lado del plan, uno debajo de otro (Evento 1, 2…), con sus actualizaciones en vivo. También los ve quien abre el enlace del plan.</p>
