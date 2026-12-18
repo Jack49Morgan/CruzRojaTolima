@@ -15,7 +15,8 @@
 <script src="wa.js?v=1"></script>
 <script src="reporte-salida.js?v=8"></script>
 <script src="calpersonas.js?v=8"></script>
-<script src="lugar-osm.js?v=2"></script>
+<script src="lugar-osm.js?v=3"></script>
+<script src="calaviso.js?v=1"></script>
 <style>
 :root{
   --bg:#f4f6f5; --panel:#fff; --fg:#17221f; --muted:#5c6b66; --line:#d6dcda; --soft:#eef1f0;
@@ -744,7 +745,7 @@ $("tipo").onchange = () => { verTipo(); verMini(); if ($("tipo").value === "futb
 
 // 🔎 Lugar: buscar el nombre del sitio en OpenStreetMap; el punto elegido queda en detalles.punto
 { const li = $("frm").elements.lugar;
-  const caja = LugarOSM.adjuntar(li, r => { li.value = r.texto; ponerPunto([r.lat, r.lon]); });
+  const caja = LugarOSM.adjuntar(li, r => { li.value = r.texto; ponerPunto([r.lat, r.lon]); }, {enMapa:() => ubicarEnMapa()});
   const fila = document.createElement("div"); fila.className = "opts"; fila.style.alignItems = "center";
   fila.innerHTML = `<button class="btn sm" type="button" id="ubmapa">📍 Ubicar en mapa</button><span class="hint" id="ptinfo"></span>`;
   caja.nextElementSibling.after(fila);
@@ -866,7 +867,9 @@ $("frm").onsubmit = async e => {
     else { delete det.modo; delete det.enlace; }
     det.archivos = docsAsig;
     if (sopAsig.length || det.soportes) det.soportes = sopAsig;
-    if (Object.keys(det).some(k => k === "reunion" || k === "modo" || det.archivos.length || sopAsig.length) || a.detalles) a.detalles = det;
+    // who created / updated it last: the 📅 aviso for the other people with an account (calaviso.js)
+    det.ultimo = {por:IncStore.handle?.() || IncStore.user() || "", correo:IncStore.user() || "", en:a.actualizado, nuevo:!edit.creado};
+    a.detalles = det;
     for (const d of [...(edit.detalles?.archivos || []), ...(edit.detalles?.soportes || [])]) if (!docsAsig.some(x => x.ruta === d.ruta) && !sopAsig.some(x => x.ruta === d.ruta)) S.removeDoc(d.ruta);
     for (const k of ["fecha_regreso", "hora_regreso"]) { const v = (k === "fecha_regreso" && $("mismodia").checked ? a.fecha : f.elements[k].value) || null; if (v || a[k]) a[k] = v; }
     if (a.fecha_regreso && a.fecha_regreso < a.fecha) throw new Error("el día de regreso es antes de la fecha de la actividad");
@@ -1152,6 +1155,10 @@ $("prev").onclick = () => { ver.setMonth(ver.getMonth() - 1); pintarMes(); };
 $("next").onclick = () => { ver.setMonth(ver.getMonth() + 1); pintarMes(); };
 $("hoy").onclick = () => { ver = new Date(); ver.setDate(1); sel = null; pintar(); };
 
+// 📅 aviso de cambios (calaviso.js): tapping a change shows that day and opens the activity
+function abrirAct(id){ const a = items.find(x => String(x.id) === String(id)); if (!a) return aviso("Esa actividad ya no está en el calendario.");
+  sel = a.fecha; ver = parse(a.fecha); ver.setDate(1); pintar(); verAct(a); }
+const avisoOp = {enCalendario:true, abrir:abrirAct};
 // ---- session
 async function sesion(){
   const u = typeof IncStore !== "undefined" && IncStore.user();
@@ -1182,7 +1189,11 @@ $("lfrm").onsubmit = async e => {
   await Promise.all([cargar(), cargarEscudos()]); await sesion();
   if (typeof IncStore !== "undefined" && IncStore.user()) cargarVehiculos().then(() => pintar()).catch(() => {});   // the emoji of each vehicle from its profile
   desdeEvento();
-  if (modo === "nube") sb().channel("actividades").on("postgres_changes", {event:"*", schema:"public", table:"actividades"}, () => cargar()).subscribe();
+  if (modo === "nube") sb().channel("actividades").on("postgres_changes", {event:"*", schema:"public", table:"actividades"}, () => { cargar(); setTimeout(() => window.CalAviso?.revisar(avisoOp), 1500); }).subscribe();
+  // calendario.html?act=ID (from the 📅 aviso): open that activity
+  const actId = new URLSearchParams(location.search).get("act");
+  if (actId) { history.replaceState(null, "", location.pathname); abrirAct(actId); }
+  window.CalAviso?.iniciar(avisoOp);
 })();
 })();
 </script>
