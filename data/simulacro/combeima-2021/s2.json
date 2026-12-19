@@ -1,0 +1,34 @@
+{
+ "fuente": "Copernicus Sentinel-2 L2A (ESA), AWS Open Data sentinel-cogs; mosaico sin nubes (percentil 35)",
+ "bounds": [
+  [
+   4.38,
+   -75.42
+  ],
+  [
+   4.63,
+   -75.15
+  ]
+ ],
+ "imagenes": [
+  {
+   "k": "antes",
+   "img": "s2/antes.webp",
+   "desde": "01/06/2021",
+   "hasta": "20/09/2021",
+   "tomas": 21
+  },
+  {
+   "k": "despues",
+   "img": "s2/despues.webp",
+   "desde": "25/09/2021",
+   "hasta": "10/12/2021",
+   "tomas": 13
+  }
+ ],
+ "cambios": {
+  "img": "s2/cambios.png",
+  "ha": 221.7,
+  "nota": "Perdieron vegetación entre los dos mosaicos (NDVI baja más de 0,2 y queda por debajo de 0,4), manchas de 1.200 m² o más. Incluye cambios que no son de la avenida (cultivos, potreros, obras): mírelos junto al río."
+ }
+}
