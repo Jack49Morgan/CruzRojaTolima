@@ -116,13 +116,13 @@ details summary{cursor:pointer;font-weight:600;font-size:13px}
 
     <section class="step" id="s2">
       <h2><span class="n">2</span> Calibrar la brújula <span class="pill" id="calPill">sin calibrar</span></h2>
-      <p class="hint">La brújula del celular suele fallar unos grados (500 m de error a 10 km). Apunte una vez a algo que vea bien y conozca en el mapa (un pico, una antena, una torre): SAT calcula el error y lo corrige en adelante. Repítalo si cambia de celular o de forro.</p>
+      <p class="hint">La brújula del celular suele fallar unos grados (500 m de error a 10 km). Apunte a algo que vea bien y conozca en el mapa (un pico, una antena, o mejor <b>la esquina de arriba de un edificio</b>: su altura se pone sola con el catastro): SAT calcula el error y lo corrige en adelante. <b>Con 2 o 3 referencias en distintas direcciones</b> SAT promedia y queda más preciso. Repítalo si cambia de celular o de forro.</p>
       <ul class="lst" id="refList"></ul>
       <div class="row"><button class="btn sm" id="refNew" type="button">＋ Punto de referencia</button></div>
       <div id="refEdit" hidden>
         <p class="hint">Toque en el mapa el punto de referencia.</p>
         <div class="row"><label class="f">Nombre<input id="refName" placeholder="Antena del cerro" maxlength="40"></label>
-          <label class="f">Antena o torre: altura extra (m, opcional)<input id="refH" type="number" min="0" max="300" step="1" value="0"></label></div>
+          <label class="f">Altura sobre el suelo (m): edificio, antena o torre<input id="refH" type="number" min="0" max="300" step="1" value="0"></label></div>
         <p class="hint" id="refAlt">La altitud del terreno se pone sola al tocar el punto.</p>
         <div class="row"><button class="btn red sm" id="refSave" type="button">Guardar referencia</button><button class="btn sm" id="refCancel" type="button">Cancelar</button></div>
       </div>
@@ -248,14 +248,16 @@ async function ensure(pts){ const need = new Set();
 function elev(lat, lon, z = DZ){ const [x, y] = tileXY(lat, lon, z), px = x * 256 - 0.5, py = y * 256 - 0.5, x0 = Math.floor(px), y0 = Math.floor(py), fx_ = px - x0, fy = py - y0;
   const at = (X, Y) => { const t = tiles.get(z + "/" + Math.floor(X / 256) + "/" + Math.floor(Y / 256)); return t instanceof Float32Array ? t[(Y & 255) * 256 + (X & 255)] : NaN; };
   return at(x0, y0) * (1 - fx_) * (1 - fy) + at(x0 + 1, y0) * fx_ * (1 - fy) + at(x0, y0 + 1) * (1 - fx_) * fy + at(x0 + 1, y0 + 1) * fx_ * fy; }
-const dest = (lat, lon, b, d) => [lat + d * Math.cos(rad(b)) / 111320, lon + d * Math.sin(rad(b)) / (111320 * Math.cos(rad(lat)))];
+// great circle (a sight line is straight in 3D: over hundreds of km a flat-map line drifts sideways)
+const dest = (lat, lon, b, d) => { const R = 6371008.8, a = d / R, f1 = rad(lat), t = rad(b), sf = Math.sin(f1) * Math.cos(a) + Math.cos(f1) * Math.sin(a) * Math.cos(t), f2 = Math.asin(sf);
+  return [f2 * 180 / Math.PI, lon + Math.atan2(Math.sin(t) * Math.sin(a) * Math.cos(f1), Math.cos(a) - Math.sin(f1) * sf) * 180 / Math.PI]; };
 const distM = (a, b) => { const dy = (b[0] - a[0]) * 111320, dx = (b[1] - a[1]) * 111320 * Math.cos(rad(a[0])); return Math.hypot(dx, dy); };
 const bearingTo = (a, b) => norm(deg(Math.atan2((b[1] - a[1]) * Math.cos(rad(a[0])), b[0] - a[0])));
 const drop = d => d * d / (2 * RT) * (1 - KREF);   // curvature − refraction
 
 // one ray: samples along bearing b from the eye (abs m) up to dmax
 // step 4 m to 3 km (a building or a near crest is narrow), 15 m to 10 km, 30 m to 40 km, then 60 m on the coarser z12 tiles
-const stepAt = d => d < 3000 ? 4 : d < 10000 ? 15 : d < 40000 ? 30 : 60, zAt = d => d < 40000 ? 13 : 12;
+const stepAt = d => d < 3000 ? 4 : d < 10000 ? 15 : d < 40000 ? 30 : d < 200000 ? 60 : 120, zAt = d => d < 40000 ? 13 : d < 200000 ? 12 : 11;
 // ---------- buildings: footprints of Análisis (data/analisis/edif: Google Open Buildings + Microsoft/OSM via Overture, cells of
 // 0.05°) with the real OSM height where known (data/edif3d/alturas.json), else estimated from the roof area like edif3d.js.
 // Added on top of the terrain along the line up to BMAX (a nearby building can hide the mountain) and drawn in 3D.
@@ -391,27 +393,44 @@ let refEd = null, refMk = null;
 function drawRefs(){ const o = curObs(), ul = $("#refList");
   $("#s2").style.opacity = o ? 1 : .55;
   ul.innerHTML = (o?.refs || []).map(r => `<li><span>🎯 ${esc(r.name)} <span class="hint">· ${fx(distM([o.lat, o.lon], [r.lat, r.lon]) / 1000, 1)} km, rumbo ${fx(bearingTo([o.lat, o.lon], [r.lat, r.lon]))}°</span></span>
+${(c => c ? ` <span class="hint">· corrige ${c.db >= 0 ? "+" : ""}${fx(c.db)}° / ${c.de >= 0 ? "+" : ""}${fx(c.de)}°</span>` : "")((o.cals || []).find(c => c.rid === r.id))}${r.h ? ` <span class="hint">· ${r.h} m sobre el suelo</span>` : ""}
     <button class="btn sm" data-cal="${r.id}" type="button">Apuntar y calibrar</button><button class="btn sm" data-rdel="${r.id}" type="button" aria-label="Borrar">✕</button></li>`).join("");
   const c = o?.cal, pill = $("#calPill");
   if (c) { pill.textContent = "calibrada"; pill.className = "pill g";
     $("#calInfo").innerHTML = `Corrección: brújula <b>${c.db >= 0 ? "+" : ""}${fx(c.db)}°</b>, inclinación <b>${c.de >= 0 ? "+" : ""}${fx(c.de)}°</b> (con «${esc(c.ref)}», ${horaBog(c.t)}). <button class="btn sm" id="calClr" type="button">Quitar</button>`;
-    $("#calClr").onclick = () => { delete o.cal; saveObs(); drawRefs(); }; }
+    $("#calClr").onclick = () => { delete o.cal; delete o.cals; saveObs(); drawRefs(); }; }
   else { pill.textContent = "sin calibrar"; pill.className = "pill y"; $("#calInfo").textContent = o?.refs?.length ? "Toque «Apuntar y calibrar» en una referencia." : ""; } }
 $("#refList").onclick = e => { const o = curObs(), b = e.target.closest("button"); if (!o || !b) return;
-  if (b.dataset.rdel) { o.refs = o.refs.filter(r => r.id !== b.dataset.rdel); saveObs(); drawObsSel(); }
+  if (b.dataset.rdel) { o.refs = o.refs.filter(r => r.id !== b.dataset.rdel); if (o.cals) { o.cals = o.cals.filter(c => c.rid !== b.dataset.rdel); calCombinar(o); } saveObs(); drawObsSel(); }
   if (b.dataset.cal) { const r = o.refs.find(r => r.id === b.dataset.cal); if (r) startAim("cal", r); } };
 $("#refNew").onclick = () => { if (!curObs()) return mapMsg("Guarde primero su punto de observación");
   refEd = {id:uid()}; $("#refEdit").hidden = false; $("#refName").value = ""; $("#refH").value = 0; $("#refAlt").textContent = "La altitud del terreno se pone sola al tocar el punto.";
-  const ask = () => pickOnMap("Toque el punto de referencia (pico, antena, torre…)", ll => { refEd.lat = +ll.lat.toFixed(6); refEd.lon = +ll.lng.toFixed(6);
+  const ask = () => pickOnMap("Toque el punto de referencia (pico, antena, torre, o la esquina de un edificio que vea)", ll => { refEd.lat = +ll.lat.toFixed(6); refEd.lon = +ll.lng.toFixed(6);
     if (refMk) refMk.remove(); refMk = L.marker(ll, {icon:dot("#1a73e8", 7)}).addTo(map); ask();
     const o = curObs(), d = distM([o.lat, o.lon], [refEd.lat, refEd.lon]);
-    ensure([[refEd.lat, refEd.lon]]).then(() => { $("#refAlt").innerHTML = `✔ Punto tocado: altitud <b>${Math.round(elev(refEd.lat, refEd.lon))} m s.n.m.</b> (automática), a ${fx(d / 1000, 1)} km de usted. Ahora toque «Guardar referencia».`; }).catch(() => {}); });
+    const yo = refEd; yo.edif = null;
+    Promise.all([ensure([[yo.lat, yo.lon]]), altEdificio(yo.lat, yo.lon)]).then(([, ed]) => { if (refEd !== yo) return; yo.edif = ed;
+      if (ed) { $("#refH").value = ed.h; if (!$("#refName").value) $("#refName").value = ed.pisos ? `Edificio de ${ed.pisos} ${ed.pisos === 1 ? "piso" : "pisos"}` : "Edificio"; }
+      $("#refAlt").innerHTML = `✔ Punto tocado: altitud del suelo <b>${Math.round(elev(yo.lat, yo.lon))} m s.n.m.</b> (automática), a ${fx(d / 1000, 1)} km de usted.`
+        + (ed ? ` 🏢 Es una edificación de <b>${ed.pisos ? ed.pisos + (ed.pisos === 1 ? " piso" : " pisos") : ""} ≈ ${ed.h} m</b> (${ed.fuente}): apunte a <b>la esquina de arriba del techo</b> que tocó.` : "")
+        + (d < 500 ? ` <span class="warn">Está a solo ${Math.round(d)} m: tocar unos metros al lado ya da grados de error. Mejor algo a más de 500 m (y de 1 a 5 km, mejor aún).</span>` : "")
+        + " Ahora toque «Guardar referencia»."; }).catch(() => {}); });
   ask(); };
 const endRef = () => { $("#refEdit").hidden = true; if (refMk) refMk.remove(); refMk = null; refEd = null; pick = null; map.getContainer().classList.remove("picking"); mapMsg(""); };
 $("#refCancel").onclick = endRef;
 $("#refSave").onclick = () => { if (refEd?.lat == null) return mapMsg("Toque primero la referencia en el mapa");
   const o = curObs(); refEd.name = $("#refName").value.trim() || "Referencia"; refEd.h = Math.max(0, +$("#refH").value || 0);
   (o.refs ||= []).push(refEd); saveObs(); endRef(); drawObsSel(); };
+// height of the building under a point: Ibagué = floors of the catastro (3 m each); elsewhere OSM height or estimate by size
+async function altEdificio(la, lo){
+  if (enIbague(la, lo)) try { const c = await MIVUC.enPunto(lo, la); if (c?.pisos) return {h:c.pisos * 3, pisos:c.pisos, fuente:"catastro de Ibagué"}; } catch {}
+  try { const [h] = await bAlturas([[la, lo]]); if (h) return {h:Math.round(h), pisos:null, fuente:"OpenStreetMap o estimada"}; } catch {}
+  return null; }
+// several references: one correction each, combined (mean) — buildings in different directions make the calibration precise
+function calCombinar(o){ const cs = o.cals || []; if (!cs.length) { delete o.cal; return; }
+  const db = deg(Math.atan2(cs.reduce((a, c) => a + Math.sin(rad(c.db)), 0), cs.reduce((a, c) => a + Math.cos(rad(c.db)), 0))), de = cs.reduce((a, c) => a + c.de, 0) / cs.length;
+  const sd = cs.length > 1 ? Math.sqrt(cs.reduce((a, c) => a + ((((c.db - db) + 540) % 360) - 180) ** 2, 0) / (cs.length - 1)) : null;
+  o.cal = {db, de, t:Math.max(...cs.map(c => c.t)), ref:cs.length > 1 ? `${cs.length} referencias` : cs[0].ref, n:cs.length, sd}; }
 // true direction and elevation angle from the eye to a reference
 async function trueTo(o, r){ const e = await eyeOf(o); await ensure([[r.lat, r.lon]]);
   const d = distM([o.lat, o.lon], [r.lat, r.lon]), z = elev(r.lat, r.lon) + (r.h || 0) - drop(d);
@@ -477,10 +496,15 @@ function endAim(){ cancelAnimationFrame(raf); stopSensors(); $("#aim").classList
 $("#aimCancel").onclick = endAim;
 $("#aimMark").onclick = async () => { const m = meanOf(1200); if (!m) { $("#aimSm").innerHTML = `<span class="warn">Aún no hay lectura de la brújula: espere un segundo, quieto.</span>`; return; } const o = curObs(), mode = aimMode, ref = aimRef; endAim();
   if (mode === "cal") { const t = await trueTo(o, ref);
-    o.cal = {db:((t.b - m.h + 540) % 360) - 180, de:t.e - m.e, t:Date.now(), ref:ref.name}; saveObs(); drawRefs();
+    if (o.cal && !o.cals) o.cals = [{rid:"", ref:o.cal.ref, db:o.cal.db, de:o.cal.de, t:o.cal.t}];   // calibration from before
+    o.cals = (o.cals || []).filter(c => c.rid !== ref.id && (c.rid === "" ? false : (o.refs || []).some(r => r.id === c.rid)));
+    o.cals.push({rid:ref.id, ref:ref.name, db:((t.b - m.h + 540) % 360) - 180, de:t.e - m.e, t:Date.now()}); calCombinar(o); saveObs(); drawRefs();
+    const uno = o.cals[o.cals.length - 1];
     // a reference hidden behind nearer terrain gives a wrong tilt correction
     const ey = {...(await eyeOf(o)), b:t.b}, hh = hit(await profile(ey, t.b, t.d + 100), ey, t.e - 0.05), tapada = hh && hh.d < t.d - 150;
-    alertBox(`Calibrado con «${ref.name}»: la brújula se corrige ${fx(o.cal.db)}° y la inclinación ${fx(o.cal.de)}°.` + (Math.abs(o.cal.db) > 25 ? " La diferencia es grande: revise que tocó bien la referencia o aléjese del metal." : "")
+    alertBox(`Calibrado con «${ref.name}»: la brújula se corrige ${fx(uno.db)}° y la inclinación ${fx(uno.de)}°.`
+      + (o.cal.n > 1 ? ` Con ${o.cal.n} referencias juntas: ${fx(o.cal.db)}° y ${fx(o.cal.de)}° (diferencia entre ellas ±${fx(o.cal.sd)}°${o.cal.sd > 2 ? "; es mucha, repita la que más se aleje" : ""}).` : " Calibre también con otra referencia en otra dirección para más precisión.")
+      + (Math.abs(uno.db) > 25 ? " La diferencia es grande: revise que tocó bien la referencia o aléjese del metal." : "")
       + (tapada ? " Ojo: según el relieve, esa referencia queda tapada por una loma más cercana; mejor use otra que se vea completa." : ""));
   } else { const c = o.cal; await trace(norm(m.h + (c?.db || 0)), m.e + (c?.de || 0), {sh:m.sh, se:m.se, src:"celular"}); } };
 function alertBox(t){ mapMsg(t); setTimeout(() => { if ($("#mapmsg").textContent === t) mapMsg(""); }, 7000); }
@@ -504,7 +528,7 @@ syncQue();
 
 // ---------- 3. trace and result ----------
 let last = null;   // {o, b, e, sb, se, prof, h, zone, vis}
-const DMAX = 200000;   // 200 km: far mountain outlines (Nevado del Ruiz, Cordillera Oriental) are visible
+const DMAX = 400000;   // 400 km: a 5,000 m snow peak stays above the horizon (with refraction) to ~400 km from a balcony
 $("#aimFire").onclick = () => startAim("fire");
 $("#manGo").onclick = () => { const b = parseFloat(String($("#manB").value).replace(",", ".")), es = String($("#manE").value).replace(",", ".");
   if (!isFinite(b)) return mapMsg("Escriba el rumbo"); trace(norm(b), es.trim() === "" ? null : parseFloat(es), {src:"manual"}); };
@@ -518,7 +542,7 @@ $("#nudge").onclick = e => { const b = e.target.closest("button"); if (!b || !la
 
 // orig: a saved line {lat, lon, eye, name, cal} to analyse again (on the computer); otherwise the current observation point
 async function trace(b, e, meta = {}, save = true, orig = null){ const o = orig || curObs(); if (!o) return;
-  mapMsg("Calculando la línea sobre el relieve (hasta 200 km)…");
+  mapMsg("Calculando la línea sobre el relieve (hasta 400 km)…");
   try {
     const eye = orig ? {lat:o.lat, lon:o.lon, eye:o.eye, b} : {...(await eyeOf(o)), b};
     const cal = !!o.cal, sb = Math.hypot(SIG.b[cal ? 1 : 0], meta.sh || 0), se = Math.hypot(SIG.e[cal ? 1 : 0], meta.se || 0);
@@ -773,28 +797,24 @@ $("#nubeIn").onclick = () => { const box = $("#nubeLogin"); box.hidden = !box.hi
   if (!box.hidden) incLoginBox(box, nubeIniciar, "Ingrese con su cuenta del equipo para guardar sus líneas y puntos."); };
 if (typeof IncStore !== "undefined") IncStore.onAuth(() => nubeIniciar());
 
-// ---------- 🧊 3D: MapLibre terrain (1×, real heights) + deck.gl paths in the air (interleaved, same camera) ----------
+// ---------- 🧊 3D: MapLibre terrain (1×, real heights); each line drawn ON the ground, green where the eye sees the ground ----------
 // The sight line is drawn as it really goes: z = eye + d·tan(e) + curvature drop, so it touches the 1× terrain exactly where
 // SAT found the point. Lines without tilt are drawn level (only the direction). "Desde mi punto" puts the camera at the eye.
 let v3 = null, v3libs = null;
 const v3script = src => new Promise((ok, ko) => { const x = document.createElement("script"); x.src = src; x.onload = ok; x.onerror = () => ko(new Error("No se pudo cargar " + src)); document.head.appendChild(x); });
 const v3cargar = () => v3libs ||= (async () => {
   const css = document.createElement("link"); css.rel = "stylesheet"; css.href = "vendor/maplibre-gl-5.24.1/maplibre-gl.css"; document.head.appendChild(css);
-  await v3script("vendor/maplibre-gl-5.24.1/maplibre-gl.js"); await v3script("vendor/deck.gl-9.4.2/dist.min.js"); })().catch(e => { v3libs = null; throw e; });
-function v3ruta(l){ const n = 60, dEnd = l.hd || (l.e != null ? 60000 : 60000), out = [];
-  for (let i = 0; i <= n; i++) { const d = dEnd * i / n, p = dest(l.lat, l.lon, l.b, d);
-    out.push([p[1], p[0], l.eye + d * Math.tan(rad(l.e ?? 0)) + (l.e != null ? drop(d) : 0)]); }
-  return out; }
+  await v3script("vendor/maplibre-gl-5.24.1/maplibre-gl.js"); })().catch(e => { v3libs = null; throw e; });
 async function abrir3D(focoId){
   const box = $("#v3d"); box.hidden = false; $("#v3st").textContent = "Cargando la vista 3D…";
   try { await v3cargar(); } catch (err) { $("#v3st").textContent = err.message; return; }
-  const ML = window.maplibregl, D = window.deck;
+  const ML = window.maplibregl;
   if (!v3) {
     const map3 = new ML.Map({container:"v3map", attributionControl:{compact:true}, maxPitch:85, style:{version:8,
       sources:{sat:{type:"raster", tiles:[ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}"], tileSize:256, maxzoom:19, attribution:"Imágenes © Esri, Vantor (Maxar), Airbus · Relieve: Terrain Tiles (AWS/Mapzen)"},
         dem:{type:"raster-dem", tiles:[DEMURL + "{z}/{x}/{y}.png"], encoding:"terrarium", tileSize:256, maxzoom:13}},
       layers:[{id:"sat", type:"raster", source:"sat"}], sky:{"sky-color":"#7fb6e8", "horizon-color":"#dfeaf5", "fog-color":"#dfeaf5", "sky-horizon-blend":0.5, "horizon-fog-blend":0.6, "fog-ground-blend":0.7}},
-      center:[-75.23, 4.44], zoom:11, pitch:70});
+      center:[-75.23, 4.44], zoom:11, pitch:70, pixelRatio:Math.min(window.devicePixelRatio || 1, 1.5), fadeDuration:0});
     map3.addControl(new ML.NavigationControl({visualizePitch:true}), "bottom-right");
     await new Promise(ok => map3.on("load", ok));
     map3.setTerrain({source:"dem", exaggeration:1});
@@ -808,30 +828,47 @@ async function abrir3D(focoId){
     map3.addLayer({id:"lim-vhit", type:"fill", source:"lim", filter:["==", ["get", "k"], "hit"], paint:{"fill-color":"#ffe14d", "fill-opacity":0.16}});
     map3.addLayer({id:"lim-v", type:"line", source:"lim", filter:["!=", ["get", "k"], "m"], paint:{"line-color":["case", ["==", ["get", "k"], "hit"], "#ffe14d", "#ffffff"], "line-width":["case", ["==", ["get", "k"], "hit"], 3, 1.2], "line-opacity":0.85}});
     map3.addLayer({id:"lim-m", type:"line", source:"lim", filter:["==", ["get", "k"], "m"], paint:{"line-color":"#ffb020", "line-width":2.6, "line-opacity":0.9}});
-    map3.addSource("vis", {type:"geojson", data:{type:"FeatureCollection", features:[]}});
-    map3.addLayer({id:"vis", type:"line", source:"vis", paint:{"line-color":"#22c55e", "line-width":4}});
-    const ov = new (D.MapboxOverlay || D.MapLibreOverlay)({interleaved:true, layers:[]});
-    map3.addControl(ov);
-    v3 = {map:map3, ov, mks:[]};
+    // the line on the ground: v 1 = the eye sees that ground (green), 0 = hidden by nearer terrain or buildings (red)
+    map3.addSource("suelo", {type:"geojson", data:{type:"FeatureCollection", features:[]}, tolerance:0.2});
+    map3.addLayer({id:"suelo-borde", type:"line", source:"suelo", layout:{"line-cap":"round", "line-join":"round"}, paint:{"line-color":"#111", "line-width":["case", ["get", "foco"], 8, 6], "line-opacity":0.55}});
+    map3.addLayer({id:"suelo", type:"line", source:"suelo", layout:{"line-cap":"round", "line-join":"round"}, paint:{"line-color":["case", ["==", ["get", "v"], 1], "#22e36b", "#ef2b4a"], "line-width":["case", ["get", "foco"], 5, 3.5]}});
+    map3.addSource("ojos", {type:"geojson", data:{type:"FeatureCollection", features:[]}});
+    map3.addLayer({id:"ojos", type:"circle", source:"ojos", paint:{"circle-radius":7, "circle-color":"#fff", "circle-stroke-color":"#000", "circle-stroke-width":2, "circle-pitch-alignment":"map"}});
+    v3 = {map:map3, mks:[], perf:new Map()};
   }
   v3.foco = focoId; v3pintar(); v3camara(focoId ? "ojo" : "gen");
   $("#v3st").textContent = "Arrastre para girar; con dos dedos inclina. Relieve a escala real (1×)."; v3edificios();
   v3veredas(); setTimeout(() => v3.map.resize(), 50); }
 function v3lineas(){ const todas = $("#v3todas").checked, fl = lines.find(l => l.id === v3.foco);
   return (todas ? lines : (fl ? [fl] : lines.slice(0, 1))).filter(l => l.eye != null); }
-function v3pintar(){ const D = window.deck, ls = v3lineas();
+// profile of a line for the 3D view (the one in the result is reused; others are traced once and kept)
+async function v3perfil(l){ if (last && last.lineId === l.id && last.prof) return last.prof;
+  const k = [l.id, l.b, l.e, usarEdif()].join("|"); if (!v3.perf.has(k)) v3.perf.set(k, profile({lat:l.lat, lon:l.lon, eye:l.eye, b:l.b}, l.b, v3fin(l) + 200).catch(() => null));
+  return v3.perf.get(k); }
+// the line ends at the point found; a line without a point (only direction or above everything) at its last visible ground
+const v3fin = l => l.hd ? l.hd : DMAX;
+async function v3pintar(){ const ls = v3lineas(), M = v3.map;
   v3.mks.forEach(m => m.remove()); v3.mks = [];
-  const col = l => l.id === v3.foco ? [200, 16, 46] : l.shared ? [26, 115, 232] : [139, 92, 246];
-  v3.ov.setProps({layers:[
-    new D.PathLayer({id:"rayos", data:ls, getPath:v3ruta, getColor:col, getWidth:l => l.id === v3.foco ? 4 : 3, widthUnits:"pixels", widthMinPixels:2, parameters:{depthTest:false}}),
-    new D.ScatterplotLayer({id:"ojos", data:ls, getPosition:l => [l.lon, l.lat, l.eye], getRadius:6, radiusUnits:"pixels", getFillColor:[255, 255, 255], getLineColor:[0, 0, 0], stroked:true, lineWidthMinPixels:1, parameters:{depthTest:false}})]});
+  M.getSource("ojos").setData({type:"FeatureCollection", features:ls.map(l => ({type:"Feature", properties:{}, geometry:{type:"Point", coordinates:[l.lon, l.lat]}}))});
   for (const l of ls) if (l.hp) { const q = quien(l), el = document.createElement("div");
     el.innerHTML = `<div class="v3mk">${q.e}</div>`; if (l.nom) el.innerHTML += `<div class="v3lab">${esc(l.nom)}</div>`;
-    v3.mks.push(new window.maplibregl.Marker({element:el, anchor:"bottom"}).setLngLat([l.hp[1], l.hp[0]]).addTo(v3.map)); }
-  // zone + visible stretches of the line shown in the result (if it is the one in focus)
+    v3.mks.push(new window.maplibregl.Marker({element:el, anchor:"bottom"}).setLngLat([l.hp[1], l.hp[0]]).addTo(M)); }
   const enFoco = last && last.lineId === v3.foco;
-  v3.map.getSource("zona").setData({type:"FeatureCollection", features:enFoco && last.zone ? [{type:"Feature", geometry:{type:"Polygon", coordinates:[[...last.zone, last.zone[0]].map(p => [p[1], p[0]])]}}] : []});
-  v3.map.getSource("vis").setData({type:"FeatureCollection", features:enFoco ? last.vis.map(sg => ({type:"Feature", geometry:{type:"LineString", coordinates:sg.map(x => [x.p[1], x.p[0]])}})) : []}); }
+  M.getSource("zona").setData({type:"FeatureCollection", features:enFoco && last.zone ? [{type:"Feature", geometry:{type:"Polygon", coordinates:[[...last.zone, last.zone[0]].map(p => [p[1], p[0]])]}}] : []});
+  const tok = v3.tok = {}, feats = [];
+  for (const l of ls) { const prof = await v3perfil(l); if (tok !== v3.tok) return; if (!prof) continue;
+    // same test as the profile drawing: ground seen when its angle from the eye is the highest so far
+    let fin = v3fin(l), mx = -Infinity; const pts = [];
+    for (const s of prof) { const v = s.ang >= mx - 1e-6 ? 1 : 0; if (s.ang > mx) mx = s.ang; pts.push({d:s.d, p:s.p, v}); }
+    if (!l.hd) { const lv = pts.findLast(x => x.v); fin = lv ? Math.min(DMAX, lv.d * 1.05) : 3000; }
+    const foco = l.id === v3.foco; let cur = null;
+    const tramo = v => { cur = {type:"Feature", properties:{v, foco}, geometry:{type:"LineString", coordinates:[[l.lon, l.lat]]}}; feats.push(cur); };
+    tramo(1);
+    for (const x of pts) { if (x.d > fin) break; const c = [x.p[1], x.p[0]];
+      if (x.v !== cur.properties.v) { cur.geometry.coordinates.push(c); tramo(x.v); }   // segments share their end point: no gaps
+      cur.geometry.coordinates.push(c); }
+    if (l.hp) cur.geometry.coordinates.push([l.hp[1], l.hp[0]]); }
+  M.getSource("suelo").setData({type:"FeatureCollection", features:feats.filter(f => f.geometry.coordinates.length > 1)}); }
 function v3camara(modo){ const ls = v3lineas(), l = lines.find(x => x.id === v3.foco) || ls[0]; if (!l) return;
   const M = v3.map;
   if (modo === "ojo" && M.calculateCameraOptionsFromCameraLngLatAltRotation) {
@@ -873,7 +910,7 @@ async function v3veredas(){ const src = v3?.map.getSource("lim"); if (!src) retu
     return best || v.c; };
   const ls = v3lineas(), hits = new Set(), cerca = new Set();
   for (const l of ls) { if (l.hp) { const h = L.v.findIndex(v => dentro(v, l.hp[1], l.hp[0])); if (h >= 0) hits.add(h); }
-    const dEnd = Math.min(l.hd || 60000, 200000), pts = [];
+    const dEnd = Math.min(l.hd || 60000, DMAX), pts = [];
     for (let d = 0; d <= dEnd; d += 1000) pts.push(dest(l.lat, l.lon, l.b, d));
     L.v.forEach((v, i) => { if (cerca.has(i)) return; const [w, so, e, no] = v.box, m = 0.014;
       if (pts.some(([la, lo]) => lo > w - m && lo < e + m && la > so - m && la < no + m) && pts.some(([la, lo]) => distM([la, lo], [v.c[1], v.c[0]]) < 1500 || dentro(v, lo, la))) cerca.add(i); });
@@ -896,18 +933,25 @@ async function v3edificios(){ const src = v3?.map.getSource("edif"); if (!src) r
   $("#v3st").textContent = "Cargando edificaciones…";
   const cells = await Promise.all([...keys].map(bCell)), feats = [];
   // Ibagué: floors of the catastro (one slab per floor) in a box around each observer / point (up to 60,000 floors)
-  const zcat = zonas.filter(([la, lo]) => enIbague(la, lo)).map(([la, lo, r]) => [la, lo, Math.min(r, 2500)]);
+  const zcat = zonas.filter(([la, lo]) => enIbague(la, lo)).map(([la, lo, r]) => [la, lo, Math.min(r, 1500)]);
   const catFs = []; let parcial = false;
   if (zcat.length) { $("#v3st").textContent = "Cargando los pisos del catastro de Ibagué…";
     for (const [la, lo, r] of zcat) { const dl = r / 111320, dn = r / (111320 * Math.cos(rad(la)));
-      try { const res = await MIVUC.pisos({w:lo - dn, e:lo + dn, s:la - dl, n:la + dl}, {max:zcat.length > 1 ? 30000 : 60000}); catFs.push(...res.f); parcial ||= res.parcial; } catch {} } }
+      try { const res = await MIVUC.pisos({w:lo - dn, e:lo + dn, s:la - dl, n:la + dl}, {max:zcat.length > 1 ? 15000 : 25000}); catFs.push(...res.f); parcial ||= res.parcial; } catch {} } }
   const enCat = (la, lo) => zcat.some(([a, b, r]) => Math.abs(la - a) < r / 111320 && Math.abs(lo - b) < r / (111320 * Math.cos(rad(a))));
   for (const c of cells) for (const bd of c.list) { const cx = (bd.w + bd.e) / 2, cy = (bd.s + bd.n) / 2;
     if (!zonas.some(([la, lo, r]) => distM([la, lo], [cy, cx]) < r) || (catFs.length && enCat(cy, cx))) continue;
     feats.push({type:"Feature", properties:{h:bd.h, base:0}, geometry:{type:"Polygon", coordinates:[[...bd.ring, bd.ring[0]]]}}); }
-  const nHuellas = feats.length; if (catFs.length) feats.push(...MIVUC.losas(catFs));
+  // one prism per stack of floors (the catastro repeats the same footprint on every floor): ~3× fewer shapes, smoother to move
+  const pilas = new Map();
+  for (const f of catFs) { let sx = 0, sy = 0, ar = 0; const r = f.ring;
+    for (let i = 0, j = r.length - 1; i < r.length; j = i++) { sx += r[i][0]; sy += r[i][1]; ar += (r[j][0] - r[i][0]) * (r[j][1] + r[i][1]); }
+    const k = Math.round(sx / r.length * 6e4) + "," + Math.round(sy / r.length * 6e4) + "," + Math.round(Math.sqrt(Math.abs(ar)) * 2e4);
+    const ya = pilas.get(k); if (!ya || f.p > ya.p) pilas.set(k, f); }
+  const nHuellas = feats.length;
+  for (const f of pilas.values()) feats.push({type:"Feature", properties:{h:f.p * 3, base:0}, geometry:{type:"Polygon", coordinates:[f.ring]}});
   src.setData({type:"FeatureCollection", features:feats});
-  $("#v3st").textContent = (catFs.length ? `🏛️ ${catFs.length.toLocaleString("es-CO")} pisos del catastro de Ibagué (Alcaldía, 3 m por piso${parcial ? "; solo el centro, son muchos" : ""})` : "")
+  $("#v3st").textContent = (catFs.length ? `🏛️ ${pilas.size.toLocaleString("es-CO")} edificaciones del catastro de Ibagué (pisos reales, 3 m por piso${parcial ? "; solo el centro, son muchos" : ""})` : "")
     + (catFs.length && nHuellas ? " + " : "") + (nHuellas ? `${nHuellas.toLocaleString("es-CO")} edificaciones fuera del catastro (Google, Microsoft, OSM)` : "") + ". Arrastre para girar."; }
 $("#v3all").onclick = () => { if (!lines.length) return alertBox("Aún no hay líneas guardadas"); abrir3D(lines[0].id); };
 
