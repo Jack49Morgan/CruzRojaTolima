@@ -17,7 +17,7 @@
   · GOES-16 ABI band 13 cloud tops every 10 min (night of 22-23 sep) / hourly otherwise, from NOAA's open AWS bucket,
     coloured PNGs → data/simulacro/combeima-2021/goes/ (tools/simulacro_goes.py).
   · NASA IMERG satellite rain (30 min) straight from GIBS WMTS at the replay time.
-  · Sentinel-2 cloud-free mosaics before (jun-20 sep) and after (25 sep-dic 2021) + vegetation-loss map (tools/simulacro_s2.py).
+  · Sentinel-2 cloud-free mosaics before (jun-20 sep) and after (25 sep-dic 2021) (tools/simulacro_s2.py).
   · Alcaldía de Ibagué MIVUC: barrios named in the press as affected, POT flood hazard (Ai, Mi-BRM), ronda hídrica (ibague.json).
   · SAT alert rules replayed: FEWS river thresholds (same UMB values as index.html) and rain 24 h ≥ 50 mm / 72 h ≥ 100 mm
     (data/umbrales-lluvia.json defaults). Bitácora = documented facts with their source.
@@ -153,7 +153,6 @@ details summary{cursor:pointer;font-weight:600}
       <label class="sub"><input type="radio" name="s2" value="" checked><span>Ninguno</span></label>
       <label class="sub"><input type="radio" name="s2" value="antes"><span id="s2a">Antes</span></label>
       <label class="sub"><input type="radio" name="s2" value="despues"><span id="s2d">Después</span></label>
-      <label class="sub"><input type="checkbox" id="cCambio"><span>Pérdida de vegetación entre antes y después<small id="s2c"></small></span></label>
     </div>
     <div class="card">
       <h2>Impacto registrado</h2>
@@ -192,6 +191,8 @@ const UMB = {   // FEWS IDEAM river thresholds (m), snapshot 2026-11-21 (index.h
   "22057010":{rio:"Saldaña", a:5, n:5.5, r:6}};
 const RAIN_RULE = {1440:50, 4320:100};   // data/umbrales-lluvia.json defaults: 24 h ≥ 50 mm, 72 h ≥ 100 mm
 const nivelAlerta = (v, u) => v == null || !u ? "verde" : v >= u.r ? "roja" : v >= u.n ? "naranja" : v >= u.a ? "amarilla" : "verde";
+const nombre = c => { const n = String(IDEAM.est[c]?.n || c).replace(/\s*-?\s*AUT\.?\s*$/i, "").replace(/\s+/g, " ").trim();
+  return n.toLowerCase().replace(/(^|[\s(])\S/g, x => x.toUpperCase()); };
 const ALN = {verde:"Sin alerta", amarilla:"Alerta amarilla", naranja:"Alerta naranja", roja:"Alerta roja"};
 
 let IDEAM, GOES, S2, IBG;
@@ -219,7 +220,8 @@ function serieAt(v, c, t, interp = false, maxGap = 120){
   if (interp && i + 1 < a.length && a[i + 1][0] - m0 <= maxGap) { const [m1, v1] = a[i + 1]; return v0 + (v1 - v0) * (t - m0) / (m1 - m0); }
   return v0;
 }
-const nivelAt = (c, t) => { const v = serieAt("nivel", c, t, true, 130); return v == null ? null : nivelVal(v); };
+// last reading at or before t (no interpolation): what SAT would have seen at that moment
+const nivelAt = (c, t) => { const v = serieAt("nivel", c, t, false, 130); return v == null ? null : nivelVal(v); };
 
 // ---------- map ----------
 const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/";
@@ -282,7 +284,7 @@ function crearEstaciones(){
 }
 function popup(c){
   const e = IDEAM.est[c], t = st.t, r = [];
-  r.push(`<b>${esc(e.n)}</b><div class="hint" style="margin:0">${esc(e.mun || "")} · IDEAM ${esc(c)}${e.alt ? ` · ${fmt(e.alt, 0)} m s. n. m.` : ""}</div><div class="hint" style="margin:0 0 4px">${esc(fecha(t))}</div>`);
+  r.push(`<b>${esc(nombre(c))}</b><div class="hint" style="margin:0">${esc(e.mun || "")} · IDEAM ${esc(c)}${e.alt ? ` · ${fmt(e.alt, 0)} m s. n. m.` : ""}</div><div class="hint" style="margin:0 0 4px">${esc(fecha(t))}</div>`);
   if (IDEAM.vars.lluvia[c]) r.push(`🌧️ Lluvia: <b>${fmt(lluvia(c, t, 10))}</b> mm en 10 min · ${fmt(lluvia(c, t, 60))} en 1 h · ${fmt(lluvia(c, t, 1440))} en 24 h · ${fmt(lluvia(c, t, 4320))} en 72 h`);
   if (IDEAM.vars.nivel[c]) { const v = nivelAt(c, t), u = UMB[c];
     r.push(`🌊 Nivel: <b>${fmt(v, 2)} m</b>${u ? ` · <span class="st ${nivelAlerta(v, u)}">${ALN[nivelAlerta(v, u)]}</span><div class="hint" style="margin:0">Umbrales IDEAM: amarilla ${fmt(u.a, 2)} · naranja ${fmt(u.n, 2)} · roja ${fmt(u.r, 2)} m</div>` : ""}`); }
@@ -326,7 +328,7 @@ function crearIbague(){
 }
 
 // Sentinel-2
-let s2Layer = null, s2Cambio = null;
+let s2Layer = null;
 
 // ---------- SAT alert replay ----------
 const eventos = [];
@@ -338,7 +340,7 @@ function calcularAlertas(){
     for (let t = T_INI; t <= T_FIN; t += 10) {
       const v = nivelAt(c, t), a = nivelAlerta(v, UMB[c]);
       const ord = ["verde", "amarilla", "naranja", "roja"];
-      if (ord.indexOf(a) > ord.indexOf(prev)) eventos.push({t, sat:true, nivel:a, txt:`${ALN[a]} por nivel del río ${UMB[c].rio} en ${IDEAM.est[c].n}: ${fmt(v, 2)} m (umbral ${fmt(UMB[c][a[0]], 2)} m)`});
+      if (ord.indexOf(a) > ord.indexOf(prev)) eventos.push({t, sat:true, nivel:a, txt:`${ALN[a]} por nivel del río ${UMB[c].rio} en ${nombre(c)}: ${fmt(v, 2)} m (umbral ${fmt(UMB[c][a[0]], 2)} m)`});
       if (v != null) prev = a;
     }
   }
@@ -349,7 +351,7 @@ function calcularAlertas(){
       let on = false;
       for (let t = T_INI; t <= T_FIN; t += 10) {
         const v = lluvia(c, t, +w);
-        if (!on && v >= lim) { eventos.push({t, sat:true, nivel:"amarilla", lluvia:true, txt:`Alerta de lluvia: ${fmt(v, 0)} mm en ${+w / 60} h en ${IDEAM.est[c].n} (${IDEAM.est[c].mun}); umbral ${lim} mm`}); on = true; }
+        if (!on && v >= lim) { eventos.push({t, sat:true, nivel:"amarilla", lluvia:true, txt:`Alerta de lluvia: ${fmt(v, 0)} mm en ${+w / 60} h en ${nombre(c)} (${IDEAM.est[c].mun}); umbral ${lim} mm`}); on = true; }
         if (on && v < lim * 0.8) on = false;
       }
     }
@@ -498,8 +500,6 @@ document.querySelectorAll('input[name="s2"]').forEach(r => r.onchange = () => {
   const im = S2.imagenes.find(i => i.k === r.value);
   if (r.checked && im) { s2Layer = L.imageOverlay(D + im.img, S2.bounds, {pane:"s2", interactive:false}).addTo(map); if (map.getZoom() < 11) map.fitBounds(S2.bounds); }
 });
-$("#cCambio").onchange = e => { if (s2Cambio) { map.removeLayer(s2Cambio); s2Cambio = null; }
-  if (e.target.checked) s2Cambio = L.imageOverlay(D + S2.cambios.img, S2.bounds, {pane:"s2", interactive:false, className:"s2c"}).addTo(map); };
 addEventListener("resize", () => chart());
 
 function ticks(){
@@ -515,7 +515,7 @@ function fuentes(){
     `<b>Umbrales de nivel</b>: IDEAM FEWS (los mismos del tablero). <b>Alertas de lluvia</b>: reglas de SAT (24 h ≥ 50 mm, 72 h ≥ 100 mm).`,
     `<b>Nubes</b>: NOAA GOES-16 ABI banda 13 (10,3 µm), disco completo, cada 10 min del 22 sep 18:00 al 23 sep 12:00 y cada hora el resto (${goesFrames.length} imágenes), bucket abierto noaa-goes16 en AWS.`,
     `<b>Lluvia satelital</b>: NASA GPM IMERG temprano, 30 min, servido por NASA GIBS (se pide en vivo).`,
-    `<b>Sentinel-2</b> (ESA Copernicus, AWS sentinel-cogs): mosaicos sin nubes de ${S2.imagenes.map(i => `${i.desde}–${i.hasta} (${i.tomas} tomas)`).join(" y ")}. En septiembre el cañón casi siempre está nublado: ninguna toma sola sirve, y las zonas que quedaron nubladas en todas salen transparentes.`,
+    `<b>Sentinel-2</b> (ESA Copernicus, AWS sentinel-cogs): mosaicos sin nubes de ${S2.imagenes.map(i => `${i.desde}–${i.hasta} (${i.tomas} tomas)`).join(" y ")}. En septiembre el cañón casi siempre está nublado: ninguna toma sola sirve, y las zonas que quedaron nubladas en todas salen transparentes. Un mapa de cambios antes/después se probó y se descartó: los bordes de nube daban más ruido que señal.`,
     `<b>Barrios, amenaza y ronda</b>: Alcaldía de Ibagué, MIVUC. Los barrios son los que nombró la prensa; no es una mancha de inundación medida.`,
     `<b>Impacto</b>: UNGRD (consolidado de emergencias) y Noticias RCN.`,
     `<b>Límites</b>: IDEAM publica nivel, no caudal. Las estaciones del cañón alto (Juntas, El Silencio) no tienen datos de esa noche y Batallón Rooke marcó 0 todo el tiempo (sensor dañado, en gris). No hay imágenes de radar (SAR) libres sin cuenta para esas fechas.`].map(s => `<li>${s}</li>`).join("");
@@ -523,7 +523,6 @@ function fuentes(){
     ["Familias a reubicar", "25 (Alcaldía, RCN)"], ["Fallecidos", "0"], ["Medidas", "Alerta amarilla, calamidad pública y estado de emergencia"]].map(([k, v]) => `<b>${k}</b><span>${v}</span>`).join("");
   const a = S2.imagenes.find(i => i.k === "antes"), d = S2.imagenes.find(i => i.k === "despues");
   $("#s2a").textContent = `Antes (${a.desde} – ${a.hasta})`; $("#s2d").textContent = `Después (${d.desde} – ${d.hasta})`;
-  $("#s2c").textContent = `${fmt(S2.cambios.ha, 0)} ha en todo el recorte; muchas no son de la avenida (cultivos, nubes que quedaron)`;
 }
 
 Promise.all(["ideam.json", "goes.json", "s2.json", "ibague.json"].map(f => fetch(D + f).then(r => { if (!r.ok) throw new Error(f + " " + r.status); return r.json(); })))
