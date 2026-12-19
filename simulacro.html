@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>🎬 Simulacro · Avenida torrencial del Combeima 2021 · SAT Tolima</title>
+<meta name="description" content="Repetición con datos reales de la avenida torrencial del río Combeima (Ibagué, 23 de septiembre de 2021): lluvia y nivel IDEAM, nubes GOES-16, imágenes Sentinel-2 y las alertas que SAT habría dado.">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<!--
+  🎬 Simulacro: avenida torrencial del río Combeima, 23 sep 2021 (Ibagué).
+  A replay of the real event with the data that existed that night, on a time slider (hora Colombia, UTC-5):
+  · IDEAM stations (datos.gov.co): rain every 10 min, river level (Montezuma 21217180 + other Tolima gauges), temperature,
+    humidity, wind, pressure → data/simulacro/combeima-2021/ideam.json (tools/simulacro_ideam.py).
+  · GOES-16 ABI band 13 cloud tops every 10 min (night of 22-23 sep) / hourly otherwise, from NOAA's open AWS bucket,
+    coloured PNGs → data/simulacro/combeima-2021/goes/ (tools/simulacro_goes.py).
+  · NASA IMERG satellite rain (30 min) straight from GIBS WMTS at the replay time.
+  · Sentinel-2 cloud-free mosaics before (jun-20 sep) and after (25 sep-dic 2021) + vegetation-loss map (tools/simulacro_s2.py).
+  · Alcaldía de Ibagué MIVUC: barrios named in the press as affected, POT flood hazard (Ai, Mi-BRM), ronda hídrica (ibague.json).
+  · SAT alert rules replayed: FEWS river thresholds (same UMB values as index.html) and rain 24 h ≥ 50 mm / 72 h ≥ 100 mm
+    (data/umbrales-lluvia.json defaults). Bitácora = documented facts with their source.
+  Static page: no login, no Supabase. Level values > 20 are taken as cm (older IDEAM rows) and divided by 100.
+-->
+<style>
+:root{--red:#c8102e;--ink:#1d2430;--muted:#5b6574;--line:#d9dee5;--bg:#f4f6f9;--sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font:14px/1.4 var(--sans);color:var(--ink);background:var(--bg)}
+body{display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:10px;padding:8px 12px;background:#fff;border-bottom:1px solid var(--line);padding-top:max(8px,env(safe-area-inset-top))}
+header h1{font-size:17px;margin:0;flex:1}
+header h1 small{font-weight:500;color:var(--muted);font-size:13px}
+header a{color:var(--red);text-decoration:none;font-weight:600;white-space:nowrap}
+.main{flex:1;display:flex;min-height:0}
+.mapcol{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0}
+.mapwrap{position:relative;flex:1;min-height:0}
+#map{position:absolute;inset:0}
+#side{width:400px;max-width:100%;overflow:auto;background:#fff;border-left:1px solid var(--line);padding:10px 12px 40px}
+@media (max-width:760px){.main{flex-direction:column;overflow:auto}.mapcol{flex:none}.mapwrap{flex:none;height:52vh}#side{width:auto;border-left:0;border-top:1px solid var(--line);overflow:visible}}
+.card{border:1px solid var(--line);border-radius:10px;padding:9px 10px;margin:0 0 10px}
+.card h2{font-size:14px;margin:0 0 6px}
+.hint{color:var(--muted);font-size:12.5px;margin:4px 0}
+.btn{border:1px solid #c9ced6;background:#fff;color:var(--ink);border-radius:8px;padding:6px 10px;font:inherit;font-weight:600;cursor:pointer}
+.btn.red{background:var(--red);border-color:var(--red);color:#fff}
+.btn.sm{padding:3px 8px;font-size:12.5px;font-weight:500}
+select,input{font:inherit}
+/* timeline bar under the map */
+#tl{background:#1d2430;color:#fff;padding:8px 12px 10px;display:flex;flex-direction:column;gap:6px}
+#tl .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#tl .now{font-size:18px;font-weight:700;font-variant-numeric:tabular-nums;min-width:190px}
+#tl .btn{background:#2c3646;border-color:#3d4859;color:#fff}
+#tl .btn.on{background:var(--red);border-color:var(--red)}
+#tl select{background:#2c3646;color:#fff;border:1px solid #3d4859;border-radius:7px;padding:4px 6px}
+#slider{width:100%;accent-color:#e53950}
+#ticks{position:relative;height:14px;font-size:11px;color:#aeb6c2}
+#ticks span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+#tl .flag{font-size:12px;color:#ffd54f}
+/* map overlays */
+.lgd{background:#fffffff2;border-radius:8px;padding:6px 8px;font-size:11.5px;line-height:1.35;box-shadow:0 1px 4px #0003;max-width:230px}
+.lgd b{display:block;margin-bottom:2px}
+.lgd .bar{height:9px;border-radius:3px;margin:2px 0}
+.lgd .sc{display:flex;justify-content:space-between;color:#444}
+.lluv{display:flex;align-items:center;justify-content:center;border-radius:50%;border:2px solid #fff;box-shadow:0 1px 3px #0006;font:700 11px var(--sans);color:#fff;text-shadow:0 0 2px #0008}
+.niv{background:#fff;border:2px solid #1d2430;border-radius:7px;padding:1px 5px;font:700 12px var(--sans);white-space:nowrap;box-shadow:0 1px 3px #0005;transform:translate(-50%,-50%);display:inline-block}
+.niv.amarilla{background:#ffeb3b}.niv.naranja{background:#ff9800}.niv.roja{background:#e53935;color:#fff}
+.bnom{text-align:center;background:transparent;border:0;box-shadow:none;color:#4a148c;font:700 11px var(--sans);text-shadow:0 0 3px #fff,0 0 3px #fff}
+.alerta{position:absolute;z-index:800;left:50%;top:10px;transform:translateX(-50%);padding:7px 14px;border-radius:9px;font-weight:700;box-shadow:0 2px 8px #0004;max-width:92%;text-align:center;pointer-events:none}
+.alerta.amarilla{background:#ffeb3b;color:#1d2430}.alerta.naranja{background:#ff9800;color:#1d2430}.alerta.roja{background:#e53935;color:#fff}
+/* side */
+.big{font-size:22px;font-weight:800}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:13px}
+.st{display:inline-block;padding:1px 7px;border-radius:10px;font-size:12px;font-weight:700}
+.st.verde{background:#e8f5e9;color:#1b5e20}.st.amarilla{background:#ffeb3b}.st.naranja{background:#ff9800}.st.roja{background:#e53935;color:#fff}
+#chart{width:100%;height:210px;display:block;cursor:pointer}
+.capas label{display:flex;gap:6px;align-items:flex-start;padding:3px 0;font-size:13px;cursor:pointer}
+.capas label small{color:var(--muted);display:block}
+.capas .sub{margin-left:24px}
+ol.bit{list-style:none;margin:0;padding:0}
+ol.bit li{display:flex;gap:8px;padding:5px 0;border-bottom:1px solid #eef0f3;font-size:13px;cursor:pointer}
+ol.bit li .h{flex:none;width:86px;color:var(--muted);font-variant-numeric:tabular-nums;font-size:12px}
+ol.bit li.fut{opacity:.35}
+ol.bit li.cur{background:#fff7d6}
+ol.bit li .src{font-size:11.5px;color:var(--muted)}
+ol.bit li a{color:var(--red)}
+.tag{font-size:11px;padding:0 5px;border-radius:5px;background:#eef0f3;color:#444;margin-left:4px;white-space:nowrap}
+.tag.sat{background:#fde7ea;color:#9b0d22}
+details summary{cursor:pointer;font-weight:600}
+.src2{font-size:12px;color:var(--muted)}
+.src2 li{margin:3px 0}
+@media (max-width:760px){.lgd{max-width:180px;font-size:10.5px}#ticks .md{display:none}.alerta{font-size:12px;padding:4px 9px;top:6px}#tl .now{font-size:16px;min-width:0}}
+.lgd summary{cursor:pointer;font-weight:700;list-style:none}
+#loading{position:absolute;inset:0;z-index:900;background:#fffd;display:grid;place-items:center;font-weight:700}
+</style>
+</head>
+<body>
+<header>
+  <h1>🎬 Simulacro <small>· Avenida torrencial del río Combeima, Ibagué, 23 sep 2021</small></h1>
+  <a href="index.html">← Tablero</a>
+</header>
+<div class="main">
+  <div class="mapcol">
+    <div class="mapwrap"><div id="map"></div><div class="alerta" id="alerta" hidden></div><div id="loading">Cargando datos del evento…</div></div>
+    <div id="tl">
+      <div class="row">
+        <button class="btn" id="play" type="button" title="Reproducir / pausar (barra espaciadora)">▶ Reproducir</button>
+        <button class="btn sm" id="back" type="button" title="10 minutos atrás">−10 min</button>
+        <button class="btn sm" id="fwd" type="button" title="10 minutos adelante">+10 min</button>
+        <select id="speed" title="Velocidad de la repetición">
+          <option value="10">1 h en 6 s</option>
+          <option value="30" selected>1 h en 2 s</option>
+          <option value="90">1 h en 0,7 s</option>
+        </select>
+        <span class="now" id="now">—</span>
+        <span class="flag" id="flag"></span>
+      </div>
+      <input type="range" id="slider" min="1440" max="5760" step="10" value="2520" aria-label="Momento del evento">
+      <div id="ticks"></div>
+    </div>
+  </div>
+  <aside id="side">
+    <div class="card">
+      <h2>Qué pasó</h2>
+      <div class="hint" style="color:var(--ink)">En la madrugada del jueves 23 de septiembre de 2021 un aguacero sobre la parte alta del cañón del Combeima, después de dos días de lluvia,
+        hizo crecer el río de 0,5 m a 2,8 m en cinco horas en la estación Montezuma. El agua se desbordó en barrios de Ibagué y en vías del cañón; la Alcaldía declaró
+        alerta y calamidad pública. Mueva la barra de tiempo o pulse ▶ para ver la noche como la habría visto SAT.</div>
+    </div>
+    <div class="card" id="estado">
+      <h2>En este momento</h2>
+      <div id="estadoB" class="kv"></div>
+    </div>
+    <div class="card">
+      <h2>Lluvia y nivel del río <span class="tag">toque para ir a esa hora</span></h2>
+      <canvas id="chart"></canvas>
+      <div class="hint">Barras: lluvia por hora en Cerros Noroccidentales (azul) y La Esperanza (celeste). Línea negra: nivel del Combeima en Montezuma, con los umbrales de IDEAM.
+        Franja de abajo: temperatura de los topes de nube sobre la cuenca alta (GOES-16); morado y rojo = tormenta profunda.</div>
+    </div>
+    <div class="card">
+      <h2>Bitácora del evento</h2>
+      <ol class="bit" id="bit"></ol>
+      <div class="hint"><span class="tag sat">SAT</span> = alerta que SAT habría dado con sus reglas actuales. Lo demás está documentado (fuente en cada línea).</div>
+    </div>
+    <div class="card capas" id="capas">
+      <h2>Capas</h2>
+      <label><input type="checkbox" id="cGoes" checked><span>☁️ Nubes GOES-16 (infrarrojo, cada 10 min)<small>NOAA · topes fríos = tormenta</small></span></label>
+      <label><input type="checkbox" id="cImerg"><span>🛰️ Lluvia por satélite NASA IMERG (30 min)<small>NASA GIBS · cuadrícula de ~10 km</small></span></label>
+      <label><input type="checkbox" id="cLluvia" checked><span>🌧️ Lluvia en estaciones IDEAM
+        <small>acumulada en <select id="ventana"><option value="60">la última hora</option><option value="180">3 horas</option><option value="1440" selected>24 horas</option><option value="4320">72 horas</option></select></small></span></label>
+      <label><input type="checkbox" id="cNivel" checked><span>🌊 Nivel de los ríos IDEAM<small>color = alerta FEWS de IDEAM</small></span></label>
+      <label><input type="checkbox" id="cBarrios" checked><span>🏘️ Barrios afectados (prensa)<small>aparecen cuando el río se desborda · límites MIVUC</small></span></label>
+      <label><input type="checkbox" id="cAmenaza"><span>💧 Amenaza por inundación del POT + ronda hídrica<small>Alcaldía de Ibagué, MIVUC</small></span></label>
+      <div style="margin:6px 0 2px;font-size:13px;font-weight:600">🛰️ Sentinel-2 (mosaico sin nubes)</div>
+      <label class="sub"><input type="radio" name="s2" value="" checked><span>Ninguno</span></label>
+      <label class="sub"><input type="radio" name="s2" value="antes"><span id="s2a">Antes</span></label>
+      <label class="sub"><input type="radio" name="s2" value="despues"><span id="s2d">Después</span></label>
+      <label class="sub"><input type="checkbox" id="cCambio"><span>Pérdida de vegetación entre antes y después<small id="s2c"></small></span></label>
+    </div>
+    <div class="card">
+      <h2>Impacto registrado</h2>
+      <div class="kv" id="impacto"></div>
+    </div>
+    <div class="card">
+      <details>
+        <summary>Datos, fuentes y límites</summary>
+        <ul class="src2" id="fuentes"></ul>
+      </details>
+    </div>
+  </aside>
+</div>
+<script>
+(() => {
+"use strict";
+const D = "data/simulacro/combeima-2021/";
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt = (n, d = 1) => n == null || !isFinite(n) ? "—" : n.toLocaleString("es-CO", {minimumFractionDigits:d, maximumFractionDigits:d});
+
+// ---------- time: minutes since 2021-09-20 00:00 hora Colombia ----------
+const T0 = Date.UTC(2021, 8, 20, 5, 0);          // 20 sep 00:00 local = 05:00 UTC
+const T_INI = 1440, T_FIN = 5760;                // 21 sep 00:00 → 24 sep 00:00
+const DIAS = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
+const fecha = m => { const d = new Date(T0 + m * 60000 - 5 * 3600000);
+  return `${DIAS[d.getUTCDay()]} ${d.getUTCDate()} sep ${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`; };
+const hora = m => fecha(m).replace(/^\S+ /, "");
+const utcToMin = s => (Date.UTC(+s.slice(0, 4), +s.slice(4, 6) - 1, +s.slice(6, 8), +s.slice(9, 11), +s.slice(11, 13)) - T0) / 60000;
+
+// ---------- SAT rules (same as the tablero) ----------
+const UMB = {   // FEWS IDEAM river thresholds (m), snapshot 2026-11-21 (index.html UMB)
+  "21137050":{rio:"Magdalena", a:9.555, n:10.055, r:10.555},
+  "21167060":{rio:"Cuinde", a:6.5, n:7, r:7.69},
+  "21217180":{rio:"Combeima", a:1.944, n:2.072, r:2.2},
+  "22057010":{rio:"Saldaña", a:5, n:5.5, r:6}};
+const RAIN_RULE = {1440:50, 4320:100};   // data/umbrales-lluvia.json defaults: 24 h ≥ 50 mm, 72 h ≥ 100 mm
+const nivelAlerta = (v, u) => v == null || !u ? "verde" : v >= u.r ? "roja" : v >= u.n ? "naranja" : v >= u.a ? "amarilla" : "verde";
+const ALN = {verde:"Sin alerta", amarilla:"Alerta amarilla", naranja:"Alerta naranja", roja:"Alerta roja"};
+
+let IDEAM, GOES, S2, IBG;
+const st = {t:2520, play:false, win:1440};
+
+// ---------- series helpers ----------
+const lluviaAcc = {};    // code → {t:[], c:[]} cumulative rain
+function prepLluvia(){
+  for (const [c, a] of Object.entries(IDEAM.vars.lluvia)) {
+    const t = [], cum = []; let s = 0;
+    for (const [m, v] of a) { s += v; t.push(m); cum.push(s); }
+    lluviaAcc[c] = {t, cum};
+  }
+}
+const idx = (arr, x) => { let lo = 0, hi = arr.length; while (lo < hi) { const mid = (lo + hi) >> 1; if (arr[mid] <= x) lo = mid + 1; else hi = mid; } return lo - 1; };
+const cumAt = (c, x) => { const s = lluviaAcc[c]; const i = idx(s.t, x); return i < 0 ? 0 : s.cum[i]; };
+const lluvia = (c, t, w) => Math.max(0, cumAt(c, t) - cumAt(c, t - w));
+const nivelVal = v => v > 20 ? v / 100 : v;    // older IDEAM rows in cm
+function serieAt(v, c, t, interp = false, maxGap = 120){
+  const a = IDEAM.vars[v]?.[c]; if (!a?.length) return null;
+  const ts = a.map(x => x[0]);
+  const i = idx(ts, t); if (i < 0) return null;
+  const [m0, v0] = a[i];
+  if (t - m0 > maxGap) return null;
+  if (interp && i + 1 < a.length && a[i + 1][0] - m0 <= maxGap) { const [m1, v1] = a[i + 1]; return v0 + (v1 - v0) * (t - m0) / (m1 - m0); }
+  return v0;
+}
+const nivelAt = (c, t) => { const v = serieAt("nivel", c, t, true, 130); return v == null ? null : nivelVal(v); };
+
+// ---------- map ----------
+const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/";
+const map = L.map("map", {zoomControl:true, maxZoom:19}).setView([4.42, -75.28], 10);
+const bases = {
+  "Imagen satelital (Esri)": L.layerGroup([L.tileLayer(ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}", {maxZoom:19,
+      attribution:"Imágenes © Esri — Esri, Vantor (Maxar), Earthstar Geographics, Airbus DS, USDA, USGS, IGN"}),
+    L.tileLayer(ESRI + "Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", {maxZoom:19})]),
+  "OpenStreetMap": L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {maxZoom:19, attribution:"© OpenStreetMap"}),
+  "OpenTopoMap (relieve)": L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", {subdomains:"abc", maxZoom:17, attribution:"© OpenTopoMap (CC-BY-SA) · © OpenStreetMap"})};
+bases["OpenStreetMap"].addTo(map);
+L.control.layers(bases, null, {position:"topright"}).addTo(map);
+L.control.scale({imperial:false}).addTo(map);
+window.simMap = map;   // for the console / tests
+map.createPane("s2").style.zIndex = 250;
+map.createPane("nubes").style.zIndex = 380;
+map.createPane("ibg").style.zIndex = 390;
+
+// legend
+const lgd = L.control({position:"bottomleft"});
+lgd.onAdd = () => { const d = L.DomUtil.create("div", "lgd"); d.id = "lgd"; L.DomEvent.disableClickPropagation(d); return d; };
+lgd.addTo(map);
+function leyenda(){
+  const h = [];
+  if ($("#cGoes").checked) h.push(`<b>☁️ Topes de nube (°C)</b><div class="bar" style="background:linear-gradient(90deg,#fff,#c828c8,#dc141e,#f57814,#fae628,#28c850,#285ae6,#78c8ff,#bbb)"></div><div class="sc"><span>−110</span><span>−65</span><span>−40</span><span>−23</span><span>+17</span></div>`);
+  if ($("#cLluvia").checked) h.push(`<b style="margin-top:4px">🌧️ Lluvia (mm, ${esc($("#ventana").selectedOptions[0].text)})</b><div class="bar" style="background:linear-gradient(90deg,#9e9e9e,#81d4fa,#1e88e5,#43a047,#fdd835,#fb8c00,#e53935,#8e24aa)"></div><div class="sc"><span>0</span><span>1</span><span>5</span><span>10</span><span>20</span><span>50</span><span>100</span></div>`);
+  if ($("#cImerg").checked) h.push(`<b style="margin-top:4px">🛰️ IMERG (mm/h)</b><div class="bar" style="background:linear-gradient(90deg,#4bd0f4,#1a64c8,#14a514,#ffe600,#ff8c00,#e60000,#c800c8)"></div><div class="sc"><span>0,1</span><span>1</span><span>5</span><span>20</span><span>50+</span></div>`);
+  if ($("#cNivel").checked) h.push(`<b style="margin-top:4px">🌊 Nivel del río</b><span class="niv" style="transform:none">verde</span> <span class="niv amarilla" style="transform:none">amarilla</span> <span class="niv naranja" style="transform:none">naranja</span> <span class="niv roja" style="transform:none">roja</span>`);
+  const abierto = $("#lgd details")?.open ?? innerWidth > 760;
+  $("#lgd").innerHTML = `<details${abierto ? " open" : ""}><summary>Leyenda</summary>${h.join("")}</details>`;
+  $("#lgd").style.display = h.length ? "" : "none";
+}
+
+// GOES cloud overlay
+let goesLayer = null, goesFrames = [];
+function goesFrame(t){ let f = null; for (const g of goesFrames) { if (g.m <= t) f = g; else break; } return f && t - f.m <= 70 ? f : null; }
+const preload = new Map();
+function precargar(t){ for (const g of goesFrames) if (g.m > t && g.m < t + 120 && !preload.has(g.t)) { const im = new Image(); im.src = D + "goes/" + g.t + ".png"; preload.set(g.t, im); } }
+
+// IMERG (GIBS) overlay
+let imergLayer = null, imergT = "";
+const imergTime = t => { const mm = Math.floor(t / 30) * 30; const d = new Date(T0 + mm * 60000); return d.toISOString().slice(0, 19) + "Z"; };
+
+// stations
+const capaLluvia = L.layerGroup(), capaNivel = L.layerGroup();
+const mk = {};
+const colLluvia = mm => mm <= 0 ? "#9e9e9e" : mm < 1 ? "#81d4fa" : mm < 5 ? "#1e88e5" : mm < 10 ? "#43a047" : mm < 20 ? "#fdd835" : mm < 50 ? "#fb8c00" : mm < 100 ? "#e53935" : "#8e24aa";
+function crearEstaciones(){
+  for (const c of Object.keys(IDEAM.vars.lluvia)) {
+    const e = IDEAM.est[c]; if (!e?.lat) continue;
+    const m = L.marker([e.lat, e.lon], {icon:L.divIcon({className:"", html:"", iconSize:[0, 0]}), zIndexOffset:500})
+      .bindPopup(() => popup(c), {maxWidth:300});
+    mk["r" + c] = m; capaLluvia.addLayer(m);
+  }
+  for (const c of Object.keys(IDEAM.vars.nivel)) {
+    const e = IDEAM.est[c]; if (!e?.lat) continue;
+    const m = L.marker([e.lat, e.lon], {icon:L.divIcon({className:"", html:"", iconSize:[0, 0]}), zIndexOffset:800}).bindPopup(() => popup(c), {maxWidth:300});
+    mk["n" + c] = m; capaNivel.addLayer(m);
+  }
+}
+function popup(c){
+  const e = IDEAM.est[c], t = st.t, r = [];
+  r.push(`<b>${esc(e.n)}</b><div class="hint" style="margin:0">${esc(e.mun || "")} · IDEAM ${esc(c)}${e.alt ? ` · ${fmt(e.alt, 0)} m s. n. m.` : ""}</div><div class="hint" style="margin:0 0 4px">${esc(fecha(t))}</div>`);
+  if (IDEAM.vars.lluvia[c]) r.push(`🌧️ Lluvia: <b>${fmt(lluvia(c, t, 10))}</b> mm en 10 min · ${fmt(lluvia(c, t, 60))} en 1 h · ${fmt(lluvia(c, t, 1440))} en 24 h · ${fmt(lluvia(c, t, 4320))} en 72 h`);
+  if (IDEAM.vars.nivel[c]) { const v = nivelAt(c, t), u = UMB[c];
+    r.push(`🌊 Nivel: <b>${fmt(v, 2)} m</b>${u ? ` · <span class="st ${nivelAlerta(v, u)}">${ALN[nivelAlerta(v, u)]}</span><div class="hint" style="margin:0">Umbrales IDEAM: amarilla ${fmt(u.a, 2)} · naranja ${fmt(u.n, 2)} · roja ${fmt(u.r, 2)} m</div>` : ""}`); }
+  const vs = [["temp", "🌡️ Temperatura", "°C", 1], ["hum", "💧 Humedad", "%", 0], ["vvel", "🌬️ Viento", "m/s", 1], ["pres", "⏲️ Presión", "hPa", 1]];
+  for (const [k, n, u, d] of vs) { const v = serieAt(k, c, t, false, 70); if (v != null) r.push(`${n}: ${fmt(v, d)} ${u}`); }
+  return r.join("<br>");
+}
+function pintarEstaciones(){
+  const t = st.t, w = st.win;
+  for (const c of Object.keys(IDEAM.vars.lluvia)) {
+    const m = mk["r" + c]; if (!m) continue;
+    const tiene = IDEAM.vars.lluvia[c].length > 0 || lluviaAcc[c];
+    const v = lluvia(c, t, w), sz = Math.round(Math.min(46, 18 + Math.sqrt(v) * 3.2));
+    const muerta = c === "21215180";   // Batallón Rooke reported 0 the whole event (sensor out)
+    m.setIcon(L.divIcon({className:"", iconSize:[sz, sz], iconAnchor:[sz / 2, sz / 2],
+      html:`<div class="lluv" style="width:${sz}px;height:${sz}px;background:${muerta ? "#bdbdbd" : colLluvia(v)}" title="${esc(IDEAM.est[c].n)}">${muerta ? "×" : v >= 0.5 ? fmt(v, v >= 10 ? 0 : 1) : ""}</div>`}));
+  }
+  for (const c of Object.keys(IDEAM.vars.nivel)) {
+    const m = mk["n" + c]; if (!m) continue;
+    const v = nivelAt(c, t), a = nivelAlerta(v, UMB[c]);
+    m.setIcon(L.divIcon({className:"", iconSize:[0, 0], html:`<span class="niv ${UMB[c] ? a : ""}" title="${esc(IDEAM.est[c].n)}">🌊 ${v == null ? "—" : fmt(v, 2) + " m"}</span>`}));
+  }
+  for (const k in mk) if (mk[k].isPopupOpen()) mk[k].setPopupContent(popup(k.slice(1)));
+}
+
+// Ibagué layers
+let capaBarrios, capaAmenaza;
+function crearIbague(){
+  capaBarrios = L.geoJSON(IBG.barrios, {pane:"ibg", style:{color:"#6a1b9a", weight:2, fillColor:"#ab47bc", fillOpacity:.35},
+    onEachFeature:(f, l) => { l.bindPopup(`<b>🏘️ ${esc(f.properties.n)}</b><br>Comuna ${esc(f.properties.c)} · Ibagué<div class="hint">Barrio nombrado en la prensa como afectado el 23 sep 2021 (Noticias RCN). Límite: Alcaldía de Ibagué (MIVUC).</div>`); }});
+  // barrio names on the map only when zoomed in (they pile up otherwise)
+  const nombres = L.layerGroup();
+  for (const f of IBG.barrios.features) { const c = L.geoJSON(f).getBounds().getCenter();
+    nombres.addLayer(L.marker(c, {interactive:false, icon:L.divIcon({className:"bnom", html:esc(f.properties.n), iconSize:[110, 14], iconAnchor:[55, 7]})})); }
+  const verNombres = () => { if (map.hasLayer(capaBarrios) && map.getZoom() >= 14) nombres.addTo(map); else map.removeLayer(nombres); };
+  map.on("zoomend layeradd layerremove", verNombres);
+  capaAmenaza = L.layerGroup([
+    L.geoJSON(IBG.amenaza_inundacion, {pane:"ibg", style:f => ({color:f.properties.s === "Ai" ? "#0d47a1" : "#42a5f5", weight:1, fillOpacity:.35}),
+      onEachFeature:(f, l) => l.bindPopup(`<b>💧 Amenaza ${f.properties.s === "Ai" ? "alta" : "media"} por inundación</b><div class="hint">POT de Ibagué (MIVUC)</div>`)}),
+    L.geoJSON(IBG.ronda, {pane:"ibg", style:{color:"#00acc1", weight:1, fillColor:"#4dd0e1", fillOpacity:.25}, interactive:false})]);
+}
+
+// Sentinel-2
+let s2Layer = null, s2Cambio = null;
+
+// ---------- SAT alert replay ----------
+const eventos = [];
+function calcularAlertas(){
+  // river thresholds
+  for (const c of Object.keys(UMB)) {
+    if (!IDEAM.vars.nivel[c]) continue;
+    let prev = "verde";
+    for (let t = T_INI; t <= T_FIN; t += 10) {
+      const v = nivelAt(c, t), a = nivelAlerta(v, UMB[c]);
+      const ord = ["verde", "amarilla", "naranja", "roja"];
+      if (ord.indexOf(a) > ord.indexOf(prev)) eventos.push({t, sat:true, nivel:a, txt:`${ALN[a]} por nivel del río ${UMB[c].rio} en ${IDEAM.est[c].n}: ${fmt(v, 2)} m (umbral ${fmt(UMB[c][a[0]], 2)} m)`});
+      if (v != null) prev = a;
+    }
+  }
+  // rain thresholds
+  for (const c of Object.keys(IDEAM.vars.lluvia)) {
+    if (IDEAM.est[c]?.mun !== "Ibagué" || c === "21215180") continue;   // bitácora: only the Ibagué gauges (Batallón Rooke was out)
+    for (const [w, lim] of Object.entries(RAIN_RULE)) {
+      let on = false;
+      for (let t = T_INI; t <= T_FIN; t += 10) {
+        const v = lluvia(c, t, +w);
+        if (!on && v >= lim) { eventos.push({t, sat:true, nivel:"amarilla", lluvia:true, txt:`Alerta de lluvia: ${fmt(v, 0)} mm en ${+w / 60} h en ${IDEAM.est[c].n} (${IDEAM.est[c].mun}); umbral ${lim} mm`}); on = true; }
+        if (on && v < lim * 0.8) on = false;
+      }
+    }
+  }
+  // documented facts (source on each)
+  const RCN1 = "https://www.noticiasrcn.com/colombia/grave-emergencia-en-ibague-por-desbordamiento-del-rio-combeima-388539";
+  const RCN2 = "https://www.noticiasrcn.com/colombia/alerta-amarilla-es-decretada-en-ibague-por-desbordamiento-del-rio-comb-388565";
+  const d21 = Object.fromEntries(["21215501", "21215160"].map(c => [c, lluvia(c, 2880, 1440)]));
+  eventos.push(
+    {t:2870, txt:`Termina el 21 sep con ${fmt(d21["21215501"], 0)} mm en La Esperanza y ${fmt(d21["21215160"], 0)} mm en Cerros Noroccidentales: el suelo de la cuenca queda saturado.`, src:"IDEAM"},
+    {t:3840, txt:"Primer pulso del río: el Combeima sube de 0,40 a 0,76 m en Montezuma en una hora y vuelve a bajar.", src:"IDEAM, nivel Montezuma"},
+    {t:4390, txt:"Empieza a llover en Cerros Noroccidentales (1.946 m), sobre el cañón.", src:"IDEAM, lluvia 10 min"},
+    {t:4450, txt:"Aguacero: 55 mm en 100 minutos en Cerros Noroccidentales, hasta 7,2 mm cada 10 minutos.", src:"IDEAM, lluvia 10 min"},
+    {t:4470, txt:"GOES-16 ve topes de nube a −76 °C sobre la cuenca alta del Combeima: tormenta profunda.", src:"NOAA GOES-16, banda 13"},
+    {t:4620, txt:"Pico del río: 2,84 m en Montezuma, 0,64 m por encima del umbral rojo.", src:"IDEAM, nivel Montezuma"},
+    {t:4740, txt:"Segundo pico: 2,81 m. El río se desborda en barrios de Ibagué (Industrial, Baltazar, Santofimio, Uribe Uribe, La Isla, Matallana, Yuldaima…) y afecta vías en Ramos y Astilleros, El Retiro y La María. Hora exacta del desborde no publicada.", src:"RCN", url:RCN2, aprox:true},
+    {t:5129, txt:"Reporte preliminar: unos siete barrios inundados y 23 viviendas arrastradas; solo en el barrio Industrial, al menos 50 casas inundadas.", src:"Noticias RCN 13:29", url:RCN1},
+    {t:5250, txt:"Alcaldía: alerta amarilla, calamidad pública y estado de emergencia; 25 familias deben ser reubicadas. «El río no se desbordaba así en la ciudad desde hace unos 20 años».", src:"Noticias RCN 15:30", url:RCN2},
+    {t:5700, txt:"Balance UNGRD del día: creciente súbita en Ibagué, 2.000 personas afectadas y 259 viviendas destruidas o averiadas, sin fallecidos.", src:"UNGRD, consolidado de emergencias"});
+  eventos.sort((a, b) => a.t - b.t);
+}
+function bitacora(){
+  $("#bit").innerHTML = eventos.map((e, i) => `<li data-i="${i}" data-t="${e.t}"><span class="h">${e.aprox ? "≈ " : ""}${esc(fecha(e.t))}</span><span>${e.sat ? `<span class="tag sat">SAT</span> ` : ""}${esc(e.txt)}${e.src ? `<br><span class="src">${e.url ? `<a href="${esc(e.url)}" target="_blank" rel="noopener">${esc(e.src)}</a>` : esc(e.src)}</span>` : ""}</span></li>`).join("");
+  $("#bit").onclick = ev => { const li = ev.target.closest("li"); if (li && !ev.target.closest("a")) ir(+li.dataset.t); };
+}
+
+// ---------- chart ----------
+const MONT = "21217180", CERROS = "21215160", ESP = "21215501";
+function chart(){
+  const cv = $("#chart"), dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+  cv.width = W * dpr; cv.height = H * dpr;
+  const g = cv.getContext("2d"); g.scale(dpr, dpr); g.clearRect(0, 0, W, H);
+  const L0 = 34, R0 = 40, top = 8, band = 14, bot = H - 22 - band - 4;
+  const X = t => L0 + (t - T_INI) / (T_FIN - T_INI) * (W - L0 - R0);
+  // rain bars (hourly)
+  const rmax = 40, Yr = mm => bot - Math.min(mm, rmax) / rmax * (bot - top);
+  for (const [c, col, off] of [[ESP, "#81d4fa", 0], [CERROS, "#1e88e5", 0]]) {
+    g.fillStyle = col;
+    for (let t = T_INI; t < T_FIN; t += 60) { const v = lluvia(c, t + 60, 60); if (v > 0) { const x = X(t) + off, w = Math.max(1, X(t + 60) - X(t) - 0.5); g.fillRect(x, Yr(v), w, bot - Yr(v)); } }
+  }
+  // level line + thresholds
+  const lmax = 3, Yl = v => bot - v / lmax * (bot - top);
+  const u = UMB[MONT];
+  for (const [v, col] of [[u.a, "#fbc02d"], [u.n, "#fb8c00"], [u.r, "#e53935"]]) { g.strokeStyle = col; g.setLineDash([4, 3]); g.beginPath(); g.moveTo(L0, Yl(v)); g.lineTo(W - R0, Yl(v)); g.stroke(); }
+  g.setLineDash([]); g.strokeStyle = "#1d2430"; g.lineWidth = 2; g.beginPath();
+  let first = true;
+  for (const [m, v] of IDEAM.vars.nivel[MONT]) { if (m < T_INI || m > T_FIN) continue; const x = X(m), y = Yl(nivelVal(v)); first ? g.moveTo(x, y) : g.lineTo(x, y); first = false; }
+  g.stroke(); g.lineWidth = 1;
+  // axes labels
+  g.fillStyle = "#5b6574"; g.font = "10px system-ui";
+  g.textAlign = "right"; for (const v of [0, 1, 2, 3]) g.fillText(v + " m", L0 - 4, Yl(v) + 3);
+  g.textAlign = "left"; for (const mm of [0, 20, 40]) g.fillText(mm + " mm", W - R0 + 3, Yr(mm) + 3);
+  g.textAlign = "center";
+  for (let t = T_INI; t <= T_FIN; t += 720) { const x = X(t); g.fillText(t % 1440 === 0 ? fecha(t).slice(0, 9) : "12:00", x, H - 6); g.strokeStyle = "#e3e7ec"; g.beginPath(); g.moveTo(x, top); g.lineTo(x, bot); g.stroke(); }
+  // cloud-top band
+  const yb = bot + 4;
+  for (const f of goesFrames) { if (f.c == null) continue; g.fillStyle = colorTope(f.c); g.fillRect(X(f.m), yb, Math.max(1.5, X(f.m + (f.dur || 10)) - X(f.m) + 0.5), band); }
+  // cursor
+  g.strokeStyle = "#c8102e"; g.lineWidth = 2; g.beginPath(); g.moveTo(X(st.t), top); g.lineTo(X(st.t), yb + band); g.stroke(); g.lineWidth = 1;
+  cv.onclick = ev => { const r = cv.getBoundingClientRect(); const t = T_INI + (ev.clientX - r.left - L0) / (W - L0 - R0) * (T_FIN - T_INI); ir(Math.round(t / 10) * 10); };
+}
+function colorTope(c){
+  const p = [[17, [187, 187, 187]], [-23, [120, 200, 255]], [-38, [40, 90, 230]], [-48, [40, 200, 80]], [-58, [250, 230, 40]], [-68, [245, 120, 20]], [-78, [220, 20, 30]], [-93, [200, 40, 200]]];
+  if (c >= p[0][0]) return "rgb(230,233,237)";
+  for (let i = 1; i < p.length; i++) if (c >= p[i][0]) { const [a, ca] = p[i - 1], [b, cb] = p[i], f = (a - c) / (a - b); return `rgb(${ca.map((v, k) => Math.round(v + (cb[k] - v) * f)).join(",")})`; }
+  return "rgb(200,40,200)";
+}
+
+// ---------- state panel ----------
+function estado(){
+  const t = st.t, v = nivelAt(MONT, t), a = nivelAlerta(v, UMB[MONT]);
+  const g = goesFrame(t);
+  const activos = eventos.filter(e => e.sat && e.t <= t);
+  const r = [
+    ["🌊 Combeima (Montezuma)", `<span class="big">${fmt(v, 2)} m</span> <span class="st ${a}">${ALN[a]}</span>`],
+    ["🌧️ Cerros Noroccid.", `${fmt(lluvia(CERROS, t, 60))} mm última hora · ${fmt(lluvia(CERROS, t, 1440), 0)} mm en 24 h`],
+    ["🌧️ La Esperanza", `${fmt(lluvia(ESP, t, 60))} mm última hora · ${fmt(lluvia(ESP, t, 1440), 0)} mm en 24 h`],
+    ["☁️ Topes de nube", g?.c != null ? `${fmt(g.c, 0)} °C sobre la cuenca alta (GOES-16 ${esc(hora(g.m))})` : "—"],
+    ["🔔 Alertas SAT", activos.length ? `${activos.length} hasta ahora; la primera: ${esc(fecha(activos[0].t))}` : "ninguna todavía"]];
+  $("#estadoB").innerHTML = r.map(([k, h]) => `<b>${k}</b><span>${h}</span>`).join("");
+  const banner = $("#alerta");
+  if (a !== "verde") { banner.hidden = false; banner.className = "alerta " + a; banner.textContent = `${ALN[a]} · río Combeima en Montezuma ${fmt(v, 2)} m`; }
+  else banner.hidden = true;
+}
+
+// ---------- render ----------
+let lastGoes = "";
+function render(){
+  const t = st.t;
+  $("#now").textContent = fecha(t);
+  $("#slider").value = t;
+  // GOES
+  const g = goesFrame(t);
+  if ($("#cGoes").checked && g) {
+    const url = D + "goes/" + g.t + ".png";
+    if (!goesLayer) goesLayer = L.imageOverlay(url, GOES.bounds, {pane:"nubes", opacity:.62, interactive:false}).addTo(map);
+    else if (lastGoes !== url) goesLayer.setUrl(url);
+    if (!map.hasLayer(goesLayer)) goesLayer.addTo(map);
+    lastGoes = url; precargar(t);
+    $("#flag").textContent = `☁️ GOES-16 ${hora(g.m)}`;
+  } else { if (goesLayer && map.hasLayer(goesLayer)) map.removeLayer(goesLayer); $("#flag").textContent = ""; }
+  // IMERG
+  if ($("#cImerg").checked) {
+    const it = imergTime(t);
+    if (it !== imergT) { if (imergLayer) map.removeLayer(imergLayer);
+      imergLayer = L.tileLayer(`https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/IMERG_Precipitation_Rate_30min/default/${it}/GoogleMapsCompatible_Level6/{z}/{y}/{x}.png`,
+        {pane:"nubes", maxNativeZoom:6, maxZoom:19, opacity:.75, attribution:"NASA GIBS · GPM IMERG"}).addTo(map); imergT = it; }
+  } else if (imergLayer) { map.removeLayer(imergLayer); imergLayer = null; imergT = ""; }
+  // stations
+  if ($("#cLluvia").checked) capaLluvia.addTo(map); else map.removeLayer(capaLluvia);
+  if ($("#cNivel").checked) capaNivel.addTo(map); else map.removeLayer(capaNivel);
+  pintarEstaciones();
+  // barrios: show once the river is over the red threshold (≈ when it left its bed in the city)
+  const desborde = t >= 4620;
+  if ($("#cBarrios").checked && desborde) capaBarrios.addTo(map); else map.removeLayer(capaBarrios);
+  if ($("#cAmenaza").checked) capaAmenaza.addTo(map); else map.removeLayer(capaAmenaza);
+  // bitácora
+  let cur = -1; eventos.forEach((e, i) => { if (e.t <= t) cur = i; });
+  document.querySelectorAll("#bit li").forEach(li => { const i = +li.dataset.i; li.classList.toggle("fut", eventos[i].t > t); li.classList.toggle("cur", i === cur); });
+  estado(); chart();
+}
+function ir(t){ st.t = Math.max(T_INI, Math.min(T_FIN, t)); render(); }
+
+// ---------- playback ----------
+let raf = 0, lastTs = 0, acc = 0;
+function tick(ts){
+  if (!st.play) return;
+  if (lastTs) { acc += (ts - lastTs) / 1000 * +$("#speed").value * 1; }   // simulated minutes per real second
+  lastTs = ts;
+  if (acc >= 10) { const n = Math.floor(acc / 10) * 10; acc -= n; st.t += n; if (st.t >= T_FIN) { st.t = T_FIN; pausar(); } render(); }
+  raf = requestAnimationFrame(tick);
+}
+function reproducir(){ if (st.t >= T_FIN) st.t = T_INI; st.play = true; lastTs = 0; acc = 0; $("#play").textContent = "⏸ Pausa"; $("#play").classList.add("on"); raf = requestAnimationFrame(tick); }
+function pausar(){ st.play = false; cancelAnimationFrame(raf); $("#play").textContent = "▶ Reproducir"; $("#play").classList.remove("on"); }
+$("#play").onclick = () => st.play ? pausar() : reproducir();
+$("#back").onclick = () => ir(st.t - 10);
+$("#fwd").onclick = () => ir(st.t + 10);
+$("#slider").oninput = e => ir(+e.target.value);
+document.addEventListener("keydown", e => { if (e.target.matches("input,select,textarea")) return;
+  if (e.code === "Space") { e.preventDefault(); st.play ? pausar() : reproducir(); }
+  else if (e.key === "ArrowRight") ir(st.t + 10); else if (e.key === "ArrowLeft") ir(st.t - 10); });
+for (const id of ["cGoes", "cImerg", "cLluvia", "cNivel", "cBarrios", "cAmenaza"]) $("#" + id).onchange = () => { leyenda(); render(); };
+$("#ventana").onchange = e => { st.win = +e.target.value; leyenda(); render(); };
+document.querySelectorAll('input[name="s2"]').forEach(r => r.onchange = () => {
+  if (s2Layer) { map.removeLayer(s2Layer); s2Layer = null; }
+  const im = S2.imagenes.find(i => i.k === r.value);
+  if (r.checked && im) { s2Layer = L.imageOverlay(D + im.img, S2.bounds, {pane:"s2", interactive:false}).addTo(map); if (map.getZoom() < 11) map.fitBounds(S2.bounds); }
+});
+$("#cCambio").onchange = e => { if (s2Cambio) { map.removeLayer(s2Cambio); s2Cambio = null; }
+  if (e.target.checked) s2Cambio = L.imageOverlay(D + S2.cambios.img, S2.bounds, {pane:"s2", interactive:false, className:"s2c"}).addTo(map); };
+addEventListener("resize", () => chart());
+
+function ticks(){
+  const h = [];
+  for (let t = T_INI; t <= T_FIN; t += 720) h.push(`<span style="left:${(t - T_INI) / (T_FIN - T_INI) * 100}%;${t === T_INI ? "transform:none" : t === T_FIN ? "transform:translateX(-100%)" : ""}">${t % 1440 === 0 ? fecha(t).slice(0, 9) : "12:00"}</span>`.replace("<span", t % 1440 ? '<span class="md"' : "<span"));
+  $("#ticks").innerHTML = h.join("");
+}
+
+function fuentes(){
+  const n = Object.keys(IDEAM.vars.lluvia).length, nn = Object.keys(IDEAM.vars.nivel).length;
+  $("#fuentes").innerHTML = [
+    `<b>IDEAM</b> vía datos.gov.co: lluvia cada 10 min (${n} estaciones del Tolima), nivel de ${nn} ríos (cada hora), temperatura, humedad, viento y presión, 20-25 sep 2021. Hora Colombia.`,
+    `<b>Umbrales de nivel</b>: IDEAM FEWS (los mismos del tablero). <b>Alertas de lluvia</b>: reglas de SAT (24 h ≥ 50 mm, 72 h ≥ 100 mm).`,
+    `<b>Nubes</b>: NOAA GOES-16 ABI banda 13 (10,3 µm), disco completo, cada 10 min del 22 sep 18:00 al 23 sep 12:00 y cada hora el resto (${goesFrames.length} imágenes), bucket abierto noaa-goes16 en AWS.`,
+    `<b>Lluvia satelital</b>: NASA GPM IMERG temprano, 30 min, servido por NASA GIBS (se pide en vivo).`,
+    `<b>Sentinel-2</b> (ESA Copernicus, AWS sentinel-cogs): mosaicos sin nubes de ${S2.imagenes.map(i => `${i.desde}–${i.hasta} (${i.tomas} tomas)`).join(" y ")}. En septiembre el cañón casi siempre está nublado: ninguna toma sola sirve, y las zonas que quedaron nubladas en todas salen transparentes.`,
+    `<b>Barrios, amenaza y ronda</b>: Alcaldía de Ibagué, MIVUC. Los barrios son los que nombró la prensa; no es una mancha de inundación medida.`,
+    `<b>Impacto</b>: UNGRD (consolidado de emergencias) y Noticias RCN.`,
+    `<b>Límites</b>: IDEAM publica nivel, no caudal. Las estaciones del cañón alto (Juntas, El Silencio) no tienen datos de esa noche y Batallón Rooke marcó 0 todo el tiempo (sensor dañado, en gris). No hay imágenes de radar (SAR) libres sin cuenta para esas fechas.`].map(s => `<li>${s}</li>`).join("");
+  $("#impacto").innerHTML = [["Personas afectadas", "2.000 (UNGRD)"], ["Viviendas destruidas o averiadas", "259 (UNGRD)"], ["Viviendas arrastradas", "23 (reporte preliminar, RCN)"],
+    ["Familias a reubicar", "25 (Alcaldía, RCN)"], ["Fallecidos", "0"], ["Medidas", "Alerta amarilla, calamidad pública y estado de emergencia"]].map(([k, v]) => `<b>${k}</b><span>${v}</span>`).join("");
+  const a = S2.imagenes.find(i => i.k === "antes"), d = S2.imagenes.find(i => i.k === "despues");
+  $("#s2a").textContent = `Antes (${a.desde} – ${a.hasta})`; $("#s2d").textContent = `Después (${d.desde} – ${d.hasta})`;
+  $("#s2c").textContent = `${fmt(S2.cambios.ha, 0)} ha en todo el recorte; muchas no son de la avenida (cultivos, nubes que quedaron)`;
+}
+
+Promise.all(["ideam.json", "goes.json", "s2.json", "ibague.json"].map(f => fetch(D + f).then(r => { if (!r.ok) throw new Error(f + " " + r.status); return r.json(); })))
+  .then(([i, g, s, b]) => {
+    IDEAM = i; GOES = g; S2 = s; IBG = b;
+    goesFrames = GOES.frames.map(f => ({t:f.t, m:utcToMin(f.t), c:f.tmin_cuenca_c}));
+    goesFrames.forEach((f, k) => f.dur = k + 1 < goesFrames.length ? goesFrames[k + 1].m - f.m : 60);
+    prepLluvia(); crearEstaciones(); crearIbague(); calcularAlertas(); bitacora(); ticks(); fuentes(); leyenda();
+    $("#loading").remove();
+    const q = new URLSearchParams(location.search).get("t");
+    ir(q ? +q : 4320);   // 23 sep 00:00
+  })
+  .catch(e => { $("#loading").textContent = "No se pudieron cargar los datos: " + e.message; });
+})();
+</script>
+</body>
+</html>
