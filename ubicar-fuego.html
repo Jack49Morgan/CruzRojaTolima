@@ -152,17 +152,19 @@ details summary{cursor:pointer;font-weight:600;font-size:13px}
 
     <section class="step" id="s5">
       <h2>💾 Líneas guardadas y cruces</h2>
-      <p class="hint">Cada línea que marca queda guardada aquí (en este navegador, un año). Toque 👁 para analizarla de nuevo. Una segunda línea desde otro sitio (otra persona, o usted desde otro lugar) cruza la primera y fija el punto mejor.</p>
+      <p id="nube2" class="hint"></p>
+      <p class="hint">Toque 👁 en una línea para analizarla de nuevo. Una segunda línea desde otro sitio (otra persona, o usted desde otro lugar) cruza la primera y fija el punto mejor.</p>
       <ul class="lst" id="lineList"></ul>
       <div id="crossInfo" class="hint"></div>
-      <div class="row" style="margin-top:8px">
-        <button class="btn sm" id="sendAll" type="button">📲 Pasar todas al computador</button>
+      <details style="margin-top:8px"><summary>Descargar o pasar sin cuenta</summary>
+      <div class="row">
+        <button class="btn sm" id="sendAll" type="button">📲 Enlace con todas</button>
         <button class="btn sm" id="dlKml" type="button">⬇️ KML (Google Earth)</button>
         <button class="btn sm" id="dlGeo" type="button">⬇️ GeoJSON (QGIS)</button>
         <button class="btn sm" id="dlCsv" type="button">⬇️ CSV (Excel)</button>
         <label class="btn sm" style="display:inline-block">📂 Abrir archivo<input id="upFile" type="file" accept=".geojson,.json,application/geo+json,application/json" hidden></label>
       </div>
-      <p class="hint">«Pasar todas» crea un enlace con todas las líneas: envíeselo por WhatsApp o correo y ábralo en el computador. El GeoJSON descargado se puede volver a abrir aquí con 📂.</p>
+      <p class="hint">Con su cuenta no hace falta: todo se guarda solo. «Enlace con todas» sirve para pasar las líneas a otra persona; el GeoJSON descargado se puede volver a abrir aquí con 📂.</p></details>
     </section>
 
     <p class="hint">Relieve: Terrain Tiles (AWS / Mapzen, ~19 m; no incluye árboles ni edificios). Se considera la curvatura de la Tierra y la refracción del aire. Focos de calor: NASA FIRMS y GOES. Todo queda guardado solo en este navegador.</p>
@@ -647,7 +649,7 @@ let nubeOK = false, nubeT = 0, nubeBusy = false;
 let SNAP = {}, nubeK = "";   // per account: {linea:{id:json}, punto:{…}}; missing = never synced on this device
 const items = tipo => tipo === "linea" ? lines : obsList;
 const limpio = (tipo, x) => { if (tipo !== "linea") return x; const {mine, shared, ...r} = x; return r; };
-const nubeMsg = (t, cls = "hint") => { $("#nubeTxt").className = cls; $("#nubeTxt").textContent = t; };
+const nubeMsg = (t, cls = "hint") => { for (const el of [$("#nubeTxt"), $("#nube2")]) { el.className = cls; el.textContent = t; } $("#nube2").append(" "); if (!nubeOK && !/Trayendo/.test(t)) { const b = document.createElement("button"); b.className = "btn sm"; b.type = "button"; b.textContent = IncStore?.user?.() ? "Reintentar" : "🔐 Ingresar"; b.onclick = () => IncStore.user() ? nubeIniciar() : ($("#nube").scrollIntoView({behavior:"smooth"}), $("#nubeIn").click()); $("#nube2").append(b); } };
 function nubeLuego(){ if (!nubeOK) return; clearTimeout(nubeT); nubeT = setTimeout(nubeSubir, 900); }
 async function nubeSubir(){ if (!nubeOK || nubeBusy) return nubeLuego(); nubeBusy = true;
   try { const sb = IncStore.client;
@@ -657,7 +659,7 @@ async function nubeSubir(){ if (!nubeOK || nubeBusy) return nubeLuego(); nubeBus
       if (put.length) { const {error} = await sb.from("ubicar_distancia").upsert(put, {onConflict:"user_id,tipo,id"}); if (error) throw error; }
       if (del.length) { const {error} = await sb.from("ubicar_distancia").delete().eq("tipo", tipo).in("id", del); if (error) throw error; }
       SNAP[tipo] = now; LS.set(nubeK + tipo, now); }
-    nubeMsg(`☁️ Guardado en su cuenta (${IncStore.handle() || IncStore.user()}) · ${lines.length} líneas, ${obsList.length} puntos`, "hint ok");
+    nubeMsg(`☁️ Todo se guarda solo en su cuenta (${IncStore.handle() || IncStore.user()}): ${lines.length} líneas y ${obsList.length} puntos, iguales en el celular y en el computador.`, "hint ok");
   } catch (err) { nubeMsg("☁️ No se pudo guardar en la cuenta: " + (err.message || err) + (/ubicar_distancia/.test(err.message || "") ? " (falta correr supabase/ubicar-distancia.sql)" : ""), "hint bad"); }
   nubeBusy = false; }
 // first load: server items + local items (new here → uploaded; synced before but gone from the server → deleted elsewhere)
@@ -675,7 +677,7 @@ async function nubeBajar(){ const {data, error} = await IncStore.client.from("ub
 async function nubeIniciar(){
   if (typeof IncStore === "undefined" || !IncStore.remote) { $("#nube").hidden = true; return; }
   try { await IncStore.ready(); } catch {}
-  if (!IncStore.user()) { nubeOK = false; nubeMsg("Sus líneas y puntos quedan solo en este equipo. Ingrese para guardarlos en su cuenta y verlos también en el computador."); $("#nubeIn").hidden = false; return; }
+  if (!IncStore.user()) { nubeOK = false; nubeMsg("⚠️ Sin sesión: sus líneas y puntos quedan solo en este equipo. Ingrese y se guardan solos en su cuenta (celular y computador).", "hint bad"); $("#nubeIn").hidden = false; return; }
   $("#nubeIn").hidden = true; $("#nubeLogin").hidden = true; nubeMsg("☁️ Trayendo lo guardado en su cuenta…");
   nubeK = "nube." + IncStore.user() + "."; SNAP = {linea:LS.get(nubeK + "linea", null), punto:LS.get(nubeK + "punto", null)};
   try { await nubeBajar(); nubeOK = true; await nubeSubir(); }
