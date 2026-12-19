@@ -189,6 +189,7 @@ details summary{cursor:pointer;font-weight:600;font-size:13px}
   <div class="v3bar"><button class="btn sm" id="v3ojo" type="button">👁 Desde mi punto</button><button class="btn sm" id="v3gen" type="button">🗺️ Vista general</button>
     <label class="hint" style="color:#fff;display:inline-flex;gap:4px;align-items:center"><input type="checkbox" id="v3todas" checked> Todas las líneas</label>
     <label class="hint" style="color:#fff;display:inline-flex;gap:4px;align-items:center"><input type="checkbox" id="v3edif" checked> 🏠 Edificaciones</label>
+    <label class="hint" style="color:#fff;display:inline-flex;gap:4px;align-items:center" title="Modelo fotográfico 3D de Ibagué 2025 (Alcaldía, Falcon Precision); quita los bloques del catastro"><input type="checkbox" id="v3mod"> 🛩️ Modelo 3D de Ibagué</label>
     <label class="hint" style="color:#fff;display:inline-flex;gap:4px;align-items:center"><input type="checkbox" id="v3vers" checked> 🗺️ Veredas</label>
     <span class="v3st" id="v3st"></span><button class="btn sm" id="v3x" type="button" style="margin-left:auto">✕ Cerrar</button></div>
 </div>
@@ -805,16 +806,27 @@ const v3script = src => new Promise((ok, ko) => { const x = document.createEleme
 const v3cargar = () => v3libs ||= (async () => {
   const css = document.createElement("link"); css.rel = "stylesheet"; css.href = "vendor/maplibre-gl-5.24.1/maplibre-gl.css"; document.head.appendChild(css);
   await v3script("vendor/maplibre-gl-5.24.1/maplibre-gl.js"); })().catch(e => { v3libs = null; throw e; });
+// relief and imagery only in a box around the view of the lines shown (eye → a bit past its point, ± 3°, + 3 km): fewer tiles
+function v3caja(){ const ls = v3 ? v3lineas() : (lines.length ? [lines[0]] : []); let w = 180, e = -180, so = 90, no = -90;
+  for (const l of ls) { const L = Math.min(DMAX, l.hd ? Math.max(l.hd * 1.3, 4000) : 40000);
+    for (const p of [[l.lat, l.lon], dest(l.lat, l.lon, norm(l.b - 3), L), dest(l.lat, l.lon, l.b, L), dest(l.lat, l.lon, norm(l.b + 3), L)]) { w = Math.min(w, p[1]); e = Math.max(e, p[1]); so = Math.min(so, p[0]); no = Math.max(no, p[0]); } }
+  if (w > e) return null; const m = 3000 / 111320, mx = m / Math.cos(rad((so + no) / 2));
+  return [+(w - mx).toFixed(4), +(so - m).toFixed(4), +(e + mx).toFixed(4), +(no + m).toFixed(4)]; }
+const v3satSrc = bb => ({type:"raster", tiles:[ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}"], tileSize:256, maxzoom:19, ...(bb ? {bounds:bb} : {}), attribution:"Imágenes © Esri, Vantor (Maxar), Airbus · Relieve: Terrain Tiles (AWS/Mapzen)"});
+const v3demSrc = bb => ({type:"raster-dem", tiles:[DEMURL + "{z}/{x}/{y}.png"], encoding:"terrarium", tileSize:256, maxzoom:13, ...(bb ? {bounds:bb} : {})});
+function v3relieve(){ const M = v3.map, bb = v3caja(); if (String(bb) === String(v3.caja)) return; v3.caja = bb;
+  M.setTerrain(null); M.removeLayer("sat"); M.removeSource("sat"); M.removeSource("dem");
+  M.addSource("dem", v3demSrc(bb)); M.addSource("sat", v3satSrc(bb)); M.addLayer({id:"sat", type:"raster", source:"sat"}, M.getStyle().layers[1]?.id);
+  M.setTerrain({source:"dem", exaggeration:1}); }
 async function abrir3D(focoId){
   const box = $("#v3d"); box.hidden = false; $("#v3st").textContent = "Cargando la vista 3D…";
   try { await v3cargar(); } catch (err) { $("#v3st").textContent = err.message; return; }
   const ML = window.maplibregl;
   if (!v3) {
-    const map3 = new ML.Map({container:"v3map", attributionControl:{compact:true}, maxPitch:85, style:{version:8,
-      sources:{sat:{type:"raster", tiles:[ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}"], tileSize:256, maxzoom:19, attribution:"Imágenes © Esri, Vantor (Maxar), Airbus · Relieve: Terrain Tiles (AWS/Mapzen)"},
-        dem:{type:"raster-dem", tiles:[DEMURL + "{z}/{x}/{y}.png"], encoding:"terrarium", tileSize:256, maxzoom:13}},
-      layers:[{id:"sat", type:"raster", source:"sat"}], sky:{"sky-color":"#7fb6e8", "horizon-color":"#dfeaf5", "fog-color":"#dfeaf5", "sky-horizon-blend":0.5, "horizon-fog-blend":0.6, "fog-ground-blend":0.7}},
-      center:[-75.23, 4.44], zoom:11, pitch:70, pixelRatio:Math.min(window.devicePixelRatio || 1, 1.5), fadeDuration:0});
+    const map3 = new ML.Map({container:"v3map", attributionControl:{compact:true}, maxPitch:89, style:{version:8,
+      sources:{sat:v3satSrc(v3caja()), dem:v3demSrc(v3caja())},
+      layers:[{id:"fondo", type:"background", paint:{"background-color":"#dfeaf5"}}, {id:"sat", type:"raster", source:"sat"}], sky:{"sky-color":"#7fb6e8", "horizon-color":"#dfeaf5", "fog-color":"#dfeaf5", "sky-horizon-blend":0.5, "horizon-fog-blend":0.6, "fog-ground-blend":0.7}},
+      center:[-75.23, 4.44], zoom:11, maxZoom:18, pitch:70, pixelRatio:Math.min(window.devicePixelRatio || 1, 1.5), fadeDuration:0});
     map3.addControl(new ML.NavigationControl({visualizePitch:true}), "bottom-right");
     await new Promise(ok => map3.on("load", ok));
     map3.setTerrain({source:"dem", exaggeration:1});
@@ -828,16 +840,18 @@ async function abrir3D(focoId){
     map3.addLayer({id:"lim-vhit", type:"fill", source:"lim", filter:["==", ["get", "k"], "hit"], paint:{"fill-color":"#ffe14d", "fill-opacity":0.16}});
     map3.addLayer({id:"lim-v", type:"line", source:"lim", filter:["!=", ["get", "k"], "m"], paint:{"line-color":["case", ["==", ["get", "k"], "hit"], "#ffe14d", "#ffffff"], "line-width":["case", ["==", ["get", "k"], "hit"], 3, 1.2], "line-opacity":0.85}});
     map3.addLayer({id:"lim-m", type:"line", source:"lim", filter:["==", ["get", "k"], "m"], paint:{"line-color":"#ffb020", "line-width":2.6, "line-opacity":0.9}});
-    // the line on the ground: v 1 = the eye sees that ground (green), 0 = hidden by nearer terrain or buildings (red)
-    map3.addSource("suelo", {type:"geojson", data:{type:"FeatureCollection", features:[]}, tolerance:0.2});
-    map3.addLayer({id:"suelo-borde", type:"line", source:"suelo", layout:{"line-cap":"round", "line-join":"round"}, paint:{"line-color":"#111", "line-width":["case", ["get", "foco"], 8, 6], "line-opacity":0.55}});
-    map3.addLayer({id:"suelo", type:"line", source:"suelo", layout:{"line-cap":"round", "line-join":"round"}, paint:{"line-color":["case", ["==", ["get", "v"], 1], "#22e36b", "#ef2b4a"], "line-width":["case", ["get", "foco"], 5, 3.5]}});
+    // the line as a ribbon at the eye's height above the ground (e.g. 16.6 m), short pieces so each one sits on the terrain;
+    // v 1 = the eye sees that ground (green), 0 = hidden by nearer terrain or buildings (red) — the same as the profile
+    map3.addSource("cinta", {type:"geojson", data:{type:"FeatureCollection", features:[]}});
+    map3.addLayer({id:"cinta", type:"fill-extrusion", source:"cinta", paint:{"fill-extrusion-color":["case", ["==", ["get", "v"], 1], "#1fd463", "#ef2b4a"],
+      "fill-extrusion-height":["get", "h"], "fill-extrusion-base":["get", "base"], "fill-extrusion-opacity":0.95, "fill-extrusion-vertical-gradient":false}});
     map3.addSource("ojos", {type:"geojson", data:{type:"FeatureCollection", features:[]}});
     map3.addLayer({id:"ojos", type:"circle", source:"ojos", paint:{"circle-radius":7, "circle-color":"#fff", "circle-stroke-color":"#000", "circle-stroke-width":2, "circle-pitch-alignment":"map"}});
     v3 = {map:map3, mks:[], perf:new Map()};
+    v3ojoEventos();
   }
-  v3.foco = focoId; v3pintar(); v3camara(focoId ? "ojo" : "gen");
-  $("#v3st").textContent = "Arrastre para girar; con dos dedos inclina. Relieve a escala real (1×)."; v3edificios();
+  v3.foco = focoId; v3relieve(); v3pintar(); v3camara(focoId ? "ojo" : "gen");
+  v3edificios();
   v3veredas(); setTimeout(() => v3.map.resize(), 50); }
 function v3lineas(){ const todas = $("#v3todas").checked, fl = lines.find(l => l.id === v3.foco);
   return (todas ? lines : (fl ? [fl] : lines.slice(0, 1))).filter(l => l.eye != null); }
@@ -857,30 +871,52 @@ async function v3pintar(){ const ls = v3lineas(), M = v3.map;
   M.getSource("zona").setData({type:"FeatureCollection", features:enFoco && last.zone ? [{type:"Feature", geometry:{type:"Polygon", coordinates:[[...last.zone, last.zone[0]].map(p => [p[1], p[0]])]}}] : []});
   const tok = v3.tok = {}, feats = [];
   for (const l of ls) { const prof = await v3perfil(l); if (tok !== v3.tok) return; if (!prof) continue;
+    await ensure([[l.lat, l.lon]]); const hs = Math.max(1, l.eye - elev(l.lat, l.lon));   // eye height above its ground
     // same test as the profile drawing: ground seen when its angle from the eye is the highest so far
     let fin = v3fin(l), mx = -Infinity; const pts = [];
     for (const s of prof) { const v = s.ang >= mx - 1e-6 ? 1 : 0; if (s.ang > mx) mx = s.ang; pts.push({d:s.d, p:s.p, v}); }
     if (!l.hd) { const lv = pts.findLast(x => x.v); fin = lv ? Math.min(DMAX, lv.d * 1.05) : 3000; }
-    const foco = l.id === v3.foco; let cur = null;
-    const tramo = v => { cur = {type:"Feature", properties:{v, foco}, geometry:{type:"LineString", coordinates:[[l.lon, l.lat]]}}; feats.push(cur); };
-    tramo(1);
-    for (const x of pts) { if (x.d > fin) break; const c = [x.p[1], x.p[0]];
-      if (x.v !== cur.properties.v) { cur.geometry.coordinates.push(c); tramo(x.v); }   // segments share their end point: no gaps
-      cur.geometry.coordinates.push(c); }
-    if (l.hp) cur.geometry.coordinates.push([l.hp[1], l.hp[0]]); }
-  M.getSource("suelo").setData({type:"FeatureCollection", features:feats.filter(f => f.geometry.coordinates.length > 1)}); }
+    const izq = norm(l.b - 90), der = norm(l.b + 90);
+    const pieza = (a, c, v) => { const w = Math.max(3, c.d * 0.005), th = Math.max(1.5, Math.min(w * 0.4, 25));   // wider far away, to stay visible
+      const r = [dest(a.p[0], a.p[1], izq, w / 2), dest(c.p[0], c.p[1], izq, w / 2), dest(c.p[0], c.p[1], der, w / 2), dest(a.p[0], a.p[1], der, w / 2)].map(q => [q[1], q[0]]);
+      feats.push({type:"Feature", properties:{v, h:hs + th / 2, base:Math.max(0, hs - th / 2)}, geometry:{type:"Polygon", coordinates:[[...r, r[0]]]}}); };
+    let ini = {d:0, p:[l.lat, l.lon], v:1};
+    for (const x of pts) { if (x.d > fin) break;
+      if (x.v !== ini.v || x.d - ini.d >= Math.max(8, x.d * 0.006)) { pieza(ini, x, ini.v); ini = x; } }
+    const end = l.hp ? {d:l.hd, p:l.hp} : pts.findLast(x => x.d <= fin); if (end && end.d > ini.d) pieza(ini, end, ini.v); }
+  M.getSource("cinta").setData({type:"FeatureCollection", features:feats}); }
 function v3camara(modo){ const ls = v3lineas(), l = lines.find(x => x.id === v3.foco) || ls[0]; if (!l) return;
   const M = v3.map;
   if (modo === "ojo" && M.calculateCameraOptionsFromCameraLngLatAltRotation) {
-    const c = M.calculateCameraOptionsFromCameraLngLatAltRotation([l.lon, l.lat], l.eye + 2, l.b, 90 + Math.max(-10, Math.min(10, l.e ?? 0)));
-    try { M.jumpTo({center:c.center, zoom:c.zoom, bearing:c.bearing, pitch:Math.min(85, c.pitch ?? 85), ...(c.elevation != null ? {elevation:c.elevation} : {})}); return; } catch (err) { console.warn(err); } }
+    v3.ojo = {lon:l.lon, lat:l.lat, alt:l.eye + 0.3, b:l.b, p:90 + Math.max(-10, Math.min(10, l.e ?? 0)), fov:40, hs:l.eye - elev(l.lat, l.lon)};
+    v3manos(false); v3ponerOjo(); v3estado(""); M.setLayoutProperty("zona", "visibility", "none"); return; }
+  v3.ojo = null; v3manos(true); M.setVerticalFieldOfView?.(36.87); v3estado(); M.setLayoutProperty("zona", "visibility", "visible");
   const pts = ls.flatMap(x => [[x.lon, x.lat], x.hp ? [x.hp[1], x.hp[0]] : (p => [p[1], p[0]])(dest(x.lat, x.lon, x.b, 20000))]);
   const b = pts.reduce((bb, p) => bb.extend(p), new window.maplibregl.LngLatBounds(pts[0], pts[0]));
   M.fitBounds(b, {padding:60, pitch:60, bearing:norm(l.b - 20), duration:0}); }
+// map gestures on (general view) or off (eye view: our own look-around / binocular zoom)
+function v3manos(on){ const M = v3.map; for (const h of ["dragPan", "scrollZoom", "touchZoomRotate", "dragRotate", "doubleClickZoom", "keyboard", "touchPitch", "boxZoom"]) M[h]?.[on ? "enable" : "disable"](); }
+function v3ponerOjo(){ const M = v3.map, o = v3.ojo; if (!o) return;
+  o.p = Math.max(40, Math.min(89, o.p)); o.fov = Math.max(1.5, Math.min(70, o.fov)); M.setVerticalFieldOfView?.(o.fov);   // MapLibre cannot look above the horizon
+  let c; try { c = M.calculateCameraOptionsFromCameraLngLatAltRotation([o.lon, o.lat], o.alt, o.b, o.p); } catch { c = null; }
+  if (!c || !isFinite(c.zoom) || !isFinite(c.center?.lng ?? c.center?.[0])) { if (o.ok) Object.assign(o, o.ok); return; }
+  o.ok = {b:o.b, p:o.p, fov:o.fov};
+  try { M.jumpTo({center:c.center, zoom:Math.min(c.zoom, 22), bearing:c.bearing, pitch:Math.min(89, c.pitch ?? 89), ...(c.elevation != null ? {elevation:c.elevation} : {})}); } catch (err) { console.warn(err); } }
+function v3ojoEventos(){ const cv = v3.map.getCanvasContainer(), ptrs = new Map(); let pinch = null;
+  cv.addEventListener("wheel", e => { if (!v3.ojo) return; e.preventDefault(); v3.ojo.fov *= Math.exp(e.deltaY * 0.0015); v3ponerOjo(); }, {passive:false});
+  cv.addEventListener("pointerdown", e => { if (!v3.ojo) return; ptrs.set(e.pointerId, [e.clientX, e.clientY]); cv.setPointerCapture?.(e.pointerId);
+    if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = {d:Math.hypot(a[0] - b[0], a[1] - b[1]), fov:v3.ojo.fov}; } });
+  cv.addEventListener("pointermove", e => { if (!v3.ojo || !ptrs.has(e.pointerId)) return; const [x0, y0] = ptrs.get(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+    if (ptrs.size >= 2 && pinch) { const [a, b] = [...ptrs.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (d > 10) v3.ojo.fov = pinch.fov * pinch.d / d; }
+    else { const k = v3.ojo.fov / (v3.map.getCanvas().clientHeight || 600);   // drag = grab the view: the scene follows the finger
+      v3.ojo.b = norm(v3.ojo.b - (e.clientX - x0) * k); v3.ojo.p += (e.clientY - y0) * k; }
+    v3ponerOjo(); });
+  const fin = e => { ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null; };
+  cv.addEventListener("pointerup", fin); cv.addEventListener("pointercancel", fin); }
 $("#v3x").onclick = () => { $("#v3d").hidden = true; };
 $("#v3ojo").onclick = () => v3camara("ojo");
 $("#v3gen").onclick = () => v3camara("gen");
-$("#v3todas").onchange = () => { v3pintar(); v3edificios(); v3veredas(); };
+$("#v3todas").onchange = () => { v3relieve(); v3pintar(); v3edificios(); v3veredas(); };
 $("#v3edif").onchange = () => v3edificios();
 $("#v3vers").onchange = () => v3veredas();
 // veredas + municipios (DANE 2020, data/analisis/limites.json, same file as Análisis): borders draped on the terrain,
@@ -924,35 +960,48 @@ async function v3veredas(){ const src = v3?.map.getSource("lim"); if (!src) retu
   for (const i of new Set([...hits, ...cerca])) { const v = L.v[i], el = document.createElement("div");
     el.className = "v3ver" + (hits.has(i) ? " hit" : ""); el.textContent = hits.has(i) ? `${v.n} (${v.mun})` : v.n;
     v3.vmks.push(new window.maplibregl.Marker({element:el, anchor:"center"}).setLngLat(etiqueta(v)).addTo(v3.map)); } }
-// buildings within 4 km of each observer and 1.5 km of each point found (Ibagué centre: tens of thousands)
+// buildings only inside the view triangle of each line: from the eye along its direction, ± its precision (1.5° to 3°),
+// up to the point found (max 15 km). Ibagué: the catastro (real floors); elsewhere footprints (Google, Microsoft, OSM).
+const v3tri = l => { const a = Math.min(3, Math.max(1.5, l.sb || 2)), L = Math.min(BMAX, (l.hd || BMAX) + 300);
+  return [[l.lat, l.lon], dest(l.lat, l.lon, norm(l.b - a), L), dest(l.lat, l.lon, norm(l.b + a), L)]; };
 async function v3edificios(){ const src = v3?.map.getSource("edif"); if (!src) return;
-  if (!$("#v3edif").checked) return src.setData({type:"FeatureCollection", features:[]});
-  const zonas = []; for (const l of v3lineas()) { zonas.push([l.lat, l.lon, 4000]); if (l.hp) zonas.push([l.hp[0], l.hp[1], 1500]); }
-  const keys = new Set(); for (const [la, lo, r] of zonas) { const dl = r / 111320, dn = r / (111320 * Math.cos(rad(la)));
-    for (let a = Math.floor((la - dl) / BCELL); a <= Math.floor((la + dl) / BCELL); a++) for (let c = Math.floor((lo - dn) / BCELL); c <= Math.floor((lo + dn) / BCELL); c++) keys.add(a + "_" + c); }
-  $("#v3st").textContent = "Cargando edificaciones…";
-  const cells = await Promise.all([...keys].map(bCell)), feats = [];
-  // Ibagué: floors of the catastro (one slab per floor) in a box around each observer / point (up to 60,000 floors)
-  const zcat = zonas.filter(([la, lo]) => enIbague(la, lo)).map(([la, lo, r]) => [la, lo, Math.min(r, 1500)]);
-  const catFs = []; let parcial = false;
-  if (zcat.length) { $("#v3st").textContent = "Cargando los pisos del catastro de Ibagué…";
-    for (const [la, lo, r] of zcat) { const dl = r / 111320, dn = r / (111320 * Math.cos(rad(la)));
-      try { const res = await MIVUC.pisos({w:lo - dn, e:lo + dn, s:la - dl, n:la + dl}, {max:zcat.length > 1 ? 15000 : 25000}); catFs.push(...res.f); parcial ||= res.parcial; } catch {} } }
-  const enCat = (la, lo) => zcat.some(([a, b, r]) => Math.abs(la - a) < r / 111320 && Math.abs(lo - b) < r / (111320 * Math.cos(rad(a))));
+  const tok = v3.etok = {}, M = v3.map, conModelo = $("#v3mod").checked;
+  if (!$("#v3edif").checked || conModelo) { src.setData({type:"FeatureCollection", features:[]}); return v3estado(conModelo ? "🛩️ Modelo 3D de Ibagué 2025 (Alcaldía, Falcon Precision), sin los bloques del catastro." : ""); }
+  const tris = v3lineas().map(v3tri), rings = tris.map(t => [...t, t[0]].map(q => [q[1], q[0]]));
+  const dentro = (lo, la) => rings.some(r => pip(lo, la, r));
+  const keys = new Set(); for (const t of tris) { const la = t.map(q => q[0]), lo = t.map(q => q[1]);
+    for (let a = Math.floor(Math.min(...la) / BCELL); a <= Math.floor(Math.max(...la) / BCELL); a++) for (let c = Math.floor(Math.min(...lo) / BCELL); c <= Math.floor(Math.max(...lo) / BCELL); c++) keys.add(a + "_" + c); }
+  v3estado("Cargando edificaciones del triángulo de la vista…");
+  const cells = await Promise.all([...keys].map(bCell)); if (tok !== v3.etok) return;
+  // Ibagué: floors of the catastro inside each triangle (one query per line), one prism per stack of floors
+  const pilas = new Map(); let parcial = false;
+  for (const t of tris.filter(t => t.some(q => enIbague(q[0], q[1])))) {
+    try { const gj = await MIVUC.geojson("Observatorio_Catastral_MIVUC_WFL1", 1, {...MIVUC.zonaEsri([[t]]), where:"N_PISOS >= 1 AND N_PISOS <= 60", outFields:"N_PISOS"}, 20000);
+      if (gj.features.length >= 20000) parcial = true;
+      for (const f of gj.features) { const g = f.geometry; if (!g) continue;
+        for (const pg of g.type === "Polygon" ? [g.coordinates] : g.type === "MultiPolygon" ? g.coordinates : []) { const r = pg[0], n = f.properties.N_PISOS; let sx = 0, sy = 0, ar = 0;
+          for (let i = 0, j = r.length - 1; i < r.length; j = i++) { sx += r[i][0]; sy += r[i][1]; ar += (r[j][0] - r[i][0]) * (r[j][1] + r[i][1]); }
+          const k = Math.round(sx / r.length * 6e4) + "," + Math.round(sy / r.length * 6e4) + "," + Math.round(Math.sqrt(Math.abs(ar)) * 2e4);
+          const ya = pilas.get(k); if (!ya || n > ya.p) pilas.set(k, {ring:r, p:n}); } } } catch {}
+    if (tok !== v3.etok) return; }
+  const feats = [], enCat = (lo, la) => pilas.size && enIbague(la, lo);
   for (const c of cells) for (const bd of c.list) { const cx = (bd.w + bd.e) / 2, cy = (bd.s + bd.n) / 2;
-    if (!zonas.some(([la, lo, r]) => distM([la, lo], [cy, cx]) < r) || (catFs.length && enCat(cy, cx))) continue;
+    if (!dentro(cx, cy) || enCat(cx, cy)) continue;
     feats.push({type:"Feature", properties:{h:bd.h, base:0}, geometry:{type:"Polygon", coordinates:[[...bd.ring, bd.ring[0]]]}}); }
-  // one prism per stack of floors (the catastro repeats the same footprint on every floor): ~3× fewer shapes, smoother to move
-  const pilas = new Map();
-  for (const f of catFs) { let sx = 0, sy = 0, ar = 0; const r = f.ring;
-    for (let i = 0, j = r.length - 1; i < r.length; j = i++) { sx += r[i][0]; sy += r[i][1]; ar += (r[j][0] - r[i][0]) * (r[j][1] + r[i][1]); }
-    const k = Math.round(sx / r.length * 6e4) + "," + Math.round(sy / r.length * 6e4) + "," + Math.round(Math.sqrt(Math.abs(ar)) * 2e4);
-    const ya = pilas.get(k); if (!ya || f.p > ya.p) pilas.set(k, f); }
   const nHuellas = feats.length;
   for (const f of pilas.values()) feats.push({type:"Feature", properties:{h:f.p * 3, base:0}, geometry:{type:"Polygon", coordinates:[f.ring]}});
   src.setData({type:"FeatureCollection", features:feats});
-  $("#v3st").textContent = (catFs.length ? `🏛️ ${pilas.size.toLocaleString("es-CO")} edificaciones del catastro de Ibagué (pisos reales, 3 m por piso${parcial ? "; solo el centro, son muchos" : ""})` : "")
-    + (catFs.length && nHuellas ? " + " : "") + (nHuellas ? `${nHuellas.toLocaleString("es-CO")} edificaciones fuera del catastro (Google, Microsoft, OSM)` : "") + ". Arrastre para girar."; }
+  v3estado((pilas.size ? `🏛️ ${pilas.size.toLocaleString("es-CO")} edificaciones del catastro de Ibagué (pisos reales, 3 m por piso${parcial ? "; son muchas, solo parte" : ""})` : "")
+    + (pilas.size && nHuellas ? " + " : "") + (nHuellas ? `${nHuellas.toLocaleString("es-CO")} fuera del catastro (Google, Microsoft, OSM)` : "") + (feats.length ? ", solo en el triángulo de la vista." : "Sin edificaciones en el triángulo de la vista.")); }
+function v3estado(t){ if (t !== undefined) v3.est = t;
+  $("#v3st").textContent = (v3.est ? v3.est + " " : "") + (v3.ojo ? `👁 Desde sus ojos (${fx(v3.ojo.hs, 1)} m sobre el suelo): arrastre para mirar alrededor; rueda o pellizco = acercar como binoculares.` : "Arrastre para girar."); }
+// 🛩️ the Alcaldía's photographic 3D model of Ibagué (modelo3d.js, deck.gl loaded only when turned on)
+let modP = null;
+$("#v3mod").onchange = async () => { const on = $("#v3mod").checked; v3edificios();
+  try { if (on) { await (modP ||= v3script("modelo3d.js?v=1").catch(e => { modP = null; throw e; }));
+      await Modelo3D.encender(v3.map, {onEstado:t => v3estado(t)}); }
+    else if (typeof Modelo3D !== "undefined") Modelo3D.apagar(v3.map); }
+  catch (e) { $("#v3mod").checked = false; v3estado("🛩️ No se pudo cargar el modelo 3D: " + e.message); v3edificios(); } };
 $("#v3all").onclick = () => { if (!lines.length) return alertBox("Aún no hay líneas guardadas"); abrir3D(lines[0].id); };
 
 // ---------- start ----------
