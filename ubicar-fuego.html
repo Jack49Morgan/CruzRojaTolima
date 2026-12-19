@@ -138,6 +138,7 @@ details summary{cursor:pointer;font-weight:600;font-size:13px}
 
     <section class="step res" id="s4" hidden>
       <h2>📍 Resultado</h2>
+      <div class="row" id="nomRow"><label class="f" style="flex:1">Nombre de esta línea<input id="lnNom" maxlength="60" placeholder="Ej.: Humo cerro La Martinica"></label></div>
       <div id="resBody"></div>
       <svg id="prof" viewBox="0 0 360 150" preserveAspectRatio="none" aria-label="Perfil del terreno a lo largo de la línea"></svg>
       <div class="hint">Perfil: terreno (gris), línea de visión (roja), tramos visibles (verde).</div>
@@ -497,6 +498,7 @@ function drawResult(){ const {o, eye, b, e, sb, prof, h, zone, vis} = last; gRay
   }
   btns += `<button class="btn" type="button" id="shr">🔗 Compartir mi línea</button>`;
   $("#resBody").innerHTML = html; $("#resBtns").innerHTML = btns; $("#s4").hidden = false;
+  const ln = lines.find(x => x.id === last.lineId); $("#nomRow").hidden = !ln; if (ln && document.activeElement !== $("#lnNom")) $("#lnNom").value = ln.nom || "";
   $("#nudge").querySelectorAll("[data-ne]").forEach(x => x.hidden = e == null);
   if ($("#cpy")) $("#cpy").onclick = () => navigator.clipboard?.writeText(h.p.map(v => v.toFixed(6)).join(", ")).then(() => alertBox("Coordenadas copiadas"));
   $("#shr").onclick = shareLine;
@@ -571,10 +573,10 @@ function cross(a, c){ // intersection of two rays in a local flat frame (m)
   return {p:[a.lat + u[1] * t / k, a.lon + u[0] * t / (k * cl)], ang:deg(Math.asin(Math.min(1, Math.abs(den)))), ta:t, tc:s}; }
 function drawLines(){ gLines.clearLayers(); const ul = $("#lineList");
   const qe = l => (QUE.find(q => q.k === l.que) || {e:"📍"}).e;
-  ul.innerHTML = lines.map(l => `<li><span>${l.shared ? "📨" : qe(l)} ${esc(l.name)} · ${horaBog(l.t)} · ${fx(l.b)}°${l.hd ? ` · ${fx(l.hd / 1000, 1)} km` : ""}</span>
-    <button class="btn sm" data-lver="${l.id}" type="button" title="Analizar de nuevo">👁</button><button class="btn sm" data-ldel="${l.id}" type="button" aria-label="Quitar">✕</button></li>`).join("") || `<li><span class="hint">Aún no hay líneas.</span></li>`;
+  ul.innerHTML = lines.map(l => `<li><span data-lnom="${l.id}">${l.shared ? "📨" : qe(l)} ${l.nom ? `<b>${esc(l.nom)}</b> · ` : ""}${esc(l.name)} · ${horaBog(l.t)} · ${fx(l.b)}°${l.hd ? ` · ${fx(l.hd / 1000, 1)} km` : ""}</span>
+    <button class="btn sm" data-lren="${l.id}" type="button" title="Poner nombre">✏️</button><button class="btn sm" data-lver="${l.id}" type="button" title="Analizar de nuevo">👁</button><button class="btn sm" data-ldel="${l.id}" type="button" aria-label="Quitar">✕</button></li>`).join("") || `<li><span class="hint">Aún no hay líneas.</span></li>`;
   lines.forEach(l => { if (last && l.id === last.lineId) return;
-    L.polyline([[l.lat, l.lon], dest(l.lat, l.lon, l.b, DMAX)], {color:l.shared ? "#1a73e8" : "#8b5cf6", weight:2.5, dashArray:"8 5", opacity:.85}).bindTooltip(`${esc(l.name)} · ${horaBog(l.t)}`).addTo(gLines);
+    L.polyline([[l.lat, l.lon], dest(l.lat, l.lon, l.b, DMAX)], {color:l.shared ? "#1a73e8" : "#8b5cf6", weight:2.5, dashArray:"8 5", opacity:.85}).bindTooltip(`${l.nom ? esc(l.nom) + " · " : ""}${esc(l.name)} · ${horaBog(l.t)}`).addTo(gLines);
     L.marker([l.lat, l.lon], {icon:dot(l.shared ? "#1a73e8" : "#8b5cf6", 5)}).addTo(gLines); });
   // crossing: the newest pair of lines from places ≥ 300 m apart, marked within 3 h of each other
   let best = null;
@@ -589,7 +591,16 @@ function drawLines(){ gLines.clearLayers(); const ul = $("#lineList");
       <button class="btn sm" type="button" id="crossGo">Ver en el mapa</button></div>`;
     $("#crossGo").onclick = () => map.setView(best.p, 14); }
   else $("#crossInfo").textContent = lines.length > 1 ? "Las líneas no se cruzan bien (casi paralelas, de más de 3 h de diferencia o desde el mismo sitio)." : ""; }
-$("#lineList").onclick = e => { const v = e.target.closest("[data-lver]");
+const ponerNombre = (l, v) => { v = v.trim().slice(0, 60); if ((l.nom || "") === v) return; if (v) l.nom = v; else delete l.nom; saveLines(); drawLines(); };
+$("#lnNom").onchange = () => { const l = lines.find(x => x.id === last?.lineId); if (l) ponerNombre(l, $("#lnNom").value); };
+$("#lnNom").onkeydown = e => { if (e.key === "Enter") e.target.blur(); };
+$("#lineList").onclick = e => { const rn = e.target.closest("[data-lren]");
+  if (rn) { const l = lines.find(x => x.id === rn.dataset.lren), sp = $(`[data-lnom="${rn.dataset.lren}"]`); if (!l || !sp) return;
+    const inp = document.createElement("input"); inp.value = l.nom || ""; inp.maxLength = 60; inp.placeholder = "Nombre de la línea"; inp.style.cssText = "flex:1;min-width:0";
+    sp.replaceWith(inp); inp.focus(); let hecho = false;
+    const fin = () => { if (hecho) return; hecho = true; ponerNombre(l, inp.value); drawLines(); };
+    inp.onkeydown = ev => { if (ev.key === "Enter") fin(); if (ev.key === "Escape") { hecho = true; drawLines(); } }; inp.onblur = fin; return; }
+  const v = e.target.closest("[data-lver]");
   if (v) { const l = lines.find(x => x.id === v.dataset.lver); if (!l) return;
     if (l.que && QUE.some(q => q.k === l.que)) { $("#que").value = l.que; syncQue(); }
     if (l.eye == null) return mapMsg("A esta línea le falta la altura del observador");
@@ -597,7 +608,7 @@ $("#lineList").onclick = e => { const v = e.target.closest("[data-lver]");
   const b = e.target.closest("[data-ldel]"); if (!b) return; lines = lines.filter(l => l.id !== b.dataset.ldel); saveLines(); drawLines(); };
 
 // ---------- saving: link with all lines, files (KML / GeoJSON / CSV), opening a GeoJSON again ----------
-const KEYS = ["id", "t", "que", "name", "lat", "lon", "eye", "b", "e", "sb", "se", "cal", "hp", "hd", "ht"];
+const KEYS = ["id", "t", "que", "name", "lat", "lon", "eye", "b", "e", "sb", "se", "cal", "hp", "hd", "ht", "nom"];
 const pack = l => KEYS.map(k => l[k] ?? null);
 const unpack = a => Object.fromEntries(KEYS.map((k, i) => [k, a[i]]));
 const b64 = str => btoa(String.fromCharCode(...new TextEncoder().encode(str))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -626,16 +637,16 @@ $("#dlKml").onclick = () => { if (!lines.length) return alertBox("Aún no hay l�
   const x = s => esc(s).replace(/'/g, "&#39;");
   const pm = lines.map(l => { const f = finDe(l), q = quien(l),
       d = `${q.n} · ${horaBog(l.t)} · desde ${l.name} · rumbo ${fx(l.b)}°` + (l.e != null ? ` · inclinación ${fx(l.e, 2)}°` : "") + (l.hd ? ` · ${fx(l.hd / 1000, 2)} km, ${l.ht} m s.n.m.` : "");
-      return `<Placemark><name>${x(q.e + " " + l.name + " " + horaBog(l.t))}</name><description>${x(d)}</description><styleUrl>#l</styleUrl><LineString><tessellate>1</tessellate><coordinates>${l.lon},${l.lat},0 ${f[1]},${f[0]},0</coordinates></LineString></Placemark>`
-        + (l.hp ? `<Placemark><name>${x(q.e + " " + q.n)}</name><description>${x(d)}</description><Point><coordinates>${l.hp[1]},${l.hp[0]},0</coordinates></Point></Placemark>` : ""); }).join("\n");
+      return `<Placemark><name>${x(q.e + " " + (l.nom ? l.nom + " · " : "") + l.name + " " + horaBog(l.t))}</name><description>${x(d)}</description><styleUrl>#l</styleUrl><LineString><tessellate>1</tessellate><coordinates>${l.lon},${l.lat},0 ${f[1]},${f[0]},0</coordinates></LineString></Placemark>`
+        + (l.hp ? `<Placemark><name>${x(q.e + " " + (l.nom || q.n))}</name><description>${x(d)}</description><Point><coordinates>${l.hp[1]},${l.hp[0]},0</coordinates></Point></Placemark>` : ""); }).join("\n");
   bajar(`lineas-de-vision-${fecha()}.kml`, "application/vnd.google-earth.kml+xml", `<?xml version="1.0" encoding="UTF-8"?>
 <kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>Líneas de visión · SAT Tolima</name><Style id="l"><LineStyle><color>ff2e10c8</color><width>3</width></LineStyle></Style>
 ${pm}
 </Document></kml>`); };
 $("#dlCsv").onclick = () => { if (!lines.length) return alertBox("Aún no hay líneas guardadas");
   const q = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
-  const rows = [["Fecha y hora", "Qué", "Desde", "Lat observador", "Lon observador", "Altura ojos (m s.n.m.)", "Rumbo (°)", "Inclinación (°)", "Calibrada", "Lat punto", "Lon punto", "Distancia (km)", "Altitud punto (m)"]]
-    .concat(lines.map(l => [horaBog(l.t), quien(l).n, l.name, l.lat, l.lon, l.eye, l.b, l.e ?? "", l.cal ? "sí" : "no", l.hp?.[0] ?? "", l.hp?.[1] ?? "", l.hd ? (l.hd / 1000).toFixed(2) : "", l.ht ?? ""]));
+  const rows = [["Fecha y hora", "Nombre", "Qué", "Desde", "Lat observador", "Lon observador", "Altura ojos (m s.n.m.)", "Rumbo (°)", "Inclinación (°)", "Calibrada", "Lat punto", "Lon punto", "Distancia (km)", "Altitud punto (m)"]]
+    .concat(lines.map(l => [horaBog(l.t), l.nom || "", quien(l).n, l.name, l.lat, l.lon, l.eye, l.b, l.e ?? "", l.cal ? "sí" : "no", l.hp?.[0] ?? "", l.hp?.[1] ?? "", l.hd ? (l.hd / 1000).toFixed(2) : "", l.ht ?? ""]));
   bajar(`lineas-de-vision-${fecha()}.csv`, "text/csv;charset=utf-8", "\ufeff" + rows.map(r => r.map(q).join(";")).join("\r\n")); };
 $("#upFile").onchange = async e => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return;
   try { const j = JSON.parse(await f.text()), arr = (j.features || []).filter(x => x.properties?.capa === "linea").map(x => unpack(KEYS.map(k => x.properties[k])));
