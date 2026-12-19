@@ -203,6 +203,13 @@ details summary{cursor:pointer;font-weight:600;font-size:13px}
 <script>
 (function(){
 "use strict";
+// the browser may keep an old copy of this page (GitHub Pages lets it cache 10 min; Jack saw the old 3D after a merge):
+// compare with the server's copy and reload once if this one is older. Change VER on every change of the page.
+const VER = "2026-12-19b";
+if (location.protocol === "https:") fetch(location.pathname, {cache:"no-store"}).then(r => r.text()).then(t => {
+  const v = (t.match(/const VER = "([^"]+)"/) || [])[1];
+  if (v && v !== VER && sessionStorage.getItem("ufRecarga") !== v) { sessionStorage.setItem("ufRecarga", v); location.reload(); }
+}).catch(() => {});
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const fx = (n, d = 1) => Number(n).toFixed(d).replace(".", ",");
@@ -813,7 +820,7 @@ function v3caja(){ const ls = v3 ? v3lineas() : (lines.length ? [lines[0]] : [])
     for (const p of [[l.lat, l.lon], dest(l.lat, l.lon, norm(l.b - 3), L), dest(l.lat, l.lon, l.b, L), dest(l.lat, l.lon, norm(l.b + 3), L)]) { w = Math.min(w, p[1]); e = Math.max(e, p[1]); so = Math.min(so, p[0]); no = Math.max(no, p[0]); } }
   if (w > e) return null; const m = 3000 / 111320, mx = m / Math.cos(rad((so + no) / 2));
   return [+(w - mx).toFixed(4), +(so - m).toFixed(4), +(e + mx).toFixed(4), +(no + m).toFixed(4)]; }
-const v3satSrc = bb => ({type:"raster", tiles:[ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}"], tileSize:256, maxzoom:19, attribution:"Imágenes © Esri, Vantor (Maxar), Airbus · Relieve: Terrain Tiles (AWS/Mapzen)"});
+const v3satSrc = bb => ({type:"raster", tiles:[ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}"], tileSize:256, maxzoom:17, attribution:"Imágenes © Esri, Vantor (Maxar), Airbus · Relieve: Terrain Tiles (AWS/Mapzen)"});
 const v3demSrc = bb => ({type:"raster-dem", tiles:[DEMURL + "{z}/{x}/{y}.png"], encoding:"terrarium", tileSize:256, maxzoom:13});
 // (no box any more: relief and imagery load only where the camera looks, e.g. along the line up to 400 km from the eye)
 function v3relieve(){ return; const M = v3.map, bb = v3caja(); if (String(bb) === String(v3.caja)) return; v3.caja = bb;
@@ -852,6 +859,15 @@ async function abrir3D(focoId){
     map3.addSource("lejos", {type:"geojson", data:{type:"FeatureCollection", features:[]}});
     map3.addLayer({id:"lejos", type:"line", source:"lejos", layout:{"line-cap":"round", "line-join":"round"}, paint:{"line-color":["case", ["==", ["get", "v"], 1], "#1fd463", "#ef2b4a"], "line-width":["case", ["get", "foco"], 5, 3.5]}});
     const ov = new window.deck.MapboxOverlay({interleaved:true, layers:[]}); map3.addControl(ov);
+    // never under the ground: with the camera inside a hill MapLibre draws the terrain as a wall of vertical stripes
+    // (Jack 2026-12-19). After every move the camera is lifted to ≥ 80 m above the terrain under it, same direction.
+    let alzando = false;
+    map3.on("move", () => { if (alzando) return; try {
+      const tr = map3.transform, cam = tr.getCameraLngLat(), alt = tr.getCameraAltitude();
+      const suelo = Math.max(map3.queryTerrainElevation(cam) ?? 0, v3sueloBajo(cam));
+      if (!(alt < suelo + 80)) return;
+      const c = map3.calculateCameraOptionsFromCameraLngLatAltRotation(cam, suelo + 80, map3.getBearing(), Math.min(map3.getPitch(), 80));
+      alzando = true; map3.jumpTo({center:c.center, zoom:c.zoom, bearing:c.bearing, pitch:c.pitch, elevation:c.elevation}); } catch (err) { console.warn(err); } finally { alzando = false; } });
     v3 = {map:map3, ov, mks:[], perf:new Map()};
   }
   v3.foco = focoId; v3relieve(); v3pintar(); v3camara(focoId ? "ojo" : "gen");
@@ -898,6 +914,8 @@ async function v3pintar(){ const ls = v3lineas(), M = v3.map;
         else lej.geometry.coordinates.push(c); } } }
   M.getSource("lejos").setData({type:"FeatureCollection", features:lejos.filter(f => f.geometry.coordinates.length > 1)});
   v3.trazos = feats; M.getSource("cinta").setData({type:"FeatureCollection", features:feats}); }
+// terrain under the camera from the page's own tiles (when the 3D tile there is not loaded yet)
+function v3sueloBajo(c){ try { const v = elev(c.lat, c.lng); return isFinite(v) ? v : 0; } catch { return 0; } }
 // deck.gl only for the photo model of Ibagué (if on); one overlay for the map (two interleaved overlays draw black)
 function v3capas(){ v3.ov.setProps({layers:[v3.modelo].filter(Boolean)}); }
 
