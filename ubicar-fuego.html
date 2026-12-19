@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>🔭 Ubicar fuego · SAT Tolima</title>
+<meta name="description" content="Ubicar un incendio visto a lo lejos: apunte el celular, SAT traza la línea de visión sobre el relieve y encuentra el punto.">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="mivuc.js?v=6"></script>
+<script src="wa.js?v=1"></script>
+<!--
+  🔭 Ubicar fuego (line of sight / ray casting, like a fire lookout tower).
+  The phone gives the direction (compass) and the tilt the back camera points at; from a fixed observation point (tapped on the
+  orthophoto, plus height above ground) a line is cast over the terrain (Mapzen/AWS Terrain Tiles, terrarium z13 ≈ 19 m, earth curvature
+  + refraction k = 0.13) and the first slope it touches is the fire. The compass error is removed by aiming once at a known landmark
+  (calibration per observation point, kept in this browser). A second line (shared link from another place) crosses the first.
+  NASA FIRMS / GOES focos (focos.json, same as firms.js) near the visible part of the line can be used as the point.
+  Everything stays in localStorage (satFuego.*): no server tables, no SQL.
+-->
+<style>
+:root{--red:#c8102e;--ink:#1d2430;--muted:#5b6574;--line:#d9dee5;--bg:#f4f6f9;--sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font:14px/1.4 var(--sans);color:var(--ink);background:var(--bg)}
+body{display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:10px;padding:8px 12px;background:#fff;border-bottom:1px solid var(--line);padding-top:max(8px,env(safe-area-inset-top))}
+header h1{font-size:17px;margin:0;flex:1}
+header a{color:var(--red);text-decoration:none;font-weight:600;white-space:nowrap}
+.main{flex:1;display:flex;min-height:0}
+#map{flex:1;min-height:300px}
+#side{width:390px;max-width:100%;overflow:auto;background:#fff;border-left:1px solid var(--line);padding:10px 12px 40px}
+@media (max-width:760px){.main{flex-direction:column}#map{flex:none;width:100%;height:46vh}#side{width:auto;border-left:0;border-top:1px solid var(--line);flex:1}}
+.step{border:1px solid var(--line);border-radius:10px;padding:9px 10px;margin:0 0 10px}
+.step h2{font-size:14px;margin:0 0 6px;display:flex;gap:6px;align-items:center}
+.step h2 .n{background:var(--red);color:#fff;border-radius:50%;width:20px;height:20px;display:inline-grid;place-items:center;font-size:12px;flex:none}
+.hint{color:var(--muted);font-size:12.5px;margin:4px 0}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:5px 0}
+.btn{border:1px solid #c9ced6;background:#fff;color:var(--ink);border-radius:8px;padding:7px 11px;font:inherit;font-weight:600;cursor:pointer}
+.btn.red{background:var(--red);border-color:var(--red);color:#fff}
+.btn.big{font-size:16px;padding:11px 16px}
+.btn:disabled{opacity:.5;cursor:default}
+.btn.sm{padding:3px 8px;font-size:12.5px;font-weight:500}
+input,select{font:inherit;border:1px solid #c9ced6;border-radius:7px;padding:6px 8px;background:#fff;color:var(--ink)}
+input[type=number]{width:90px}
+label.f{display:flex;flex-direction:column;gap:2px;font-size:12.5px;color:var(--muted)}
+.ok{color:#137333}.bad{color:#b3261e}
+.res{background:#fff7f2;border-color:#f3c3a8}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:13px}.kv b{font-weight:600}
+.big1{font-size:17px;font-weight:700}
+#prof{width:100%;height:150px;display:block;margin-top:6px}
+.lst{list-style:none;margin:4px 0;padding:0}.lst li{display:flex;gap:6px;align-items:center;padding:3px 0;border-bottom:1px solid #eef0f3;font-size:13px}
+.lst li span{flex:1}
+.mapmsg{position:absolute;z-index:800;left:50%;top:10px;transform:translateX(-50%);background:#1d2430e6;color:#fff;padding:7px 12px;border-radius:8px;font-weight:600;pointer-events:none;max-width:90%;text-align:center}
+.mapwrap{position:relative;flex:1;display:flex;min-height:0}
+@media (max-width:760px){.mapwrap{flex:none}}
+.leaflet-container.picking{cursor:crosshair}
+/* aiming screen */
+#aim{position:fixed;inset:0;z-index:5000;background:#000;color:#fff;display:none}
+#aim.on{display:block}
+#aim video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#aim .cross{position:absolute;left:50%;top:50%;width:130px;height:130px;transform:translate(-50%,-50%);pointer-events:none}
+#aim .top{position:absolute;left:0;right:0;top:0;padding:max(10px,env(safe-area-inset-top)) 12px 10px;background:linear-gradient(#000c,#0000);text-align:center}
+#aim .rd{font:700 22px/1.25 var(--sans);text-shadow:0 1px 3px #000}
+#aim .sm{font-size:13px;opacity:.9;text-shadow:0 1px 2px #000}
+#aim .bot{position:absolute;left:0;right:0;bottom:0;padding:12px 12px max(16px,env(safe-area-inset-bottom));display:flex;gap:10px;justify-content:center;background:linear-gradient(#0000,#000c)}
+#aim .bot .btn{font-size:17px;padding:12px 18px}
+#aim .what{font-size:15px;font-weight:600;margin-bottom:4px}
+#aim .warn{color:#ffd166}
+.pill{display:inline-block;border-radius:999px;padding:1px 8px;font-size:12px;background:#eef0f3}
+.pill.g{background:#e3f4e8;color:#137333}.pill.y{background:#fff4d6;color:#8a5a00}
+details summary{cursor:pointer;font-weight:600;font-size:13px}
+.copyright{font-size:11px;color:var(--muted);text-align:center;margin-top:14px}
+</style>
+</head>
+<body>
+<header>
+  <h1>🔭 Ubicar fuego</h1>
+  <a href="index.html">← Tablero</a>
+</header>
+<div class="main">
+  <div class="mapwrap"><div id="map"></div><div class="mapmsg" id="mapmsg" hidden></div></div>
+  <div id="side">
+    <p class="hint" style="margin-top:0">Vea un incendio a lo lejos, apunte el celular hacia él y SAT traza la <b>línea de visión</b> sobre las montañas: el primer terreno que la línea toca es donde está el fuego (como en una torre de vigilancia).</p>
+
+    <section class="step" id="s1">
+      <h2><span class="n">1</span> Desde dónde mira</h2>
+      <div class="row"><select id="obsSel" style="flex:1;min-width:0"></select><button class="btn sm" id="obsNew" type="button">＋ Nuevo punto</button></div>
+      <div id="obsEdit" hidden>
+        <p class="hint">Toque en el mapa el sitio exacto (su balcón, la terraza…). Use la ortofoto y acerque bien. <button class="btn sm" id="gpsBtn" type="button">📡 Ir a mi GPS</button></p>
+        <div class="row">
+          <label class="f">Nombre<input id="obsName" placeholder="Mi balcón" maxlength="40"></label>
+          <label class="f">Piso<input id="obsPiso" type="number" min="0" max="60" step="1" placeholder="0"></label>
+          <label class="f">Altura de los ojos sobre el suelo (m)<input id="obsH" type="number" min="0" max="300" step="0.5" value="1.6"></label>
+        </div>
+        <p class="hint">Si pone el piso, la altura se calcula como 3 m por piso + 1,6 m. <span id="obsGround"></span></p>
+        <div class="row"><button class="btn red sm" id="obsSave" type="button">Guardar punto</button><button class="btn sm" id="obsCancel" type="button">Cancelar</button><button class="btn sm" id="obsDel" type="button" hidden>🗑️ Borrar</button></div>
+      </div>
+      <div id="obsInfo" class="hint"></div>
+    </section>
+
+    <section class="step" id="s2">
+      <h2><span class="n">2</span> Calibrar la brújula <span class="pill" id="calPill">sin calibrar</span></h2>
+      <p class="hint">La brújula del celular suele fallar unos grados (500 m de error a 10 km). Apunte una vez a algo que vea bien y conozca en el mapa (un pico, una antena, una torre): SAT calcula el error y lo corrige en adelante. Repítalo si cambia de celular o de forro.</p>
+      <ul class="lst" id="refList"></ul>
+      <div class="row"><button class="btn sm" id="refNew" type="button">＋ Punto de referencia</button></div>
+      <div id="refEdit" hidden>
+        <p class="hint">Toque en el mapa el punto de referencia.</p>
+        <div class="row"><label class="f">Nombre<input id="refName" placeholder="Antena del cerro" maxlength="40"></label>
+          <label class="f">Altura sobre el suelo (m)<input id="refH" type="number" min="0" max="300" step="1" value="0"></label></div>
+        <div class="row"><button class="btn red sm" id="refSave" type="button">Guardar referencia</button><button class="btn sm" id="refCancel" type="button">Cancelar</button></div>
+      </div>
+      <div id="calInfo" class="hint"></div>
+    </section>
+
+    <section class="step" id="s3">
+      <h2><span class="n">3</span> Apuntar al fuego</h2>
+      <p class="hint">Ponga la cruz de la cámara en la <b>base</b> del fuego o de la columna de humo (donde toca la montaña), quieto, y toque <b>🎯 Marcar</b>. Aléjese de rejas y barandas de metal: desvían la brújula.</p>
+      <div class="row"><button class="btn red big" id="aimFire" type="button">🔭 Apuntar con el celular</button></div>
+      <details style="margin-top:6px"><summary>Sin sensores (computador) o a mano</summary>
+        <div class="row">
+          <label class="f">Rumbo (°, 0 = norte)<input id="manB" type="number" step="0.1" min="0" max="360"></label>
+          <label class="f">Inclinación (°, + arriba)<input id="manE" type="number" step="0.1" min="-45" max="45" placeholder="vacío = no sé"></label>
+          <button class="btn sm" id="manGo" type="button">Trazar</button>
+        </div>
+        <div class="row"><button class="btn sm" id="mapDir" type="button">👆 Tocar en el mapa la dirección</button></div>
+        <p class="hint">Sin inclinación, SAT muestra solo los tramos del terreno que se ven desde su punto: el fuego está en alguno de ellos.</p>
+      </details>
+    </section>
+
+    <section class="step res" id="s4" hidden>
+      <h2>📍 Resultado</h2>
+      <div id="resBody"></div>
+      <svg id="prof" viewBox="0 0 360 150" preserveAspectRatio="none" aria-label="Perfil del terreno a lo largo de la línea"></svg>
+      <div class="hint">Perfil: terreno (gris), línea de visión (roja), tramos visibles (verde).</div>
+      <div class="row" id="nudge">
+        <span class="hint" style="margin:0">Ajustar:</span>
+        <button class="btn sm" data-nb="-0.2">◀ 0,2°</button><button class="btn sm" data-nb="0.2">0,2° ▶</button>
+        <button class="btn sm" data-ne="-0.1">▼ 0,1°</button><button class="btn sm" data-ne="0.1">▲ 0,1°</button>
+      </div>
+      <div id="focosBox"></div>
+      <div class="row" id="resBtns"></div>
+    </section>
+
+    <section class="step" id="s5">
+      <h2>✖ Cruzar con otra línea</h2>
+      <p class="hint">Una segunda línea desde otro sitio (otra persona, o usted desde otro lugar) cruza la primera y fija el punto mejor. Comparta su línea: quien abra el enlace la ve en su mapa y marca la suya.</p>
+      <ul class="lst" id="lineList"></ul>
+      <div id="crossInfo" class="hint"></div>
+    </section>
+
+    <p class="hint">Relieve: Terrain Tiles (AWS / Mapzen, ~19 m; no incluye árboles ni edificios). Se considera la curvatura de la Tierra y la refracción del aire. Focos de calor: NASA FIRMS y GOES. Todo queda guardado solo en este navegador.</p>
+    <footer class="copyright">© 2026 Cruz Roja Colombiana, Seccional Tolima. Todos los derechos reservados.</footer>
+  </div>
+</div>
+
+<div id="aim" role="dialog" aria-label="Apuntar">
+  <video id="vid" playsinline muted autoplay></video>
+  <svg class="cross" viewBox="0 0 130 130"><g stroke="#000" stroke-width="5" opacity=".55"><path d="M65 0v50M65 80v50M0 65h50M80 65h50"/></g><g stroke="#ff3b3b" stroke-width="2.2" fill="none"><path d="M65 0v50M65 80v50M0 65h50M80 65h50"/><circle cx="65" cy="65" r="6"/></g></svg>
+  <div class="top"><div class="what" id="aimWhat">Apunte al fuego</div><div class="rd" id="aimRd">—</div><div class="sm" id="aimSm"></div></div>
+  <div class="bot"><button class="btn" id="aimCancel" type="button">Cancelar</button><button class="btn red" id="aimMark" type="button">🎯 Marcar</button></div>
+</div>
+
+<script>
+(function(){
+"use strict";
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fx = (n, d = 1) => Number(n).toFixed(d).replace(".", ",");
+const rad = d => d * Math.PI / 180, deg = r => r * 180 / Math.PI;
+const norm = b => ((b % 360) + 360) % 360;
+const p2 = n => String(n).padStart(2, "0");
+const horaBog = ms => { const d = new Date(ms - 5 * 36e5); return `${p2(d.getUTCDate())}/${p2(d.getUTCMonth() + 1)} ${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}`; };
+
+// ---------- storage (this browser only) ----------
+const LS = {get:(k, d) => { try { return JSON.parse(localStorage.getItem("satFuego." + k)) ?? d; } catch { return d; } },
+  set:(k, v) => { try { localStorage.setItem("satFuego." + k, JSON.stringify(v)); } catch {} }};
+let obsList = LS.get("obs", []);          // [{id, name, lat, lon, h, piso, refs:[{id,name,lat,lon,h}], cal:{db, de, t, ref}}]
+let obsId = LS.get("obsSel", obsList[0]?.id || null);
+let lines = LS.get("lines", []).filter(l => Date.now() - l.t < 3 * 864e5);   // marked lines, kept 3 days
+const saveObs = () => { LS.set("obs", obsList); LS.set("obsSel", obsId); };
+const saveLines = () => LS.set("lines", lines);
+const curObs = () => obsList.find(o => o.id === obsId) || null;
+const uid = () => Math.random().toString(36).slice(2, 9);
+
+// magnetic declination around Ibagué (WMM, 2026 ≈ 7,7° W). Phones give magnetic north; calibration absorbs any rest.
+const DECL = -7.7;
+// typical errors (1 sigma) in degrees, before / after calibration
+const SIG = {b:[5, 1.2], e:[1, 0.4]};
+const KREF = 0.13, RT = 6371000;   // refraction coefficient, earth radius
+
+// ---------- terrain: Terrain Tiles terrarium, z13 (~19 m), bilinear ----------
+const DZ = 13, DEMURL = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/";
+const tiles = new Map();
+const tileXY = (lat, lon) => { const n = 2 ** DZ, x = (lon + 180) / 360 * n, s = Math.sin(rad(lat));
+  return [x, (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n]; };
+function loadTile(x, y){ const k = x + "/" + y;
+  if (!tiles.has(k)) tiles.set(k, new Promise((ok, no) => { const im = new Image(); im.crossOrigin = "anonymous";
+    im.onload = () => { const c = document.createElement("canvas"); c.width = c.height = 256; const g = c.getContext("2d", {willReadFrequently:true});
+      g.drawImage(im, 0, 0); const d = g.getImageData(0, 0, 256, 256).data, a = new Float32Array(65536);
+      for (let i = 0; i < 65536; i++) a[i] = d[i * 4] * 256 + d[i * 4 + 1] + d[i * 4 + 2] / 256 - 32768;
+      tiles.set(k, a); ok(a); };
+    im.onerror = () => { tiles.delete(k); no(new Error("No se pudo leer el relieve")); };
+    im.src = `${DEMURL}${DZ}/${x}/${y}.png`; }));
+  return tiles.get(k); }
+async function ensure(pts){ const need = new Set();
+  for (const [la, lo] of pts) { const [x, y] = tileXY(la, lo); need.add(Math.floor(x) + "/" + Math.floor(y));
+    need.add(Math.floor(x + 1 / 256) + "/" + Math.floor(y + 1 / 256)); }
+  await Promise.all([...need].map(k => { const v = tiles.get(k); if (v instanceof Float32Array) return v; const [x, y] = k.split("/").map(Number); return loadTile(x, y); })); }
+function elev(lat, lon){ const [x, y] = tileXY(lat, lon), px = x * 256 - 0.5, py = y * 256 - 0.5, x0 = Math.floor(px), y0 = Math.floor(py), fx_ = px - x0, fy = py - y0;
+  const at = (X, Y) => { const t = tiles.get(Math.floor(X / 256) + "/" + Math.floor(Y / 256)); return t instanceof Float32Array ? t[(Y & 255) * 256 + (X & 255)] : NaN; };
+  return at(x0, y0) * (1 - fx_) * (1 - fy) + at(x0 + 1, y0) * fx_ * (1 - fy) + at(x0, y0 + 1) * (1 - fx_) * fy + at(x0 + 1, y0 + 1) * fx_ * fy; }
+const dest = (lat, lon, b, d) => [lat + d * Math.cos(rad(b)) / 111320, lon + d * Math.sin(rad(b)) / (111320 * Math.cos(rad(lat)))];
+const distM = (a, b) => { const dy = (b[0] - a[0]) * 111320, dx = (b[1] - a[1]) * 111320 * Math.cos(rad(a[0])); return Math.hypot(dx, dy); };
+const bearingTo = (a, b) => norm(deg(Math.atan2((b[1] - a[1]) * Math.cos(rad(a[0])), b[0] - a[0])));
+const drop = d => d * d / (2 * RT) * (1 - KREF);   // curvature − refraction
+
+// one ray: samples along bearing b from the eye (abs m) up to dmax
+const STEP = 15;
+async function profile(o, b, dmax){
+  const pts = []; for (let d = STEP; d <= dmax; d += STEP) pts.push(dest(o.lat, o.lon, b, d));
+  await ensure(pts);
+  return pts.map((p, i) => { const d = (i + 1) * STEP, t = elev(p[0], p[1]); return {d, p, t, ang:Math.atan2(t - drop(d) - o.eye, d)}; });
+}
+// first terrain point hit by the line with elevation angle e (deg); null when it goes above all terrain
+function hit(prof, o, e){ const tn = Math.tan(rad(e)); let prev = null;
+  for (const s of prof) { const ln = o.eye + s.d * tn, g = s.t - drop(s.d);
+    if (g >= ln) { if (!prev) return {d:s.d, p:s.p, t:s.t};
+      const a = prev.g - prev.ln, c = g - ln, f = a === c ? 0 : -a / (c - a), d = prev.d + f * STEP;
+      return {d, p:dest(o.lat, o.lon, o.b, d), t:prev.t + f * (s.t - prev.t)}; }
+    prev = {d:s.d, g, ln, t:s.t}; }
+  return null; }
+// visible stretches of terrain along the ray (viewshed on one line)
+function visible(prof){ let mx = -Infinity, segs = [], cur = null;
+  for (const s of prof) { const v = s.ang >= mx - 1e-6; if (s.ang > mx) mx = s.ang;
+    if (v) { if (!cur) segs.push(cur = []); cur.push(s); } else cur = null; }
+  return segs.filter(s => s.length > 1 || s[0].d > 200); }
+
+// ---------- map ----------
+const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/";
+const map = L.map("map", {zoomControl:true, maxZoom:22}).setView([4.44, -75.2], 12);
+const esriSat = () => L.tileLayer(ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}", {maxNativeZoom:19, maxZoom:22,
+  attribution:"Imágenes © Esri — Esri, Vantor (Maxar), Earthstar Geographics, Airbus DS, USDA, USGS, IGN"});
+const labels = () => L.tileLayer(ESRI + "Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", {maxNativeZoom:19, maxZoom:22});
+const bases = {
+  "Ortofoto Ibagué + satélite": L.layerGroup([typeof MIVUC !== "undefined" ? MIVUC.ortoLeaflet(L, esriSat()) : esriSat(), labels()]),
+  "Imagen satelital (Esri)": L.layerGroup([esriSat(), labels()]),
+  "OpenStreetMap": L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {maxZoom:19, attribution:"© OpenStreetMap"}),
+  "OpenTopoMap (relieve)": L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", {subdomains:"abc", maxZoom:17, attribution:"© OpenTopoMap (CC-BY-SA) · © OpenStreetMap"})};
+bases["Ortofoto Ibagué + satélite"].addTo(map);
+L.control.layers(bases, null, {position:"topright"}).addTo(map);
+L.control.scale({imperial:false}).addTo(map);
+const gObs = L.layerGroup().addTo(map), gRay = L.layerGroup().addTo(map), gLines = L.layerGroup().addTo(map), gFoc = L.layerGroup().addTo(map);
+const dot = (c, r = 7) => L.divIcon({className:"", iconSize:[r * 2, r * 2], html:`<div style="width:${r * 2}px;height:${r * 2}px;border-radius:50%;background:${c};border:2px solid #fff;box-shadow:0 0 3px #000"></div>`});
+const emo = (e, s = 26) => L.divIcon({className:"", iconSize:[s, s], iconAnchor:[s / 2, s / 2], html:`<div style="font-size:${s - 4}px;line-height:${s}px;text-align:center;filter:drop-shadow(0 0 2px #fff)">${e}</div>`});
+const mapMsg = t => { $("#mapmsg").hidden = !t; $("#mapmsg").textContent = t || ""; };
+let pick = null;   // {fn} one tap on the map
+map.on("click", e => { if (!pick) return; const f = pick; pick = null; map.getContainer().classList.remove("picking"); mapMsg(""); f(e.latlng); });
+const pickOnMap = (msg, fn) => { pick = fn; map.getContainer().classList.add("picking"); mapMsg(msg); };
+
+// ---------- 1. observation point ----------
+let edit = null, editMk = null;
+function drawObsSel(){ const s = $("#obsSel");
+  s.innerHTML = obsList.length ? obsList.map(o => `<option value="${o.id}"${o.id === obsId ? " selected" : ""}>📍 ${esc(o.name)}</option>`).join("") : `<option value="">(no hay puntos guardados)</option>`;
+  const o = curObs(); gObs.clearLayers();
+  if (o) { L.marker([o.lat, o.lon], {icon:emo("🔭", 30)}).bindTooltip(esc(o.name)).addTo(gObs);
+    for (const r of o.refs || []) L.marker([r.lat, r.lon], {icon:dot("#1a73e8", 6)}).bindTooltip("Referencia: " + esc(r.name)).addTo(gObs);
+    $("#obsInfo").innerHTML = `${fx(o.lat, 5)}, ${fx(o.lon, 5)} · ojos a ${fx(o.h)} m sobre el suelo${o.g != null ? ` · suelo ${Math.round(o.g)} m s.n.m.` : ""} <button class="btn sm" id="obsEd" type="button">✏️ Editar</button>`;
+    $("#obsEd").onclick = () => startObsEdit(o); }
+  else $("#obsInfo").textContent = "Guarde primero el punto desde donde observa.";
+  drawRefs(); }
+$("#obsSel").onchange = e => { obsId = e.target.value; saveObs(); drawObsSel(); const o = curObs(); if (o) map.setView([o.lat, o.lon], 16); drawLines(); };
+function startObsEdit(o){ edit = o ? {...o} : {id:uid(), name:"", h:1.6, refs:[]}; $("#obsEdit").hidden = false; $("#obsDel").hidden = !o;
+  $("#obsName").value = edit.name; $("#obsH").value = edit.h; $("#obsPiso").value = edit.piso ?? ""; $("#obsGround").textContent = "";
+  if (o) placeEdit(L.latLng(o.lat, o.lon), false);
+  const ask = () => pickOnMap("Toque en el mapa su punto exacto (puede tocar de nuevo para corregir)", ll => { placeEdit(ll); ask(); });
+  ask(); }
+async function placeEdit(ll, pan = true){ edit.lat = +ll.lat.toFixed(6); edit.lon = +ll.lng.toFixed(6);
+  if (editMk) editMk.remove(); editMk = L.marker(ll, {icon:emo("🔭", 30), draggable:true}).addTo(map);
+  editMk.on("dragend", () => placeEdit(editMk.getLatLng(), false));
+  if (pan && map.getZoom() < 15) map.setView(ll, 17);
+  try { await ensure([[edit.lat, edit.lon]]); edit.g = elev(edit.lat, edit.lon); $("#obsGround").textContent = `Suelo ahí: ${Math.round(edit.g)} m s.n.m.`; } catch {} }
+$("#obsPiso").oninput = () => { const p = +$("#obsPiso").value; if ($("#obsPiso").value !== "") $("#obsH").value = (p * 3 + 1.6).toFixed(1); };
+const endObsEdit = () => { $("#obsEdit").hidden = true; if (editMk) editMk.remove(); editMk = null; edit = null; pick = null; map.getContainer().classList.remove("picking"); mapMsg(""); };
+$("#obsNew").onclick = () => startObsEdit(null);
+$("#obsCancel").onclick = endObsEdit;
+$("#obsSave").onclick = () => { if (edit.lat == null) return mapMsg("Toque primero su punto en el mapa");
+  edit.name = $("#obsName").value.trim() || "Mi punto"; edit.h = Math.max(0, +$("#obsH").value || 0); edit.piso = $("#obsPiso").value === "" ? null : +$("#obsPiso").value;
+  const i = obsList.findIndex(o => o.id === edit.id); if (i >= 0) obsList[i] = edit; else obsList.push(edit);
+  obsId = edit.id; saveObs(); endObsEdit(); drawObsSel(); };
+$("#obsDel").onclick = () => { if (!edit) return; obsList = obsList.filter(o => o.id !== edit.id); obsId = obsList[0]?.id || null; saveObs(); endObsEdit(); drawObsSel(); };
+$("#gpsBtn").onclick = () => navigator.geolocation?.getCurrentPosition(p => map.setView([p.coords.latitude, p.coords.longitude], 18),
+  () => mapMsg("No se pudo leer el GPS"), {enableHighAccuracy:true, timeout:15000});
+
+// eye position of the current point (absolute m)
+async function eyeOf(o){ if (o.g == null) { await ensure([[o.lat, o.lon]]); o.g = elev(o.lat, o.lon); saveObs(); } return {lat:o.lat, lon:o.lon, eye:o.g + o.h}; }
+
+// ---------- 2. reference points + calibration ----------
+let refEd = null, refMk = null;
+function drawRefs(){ const o = curObs(), ul = $("#refList");
+  $("#s2").style.opacity = o ? 1 : .55;
+  ul.innerHTML = (o?.refs || []).map(r => `<li><span>🎯 ${esc(r.name)} <span class="hint">· ${fx(distM([o.lat, o.lon], [r.lat, r.lon]) / 1000, 1)} km, rumbo ${fx(bearingTo([o.lat, o.lon], [r.lat, r.lon]))}°</span></span>
+    <button class="btn sm" data-cal="${r.id}" type="button">Apuntar y calibrar</button><button class="btn sm" data-rdel="${r.id}" type="button" aria-label="Borrar">✕</button></li>`).join("");
+  const c = o?.cal, pill = $("#calPill");
+  if (c) { pill.textContent = "calibrada"; pill.className = "pill g";
+    $("#calInfo").innerHTML = `Corrección: brújula <b>${c.db >= 0 ? "+" : ""}${fx(c.db)}°</b>, inclinación <b>${c.de >= 0 ? "+" : ""}${fx(c.de)}°</b> (con «${esc(c.ref)}», ${horaBog(c.t)}). <button class="btn sm" id="calClr" type="button">Quitar</button>`;
+    $("#calClr").onclick = () => { delete o.cal; saveObs(); drawRefs(); }; }
+  else { pill.textContent = "sin calibrar"; pill.className = "pill y"; $("#calInfo").textContent = o?.refs?.length ? "Toque «Apuntar y calibrar» en una referencia." : ""; } }
+$("#refList").onclick = e => { const o = curObs(), b = e.target.closest("button"); if (!o || !b) return;
+  if (b.dataset.rdel) { o.refs = o.refs.filter(r => r.id !== b.dataset.rdel); saveObs(); drawObsSel(); }
+  if (b.dataset.cal) { const r = o.refs.find(r => r.id === b.dataset.cal); if (r) startAim("cal", r); } };
+$("#refNew").onclick = () => { if (!curObs()) return mapMsg("Guarde primero su punto de observación");
+  refEd = {id:uid()}; $("#refEdit").hidden = false; $("#refName").value = ""; $("#refH").value = 0;
+  const ask = () => pickOnMap("Toque el punto de referencia (pico, antena, torre…)", ll => { refEd.lat = +ll.lat.toFixed(6); refEd.lon = +ll.lng.toFixed(6);
+    if (refMk) refMk.remove(); refMk = L.marker(ll, {icon:dot("#1a73e8", 7)}).addTo(map); ask(); });
+  ask(); };
+const endRef = () => { $("#refEdit").hidden = true; if (refMk) refMk.remove(); refMk = null; refEd = null; pick = null; map.getContainer().classList.remove("picking"); mapMsg(""); };
+$("#refCancel").onclick = endRef;
+$("#refSave").onclick = () => { if (refEd?.lat == null) return mapMsg("Toque primero la referencia en el mapa");
+  const o = curObs(); refEd.name = $("#refName").value.trim() || "Referencia"; refEd.h = Math.max(0, +$("#refH").value || 0);
+  (o.refs ||= []).push(refEd); saveObs(); endRef(); drawObsSel(); };
+// true direction and elevation angle from the eye to a reference
+async function trueTo(o, r){ const e = await eyeOf(o); await ensure([[r.lat, r.lon]]);
+  const d = distM([o.lat, o.lon], [r.lat, r.lon]), z = elev(r.lat, r.lon) + (r.h || 0) - drop(d);
+  return {b:bearingTo([o.lat, o.lon], [r.lat, r.lon]), e:deg(Math.atan2(z - e.eye, d)), d}; }
+
+// ---------- phone sensors ----------
+// Direction of the BACK CAMERA (device −Z axis) in east/north/up, from alpha/beta/gamma (W3C DeviceOrientation, Z-X'-Y'').
+// Android: 'deviceorientationabsolute' (alpha from magnetic north). iOS: webkitCompassHeading (already tilt-compensated
+// toward the camera when the phone is held up) for the heading, beta/gamma for the tilt.
+let sens = null, buf = [], sensSrc = "";
+function camDir(a, b, g){ const cA = Math.cos(rad(a)), sA = Math.sin(rad(a)), cB = Math.cos(rad(b)), sB = Math.sin(rad(b)), cG = Math.cos(rad(g)), sG = Math.sin(rad(g));
+  const vx = -cA * sG - sA * sB * cG, vy = -sA * sG + cA * sB * cG, vz = -cB * cG;
+  return {h:norm(deg(Math.atan2(vx, vy))), e:deg(Math.asin(Math.max(-1, Math.min(1, vz))))}; }
+function onOri(ev){ if (ev.beta == null) return;
+  let h, e;
+  if (ev.webkitCompassHeading != null) { const c = camDir(0, ev.beta, ev.gamma || 0); e = c.e; h = ev.webkitCompassHeading; sensSrc = "ios"; }
+  else if (ev.absolute || ev.type === "deviceorientationabsolute") { if (ev.alpha == null) return; const c = camDir(ev.alpha, ev.beta, ev.gamma || 0); h = c.h; e = c.e; sensSrc = "abs"; }
+  else return;   // relative alpha (no north): useless here
+  buf.push({t:performance.now(), h:norm(h + DECL), e, acc:ev.webkitCompassAccuracy});
+  const lim = performance.now() - 2500; while (buf.length && buf[0].t < lim) buf.shift();
+  sens = buf[buf.length - 1]; }
+async function startSensors(){
+  if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {
+    const r = await DeviceOrientationEvent.requestPermission().catch(() => "denied");
+    if (r !== "granted") throw new Error("Sin permiso para la brújula. En el iPhone: Ajustes › Safari › Movimiento y orientación."); }
+  window.addEventListener("deviceorientationabsolute", onOri); window.addEventListener("deviceorientation", onOri); }
+function stopSensors(){ window.removeEventListener("deviceorientationabsolute", onOri); window.removeEventListener("deviceorientation", onOri); }
+// mean of the last ms milliseconds (circular for the heading)
+function meanOf(ms = 1200){ const lim = performance.now() - ms, s = buf.filter(x => x.t >= lim); if (s.length < 3) return null;
+  let sx = 0, sy = 0, se = 0; for (const x of s) { sx += Math.sin(rad(x.h)); sy += Math.cos(rad(x.h)); se += x.e; }
+  const h = norm(deg(Math.atan2(sx, sy))), e = se / s.length;
+  let vh = 0, ve = 0; for (const x of s) { const dh = ((x.h - h + 540) % 360) - 180; vh += dh * dh; ve += (x.e - e) ** 2; }
+  return {h, e, sh:Math.sqrt(vh / s.length), se:Math.sqrt(ve / s.length), n:s.length}; }
+
+// ---------- aiming screen ----------
+let aimMode = null, aimRef = null, stream = null, raf = 0, camNo = false;
+async function startAim(mode, ref){ const o = curObs(); if (!o) return mapMsg("Guarde primero su punto de observación (paso 1)");
+  aimMode = mode; aimRef = ref; buf = []; sens = null;
+  try { await startSensors(); } catch (err) { return alertBox(err.message); }
+  $("#aim").classList.add("on");
+  $("#aimWhat").textContent = mode === "cal" ? `Apunte a: ${ref.name}` : "Apunte a la base del fuego o del humo";
+  const tick = () => { raf = requestAnimationFrame(tick); const m = meanOf(600);
+    if (!m) { $("#aimRd").textContent = sens === null ? "Esperando la brújula…" : "—"; if (performance.now() - t0 > 3000 && sens === null) $("#aimSm").innerHTML = `<span class="warn">Este equipo no da la brújula. Use «Sin sensores» en el paso 3.</span>`; return; }
+    const c = mode === "fire" ? o.cal : null, h = norm(m.h + (c?.db || 0)), e = m.e + (c?.de || 0);
+    $("#aimRd").textContent = `Rumbo ${fx(h)}° · Inclinación ${e >= 0 ? "+" : ""}${fx(e)}°`;
+    const flat = Math.abs(e) > 60, shaky = m.sh > 1.5;
+    $("#aimSm").innerHTML = flat ? `<span class="warn">Levante el celular como para tomar una foto.</span>`
+      : shaky ? `<span class="warn">Quieto… (se mueve ±${fx(m.sh)}°)</span>` : (mode === "fire" && !c ? `<span class="warn">Sin calibrar: el rumbo puede fallar unos grados.</span>` : "Estable ✔")
+      + (camNo ? "<br>Sin cámara: apunte con el borde de atrás del celular." : "");
+  };
+  const t0 = performance.now(); tick();
+  // camera behind the crosshair (the readings work without it)
+  navigator.mediaDevices?.getUserMedia({video:{facingMode:{ideal:"environment"}, width:{ideal:1920}}, audio:false})
+    .then(st => { if (!$("#aim").classList.contains("on")) return st.getTracks().forEach(t => t.stop()); stream = st; $("#vid").srcObject = st; })
+    .catch(() => { camNo = true; }); }
+function endAim(){ cancelAnimationFrame(raf); stopSensors(); $("#aim").classList.remove("on"); if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; $("#vid").srcObject = null; $("#aimSm").textContent = ""; }
+$("#aimCancel").onclick = endAim;
+$("#aimMark").onclick = async () => { const m = meanOf(1200); if (!m) return; const o = curObs(), mode = aimMode, ref = aimRef; endAim();
+  if (mode === "cal") { const t = await trueTo(o, ref);
+    o.cal = {db:((t.b - m.h + 540) % 360) - 180, de:t.e - m.e, t:Date.now(), ref:ref.name}; saveObs(); drawRefs();
+    // a reference hidden behind nearer terrain gives a wrong tilt correction
+    const ey = {...(await eyeOf(o)), b:t.b}, hh = hit(await profile(ey, t.b, t.d + 100), ey, t.e - 0.05), tapada = hh && hh.d < t.d - 150;
+    alertBox(`Calibrado con «${ref.name}»: la brújula se corrige ${fx(o.cal.db)}° y la inclinación ${fx(o.cal.de)}°.` + (Math.abs(o.cal.db) > 25 ? " La diferencia es grande: revise que tocó bien la referencia o aléjese del metal." : "")
+      + (tapada ? " Ojo: según el relieve, esa referencia queda tapada por una loma más cercana; mejor use otra que se vea completa." : ""));
+  } else { const c = o.cal; await trace(norm(m.h + (c?.db || 0)), m.e + (c?.de || 0), {sh:m.sh, se:m.se, src:"celular"}); } };
+function alertBox(t){ mapMsg(t); setTimeout(() => { if ($("#mapmsg").textContent === t) mapMsg(""); }, 7000); }
+
+// ---------- 3. trace and result ----------
+let last = null;   // {o, b, e, sb, se, prof, h, zone, vis}
+const DMAX = 60000;
+$("#aimFire").onclick = () => startAim("fire");
+$("#manGo").onclick = () => { const b = parseFloat(String($("#manB").value).replace(",", ".")), es = String($("#manE").value).replace(",", ".");
+  if (!isFinite(b)) return mapMsg("Escriba el rumbo"); trace(norm(b), es.trim() === "" ? null : parseFloat(es), {src:"manual"}); };
+$("#mapDir").onclick = () => { const o = curObs(); if (!o) return mapMsg("Guarde primero su punto de observación");
+  pickOnMap("Toque un punto en la dirección del fuego", ll => { const b = bearingTo([o.lat, o.lon], [ll.lat, ll.lng]); $("#manB").value = b.toFixed(1); trace(b, null, {src:"mapa"}); }); };
+$("#nudge").onclick = e => { const b = e.target.closest("button"); if (!b || !last) return;
+  trace(norm(last.b + (+b.dataset.nb || 0)), last.e == null ? null : last.e + (+b.dataset.ne || 0), {...last.meta, ajustado:true}); };
+
+async function trace(b, e, meta = {}, save = true){ const o = curObs(); if (!o) return;
+  mapMsg("Calculando la línea sobre el relieve…");
+  try {
+    const eye = {...(await eyeOf(o)), b};
+    const cal = !!o.cal, sb = Math.hypot(SIG.b[cal ? 1 : 0], meta.sh || 0), se = Math.hypot(SIG.e[cal ? 1 : 0], meta.se || 0);
+    const prof = await profile(eye, b, DMAX), vis = visible(prof);
+    let h = null, zone = null;
+    if (e != null) { h = hit(prof, eye, e);
+      // probable zone: bearings b ± sb, elevation e ± se → near (e − se) and far (e + se) hits
+      const near = [], far = [];
+      for (const k of [-1, -0.5, 0, 0.5, 1]) { const bb = norm(b + k * sb), ob = {...eye, b:bb}, pr = k === 0 ? prof : await profile(ob, bb, DMAX);
+        const hn = hit(pr, ob, e - se), hf = hit(pr, ob, e + se);
+        if (hn) near.push(hn.p); far.push(hf ? hf.p : dest(o.lat, o.lon, bb, h ? Math.min(DMAX, h.d * 2.5) : DMAX)); }
+      if (near.length === 5) zone = [...near, ...far.reverse()]; }
+    last = {o, eye, b, e, sb, se, prof, h, zone, vis, meta, t:Date.now()};
+    if (save && !meta.ajustado) { lines.unshift({id:uid(), t:Date.now(), name:o.name, lat:o.lat, lon:o.lon, eye:eye.eye, b, e, sb, mine:true}); lines = lines.slice(0, 30); saveLines(); }
+    else if (meta.ajustado && lines[0]?.mine) { Object.assign(lines[0], {b, e}); saveLines(); }
+    mapMsg(""); drawResult(); drawLines(); findFocos();
+  } catch (err) { mapMsg("Error: " + err.message); }
+}
+function drawResult(){ const {o, eye, b, e, sb, prof, h, zone, vis} = last; gRay.clearLayers();
+  const end = dest(o.lat, o.lon, b, DMAX);
+  L.polyline([[o.lat, o.lon], end], {color:"#fff", weight:5, opacity:.6}).addTo(gRay);
+  L.polyline([[o.lat, o.lon], end], {color:"#c8102e", weight:2, dashArray:"6 6"}).addTo(gRay);
+  for (const s of vis) L.polyline(s.map(x => x.p), {color:"#22c55e", weight:6, opacity:.9}).bindTooltip("Terreno visible desde su punto").addTo(gRay);
+  if (zone) L.polygon(zone, {color:"#ff7a00", weight:2, fillOpacity:.25}).bindTooltip("Zona probable").addTo(gRay);
+  let html = "", btns = "";
+  if (h) { L.marker(h.p, {icon:emo("🔥", 34)}).addTo(gRay);
+    const ll = h.p.map(v => v.toFixed(5)), far = zone ? Math.max(...zone.map(p => distM(h.p, p))) : null;
+    html = `<div class="big1">🔥 ${fx(h.d / 1000, 2)} km al ${rumboTxt(b)}</div>
+      <div class="kv"><b>Coordenadas</b><span>${ll.join(", ")}</span><b>Altitud</b><span>${Math.round(h.t)} m s.n.m.</span>
+      <b>Lugar</b><span id="lugarTxt">buscando…</span><b>Rumbo / inclinación</b><span>${fx(b)}° / ${e >= 0 ? "+" : ""}${fx(e, 2)}°</span>
+      <b>Precisión</b><span>zona naranja${far ? ` (hasta ~${far > 1000 ? fx(far / 1000, 1) + " km" : Math.round(far / 10) * 10 + " m"} del punto)` : ""}${o.cal ? "" : " · <span class=bad>sin calibrar</span>"}</span></div>`;
+    const fit = L.latLngBounds([[o.lat, o.lon], h.p]); if (zone) zone.forEach(p => fit.extend(p)); map.fitBounds(fit.pad(0.15));
+    lugar(h.p);
+    const desc = `Ubicado con 🔭 Ubicar fuego desde «${o.name}»: rumbo ${fx(b)}°, inclinación ${fx(e, 2)}°, a ${fx(h.d / 1000, 2)} km.`;
+    btns = `<a class="btn red" href="incidente.html?v=f1&nuevo=1&tipo=incendio&lat=${ll[0]}&lon=${ll[1]}&desc=${encodeURIComponent(desc)}" target="_blank" rel="noopener">🚨 Registrar Incendio forestal</a>
+      <button class="btn" type="button" id="cpy">📋 Copiar coordenadas</button>
+      <a class="btn" href="https://www.google.com/maps?q=${ll.join(",")}" target="_blank" rel="noopener">Google Maps</a>`;
+  } else if (e != null) {
+    html = `<div class="big1">La línea no toca el terreno</div><p class="hint">Con esa inclinación la línea pasa por encima de las montañas. Apunte más abajo, a la base del fuego o del humo, o use ▼.</p>`;
+    map.fitBounds(L.latLngBounds([[o.lat, o.lon], dest(o.lat, o.lon, b, 25000)]).pad(0.1));
+  } else {
+    html = `<div class="big1">Línea al ${rumboTxt(b)} (${fx(b)}°)</div><p class="hint">Sin inclinación: el fuego está en alguno de los tramos <b style="color:#16a34a">verdes</b> (terreno que se ve desde su punto). Marque con el celular o cruce con otra línea para fijarlo.</p>`;
+    const lastVis = vis.length ? vis[vis.length - 1] : null;
+    map.fitBounds(L.latLngBounds([[o.lat, o.lon], lastVis ? lastVis[lastVis.length - 1].p : dest(o.lat, o.lon, b, 25000)]).pad(0.1));
+  }
+  btns += `<button class="btn" type="button" id="shr">🔗 Compartir mi línea</button>`;
+  $("#resBody").innerHTML = html; $("#resBtns").innerHTML = btns; $("#s4").hidden = false;
+  $("#nudge").querySelectorAll("[data-ne]").forEach(x => x.hidden = e == null);
+  if ($("#cpy")) $("#cpy").onclick = () => navigator.clipboard?.writeText(h.p.map(v => v.toFixed(6)).join(", ")).then(() => alertBox("Coordenadas copiadas"));
+  $("#shr").onclick = shareLine;
+  drawProfile();
+  if (innerWidth <= 760) $("#s4").scrollIntoView({behavior:"smooth", block:"start"});
+}
+const rumboTxt = b => ["norte", "nororiente", "oriente", "suroriente", "sur", "suroccidente", "occidente", "noroccidente"][Math.round(norm(b) / 45) % 8];
+let verP = null;
+async function lugar(p){ const el = () => $("#lugarTxt");
+  try { verP ??= new Promise((ok, no) => { const s = document.createElement("script"); s.src = "veredas.js?v=3"; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+    await verP; const v = window.incVeredaAt?.(p[0], p[1]);
+    if (el()) el().textContent = v ? `Vereda ${v.name}, ${v.mun}` : "Fuera de las veredas del Tolima (o casco urbano)";
+    const a = document.querySelector("#resBtns a.red"); if (a && v) a.href += "&titulo=" + encodeURIComponent(`Incendio forestal en la vereda ${v.name}`); }
+  catch { if (el()) el().textContent = "—"; } }
+function drawProfile(){ const {prof, eye, e, h} = last, sv = $("#prof"), W = 360, H = 150;
+  const dEnd = h ? Math.min(DMAX, Math.max(h.d * 1.6, 3000)) : Math.min(DMAX, 30000), pr = prof.filter(s => s.d <= dEnd);
+  const zs = pr.map(s => s.t - drop(s.d)); let lo = Math.min(eye.eye, ...zs), hi = Math.max(eye.eye, ...zs);
+  const pad = (hi - lo) * 0.08 + 10; lo -= pad; hi += pad;
+  const X = d => d / dEnd * W, Y = z => H - (z - lo) / (hi - lo) * H;
+  let s = `<path d="M0 ${H} ${pr.map((p, i) => `L${X(p.d).toFixed(1)} ${Y(zs[i]).toFixed(1)}`).join(" ")} L${W} ${H}Z" fill="#cfd5dd"/>`;
+  for (const seg of last.vis) { const q = seg.filter(x => x.d <= dEnd); if (q.length > 1) s += `<path d="${q.map((p, i) => `${i ? "L" : "M"}${X(p.d).toFixed(1)} ${Y(p.t - drop(p.d)).toFixed(1)}`).join(" ")}" stroke="#16a34a" stroke-width="3" fill="none"/>`; }
+  if (e != null) { const d2 = h ? h.d : dEnd; s += `<line x1="0" y1="${Y(eye.eye)}" x2="${X(d2)}" y2="${Y(eye.eye + d2 * Math.tan(rad(e)))}" stroke="#c8102e" stroke-width="2"/>`; }
+  if (h) s += `<text x="${X(h.d)}" y="${Y(h.t - drop(h.d)) - 4}" font-size="16" text-anchor="middle">🔥</text>`;
+  s += `<text x="3" y="12" font-size="10" fill="#5b6574">${Math.round(hi)} m</text><text x="3" y="${H - 3}" font-size="10" fill="#5b6574">${Math.round(lo)} m</text><text x="${W - 3}" y="${H - 3}" font-size="10" fill="#5b6574" text-anchor="end">${fx(dEnd / 1000, 1)} km</text>`;
+  sv.innerHTML = s; }
+
+// ---------- focos de calor near the visible line ----------
+const FOCOS = "https://raw.githubusercontent.com/jack49morgan/cruzrojatolima/focos-datos/focos.json";
+let focos = null;
+async function findFocos(){ const box = $("#focosBox"); gFoc.clearLayers(); box.innerHTML = "";
+  try { focos ??= fetch(FOCOS + "?t=" + Math.floor(Date.now() / 3e5), {cache:"no-store"}).then(r => r.json()).then(j => j.f || []);
+    const rows = await focos, since = Date.now() - 24 * 36e5, {o, b} = last;
+    const near = [];
+    for (const r of rows) { const ms = r[2] * 6e4; if (ms < since) continue;
+      const d = distM([o.lat, o.lon], [r[0], r[1]]); if (d > DMAX || d < 200) continue;
+      const off = d * Math.sin(rad(((bearingTo([o.lat, o.lon], [r[0], r[1]]) - b + 540) % 360) - 180));
+      const along = d * Math.cos(rad(bearingTo([o.lat, o.lon], [r[0], r[1]]) - b)); if (along < 0) continue;
+      const tol = /^G1[89]/.test(r[3]) ? 3000 : 1200;
+      if (Math.abs(off) <= tol + d * rad(last.sb)) near.push({r, d, off, ms}); }
+    if (!near.length) { box.innerHTML = `<p class="hint">Sin focos de calor de satélite cerca de la línea en las últimas 24 h.</p>`; return; }
+    near.sort((a, b) => Math.abs(a.off) - Math.abs(b.off));
+    box.innerHTML = `<p class="hint" style="margin-bottom:2px"><b>Focos de satélite cerca de la línea (24 h):</b></p><ul class="lst">${near.slice(0, 6).map((n, i) => `<li><span>🛰️ ${esc(n.r[3])} · ${horaBog(n.ms)} · ${fx(n.d / 1000, 1)} km, a ${Math.round(Math.abs(n.off))} m de la línea</span><button class="btn sm" data-foco="${i}" type="button">Usar</button></li>`).join("")}</ul>`;
+    near.forEach(n => L.circleMarker([n.r[0], n.r[1]], {radius:6, color:"#fff", weight:1.5, fillColor:"#ff3b00", fillOpacity:1}).bindTooltip(`Foco ${n.r[3]} · ${horaBog(n.ms)}`).addTo(gFoc));
+    box.onclick = e => { const bt = e.target.closest("[data-foco]"); if (!bt) return; const n = near[+bt.dataset.foco];
+      const p = [n.r[0], n.r[1]]; const t = elev(p[0], p[1]);
+      last.h = {d:n.d, p, t:isFinite(t) ? t : 0}; last.zone = null; drawResult(); box.innerHTML = `<p class="hint ok">Usando el foco ${esc(n.r[3])} de las ${horaBog(n.ms)} como punto.</p>`; };
+  } catch { box.innerHTML = `<p class="hint">No se pudieron leer los focos de calor.</p>`; } }
+
+// ---------- lines: share, list, crossing ----------
+function lineUrl(l){ return location.origin + location.pathname + "#l=" + [l.lat, l.lon, Math.round(l.eye), l.b.toFixed(2), l.e == null ? "" : l.e.toFixed(2), Math.round(l.t / 6e4), encodeURIComponent(l.name)].join(","); }
+function shareLine(){ const l = lines.find(x => x.mine) ; if (!l) return;
+  const url = lineUrl(l), txt = `🔭 Línea hacia un incendio desde ${l.name} (rumbo ${fx(l.b)}°, ${horaBog(l.t)}). Ábrala y marque la suya desde otro sitio para cruzarlas:\n${url}`;
+  if (navigator.share) navigator.share({title:"Ubicar fuego", text:txt}).catch(() => {});
+  else navigator.clipboard?.writeText(txt).then(() => alertBox("Enlace copiado: péguelo en WhatsApp")); }
+function readHash(){ const m = /#l=([^&]+)/.exec(location.hash); if (!m) return;
+  const a = m[1].split(","); const l = {id:"s" + a[5] + a[3], lat:+a[0], lon:+a[1], eye:+a[2], b:+a[3], e:a[4] === "" ? null : +a[4], t:+a[5] * 6e4, name:decodeURIComponent(a.slice(6).join(",")) || "Otra persona", shared:true};
+  if (!isFinite(l.lat) || !isFinite(l.b)) return;
+  if (!lines.some(x => x.id === l.id)) { lines.unshift(l); saveLines(); }
+  history.replaceState(null, "", location.pathname);
+  alertBox(`Línea recibida de «${l.name}». Marque la suya para cruzarlas.`);
+  map.fitBounds(L.latLngBounds([[l.lat, l.lon], dest(l.lat, l.lon, l.b, 20000)]).pad(0.1)); }
+function cross(a, c){ // intersection of two rays in a local flat frame (m)
+  const k = 111320, cl = Math.cos(rad((a.lat + c.lat) / 2)), P = [0, 0], Q = [(c.lon - a.lon) * k * cl, (c.lat - a.lat) * k];
+  const u = [Math.sin(rad(a.b)), Math.cos(rad(a.b))], v = [Math.sin(rad(c.b)), Math.cos(rad(c.b))], den = u[0] * v[1] - u[1] * v[0];
+  if (Math.abs(den) < Math.sin(rad(8))) return null;   // nearly parallel: no useful crossing
+  const t = ((Q[0] - P[0]) * v[1] - (Q[1] - P[1]) * v[0]) / den, s = ((Q[0] - P[0]) * u[1] - (Q[1] - P[1]) * u[0]) / den;
+  if (t <= 0 || s <= 0 || t > DMAX || s > DMAX) return null;
+  return {p:[a.lat + u[1] * t / k, a.lon + u[0] * t / (k * cl)], ang:deg(Math.asin(Math.min(1, Math.abs(den)))), ta:t, tc:s}; }
+function drawLines(){ gLines.clearLayers(); const ul = $("#lineList");
+  ul.innerHTML = lines.map(l => `<li><span>${l.shared ? "📨" : "📍"} ${esc(l.name)} · ${horaBog(l.t)} · rumbo ${fx(l.b)}°</span><button class="btn sm" data-ldel="${l.id}" type="button" aria-label="Quitar">✕</button></li>`).join("") || `<li><span class="hint">Aún no hay líneas.</span></li>`;
+  lines.forEach((l, i) => { if (i === 0 && l.mine && last) return;
+    L.polyline([[l.lat, l.lon], dest(l.lat, l.lon, l.b, 40000)], {color:l.shared ? "#1a73e8" : "#8b5cf6", weight:2.5, dashArray:"8 5", opacity:.85}).bindTooltip(`${esc(l.name)} · ${horaBog(l.t)}`).addTo(gLines);
+    L.marker([l.lat, l.lon], {icon:dot(l.shared ? "#1a73e8" : "#8b5cf6", 5)}).addTo(gLines); });
+  // crossing: the newest pair of lines from places ≥ 300 m apart, marked within 3 h of each other
+  let best = null;
+  for (let i = 0; i < lines.length && !best; i++) for (let j = i + 1; j < lines.length; j++) { const a = lines[i], c = lines[j];
+    if (Math.abs(a.t - c.t) > 3 * 36e5 || distM([a.lat, a.lon], [c.lat, c.lon]) < 300) continue;
+    const x = cross(a, c); if (x) { best = {...x, a, c}; break; } }
+  if (best) { const ll = best.p.map(v => v.toFixed(5));
+    L.marker(best.p, {icon:emo("✖️", 28)}).bindTooltip("Cruce de líneas").addTo(gLines);
+    const err = Math.round(Math.max(best.ta, best.tc) * rad(SIG.b[1]) / Math.sin(rad(best.ang)) / 10) * 10;
+    $("#crossInfo").innerHTML = `<b>✖ Cruce:</b> ${ll.join(", ")} (líneas de «${esc(best.a.name)}» y «${esc(best.c.name)}», ángulo ${Math.round(best.ang)}°, ±${err >= 1000 ? fx(err / 1000, 1) + " km" : err + " m"}). <span id="crossLug"></span>
+      <div class="row"><a class="btn red sm" target="_blank" rel="noopener" href="incidente.html?v=f1&nuevo=1&tipo=incendio&lat=${ll[0]}&lon=${ll[1]}&desc=${encodeURIComponent(`Ubicado con 🔭 Ubicar fuego: cruce de las líneas de ${best.a.name} y ${best.c.name}.`)}">🚨 Registrar Incendio forestal</a>
+      <button class="btn sm" type="button" id="crossGo">Ver en el mapa</button></div>`;
+    $("#crossGo").onclick = () => map.setView(best.p, 14); }
+  else $("#crossInfo").textContent = lines.length > 1 ? "Las líneas no se cruzan bien (casi paralelas, de más de 3 h de diferencia o desde el mismo sitio)." : ""; }
+$("#lineList").onclick = e => { const b = e.target.closest("[data-ldel]"); if (!b) return; lines = lines.filter(l => l.id !== b.dataset.ldel); saveLines(); drawLines(); };
+
+// ---------- start ----------
+readHash(); drawObsSel(); drawLines();
+const o0 = curObs(); if (o0 && !location.hash) map.setView([o0.lat, o0.lon], 15);
+if (!o0) startObsEdit(null);
+})();
+</script>
+</body>
+</html>
