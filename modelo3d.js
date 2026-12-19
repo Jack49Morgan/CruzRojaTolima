@@ -40,5 +40,14 @@ const Modelo3D = (() => {
     st.delete(m);
   }
   const activo = m => !!st.get(m);
-  return {encender, apagar, activo, cubre, FUENTE, TILESET};
+  // only the layer, for a page that already has its own deck.gl overlay (two interleaved overlays on one map draw black)
+  async function capa({onEstado} = {}){
+    await libs();
+    const D = window.deck, LD = window.loaders; if (!D?.Tile3DLayer || !LD?.Tiles3DLoader) throw new Error("deck.gl no está disponible");
+    let n = 0; const aviso = () => onEstado?.(`🛩️ Modelo 3D de Ibagué 2025 (Alcaldía, Falcon Precision): ${n} partes cargadas. Acérquese para ver más detalle.`);
+    aviso();
+    return new D.Tile3DLayer({id:"modelo-ibague", data:TILESET, loader:LD.Tiles3DLoader, pickable:false,
+      loadOptions:{tileset:{maximumScreenSpaceError:matchMedia("(pointer: coarse)").matches ? 4 : 2, maximumMemoryUsage:matchMedia("(pointer: coarse)").matches ? 300 : 600, throttleRequests:true}},
+      onTileLoad:() => { n++; aviso(); }, onTileUnload:() => {}, onTileError:() => {}}); }
+  return {encender, apagar, activo, capa, cubre, FUENTE, TILESET};
 })();

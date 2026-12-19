@@ -186,7 +186,7 @@ details summary{cursor:pointer;font-weight:600;font-size:13px}
 
 <div id="v3d" role="dialog" aria-label="Vista 3D" hidden>
   <div id="v3map"></div>
-  <div class="v3bar"><button class="btn sm" id="v3ojo" type="button">👁 Desde mi punto</button><button class="btn sm" id="v3gen" type="button">🗺️ Vista general</button>
+  <div class="v3bar"><button class="btn sm" id="v3ojo" type="button" title="Detrás y encima de su punto, mirando a lo largo de la línea">🎯 A lo largo de la línea</button><button class="btn sm" id="v3gen" type="button">🗺️ Vista general</button>
     <label class="hint" style="color:#fff;display:inline-flex;gap:4px;align-items:center"><input type="checkbox" id="v3todas" checked> Todas las líneas</label>
     <label class="hint" style="color:#fff;display:inline-flex;gap:4px;align-items:center"><input type="checkbox" id="v3edif" checked> 🏠 Edificaciones</label>
     <label class="hint" style="color:#fff;display:inline-flex;gap:4px;align-items:center" title="Modelo fotográfico 3D de Ibagué 2025 (Alcaldía, Falcon Precision); quita los bloques del catastro"><input type="checkbox" id="v3mod"> 🛩️ Modelo 3D de Ibagué</label>
@@ -825,9 +825,9 @@ async function abrir3D(focoId){
   try { await v3cargar(); } catch (err) { $("#v3st").textContent = err.message; return; }
   const ML = window.maplibregl;
   if (!v3) {
-    const map3 = new ML.Map({container:"v3map", attributionControl:{compact:true}, maxPitch:110, style:{version:8,
+    const map3 = new ML.Map({container:"v3map", attributionControl:{compact:true}, maxPitch:85, style:{version:8,
       sources:{sat:v3satSrc(v3caja()), dem:v3demSrc(v3caja())},
-      layers:[{id:"fondo", type:"background", paint:{"background-color":"#dfeaf5"}}, {id:"sat", type:"raster", source:"sat"}], sky:{"sky-color":"#7fb6e8", "horizon-color":"#dfeaf5", "fog-color":"#dfeaf5", "sky-horizon-blend":0.5, "horizon-fog-blend":0.6, "fog-ground-blend":0.7}},
+      layers:[{id:"fondo", type:"background", paint:{"background-color":"#dfeaf5"}}, {id:"sat", type:"raster", source:"sat"}], sky:{"sky-color":"#7fb6e8", "horizon-color":"#dfeaf5", "fog-color":"#dfeaf5", "sky-horizon-blend":0.5, "horizon-fog-blend":0.35, "fog-ground-blend":0.9}},
       center:[-75.23, 4.44], zoom:11, maxZoom:18, pitch:70, pixelRatio:Math.min(window.devicePixelRatio || 1, 1.5), fadeDuration:0});
     map3.addControl(new ML.NavigationControl({visualizePitch:true}), "bottom-right");
     await new Promise(ok => map3.on("load", ok));
@@ -846,11 +846,13 @@ async function abrir3D(focoId){
     // depth as the terrain (hills hide it); green where the eye sees the ground, red where not — the same as the profile
     map3.addSource("ojos", {type:"geojson", data:{type:"FeatureCollection", features:[]}});
     map3.addLayer({id:"ojos", type:"circle", source:"ojos", paint:{"circle-radius":7, "circle-color":"#fff", "circle-stroke-color":"#000", "circle-stroke-width":2, "circle-pitch-alignment":"map"}});
+    map3.addSource("cinta", {type:"geojson", data:{type:"FeatureCollection", features:[]}});
+    map3.addLayer({id:"cinta", type:"fill-extrusion", source:"cinta", paint:{"fill-extrusion-color":["case", ["==", ["get", "v"], 1], "#1fd463", "#ef2b4a"],
+      "fill-extrusion-height":["get", "h"], "fill-extrusion-base":["get", "base"], "fill-extrusion-opacity":1, "fill-extrusion-vertical-gradient":false}});
+    map3.addSource("lejos", {type:"geojson", data:{type:"FeatureCollection", features:[]}});
+    map3.addLayer({id:"lejos", type:"line", source:"lejos", layout:{"line-cap":"round", "line-join":"round"}, paint:{"line-color":["case", ["==", ["get", "v"], 1], "#1fd463", "#ef2b4a"], "line-width":["case", ["get", "foco"], 5, 3.5]}});
     const ov = new window.deck.MapboxOverlay({interleaved:true, layers:[]}); map3.addControl(ov);
     v3 = {map:map3, ov, mks:[], perf:new Map()};
-    v3ojoEventos();
-    // while looking from the eye, put the camera back on the ground as the terrain tiles arrive
-    let rel = 0; map3.on("sourcedata", e => { if (e.sourceId === "dem" && v3?.ojo && !rel) rel = setTimeout(() => { rel = 0; v3ponerOjo(); }, 150); });
   }
   v3.foco = focoId; v3relieve(); v3pintar(); v3camara(focoId ? "ojo" : "gen");
   v3edificios();
@@ -859,9 +861,10 @@ function v3lineas(){ const todas = $("#v3todas").checked, fl = lines.find(l => l
   return (todas ? lines : (fl ? [fl] : lines.slice(0, 1))).filter(l => l.eye != null); }
 // profile of a line for the 3D view (the one in the result is reused; others are traced once and kept)
 async function v3perfil(l){ if (last && last.lineId === l.id && last.prof) return last.prof;
-  const k = [l.id, l.b, l.e, usarEdif()].join("|"); if (!v3.perf.has(k)) v3.perf.set(k, profile({lat:l.lat, lon:l.lon, eye:l.eye, b:l.b}, l.b, v3fin(l) + 200).catch(() => null));
+  const k = [l.id, l.b, l.e, usarEdif()].join("|"); if (!v3.perf.has(k)) v3.perf.set(k, profile({lat:l.lat, lon:l.lon, eye:l.eye, b:l.b}, l.b, DMAX).catch(() => null));
   return v3.perf.get(k); }
-// the line ends at the point found; a line without a point (only direction or above everything) at its last visible ground
+const V3AIRE = 20000;
+// buildings are looked for up to the point found (the triangle); the line itself goes on past it (see v3pintar)
 const v3fin = l => l.hd ? l.hd : DMAX;
 async function v3pintar(){ const ls = v3lineas(), M = v3.map;
   v3.mks.forEach(m => m.remove()); v3.mks = [];
@@ -871,73 +874,48 @@ async function v3pintar(){ const ls = v3lineas(), M = v3.map;
     v3.mks.push(new window.maplibregl.Marker({element:el, anchor:"bottom"}).setLngLat([l.hp[1], l.hp[0]]).addTo(M)); }
   const enFoco = last && last.lineId === v3.foco;
   M.getSource("zona").setData({type:"FeatureCollection", features:enFoco && last.zone ? [{type:"Feature", geometry:{type:"Polygon", coordinates:[[...last.zone, last.zone[0]].map(p => [p[1], p[0]])]}}] : []});
-  const tok = v3.tok = {}, feats = [];
+  const tok = v3.tok = {}, feats = [], lejos = [];
   for (const l of ls) { const prof = await v3perfil(l); if (tok !== v3.tok) return; if (!prof) continue;
     await ensure([[l.lat, l.lon]]); const hs = Math.max(1, l.eye - elev(l.lat, l.lon));   // eye height above its ground
     // same test as the profile drawing: ground seen when its angle from the eye is the highest so far
     let fin = v3fin(l), mx = -Infinity; const pts = [];
     for (const s of prof) { const v = s.ang >= mx - 1e-6 ? 1 : 0; if (s.ang > mx) mx = s.ang; pts.push({d:s.d, p:s.p, g:s.g, v}); }
-    if (!l.hd) { const lv = pts.findLast(x => x.v); fin = lv ? Math.min(DMAX, lv.d * 1.05) : 3000; }
-    // pieces of one colour; each piece starts where the previous ends (no gaps); the first 25 m are left out so the line
-    // does not cover the view from the eye itself
-    const foco = l.id === v3.foco, z = x => x.g + hs; let cur = null;
-    for (const x of pts) { if (x.d > fin) break; if (x.d < 25) continue; const c = [x.p[1], x.p[0], z(x)];
-      if (!cur || x.v !== cur.v) { if (cur) cur.path.push(c); cur = {v:x.v, foco, path:[c]}; feats.push(cur); } else cur.path.push(c); }
-    if (cur && l.hp) { const e = pts.findLast(x => x.d <= fin); if (e) cur.path.push([l.hp[1], l.hp[0], z(e)]); } }
-  const D = window.deck;
-  v3.ov.setProps({layers:[new D.PathLayer({id:"linea", data:feats.filter(f => f.path.length > 1), getPath:f => f.path,
-    getColor:f => f.v ? [31, 212, 99] : [239, 43, 74], getWidth:f => f.foco ? 5 : 3.5, widthUnits:"pixels", widthMinPixels:2,
-    capRounded:true, jointRounded:true, billboard:true})]}); }
+    // the first thing in the way is not necessarily where the fire is: the line goes on past the point found, to the last
+    // ground the eye can see along that direction (whatever is beyond is hidden anyway)
+    const lv = pts.findLast(x => x.v); fin = Math.min(DMAX, Math.max(3000, (l.hd || 0) * 1.1, lv ? lv.d * 1.03 : 0));
+    // pieces of one colour; each piece starts where the previous ends (no gaps); smooth: every point of the profile
+    // up to 20 km: a narrow band at the eye's height above the ground, one short piece per profile step (4 m near the
+    // eye, 15-30 m farther) so it follows the terrain smoothly; drawn by MapLibre itself, so hills in front hide it.
+    // Farther it is draped on the terrain: there 16 m do not show.
+    const foco = l.id === v3.foco, izq = norm(l.b - 90), der = norm(l.b + 90); let lej = null, prev = null;
+    for (const x of pts) { if (x.d > fin) break;
+      if (x.d <= V3AIRE) { if (prev) { const w = Math.max(2, x.d * 0.0025), th = Math.max(1.5, Math.min(w * 0.4, 12)), v = prev.v;
+          const r = [dest(prev.p[0], prev.p[1], izq, w / 2), dest(x.p[0], x.p[1], izq, w / 2), dest(x.p[0], x.p[1], der, w / 2), dest(prev.p[0], prev.p[1], der, w / 2)].map(q => [q[1], q[0]]);
+          feats.push({type:"Feature", properties:{v, foco, h:hs + th / 2, base:Math.max(0, hs - th / 2)}, geometry:{type:"Polygon", coordinates:[[...r, r[0]]]}}); }
+        prev = x; }
+      if (x.d >= V3AIRE - 100) { const c = [x.p[1], x.p[0]];
+        if (!lej || x.v !== lej.properties.v) { if (lej) lej.geometry.coordinates.push(c); lej = {type:"Feature", properties:{v:x.v, foco}, geometry:{type:"LineString", coordinates:[c]}}; lejos.push(lej); }
+        else lej.geometry.coordinates.push(c); } } }
+  M.getSource("lejos").setData({type:"FeatureCollection", features:lejos.filter(f => f.geometry.coordinates.length > 1)});
+  v3.trazos = feats; M.getSource("cinta").setData({type:"FeatureCollection", features:feats}); }
+// deck.gl only for the photo model of Ibagué (if on); one overlay for the map (two interleaved overlays draw black)
+function v3capas(){ v3.ov.setProps({layers:[v3.modelo].filter(Boolean)}); }
 
-function v3camara(modo){ const ls = v3lineas(), l = lines.find(x => x.id === v3.foco) || ls[0]; if (!l) return;
-  const M = v3.map;
-  if (modo === "ojo" && M.calculateCameraOptionsFromCameraLngLatAltRotation) {
-    v3.ojo = {lon:l.lon, lat:l.lat, alt:l.eye + 0.3, b:l.b, p:90 + Math.max(-10, Math.min(10, l.e ?? 0)), fov:40, hs:(h => isFinite(h) ? Math.max(1.5, h) : 1.6)(l.eye - elev(l.lat, l.lon))};
-    v3manos(false); v3ponerOjo(); v3estado(""); M.setLayoutProperty("zona", "visibility", "none"); return; }
-  v3.ojo = null; v3manos(true); M.setVerticalFieldOfView?.(36.87); M.setPadding({top:0, bottom:0, left:0, right:0}); v3estado(); M.setLayoutProperty("zona", "visibility", "visible");
+// 🎯 along the line: the camera behind and above the observer (not at the eye: the LINE is at the eye's height), looking
+// along the line; 🗺️ general: all the lines. Ordinary MapLibre camera, so dragging, zooming and tilting stay smooth.
+async function v3camara(modo){ const ls = v3lineas(), l = lines.find(x => x.id === v3.foco) || ls[0]; if (!l) return;
+  const M = v3.map, ML = window.maplibregl;
+  if (modo === "ojo") {
+    const D = Math.min(Math.max(l.hd || 4000, 1500), 12000), atras = dest(l.lat, l.lon, norm(l.b + 180), Math.max(250, D * 0.12)), mira = dest(l.lat, l.lon, l.b, D * 0.6);
+    try { await ensure([atras, mira, [l.lat, l.lon]]); } catch {}
+    // high enough to look down at ≤ 75° (MapLibre smears the near ground into stripes when the camera skims it)
+    const g0 = elev(l.lat, l.lon), gm = elev(mira[0], mira[1]), dist = distM(atras, mira);
+    const alt = Math.max(elev(atras[0], atras[1]), g0, gm) + Math.max(150, dist / 3.7);
+    try { const c = M.calculateCameraOptionsFromTo(new ML.LngLat(atras[1], atras[0]), alt, new ML.LngLat(mira[1], mira[0]), gm);
+      M.jumpTo({center:c.center, zoom:c.zoom, bearing:c.bearing, pitch:Math.min(c.pitch, 80), elevation:c.elevation ?? gm}); return; } catch (err) { console.warn(err); } }
   const pts = ls.flatMap(x => [[x.lon, x.lat], x.hp ? [x.hp[1], x.hp[0]] : (p => [p[1], p[0]])(dest(x.lat, x.lon, x.b, 20000))]);
-  const b = pts.reduce((bb, p) => bb.extend(p), new window.maplibregl.LngLatBounds(pts[0], pts[0]));
+  const b = pts.reduce((bb, p) => bb.extend(p), new ML.LngLatBounds(pts[0], pts[0]));
   M.fitBounds(b, {padding:60, pitch:60, bearing:norm(l.b - 20), duration:0}); }
-// map gestures on (general view) or off (eye view: our own look-around / binocular zoom)
-function v3manos(on){ const M = v3.map;
- for (const h of ["dragPan", "scrollZoom", "touchZoomRotate", "dragRotate", "doubleClickZoom", "keyboard", "touchPitch", "boxZoom"]) M[h]?.[on ? "enable" : "disable"](); }
-// Eye view. MapLibre keeps the map centre ON the terrain (otherwise the near ground turns into vertical stripes), so the
-// camera is aimed at the exact terrain point that the eye looks at: a ray from the eye (bearing b, pitch p from straight
-// down, 90 = level) is followed over the terrain as MapLibre draws it. Looking above the skyline is brought down onto it.
-function v3ponerOjo(){ const M = v3.map, o = v3.ojo; if (!o) return;
-  o.p = Math.max(40, Math.min(110, o.p)); o.fov = Math.max(1.5, Math.min(70, o.fov)); M.setVerticalFieldOfView?.(o.fov);
-  // the camera goes at the eye height above the ground AS DRAWN, and clear of the ground right around it
-  let alt = o.alt; const q = M.queryTerrainElevation?.([o.lon, o.lat]);
-  if (q != null) { let mx = q; for (let k = 0; k < 360; k += 45) { const p = dest(o.lat, o.lon, k, 12), z = M.queryTerrainElevation([p[1], p[0]]); if (z != null) mx = Math.max(mx, z); }
-    alt = Math.max(q + o.hs, mx + 1.5); }
-  // terrain along the bearing (kept while only the pitch or zoom change)
-  const key = o.b.toFixed(2) + "|" + alt.toFixed(1);
-  if (o.perfK !== key) { o.perfK = key; o.perf = [];
-    for (let d = 8; d <= 150000; d += Math.max(6, d * 0.012)) { const p = dest(o.lat, o.lon, o.b, d), g = M.queryTerrainElevation([p[1], p[0]]); if (g != null) o.perf.push([d, g, p]); } }
-  if (!o.perf.length) return;
-  let sky = -90; for (const [d, g] of o.perf) sky = Math.max(sky, deg(Math.atan2(g - alt, d)));
-  o.p = Math.min(o.p, 90 + sky - 0.03);
-  // MapLibre draws the terrain badly when looking above level (pitch > 90): the camera stays at most 1° below level and
-  // the picture is shifted up instead (off-centre view, same as tilting the binoculars up a little)
-  const pr = Math.min(o.p, 89), H = M.getCanvas().clientHeight || 600, f = H / 2 / Math.tan(rad(o.fov / 2));
-  const off = Math.min(H * 0.45, f * Math.tan(rad(o.p - pr))); o.p = pr + deg(Math.atan(off / f));
-  const t = Math.tan(rad(pr - 90)); let hitp = null, prev = null;
-  for (const x of o.perf) { const z = alt + x[0] * t; if (z <= x[1]) { hitp = x; break; } prev = x; }
-  if (!hitp) hitp = o.perf[o.perf.length - 1];
-  let c; try { c = M.calculateCameraOptionsFromTo(new window.maplibregl.LngLat(o.lon, o.lat), alt, new window.maplibregl.LngLat(hitp[2][1], hitp[2][0]), hitp[1]); } catch { c = null; }
-  if (!c || !isFinite(c.zoom)) return;
-  try { M.jumpTo({center:c.center, zoom:Math.min(c.zoom, 22), bearing:c.bearing, pitch:c.pitch, elevation:c.elevation ?? hitp[1], padding:{top:2 * off, bottom:0, left:0, right:0}}); } catch (err) { console.warn(err); } }
-function v3ojoEventos(){ const cv = v3.map.getCanvasContainer(), ptrs = new Map(); let pinch = null;
-  cv.addEventListener("wheel", e => { if (!v3.ojo) return; e.preventDefault(); v3.ojo.fov *= Math.exp(e.deltaY * 0.0015); v3ponerOjo(); }, {passive:false});
-  cv.addEventListener("pointerdown", e => { if (!v3.ojo) return; ptrs.set(e.pointerId, [e.clientX, e.clientY]); cv.setPointerCapture?.(e.pointerId);
-    if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = {d:Math.hypot(a[0] - b[0], a[1] - b[1]), fov:v3.ojo.fov}; } });
-  cv.addEventListener("pointermove", e => { if (!v3.ojo || !ptrs.has(e.pointerId)) return; const [x0, y0] = ptrs.get(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]);
-    if (ptrs.size >= 2 && pinch) { const [a, b] = [...ptrs.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (d > 10) v3.ojo.fov = pinch.fov * pinch.d / d; }
-    else { const k = v3.ojo.fov / (v3.map.getCanvas().clientHeight || 600);   // drag = grab the view: the scene follows the finger
-      v3.ojo.b = norm(v3.ojo.b - (e.clientX - x0) * k); v3.ojo.p += (e.clientY - y0) * k; }
-    v3ponerOjo(); });
-  const fin = e => { ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null; };
-  cv.addEventListener("pointerup", fin); cv.addEventListener("pointercancel", fin); }
 $("#v3x").onclick = () => { $("#v3d").hidden = true; };
 $("#v3ojo").onclick = () => v3camara("ojo");
 $("#v3gen").onclick = () => v3camara("gen");
@@ -1019,14 +997,15 @@ async function v3edificios(){ const src = v3?.map.getSource("edif"); if (!src) r
   v3estado((pilas.size ? `🏛️ ${pilas.size.toLocaleString("es-CO")} edificaciones del catastro de Ibagué (pisos reales, 3 m por piso${parcial ? "; son muchas, solo parte" : ""})` : "")
     + (pilas.size && nHuellas ? " + " : "") + (nHuellas ? `${nHuellas.toLocaleString("es-CO")} fuera del catastro (Google, Microsoft, OSM)` : "") + (feats.length ? ", solo en el triángulo de la vista." : "Sin edificaciones en el triángulo de la vista.")); }
 function v3estado(t){ if (t !== undefined) v3.est = t;
-  $("#v3st").textContent = (v3.est ? v3.est + " " : "") + (v3.ojo ? `👁 Desde sus ojos (${fx(v3.ojo.hs, 1)} m sobre el suelo): arrastre para mirar alrededor; rueda o pellizco = acercar como binoculares.` : "Arrastre para girar."); }
+  $("#v3st").textContent = (v3.est ? v3.est + " " : "") + "La línea va a la altura de sus ojos sobre el suelo: verde donde se ve el terreno, roja donde no. Arrastre para mover; con clic derecho o dos dedos, girar e inclinar."; }
 // 🛩️ the Alcaldía's photographic 3D model of Ibagué (modelo3d.js, deck.gl loaded only when turned on)
 let modP = null;
 $("#v3mod").onchange = async () => { const on = $("#v3mod").checked; v3edificios();
-  try { if (on) { await (modP ||= v3script("modelo3d.js?v=1").catch(e => { modP = null; throw e; }));
-      await Modelo3D.encender(v3.map, {onEstado:t => v3estado(t)}); }
-    else if (typeof Modelo3D !== "undefined") Modelo3D.apagar(v3.map); }
-  catch (e) { $("#v3mod").checked = false; v3estado("🛩️ No se pudo cargar el modelo 3D: " + e.message); v3edificios(); } };
+  try { if (on) { await (modP ||= v3script("modelo3d.js?v=2").catch(e => { modP = null; throw e; }));
+      v3.modelo = await Modelo3D.capa({onEstado:t => v3estado(t)}); }
+    else v3.modelo = null;
+    v3capas(); }
+  catch (e) { $("#v3mod").checked = false; v3.modelo = null; v3capas(); v3estado("🛩️ No se pudo cargar el modelo 3D: " + e.message); v3edificios(); } };
 $("#v3all").onclick = () => { if (!lines.length) return alertBox("Aún no hay líneas guardadas"); abrir3D(lines[0].id); };
 
 // ---------- start ----------
