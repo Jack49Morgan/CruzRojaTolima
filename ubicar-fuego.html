@@ -805,16 +805,18 @@ let v3 = null, v3libs = null;
 const v3script = src => new Promise((ok, ko) => { const x = document.createElement("script"); x.src = src; x.onload = ok; x.onerror = () => ko(new Error("No se pudo cargar " + src)); document.head.appendChild(x); });
 const v3cargar = () => v3libs ||= (async () => {
   const css = document.createElement("link"); css.rel = "stylesheet"; css.href = "vendor/maplibre-gl-5.24.1/maplibre-gl.css"; document.head.appendChild(css);
-  await v3script("vendor/maplibre-gl-5.24.1/maplibre-gl.js"); })().catch(e => { v3libs = null; throw e; });
+  await v3script("vendor/maplibre-gl-5.24.1/maplibre-gl.js");
+  if (!window.deck?.MapboxOverlay) await v3script("vendor/deck.gl-9.4.2/dist.min.js"); })().catch(e => { v3libs = null; throw e; });
 // relief and imagery only in a box around the view of the lines shown (eye → a bit past its point, ± 3°, + 3 km): fewer tiles
 function v3caja(){ const ls = v3 ? v3lineas() : (lines.length ? [lines[0]] : []); let w = 180, e = -180, so = 90, no = -90;
   for (const l of ls) { const L = Math.min(DMAX, l.hd ? Math.max(l.hd * 1.3, 4000) : 40000);
     for (const p of [[l.lat, l.lon], dest(l.lat, l.lon, norm(l.b - 3), L), dest(l.lat, l.lon, l.b, L), dest(l.lat, l.lon, norm(l.b + 3), L)]) { w = Math.min(w, p[1]); e = Math.max(e, p[1]); so = Math.min(so, p[0]); no = Math.max(no, p[0]); } }
   if (w > e) return null; const m = 3000 / 111320, mx = m / Math.cos(rad((so + no) / 2));
   return [+(w - mx).toFixed(4), +(so - m).toFixed(4), +(e + mx).toFixed(4), +(no + m).toFixed(4)]; }
-const v3satSrc = bb => ({type:"raster", tiles:[ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}"], tileSize:256, maxzoom:19, ...(bb ? {bounds:bb} : {}), attribution:"Imágenes © Esri, Vantor (Maxar), Airbus · Relieve: Terrain Tiles (AWS/Mapzen)"});
-const v3demSrc = bb => ({type:"raster-dem", tiles:[DEMURL + "{z}/{x}/{y}.png"], encoding:"terrarium", tileSize:256, maxzoom:13, ...(bb ? {bounds:bb} : {})});
-function v3relieve(){ const M = v3.map, bb = v3caja(); if (String(bb) === String(v3.caja)) return; v3.caja = bb;
+const v3satSrc = bb => ({type:"raster", tiles:[ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}"], tileSize:256, maxzoom:19, attribution:"Imágenes © Esri, Vantor (Maxar), Airbus · Relieve: Terrain Tiles (AWS/Mapzen)"});
+const v3demSrc = bb => ({type:"raster-dem", tiles:[DEMURL + "{z}/{x}/{y}.png"], encoding:"terrarium", tileSize:256, maxzoom:13});
+// (no box any more: relief and imagery load only where the camera looks, e.g. along the line up to 400 km from the eye)
+function v3relieve(){ return; const M = v3.map, bb = v3caja(); if (String(bb) === String(v3.caja)) return; v3.caja = bb;
   M.setTerrain(null); M.removeLayer("sat"); M.removeSource("sat"); M.removeSource("dem");
   M.addSource("dem", v3demSrc(bb)); M.addSource("sat", v3satSrc(bb)); M.addLayer({id:"sat", type:"raster", source:"sat"}, M.getStyle().layers[1]?.id);
   M.setTerrain({source:"dem", exaggeration:1}); }
@@ -823,7 +825,7 @@ async function abrir3D(focoId){
   try { await v3cargar(); } catch (err) { $("#v3st").textContent = err.message; return; }
   const ML = window.maplibregl;
   if (!v3) {
-    const map3 = new ML.Map({container:"v3map", attributionControl:{compact:true}, maxPitch:89, style:{version:8,
+    const map3 = new ML.Map({container:"v3map", attributionControl:{compact:true}, maxPitch:110, style:{version:8,
       sources:{sat:v3satSrc(v3caja()), dem:v3demSrc(v3caja())},
       layers:[{id:"fondo", type:"background", paint:{"background-color":"#dfeaf5"}}, {id:"sat", type:"raster", source:"sat"}], sky:{"sky-color":"#7fb6e8", "horizon-color":"#dfeaf5", "fog-color":"#dfeaf5", "sky-horizon-blend":0.5, "horizon-fog-blend":0.6, "fog-ground-blend":0.7}},
       center:[-75.23, 4.44], zoom:11, maxZoom:18, pitch:70, pixelRatio:Math.min(window.devicePixelRatio || 1, 1.5), fadeDuration:0});
@@ -840,15 +842,15 @@ async function abrir3D(focoId){
     map3.addLayer({id:"lim-vhit", type:"fill", source:"lim", filter:["==", ["get", "k"], "hit"], paint:{"fill-color":"#ffe14d", "fill-opacity":0.16}});
     map3.addLayer({id:"lim-v", type:"line", source:"lim", filter:["!=", ["get", "k"], "m"], paint:{"line-color":["case", ["==", ["get", "k"], "hit"], "#ffe14d", "#ffffff"], "line-width":["case", ["==", ["get", "k"], "hit"], 3, 1.2], "line-opacity":0.85}});
     map3.addLayer({id:"lim-m", type:"line", source:"lim", filter:["==", ["get", "k"], "m"], paint:{"line-color":"#ffb020", "line-width":2.6, "line-opacity":0.9}});
-    // the line as a ribbon at the eye's height above the ground (e.g. 16.6 m), short pieces so each one sits on the terrain;
-    // v 1 = the eye sees that ground (green), 0 = hidden by nearer terrain or buildings (red) — the same as the profile
-    map3.addSource("cinta", {type:"geojson", data:{type:"FeatureCollection", features:[]}});
-    map3.addLayer({id:"cinta", type:"fill-extrusion", source:"cinta", paint:{"fill-extrusion-color":["case", ["==", ["get", "v"], 1], "#1fd463", "#ef2b4a"],
-      "fill-extrusion-height":["get", "h"], "fill-extrusion-base":["get", "base"], "fill-extrusion-opacity":0.95, "fill-extrusion-vertical-gradient":false}});
+    // the line: a smooth path at the eye's height above the ground (e.g. 16.6 m) all along, drawn by deck.gl in the same
+    // depth as the terrain (hills hide it); green where the eye sees the ground, red where not — the same as the profile
     map3.addSource("ojos", {type:"geojson", data:{type:"FeatureCollection", features:[]}});
     map3.addLayer({id:"ojos", type:"circle", source:"ojos", paint:{"circle-radius":7, "circle-color":"#fff", "circle-stroke-color":"#000", "circle-stroke-width":2, "circle-pitch-alignment":"map"}});
-    v3 = {map:map3, mks:[], perf:new Map()};
+    const ov = new window.deck.MapboxOverlay({interleaved:true, layers:[]}); map3.addControl(ov);
+    v3 = {map:map3, ov, mks:[], perf:new Map()};
     v3ojoEventos();
+    // while looking from the eye, put the camera back on the ground as the terrain tiles arrive
+    let rel = 0; map3.on("sourcedata", e => { if (e.sourceId === "dem" && v3?.ojo && !rel) rel = setTimeout(() => { rel = 0; v3ponerOjo(); }, 150); });
   }
   v3.foco = focoId; v3relieve(); v3pintar(); v3camara(focoId ? "ojo" : "gen");
   v3edificios();
@@ -874,34 +876,57 @@ async function v3pintar(){ const ls = v3lineas(), M = v3.map;
     await ensure([[l.lat, l.lon]]); const hs = Math.max(1, l.eye - elev(l.lat, l.lon));   // eye height above its ground
     // same test as the profile drawing: ground seen when its angle from the eye is the highest so far
     let fin = v3fin(l), mx = -Infinity; const pts = [];
-    for (const s of prof) { const v = s.ang >= mx - 1e-6 ? 1 : 0; if (s.ang > mx) mx = s.ang; pts.push({d:s.d, p:s.p, v}); }
+    for (const s of prof) { const v = s.ang >= mx - 1e-6 ? 1 : 0; if (s.ang > mx) mx = s.ang; pts.push({d:s.d, p:s.p, g:s.g, v}); }
     if (!l.hd) { const lv = pts.findLast(x => x.v); fin = lv ? Math.min(DMAX, lv.d * 1.05) : 3000; }
-    const izq = norm(l.b - 90), der = norm(l.b + 90);
-    const pieza = (a, c, v) => { const w = Math.max(3, c.d * 0.005), th = Math.max(1.5, Math.min(w * 0.4, 25));   // wider far away, to stay visible
-      const r = [dest(a.p[0], a.p[1], izq, w / 2), dest(c.p[0], c.p[1], izq, w / 2), dest(c.p[0], c.p[1], der, w / 2), dest(a.p[0], a.p[1], der, w / 2)].map(q => [q[1], q[0]]);
-      feats.push({type:"Feature", properties:{v, h:hs + th / 2, base:Math.max(0, hs - th / 2)}, geometry:{type:"Polygon", coordinates:[[...r, r[0]]]}}); };
-    let ini = {d:0, p:[l.lat, l.lon], v:1};
-    for (const x of pts) { if (x.d > fin) break;
-      if (x.v !== ini.v || x.d - ini.d >= Math.max(8, x.d * 0.006)) { pieza(ini, x, ini.v); ini = x; } }
-    const end = l.hp ? {d:l.hd, p:l.hp} : pts.findLast(x => x.d <= fin); if (end && end.d > ini.d) pieza(ini, end, ini.v); }
-  M.getSource("cinta").setData({type:"FeatureCollection", features:feats}); }
+    // pieces of one colour; each piece starts where the previous ends (no gaps); the first 25 m are left out so the line
+    // does not cover the view from the eye itself
+    const foco = l.id === v3.foco, z = x => x.g + hs; let cur = null;
+    for (const x of pts) { if (x.d > fin) break; if (x.d < 25) continue; const c = [x.p[1], x.p[0], z(x)];
+      if (!cur || x.v !== cur.v) { if (cur) cur.path.push(c); cur = {v:x.v, foco, path:[c]}; feats.push(cur); } else cur.path.push(c); }
+    if (cur && l.hp) { const e = pts.findLast(x => x.d <= fin); if (e) cur.path.push([l.hp[1], l.hp[0], z(e)]); } }
+  const D = window.deck;
+  v3.ov.setProps({layers:[new D.PathLayer({id:"linea", data:feats.filter(f => f.path.length > 1), getPath:f => f.path,
+    getColor:f => f.v ? [31, 212, 99] : [239, 43, 74], getWidth:f => f.foco ? 5 : 3.5, widthUnits:"pixels", widthMinPixels:2,
+    capRounded:true, jointRounded:true, billboard:true})]}); }
+
 function v3camara(modo){ const ls = v3lineas(), l = lines.find(x => x.id === v3.foco) || ls[0]; if (!l) return;
   const M = v3.map;
   if (modo === "ojo" && M.calculateCameraOptionsFromCameraLngLatAltRotation) {
-    v3.ojo = {lon:l.lon, lat:l.lat, alt:l.eye + 0.3, b:l.b, p:90 + Math.max(-10, Math.min(10, l.e ?? 0)), fov:40, hs:l.eye - elev(l.lat, l.lon)};
+    v3.ojo = {lon:l.lon, lat:l.lat, alt:l.eye + 0.3, b:l.b, p:90 + Math.max(-10, Math.min(10, l.e ?? 0)), fov:40, hs:(h => isFinite(h) ? Math.max(1.5, h) : 1.6)(l.eye - elev(l.lat, l.lon))};
     v3manos(false); v3ponerOjo(); v3estado(""); M.setLayoutProperty("zona", "visibility", "none"); return; }
-  v3.ojo = null; v3manos(true); M.setVerticalFieldOfView?.(36.87); v3estado(); M.setLayoutProperty("zona", "visibility", "visible");
+  v3.ojo = null; v3manos(true); M.setVerticalFieldOfView?.(36.87); M.setPadding({top:0, bottom:0, left:0, right:0}); v3estado(); M.setLayoutProperty("zona", "visibility", "visible");
   const pts = ls.flatMap(x => [[x.lon, x.lat], x.hp ? [x.hp[1], x.hp[0]] : (p => [p[1], p[0]])(dest(x.lat, x.lon, x.b, 20000))]);
   const b = pts.reduce((bb, p) => bb.extend(p), new window.maplibregl.LngLatBounds(pts[0], pts[0]));
   M.fitBounds(b, {padding:60, pitch:60, bearing:norm(l.b - 20), duration:0}); }
 // map gestures on (general view) or off (eye view: our own look-around / binocular zoom)
-function v3manos(on){ const M = v3.map; for (const h of ["dragPan", "scrollZoom", "touchZoomRotate", "dragRotate", "doubleClickZoom", "keyboard", "touchPitch", "boxZoom"]) M[h]?.[on ? "enable" : "disable"](); }
+function v3manos(on){ const M = v3.map;
+ for (const h of ["dragPan", "scrollZoom", "touchZoomRotate", "dragRotate", "doubleClickZoom", "keyboard", "touchPitch", "boxZoom"]) M[h]?.[on ? "enable" : "disable"](); }
+// Eye view. MapLibre keeps the map centre ON the terrain (otherwise the near ground turns into vertical stripes), so the
+// camera is aimed at the exact terrain point that the eye looks at: a ray from the eye (bearing b, pitch p from straight
+// down, 90 = level) is followed over the terrain as MapLibre draws it. Looking above the skyline is brought down onto it.
 function v3ponerOjo(){ const M = v3.map, o = v3.ojo; if (!o) return;
-  o.p = Math.max(40, Math.min(89, o.p)); o.fov = Math.max(1.5, Math.min(70, o.fov)); M.setVerticalFieldOfView?.(o.fov);   // MapLibre cannot look above the horizon
-  let c; try { c = M.calculateCameraOptionsFromCameraLngLatAltRotation([o.lon, o.lat], o.alt, o.b, o.p); } catch { c = null; }
-  if (!c || !isFinite(c.zoom) || !isFinite(c.center?.lng ?? c.center?.[0])) { if (o.ok) Object.assign(o, o.ok); return; }
-  o.ok = {b:o.b, p:o.p, fov:o.fov};
-  try { M.jumpTo({center:c.center, zoom:Math.min(c.zoom, 22), bearing:c.bearing, pitch:Math.min(89, c.pitch ?? 89), ...(c.elevation != null ? {elevation:c.elevation} : {})}); } catch (err) { console.warn(err); } }
+  o.p = Math.max(40, Math.min(110, o.p)); o.fov = Math.max(1.5, Math.min(70, o.fov)); M.setVerticalFieldOfView?.(o.fov);
+  // the camera goes at the eye height above the ground AS DRAWN, and clear of the ground right around it
+  let alt = o.alt; const q = M.queryTerrainElevation?.([o.lon, o.lat]);
+  if (q != null) { let mx = q; for (let k = 0; k < 360; k += 45) { const p = dest(o.lat, o.lon, k, 12), z = M.queryTerrainElevation([p[1], p[0]]); if (z != null) mx = Math.max(mx, z); }
+    alt = Math.max(q + o.hs, mx + 1.5); }
+  // terrain along the bearing (kept while only the pitch or zoom change)
+  const key = o.b.toFixed(2) + "|" + alt.toFixed(1);
+  if (o.perfK !== key) { o.perfK = key; o.perf = [];
+    for (let d = 8; d <= 150000; d += Math.max(6, d * 0.012)) { const p = dest(o.lat, o.lon, o.b, d), g = M.queryTerrainElevation([p[1], p[0]]); if (g != null) o.perf.push([d, g, p]); } }
+  if (!o.perf.length) return;
+  let sky = -90; for (const [d, g] of o.perf) sky = Math.max(sky, deg(Math.atan2(g - alt, d)));
+  o.p = Math.min(o.p, 90 + sky - 0.03);
+  // MapLibre draws the terrain badly when looking above level (pitch > 90): the camera stays at most 1° below level and
+  // the picture is shifted up instead (off-centre view, same as tilting the binoculars up a little)
+  const pr = Math.min(o.p, 89), H = M.getCanvas().clientHeight || 600, f = H / 2 / Math.tan(rad(o.fov / 2));
+  const off = Math.min(H * 0.45, f * Math.tan(rad(o.p - pr))); o.p = pr + deg(Math.atan(off / f));
+  const t = Math.tan(rad(pr - 90)); let hitp = null, prev = null;
+  for (const x of o.perf) { const z = alt + x[0] * t; if (z <= x[1]) { hitp = x; break; } prev = x; }
+  if (!hitp) hitp = o.perf[o.perf.length - 1];
+  let c; try { c = M.calculateCameraOptionsFromTo(new window.maplibregl.LngLat(o.lon, o.lat), alt, new window.maplibregl.LngLat(hitp[2][1], hitp[2][0]), hitp[1]); } catch { c = null; }
+  if (!c || !isFinite(c.zoom)) return;
+  try { M.jumpTo({center:c.center, zoom:Math.min(c.zoom, 22), bearing:c.bearing, pitch:c.pitch, elevation:c.elevation ?? hitp[1], padding:{top:2 * off, bottom:0, left:0, right:0}}); } catch (err) { console.warn(err); } }
 function v3ojoEventos(){ const cv = v3.map.getCanvasContainer(), ptrs = new Map(); let pinch = null;
   cv.addEventListener("wheel", e => { if (!v3.ojo) return; e.preventDefault(); v3.ojo.fov *= Math.exp(e.deltaY * 0.0015); v3ponerOjo(); }, {passive:false});
   cv.addEventListener("pointerdown", e => { if (!v3.ojo) return; ptrs.set(e.pointerId, [e.clientX, e.clientY]); cv.setPointerCapture?.(e.pointerId);
