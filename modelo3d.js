@@ -14,7 +14,7 @@ const Modelo3D = (() => {
   let libP = null;
   const script = src => new Promise((ok, ko) => { const s = document.createElement("script"); s.src = src; s.onload = ok;
     s.onerror = () => ko(new Error("No se pudo cargar " + src.split("/")[1])); document.head.appendChild(s); });
-  const libs = () => libP ||= (async () => { for (const s of LIBS) await script(s); })().catch(e => { libP = null; throw e; });
+  const libs = () => libP ||= (async () => { for (const s of LIBS) if (!(s.includes("deck.gl") && window.deck?.MapboxOverlay)) await script(s); })().catch(e => { libP = null; throw e; });
   const st = new WeakMap();   // map → {ov, exag, carg}
   // onEstado(texto): avance para la nota de la vista
   async function encender(m, {onEstado} = {}){
