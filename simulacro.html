@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>🎬 Simulacro · Avenida torrencial del Combeima 2021 · SAT Tolima</title>
-<meta name="description" content="Repetición con datos reales de la avenida torrencial del río Combeima (Ibagué, 23 de septiembre de 2021): lluvia y nivel IDEAM, nubes GOES-16, imágenes Sentinel-2 y las alertas que SAT habría dado.">
+<title>🎬 Simulacro · Avenida torrencial del Combeima 2021</title>
+<meta name="description" content="Repetición con datos reales de la avenida torrencial del río Combeima (Ibagué, 23 de septiembre de 2021): lluvia y nivel IDEAM, nubes GOES-16, imágenes Sentinel-2 y las alertas que se habrían dado.">
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
@@ -19,7 +19,7 @@
   · NASA IMERG satellite rain (30 min) straight from GIBS WMTS at the replay time.
   · Sentinel-2 cloud-free mosaics before (jun-20 sep) and after (25 sep-dic 2021) (tools/simulacro_s2.py).
   · Alcaldía de Ibagué MIVUC: barrios named in the press as affected, POT flood hazard (Ai, Mi-BRM), ronda hídrica (ibague.json).
-  · SAT alert rules replayed: FEWS river thresholds (same UMB values as index.html) and rain 24 h ≥ 50 mm / 72 h ≥ 100 mm
+  · Alert rules replayed: FEWS river thresholds (same UMB values as index.html) and rain 24 h ≥ 50 mm / 72 h ≥ 100 mm
     (data/umbrales-lluvia.json defaults). Bitácora = documented facts with their source.
   Static page: no login, no Supabase. Level values > 20 are taken as cm (older IDEAM rows) and divided by 100.
 -->
@@ -123,7 +123,7 @@ details summary{cursor:pointer;font-weight:600}
       <h2>Qué pasó</h2>
       <div class="hint" style="color:var(--ink)">En la madrugada del jueves 23 de septiembre de 2021 un aguacero sobre la parte alta del cañón del Combeima, después de dos días de lluvia,
         hizo crecer el río de 0,5 m a 2,8 m en cinco horas en la estación Montezuma. El agua se desbordó en barrios de Ibagué y en vías del cañón; la Alcaldía declaró
-        alerta y calamidad pública. Mueva la barra de tiempo o pulse ▶ para ver la noche como la habría visto SAT.</div>
+        alerta y calamidad pública. Mueva la barra de tiempo o pulse ▶ para ver la noche minuto a minuto con los datos que se tenían.</div>
     </div>
     <div class="card" id="estado">
       <h2>En este momento</h2>
@@ -138,7 +138,7 @@ details summary{cursor:pointer;font-weight:600}
     <div class="card">
       <h2>Bitácora del evento</h2>
       <ol class="bit" id="bit"></ol>
-      <div class="hint"><span class="tag sat">SAT</span> = alerta que SAT habría dado con sus reglas actuales. Lo demás está documentado (fuente en cada línea).</div>
+      <div class="hint"><span class="tag sat">🔔 Alerta</span> = alerta que se habría dado con los umbrales actuales (nivel: IDEAM; lluvia: 50 mm en 24 h o 100 mm en 72 h). Lo demás está documentado (fuente en cada línea).</div>
     </div>
     <div class="card capas" id="capas">
       <h2>Capas</h2>
@@ -183,7 +183,7 @@ const fecha = m => { const d = new Date(T0 + m * 60000 - 5 * 3600000);
 const hora = m => fecha(m).replace(/^\S+ /, "");
 const utcToMin = s => (Date.UTC(+s.slice(0, 4), +s.slice(4, 6) - 1, +s.slice(6, 8), +s.slice(9, 11), +s.slice(11, 13)) - T0) / 60000;
 
-// ---------- SAT rules (same as the tablero) ----------
+// ---------- alert rules (same as the tablero) ----------
 const UMB = {   // FEWS IDEAM river thresholds (m), snapshot 2026-11-21 (index.html UMB)
   "21137050":{rio:"Magdalena", a:9.555, n:10.055, r:10.555},
   "21167060":{rio:"Cuinde", a:6.5, n:7, r:7.69},
@@ -220,7 +220,7 @@ function serieAt(v, c, t, interp = false, maxGap = 120){
   if (interp && i + 1 < a.length && a[i + 1][0] - m0 <= maxGap) { const [m1, v1] = a[i + 1]; return v0 + (v1 - v0) * (t - m0) / (m1 - m0); }
   return v0;
 }
-// last reading at or before t (no interpolation): what SAT would have seen at that moment
+// last reading at or before t (no interpolation): what was known at that moment
 const nivelAt = (c, t) => { const v = serieAt("nivel", c, t, false, 130); return v == null ? null : nivelVal(v); };
 
 // ---------- map ----------
@@ -330,7 +330,7 @@ function crearIbague(){
 // Sentinel-2
 let s2Layer = null;
 
-// ---------- SAT alert replay ----------
+// ---------- alert replay ----------
 const eventos = [];
 function calcularAlertas(){
   // river thresholds
@@ -374,7 +374,7 @@ function calcularAlertas(){
   eventos.sort((a, b) => a.t - b.t);
 }
 function bitacora(){
-  $("#bit").innerHTML = eventos.map((e, i) => `<li data-i="${i}" data-t="${e.t}"><span class="h">${e.aprox ? "≈ " : ""}${esc(fecha(e.t))}</span><span>${e.sat ? `<span class="tag sat">SAT</span> ` : ""}${esc(e.txt)}${e.src ? `<br><span class="src">${e.url ? `<a href="${esc(e.url)}" target="_blank" rel="noopener">${esc(e.src)}</a>` : esc(e.src)}</span>` : ""}</span></li>`).join("");
+  $("#bit").innerHTML = eventos.map((e, i) => `<li data-i="${i}" data-t="${e.t}"><span class="h">${e.aprox ? "≈ " : ""}${esc(fecha(e.t))}</span><span>${e.sat ? `<span class="tag sat">🔔 Alerta</span> ` : ""}${esc(e.txt)}${e.src ? `<br><span class="src">${e.url ? `<a href="${esc(e.url)}" target="_blank" rel="noopener">${esc(e.src)}</a>` : esc(e.src)}</span>` : ""}</span></li>`).join("");
   $("#bit").onclick = ev => { const li = ev.target.closest("li"); if (li && !ev.target.closest("a")) ir(+li.dataset.t); };
 }
 
@@ -430,7 +430,7 @@ function estado(){
     ["🌧️ Cerros Noroccid.", `${fmt(lluvia(CERROS, t, 60))} mm última hora · ${fmt(lluvia(CERROS, t, 1440), 0)} mm en 24 h`],
     ["🌧️ La Esperanza", `${fmt(lluvia(ESP, t, 60))} mm última hora · ${fmt(lluvia(ESP, t, 1440), 0)} mm en 24 h`],
     ["☁️ Topes de nube", g?.c != null ? `${fmt(g.c, 0)} °C sobre la cuenca alta (GOES-16 ${esc(hora(g.m))})` : "—"],
-    ["🔔 Alertas SAT", activos.length ? `${activos.length} hasta ahora; la primera: ${esc(fecha(activos[0].t))}` : "ninguna todavía"]];
+    ["🔔 Alertas", activos.length ? `${activos.length} hasta ahora; la primera: ${esc(fecha(activos[0].t))}` : "ninguna todavía"]];
   $("#estadoB").innerHTML = r.map(([k, h]) => `<b>${k}</b><span>${h}</span>`).join("");
   const banner = $("#alerta");
   if (a !== "verde") { banner.hidden = false; banner.className = "alerta " + a; banner.textContent = `${ALN[a]} · río Combeima en Montezuma ${fmt(v, 2)} m`; }
@@ -512,7 +512,7 @@ function fuentes(){
   const n = Object.keys(IDEAM.vars.lluvia).length, nn = Object.keys(IDEAM.vars.nivel).length;
   $("#fuentes").innerHTML = [
     `<b>IDEAM</b> vía datos.gov.co: lluvia cada 10 min (${n} estaciones del Tolima), nivel de ${nn} ríos (cada hora), temperatura, humedad, viento y presión, 20-25 sep 2021. Hora Colombia.`,
-    `<b>Umbrales de nivel</b>: IDEAM FEWS (los mismos del tablero). <b>Alertas de lluvia</b>: reglas de SAT (24 h ≥ 50 mm, 72 h ≥ 100 mm).`,
+    `<b>Umbrales de nivel</b>: IDEAM FEWS (los mismos del tablero). <b>Alertas de lluvia</b>: 24 h ≥ 50 mm o 72 h ≥ 100 mm (umbrales del tablero).`,
     `<b>Nubes</b>: NOAA GOES-16 ABI banda 13 (10,3 µm), disco completo, cada 10 min del 22 sep 18:00 al 23 sep 12:00 y cada hora el resto (${goesFrames.length} imágenes), bucket abierto noaa-goes16 en AWS.`,
     `<b>Lluvia satelital</b>: NASA GPM IMERG temprano, 30 min, servido por NASA GIBS (se pide en vivo).`,
     `<b>Sentinel-2</b> (ESA Copernicus, AWS sentinel-cogs): mosaicos sin nubes de ${S2.imagenes.map(i => `${i.desde}–${i.hasta} (${i.tomas} tomas)`).join(" y ")}. En septiembre el cañón casi siempre está nublado: ninguna toma sola sirve, y las zonas que quedaron nubladas en todas salen transparentes. Un mapa de cambios antes/después se probó y se descartó: los bordes de nube daban más ruido que señal.`,
