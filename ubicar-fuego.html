@@ -147,10 +147,18 @@ details summary{cursor:pointer;font-weight:600;font-size:13px}
     </section>
 
     <section class="step" id="s5">
-      <h2>✖ Cruzar con otra línea</h2>
-      <p class="hint">Una segunda línea desde otro sitio (otra persona, o usted desde otro lugar) cruza la primera y fija el punto mejor. Comparta su línea: quien abra el enlace la ve en su mapa y marca la suya.</p>
+      <h2>💾 Líneas guardadas y cruces</h2>
+      <p class="hint">Cada línea que marca queda guardada aquí (en este navegador, un año). Toque 👁 para analizarla de nuevo. Una segunda línea desde otro sitio (otra persona, o usted desde otro lugar) cruza la primera y fija el punto mejor.</p>
       <ul class="lst" id="lineList"></ul>
       <div id="crossInfo" class="hint"></div>
+      <div class="row" style="margin-top:8px">
+        <button class="btn sm" id="sendAll" type="button">📲 Pasar todas al computador</button>
+        <button class="btn sm" id="dlKml" type="button">⬇️ KML (Google Earth)</button>
+        <button class="btn sm" id="dlGeo" type="button">⬇️ GeoJSON (QGIS)</button>
+        <button class="btn sm" id="dlCsv" type="button">⬇️ CSV (Excel)</button>
+        <label class="btn sm" style="display:inline-block">📂 Abrir archivo<input id="upFile" type="file" accept=".geojson,.json,application/geo+json,application/json" hidden></label>
+      </div>
+      <p class="hint">«Pasar todas» crea un enlace con todas las líneas: envíeselo por WhatsApp o correo y ábralo en el computador. El GeoJSON descargado se puede volver a abrir aquí con 📂.</p>
     </section>
 
     <p class="hint">Relieve: Terrain Tiles (AWS / Mapzen, ~19 m; no incluye árboles ni edificios). Se considera la curvatura de la Tierra y la refracción del aire. Focos de calor: NASA FIRMS y GOES. Todo queda guardado solo en este navegador.</p>
@@ -181,7 +189,7 @@ const LS = {get:(k, d) => { try { return JSON.parse(localStorage.getItem("satFue
   set:(k, v) => { try { localStorage.setItem("satFuego." + k, JSON.stringify(v)); } catch {} }};
 let obsList = LS.get("obs", []);          // [{id, name, lat, lon, h, piso, refs:[{id,name,lat,lon,h}], cal:{db, de, t, ref}}]
 let obsId = LS.get("obsSel", obsList[0]?.id || null);
-let lines = LS.get("lines", []).filter(l => Date.now() - l.t < 3 * 864e5);   // marked lines, kept 3 days
+let lines = LS.get("lines", []).filter(l => Date.now() - l.t < 365 * 864e5);   // marked lines, kept a year (download them to keep longer)
 const saveObs = () => { LS.set("obs", obsList); LS.set("obsSel", obsId); };
 const saveLines = () => LS.set("lines", lines);
 const curObs = () => obsList.find(o => o.id === obsId) || null;
@@ -193,26 +201,26 @@ const DECL = -7.7;
 const SIG = {b:[5, 1.2], e:[1, 0.4]};
 const KREF = 0.13, RT = 6371000;   // refraction coefficient, earth radius
 
-// ---------- terrain: Terrain Tiles terrarium, z13 (~19 m), bilinear ----------
+// ---------- terrain: Terrain Tiles terrarium, z13 (~19 m) up to 40 km, z12 (~38 m) farther; bilinear ----------
 const DZ = 13, DEMURL = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/";
 const tiles = new Map();
-const tileXY = (lat, lon) => { const n = 2 ** DZ, x = (lon + 180) / 360 * n, s = Math.sin(rad(lat));
+const tileXY = (lat, lon, z = DZ) => { const n = 2 ** z, x = (lon + 180) / 360 * n, s = Math.sin(rad(lat));
   return [x, (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n]; };
-function loadTile(x, y){ const k = x + "/" + y;
+function loadTile(z, x, y){ const k = z + "/" + x + "/" + y;
   if (!tiles.has(k)) tiles.set(k, new Promise((ok, no) => { const im = new Image(); im.crossOrigin = "anonymous";
     im.onload = () => { const c = document.createElement("canvas"); c.width = c.height = 256; const g = c.getContext("2d", {willReadFrequently:true});
       g.drawImage(im, 0, 0); const d = g.getImageData(0, 0, 256, 256).data, a = new Float32Array(65536);
       for (let i = 0; i < 65536; i++) a[i] = d[i * 4] * 256 + d[i * 4 + 1] + d[i * 4 + 2] / 256 - 32768;
       tiles.set(k, a); ok(a); };
     im.onerror = () => { tiles.delete(k); no(new Error("No se pudo leer el relieve")); };
-    im.src = `${DEMURL}${DZ}/${x}/${y}.png`; }));
+    im.src = `${DEMURL}${z}/${x}/${y}.png`; }));
   return tiles.get(k); }
 async function ensure(pts){ const need = new Set();
-  for (const [la, lo] of pts) { const [x, y] = tileXY(la, lo); need.add(Math.floor(x) + "/" + Math.floor(y));
-    need.add(Math.floor(x + 1 / 256) + "/" + Math.floor(y + 1 / 256)); }
-  await Promise.all([...need].map(k => { const v = tiles.get(k); if (v instanceof Float32Array) return v; const [x, y] = k.split("/").map(Number); return loadTile(x, y); })); }
-function elev(lat, lon){ const [x, y] = tileXY(lat, lon), px = x * 256 - 0.5, py = y * 256 - 0.5, x0 = Math.floor(px), y0 = Math.floor(py), fx_ = px - x0, fy = py - y0;
-  const at = (X, Y) => { const t = tiles.get(Math.floor(X / 256) + "/" + Math.floor(Y / 256)); return t instanceof Float32Array ? t[(Y & 255) * 256 + (X & 255)] : NaN; };
+  for (const [la, lo, z = DZ] of pts) { const [x, y] = tileXY(la, lo, z); need.add(z + "/" + Math.floor(x) + "/" + Math.floor(y));
+    need.add(z + "/" + Math.floor(x + 1 / 256) + "/" + Math.floor(y + 1 / 256)); }
+  await Promise.all([...need].map(k => { const v = tiles.get(k); if (v instanceof Float32Array) return v; const [z, x, y] = k.split("/").map(Number); return loadTile(z, x, y); })); }
+function elev(lat, lon, z = DZ){ const [x, y] = tileXY(lat, lon, z), px = x * 256 - 0.5, py = y * 256 - 0.5, x0 = Math.floor(px), y0 = Math.floor(py), fx_ = px - x0, fy = py - y0;
+  const at = (X, Y) => { const t = tiles.get(z + "/" + Math.floor(X / 256) + "/" + Math.floor(Y / 256)); return t instanceof Float32Array ? t[(Y & 255) * 256 + (X & 255)] : NaN; };
   return at(x0, y0) * (1 - fx_) * (1 - fy) + at(x0 + 1, y0) * fx_ * (1 - fy) + at(x0, y0 + 1) * (1 - fx_) * fy + at(x0 + 1, y0 + 1) * fx_ * fy; }
 const dest = (lat, lon, b, d) => [lat + d * Math.cos(rad(b)) / 111320, lon + d * Math.sin(rad(b)) / (111320 * Math.cos(rad(lat)))];
 const distM = (a, b) => { const dy = (b[0] - a[0]) * 111320, dx = (b[1] - a[1]) * 111320 * Math.cos(rad(a[0])); return Math.hypot(dx, dy); };
@@ -220,17 +228,18 @@ const bearingTo = (a, b) => norm(deg(Math.atan2((b[1] - a[1]) * Math.cos(rad(a[0
 const drop = d => d * d / (2 * RT) * (1 - KREF);   // curvature − refraction
 
 // one ray: samples along bearing b from the eye (abs m) up to dmax
-const STEP = 15;
+// step 15 m to 10 km, 30 m to 40 km, then 60 m on the coarser z12 tiles (a far ridge is wide, a near one is not)
+const stepAt = d => d < 10000 ? 15 : d < 40000 ? 30 : 60, zAt = d => d < 40000 ? 13 : 12;
 async function profile(o, b, dmax){
-  const pts = []; for (let d = STEP; d <= dmax; d += STEP) pts.push(dest(o.lat, o.lon, b, d));
+  const pts = []; for (let d = 15; d <= dmax; d += stepAt(d)) { const p = dest(o.lat, o.lon, b, d); pts.push([p[0], p[1], zAt(d), d]); }
   await ensure(pts);
-  return pts.map((p, i) => { const d = (i + 1) * STEP, t = elev(p[0], p[1]); return {d, p, t, ang:Math.atan2(t - drop(d) - o.eye, d)}; });
+  return pts.map(([la, lo, z, d]) => { const t = elev(la, lo, z); return {d, p:[la, lo], t, ang:Math.atan2(t - drop(d) - o.eye, d)}; });
 }
 // first terrain point hit by the line with elevation angle e (deg); null when it goes above all terrain
 function hit(prof, o, e){ const tn = Math.tan(rad(e)); let prev = null;
   for (const s of prof) { const ln = o.eye + s.d * tn, g = s.t - drop(s.d);
     if (g >= ln) { if (!prev) return {d:s.d, p:s.p, t:s.t};
-      const a = prev.g - prev.ln, c = g - ln, f = a === c ? 0 : -a / (c - a), d = prev.d + f * STEP;
+      const a = prev.g - prev.ln, c = g - ln, f = a === c ? 0 : -a / (c - a), d = prev.d + f * (s.d - prev.d);
       return {d, p:dest(o.lat, o.lon, o.b, d), t:prev.t + f * (s.t - prev.t)}; }
     prev = {d:s.d, g, ln, t:s.t}; }
   return null; }
@@ -417,32 +426,39 @@ syncQue();
 
 // ---------- 3. trace and result ----------
 let last = null;   // {o, b, e, sb, se, prof, h, zone, vis}
-const DMAX = 60000;
+const DMAX = 200000;   // 200 km: far mountain outlines (Nevado del Ruiz, Cordillera Oriental) are visible
 $("#aimFire").onclick = () => startAim("fire");
 $("#manGo").onclick = () => { const b = parseFloat(String($("#manB").value).replace(",", ".")), es = String($("#manE").value).replace(",", ".");
   if (!isFinite(b)) return mapMsg("Escriba el rumbo"); trace(norm(b), es.trim() === "" ? null : parseFloat(es), {src:"manual"}); };
 $("#mapDir").onclick = () => { const o = curObs(); if (!o) return mapMsg("Guarde primero su punto de observación");
   pickOnMap("Toque un punto en la dirección de lo que ve", ll => { const b = bearingTo([o.lat, o.lon], [ll.lat, ll.lng]); $("#manB").value = b.toFixed(1); trace(b, null, {src:"mapa"}); }); };
 $("#nudge").onclick = e => { const b = e.target.closest("button"); if (!b || !last) return;
-  trace(norm(last.b + (+b.dataset.nb || 0)), last.e == null ? null : last.e + (+b.dataset.ne || 0), {...last.meta, ajustado:true}); };
+  const ln = last.meta.desde ? lines.find(l => l.id === last.lineId) : null;
+  trace(norm(last.b + (+b.dataset.nb || 0)), last.e == null ? null : last.e + (+b.dataset.ne || 0), {...last.meta, ajustado:true}, true, ln); };
 
-async function trace(b, e, meta = {}, save = true){ const o = curObs(); if (!o) return;
-  mapMsg("Calculando la línea sobre el relieve…");
+// orig: a saved line {lat, lon, eye, name, cal} to analyse again (on the computer); otherwise the current observation point
+async function trace(b, e, meta = {}, save = true, orig = null){ const o = orig || curObs(); if (!o) return;
+  mapMsg("Calculando la línea sobre el relieve (hasta 200 km)…");
   try {
-    const eye = {...(await eyeOf(o)), b};
+    const eye = orig ? {lat:o.lat, lon:o.lon, eye:o.eye, b} : {...(await eyeOf(o)), b};
     const cal = !!o.cal, sb = Math.hypot(SIG.b[cal ? 1 : 0], meta.sh || 0), se = Math.hypot(SIG.e[cal ? 1 : 0], meta.se || 0);
     const prof = await profile(eye, b, DMAX), vis = visible(prof);
     let h = null, zone = null;
     if (e != null) { h = hit(prof, eye, e);
       // probable zone: bearings b ± sb, elevation e ± se → near (e − se) and far (e + se) hits
       const near = [], far = [];
-      for (const k of [-1, -0.5, 0, 0.5, 1]) { const bb = norm(b + k * sb), ob = {...eye, b:bb}, pr = k === 0 ? prof : await profile(ob, bb, DMAX);
+      const zmax = h ? Math.min(DMAX, h.d * 2.5 + 3000) : DMAX;
+      for (const k of [-1, -0.5, 0, 0.5, 1]) { const bb = norm(b + k * sb), ob = {...eye, b:bb}, pr = k === 0 ? prof : await profile(ob, bb, zmax);
         const hn = hit(pr, ob, e - se), hf = hit(pr, ob, e + se);
-        if (hn) near.push(hn.p); far.push(hf ? hf.p : dest(o.lat, o.lon, bb, h ? Math.min(DMAX, h.d * 2.5) : DMAX)); }
+        if (hn) near.push(hn.p); far.push(hf ? hf.p : dest(o.lat, o.lon, bb, zmax)); }
       if (near.length === 5) zone = [...near, ...far.reverse()]; }
-    last = {o, eye, b, e, sb, se, prof, h, zone, vis, meta, t:Date.now()};
-    if (save && !meta.ajustado) { lines.unshift({id:uid(), t:Date.now(), que:Q().k, name:o.name, lat:o.lat, lon:o.lon, eye:eye.eye, b, e, sb, mine:true}); lines = lines.slice(0, 30); saveLines(); }
-    else if (meta.ajustado && lines[0]?.mine) { Object.assign(lines[0], {b, e}); saveLines(); }
+    const keep = last?.lineId; last = {o, eye, b, e, sb, se, prof, h, zone, vis, meta, t:Date.now(), lineId:meta.ajustado ? keep : null};
+    const res = h ? {hp:[+h.p[0].toFixed(6), +h.p[1].toFixed(6)], hd:Math.round(h.d), ht:Math.round(h.t)} : {hp:null, hd:null, ht:null};
+    if (orig) { last.lineId = orig.id; Object.assign(orig, {b, e}, meta.ajustado ? res : {}); if (meta.ajustado) saveLines(); }
+    else if (save && !meta.ajustado) { const l = {id:uid(), t:Date.now(), que:Q().k, name:o.name, lat:o.lat, lon:o.lon, eye:+eye.eye.toFixed(1), b:+b.toFixed(2), e:e == null ? null : +e.toFixed(2),
+        sb:+sb.toFixed(2), se:+se.toFixed(2), cal:!!o.cal, mine:true, ...res};
+      lines.unshift(l); last.lineId = l.id; lines = lines.slice(0, 500); saveLines(); }
+    else if (meta.ajustado) { const l = lines.find(x => x.id === last.lineId) || (lines[0]?.mine ? lines[0] : null); if (l) { Object.assign(l, {b:+b.toFixed(2), e:e == null ? null : +e.toFixed(2)}, res); last.lineId = l.id; saveLines(); } }
     mapMsg(""); drawResult(); drawLines(); if (Q().focos) findFocos(); else { gFoc.clearLayers(); $("#focosBox").innerHTML = ""; }
   } catch (err) { mapMsg("Error: " + err.message); }
 }
@@ -490,7 +506,7 @@ async function lugar(p){ const el = () => $("#lugarTxt");
     const a = document.querySelector("#resBtns a.red"); if (a && v) a.href += "&titulo=" + encodeURIComponent(`${Q().n} en la vereda ${v.name}`); }
   catch { if (el()) el().textContent = "—"; } }
 function drawProfile(){ const {prof, eye, e, h} = last, sv = $("#prof"), W = 360, H = 150;
-  const dEnd = h ? Math.min(DMAX, Math.max(h.d * 1.6, 3000)) : Math.min(DMAX, 30000), pr = prof.filter(s => s.d <= dEnd);
+  const lv = last.vis.length ? last.vis[last.vis.length - 1] : null, dEnd = h ? Math.min(DMAX, Math.max(h.d * 1.6, 3000)) : Math.min(DMAX, lv ? lv[lv.length - 1].d * 1.1 : 30000), pr = prof.filter(s => s.d <= dEnd);
   const zs = pr.map(s => s.t - drop(s.d)); let lo = Math.min(eye.eye, ...zs), hi = Math.max(eye.eye, ...zs);
   const pad = (hi - lo) * 0.08 + 10; lo -= pad; hi += pad;
   const X = d => d / dEnd * W, Y = z => H - (z - lo) / (hi - lo) * H;
@@ -529,7 +545,11 @@ function shareLine(){ const l = lines.find(x => x.mine) ; if (!l) return;
   const url = lineUrl(l), txt = `🔭 Línea hacia ${(QUE.find(q => q.k === l.que) || Q()).art} desde ${l.name} (rumbo ${fx(l.b)}°, ${horaBog(l.t)}). Ábrala y marque la suya desde otro sitio para cruzarlas:\n${url}`;
   if (navigator.share) navigator.share({title:"Ubicar a distancia", text:txt}).catch(() => {});
   else navigator.clipboard?.writeText(txt).then(() => alertBox("Enlace copiado: péguelo en WhatsApp")); }
-function readHash(){ const m = /#l=([^&]+)/.exec(location.hash); if (!m) return;
+function readHash(){ const ms = /#ls=([^&]+)/.exec(location.hash);
+  if (ms) { try { const n = addLines(JSON.parse(unb64(ms[1])).map(unpack), false); history.replaceState(null, "", location.pathname);
+      alertBox(n ? `${n} línea(s) recibidas. Toque 👁 en una para analizarla.` : "Esas líneas ya estaban aquí.");
+      const pts = lines.flatMap(l => [[l.lat, l.lon], finDe(l)]); if (pts.length) map.fitBounds(L.latLngBounds(pts).pad(0.1)); } catch { alertBox("El enlace de líneas está dañado"); } return; }
+  const m = /#l=([^&]+)/.exec(location.hash); if (!m) return;
   const a = m[1].split(","); const l = {id:"s" + a[5] + a[3], lat:+a[0], lon:+a[1], eye:+a[2], b:+a[3], e:a[4] === "" ? null : +a[4], t:+a[5] * 6e4, name:decodeURIComponent(a.slice(6).join(",")) || "Otra persona", shared:true};
   if (!isFinite(l.lat) || !isFinite(l.b)) return;
   if (!lines.some(x => x.id === l.id)) { lines.unshift(l); saveLines(); }
@@ -544,9 +564,11 @@ function cross(a, c){ // intersection of two rays in a local flat frame (m)
   if (t <= 0 || s <= 0 || t > DMAX || s > DMAX) return null;
   return {p:[a.lat + u[1] * t / k, a.lon + u[0] * t / (k * cl)], ang:deg(Math.asin(Math.min(1, Math.abs(den)))), ta:t, tc:s}; }
 function drawLines(){ gLines.clearLayers(); const ul = $("#lineList");
-  ul.innerHTML = lines.map(l => `<li><span>${l.shared ? "📨" : "📍"} ${esc(l.name)} · ${horaBog(l.t)} · rumbo ${fx(l.b)}°</span><button class="btn sm" data-ldel="${l.id}" type="button" aria-label="Quitar">✕</button></li>`).join("") || `<li><span class="hint">Aún no hay líneas.</span></li>`;
-  lines.forEach((l, i) => { if (i === 0 && l.mine && last) return;
-    L.polyline([[l.lat, l.lon], dest(l.lat, l.lon, l.b, 40000)], {color:l.shared ? "#1a73e8" : "#8b5cf6", weight:2.5, dashArray:"8 5", opacity:.85}).bindTooltip(`${esc(l.name)} · ${horaBog(l.t)}`).addTo(gLines);
+  const qe = l => (QUE.find(q => q.k === l.que) || {e:"📍"}).e;
+  ul.innerHTML = lines.map(l => `<li><span>${l.shared ? "📨" : qe(l)} ${esc(l.name)} · ${horaBog(l.t)} · ${fx(l.b)}°${l.hd ? ` · ${fx(l.hd / 1000, 1)} km` : ""}</span>
+    <button class="btn sm" data-lver="${l.id}" type="button" title="Analizar de nuevo">👁</button><button class="btn sm" data-ldel="${l.id}" type="button" aria-label="Quitar">✕</button></li>`).join("") || `<li><span class="hint">Aún no hay líneas.</span></li>`;
+  lines.forEach(l => { if (last && l.id === last.lineId) return;
+    L.polyline([[l.lat, l.lon], dest(l.lat, l.lon, l.b, l.hd ? Math.min(DMAX, l.hd * 1.5 + 5000) : 60000)], {color:l.shared ? "#1a73e8" : "#8b5cf6", weight:2.5, dashArray:"8 5", opacity:.85}).bindTooltip(`${esc(l.name)} · ${horaBog(l.t)}`).addTo(gLines);
     L.marker([l.lat, l.lon], {icon:dot(l.shared ? "#1a73e8" : "#8b5cf6", 5)}).addTo(gLines); });
   // crossing: the newest pair of lines from places ≥ 300 m apart, marked within 3 h of each other
   let best = null;
@@ -561,7 +583,58 @@ function drawLines(){ gLines.clearLayers(); const ul = $("#lineList");
       <button class="btn sm" type="button" id="crossGo">Ver en el mapa</button></div>`;
     $("#crossGo").onclick = () => map.setView(best.p, 14); }
   else $("#crossInfo").textContent = lines.length > 1 ? "Las líneas no se cruzan bien (casi paralelas, de más de 3 h de diferencia o desde el mismo sitio)." : ""; }
-$("#lineList").onclick = e => { const b = e.target.closest("[data-ldel]"); if (!b) return; lines = lines.filter(l => l.id !== b.dataset.ldel); saveLines(); drawLines(); };
+$("#lineList").onclick = e => { const v = e.target.closest("[data-lver]");
+  if (v) { const l = lines.find(x => x.id === v.dataset.lver); if (!l) return;
+    if (l.que && QUE.some(q => q.k === l.que)) { $("#que").value = l.que; syncQue(); }
+    if (l.eye == null) return mapMsg("A esta línea le falta la altura del observador");
+    return trace(l.b, l.e, {desde:true, sh:0, se:0}, false, l); }
+  const b = e.target.closest("[data-ldel]"); if (!b) return; lines = lines.filter(l => l.id !== b.dataset.ldel); saveLines(); drawLines(); };
+
+// ---------- saving: link with all lines, files (KML / GeoJSON / CSV), opening a GeoJSON again ----------
+const KEYS = ["id", "t", "que", "name", "lat", "lon", "eye", "b", "e", "sb", "se", "cal", "hp", "hd", "ht"];
+const pack = l => KEYS.map(k => l[k] ?? null);
+const unpack = a => Object.fromEntries(KEYS.map((k, i) => [k, a[i]]));
+const b64 = str => btoa(String.fromCharCode(...new TextEncoder().encode(str))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const unb64 = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0)));
+function addLines(arr, shared){ let n = 0;
+  for (const l of arr) { if (!l || !isFinite(l.lat) || !isFinite(l.b)) continue;
+    if (lines.some(x => x.id === l.id)) continue; lines.push({...l, shared:shared || l.shared, mine:false}); n++; }
+  lines.sort((a, b) => b.t - a.t); saveLines(); drawLines(); return n; }
+const quien = l => (QUE.find(q => q.k === l.que) || QUE[QUE.length - 1]);
+$("#sendAll").onclick = () => { if (!lines.length) return alertBox("Aún no hay líneas guardadas");
+  const url = location.origin + location.pathname + "#ls=" + b64(JSON.stringify(lines.slice(0, 120).map(pack)));
+  const txt = `🔭 ${Math.min(lines.length, 120)} líneas de Ubicar a distancia (SAT Tolima). Ábralas en el computador:\n${url}`;
+  if (navigator.share) navigator.share({title:"Líneas · Ubicar a distancia", text:txt}).catch(() => {});
+  else navigator.clipboard?.writeText(url).then(() => alertBox("Enlace copiado")); };
+function bajar(nombre, tipo, txt){ const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([txt], {type:tipo})); a.download = nombre;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }
+const fecha = () => { const d = new Date(Date.now() - 5 * 36e5); return `${d.getUTCFullYear()}-${p2(d.getUTCMonth() + 1)}-${p2(d.getUTCDate())}`; };
+const finDe = l => l.hp || dest(l.lat, l.lon, l.b, 60000);
+$("#dlGeo").onclick = () => { if (!lines.length) return alertBox("Aún no hay líneas guardadas");
+  const fs = [];
+  for (const l of lines) { const props = {...unpack(pack(l)), tipo:quien(l).n, hora:horaBog(l.t)};
+    fs.push({type:"Feature", properties:{...props, capa:"linea"}, geometry:{type:"LineString", coordinates:[[l.lon, l.lat], [finDe(l)[1], finDe(l)[0]]]}});
+    if (l.hp) fs.push({type:"Feature", properties:{...props, capa:"punto"}, geometry:{type:"Point", coordinates:[l.hp[1], l.hp[0]]}}); }
+  bajar(`lineas-de-vision-${fecha()}.geojson`, "application/geo+json", JSON.stringify({type:"FeatureCollection", features:fs})); };
+$("#dlKml").onclick = () => { if (!lines.length) return alertBox("Aún no hay líneas guardadas");
+  const x = s => esc(s).replace(/'/g, "&#39;");
+  const pm = lines.map(l => { const f = finDe(l), q = quien(l),
+      d = `${q.n} · ${horaBog(l.t)} · desde ${l.name} · rumbo ${fx(l.b)}°` + (l.e != null ? ` · inclinación ${fx(l.e, 2)}°` : "") + (l.hd ? ` · ${fx(l.hd / 1000, 2)} km, ${l.ht} m s.n.m.` : "");
+      return `<Placemark><name>${x(q.e + " " + l.name + " " + horaBog(l.t))}</name><description>${x(d)}</description><styleUrl>#l</styleUrl><LineString><tessellate>1</tessellate><coordinates>${l.lon},${l.lat},0 ${f[1]},${f[0]},0</coordinates></LineString></Placemark>`
+        + (l.hp ? `<Placemark><name>${x(q.e + " " + q.n)}</name><description>${x(d)}</description><Point><coordinates>${l.hp[1]},${l.hp[0]},0</coordinates></Point></Placemark>` : ""); }).join("\n");
+  bajar(`lineas-de-vision-${fecha()}.kml`, "application/vnd.google-earth.kml+xml", `<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>Líneas de visión · SAT Tolima</name><Style id="l"><LineStyle><color>ff2e10c8</color><width>3</width></LineStyle></Style>
+${pm}
+</Document></kml>`); };
+$("#dlCsv").onclick = () => { if (!lines.length) return alertBox("Aún no hay líneas guardadas");
+  const q = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const rows = [["Fecha y hora", "Qué", "Desde", "Lat observador", "Lon observador", "Altura ojos (m s.n.m.)", "Rumbo (°)", "Inclinación (°)", "Calibrada", "Lat punto", "Lon punto", "Distancia (km)", "Altitud punto (m)"]]
+    .concat(lines.map(l => [horaBog(l.t), quien(l).n, l.name, l.lat, l.lon, l.eye, l.b, l.e ?? "", l.cal ? "sí" : "no", l.hp?.[0] ?? "", l.hp?.[1] ?? "", l.hd ? (l.hd / 1000).toFixed(2) : "", l.ht ?? ""]));
+  bajar(`lineas-de-vision-${fecha()}.csv`, "text/csv;charset=utf-8", "\ufeff" + rows.map(r => r.map(q).join(";")).join("\r\n")); };
+$("#upFile").onchange = async e => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return;
+  try { const j = JSON.parse(await f.text()), arr = (j.features || []).filter(x => x.properties?.capa === "linea").map(x => unpack(KEYS.map(k => x.properties[k])));
+    const n = addLines(arr, false); alertBox(n ? `${n} línea(s) abiertas del archivo` : "No había líneas nuevas en el archivo"); }
+  catch { alertBox("No se pudo leer el archivo (use el GeoJSON que descarga esta página)"); } };
 
 // ---------- start ----------
 readHash(); drawObsSel(); drawLines();
