@@ -574,7 +574,7 @@ function drawLines(){ gLines.clearLayers(); const ul = $("#lineList");
   ul.innerHTML = lines.map(l => `<li><span>${l.shared ? "📨" : qe(l)} ${esc(l.name)} · ${horaBog(l.t)} · ${fx(l.b)}°${l.hd ? ` · ${fx(l.hd / 1000, 1)} km` : ""}</span>
     <button class="btn sm" data-lver="${l.id}" type="button" title="Analizar de nuevo">👁</button><button class="btn sm" data-ldel="${l.id}" type="button" aria-label="Quitar">✕</button></li>`).join("") || `<li><span class="hint">Aún no hay líneas.</span></li>`;
   lines.forEach(l => { if (last && l.id === last.lineId) return;
-    L.polyline([[l.lat, l.lon], dest(l.lat, l.lon, l.b, l.hd ? Math.min(DMAX, l.hd * 1.5 + 5000) : 60000)], {color:l.shared ? "#1a73e8" : "#8b5cf6", weight:2.5, dashArray:"8 5", opacity:.85}).bindTooltip(`${esc(l.name)} · ${horaBog(l.t)}`).addTo(gLines);
+    L.polyline([[l.lat, l.lon], dest(l.lat, l.lon, l.b, DMAX)], {color:l.shared ? "#1a73e8" : "#8b5cf6", weight:2.5, dashArray:"8 5", opacity:.85}).bindTooltip(`${esc(l.name)} · ${horaBog(l.t)}`).addTo(gLines);
     L.marker([l.lat, l.lon], {icon:dot(l.shared ? "#1a73e8" : "#8b5cf6", 5)}).addTo(gLines); });
   // crossing: the newest pair of lines from places ≥ 300 m apart, marked within 3 h of each other
   let best = null;
@@ -615,7 +615,7 @@ $("#sendAll").onclick = () => { if (!lines.length) return alertBox("Aún no hay 
 function bajar(nombre, tipo, txt){ const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([txt], {type:tipo})); a.download = nombre;
   document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }
 const fecha = () => { const d = new Date(Date.now() - 5 * 36e5); return `${d.getUTCFullYear()}-${p2(d.getUTCMonth() + 1)}-${p2(d.getUTCDate())}`; };
-const finDe = l => l.hp || dest(l.lat, l.lon, l.b, 60000);
+const finDe = l => l.hp || dest(l.lat, l.lon, l.b, DMAX);
 $("#dlGeo").onclick = () => { if (!lines.length) return alertBox("Aún no hay líneas guardadas");
   const fs = [];
   for (const l of lines) { const props = {...unpack(pack(l)), tipo:quien(l).n, hora:horaBog(l.t)};
