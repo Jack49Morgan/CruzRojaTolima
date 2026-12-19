@@ -9,6 +9,8 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="vendor/supabase-2.118.0.min.js"></script>
+<script src="incstore.js?v=43"></script>
 <script src="mivuc.js?v=6"></script>
 <script src="wa.js?v=1"></script>
 <!--
@@ -18,7 +20,8 @@
   + refraction k = 0.13) and the first slope it touches is the fire. The compass error is removed by aiming once at a known landmark
   (calibration per observation point, kept in this browser). A second line (shared link from another place) crosses the first.
   NASA FIRMS / GOES focos (focos.json, same as firms.js) near the visible part of the line can be used as the point.
-  Everything stays in localStorage (satFuego.*): no server tables, no SQL.
+  Kept in localStorage (satFuego.*) and, when signed in, in the person's account: Supabase table public.ubicar_distancia
+  (supabase/ubicar-distancia.sql; own rows only), so the phone and the computer show the same points and lines.
 -->
 <style>
 :root{--red:#c8102e;--ink:#1d2430;--muted:#5b6574;--line:#d9dee5;--bg:#f4f6f9;--sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
@@ -83,6 +86,7 @@ details summary{cursor:pointer;font-weight:600;font-size:13px}
 <div class="main">
   <div class="mapwrap"><div id="map"></div><div class="mapmsg" id="mapmsg" hidden></div></div>
   <div id="side">
+    <div class="step" id="nube" style="padding:7px 10px"><span id="nubeTxt" class="hint">☁️ …</span> <button class="btn sm" id="nubeIn" type="button" hidden>🔐 Ingresar</button><div id="nubeLogin" hidden style="margin-top:6px"></div></div>
     <p class="hint" style="margin-top:0">Vea un incendio, un deslizamiento u otra emergencia a lo lejos, apunte el celular hacia ella y SAT traza la <b>línea de visión</b> sobre las montañas: el primer terreno que la línea toca es donde está (como en una torre de vigilancia de incendios).</p>
 
     <section class="step" id="s1">
@@ -190,8 +194,8 @@ const LS = {get:(k, d) => { try { return JSON.parse(localStorage.getItem("satFue
 let obsList = LS.get("obs", []);          // [{id, name, lat, lon, h, piso, refs:[{id,name,lat,lon,h}], cal:{db, de, t, ref}}]
 let obsId = LS.get("obsSel", obsList[0]?.id || null);
 let lines = LS.get("lines", []).filter(l => Date.now() - l.t < 365 * 864e5);   // marked lines, kept a year (download them to keep longer)
-const saveObs = () => { LS.set("obs", obsList); LS.set("obsSel", obsId); };
-const saveLines = () => LS.set("lines", lines);
+const saveObs = () => { LS.set("obs", obsList); LS.set("obsSel", obsId); nubeLuego(); };
+const saveLines = () => { LS.set("lines", lines); nubeLuego(); };
 const curObs = () => obsList.find(o => o.id === obsId) || null;
 const uid = () => Math.random().toString(36).slice(2, 9);
 
@@ -636,8 +640,52 @@ $("#upFile").onchange = async e => { const f = e.target.files?.[0]; e.target.val
     const n = addLines(arr, false); alertBox(n ? `${n} línea(s) abiertas del archivo` : "No había líneas nuevas en el archivo"); }
   catch { alertBox("No se pudo leer el archivo (use el GeoJSON que descarga esta página)"); } };
 
+// ---------- ☁️ the person's account (Supabase public.ubicar_distancia, own rows only) ----------
+// Local copies stay the working copy; after each change the differences are sent (debounced). "sync" keeps, per tipo,
+// the JSON of every item as the server last had it, so a change, a new item or a deletion is known on any device.
+let nubeOK = false, nubeT = 0, nubeBusy = false;
+let SNAP = {}, nubeK = "";   // per account: {linea:{id:json}, punto:{…}}; missing = never synced on this device
+const items = tipo => tipo === "linea" ? lines : obsList;
+const limpio = (tipo, x) => { if (tipo !== "linea") return x; const {mine, shared, ...r} = x; return r; };
+const nubeMsg = (t, cls = "hint") => { $("#nubeTxt").className = cls; $("#nubeTxt").textContent = t; };
+function nubeLuego(){ if (!nubeOK) return; clearTimeout(nubeT); nubeT = setTimeout(nubeSubir, 900); }
+async function nubeSubir(){ if (!nubeOK || nubeBusy) return nubeLuego(); nubeBusy = true;
+  try { const sb = IncStore.client;
+    for (const tipo of ["linea", "punto"]) { const snap = SNAP[tipo] || {}, now = {}, put = [];
+      for (const x of items(tipo)) { const j = JSON.stringify(limpio(tipo, x)); now[x.id] = j; if (snap[x.id] !== j) put.push({tipo, id:x.id, datos:JSON.parse(j), actualizado:new Date().toISOString()}); }
+      const del = Object.keys(snap).filter(id => !(id in now));
+      if (put.length) { const {error} = await sb.from("ubicar_distancia").upsert(put, {onConflict:"user_id,tipo,id"}); if (error) throw error; }
+      if (del.length) { const {error} = await sb.from("ubicar_distancia").delete().eq("tipo", tipo).in("id", del); if (error) throw error; }
+      SNAP[tipo] = now; LS.set(nubeK + tipo, now); }
+    nubeMsg(`☁️ Guardado en su cuenta (${IncStore.handle() || IncStore.user()}) · ${lines.length} líneas, ${obsList.length} puntos`, "hint ok");
+  } catch (err) { nubeMsg("☁️ No se pudo guardar en la cuenta: " + (err.message || err) + (/ubicar_distancia/.test(err.message || "") ? " (falta correr supabase/ubicar-distancia.sql)" : ""), "hint bad"); }
+  nubeBusy = false; }
+// first load: server items + local items (new here → uploaded; synced before but gone from the server → deleted elsewhere)
+async function nubeBajar(){ const {data, error} = await IncStore.client.from("ubicar_distancia").select("tipo,id,datos");
+  if (error) throw error;
+  for (const tipo of ["linea", "punto"]) { const srv = new Map(data.filter(r => r.tipo === tipo).map(r => [r.id, r.datos])), snap = SNAP[tipo] || {}, out = [];
+    for (const x of items(tipo)) { const j = JSON.stringify(limpio(tipo, x));
+      if (srv.has(x.id)) { out.push(snap[x.id] !== undefined && snap[x.id] !== j ? x : {...x, ...srv.get(x.id)}); srv.delete(x.id); }   // changed here since last sync → keep this one
+      else if (snap[x.id] === undefined) out.push(x); }   // never sent: new here
+    for (const d of srv.values()) out.push(tipo === "linea" ? {...d, mine:false} : d);
+    if (tipo === "linea") { lines = out.sort((a, b) => b.t - a.t); LS.set("lines", lines); }
+    else { obsList = out; if (!curObs()) obsId = obsList[0]?.id || null; LS.set("obs", obsList); LS.set("obsSel", obsId); }
+    const snapNow = {}; for (const r of data.filter(r => r.tipo === tipo)) snapNow[r.id] = JSON.stringify(r.datos); SNAP[tipo] = snapNow; LS.set(nubeK + tipo, snapNow); }
+  drawObsSel(); drawLines(); }
+async function nubeIniciar(){
+  if (typeof IncStore === "undefined" || !IncStore.remote) { $("#nube").hidden = true; return; }
+  try { await IncStore.ready(); } catch {}
+  if (!IncStore.user()) { nubeOK = false; nubeMsg("Sus líneas y puntos quedan solo en este equipo. Ingrese para guardarlos en su cuenta y verlos también en el computador."); $("#nubeIn").hidden = false; return; }
+  $("#nubeIn").hidden = true; $("#nubeLogin").hidden = true; nubeMsg("☁️ Trayendo lo guardado en su cuenta…");
+  nubeK = "nube." + IncStore.user() + "."; SNAP = {linea:LS.get(nubeK + "linea", null), punto:LS.get(nubeK + "punto", null)};
+  try { await nubeBajar(); nubeOK = true; await nubeSubir(); }
+  catch (err) { nubeOK = false; nubeMsg("☁️ No se pudo leer la cuenta: " + (err.message || err) + (/ubicar_distancia|relation|schema cache/.test(err.message || "") ? " (falta correr supabase/ubicar-distancia.sql)" : ""), "hint bad"); } }
+$("#nubeIn").onclick = () => { const box = $("#nubeLogin"); box.hidden = !box.hidden;
+  if (!box.hidden) incLoginBox(box, nubeIniciar, "Ingrese con su cuenta del equipo para guardar sus líneas y puntos."); };
+if (typeof IncStore !== "undefined") IncStore.onAuth(() => nubeIniciar());
+
 // ---------- start ----------
-readHash(); drawObsSel(); drawLines();
+readHash(); drawObsSel(); drawLines(); nubeIniciar();
 const o0 = curObs(); if (o0 && !location.hash) map.setView([o0.lat, o0.lon], 15);
 if (!o0) startObsEdit(null);
 })();
