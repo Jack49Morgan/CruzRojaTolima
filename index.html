@@ -1367,8 +1367,28 @@ async function latestPer(v, end, extra=""){
   return m;
 }
 
+// datos.gov.co is sometimes down for hours (Socrata answers 503 without CORS headers, so the browser only says
+// "Failed to fetch" / "NetworkError"). The last good station table is kept on this device so the map, the table,
+// the emergencias and every other layer keep working, with a warning, until the site answers again.
+const ST_CACHE = "sat-tolima-estaciones-v1";
+let DG_ERR = "", dgRetry = null;
+function saveStations(){
+  try { localStorage.setItem(ST_CACHE, JSON.stringify({at: Date.now(), hours, latest, cut, levelNow,
+    stations: stations.map(s => ({...s, fews: null}))})); } catch (e) {}
+}
+function restoreStations(){
+  try {
+    const c = JSON.parse(localStorage.getItem(ST_CACHE) || "null");
+    if (!c || !c.stations?.length || c.hours !== hours || Date.now() - c.at > 14*864e5) return null;
+    const d = v => v ? new Date(v) : null;
+    latest = d(c.latest); cut = d(c.cut); levelNow = c.levelNow || {};
+    stations = c.stations.map(s => ({...s, last: d(s.last), levelT: d(s.levelT), dgLevelT: d(s.dgLevelT), dgLast: d(s.dgLast)}));
+    return c.at;
+  } catch (e) { return null; }
+}
+
 async function load(){
-  setStatus("Cargando datos…");
+  setStatus(stations.length ? (document.getElementById("status").innerHTML || "Cargando datos…") : "Cargando datos…");
   try {
     await findBounds();
     const start = new Date(latest.getTime() - hours*3600e3);
@@ -1445,12 +1465,25 @@ async function load(){
         : s.n < medN/2 ? "incomplete" : "ok";
     }
     stations = Object.values(byId);
+    DG_ERR = ""; clearTimeout(dgRetry); saveStations();
     renderStatus(); renderKpis(); renderMap(); renderTable();
     if (SHARE) return;
     loadDry().then(renderKpis);
     if (sel && byId[sel]) loadDetail(sel); else if (topRain()) loadDetail(topRain().id);
   } catch (e) {
-    setStatus(`<span class="err">No se pudieron cargar los datos: ${String(e.message).replace(/</g,"&lt;")}</span>`);
+    const down = e instanceof TypeError || /respondió 5\d\d|no respondió/.test(e.message);
+    const why = down ? "datos.gov.co, donde el IDEAM publica las estaciones, no responde en este momento (falla de ese sitio, no del tablero)"
+      : "No se pudieron cargar los datos de las estaciones: " + e.message;
+    // keep what is already on screen; on a fresh page use the copy saved on this device
+    let saved = null;
+    if (!stations.length && (saved = restoreStations())) { await loadFews(); applyFews(stations); }
+    const ago = saved ? Math.round((Date.now() - saved)/60e3) : null;
+    DG_ERR = esc(why) + (stations.length ? (saved != null ? ` · se muestran los últimos datos guardados en este dispositivo (de hace ${ago < 120 ? ago + " min" : Math.round(ago/60) + " h"})` : " · se mantienen los datos anteriores") : "")
+      + " · se reintenta cada 2 min";
+    clearTimeout(dgRetry); dgRetry = setTimeout(load, 2*60e3);
+    // the map (with the emergencias and every other layer) and the table are drawn even without station data
+    try { if (stations.length && latest) renderStatus(); else setStatus(`<span class="err">${DG_ERR}</span>`);
+      renderKpis(); renderMap(); renderTable(); } catch (e2) { console.error(e2); setStatus(`<span class="err">${DG_ERR}</span>`); }
   }
 }
 
@@ -1465,7 +1498,7 @@ function renderStatus(){
   const worst = ["roja","naranja","amarilla"].find(k => al[k].length);
   const alPill = worst ? `<span class="pill alert al-${worst}">${ALERTS[worst]} de nivel: ${al[worst].map(u => esc(u.name)).join(", ")}</span>`
     : `<span class="pill ok">Ningún río sobre umbral de alerta IDEAM</span>`;
-  setStatus(`<span class="pill ${cls}">Último dato publicado: ${fmtDMY(latest)} (${age})</span> ${alPill}
+  setStatus(`${DG_ERR ? `<span class="pill bad">⚠️ ${DG_ERR}</span> ` : ""}<span class="pill ${cls}">Último dato publicado: ${fmtDMY(latest)} (${age})</span> ${alPill}
     <span>${tolSt().length - off} estaciones transmitiendo · <b class="offtxt">${off} sin transmisión</b></span>
     ${fewsPill()}
     <span>Consultado ${now} hora Colombia · se actualiza cada ${REFRESH_MIN} min (niveles ⚡ cada 5 min)</span>`);
