@@ -1,0 +1,58 @@
+name: Copia de las estaciones IDEAM (por si datos.gov.co se cae)
+# Every ~10 minutes opens the tablero headless, and when datos.gov.co answered publishes the station table the page built
+# as estaciones.json on the branch datos-estaciones (one commit, replaced each time). When datos.gov.co is down nothing
+# is published, so the copy keeps the last good data; the tablero falls back to it (restoreStations() in index.html).
+# Same chaining as fews-niveles.yml: each run lives ~5 h 40 min and starts the next one; the hourly cron restarts a broken chain.
+on:
+  schedule:
+    - cron: "41 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/estaciones-copia.yml
+      - tools/estaciones_copia.mjs
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: estaciones-copia
+  cancel-in-progress: false
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Instalar Chromium
+        run: |
+          mkdir -p /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && npm i -s playwright@1.49.1
+          npx playwright install --with-deps chromium
+      - name: Copiar las estaciones cada 10 minutos
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          NODE_PATH: /tmp/pw/node_modules
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          cp tools/estaciones_copia.mjs /tmp/pw/
+          python3 -m http.server 8000 >/dev/null 2>&1 &
+          END=$(( $(date +%s) + 340*60 ))
+          while [ "$(date +%s)" -lt "$END" ]; do
+            if node /tmp/pw/estaciones_copia.mjs http://localhost:8000/ /tmp/estaciones.json; then
+              rm -rf /tmp/pub && mkdir /tmp/pub && cp /tmp/estaciones.json /tmp/pub/
+              ( cd /tmp/pub && git init -q -b datos-estaciones && git add estaciones.json \
+                && git commit -qm "Estaciones IDEAM $(date -u +%FT%RZ)" \
+                && git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" datos-estaciones ) && echo "  publicado $(date -u +%T)"
+            fi
+            sleep 600
+          done
+      - name: Encadenar la siguiente ejecución
+        if: success() || failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run estaciones-copia.yml --repo "${{ github.repository }}" --ref main
