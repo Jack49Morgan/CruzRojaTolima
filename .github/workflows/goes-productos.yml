@@ -2,7 +2,7 @@ name: Productos GOES-19 (topes, altura de nube, fase, agua precipitable, CAPE, r
 # Every 5 minutes: reads the newest GOES-19 ABI L2 full-disk products (band 13 cloud tops, cloud-top height ACHA, phase
 # ACTP, precipitable water TPW, stability DSI: CAPE and lifted index, land surface temperature LST hourly) and the GLM
 # lightning flashes from NOAA's open AWS bucket (noaa-goes19, no key), crops Tolima on a 0.02° grid and publishes small
-# grayscale PNGs + index.json on the branch "goes-datos" (one commit, replaced each run, so main's history and the Pages
+# grayscale PNGs + index.json (last 24 h) on the branch "goes-datos" (one commit, replaced each run, so main's history and the Pages
 # deploys are not touched). The tablero reads https://raw.githubusercontent.com/<repo>/goes-datos/index.json.
 #
 # GitHub's own schedule fires about twice a day here, so each run stays alive for about 5 h 40 min and then starts the
@@ -36,7 +36,7 @@ jobs:
           TOKEN: ${{ github.token }}
         run: |
           W="$RUNNER_TEMP/goes"
-          # start from what the branch already has, so a restart does not read 6 h of files again
+          # start from what the branch already has, so a restart does not read 24 h of files again
           if git fetch --depth=1 origin goes-datos 2>/dev/null; then
             mkdir -p "$W" && git archive FETCH_HEAD | tar -x -C "$W"
           fi
