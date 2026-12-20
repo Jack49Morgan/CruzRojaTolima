@@ -1,5 +1,5 @@
 /* 🏔️ Simulacro 3D: the Combeima basin in 3D, driven by the simulacro.html timeline.
-   MapLibre (vendor, loaded on first use, same build as edif3d.js) + Mapzen/AWS Terrarium terrain ×1.8 and hillshade.
+   MapLibre (vendor, loaded on first use, same build as edif3d.js) + Mapzen/AWS Terrarium terrain (×1.8 by default, slider 1× to 3×) and hillshade.
    Layers: official POMCA río Coello outline, the 59 Combeima microcuencas (Cortolima SZH 2022, coloured by stretch of the
    canyon), 987 streams at 1:25.000 (Cortolima; río Combeima thickest, then the main stream of each microcuenca, then its
    tributaries), GOES-16 cloud tops draped on the relief, GLM lightning of the last 30 min, IDEAM rain/level markers and the
@@ -25,6 +25,8 @@ const VISTAS = {
 
 const MOVIL = () => innerWidth <= 760;
 const vista = k => ({...VISTAS[k], zoom:VISTAS[k].zoom - (MOVIL() ? 0.9 : 0)});
+// relief exaggeration: slider 1× to 3× (Jack 2026-12-20), remembered on this device
+let EXAG = 1.8; try { EXAG = Math.min(3, Math.max(1, +localStorage.getItem("satTolima.sim3d.exag") || 1.8)); } catch (e) {}
 let mlP = null, m = null, C = null, ready = false, marks = {}, lab = [], lastGoes = "", lastT = null, base = "sat";
 const loadML = () => mlP ||= new Promise((ok, ko) => {
   if (window.maplibregl) return ok();
@@ -62,7 +64,7 @@ function estilo(){
       {id:"sat", type:"raster", source:"sat", paint:{"raster-saturation":-0.25, "raster-contrast":0.05}},
       {id:"osm", type:"raster", source:"osm", layout:{visibility:"none"}, paint:{"raster-saturation":-0.5}},
       {id:"sombra", type:"hillshade", source:"hs", paint:{"hillshade-exaggeration":0.35, "hillshade-shadow-color":"#1d2430"}}],
-    terrain:{source:"dem", exaggeration:1.8}, sky:{"sky-color":"#9ec5e8", "horizon-color":"#e8eef5", "fog-color":"#e8eef5", "sky-horizon-blend":0.6, "horizon-fog-blend":0.6, "fog-ground-blend":0.3}};
+    terrain:{source:"dem", exaggeration:EXAG}, sky:{"sky-color":"#9ec5e8", "horizon-color":"#e8eef5", "fog-color":"#e8eef5", "sky-horizon-blend":0.6, "horizon-fog-blend":0.6, "fog-ground-blend":0.3}};
 }
 
 function capas(){
@@ -164,6 +166,7 @@ function panel(el){
   const tr = Object.values(TRAMOS).map(v => `<div><span class="sw" style="background:${v.c}"></span>${v.n}</div>`).join("");
   el.insertAdjacentHTML("beforeend", `<div class="s3ui">
     <div class="s3vis"><b>Vista</b> <button data-v="canon" class="on">Cañón</button><button data-v="alta">Cuenca alta</button><button data-v="ciudad">Ibagué</button><button data-v="arriba">Desde arriba</button></div>
+    <div class="s3vis s3rel"><b>Relieve</b> <input type="range" min="1" max="3" step="0.1" value="${EXAG}" aria-label="Exageración del relieve"><span>${EXAG.toLocaleString("es-CO")}×</span></div>
     <div class="s3vis"><b>Fondo</b> <button data-b="sat" class="on">Satélite</button><button data-b="osm">Mapa</button></div>
     <details class="s3ley"${innerWidth > 760 ? " open" : ""}><summary>Convenciones</summary>
       <div><span class="ln" style="border-top:3px dashed #ffeb3b"></span>POMCA río Coello (límite oficial, Cortolima)</div>
@@ -172,9 +175,12 @@ function panel(el){
       <div><span class="ln" style="border-top:3px solid #1e88e5"></span>Quebrada principal de cada microcuenca</div>
       <div><span class="ln" style="border-top:1.5px solid #4fc3f7"></span>Tributarios (1:25.000)</div>
       <div><span class="sw" style="background:#ffeb3b;border-radius:50%"></span>Rayo (GOES GLM, últimos 30 min)</div>
-      <div class="s3n">Relieve exagerado 1,8×. Arrastre para mover; clic derecho o dos dedos para girar e inclinar. Toque una quebrada o microcuenca para ver su nombre.</div>
+      <div class="s3n">El relieve se puede exagerar de 1× (altura real) a 3×. Arrastre para mover; clic derecho o dos dedos para girar e inclinar. Toque una quebrada o microcuenca para ver su nombre.</div>
     </details></div>`);
   el.querySelectorAll("[data-v]").forEach(b => b.onclick = () => { el.querySelectorAll("[data-v]").forEach(x => x.classList.toggle("on", x === b)); m.flyTo({...vista(b.dataset.v), duration:2200, essential:true}); });
+  const rel = el.querySelector(".s3rel input");
+  rel.oninput = () => { EXAG = +rel.value; rel.nextElementSibling.textContent = EXAG.toLocaleString("es-CO") + "×";
+    m.setTerrain({source:"dem", exaggeration:EXAG}); try { localStorage.setItem("satTolima.sim3d.exag", String(EXAG)); } catch (e) {} };
   el.querySelectorAll("[data-b]").forEach(b => b.onclick = () => { base = b.dataset.b; el.querySelectorAll("[data-b]").forEach(x => x.classList.toggle("on", x === b));
     m.setLayoutProperty("sat", "visibility", base === "sat" ? "visible" : "none"); m.setLayoutProperty("osm", "visibility", base === "osm" ? "visible" : "none"); });
 }
