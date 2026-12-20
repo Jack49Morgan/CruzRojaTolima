@@ -87,7 +87,7 @@ function tileCapa(id, url, max, op, bajo, show){
   if (show !== undefined) for (const [u, lid] of mp) m.setPaintProperty(lid, "raster-opacity", u === show ? op : 0);
 }
 tileCapa.n = 0;
-function quitar(k){ quitarTiles(k); for (const id of [k, k + "-h", k + "-l"]) if (m.getLayer(id)) m.removeLayer(id); if (m.getSource(k)) m.removeSource(k);
+function quitar(k){ quitarTiles(k); for (const id of [k, k + "-h", k + "-l", k + "-v"]) if (m.getLayer(id)) m.removeLayer(id); if (m.getSource(k + "-v")) m.removeSource(k + "-v"); if (m.getSource(k)) m.removeSource(k);
   if (k === "c-est") { mks.forEach(x => x.remove()); mks = []; } }
 function poner(c, x){
   const id = "c-" + c.k, bajo = m.getLayer("cu-dr2") ? "cu-dr2" : "marca";   // draped rain goes under the cuencas
@@ -97,8 +97,19 @@ function poner(c, x){
     const G = O.goes, cur = G?.cur();
     if (c.urlAt && cur && !G.live()) { const fs = G.frames(), i = fs.findIndex(f => f.t === cur.t);
       for (const f of fs.slice(i + 1, i + 4)) tileCapa(id, c.urlAt(f.ms), x.max, op, bajo); } }
-  else if (c.tipo === "img") { if (m.getSource(id) && m.getSource(id).updateImage) m.getSource(id).updateImage({url:x.url, coordinates:x.coords});
-    else { quitar(id); m.addSource(id, {type:"image", url:x.url, coordinates:x.coords}); m.addLayer({id, type:"raster", source:id, paint:{"raster-opacity":x.op, "raster-fade-duration":0}}, bajo); } }
+  else if (c.tipo === "img") {
+    if (m.getSource(id) && m.getSource(id).updateImage) {
+      // cross-fade: the previous picture stays on top and fades out while the new one comes in underneath (no jump, no flash)
+      const prev = m.getSource(id)._l3url, v = id + "-v", G = O.goes, dur = G?.playing() ? Math.max(200, G.vel() * 1000 / 6 * .9) : 300;
+      if (prev && prev !== x.url) {
+        if (m.getSource(v)) m.getSource(v).updateImage({url:prev, coordinates:x.coords});
+        else { m.addSource(v, {type:"image", url:prev, coordinates:x.coords});
+          m.addLayer({id:v, type:"raster", source:v, paint:{"raster-opacity":x.op, "raster-fade-duration":0, "raster-resampling":"nearest"}}, bajo); }
+        m.setPaintProperty(v, "raster-opacity-transition", {duration:0, delay:0}); m.setPaintProperty(v, "raster-opacity", x.op);
+        requestAnimationFrame(() => { if (!m.getLayer(v)) return; m.setPaintProperty(v, "raster-opacity-transition", {duration:dur, delay:60}); m.setPaintProperty(v, "raster-opacity", 0); }); }
+      m.getSource(id).updateImage({url:x.url, coordinates:x.coords}); m.getSource(id)._l3url = x.url; }
+    else { quitar(id); m.addSource(id, {type:"image", url:x.url, coordinates:x.coords}); m.getSource(id)._l3url = x.url;
+      m.addLayer({id, type:"raster", source:id, paint:{"raster-opacity":x.op, "raster-fade-duration":0, "raster-resampling":"nearest"}}, bajo); } }
   else if (c.tipo === "glm") { const fc = {type:"FeatureCollection", features:x.pts.map(([a, b, o]) => ({type:"Feature", properties:{o}, geometry:{type:"Point", coordinates:[a, b]}}))};
     if (m.getSource(id)) m.getSource(id).setData(fc); else { m.addSource(id, {type:"geojson", data:fc});
       m.addLayer({id:id + "-h", type:"circle", source:id, paint:{"circle-radius":11, "circle-color":"#ffd21f", "circle-opacity":["*", .25, ["get", "o"]], "circle-blur":.6}});

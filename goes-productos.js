@@ -156,7 +156,7 @@
 .gp .gpb{border:1px solid #c9ced6;background:#fff;color:#222;border-radius:999px;padding:2px 9px;font:inherit;font-size:12px;cursor:pointer}
 .gp .gpb[aria-pressed=true]{background:#0b2a5b;color:#fff;border-color:#0b2a5b}.gp .gprange{flex:1;min-width:140px;accent-color:#0b2a5b}
 .gp .sub{opacity:.8}.gpk{display:inline-flex;align-items:center;gap:3px;margin-right:6px;white-space:nowrap}.gpk i{display:inline-block;width:14px;height:10px;border-radius:2px;border:1px solid rgba(0,0,0,.25)}
-.gp .gpwhen{font-weight:600}.gp .gpbig{font-size:15px;font-weight:700;color:#0b2a5b}.gp .gpplay{min-width:118px;font-weight:600}
+.leaflet-goesp-pane img.leaflet-image-layer{image-rendering:pixelated}.gp .gpwhen{font-weight:600}.gp .gpbig{font-size:15px;font-weight:700;color:#0b2a5b}.gp .gpplay{min-width:118px;font-weight:600}
 .gp .gptl{position:relative;padding-bottom:16px}.gp .gptl .gprange{width:100%;margin:0}.gp .gpmarcas{position:absolute;left:8px;right:8px;bottom:0;height:14px;font-size:10.5px;color:#555}
 .gp .gpmarcas span{position:absolute;transform:translateX(-50%);white-space:nowrap}.gp .gpmarcas span::before{content:"";position:absolute;left:50%;top:-5px;height:4px;border-left:1px solid #999}.gp select{font:inherit;font-size:12px}.gppop{font-size:12px;line-height:1.35}.gp .gpleyenda > .gpleg{margin-top:4px}`;
   let cssDone = false;
@@ -312,7 +312,7 @@
         else if (img[k]._url !== url) {
           // the previous image fades out over the new one (cross-fade), shorter than the time between images
           if (g.hasLayer(img[k]) && img[k]._url) { const old = L.imageOverlay(img[k]._url, bounds(idx), {pane:"goesp", opacity:.8, interactive:false, className:"gpfade"}).addTo(map);
-            const dur = Math.min(450, st.vel * 1000 / 6 * .6); old.getElement().style.transition = `opacity ${dur}ms linear`;
+            const dur = play || st.cargando ? Math.max(200, st.vel * 1000 / 6 * .9) : 300;   // while playing, one image melts into the next old.getElement().style.transition = `opacity ${dur}ms linear`;
             requestAnimationFrame(() => requestAnimationFrame(() => old.setOpacity(0))); setTimeout(() => old.remove(), dur + 80); }
           img[k].setUrl(url); }
         img[k]._ms = frP.ms;
