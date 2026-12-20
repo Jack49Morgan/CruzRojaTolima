@@ -222,6 +222,8 @@ th .ic{margin-right:3px}
 .animbar input[type=range]{flex:1 1 140px;accent-color:var(--navy-dk)}
 .animbar .at{font:500 12px var(--mono);color:var(--muted)}
 .animbar .btn,.animbtn{padding:3px 10px;font-size:12px}
+.tiempobar{margin-bottom:8px}.tiempobar .gpincl{gap:4px 12px}.tiempobar .gpincl label{display:inline-flex;gap:4px;align-items:center;cursor:pointer;white-space:nowrap}
+.leaflet-layer.gibsfade{transition:opacity .4s linear}
 .animbtn{margin-left:6px}
 .irleg{background:#fffffff2;color:#17221f;border-radius:10px;box-shadow:0 1px 6px #0004;padding:7px 9px;font:11px/1.25 var(--sans);border-left:4px solid var(--navy-dk);max-width:220px}
 .irleg{position:relative}.irleg .hd{padding-right:18px}
@@ -767,13 +769,13 @@ body.sprint #shbar{display:flex} #shbar b{margin-right:auto} #shbar .btn[aria-pr
     <div class="panel">
       <h2><span id="maptitle">Lluvia acumulada por estación</span> <button type="button" class="info" data-info="lluvia" aria-label="Qué es la escala de lluvia">i</button></h2>
       <div id="map"></div>
+      <div class="animbar tiempobar" id="tiempobar" hidden></div>
       <details class="coordbox" id="coordbox"><summary>📍 Ubicar coordenadas</summary>
         <div class="coordrow"><input id="xlat" inputmode="decimal" autocomplete="off" placeholder="Latitud: 4,4389 o 4°26'20&quot;N" aria-label="Latitud">
           <input id="xlng" inputmode="decimal" autocomplete="off" placeholder="Longitud: -75,4277 o 75°25'40&quot;O" aria-label="Longitud">
           <button type="button" class="btn sm redbtn" id="xgo">Ubicar</button> <button type="button" class="btn sm" id="xclr" hidden>Quitar</button> <button type="button" class="btn sm" id="xadd" hidden>➕ Agregar al mapa para compartir</button></div>
         <div class="sub" id="xmsg" role="status">Decimales (DD) con punto o coma, o grados-minutos-segundos (DMS). También puede pegar el par completo en la primera casilla.</div>
       </details>
-      <div class="animbar" id="animbar" hidden></div>
       <div class="legend" id="legend"></div>
       <div class="legend" id="satinfo" hidden></div>
       <div class="legend" id="eqinfo" hidden></div>
@@ -955,10 +957,10 @@ const fmtPeople = n => n == null ? "sin dato" : n < 10 ? "menos de 10" : "~" + (
 <script src="ubicaciones.js?v=28"></script>
 <script src="mivehiculo.js?v=7"></script>
 <script src="firms.js?v=11"></script>
-<script src="goes-productos.js?v=4"></script>
+<script src="goes-productos.js?v=5"></script>
 <script src="calor.js?v=2"></script>
 <script src="cuencas.js?v=5"></script>
-<script src="lluvia3d.js?v=4"></script>
+<script src="lluvia3d.js?v=5"></script>
 <script src="mivuc.js?v=5"></script>
 <script src="igac-orto.js?v=5"></script>
 <script src="calaviso.js?v=1"></script>
@@ -1863,22 +1865,8 @@ function renderSatInfo(){
     const when = o.err ? `<span class="err">${o.err}</span>` : o.time
       ? `${o.label ? o.label(o.time) : `imagen de ${fmtLocal(o.time).slice(11)} hora Colombia`} (hace ${ago < 90 ? ago + " min" : ago < 2880 ? (ago/60).toFixed(1).replace(".0","") + " h" : Math.round(ago/1440) + " días"})` : "cargando…";
     const k = Object.keys(SAT).find(x => SAT[x] === o);
-    const anim = o.frames && ANIM.k !== k ? ` <button type="button" class="btn animbtn" data-anim="${k}">▶ Ver movimiento (2 a 24 h)</button>` : "";
-    return `<span><b>${esc(o.name)}</b>${infoBtn(o.info, o.name)} ${when}${anim}</span>`; }).join("");
+    return `<span><b>${esc(o.name)}</b>${infoBtn(o.info, o.name)} ${when}</span>`; }).join("");
 }
-// ---- Loops of the latest frames (GOES-19 infrared and GeoColor) to see where clouds are moving: 2, 6, 12 or 24 h
-// (Jack 2026-12-20: GOES over 24 h); longer periods take every 2nd or 3rd image so a loop stays under 50 frames
-const ANIM_H = [[2, 1], [6, 2], [12, 3], [24, 3]];   // [hours, take every n-th 10-min image]
-for (const k of ["ir", "geo"]) { const o = SAT[k];
-  o.frames = async (h = 2) => {      // GIBS domains look like "start/end/PT10M"; step back from the newest time
-    const d0 = new Date(Date.now() - 2 * 86400e3).toISOString().slice(0,10), d1 = new Date(Date.now() + 86400e3).toISOString().slice(0,10);
-    const x = await (await fetch(`https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/1.0.0/${o.gibs}/default/${o.tms}/all/${d0}--${d1}.xml`)).text();
-    const dom = (x.match(/<Domain>([^<]*)<\/Domain>/) || [])[1] || "", last = dom.split(",").pop().split("/");
-    const end = new Date(last[1] || last[0]), step = (+(/PT(\d+)M/.exec(last[2] || "") || [0, 10])[1]) * 60e3;
-    const every = (ANIM_H.find(x => x[0] === h) || ANIM_H[0])[1], n0 = Math.round(h * 36e5 / step / every) + 1;
-    const out = []; for (let t = end.getTime(), n = 0; n < n0; n++, t -= step * every) out.unshift(new Date(t));
-    return out.map(t => ({key:t.toISOString().slice(0,19) + "Z", time:t}));
-  }; }
 // Legend of the infrared layer: the NASA GIBS colours grouped by cloud-top temperature (band 13 measures temperature only;
 // no rain interpretation: Jack 2026-12-20, official information only)
 const IRLEG = [
@@ -1899,47 +1887,7 @@ irLegend.onAdd = () => { const d = L.DomUtil.create("div", "irleg");
   d.querySelector(".irx").onclick = () => d.classList.add("min");
   d.querySelector(".iropen").onclick = () => d.classList.remove("min");
   L.DomEvent.disableClickPropagation(d); return d; };
-const ANIM = {k:null, layers:[], i:0, timer:null, playing:false};
-const animBar = () => document.getElementById("animbar");
-function stopAnim(){
-  clearInterval(ANIM.timer); ANIM.layers.forEach(l => map.removeLayer(l));
-  if (ANIM.k && SAT[ANIM.k].layer) SAT[ANIM.k].layer.setOpacity(SAT[ANIM.k].opacity);
-  Object.assign(ANIM, {k:null, layers:[], timer:null, playing:false}); animBar().hidden = true; renderSatInfo();
-}
-function showFrame(i){
-  const o = SAT[ANIM.k]; ANIM.i = i;
-  ANIM.layers.forEach((l, k) => l.setOpacity(k === i ? o.opacity : 0));
-  const t = ANIM.frames[i].time, ago = Math.round((Date.now() - t) / 60e3);
-  animBar().querySelector("input").value = i;
-  animBar().querySelector(".at").textContent = `${fmtLocal(t).slice(11)} hora Colombia (hace ${ago < 90 ? ago + " min" : (ago / 60).toFixed(1).replace(".0", "") + " h"}) · ${i + 1}/${ANIM.layers.length}`;
-}
-function playAnim(on){
-  ANIM.playing = on; clearInterval(ANIM.timer);
-  animBar().querySelector(".pp").textContent = on ? "❚❚ Pausa" : "▶ Reproducir";
-  if (on) ANIM.timer = setInterval(() => { const n = ANIM.layers.length;
-    // hold a little longer on the newest frame, then start over
-    if (ANIM.i === n - 1 && !ANIM.hold) { ANIM.hold = true; return; } ANIM.hold = false; showFrame((ANIM.i + 1) % n); }, 700);
-}
-async function startAnim(k, h = ANIM.h || 2){
-  if (ANIM.k) stopAnim();
-  const o = SAT[k], bar = animBar(); ANIM.h = h;
-  bar.hidden = false; bar.innerHTML = `<b>${esc(o.name)}</b> <span class="at">cargando imágenes de las últimas ${h} h…</span>`;
-  try {
-    const fr = await o.frames(h); if (!fr.length) throw new Error("sin imágenes");
-    ANIM.k = k; ANIM.frames = fr;
-    ANIM.layers = fr.map(f => L.tileLayer(o.url(f.key), {pane:"sat", opacity:0, maxNativeZoom:o.maxNative, maxZoom:17}).addTo(map));
-    o.layer.setOpacity(0);
-    bar.innerHTML = `<b>${esc(o.name)}</b> · <select class="animh" aria-label="Periodo">${ANIM_H.map(([x]) => `<option value="${x}"${x === h ? " selected" : ""}>últimas ${x} h</option>`).join("")}</select>
-      <button type="button" class="btn pp"></button><input type="range" min="0" max="${fr.length - 1}" step="1" aria-label="Imagen">
-      <span class="at"></span><button type="button" class="btn st">✕ Cerrar</button>`;
-    bar.querySelector(".pp").onclick = () => playAnim(!ANIM.playing);
-    bar.querySelector(".st").onclick = stopAnim;
-    bar.querySelector(".animh").onchange = e => startAnim(k, +e.target.value);
-    bar.querySelector("input").oninput = e => { playAnim(false); showFrame(+e.target.value); };
-    showFrame(0); playAnim(true); renderSatInfo();
-  } catch (e) { bar.innerHTML = `No se pudo cargar la secuencia: ${esc(e.message)} <button type="button" class="btn st">✕</button>`; bar.querySelector(".st").onclick = stopAnim; }
-}
-document.addEventListener("click", e => { const b = e.target.closest("[data-anim]"); if (b) startAnim(b.dataset.anim); });
+
 setInterval(() => { for (const [k, o] of Object.entries(SAT)) if (!o.checked || Date.now() - o.checked >= o.every*60e3) refreshSat(k); }, 60e3);
 // Public volcano webcams of the Servicio Geológico Colombiano (SGC). Positions are approximate: SGC does not publish
 // the camera coordinates, so each marker sits near the station named in its title.
@@ -4283,7 +4231,10 @@ function buildHotspotLayer(){
 // over the last 24 h. Only official products (Jack 2026-12-20): no rain estimate, no storm indicator of our own.
 let GOESCTL = null;
 function buildGoesCtl(){
-  if (!GOESCTL) { GOESCTL = GoesProd.grupo(map, {box:document.getElementById("goespinfo"), infoBtn:infoBtn("goesprod", "productos GOES")}); GOESCTL.on(momentoSub); }
+  if (!GOESCTL) { GOESCTL = GoesProd.grupo(map, {box:document.getElementById("goespinfo"), infoBtn:infoBtn("goesprod", "productos GOES"),
+      barra:document.getElementById("tiempobar"), titulo:`<div class="gprow"><b>⏱ Ver en el tiempo (hasta 24 h)</b> <span class="sub">la hora de las imágenes GOES de NOAA marca el paso</span></div>`,
+      espera:() => Promise.all(["ir", "geo"].map(k => GT[k]?.p))});
+    GOESCTL.on(tiempoSub); map.on("overlayadd overlayremove", () => setTimeout(tiempoActualizar)); }
   return GOESCTL;
 }
 // The station map follows the GOES time bar (Jack 2026-12-20: "when i click 1.20 am it is showing the exact data for that time"). On an
@@ -4296,7 +4247,7 @@ function diaCO(ms){ const f = fmtLocal(new Date(ms)); return `${f.slice(8, 10)}/
 function lbl24(){ return MOM?.t != null ? `Lluvia 24 h hasta las ${horaCO(MOM.t)} (${diaCO(MOM.t)})` : "Lluvia últimas 24 h"; }
 function momentoSub(ev){
   if (ev === "cargando") return;
-  const c = GOESCTL, t = !c || ev === "parar" || c.live() || !c.cur() ? null : c.cur().ms;
+  const c = GOESCTL, t = !c || ev === "parar" || c.live() || !c.cur() || !TIEMPO.incl.est || !(layer && map.hasLayer(layer)) ? null : c.cur().ms;
   if (t === MOM.t) return;
   MOM.t = t; aplicarMomento();
 }
@@ -4357,6 +4308,54 @@ function aplicarMomento(){
 }
 // a reload of the station data (every 15 min, or FEWS every 5) brings the live values back: go to the GOES time again
 function momentoDeNuevo(){ if (MOM.t != null) { MOM.orig = null; aplicarMomento(); } }
+// ⏱ One time bar for the tablero (Jack 2026-12-20): above "Ubicar coordenadas", shown while a GOES layer is on. Each layer that is on
+// and can go back in time gets a box: ticked = it follows the bar, unticked = it stays on its newest data.
+var TIEMPO = {incl:{goes:true, ir:true, geo:true, est:true}};
+try { Object.assign(TIEMPO.incl, JSON.parse(localStorage.getItem("satTolima.tiempo.incl") || "{}")); } catch (e) {}
+function tiempoCapas(){
+  const on = []; if (!map) return on;
+  if (GOESCTL?.activos().length) on.push(["goes", "🛰️ Productos GOES (NOAA)"]);
+  for (const k of ["geo", "ir"]) if (SAT[k]?.layer && map.hasLayer(SAT[k].layer)) on.push([k, SAT[k].name]);
+  if (layer && map.hasLayer(layer)) on.push(["est", "🌧 Estaciones IDEAM de lluvia y ríos"]);
+  return on;
+}
+function tiempoActualizar(){
+  if (!GOESCTL) return;
+  const on = tiempoCapas();
+  GOESCTL.reloj(on.some(([k]) => k !== "est"));
+  if (GOESCTL.incluido() !== TIEMPO.incl.goes) GOESCTL.incluir(TIEMPO.incl.goes);
+  const el = document.querySelector("#tiempobar .gpincl"); if (!el) return;
+  el.innerHTML = on.length ? `<b>Mostrar en el tiempo:</b>` + on.map(([k, n]) => `<label><input type="checkbox" data-k="${k}"${TIEMPO.incl[k] ? " checked" : ""}> ${esc(n)}</label>`).join("")
+    + `<span class="sub">Solo las capas encendidas en el mapa. Sin marcar, se quedan con su dato más reciente.</span>` : "";
+  el.querySelectorAll("input").forEach(i => i.onchange = () => { TIEMPO.incl[i.dataset.k] = i.checked;
+    try { localStorage.setItem("satTolima.tiempo.incl", JSON.stringify(TIEMPO.incl)); } catch (e) {}
+    if (i.dataset.k === "goes") GOESCTL.incluir(i.checked); else if (i.dataset.k === "est") momentoSub("t"); else gibsEn(i.dataset.k); });
+}
+function tiempoSub(ev){
+  if (ev === "ui") return tiempoActualizar();
+  momentoSub(ev); if (ev !== "cargando") for (const k of ["ir", "geo"]) gibsEn(k);
+}
+// NASA GOES infrared / GeoColor at the bar's time: one tile layer per image (the last 6 kept), each shown only once all its tiles
+// have arrived and blended over the previous one in 0.4 s, and the next image loaded ahead, so the replay never flashes
+const GT = {};
+function gibsEn(k){
+  const o = SAT[k]; if (!o?.layer || !map) return;
+  const g = GT[k] ||= {ls:new Map(), front:null, p:null}, c = GOESCTL, on = map.hasLayer(o.layer);
+  let ms = on && TIEMPO.incl[k] && c && !c.live() && c.cur() ? c.cur().ms : null;
+  const tope = o.time ? +o.time : Infinity;   // NASA's newest image
+  if (ms == null) { for (const l of g.ls.values()) map.removeLayer(l); g.ls.clear(); g.front = null; g.p = null; if (on) o.layer.setOpacity(o.opacity); return; }
+  const key = gibsKey(Math.min(ms, tope)); g.want = key; if (g.front === key) return;
+  const capa = kk => { let l = g.ls.get(kk);
+    if (!l) { l = L.tileLayer(o.url(kk), {pane:"sat", opacity:0, maxNativeZoom:o.maxNative, maxZoom:17, className:"gibsfade"});
+      l._lista = new Promise(r => l.once("load", r)); l.addTo(map); g.ls.set(kk, l);
+      for (const [k0, l0] of g.ls) { if (g.ls.size <= 6) break; if (k0 !== g.front && k0 !== key && k0 !== kk) { map.removeLayer(l0); g.ls.delete(k0); } } }
+    return l; };
+  const l = capa(key);
+  g.p = Promise.race([l._lista, new Promise(r => setTimeout(r, 4000))]).then(() => {
+    if (g.want !== key || !g.ls.has(key)) return;
+    for (const [kk, x] of g.ls) x.setOpacity(kk === key ? o.opacity : 0); o.layer.setOpacity(0); g.front = key; });
+  const fs = c.frames(), i = fs.findIndex(f => f.ms === c.cur().ms); if (fs[i + 1]) capa(gibsKey(Math.min(fs[i + 1].ms, tope)));
+}
 // Heat (calor.js): heat index per municipio for 7 days (Open-Meteo) + nearest station
 function buildCalorLayer(){
   return Calor.layer(map, {box:document.getElementById("calorinfo"), munFeatures:TOLIMA_GEO.mun.features, mun:MUNPOP, infoBtn:infoBtn("calor", "calor"),
@@ -5061,8 +5060,8 @@ function initLluvia3D(map, capa){
     {k:"idf", tipo:"img", layer:capa("idf"), n:"Lluvia pronosticada 24 h · mapa del IDEAM",
       ley:leyBins("Pronóstico IDEAM 24 h (mm)", IDFCL.filter((c, i) => i > 0).map(c => [c.c, c.t]))},
     // GOES: every GOES layer of the tablero; they all follow the GOES time bar of the 3D view (last 24 h)
-    {k:"geo", tipo:"tiles", goes:true, layer:SAT.geo?.layer, n:"GOES-19 · GeoColor (NASA)", urlAt:ms => SAT.geo.url(gibsKey(ms))},
-    {k:"ir", tipo:"tiles", goes:true, layer:SAT.ir?.layer, n:"GOES-19 · infrarrojo, banda 13 (NASA)", urlAt:ms => SAT.ir.url(gibsKey(ms)),
+    {k:"geo", tipo:"tiles", goes:true, layer:SAT.geo?.layer, n:"GOES-19 · GeoColor (NASA)", urlAt:ms => SAT.geo.url(gibsKey(Math.min(ms, SAT.geo.time ? +SAT.geo.time : Infinity))), incl:() => TIEMPO.incl.geo},
+    {k:"ir", tipo:"tiles", goes:true, layer:SAT.ir?.layer, n:"GOES-19 · infrarrojo, banda 13 (NASA)", urlAt:ms => SAT.ir.url(gibsKey(Math.min(ms, SAT.ir.time ? +SAT.ir.time : Infinity))), incl:() => TIEMPO.incl.ir,
       ley:leyBins("Temperatura del tope de las nubes", IRLEG.map(([g, t, a]) => [g, `${t} · ${a}`]))},
     {k:"glm", tipo:"glm", layer:SAT.glm?.layer, n:"GOES-19 · rayos GLM en vivo (últimos 10 min)"},
     ...(GOESCTL ? GoesProd.ORDER.map(k => ({k:"g-" + k, tipo:GoesProd.P[k].glm ? "glm" : "img", goes:true, layer:GOESCTL.capas[k],
@@ -5117,7 +5116,7 @@ function renderMap(){
     for (const [k, o] of Object.entries(SAT)) {
       o.layer = o.make ? o.make() : L.tileLayer(o.url(""), {pane:"sat", opacity:o.opacity, maxNativeZoom:o.maxNative, maxZoom:17, attribution:o.attribution});
       o.layer.on("add", () => { refreshSat(k); if (k === "ir") irLegend.addTo(map); o.legend?.addTo(map); });
-      o.layer.on("remove", () => { if (ANIM.k === k) stopAnim(); if (k === "ir") irLegend.remove(); o.legend?.remove(); renderSatInfo(); });
+      o.layer.on("remove", () => { if (k === "ir") irLegend.remove(); o.legend?.remove(); renderSatInfo(); });
       satOverlays[`${esc(o.name)} ${infoBtn(o.info, o.name)}`] = o.layer;
     }
     const camLayer = buildCamLayer();

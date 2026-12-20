@@ -173,11 +173,14 @@
     const box = opt.box, rend = L.canvas({pane:"goesp", padding:.3});
     const st = {t:null, live:true, horas:PERIODOS.includes(+LS("satTolima.goes.horas")) ? +LS("satTolima.goes.horas") : 24};
     const act = new Set(), capas = {}, img = {}, subs = new Set();
+    const pintadas = new Map();   // painted images by product and time, so a replay does not paint them again
     let idx = null, loadP = null, loadAt = 0, timer = null, play = null, run = 0, cur = null;
     for (const k of ORDER) { const g = L.layerGroup(); capas[k] = g;
       g.on("add", () => { act.add(k); arrancar(); });
       g.on("remove", () => { act.delete(k); if (!act.size) parar(); else { ui(true); draw(); } }); }
-    const q = s => box?.querySelector(s);
+    function setReloj(on){ if (on === reloj) return; reloj = on; if (on) arrancar(); else if (!act.size) parar(); }
+    const barra = opt.barra || null, q = s => box?.querySelector(s) || barra?.querySelector(s);   // barra: the time controls, if they live elsewhere
+    let reloj = false;   // the time bar runs also without a GOES product on (other layers follow it)
     function ensure(){
       if (!loadP || Date.now() - loadAt > 4 * 6e4) { loadAt = Date.now();
         const prev = loadP;
@@ -193,10 +196,14 @@
       const need = [...act].map(k => P[k].src[0]).filter(p => p && p !== "lst");
       return [...fs].reverse().find(f => need.every(p => f.p.includes(p))) || fs.at(-1);
     }
+    const pickLive = () => { const fs = frames(); if (!fs.length) return null;
+      const need = [...act].map(k => P[k].src[0]).filter(p => p && p !== "lst");
+      return [...fs].reverse().find(f => need.every(p => f.p.includes(p))) || fs.at(-1); };
     // replay like the Simulacro: speed (how many seconds one hour of images takes), −10 / +10 min, hour marks under the bar,
     // and every image of the period is loaded before the replay starts, so it runs smoothly
-    const VEL = [[1, "1 h en 1 s"], [2, "1 h en 2 s"], [4, "1 h en 4 s"]];
-    st.vel = VEL.some(v => v[0] === +LS("satTolima.goes.vel")) ? +LS("satTolima.goes.vel") : 2;
+    // at most 3 images a second, each one blended into the next (Jack 2026-12-20: the replay must not flash)
+    const VEL = [[2, "1 h en 2 s"], [4, "1 h en 4 s"], [8, "1 h en 8 s"]];
+    st.vel = VEL.some(v => v[0] === +LS("satTolima.goes.vel")) ? +LS("satTolima.goes.vel") : 4;
     const dias = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
     const hora = ms => { const d = new Date(ms - 5 * 36e5); return `${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}`; };
     const dia = ms => { const d = new Date(ms - 5 * 36e5); return `${dias[d.getUTCDay()]} ${d.getUTCDate()}`; };
@@ -214,18 +221,19 @@
       el.innerHTML = out.join("");
     }
     function ui(soloLeyenda){
-      if (!box) return;
-      if (!soloLeyenda || !q(".gp")) {
-        box.innerHTML = `<div class="gp">
-          <div class="gprow"><b>🛰️ GOES-19 · productos oficiales de NOAA</b>${opt.infoBtn || ""}</div>
-          <div class="gprow"><button type="button" class="gpb gpplay" data-a="play" title="Reproducir las imágenes del periodo">▶ Reproducir</button>
+      if (!box && !barra) return;
+      if (!soloLeyenda || !q(".gprange")) {
+        const ctl = `<div class="gprow"><button type="button" class="gpb gpplay" data-a="play" title="Reproducir las imágenes del periodo">▶ Reproducir</button>
             <button type="button" class="gpb" data-a="m10" title="10 minutos antes">−10 min</button><button type="button" class="gpb" data-a="p10" title="10 minutos después">+10 min</button>
             <select data-a="vel" aria-label="Velocidad">${VEL.map(([v, t]) => `<option value="${v}"${v === st.vel ? " selected" : ""}>${t}</option>`).join("")}</select>
             <select data-a="horas" aria-label="Periodo">${PERIODOS.map(h => `<option value="${h}"${h === st.horas ? " selected" : ""}>últimas ${h} h</option>`).join("")}</select>
             <button type="button" class="gpb" data-a="now">Ahora</button></div>
           <div class="gprow gpwhen"></div>
           <div class="gptl"><input type="range" class="gprange" min="0" max="0" step="1" value="0" aria-label="Hora de la imagen GOES"><div class="gpmarcas"></div></div>
-          <div class="gprow gpcob sub"></div><div class="gpleyenda"></div><div class="gprow gpsum"></div></div>`;
+          <div class="gprow gpcob sub"></div>`;
+        const tit = `<div class="gprow"><b>🛰️ GOES-19 · productos oficiales de NOAA</b>${opt.infoBtn || ""}</div>`, resto = `<div class="gpleyenda"></div><div class="gprow gpsum"></div>`;
+        if (barra) { barra.innerHTML = `<div class="gp">${opt.titulo || ""}${ctl}<div class="gprow gpincl"></div></div>`; if (box) box.innerHTML = `<div class="gp">${tit}${resto}</div>`; }
+        else box.innerHTML = `<div class="gp">${tit}${ctl}${resto}</div>`;
         q("[data-a=horas]").onchange = e => setHoras(+e.target.value);
         q("[data-a=vel]").onchange = e => { st.vel = +e.target.value; LS("satTolima.goes.vel", String(st.vel)); if (play) { setPlay(false); setPlay(true); } };
         const rg = q(".gprange");
@@ -233,6 +241,7 @@
         q("[data-a=now]").onclick = () => { setPlay(false); st.live = true; draw(); };
         q("[data-a=play]").onclick = () => setPlay(!(play || st.cargando));
         q("[data-a=m10]").onclick = () => paso(-1); q("[data-a=p10]").onclick = () => paso(1);
+        subs.forEach(f => f("ui"));
       }
       const ley = q(".gpleyenda"); if (ley) ley.innerHTML = ORDER.filter(k => act.has(k)).map(k => legendHtml(k)).join("");
     }
@@ -246,7 +255,7 @@
       clearTimeout(play); play = null; const my = ++cargando; st.cargando = !!(on && idx);
       const btn = () => q("[data-a=play]"), pon = t => { const b = btn(); if (b) b.textContent = t; };
       if (on && idx) {
-        const fs = frames(), ks = [...act].filter(k => !P[k].glm);
+        const fs = frames(), ks = st.incl === false ? [] : [...act].filter(k => !P[k].glm);
         let n = 0; const tot = fs.length * ks.length;
         pon("⏳ 0 %"); subs.forEach(f => f("cargando", 0));
         for (let i = 0; i < fs.length; i += 6) {   // 6 images at a time
@@ -256,8 +265,11 @@
         }
         st.cargando = false;
         let i = st.live ? -1 : fs.findIndex(f => f.t === st.t); if (i >= fs.length - 1) i = -1;
-        const tick = () => { const fs2 = frames(); if (!fs2.length) return; i = (i + 1) % fs2.length; st.t = fs2[i].t; st.live = false; draw();
-          play = setTimeout(tick, i === fs2.length - 1 ? 1500 : st.vel * 1000 / 6); };   // a short pause on the newest image, then again
+        // next image only once this one is on screen everywhere (GOES images decoded, NASA tiles loaded: opt.espera), never faster than vel
+        const tick = async () => { const fs2 = frames(); if (!fs2.length) return; i = (i + 1) % fs2.length; st.t = fs2[i].t; st.live = false;
+          const t0 = Date.now(); await draw(); if (opt.espera) await Promise.race([opt.espera(), new Promise(r => setTimeout(r, 5000))]);
+          if (my !== cargando) return;
+          play = setTimeout(tick, Math.max(0, (i === fs2.length - 1 ? 1500 : st.vel * 1000 / 6) - (Date.now() - t0))); };   // a short pause on the newest image
         play = setTimeout(tick, 50);
       }
       pon(play ? "⏸ Pausa" : "▶ Reproducir");
@@ -272,21 +284,32 @@
       const w = q(".gpwhen"); if (w) w.innerHTML = `<span class="gpbig">${dia(fr.ms)} · ${hora(fr.ms)}</span> hora Colombia <span class="sub">(${ago(fr.ms)})${st.live ? " · la más reciente" : ""} · imagen ${i + 1} de ${fs.length}</span>`;
       const cb = q(".gpcob"); if (cb) { const t = cobertura(); cb.textContent = t; cb.hidden = !t; }
       if (q(".gpmarcas") && q(".gpmarcas").dataset.k !== fs[0].t + st.horas) { q(".gpmarcas").dataset.k = fs[0].t + st.horas; marcas(); }
-      { const nx = fs[(i + 1) % fs.length]; if (nx) for (const k of act) productField(idx, nx.t, k); }
+      { const nx = fs[(i + 1) % fs.length]; if (nx && st.incl !== false) for (const k of act) productField(idx, nx.t, k); }
+      const frP = st.incl === false ? pickLive() || fr : fr;   // products left out of the replay stay on the newest image
       const falta = [];
       await Promise.all([...act].map(async k => {
         const d = P[k], g = capas[k];
-        if (d.glm) { const fl = flashesUpTo(idx, fr.ms); if (my !== run) return;
+        if (d.glm) { const fl = flashesUpTo(idx, frP.ms); if (my !== run) return;
           g.clearLayers();
-          for (const [la, lo, ms] of fl) { const a = (fr.ms - ms) / 18e5;
+          for (const [la, lo, ms] of fl) { const a = (frP.ms - ms) / 18e5;
             L.circleMarker([la, lo], {renderer:rend, radius:3.2, color:"#3a2a00", weight:1, fillColor:"#ffd21f", fillOpacity:1 - .6 * a, opacity:1 - .5 * a, interactive:false}).addTo(g); }
-          capas[k]._n = fl.length; capas[k]._leido = idx.frames.some(f => f.ms <= fr.ms && f.ms > fr.ms - 30 * 6e4 && f.r);
+          capas[k]._n = fl.length; capas[k]._leido = idx.frames.some(f => f.ms <= frP.ms && f.ms > frP.ms - 30 * 6e4 && f.r);
           return; }
-        const f = await productField(idx, fr.t, k); if (my !== run) return;
-        if (!f) { if (img[k]) g.removeLayer(img[k]); falta.push(d.n); return; }
-        const url = paint(idx, k, f);
+        const f = await productField(idx, frP.t, k); if (my !== run) return;
+        // no NOAA value in this image: the last image stays (and the note says from when), so the replay does not blink
+        if (!f) { falta.push(d.n + (img[k] && g.hasLayer(img[k]) ? ` (se deja la imagen de las ${hora(img[k]._ms)})` : "")); return; }
+        const ck = k + "|" + frP.t; let url = pintadas.get(ck);
+        if (!url) { url = paint(idx, k, f); pintadas.set(ck, url); if (pintadas.size > 400) pintadas.delete(pintadas.keys().next().value); }
+        try { const im = new Image(); im.src = url; await im.decode(); } catch (e) {}   // decoded before it is shown: no blank frame
+        if (my !== run) return;
         if (!img[k]) img[k] = L.imageOverlay(url, bounds(idx), {pane:"goesp", opacity:.8, interactive:false});
-        else img[k].setUrl(url);
+        else if (img[k]._url !== url) {
+          // the previous image fades out over the new one (cross-fade), shorter than the time between images
+          if (g.hasLayer(img[k]) && img[k]._url) { const old = L.imageOverlay(img[k]._url, bounds(idx), {pane:"goesp", opacity:.8, interactive:false, className:"gpfade"}).addTo(map);
+            const dur = Math.min(450, st.vel * 1000 / 6 * .6); old.getElement().style.transition = `opacity ${dur}ms linear`;
+            requestAnimationFrame(() => requestAnimationFrame(() => old.setOpacity(0))); setTimeout(() => old.remove(), dur + 80); }
+          img[k].setUrl(url); }
+        img[k]._ms = frP.ms;
         if (!g.hasLayer(img[k])) img[k].addTo(g);
       }));
       if (my !== run) return;
@@ -294,7 +317,7 @@
       if (sum) {
         let s = "";
         if (act.has("rayos")) s += `⚡ ${capas.rayos._leido ? `${capas.rayos._n} rayos GLM` : "Rayos GLM aún sin leer"} en los 30 min hasta esta imagen.<br>`;
-        if (act.has("lst")) { const l = lstAt(idx, fr.ms); s += l ? `Temperatura de la superficie: imagen horaria de las ${bog(l.ms).slice(6)}.<br>` : ""; }
+        if (act.has("lst")) { const l = lstAt(idx, frP.ms); s += l ? `Temperatura de la superficie: imagen horaria de las ${bog(l.ms).slice(6)}.<br>` : ""; }
         if (falta.length) s += `<span style="color:#b35900">Sin dato de NOAA en esta imagen: ${falta.map(esc).join(", ")}${falta.some(n => /TPW|CAPE|LI|LST/.test(n)) ? " (TPW, CAPE, LI y LST solo se calculan donde no hay nubes)" : ""}.</span><br>`;
         const gen = idx.gen ? Date.parse(idx.gen) : null;
         s += `<span class="sub">Copia de NOAA actualizada ${gen ? ago(gen) : "—"}. Toque el mapa para ver los valores en un punto.</span>`
@@ -304,7 +327,7 @@
       subs.forEach(f => f("t"));
     }
     async function refresh(){
-      try { await ensure(); if (box && !q(".gp")) ui(); draw(); }
+      try { await ensure(); if (!q(".gprange")) ui(); draw(); }
       catch (e) { if (box) { box.innerHTML = `<div class="gp"><div class="gprow"><b>🛰️ GOES-19 · productos oficiales de NOAA</b>${opt.infoBtn || ""}</div><div class="gprow gpsum"></div></div>`;
         q(".gpsum").textContent = "Todavía no hay datos GOES (la copia se crea cada 5 minutos). Se intentará de nuevo."; } }
     }
@@ -314,19 +337,21 @@
       L.popup({maxWidth:320}).setLatLng(e.latlng).setContent(valuesHtml(o, `GOES-19 · ${bog(cur.ms)}`)).openOn(map);
     };
     function arrancar(){
-      if (box) box.hidden = false;
+      if (box) box.hidden = !act.size; if (barra) barra.hidden = false;
       if (timer) { ui(true); draw(); return; }
       if (box) box.innerHTML = "Cargando productos GOES…";
       refresh(); timer = setInterval(() => { if (!document.hidden) refresh(); }, 5 * 6e4);
       map.on("click", click); map.on("contextmenu", click);
     }
-    function parar(){ clearInterval(timer); timer = null; if (play || st.cargando) setPlay(false); map.off("click", click); map.off("contextmenu", click); if (box) box.hidden = true; subs.forEach(f => f("parar")); }
+    function parar(){ if (reloj) { if (box) box.hidden = true; ui(true); draw(); return; }
+      if (barra) barra.hidden = true; clearInterval(timer); timer = null; if (play || st.cargando) setPlay(false); map.off("click", click); map.off("contextmenu", click); if (box) box.hidden = true; subs.forEach(f => f("parar")); }
     return {capas, ensure, frames, draw,
       cur:() => cur, live:() => st.live, horas:() => st.horas, playing:() => !!play || !!st.cargando, play:setPlay,
       set(t){ if (play || st.cargando) setPlay(false); if (t == null) st.live = true; else { st.t = t; st.live = false; } return ensure().then(draw); },
       setHoras:h => ensure().then(() => setHoras(h)), paso, cobertura:() => idx ? cobertura() : "", vel:() => st.vel, VEL,
       setVel(v){ st.vel = v; LS("satTolima.goes.vel", String(v)); const s2 = q("[data-a=vel]"); if (s2) s2.value = v; if (play) { setPlay(false); setPlay(true); } },
-      on:f => subs.add(f), off:f => subs.delete(f), activos:() => [...act]};
+      on:f => subs.add(f), off:f => subs.delete(f), activos:() => [...act], reloj:setReloj,
+      incluir(on){ st.incl = on; draw(); }, incluido:() => st.incl !== false};
   }
 
   window.GoesProd = {LIVE, P, ORDER, PERIODOS, grupo, keyMs, bog, loadIndex, field, productField, paint, bounds, legendHtml, ley3d, valuesAt, valuesHtml, cellOf, css};
