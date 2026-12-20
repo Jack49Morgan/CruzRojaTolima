@@ -1,0 +1,200 @@
+/* 🧊 Lluvia en 3D (tablero, index.html): every rain layer of the tablero over the 3D relief, with the cuencas (Jack 2026-12-20).
+   A MapLibre view (vendor, loaded on first use, same build as edif3d.js) opens over the page on the area the 2D map shows.
+   Layers come from the tablero itself, so the 3D view always shows what the 2D map has computed:
+     · est   rain per IDEAM/Davis station in the tablero's window → 3D columns (height and colour by mm)
+     · img   a picture the tablero paints (lluvia acumulada IMERG, pronóstico IDEAM 24 h) → draped image
+     · tiles a tile layer (GOES infrarrojo, GeoColor, IMERG 30 min) → draped raster
+     · glm   GOES GLM lightning markers → yellow points
+     · cuencas  Cuencas.ml (cuencas.js): POMCA outlines, microcuencas and streams, each POMCA on/off
+   Ticking a layer here switches the same layer on in the tablero (which loads its data); the view checks every 1.5 s for new
+   pictures or readings. Usage: Lluvia3D.open({map, capas:[{k, n, tipo, layer, ley?}], estaciones:() => [...], colorMm, mun}) */
+(() => {
+"use strict";
+const ML = "vendor/maplibre-gl-5.24.1/maplibre-gl";
+const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/";
+const TERR = ["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"];
+const OSM_A = '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">colaboradores de OpenStreetMap</a>';
+const BASES = [
+  {id:"sat", n:"Satélite", t:ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}", a:"Imagen: Esri, Maxar", z:19, f:"#4b5442"},
+  {id:"osc", n:"Oscuro", t:ESRI + "Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}", a:"Mapa base: Esri", z:16, f:"#2b2e33"},
+  {id:"topo", n:"Topográfico", t:ESRI + "World_Topo_Map/MapServer/tile/{z}/{y}/{x}", a:"Mapa base: Esri", z:19, f:"#e9e7dc"},
+  {id:"osm", n:"Calles", t:"https://tile.openstreetmap.org/{z}/{x}/{y}.png", a:OSM_A, z:19, f:"#eae6dd"}];
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;"}[c]));
+const fmt = (n, d = 1) => Number(n).toLocaleString("es-CO", {maximumFractionDigits:d});
+const LS = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
+
+let mlP = null, m = null, el = null, O = null, cuen = null, timer = 0, sigs = {}, base = LS("satTolima.lluvia3d.base") || "sat", pop = null, mks = [];
+let EXAG = Math.min(3, Math.max(1, +LS("satTolima.lluvia3d.exag") || 1.6));
+const loadML = () => mlP ||= new Promise((ok, ko) => {
+  if (window.maplibregl) return ok();
+  const l = document.createElement("link"); l.rel = "stylesheet"; l.href = ML + ".css"; document.head.appendChild(l);
+  const s = document.createElement("script"); s.src = ML + ".js"; s.onload = ok; s.onerror = () => { mlP = null; ko(new Error("No se pudo cargar MapLibre")); }; document.head.appendChild(s); });
+
+function estilo(){
+  const b = BASES.find(x => x.id === base) || BASES[0];
+  return {version:8, sources:{
+      base:{type:"raster", tiles:[b.t], tileSize:256, maxzoom:b.z, attribution:b.a},
+      dem:{type:"raster-dem", tiles:TERR, encoding:"terrarium", tileSize:256, maxzoom:12,
+        attribution:'Relieve: <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Mapzen/AWS Terrain Tiles</a>'},
+      hs:{type:"raster-dem", tiles:TERR, encoding:"terrarium", tileSize:256, maxzoom:12}},
+    layers:[{id:"fondo", type:"background", paint:{"background-color":b.f}},
+      {id:"base", type:"raster", source:"base", paint:{"raster-fade-duration":0, ...(b.id === "sat" ? {"raster-saturation":-.2} : {})}},
+      {id:"hs", type:"hillshade", source:"hs", paint:{"hillshade-exaggeration":.35, "hillshade-shadow-color":"#1d2430"}},
+      {id:"marca", type:"background", layout:{visibility:"none"}, paint:{"background-opacity":0}}],   // insertion point: draped rain goes below it
+    terrain:{source:"dem", exaggeration:EXAG},
+    sky:{"sky-color":"#9ec5e8", "horizon-color":"#e8eef5", "fog-color":"#e8eef5", "sky-horizon-blend":.6, "horizon-fog-blend":.6, "fog-ground-blend":.25}};
+}
+
+// ---------- reading the tablero's Leaflet layers ----------
+const hojas = (l, out = []) => { if (!l) return out; if (l.eachLayer && !(l instanceof L.TileLayer) && !(l instanceof L.ImageOverlay)) l.eachLayer(x => hojas(x, out)); else out.push(l); return out; };
+const encendida = c => !!c.layer && O.map.hasLayer(c.layer);
+function contenido(c){
+  if (c.tipo === "tiles") { const t = c.layer instanceof L.TileLayer ? c.layer : hojas(c.layer).find(x => x instanceof L.TileLayer);
+    return t && t._url && !/\{s\}/.test(t._url) ? {sig:t._url, url:t._url, max:t.options.maxNativeZoom || 8, op:t.options.opacity ?? .7} : null; }
+  if (c.tipo === "img") { const i = hojas(c.layer).find(x => x instanceof L.ImageOverlay); if (!i) return null;
+    const b = i.getBounds(); return {sig:i._url.length + ":" + i._url.slice(-64), url:i._url, op:i.options.opacity ?? .8,
+      coords:[[b.getWest(), b.getNorth()], [b.getEast(), b.getNorth()], [b.getEast(), b.getSouth()], [b.getWest(), b.getSouth()]]}; }
+  if (c.tipo === "glm") { const pts = hojas(c.layer).filter(x => x.getLatLng).map(x => [x.getLatLng().lng, x.getLatLng().lat, x.options.opacity ?? 1]);
+    return {sig:pts.length + ":" + (pts[0] || []).join(","), pts}; }
+  if (c.tipo === "est") { const st = O.estaciones().filter(s => isFinite(s.lat) && isFinite(s.lon) && s.rain != null);
+    return {sig:st.map(s => s.id + ":" + s.rain).join("|"), st}; }
+  return null;
+}
+// a station column: square of ~1 km, height 80 m per mm up to 150 mm (at least 150 m so dry stations still show as a stub)
+function columnas(st){
+  const h = 0.0045;
+  return {type:"FeatureCollection", features:st.map(s => { const k = h / Math.cos(s.lat * Math.PI / 180);
+    return {type:"Feature", properties:{n:s.name, mun:s.mun, mm:s.rain, c:O.colorMm(s.rain), h:Math.max(150, Math.min(s.rain, 150) * 80)},
+      geometry:{type:"Polygon", coordinates:[[[s.lon - k, s.lat - h], [s.lon + k, s.lat - h], [s.lon + k, s.lat + h], [s.lon - k, s.lat + h], [s.lon - k, s.lat - h]]]}}; })};
+}
+function quitar(k){ for (const id of [k, k + "-h", k + "-l"]) if (m.getLayer(id)) m.removeLayer(id); if (m.getSource(k)) m.removeSource(k);
+  if (k === "c-est") { mks.forEach(x => x.remove()); mks = []; } }
+function poner(c, x){
+  const id = "c-" + c.k, bajo = m.getLayer("cu-mc-f") ? "cu-mc-f" : "marca";   // draped rain goes under the cuencas
+  if (c.tipo === "tiles") { quitar(id); m.addSource(id, {type:"raster", tiles:[x.url], tileSize:256, maxzoom:x.max});
+    m.addLayer({id, type:"raster", source:id, paint:{"raster-opacity":Math.min(.85, x.op + .1), "raster-fade-duration":0}}, bajo); }
+  else if (c.tipo === "img") { if (m.getSource(id) && m.getSource(id).updateImage) m.getSource(id).updateImage({url:x.url, coordinates:x.coords});
+    else { quitar(id); m.addSource(id, {type:"image", url:x.url, coordinates:x.coords}); m.addLayer({id, type:"raster", source:id, paint:{"raster-opacity":x.op, "raster-fade-duration":0}}, bajo); } }
+  else if (c.tipo === "glm") { const fc = {type:"FeatureCollection", features:x.pts.map(([a, b, o]) => ({type:"Feature", properties:{o}, geometry:{type:"Point", coordinates:[a, b]}}))};
+    if (m.getSource(id)) m.getSource(id).setData(fc); else { m.addSource(id, {type:"geojson", data:fc});
+      m.addLayer({id:id + "-h", type:"circle", source:id, paint:{"circle-radius":11, "circle-color":"#ffd21f", "circle-opacity":["*", .25, ["get", "o"]], "circle-blur":.6}});
+      m.addLayer({id, type:"circle", source:id, paint:{"circle-radius":4.5, "circle-color":"#ffd21f", "circle-opacity":["get", "o"], "circle-stroke-color":"#3a2a00", "circle-stroke-width":1}}); } }
+  else if (c.tipo === "est") { const fc = columnas(x.st);
+    if (m.getSource(id)) m.getSource(id).setData(fc); else { m.addSource(id, {type:"geojson", data:fc});
+      m.addLayer({id, type:"fill-extrusion", source:id, paint:{"fill-extrusion-color":["get", "c"], "fill-extrusion-height":["get", "h"], "fill-extrusion-base":0, "fill-extrusion-opacity":.92, "fill-extrusion-vertical-gradient":true}}); }
+    // mm label at the foot of the columns with rain
+    mks.forEach(k => k.remove()); mks = [];
+    for (const s of x.st) if (s.rain >= 1) { const d = document.createElement("div"); d.className = "l3-mm"; d.textContent = fmt(s.rain, s.rain < 10 ? 1 : 0);
+      mks.push(new maplibregl.Marker({element:d, anchor:"top"}).setLngLat([s.lon, s.lat]).addTo(m)); } }
+}
+function sync(){
+  if (!m || el.hidden || !m.style?._loaded) return;
+  for (const c of O.capas) {
+    if (c.tipo === "cuencas") continue;
+    const on = encendida(c), id = "c-" + c.k, x = on ? contenido(c) : null;
+    if (!x) { if (sigs[c.k]) { quitar(id); delete sigs[c.k]; } continue; }
+    if (sigs[c.k] !== x.sig || !m.getSource(id)) { try { poner(c, x); sigs[c.k] = x.sig; } catch (e) { console.warn("Lluvia 3D", c.k, e); } }
+  }
+  if (O.mun && !m.getSource("mun")) { m.addSource("mun", {type:"geojson", data:O.mun});
+    m.addLayer({id:"mun", type:"line", source:"mun", paint:{"line-color":base === "sat" || base === "osc" ? "#ffffff" : "#17221f", "line-width":1, "line-opacity":.55}}); }
+  info(); panel(true);
+}
+function info(){
+  const t = [O.satinfo?.(), O.idfinfo?.()].filter(Boolean).join(" · ");
+  const b = el.querySelector(".l3i"); if (b.title !== t) { b.textContent = t; b.title = t; } b.hidden = !t;
+}
+// ---------- panel: layers (ticking switches the same layer in the tablero) + legends ----------
+function panel(soloEstado){
+  const box = el.querySelector(".l3c");
+  if (!soloEstado) {
+    box.innerHTML = `<b class="l3h">Capas de lluvia <span>▾</span></b><div class="l3b">` + O.capas.map(c => `<label><input type="checkbox" data-k="${c.k}"> ${c.n}</label>`).join("")
+      + `</div><div class="l3ley"></div>`;
+    box.querySelector(".l3h").onclick = () => { box.classList.toggle("min"); box.querySelector(".l3h span").textContent = box.classList.contains("min") ? "▸" : "▾"; };
+    box.onchange = e => { const i = e.target.closest("input[data-k]"); if (!i) return; const c = O.capas.find(x => x.k === i.dataset.k);
+      i.checked ? O.map.addLayer(c.layer) : O.map.removeLayer(c.layer);
+      if (c.tipo === "cuencas") cuencas()?.toggle(i.checked);
+      setTimeout(sync, 300); };
+    if (innerWidth < 600) { box.classList.add("min"); box.querySelector(".l3h span").textContent = "▸"; }
+  }
+  for (const i of box.querySelectorAll("input[data-k]")) { const c = O.capas.find(x => x.k === i.dataset.k); i.checked = encendida(c); }
+  const ley = O.capas.filter(c => c.ley && encendida(c)).map(c => `<div class="l3lg">${c.ley}</div>`).join("");
+  const lb = box.querySelector(".l3ley"); if (lb.dataset.h !== ley) { lb.innerHTML = ley; lb.dataset.h = ley; }
+}
+function cuencas(){ if (!m || !window.Cuencas) return null;
+  return cuen ||= Cuencas.ml(m, el.querySelector(".l3m"), {antes:() => m.getLayer("marca") ? "marca" : undefined,
+    onEstado:t => { const b = el.querySelector(".l3i"); b.textContent = t; b.hidden = false; },
+    ocupado:e => m.getLayer("c-est") && m.queryRenderedFeatures(e.point, {layers:["c-est"]}).length > 0}); }
+function clic(e){
+  if (!m.getLayer("c-est")) return;
+  const f = m.queryRenderedFeatures(e.point, {layers:["c-est"]})[0]; if (!f) return;
+  const p = f.properties; pop?.remove();
+  pop = new maplibregl.Popup({maxWidth:"260px"}).setLngLat(e.lngLat).setHTML(`<b>${esc(p.n)}</b><br>${esc(p.mun)}<br>Lluvia en la ventana del tablero: <b>${fmt(p.mm)} mm</b>`).addTo(m);
+}
+function setBase(id){ base = id; LS("satTolima.lluvia3d.base", id); el.querySelectorAll(".l3bs button").forEach(b => b.classList.toggle("on", b.dataset.b === id));
+  const b = BASES.find(x => x.id === id);
+  m.removeLayer("base"); m.removeSource("base"); m.addSource("base", {type:"raster", tiles:[b.t], tileSize:256, maxzoom:b.z, attribution:b.a});
+  m.addLayer({id:"base", type:"raster", source:"base", paint:{"raster-fade-duration":0, ...(b.id === "sat" ? {"raster-saturation":-.2} : {})}}, "hs");
+  m.setPaintProperty("fondo", "background-color", b.f);
+  if (m.getLayer("mun")) m.setPaintProperty("mun", "line-color", id === "sat" || id === "osc" ? "#ffffff" : "#17221f"); }
+
+function build(){
+  el = document.createElement("div"); el.id = "lluvia3d"; el.hidden = true;
+  el.innerHTML = `<style>
+#lluvia3d{position:fixed;inset:0;z-index:3000;background:#20262e;display:flex;flex-direction:column;font:14px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+#lluvia3d .l3t{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 10px;padding-top:max(8px,env(safe-area-inset-top));background:#0b2a5b;color:#fff}
+#lluvia3d .l3t b{font-size:15px;margin-right:auto}
+#lluvia3d button{font:600 13px inherit;border-radius:8px;border:1px solid #ffffff55;background:#ffffff18;color:#fff;padding:6px 10px;cursor:pointer}
+#lluvia3d .l3x{background:#fff;color:#0b2a5b;border-color:#fff}
+#lluvia3d .l3bs{display:flex;gap:4px;flex-wrap:wrap}#lluvia3d .l3bs button.on{background:#fff;color:#0b2a5b}
+#lluvia3d .l3m{flex:1;min-height:0;position:relative}
+#lluvia3d .l3c{position:absolute;left:10px;top:10px;z-index:3;background:#fffffff2;color:#17221f;border-radius:10px;padding:8px 10px;box-shadow:0 2px 10px #0004;width:min(290px,calc(100% - 70px));max-height:calc(100% - 70px);overflow:auto;font-size:12.5px}
+#lluvia3d .l3h{display:flex;justify-content:space-between;cursor:pointer;font-size:13px;color:#0b2a5b}#lluvia3d .l3c.min .l3b,#lluvia3d .l3c.min .l3ley{display:none}
+#lluvia3d .l3b label{display:flex;gap:7px;align-items:flex-start;padding:3px 0;cursor:pointer;line-height:1.25}#lluvia3d .l3b input{margin-top:1px}
+#lluvia3d .l3b .info{display:none}
+#lluvia3d .l3lg{border-top:1px solid #0001;margin-top:6px;padding-top:5px;display:flex;flex-wrap:wrap;gap:1px 8px}#lluvia3d .l3lg .hd{flex-basis:100%}
+#lluvia3d .l3lg .r{display:flex;gap:5px;align-items:center;margin:1px 0;flex:0 0 calc(50% - 4px);font-size:11.5px;line-height:1.2}
+#lluvia3d .l3lg .sw{flex:none;width:22px;height:11px;border-radius:3px;border:1px solid #0003}#lluvia3d .l3lg .hd{font-weight:700;color:#0b2a5b}
+#lluvia3d .l3rel{position:absolute;right:10px;top:118px;z-index:2;display:flex;align-items:center;gap:6px;background:#fffffff0;color:#17221f;border-radius:8px;padding:4px 8px;box-shadow:0 2px 8px #0003;font-size:12px}
+#lluvia3d .l3rel input{width:90px;accent-color:#0b2a5b}#lluvia3d .l3rel b{min-width:28px}
+#lluvia3d .l3i{position:absolute;left:310px;bottom:30px;z-index:2;background:#0b2a5bdd;color:#fff;border-radius:8px;padding:5px 9px;font-size:12px;line-height:1.35;max-width:calc(100% - 420px);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;cursor:help}
+#lluvia3d .l3-mm{font:700 11px system-ui,sans-serif;color:#fff;background:#0b2a5bcc;border-radius:6px;padding:0 4px;margin-top:3px;pointer-events:none}
+@media (max-width:900px){#lluvia3d .l3i{left:10px;max-width:calc(100% - 20px);bottom:28px}}
+@media (max-width:600px){#lluvia3d .l3bs{flex-wrap:nowrap;overflow-x:auto;width:100%;scrollbar-width:none}#lluvia3d .l3bs button{white-space:nowrap}#lluvia3d .l3rel{top:auto;bottom:80px}#lluvia3d .l3i{bottom:28px;font-size:11px}}
+</style>
+<div class="l3t"><button type="button" class="l3x">← Volver al tablero</button><b>🧊 Lluvia en 3D</b><button type="button" class="l3no" title="Girar el mapa para que el norte quede arriba">⬆ Norte</button><span class="l3bs">${BASES.map(b => `<button type="button" data-b="${b.id}">${b.n}</button>`).join("")}</span></div>
+<div class="l3m"><div id="lluvia3dmap" style="position:absolute;inset:0"></div><div class="l3c"></div>
+<label class="l3rel" title="Exagerar el relieve: 1× es la altura real"><span>⛰️ Relieve</span><input type="range" min="1" max="3" step="0.1" value="${EXAG}"><b>${fmt(EXAG)}×</b></label>
+<div class="l3i" hidden></div></div>`;
+  document.body.appendChild(el);
+  el.querySelector(".l3x").onclick = cerrar;
+  el.querySelector(".l3no").onclick = () => m?.easeTo({bearing:0, duration:800});
+  el.querySelectorAll(".l3bs button").forEach(b => b.onclick = () => setBase(b.dataset.b));
+  const r = el.querySelector(".l3rel input");
+  r.oninput = () => { EXAG = +r.value; el.querySelector(".l3rel b").textContent = fmt(EXAG) + "×"; LS("satTolima.lluvia3d.exag", String(EXAG)); m?.setTerrain({source:"dem", exaggeration:EXAG}); };
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && !el.hidden && !document.querySelector("dialog[open]")) cerrar(); });
+}
+let overflow = null;
+function cerrar(){ if (!el) return; el.hidden = true; clearInterval(timer); document.documentElement.style.overflow = overflow || ""; overflow = null; }
+
+async function open(opts){
+  O = opts; if (!el) build();
+  el.querySelectorAll(".l3bs button").forEach(b => b.classList.toggle("on", b.dataset.b === base));
+  overflow = document.documentElement.style.overflow; document.documentElement.style.overflow = "hidden"; el.hidden = false;
+  panel(false);
+  const c = O.map.getCenter(), z = O.map.getZoom();
+  const view = z < 8.6 ? {center:[-75.15, 3.95], zoom:7.7, pitch:50, bearing:-10} : {center:[c.lng, c.lat], zoom:z - .3, pitch:58, bearing:-15};
+  try { await loadML(); } catch (e) { const b = el.querySelector(".l3i"); b.textContent = e.message; b.hidden = false; return; }
+  if (!m) { m = new maplibregl.Map({container:"lluvia3dmap", style:estilo(), ...view, maxPitch:80, attributionControl:{compact:true}, fadeDuration:0,
+      pixelRatio:Math.min(devicePixelRatio || 1, 2), refreshExpiredTiles:false});
+    m.addControl(new maplibregl.NavigationControl({visualizePitch:true}), "top-right");
+    m.addControl(new maplibregl.ScaleControl({unit:"metric"}), "bottom-right");
+    m.on("click", clic);
+    await new Promise(ok => m.style?._loaded ? ok() : m.once("style.load", ok));
+    // cuencas follow the tablero layer: on there → on here
+    const cu = O.capas.find(x => x.tipo === "cuencas"); if (cu && encendida(cu)) cuencas()?.toggle(true);
+  } else { m.resize(); m.jumpTo(view); const cu = O.capas.find(x => x.tipo === "cuencas"); if (cu && cuen && cuen.on !== encendida(cu)) cuen.toggle(encendida(cu)); }
+  sigs = {}; for (const k of O.capas.map(x => "c-" + x.k)) quitar(k);
+  sync(); clearInterval(timer); timer = setInterval(sync, 1500);
+}
+window.Lluvia3D = {open, cerrar};
+})();
