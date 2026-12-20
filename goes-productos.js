@@ -156,7 +156,9 @@
 .gp .gpb{border:1px solid #c9ced6;background:#fff;color:#222;border-radius:999px;padding:2px 9px;font:inherit;font-size:12px;cursor:pointer}
 .gp .gpb[aria-pressed=true]{background:#0b2a5b;color:#fff;border-color:#0b2a5b}.gp .gprange{flex:1;min-width:140px;accent-color:#0b2a5b}
 .gp .sub{opacity:.8}.gpk{display:inline-flex;align-items:center;gap:3px;margin-right:6px;white-space:nowrap}.gpk i{display:inline-block;width:14px;height:10px;border-radius:2px;border:1px solid rgba(0,0,0,.25)}
-.gp .gpwhen{font-weight:600}.gp select{font:inherit;font-size:12px}.gppop{font-size:12px;line-height:1.35}.gp .gpleyenda > .gpleg{margin-top:4px}`;
+.gp .gpwhen{font-weight:600}.gp .gpbig{font-size:15px;font-weight:700;color:#0b2a5b}.gp .gpplay{min-width:118px;font-weight:600}
+.gp .gptl{position:relative;padding-bottom:16px}.gp .gptl .gprange{width:100%;margin:0}.gp .gpmarcas{position:absolute;left:8px;right:8px;bottom:0;height:14px;font-size:10.5px;color:#555}
+.gp .gpmarcas span{position:absolute;transform:translateX(-50%);white-space:nowrap}.gp .gpmarcas span::before{content:"";position:absolute;left:50%;top:-5px;height:4px;border-left:1px solid #999}.gp select{font:inherit;font-size:12px}.gppop{font-size:12px;line-height:1.35}.gp .gpleyenda > .gpleg{margin-top:4px}`;
   let cssDone = false;
   const css = () => { if (cssDone) return; cssDone = true; const s = document.createElement("style"); s.textContent = CSS; document.head.append(s); };
   const LS = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
@@ -191,28 +193,74 @@
       const need = [...act].map(k => P[k].src[0]).filter(p => p && p !== "lst");
       return [...fs].reverse().find(f => need.every(p => f.p.includes(p))) || fs.at(-1);
     }
+    // replay like the Simulacro: speed (how many seconds one hour of images takes), −10 / +10 min, hour marks under the bar,
+    // and every image of the period is loaded before the replay starts, so it runs smoothly
+    const VEL = [[1, "1 h en 1 s"], [2, "1 h en 2 s"], [4, "1 h en 4 s"]];
+    st.vel = VEL.some(v => v[0] === +LS("satTolima.goes.vel")) ? +LS("satTolima.goes.vel") : 2;
+    const dias = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
+    const hora = ms => { const d = new Date(ms - 5 * 36e5); return `${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}`; };
+    const dia = ms => { const d = new Date(ms - 5 * 36e5); return `${dias[d.getUTCDay()]} ${d.getUTCDate()}`; };
+    // what the copy really holds for the period (it fills itself up to 24 h after a restart)
+    function cobertura(){
+      const fs = frames(); if (!fs.length) return "";
+      const want = idx.frames.at(-1).ms - st.horas * 36e5, falta = fs[0].ms - want;
+      return falta > 25 * 6e4 ? `La copia de NOAA tiene imágenes desde las ${hora(fs[0].ms)} (${dia(fs[0].ms)}); se completa sola hasta ${st.horas} h.` : "";
+    }
+    function marcas(){
+      const el = q(".gpmarcas"), fs = frames(); if (!el || fs.length < 2) { if (el) el.innerHTML = ""; return; }
+      const a = fs[0].ms, b = fs.at(-1).ms, cada = st.horas <= 6 ? 1 : st.horas <= 12 ? 2 : 3, out = [];
+      for (let t = Math.ceil((a - 5 * 36e5) / (cada * 36e5)) * cada * 36e5 + 5 * 36e5; t <= b; t += cada * 36e5)
+        out.push(`<span style="left:${((t - a) / (b - a) * 100).toFixed(2)}%">${hora(t).slice(0, 2) === "00" ? dia(t) : hora(t)}</span>`);
+      el.innerHTML = out.join("");
+    }
     function ui(soloLeyenda){
       if (!box) return;
       if (!soloLeyenda || !q(".gp")) {
         box.innerHTML = `<div class="gp">
           <div class="gprow"><b>🛰️ GOES-19 · productos oficiales de NOAA</b>${opt.infoBtn || ""}</div>
-          <div class="gprow"><label>Periodo <select data-a="horas" aria-label="Periodo">${PERIODOS.map(h => `<option value="${h}"${h === st.horas ? " selected" : ""}>últimas ${h} h</option>`).join("")}</select></label>
-            <input type="range" class="gprange" min="0" max="0" step="1" value="0" aria-label="Hora de la imagen GOES">
-            <button type="button" class="gpb" data-a="play" title="Ver el movimiento en el periodo">▶</button><button type="button" class="gpb" data-a="now">Ahora</button></div>
-          <div class="gprow gpwhen"></div><div class="gpleyenda"></div><div class="gprow gpsum"></div></div>`;
-        q("[data-a=horas]").onchange = e => { st.horas = +e.target.value; LS("satTolima.goes.horas", String(st.horas)); if (!st.live && !frames().some(f => f.t === st.t)) st.live = true; draw(); };
+          <div class="gprow"><button type="button" class="gpb gpplay" data-a="play" title="Reproducir las imágenes del periodo">▶ Reproducir</button>
+            <button type="button" class="gpb" data-a="m10" title="10 minutos antes">−10 min</button><button type="button" class="gpb" data-a="p10" title="10 minutos después">+10 min</button>
+            <select data-a="vel" aria-label="Velocidad">${VEL.map(([v, t]) => `<option value="${v}"${v === st.vel ? " selected" : ""}>${t}</option>`).join("")}</select>
+            <select data-a="horas" aria-label="Periodo">${PERIODOS.map(h => `<option value="${h}"${h === st.horas ? " selected" : ""}>últimas ${h} h</option>`).join("")}</select>
+            <button type="button" class="gpb" data-a="now">Ahora</button></div>
+          <div class="gprow gpwhen"></div>
+          <div class="gptl"><input type="range" class="gprange" min="0" max="0" step="1" value="0" aria-label="Hora de la imagen GOES"><div class="gpmarcas"></div></div>
+          <div class="gprow gpcob sub"></div><div class="gpleyenda"></div><div class="gprow gpsum"></div></div>`;
+        q("[data-a=horas]").onchange = e => setHoras(+e.target.value);
+        q("[data-a=vel]").onchange = e => { st.vel = +e.target.value; LS("satTolima.goes.vel", String(st.vel)); if (play) { setPlay(false); setPlay(true); } };
         const rg = q(".gprange");
         rg.oninput = () => { setPlay(false); const fs = frames(); st.t = fs[+rg.value]?.t; st.live = +rg.value >= fs.length - 1; draw(); };
         q("[data-a=now]").onclick = () => { setPlay(false); st.live = true; draw(); };
-        q("[data-a=play]").onclick = () => setPlay(!play);
+        q("[data-a=play]").onclick = () => setPlay(!(play || st.cargando));
+        q("[data-a=m10]").onclick = () => paso(-1); q("[data-a=p10]").onclick = () => paso(1);
       }
       const ley = q(".gpleyenda"); if (ley) ley.innerHTML = ORDER.filter(k => act.has(k)).map(k => legendHtml(k)).join("");
     }
-    function setPlay(on){
-      clearInterval(play); play = null;
-      if (on && idx) { let i = st.live ? -1 : frames().findIndex(f => f.t === st.t);
-        play = setInterval(() => { const fs = frames(); if (!fs.length) return; i = (i + 1) % fs.length; st.t = fs[i].t; st.live = false; draw(); }, 600); }
-      const b = q("[data-a=play]"); if (b) b.textContent = play ? "⏸" : "▶";
+    function setHoras(h){ st.horas = h; LS("satTolima.goes.horas", String(h)); const sel = q("[data-a=horas]"); if (sel) sel.value = h;
+      if (!st.live && !frames().some(f => f.t === st.t)) st.live = true; marcas(); return draw(); }
+    function paso(d){ setPlay(false); const fs = frames(); if (!fs.length) return; let i = fs.findIndex(f => f.t === (cur?.t ?? st.t)); if (i < 0) i = fs.length - 1;
+      i = Math.max(0, Math.min(fs.length - 1, i + d)); st.t = fs[i].t; st.live = i === fs.length - 1; return draw(); }
+    // load every image of the period for the products that are on, then play (one 10-min image = vel/6 s)
+    let cargando = 0;
+    async function setPlay(on){
+      clearTimeout(play); play = null; const my = ++cargando; st.cargando = !!(on && idx);
+      const btn = () => q("[data-a=play]"), pon = t => { const b = btn(); if (b) b.textContent = t; };
+      if (on && idx) {
+        const fs = frames(), ks = [...act].filter(k => !P[k].glm);
+        let n = 0; const tot = fs.length * ks.length;
+        pon("⏳ 0 %"); subs.forEach(f => f("cargando", 0));
+        for (let i = 0; i < fs.length; i += 6) {   // 6 images at a time
+          await Promise.all(fs.slice(i, i + 6).flatMap(f => ks.map(k => productField(idx, f.t, k).then(() => n++))));
+          if (my !== cargando) return;
+          const pc = tot ? Math.round(n / tot * 100) : 100; pon(`⏳ ${pc} %`); subs.forEach(f => f("cargando", pc));
+        }
+        st.cargando = false;
+        let i = st.live ? -1 : fs.findIndex(f => f.t === st.t); if (i >= fs.length - 1) i = -1;
+        const tick = () => { const fs2 = frames(); if (!fs2.length) return; i = (i + 1) % fs2.length; st.t = fs2[i].t; st.live = false; draw();
+          play = setTimeout(tick, i === fs2.length - 1 ? 1500 : st.vel * 1000 / 6); };   // a short pause on the newest image, then again
+        play = setTimeout(tick, 50);
+      }
+      pon(play ? "⏸ Pausa" : "▶ Reproducir");
       subs.forEach(f => f("play"));
     }
     async function draw(){
@@ -221,8 +269,10 @@
       cur = fr; st.t = fr.t;
       const fs = frames(), i = fs.indexOf(fr), rg = q(".gprange");
       if (rg) { rg.max = Math.max(0, fs.length - 1); rg.value = i; }
-      const w = q(".gpwhen"); if (w) w.textContent = `Imagen de las ${bog(fr.ms)} hora Colombia (${ago(fr.ms)})${st.live ? " · la más reciente" : ""} · ${i + 1}/${fs.length}`;
-      if (play) { const nx = fs[(i + 1) % fs.length]; if (nx) for (const k of act) productField(idx, nx.t, k); }
+      const w = q(".gpwhen"); if (w) w.innerHTML = `<span class="gpbig">${dia(fr.ms)} · ${hora(fr.ms)}</span> hora Colombia <span class="sub">(${ago(fr.ms)})${st.live ? " · la más reciente" : ""} · imagen ${i + 1} de ${fs.length}</span>`;
+      const cb = q(".gpcob"); if (cb) { const t = cobertura(); cb.textContent = t; cb.hidden = !t; }
+      if (q(".gpmarcas") && q(".gpmarcas").dataset.k !== fs[0].t + st.horas) { q(".gpmarcas").dataset.k = fs[0].t + st.horas; marcas(); }
+      { const nx = fs[(i + 1) % fs.length]; if (nx) for (const k of act) productField(idx, nx.t, k); }
       const falta = [];
       await Promise.all([...act].map(async k => {
         const d = P[k], g = capas[k];
@@ -270,11 +320,12 @@
       refresh(); timer = setInterval(() => { if (!document.hidden) refresh(); }, 5 * 6e4);
       map.on("click", click); map.on("contextmenu", click);
     }
-    function parar(){ clearInterval(timer); timer = null; setPlay(false); map.off("click", click); map.off("contextmenu", click); if (box) box.hidden = true; }
+    function parar(){ clearInterval(timer); timer = null; if (play || st.cargando) setPlay(false); map.off("click", click); map.off("contextmenu", click); if (box) box.hidden = true; }
     return {capas, ensure, frames, draw,
-      cur:() => cur, live:() => st.live, horas:() => st.horas, playing:() => !!play, play:setPlay,
-      set(t){ setPlay(false); if (t == null) st.live = true; else { st.t = t; st.live = false; } return ensure().then(draw); },
-      setHoras(h){ st.horas = h; LS("satTolima.goes.horas", String(h)); if (box && q("[data-a=horas]")) q("[data-a=horas]").value = h; return ensure().then(draw); },
+      cur:() => cur, live:() => st.live, horas:() => st.horas, playing:() => !!play || !!st.cargando, play:setPlay,
+      set(t){ if (play || st.cargando) setPlay(false); if (t == null) st.live = true; else { st.t = t; st.live = false; } return ensure().then(draw); },
+      setHoras:h => ensure().then(() => setHoras(h)), paso, cobertura:() => idx ? cobertura() : "", vel:() => st.vel, VEL,
+      setVel(v){ st.vel = v; LS("satTolima.goes.vel", String(v)); const s2 = q("[data-a=vel]"); if (s2) s2.value = v; if (play) { setPlay(false); setPlay(true); } },
       on:f => subs.add(f), off:f => subs.delete(f), activos:() => [...act]};
   }
 

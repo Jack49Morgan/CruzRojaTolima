@@ -952,10 +952,10 @@ const fmtPeople = n => n == null ? "sin dato" : n < 10 ? "menos de 10" : "~" + (
 <script src="ubicaciones.js?v=28"></script>
 <script src="mivehiculo.js?v=7"></script>
 <script src="firms.js?v=11"></script>
-<script src="goes-productos.js?v=2"></script>
+<script src="goes-productos.js?v=3"></script>
 <script src="calor.js?v=2"></script>
 <script src="cuencas.js?v=4"></script>
-<script src="lluvia3d.js?v=2"></script>
+<script src="lluvia3d.js?v=3"></script>
 <script src="mivuc.js?v=5"></script>
 <script src="igac-orto.js?v=5"></script>
 <script src="calaviso.js?v=1"></script>
@@ -4999,7 +4999,7 @@ function initLluvia3D(map, capa){
     a.title = "Lluvia en 3D: estaciones, lluvia por satélite, pronóstico, nubes GOES, rayos y cuencas sobre el relieve"; a.setAttribute("aria-label", a.title);
     L.DomEvent.disableClickPropagation(d);
     L.DomEvent.on(a, "click", e => { L.DomEvent.preventDefault(e);
-      Lluvia3D.open({map, capas:capas(), goes:GOESCTL, estaciones:() => stations.filter(s => !s.vec), colorMm:v => rbin(v).color, mun:TOLIMA_GEO.mun,
+      Lluvia3D.open({map, capas:capas(), goes:GOESCTL, estaciones:() => stations.filter(s => !s.vec), colorMm:v => rbin(v).color, mun:TOLIMA_GEO.mun, pob:n => MUNPOP[n]?.[2],
         satinfo:() => txt("satinfo"), idfinfo:() => txt("idfinfo")}); });
     return d; };
   ctl.addTo(map);

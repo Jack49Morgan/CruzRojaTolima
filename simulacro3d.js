@@ -1,5 +1,7 @@
 /* 🏔️ Simulacro 3D: the Combeima basin in 3D, driven by the simulacro.html timeline.
-   MapLibre (vendor, loaded on first use, same build as edif3d.js) + Mapzen/AWS Terrarium terrain (×1.8 by default, slider 1× to 3×) and hillshade.
+   MapLibre (vendor, loaded on first use, same build as edif3d.js) + Mapzen/AWS Terrarium terrain (true height, 1×) and hillshade.
+   🌙 Night: the sky follows the hour of the timeline (stars, storm clouds, a flash with each GLM lightning); the images on the
+   ground are not darkened.
    Layers: official POMCA río Coello outline, the 59 Combeima microcuencas (Cortolima SZH 2022, coloured by stretch of the
    canyon), 987 streams at 1:25.000 (Cortolima; río Combeima thickest, then the main stream of each microcuenca, then its
    tributaries), GOES-16 cloud tops draped on the relief, GLM lightning of the last 30 min, IDEAM rain/level markers and the
@@ -25,8 +27,8 @@ const VISTAS = {
 
 const MOVIL = () => innerWidth <= 760;
 const vista = k => ({...VISTAS[k], zoom:VISTAS[k].zoom - (MOVIL() ? 0.9 : 0)});
-// relief exaggeration: slider 1× to 3× (Jack 2026-12-20), remembered on this device
-let EXAG = 1.8; try { EXAG = Math.min(3, Math.max(1, +localStorage.getItem("satTolima.sim3d.exag") || 1.8)); } catch (e) {}
+// relief always at true height, 1× (Jack 2026-12-20: "get rid of the relieve and always leave it as 1")
+const EXAG = 1;
 let mlP = null, m = null, C = null, ready = false, marks = {}, lab = [], lastGoes = "", lastT = null, base = "sat";
 const loadML = () => mlP ||= new Promise((ok, ko) => {
   if (window.maplibregl) return ok();
@@ -65,6 +67,48 @@ function estilo(){
       {id:"osm", type:"raster", source:"osm", layout:{visibility:"none"}, paint:{"raster-saturation":-0.5}},
       {id:"sombra", type:"hillshade", source:"hs", paint:{"hillshade-exaggeration":0.35, "hillshade-shadow-color":"#1d2430"}}],
     terrain:{source:"dem", exaggeration:EXAG}, sky:{"sky-color":"#9ec5e8", "horizon-color":"#e8eef5", "fog-color":"#e8eef5", "sky-horizon-blend":0.6, "horizon-fog-blend":0.6, "fog-ground-blend":0.3}};
+}
+
+// ---------- 🌙 night sky (Jack 2026-12-20): stars and storm clouds behind a transparent sky, ground images untouched ----------
+const DIA = {sky:[158, 197, 232], hor:[232, 238, 245], fog:[232, 238, 245]}, NOCHE = {sky:[8, 14, 34], hor:[38, 52, 84], fog:[62, 76, 104]};
+// 0 = day, 1 = night, from the hour of the timeline (t = minutes since 20 sep 00:00 hora Colombia; Ibagué: sunset ~17:55, sunrise ~05:45)
+const nocheDe = t => { const h = (((t % 1440) + 1440) % 1440) / 60, ss = (a, b, x) => Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return Math.max(ss(17.6, 18.5, h), 1 - ss(5.3, 6.2, h)); };
+const mixc = (a, b, f, al = 1) => `rgba(${a.map((v, i) => Math.round(v + (b[i] - v) * f)).join(",")},${al})`;
+let cieloEl = null, nocheAct = -1, flashT = null;
+function estrellas(){
+  const cv = document.createElement("canvas"); cv.width = 1600; cv.height = 700; const cx = cv.getContext("2d");
+  let sd = 7; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 520; i++) { const x = rnd() * cv.width, y = Math.pow(rnd(), 1.4) * cv.height, r = rnd() < .93 ? .6 + rnd() * .7 : 1.3 + rnd() * .8;
+    cx.globalAlpha = .35 + rnd() * .65; cx.fillStyle = rnd() < .15 ? "#ffe9c4" : "#ffffff"; cx.beginPath(); cx.arc(x, y, r, 0, 7); cx.fill(); }
+  return cv.toDataURL();
+}
+function cielo(t){
+  if (!cieloEl) {
+    cieloEl = document.createElement("div"); cieloEl.className = "s3cielo";
+    cieloEl.innerHTML = `<style>.s3cielo{position:absolute;inset:0;pointer-events:none;background:linear-gradient(to top,#26344f 0%,#111a36 38%,#060b1a 75%);opacity:0;transition:opacity .6s}
+.s3cielo .st{position:absolute;inset:0 0 35% 0;background:url(${estrellas()}) center top/cover;-webkit-mask:linear-gradient(to bottom,#000 55%,transparent);mask:linear-gradient(to bottom,#000 55%,transparent)}
+.s3cielo .nb{position:absolute;inset:-10% -10% 30% -10%;background:radial-gradient(38% 22% at 22% 30%,#1a2238f2,transparent 70%),radial-gradient(30% 20% at 62% 18%,#1c2540e6,transparent 70%),radial-gradient(45% 26% at 85% 42%,#171f33f0,transparent 70%),radial-gradient(35% 18% at 45% 48%,#1b2337d9,transparent 70%);animation:s3nb 90s linear infinite alternate}
+@keyframes s3nb{from{transform:translateX(-3%)}to{transform:translateX(3%)}}
+.s3cielo .fl{position:absolute;inset:0;background:radial-gradient(60% 50% at 40% 30%,#dfe6ffcc,#9fb0e055 45%,transparent 75%);opacity:0}
+.s3cielo .fl.on{animation:s3fl .7s ease-out}@keyframes s3fl{0%{opacity:.9}12%{opacity:.15}22%{opacity:.75}100%{opacity:0}}</style><div class="st"></div><div class="nb"></div><div class="fl"></div>`;
+    C.el.prepend(cieloEl);
+  }
+  const n = Math.round(nocheDe(t) * 20) / 20;
+  if (n !== nocheAct) { nocheAct = n;
+    cieloEl.style.opacity = n;
+    C.el.style.background = mixc(DIA.hor, NOCHE.hor, n);   // = horizon: no dark strip between sky and terrain at steep tilts
+    // the sky turns transparent at night so the stars behind the map show; terrain and its images keep their colours
+    m.setSky({"sky-color":mixc(DIA.sky, NOCHE.sky, n, 1 - n), "horizon-color":mixc(DIA.hor, NOCHE.hor, n, 1 - .7 * n), "fog-color":mixc(DIA.fog, NOCHE.fog, n),
+      "sky-horizon-blend":.6, "horizon-fog-blend":.6, "fog-ground-blend":.3 + .4 * n});
+  }
+  // storm: the colder the GOES-16 cloud tops over the upper basin, the more cloud covers the stars
+  const g = C.goesFrame?.(t), frio = g && isFinite(g.c) ? Math.min(1, Math.max(0, (-g.c - 5) / 55)) : .3;
+  cieloEl.querySelector(".nb").style.opacity = (.35 + .65 * frio).toFixed(2);
+  cieloEl.querySelector(".st").style.opacity = (1 - .75 * frio).toFixed(2);
+  // a flash of the night sky for lightning in the last 2 minutes of the timeline (GOES GLM)
+  if (n > .3 && lastT != null && C.RAYOS?.f.some(([mm]) => t - mm >= 0 && t - mm < 2)) { const f = cieloEl.querySelector(".fl");
+    if (!flashT || Date.now() - flashT > 900) { flashT = Date.now(); f.classList.remove("on"); void f.offsetWidth; f.classList.add("on"); } }
 }
 
 function capas(){
@@ -132,6 +176,7 @@ function capas(){
 function pintar(t){
   if (!ready) return;
   lastT = t;
+  cielo(t);
   const cap = C.capas();
   // GOES
   const g = C.goesFrame(t);
@@ -166,7 +211,6 @@ function panel(el){
   const tr = Object.values(TRAMOS).map(v => `<div><span class="sw" style="background:${v.c}"></span>${v.n}</div>`).join("");
   el.insertAdjacentHTML("beforeend", `<div class="s3ui">
     <div class="s3vis"><b>Vista</b> <button data-v="canon" class="on">Cañón</button><button data-v="alta">Cuenca alta</button><button data-v="ciudad">Ibagué</button><button data-v="arriba">Desde arriba</button></div>
-    <div class="s3vis s3rel"><b>Relieve</b> <input type="range" min="1" max="3" step="0.1" value="${EXAG}" aria-label="Exageración del relieve"><span>${EXAG.toLocaleString("es-CO")}×</span></div>
     <div class="s3vis"><b>Fondo</b> <button data-b="sat" class="on">Satélite</button><button data-b="osm">Mapa</button></div>
     <details class="s3ley"${innerWidth > 760 ? " open" : ""}><summary>Convenciones</summary>
       <div><span class="ln" style="border-top:3px dashed #ffeb3b"></span>POMCA río Coello (límite oficial, Cortolima)</div>
@@ -175,12 +219,9 @@ function panel(el){
       <div><span class="ln" style="border-top:3px solid #1e88e5"></span>Quebrada principal de cada microcuenca</div>
       <div><span class="ln" style="border-top:1.5px solid #4fc3f7"></span>Tributarios (1:25.000)</div>
       <div><span class="sw" style="background:#ffeb3b;border-radius:50%"></span>Rayo (GOES GLM, últimos 30 min)</div>
-      <div class="s3n">El relieve se puede exagerar de 1× (altura real) a 3×. Arrastre para mover; clic derecho o dos dedos para girar e inclinar. Toque una quebrada o microcuenca para ver su nombre.</div>
+      <div class="s3n">El relieve está a su altura real. Arrastre para mover; clic derecho o dos dedos para girar e inclinar. Toque una quebrada o microcuenca para ver su nombre.</div>
     </details></div>`);
   el.querySelectorAll("[data-v]").forEach(b => b.onclick = () => { el.querySelectorAll("[data-v]").forEach(x => x.classList.toggle("on", x === b)); m.flyTo({...vista(b.dataset.v), duration:2200, essential:true}); });
-  const rel = el.querySelector(".s3rel input");
-  rel.oninput = () => { EXAG = +rel.value; rel.nextElementSibling.textContent = EXAG.toLocaleString("es-CO") + "×";
-    m.setTerrain({source:"dem", exaggeration:EXAG}); try { localStorage.setItem("satTolima.sim3d.exag", String(EXAG)); } catch (e) {} };
   el.querySelectorAll("[data-b]").forEach(b => b.onclick = () => { base = b.dataset.b; el.querySelectorAll("[data-b]").forEach(x => x.classList.toggle("on", x === b));
     m.setLayoutProperty("sat", "visibility", base === "sat" ? "visible" : "none"); m.setLayoutProperty("osm", "visibility", base === "osm" ? "visible" : "none"); });
 }
@@ -192,6 +233,7 @@ window.Sim3D = {
     if (m) { m.resize(); pintar(C.t()); return; }
     await loadML();
     m = new maplibregl.Map({container:C.el, style:estilo(), ...vista("canon"), maxPitch:80, attributionControl:{compact:true}, fadeDuration:0});
+    C.el.style.background = "#e8eef5";   // = horizon colour: at steep tilts MapLibre leaves a thin strip unpainted between sky and fog
     window.sim3d = m;   // tests / console
     m.addControl(new maplibregl.NavigationControl({visualizePitch:true}), "top-right");
     m.addControl(new maplibregl.ScaleControl({unit:"metric"}), "bottom-right");

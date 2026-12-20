@@ -836,6 +836,7 @@ async function abrir3D(focoId){
       sources:{sat:v3satSrc(v3caja()), dem:v3demSrc(v3caja())},
       layers:[{id:"fondo", type:"background", paint:{"background-color":"#dfeaf5"}}, {id:"sat", type:"raster", source:"sat"}], sky:{"sky-color":"#7fb6e8", "horizon-color":"#dfeaf5", "fog-color":"#dfeaf5", "sky-horizon-blend":0.5, "horizon-fog-blend":0.35, "fog-ground-blend":0.9}},
       center:[-75.23, 4.44], zoom:11, maxZoom:18, pitch:70, pixelRatio:Math.min(window.devicePixelRatio || 1, 1.5), fadeDuration:0});
+    map3.getContainer().style.background = "#dfeaf5";   // = horizon: no dark strip between sky and terrain at steep tilts
     map3.addControl(new ML.NavigationControl({visualizePitch:true}), "bottom-right");
     await new Promise(ok => map3.on("load", ok));
     map3.setTerrain({source:"dem", exaggeration:1});
