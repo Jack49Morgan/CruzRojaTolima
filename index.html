@@ -952,10 +952,10 @@ const fmtPeople = n => n == null ? "sin dato" : n < 10 ? "menos de 10" : "~" + (
 <script src="ubicaciones.js?v=28"></script>
 <script src="mivehiculo.js?v=7"></script>
 <script src="firms.js?v=11"></script>
-<script src="goes-productos.js?v=1"></script>
-<script src="calor.js?v=1"></script>
+<script src="goes-productos.js?v=2"></script>
+<script src="calor.js?v=2"></script>
 <script src="cuencas.js?v=2"></script>
-<script src="lluvia3d.js?v=1"></script>
+<script src="lluvia3d.js?v=2"></script>
 <script src="mivuc.js?v=5"></script>
 <script src="igac-orto.js?v=5"></script>
 <script src="calaviso.js?v=1"></script>
@@ -1615,9 +1615,9 @@ const reTimes = async id => (await (await fetch(`${RE_HOST}/api/products?product
 const RE_ATTR = 'Datos: <a href="https://realearth.ssec.wisc.edu" target="_blank" rel="noopener">SSEC RealEarth</a>';
 const GIBS_ATTR = 'Imagen: <a href="https://earthdata.nasa.gov/gibs" target="_blank" rel="noopener">NASA GIBS</a>';
 const SAT = {
-  glm: {name:"Rayos GOES-East GLM (últimos 10 min)", info:"glm", every:2, group:true, attribution:RE_ATTR},
-  ir: {name:"Nubes GOES-East · infrarrojo (NASA)", info:"ir", gibs:"GOES-East_ABI_Band13_Clean_Infrared", tms:"GoogleMapsCompatible_Level6", opacity:0.55, maxNative:6, every:5},
-  geo: {name:"Satélite GOES-East · GeoColor (NASA)", info:"geo", gibs:"GOES-East_ABI_GeoColor", tms:"GoogleMapsCompatible_Level7", opacity:0.8, maxNative:7, every:5},
+  glm: {name:"GOES-19 · rayos GLM en vivo (últimos 10 min)", info:"glm", every:2, group:true, attribution:RE_ATTR},
+  ir: {name:"GOES-19 · nubes en infrarrojo, banda 13 (NASA)", info:"ir", gibs:"GOES-East_ABI_Band13_Clean_Infrared", tms:"GoogleMapsCompatible_Level6", opacity:0.55, maxNative:6, every:5},
+  geo: {name:"GOES-19 · GeoColor (NASA)", info:"geo", gibs:"GOES-East_ABI_GeoColor", tms:"GoogleMapsCompatible_Level7", opacity:0.8, maxNative:7, every:5},
   imerg: {name:"Lluvia satelital NASA IMERG (30 min)", info:"imerg", gibs:"IMERG_Precipitation_Rate_30min", tms:"GoogleMapsCompatible_Level6", opacity:0.75, maxNative:6, every:15},
 };
 for (const o of Object.values(SAT)) if (o.gibs) {
@@ -1860,34 +1860,38 @@ function renderSatInfo(){
     const when = o.err ? `<span class="err">${o.err}</span>` : o.time
       ? `${o.label ? o.label(o.time) : `imagen de ${fmtLocal(o.time).slice(11)} hora Colombia`} (hace ${ago < 90 ? ago + " min" : ago < 2880 ? (ago/60).toFixed(1).replace(".0","") + " h" : Math.round(ago/1440) + " días"})` : "cargando…";
     const k = Object.keys(SAT).find(x => SAT[x] === o);
-    const anim = o.frames && ANIM.k !== k ? ` <button type="button" class="btn animbtn" data-anim="${k}">▶ Ver movimiento (últimas 2 h)</button>` : "";
+    const anim = o.frames && ANIM.k !== k ? ` <button type="button" class="btn animbtn" data-anim="${k}">▶ Ver movimiento (2 a 24 h)</button>` : "";
     return `<span><b>${esc(o.name)}</b>${infoBtn(o.info, o.name)} ${when}${anim}</span>`; }).join("");
 }
-// ---- Loops of the latest frames (GOES-East infrared and GeoColor) to see where clouds are moving
+// ---- Loops of the latest frames (GOES-19 infrared and GeoColor) to see where clouds are moving: 2, 6, 12 or 24 h
+// (Jack 2026-12-20: GOES over 24 h); longer periods take every 2nd or 3rd image so a loop stays under 50 frames
+const ANIM_H = [[2, 1], [6, 2], [12, 3], [24, 3]];   // [hours, take every n-th 10-min image]
 for (const k of ["ir", "geo"]) { const o = SAT[k];
-  o.frames = async () => {      // GIBS domains look like "start/end/PT10M"; step back from the newest time
-    const d0 = new Date(Date.now() - 86400e3).toISOString().slice(0,10), d1 = new Date(Date.now() + 86400e3).toISOString().slice(0,10);
+  o.frames = async (h = 2) => {      // GIBS domains look like "start/end/PT10M"; step back from the newest time
+    const d0 = new Date(Date.now() - 2 * 86400e3).toISOString().slice(0,10), d1 = new Date(Date.now() + 86400e3).toISOString().slice(0,10);
     const x = await (await fetch(`https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/1.0.0/${o.gibs}/default/${o.tms}/all/${d0}--${d1}.xml`)).text();
     const dom = (x.match(/<Domain>([^<]*)<\/Domain>/) || [])[1] || "", last = dom.split(",").pop().split("/");
     const end = new Date(last[1] || last[0]), step = (+(/PT(\d+)M/.exec(last[2] || "") || [0, 10])[1]) * 60e3;
-    const out = []; for (let t = end.getTime(), n = 0; n < 13; n++, t -= step) out.unshift(new Date(t));
+    const every = (ANIM_H.find(x => x[0] === h) || ANIM_H[0])[1], n0 = Math.round(h * 36e5 / step / every) + 1;
+    const out = []; for (let t = end.getTime(), n = 0; n < n0; n++, t -= step * every) out.unshift(new Date(t));
     return out.map(t => ({key:t.toISOString().slice(0,19) + "Z", time:t}));
   }; }
-// "Does it rain under this cloud?" legend for the infrared layer: the NASA GIBS colours grouped by cloud-top temperature
+// Legend of the infrared layer: the NASA GIBS colours grouped by cloud-top temperature (band 13 measures temperature only;
+// no rain interpretation: Jack 2026-12-20, official information only)
 const IRLEG = [
-  ["linear-gradient(90deg,#535353,#bbbbbb)", "más de −20 °C", "Nubes bajas o despejado", "lluvia poco probable"],
-  ["linear-gradient(90deg,#00f2f8,#0073b2,#000073)", "−20 a −32 °C", "Nubes medias", "posible lluvia débil"],
-  ["linear-gradient(90deg,#00803a,#1aff00,#e6ff00)", "−32 a −50 °C", "Lluvia probable", "débil a moderada"],
-  ["linear-gradient(90deg,#ffe600,#ff8000,#ff1a00,#990000)", "−50 a −70 °C", "Tormentas", "lluvia moderada a fuerte"],
-  ["linear-gradient(90deg,#1a0000,#666666,#e6e6e6,#cc4cad)", "menos de −70 °C", "Tormentas muy fuertes", "aguaceros, rayos, granizo"],
+  ["linear-gradient(90deg,#535353,#bbbbbb)", "más de −20 °C", "Nubes bajas o suelo despejado"],
+  ["linear-gradient(90deg,#00f2f8,#0073b2,#000073)", "−20 a −32 °C", "Nubes medias"],
+  ["linear-gradient(90deg,#00803a,#1aff00,#e6ff00)", "−32 a −50 °C", "Nubes altas"],
+  ["linear-gradient(90deg,#ffe600,#ff8000,#ff1a00,#990000)", "−50 a −70 °C", "Topes muy fríos"],
+  ["linear-gradient(90deg,#1a0000,#666666,#e6e6e6,#cc4cad)", "menos de −70 °C", "Topes extremadamente fríos"],
 ];
 const irLegend = L.control({position:"topright"});
 irLegend.onAdd = () => { const d = L.DomUtil.create("div", "irleg");
   d.innerHTML = `<button type="button" class="irx" aria-label="Cerrar leyenda" title="Cerrar leyenda">✕</button>`
     + `<button type="button" class="iropen" title="Mostrar leyenda de nubes">Leyenda de nubes</button>`
-    + `<div class="hd">¿Llueve bajo esta nube? ${infoBtn("ir", "leyenda de nubes")}</div>`
-    + IRLEG.map(([g, t, a, b]) => `<div class="r"><span class="sw" style="background:${g}"></span><span><b>${a}</b> · ${b}<br><span class="t">${t}</span></span></div>`).join("")
-    + `<div class="ft">Indicación por temperatura del tope, no lluvia medida</div>`;
+    + `<div class="hd">Temperatura del tope de las nubes (GOES-19, banda 13) ${infoBtn("ir", "leyenda de nubes")}</div>`
+    + IRLEG.map(([g, t, a]) => `<div class="r"><span class="sw" style="background:${g}"></span><span><b>${t}</b><br><span class="t">${a}</span></span></div>`).join("")
+    + `<div class="ft">Temperatura medida por el satélite (colores de NASA GIBS). No es lluvia medida.</div>`;
   // ✕ shrinks the legend to a small button that brings it back
   d.querySelector(".irx").onclick = () => d.classList.add("min");
   d.querySelector(".iropen").onclick = () => d.classList.remove("min");
@@ -1913,20 +1917,21 @@ function playAnim(on){
     // hold a little longer on the newest frame, then start over
     if (ANIM.i === n - 1 && !ANIM.hold) { ANIM.hold = true; return; } ANIM.hold = false; showFrame((ANIM.i + 1) % n); }, 700);
 }
-async function startAnim(k){
+async function startAnim(k, h = ANIM.h || 2){
   if (ANIM.k) stopAnim();
-  const o = SAT[k], bar = animBar();
-  bar.hidden = false; bar.innerHTML = `<b>${esc(o.name)}</b> <span class="at">cargando imágenes…</span>`;
+  const o = SAT[k], bar = animBar(); ANIM.h = h;
+  bar.hidden = false; bar.innerHTML = `<b>${esc(o.name)}</b> <span class="at">cargando imágenes de las últimas ${h} h…</span>`;
   try {
-    const fr = await o.frames(); if (!fr.length) throw new Error("sin imágenes");
+    const fr = await o.frames(h); if (!fr.length) throw new Error("sin imágenes");
     ANIM.k = k; ANIM.frames = fr;
     ANIM.layers = fr.map(f => L.tileLayer(o.url(f.key), {pane:"sat", opacity:0, maxNativeZoom:o.maxNative, maxZoom:17}).addTo(map));
     o.layer.setOpacity(0);
-    bar.innerHTML = `<b>${esc(o.name)}</b> · últimas ${Math.round((fr.at(-1).time - fr[0].time) / 36e5 * 10) / 10} h
+    bar.innerHTML = `<b>${esc(o.name)}</b> · <select class="animh" aria-label="Periodo">${ANIM_H.map(([x]) => `<option value="${x}"${x === h ? " selected" : ""}>últimas ${x} h</option>`).join("")}</select>
       <button type="button" class="btn pp"></button><input type="range" min="0" max="${fr.length - 1}" step="1" aria-label="Imagen">
       <span class="at"></span><button type="button" class="btn st">✕ Cerrar</button>`;
     bar.querySelector(".pp").onclick = () => playAnim(!ANIM.playing);
     bar.querySelector(".st").onclick = stopAnim;
+    bar.querySelector(".animh").onchange = e => startAnim(k, +e.target.value);
     bar.querySelector("input").oninput = e => { playAnim(false); showFrame(+e.target.value); };
     showFrame(0); playAnim(true); renderSatInfo();
   } catch (e) { bar.innerHTML = `No se pudo cargar la secuencia: ${esc(e.message)} <button type="button" class="btn st">✕</button>`; bar.querySelector(".st").onclick = stopAnim; }
@@ -3296,7 +3301,7 @@ function shareFilterLayers(groups, hl, adds = []){
 const SH_SRC = {dep:"Límites: shapefile del Tolima (MAGNA-SIRGAS), simplificado", mun:"Límites: shapefile del Tolima (MAGNA-SIRGAS), simplificado",
   ver:"Veredas: DANE 2020", eq:"Sismos: USGS (catálogo FDSN, M4+)", movmasa:"Movimientos en masa: SGC (SIMMA)",
   volc:"Alerta volcánica: SGC", ...Object.fromEntries(SEG_AT.map(a => [a.lid, `Seguridad: Defensoría del Pueblo, ${a.id}`])), est:"Estaciones: IDEAM (datos.gov.co)", alert:"Umbrales de nivel: IDEAM (FEWS)",
-  davis:"Estaciones Davis: WeatherLink", emb:"Embalses: XM", focos:"Focos de calor: NASA FIRMS / NOAA GOES-19", goesp:"Nubes, lluvia y tormentas: NOAA GOES-19", calor:"Calor: Open-Meteo / NOAA GOES-19", fwi:"Peligro de incendio: GWIS (Copernicus)",
+  davis:"Estaciones Davis: WeatherLink", emb:"Embalses: XM", focos:"Focos de calor: NASA FIRMS / NOAA GOES-19", ...Object.fromEntries(GoesProd.ORDER.map(k => ["goes-" + k, `GOES-19: NOAA ${GoesProd.P[k].prod}`])), calor:"Calor: Open-Meteo (fórmula de índice de calor de NOAA)", fwi:"Peligro de incendio: GWIS (Copernicus)",
   relieve:"Relieve: modelo digital de elevación (38 m)", spi:"SPI-3: lluvia CHIRPS (UCSB), cálculo propio", fc:"Pronóstico: Open-Meteo", suelo:"Humedad del suelo: Open-Meteo", slide:"Riesgo orientativo: Open-Meteo (cálculo propio)", glofas:"Caudales: GloFAS (Copernicus)",
   salud:"Prestadores de salud: REPS (MinSalud)", vias:"Vías: © colaboradores de OpenStreetMap (ODbL); rutas nacionales: INVÍAS", cierres:"Cierres viales: INVÍAS / Policía Nacional (Estado de las vías)", imgsat:"Imágenes satelitales: Vantor Open Data / Planet Disaster Data (CC BY-NC 4.0)", inc:"Eventos: registros de Cruz Roja Tolima", cam:"Cámaras: SGC"};
 const shDate = d => d.toLocaleString("es-CO", {timeZone:"America/Bogota", day:"numeric", month:"long", year:"numeric", hour:"numeric", minute:"2-digit"});
@@ -4271,12 +4276,13 @@ function buildHotspotLayer(){
   return FocosFirms.layer(map, {box:document.getElementById("hsinfo"), infoBtn:infoBtn("focos", "focos de calor"),
     munName:(lon, lat) => munName(munAt(lon, lat)), onlyIn:(lat, lon) => munAt(lon, lat) >= 0});
 }
-// GOES-19 products every 10 min (goes-productos.js): estimated rain, cloud-top height and phase, water vapour, precipitable
-// water, CAPE, GLM lightning and a storm indicator per municipio, with a time slider over the last 6 hours
-function buildGoesProdLayer(){
-  return GoesProd.layer(map, {box:document.getElementById("goespinfo"), munFeatures:TOLIMA_GEO.mun.features, infoBtn:infoBtn("goesprod", "productos GOES")});
+// GOES-19 products of NOAA every 10 min (goes-productos.js), one layer per product under Capas > GOES, sharing one time bar
+// over the last 24 h. Only official products (Jack 2026-12-20): no rain estimate, no storm indicator of our own.
+let GOESCTL = null;
+function buildGoesCtl(){
+  return GOESCTL ||= GoesProd.grupo(map, {box:document.getElementById("goespinfo"), infoBtn:infoBtn("goesprod", "productos GOES")});
 }
-// Heat (calor.js): heat index per municipio for 7 days (Open-Meteo) + GOES-19 land surface temperature + nearest station
+// Heat (calor.js): heat index per municipio for 7 days (Open-Meteo) + nearest station
 function buildCalorLayer(){
   return Calor.layer(map, {box:document.getElementById("calorinfo"), munFeatures:TOLIMA_GEO.mun.features, mun:MUNPOP, infoBtn:infoBtn("calor", "calor"),
     stations:() => [...stations.filter(s => !s.davis), ...davisRows()].filter(s => s.status !== "off" && s.status !== "odd")
@@ -4700,22 +4706,24 @@ const INFO = {
      <p>El FWI es el sistema canadiense de peligro de incendio: combina temperatura, humedad relativa, viento y lluvia de los días anteriores para estimar qué tan fácil prende y se propaga un incendio. <b>Mide el peligro según el tiempo, no según la vegetación</b>, y no dice si hay fuego.</p>
      <p>Las clases son las de GWIS: baja (FWI menos de 11.2), moderada (11.2 a 21.3), alta (21.3 a 38), muy alta (38 a 50), extrema (50 a 70) y muy extrema (más de 70). Use los botones de día bajo el mapa para cambiar de fecha; el color de cada botón es el peligro más alto en el Tolima ese día. Toque el mapa para ver el FWI y sus componentes en un punto: ISI (propagación inicial), BUI (combustible disponible), FFMC, DMC y DC (humedad del combustible fino, de la capa orgánica y sequía profunda).</p>
      <p>Fuente: <a href="https://gwis.jrc.ec.europa.eu" target="_blank" rel="noopener">GWIS, Centro Común de Investigación de la Comisión Europea</a>.</p>`],
-  goesprod: ["Nubes, lluvia, vapor de agua y tormentas (GOES-19)",
-    `<p>Productos del satélite geoestacionario <b>GOES-19</b> (GOES Este) de NOAA, que mira a Colombia todo el tiempo. Cada 10 minutos se leen del archivo abierto de NOAA en AWS, se recortan al Tolima y se guardan las <b>últimas 6 horas</b> para moverse con la barra de hora. Llegan con unos 15 a 25 minutos de retraso.</p>
-     <ul><li><b>🌧️ Lluvia estimada</b> (mm/h): NOAA dejó de publicar su producto abierto de tasa de lluvia (RRQPE) el 2 de noviembre de 2026, así que la página la estima con el <b>auto-estimador</b> de NOAA (Vicente y otros, 1998) a partir de la temperatura de la cima de la nube (banda 13): más fría = más lluvia. Es orientativa: puede marcar lluvia bajo nubes altas que no llueven y no ve las lluvias débiles de nubes bajas.</li>
-     <li><b>☁️ Altura de las nubes</b> (km, producto ACHA, píxel de 10 km): más de 12 km sobre el Tolima es una tormenta profunda.</li>
-     <li><b>❄️ Fase de la cima</b> (producto ACTP, 2 km): agua líquida, agua superenfriada, mixta o hielo. Las tormentas fuertes tienen la cima de hielo.</li>
-     <li><b>💨 Vapor de agua</b> (bandas 8, 9 y 10, 2 km): humedad del aire en capas altas, medias y bajas, también donde no hay nubes. Blanco y azul = húmedo; naranja y café = seco.</li>
-     <li><b>💧 Agua precipitable</b> (mm, producto TPW, 10 km) y <b>⚡ CAPE</b> e índice de elevación (producto DSI, 10 km): humedad e inestabilidad del aire, medidas solo donde no hay nubes. Más de 50 mm de agua o más de 1000–1500 J/kg de CAPE favorecen aguaceros fuertes.</li>
-     <li><b>⚡ Rayos</b>: destellos del sensor GLM del GOES-19 en los 30 minutos hasta la imagen elegida.</li>
-     <li><b>⛈️ Indicador de tormenta</b> por municipio (propio, orientativo): suma puntos por topes muy fríos (−52 °C: 1, −65 °C: 2), rayos en 30 min (1 o más: 1; 10 o más: 2), lluvia estimada (8 mm/h: 1; 20 mm/h: 2), agua precipitable de más de 50 mm (1) y CAPE de más de 1500 J/kg (1). 2–3 puntos = tormenta posible, 4–5 = fuerte, 6 o más = severa. No reemplaza las alertas del IDEAM.</li></ul>
-     <p>Toque el mapa con la capa encendida para ver todos los valores en ese punto.</p>
-     <p>Fuente: <a href="https://registry.opendata.aws/noaa-goes/" target="_blank" rel="noopener">NOAA GOES-19 en AWS</a> (ABI-L2 CMIPF, ACHAF, ACTPF, TPWF, DSIF; GLM-L2-LCFA). Se actualiza cada 5 minutos.</p>`],
-  calor: ["Calor: índice de calor y temperatura de la superficie",
+  goesprod: ["GOES: productos oficiales de NOAA (GOES-19)",
+    `<p>Productos del satélite geoestacionario <b>GOES-19</b> (GOES Este) de NOAA, que mira a Colombia todo el tiempo. Cada 10 minutos se leen del archivo abierto de NOAA en AWS, se recortan al Tolima y se guardan las <b>últimas 24 horas</b>. Cada producto es una capa que se prende o se apaga sola; todas siguen la misma barra de hora (periodo de 3, 6, 12 o 24 h y ▶ para ver el movimiento). Llegan con unos 15 a 25 minutos de retraso.</p>
+     <p><b>Se muestran tal como los publica NOAA</b>: la página solo los pasa a una cuadrícula de 0,02° (unos 2 km) y les pone una escala de colores. No calcula ni estima nada por su cuenta.</p>
+     <ul><li><b>☁️ Altura de la cima de las nubes</b> (producto ACHA, píxel de 10 km). NOAA la da en metros; se muestra en km.</li>
+     <li><b>❄️ Fase de la cima</b> (producto ACTP, 2 km): agua líquida, agua superenfriada, mixta o hielo.</li>
+     <li><b>💨 Vapor de agua</b> alto, medio y bajo: bandas 8 (6,2 µm), 9 (6,9 µm) y 10 (7,3 µm) del ABI (producto CMIP, 2 km). Blanco y azul = aire húmedo o nubes altas; naranja y café = aire seco.</li>
+     <li><b>💧 Agua precipitable total</b> (producto TPW, 10 km), <b>⚡ CAPE</b> e <b>índice de elevación (LI)</b> (producto de estabilidad DSI, 10 km). NOAA solo los calcula donde no hay nubes.</li>
+     <li><b>🔥 Temperatura de la superficie</b> (producto LST, una imagen por hora, 10 km): suelo, techos y vegetación, no el aire. Solo sin nubes.</li>
+     <li><b>⚡ Rayos GLM</b> (producto GLM-L2-LCFA): destellos detectados en los 30 minutos hasta la hora elegida.</li></ul>
+     <p>Las capas <b>GeoColor</b> e <b>infrarrojo (banda 13)</b> son las imágenes del mismo satélite que publica NASA GIBS, y <b>rayos GLM en vivo</b> es la del servicio RealEarth (Universidad de Wisconsin), con solo 1 a 3 minutos de retraso.</p>
+     <p>NOAA dejó de publicar en su archivo abierto el producto de tasa de lluvia (RRQPE) el 2 de noviembre de 2026, así que el tablero no tiene capa de lluvia GOES. Para lluvia use las estaciones del IDEAM y la lluvia satelital IMERG de NASA.</p>
+     <p>Toque el mapa con una capa encendida para ver todos los valores de NOAA en ese punto.</p>
+     <p>Fuente: <a href="https://registry.opendata.aws/noaa-goes/" target="_blank" rel="noopener">NOAA GOES-19 en AWS</a> (ABI-L2 CMIPF, ACHAF, ACTPF, TPWF, DSIF, LSTF; GLM-L2-LCFA). Se actualiza cada 5 minutos.</p>`],
+  calor: ["Calor: índice de calor",
     `<p><b>Índice de calor</b> por municipio para hoy y los próximos 6 días: combina la temperatura del aire y la humedad relativa en la temperatura que siente el cuerpo (fórmula de la NOAA de Estados Unidos, regresión de Rothfusz). Se calcula hora por hora con el pronóstico de <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> en la cabecera de cada municipio y se muestra el máximo del día.</p>
-     <p>Clases de la NOAA: <b>Precaución</b> 27–32 °C (fatiga), <b>Precaución extrema</b> 32–41 °C (calambres y agotamiento posibles), <b>Peligro</b> 41–54 °C (calambres y agotamiento probables, golpe de calor posible con actividad prolongada) y <b>Peligro extremo</b> más de 54 °C. La ventana del municipio muestra además la sensación térmica de Open-Meteo y la temperatura y humedad que marca ahora la estación IDEAM o Davis más cercana, para confirmar el pronóstico.</p>
-     <p><b>Temperatura de la superficie</b> (opcional): producto LST del satélite GOES-19, cada hora, píxel de unos 10 km. Es la temperatura del suelo, los techos y la vegetación, no la del aire: al sol del mediodía puede pasar de 50 °C. Solo se mide donde no hay nubes.</p>
-     <p>Fuentes: Open-Meteo (CC BY 4.0) y <a href="https://registry.opendata.aws/noaa-goes/" target="_blank" rel="noopener">NOAA GOES-19 en AWS</a> (ABI-L2-LSTF).</p>`],
+     <p>Clases del <a href="https://www.weather.gov/ama/heatindex" target="_blank" rel="noopener">cuadro del índice de calor del Servicio Meteorológico Nacional (NWS) de la NOAA</a>: <b>Precaución</b> 80–90 °F (26,7–32,2 °C, fatiga), <b>Precaución extrema</b> 90–103 °F (32,2–39,4 °C, calambres y agotamiento posibles), <b>Peligro</b> 103–124 °F (39,4–51,7 °C, calambres y agotamiento probables, golpe de calor posible con actividad prolongada) y <b>Peligro extremo</b> 125 °F o más (51,7 °C, golpe de calor muy probable). La ventana del municipio muestra además la sensación térmica de Open-Meteo y la temperatura y humedad que marca ahora la estación IDEAM o Davis más cercana, para confirmar el pronóstico.</p>
+     <p>La fórmula y las clases son las oficiales de la NOAA; los datos de entrada son el pronóstico de Open-Meteo, no una medición. La temperatura de la superficie del satélite GOES-19 está en <b>Capas &gt; GOES</b>.</p>
+     <p>Fuentes: Open-Meteo (CC BY 4.0); fórmula: <a href="https://www.wpc.ncep.noaa.gov/html/heatindex_equation.shtml" target="_blank" rel="noopener">ecuación del índice de calor de la NOAA</a>.</p>`],
   focos: ["Focos de calor (NASA FIRMS y GOES-19)",
     `<p>Puntos calientes vistos por satélite en el Tolima y sus alrededores durante los <b>últimos 7 días</b>:</p>
      <ul><li><b>VIIRS</b> (satélites NOAA-20, NOAA-21 y Suomi NPP, píxel de 375 m) y <b>MODIS</b> (Aqua, píxel de 1 km), de <b>NASA FIRMS</b>. Cada satélite pasa una o dos veces al día y los datos llegan unas 3 horas después.</li>
@@ -4868,19 +4876,17 @@ const INFO = {
     `<p>Imágenes en vivo de las cámaras que el <b>Servicio Geológico Colombiano</b> usa para vigilar el volcán Nevado del Ruiz (en el límite entre Caldas y Tolima) y el volcán Cerro Machín (Cajamarca, Tolima). Se actualizan cada pocos minutos.</p>
      <p>Toque un ícono de cámara para ver la última imagen; toque la imagen para abrirla en tamaño completo. Con nubes o de noche puede no verse nada. La posición de cada cámara en el mapa es aproximada, porque el SGC no publica sus coordenadas.</p>
      <p>Son imágenes públicas del SGC, mostradas con su crédito y enlace. No hay cámaras públicas y abiertas de ciudades o vías del Tolima que se puedan incrustar aquí.</p>`],
-  glm: ["Rayos GOES-East GLM",
+  glm: ["GOES-19: rayos GLM en vivo",
     `<p>El <b>GLM</b> (Geostationary Lightning Mapper) es una cámara del satélite GOES-East de la NOAA que detecta, día y noche, los destellos de los rayos vistos desde el espacio, cada 20 segundos.</p>
      <p>Cada rayo amarillo es un grupo de destellos detectado en los últimos 10 minutos en el Tolima y alrededores; los más tenues son los más antiguos. Pase el dedo o el ratón sobre uno para ver la hora. Llega con 1 a 3 minutos de retraso. Incluye rayos dentro de las nubes y rayos a tierra, sin distinguirlos. Sirve para seguir tormentas eléctricas activas.</p>
      <p>Fuente: NOAA, procesado por <a href="https://realearth.ssec.wisc.edu" target="_blank" rel="noopener">SSEC RealEarth</a> (Universidad de Wisconsin).</p>`],
-  ir: ["Nubes GOES-East en infrarrojo",
+  ir: ["GOES-19: nubes en infrarrojo (banda 13)",
     `<p>El satélite <b>GOES-East</b> de la NOAA está fijo sobre el ecuador y toma imágenes de América cada 10 minutos. La banda 13 (infrarrojo “limpio”, 10.3 µm) mide la temperatura de lo que ve, de día y de noche.</p>
      <p>Las nubes más frías (más altas) se ven más blancas o de colores; las nubes de tormenta muy altas son las más frías. No mide lluvia directamente. Llega con unos 30 a 60 minutos de retraso a través de NASA GIBS.</p>
      <img src="${GL}Clean_Longwave_Infrared_Window_Band_H.svg" alt="Escala de temperatura" loading="lazy">
-     <p><b>Leyenda “¿Llueve bajo esta nube?”</b> (aparece en el mapa al activar esta capa). Agrupa los colores de la escala de NASA GIBS por la temperatura del tope de la nube:</p>
-     <p>gris, más tibia que −20 °C: nubes bajas o cielo despejado, lluvia poco probable · cian y azul, −20 a −32 °C: nubes medias, posible lluvia débil · verde a amarillo verdoso, −32 a −50 °C: lluvia probable, débil a moderada · amarillo, naranja y rojo, −50 a −70 °C: convección profunda, lluvia moderada a fuerte y tormentas · negro, gris claro, blanco y magenta, más fría que −70 °C: topes muy altos, aguaceros fuertes, tormentas eléctricas, posible granizo y vientos fuertes.</p>
-     <p>Base: el índice de precipitación GOES (GPI) de la NOAA (Arkin y Meisner, 1987) asocia los topes más fríos que −38 °C (235 K) con lluvia de unos 3 mm por hora en los trópicos. Los cortes de −52 °C y −70 °C son los que se usan habitualmente para identificar convección profunda y topes de tormenta muy activos en las imágenes infrarrojas del GOES. Consulte la <a href="https://rammb.cira.colostate.edu/training/visit/quick_guides/" target="_blank" rel="noopener">guía rápida de la banda 13 del ABI (NOAA/CIRA)</a>.</p>
-     <p><b>Es una indicación, no una medición:</b> algunos cirros altos y fríos no dan lluvia, y algunas nubes bajas y tibias sí, sobre todo en la montaña. Para lluvia medida use las estaciones del IDEAM.</p>`],
-  geo: ["GOES-East GeoColor",
+     <p><b>Leyenda</b> (aparece en el mapa al activar esta capa): agrupa los colores de la escala de NASA GIBS por la temperatura del tope de la nube, que es lo único que mide esta banda: gris, más tibia que −20 °C (nubes bajas o suelo despejado) · cian y azul, −20 a −32 °C (nubes medias) · verde a amarillo verdoso, −32 a −50 °C (nubes altas) · amarillo, naranja y rojo, −50 a −70 °C (topes muy fríos) · negro, gris claro, blanco y magenta, más fría que −70 °C (topes extremadamente fríos). Consulte la <a href="https://rammb.cira.colostate.edu/training/visit/quick_guides/" target="_blank" rel="noopener">guía rápida de la banda 13 del ABI (NOAA/CIRA)</a>.</p>
+     <p>Esta capa no dice cuánto llueve. Para lluvia medida use las estaciones del IDEAM.</p>`],
+  geo: ["GOES-19 GeoColor",
     `<p><b>GeoColor</b> combina bandas del satélite GOES-East para mostrar las nubes como se verían a simple vista durante el día. De noche cambia a infrarrojo, con las nubes altas en blanco y las luces de las ciudades.</p>
      <p>Es útil para ver la nubosidad general. Llega con unos 40 a 90 minutos de retraso a través de NASA GIBS.</p>`],
   acum: ["Lluvia acumulada en todo el mapa",
@@ -4963,6 +4969,8 @@ function initMapFull(map){
 }
 // 🧊 Lluvia en 3D (lluvia3d.js, Jack 2026-12-20): every rain layer of the tablero over the 3D relief, with the cuencas.
 // Only this rain view brings 3D to the tablero (buildings and fire analysis stay in Planificación and Análisis).
+// NASA GIBS time key of a GOES frame (10-min images, "2026-12-20T17:20:00Z")
+const gibsKey = ms => new Date(Math.floor(ms / 6e5) * 6e5).toISOString().slice(0, 19) + "Z";
 function initLluvia3D(map, capa){
   const leyBins = (t, bins) => `<div class="hd">${t}</div>` + bins.map(([c, x]) => `<div class="r"><span class="sw" style="background:${c}"></span><span>${x}</span></div>`).join("");
   const win = () => hours === 168 ? "7 días" : hours + " h";
@@ -4975,13 +4983,15 @@ function initLluvia3D(map, capa){
     {k:"acum", tipo:"img", layer:SAT.acum?.layer, n:`Lluvia acumulada por satélite IMERG (${acPeriod(ACUM.h)})`,
       ley:leyBins(`Lluvia acumulada ${acPeriod(ACUM.h)} (mm)`, ACBINS.map(b => [b.color, b.short]))},
     {k:"imerg", tipo:"tiles", layer:SAT.imerg?.layer, n:"Lluvia satelital IMERG (últimos 30 min)"},
-    {k:"goesp", tipo:"img", layer:capa("goesp"), n:"GOES-19: lluvia por satélite, altura de nubes, vapor… (el producto y la hora elegidos en el tablero)"},
     {k:"idf", tipo:"img", layer:capa("idf"), n:"Lluvia pronosticada 24 h · mapa del IDEAM",
       ley:leyBins("Pronóstico IDEAM 24 h (mm)", IDFCL.filter((c, i) => i > 0).map(c => [c.c, c.t]))},
-    {k:"ir", tipo:"tiles", layer:SAT.ir?.layer, n:"Nubes GOES-East · infrarrojo",
-      ley:leyBins("Nubes GOES infrarrojo", IRLEG.map(([g, t, a]) => [g, `${a} · ${t}`]))},
-    {k:"geo", tipo:"tiles", layer:SAT.geo?.layer, n:"Satélite GOES-East · GeoColor"},
-    {k:"glm", tipo:"glm", layer:SAT.glm?.layer, n:"Rayos GOES GLM (últimos 10 min)"},
+    // GOES: every GOES layer of the tablero; they all follow the GOES time bar of the 3D view (last 24 h)
+    {k:"geo", tipo:"tiles", goes:true, layer:SAT.geo?.layer, n:"GOES-19 · GeoColor (NASA)", urlAt:ms => SAT.geo.url(gibsKey(ms))},
+    {k:"ir", tipo:"tiles", goes:true, layer:SAT.ir?.layer, n:"GOES-19 · infrarrojo, banda 13 (NASA)", urlAt:ms => SAT.ir.url(gibsKey(ms)),
+      ley:leyBins("Temperatura del tope de las nubes", IRLEG.map(([g, t, a]) => [g, `${t} · ${a}`]))},
+    {k:"glm", tipo:"glm", layer:SAT.glm?.layer, n:"GOES-19 · rayos GLM en vivo (últimos 10 min)"},
+    ...(GOESCTL ? GoesProd.ORDER.map(k => ({k:"g-" + k, tipo:GoesProd.P[k].glm ? "glm" : "img", goes:true, layer:GOESCTL.capas[k],
+      n:`${GoesProd.P[k].n} (NOAA)`, ley:GoesProd.ley3d(k)})) : []),
     {k:"cuencas", tipo:"cuencas", layer:capa("cuencas"), n:"Cuencas POMCA, microcuencas y quebradas (Cortolima)"}].filter(c => c.layer);
   const ctl = L.control({position:"topleft"});
   ctl.onAdd = () => {
@@ -4990,8 +5000,8 @@ function initLluvia3D(map, capa){
     a.title = "Lluvia en 3D: estaciones, lluvia por satélite, pronóstico, nubes GOES, rayos y cuencas sobre el relieve"; a.setAttribute("aria-label", a.title);
     L.DomEvent.disableClickPropagation(d);
     L.DomEvent.on(a, "click", e => { L.DomEvent.preventDefault(e);
-      Lluvia3D.open({map, capas:capas(), estaciones:() => stations.filter(s => !s.vec), colorMm:v => rbin(v).color, mun:TOLIMA_GEO.mun,
-        satinfo:() => [txt("satinfo"), txt("goespinfo")].filter(Boolean).join(" · "), idfinfo:() => txt("idfinfo")}); });
+      Lluvia3D.open({map, capas:capas(), goes:GOESCTL, estaciones:() => stations.filter(s => !s.vec), colorMm:v => rbin(v).color, mun:TOLIMA_GEO.mun,
+        satinfo:() => txt("satinfo"), idfinfo:() => txt("idfinfo")}); });
     return d; };
   ctl.addTo(map);
 }
@@ -5069,12 +5079,16 @@ function renderMap(){
         [`Nivel de ríos: alertas IDEAM ${infoBtn("umbrales", "umbrales de nivel")}`, alertLayer, "alert"]]],
       ["Clima actual", [
         [`Alertas oficiales IDEAM (CAP) ${infoBtn("cap", "alertas CAP del IDEAM")}`, buildCapLayer(), "cap"],
-        ...["glm", "acum", "ir", "geo", "imerg"].filter(k => SAT[k]).map(satL),
+        ...["acum", "imerg"].filter(k => SAT[k]).map(satL),
         [`Embalses: volumen útil (XM) ${infoBtn("embalses", "embalses")}`, buildEmbLayer(), "emb"],
-        [`Nubes, lluvia, vapor de agua y tormentas GOES-19 (elija producto y hora) ${infoBtn("goesprod", "productos GOES")}`, buildGoesProdLayer(), "goesp"],
-        [`Calor: índice de calor 7 días y temperatura de la superficie ${infoBtn("calor", "calor")}`, buildCalorLayer(), "calor"],
+        [`Calor: índice de calor 7 días ${infoBtn("calor", "calor")}`, buildCalorLayer(), "calor"],
         [`Focos de calor: NASA FIRMS + GOES (elija la hora) ${infoBtn("focos", "focos de calor")}`, buildHotspotLayer(), "focos"],
         [`Cámaras web de volcanes (SGC) ${infoBtn("camaras", "cámaras web")}`, camLayer, "cam"]]],
+      // GOES (Jack 2026-12-20): every GOES product on its own, only official ones (NASA GIBS images of NOAA's bands,
+      // RealEarth GLM, and NOAA's ABI L2 products read from NOAA's open AWS bucket by goes-productos.yml)
+      ["GOES", [
+        ...["geo", "ir", "glm"].filter(k => SAT[k]).map(satL),
+        ...GoesProd.ORDER.map(k => [`${esc(GoesProd.P[k].n)} <small>(NOAA ${esc(GoesProd.P[k].prod.split(" ")[0])})</small> ${infoBtn("goesprod", "productos GOES")}`, buildGoesCtl().capas[k], "goes-" + k])]],
       ["Pronósticos", [
         [`Lluvia pronosticada 24 h · mapa del IDEAM ${infoBtn("idf", "pronóstico IDEAM")}`, buildIdeamFcLayer(), "idf"],
         [`Lluvia pronosticada 24 h por municipio ${infoBtn("pronostico", "pronóstico")}`, buildFcLayer(TOLIMA_GEO.mun), "fc"],

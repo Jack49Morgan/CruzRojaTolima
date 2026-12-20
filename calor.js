@@ -1,8 +1,8 @@
 // Calor: where it is hot now and in the next 7 days.
 //  · Índice de calor (NOAA heat index, Rothfusz) per municipio from the Open-Meteo hourly forecast of temperature and
-//    relative humidity (7 days, no key), coloured by the NOAA/NWS danger classes (41 °C or more = Peligro), plus the
+//    relative humidity (7 days, no key), coloured by the NOAA/NWS danger classes (current NWS chart: 80/90/103/125 °F = 26.7/32.2/39.4/51.7 °C), plus the
 //    "sensación térmica" (apparent temperature) that Open-Meteo gives.
-//  · Temperatura de la superficie (LST) from GOES-19 ABI-L2-LSTF, hourly, last 24 h (goes-productos.js / goes-datos branch).
+//  (The GOES-19 land surface temperature is its own layer under Capas > GOES, goes-productos.js.)
 //  · Check against the nearest IDEAM / Davis station that reports temperature and humidity now.
 // Used by index.html (Clima actual > Calor).
 (function(){
@@ -26,11 +26,11 @@
     return (hi - 32) * 5 / 9;
   }
   // NOAA/NWS heat index classes
-  const NIV = [[54, "#7b1fa2", "Peligro extremo", "golpe de calor muy probable"], [41, "#d32f2f", "Peligro", "calambres y agotamiento probables; golpe de calor posible con actividad prolongada"],
-    [32, "#f57c00", "Precaución extrema", "calambres y agotamiento posibles con actividad prolongada"], [27, "#fbc02d", "Precaución", "fatiga con exposición y actividad prolongadas"], [-99, null, "Normal", ""]];
+  // NWS heat index chart (weather.gov/ama/heatindex): Caution 80–90 °F, Extreme Caution 90–103, Danger 103–124, Extreme Danger 125+
+  const F2C = f => Math.round((f - 32) * 5 / 9 * 10) / 10;
+  const NIV = [[F2C(125), "#7b1fa2", "Peligro extremo", "golpe de calor muy probable"], [F2C(103), "#d32f2f", "Peligro", "calambres y agotamiento probables; golpe de calor posible con actividad prolongada"],
+    [F2C(90), "#f57c00", "Precaución extrema", "calambres y agotamiento posibles con actividad prolongada"], [F2C(80), "#fbc02d", "Precaución", "fatiga con exposición y actividad prolongadas"], [-99, null, "Normal", ""]];
   const nivel = hi => NIV.find(n => hi >= n[0]);
-  const LST = [[20, "#2c7bb6"], [25, "#abd9e9"], [30, "#ffffbf"], [35, "#fdae61"], [40, "#f46d43"], [45, "#d73027"], [50, "#a50026"], [55, "#67001f"]];
-  const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 
   let FC = null, FC_AT = 0;
   async function forecast(mun){
@@ -65,21 +65,16 @@
     const g = L.layerGroup(), box = opt.box;
     const munL = L.geoJSON({type:"FeatureCollection", features:opt.munFeatures}, {style:{color:"#555", weight:.6, opacity:.5, fillOpacity:0}});
     munL.addTo(g);
-    const st = {day:0, lst:false, lt:null};
-    let idx = null, img = null, timer = null;
+    const st = {day:0};
+    let timer = null;
     const days = () => dayKeys();
     function ui(){
       box.innerHTML = `<div class="gp">
-        <div class="gprow"><b>🌡️ Calor · índice de calor por municipio (7 días) y temperatura de la superficie GOES-19</b>${opt.infoBtn || ""}</div>
+        <div class="gprow"><b>🌡️ Calor · índice de calor por municipio (7 días)</b>${opt.infoBtn || ""}</div>
         <div class="gprow"><span>Día:</span>${days().map((d, k) => `<button type="button" class="gpb" data-d="${k}" aria-pressed="${k === st.day}">${dayLabel(d, k)}</button>`).join("")}</div>
-        <div class="gprow gpleg">${NIV.slice(0, 4).reverse().map(([v, c, t]) => `<span class="gpk"><i style="background:${c}"></i>${t} (${v}${v === 54 ? "+" : "–" + NIV[NIV.findIndex(n => n[0] === v) - 1][0]} °C)</span>`).join("")}</div>
-        <div class="gprow"><label><input type="checkbox" data-a="lst" ${st.lst ? "checked" : ""}> 🛰️ Temperatura de la superficie (GOES-19, cada hora)</label>
-          <input type="range" class="gprange" data-a="lt" min="0" max="0" value="0" hidden aria-label="Hora de la imagen LST"></div>
-        <div class="gprow gplst sub" hidden></div>
+        <div class="gprow gpleg">${NIV.slice(0, 4).reverse().map(([v, c, t]) => `<span class="gpk"><i style="background:${c}"></i>${t} (${fmt(v, 1)}${v === NIV[0][0] ? "+" : "–" + fmt(NIV[NIV.findIndex(n => n[0] === v) - 1][0], 1)} °C)</span>`).join("")}</div>
         <div class="gprow gpsum"></div></div>`;
       box.querySelectorAll("[data-d]").forEach(b => b.onclick = () => { st.day = +b.dataset.d; box.querySelectorAll("[data-d]").forEach(x => x.setAttribute("aria-pressed", String(x === b))); paintMun(); });
-      box.querySelector("[data-a=lst]").onchange = e => { st.lst = e.target.checked; st.lt = null; paintLst(); };
-      box.querySelector("[data-a=lt]").oninput = e => { st.lt = idx?.lst[+e.target.value]?.t; paintLst(); };
     }
     async function paintMun(){
       const sum = box.querySelector(".gpsum");
@@ -88,11 +83,11 @@
         munL.eachLayer(l => { const n = l.feature.properties.n, x = fc[n]?.[d], nv = x ? nivel(x.hi) : null;
           l.setStyle({fillColor:nv?.[1] || "#ccc", fillOpacity:nv?.[1] ? .5 : .05, color:nv?.[1] || "#555", weight:nv?.[1] ? 1 : .6});
           l.bindPopup(() => popup(n, fc[n], d), {maxWidth:300});
-          if (x && x.hi >= 32) hot.push([n, x]); });
+          if (x && x.hi >= NIV[2][0]) hot.push([n, x]); });
         hot.sort((a, b) => b[1].hi - a[1].hi);
-        const peligro = hot.filter(([, x]) => x.hi >= 41);
-        sum.innerHTML = (peligro.length ? `<b style="color:#d32f2f">⚠ Peligro por calor (índice ≥ 41 °C)</b> en ${peligro.length} municipio(s): ${peligro.map(([n, x]) => `${esc(n)} ${fmt(x.hi, 0)} °C`).join(", ")}.<br>` : "Ningún municipio llega a 41 °C de índice de calor ese día.<br>")
-          + (hot.length > peligro.length ? `Precaución extrema (32–41 °C): ${hot.filter(([, x]) => x.hi < 41).slice(0, 12).map(([n, x]) => `${esc(n)} ${fmt(x.hi, 0)}`).join(", ")}${hot.length - peligro.length > 12 ? "…" : ""}.<br>` : "")
+        const peligro = hot.filter(([, x]) => x.hi >= NIV[1][0]);
+        sum.innerHTML = (peligro.length ? `<b style="color:#d32f2f">⚠ Peligro por calor (índice ≥ ${fmt(NIV[1][0], 1)} °C)</b> en ${peligro.length} municipio(s): ${peligro.map(([n, x]) => `${esc(n)} ${fmt(x.hi, 0)} °C`).join(", ")}.<br>` : `Ningún municipio llega a ${fmt(NIV[1][0], 1)} °C de índice de calor (Peligro) ese día.<br>`)
+          + (hot.length > peligro.length ? `Precaución extrema (${fmt(NIV[2][0], 1)}–${fmt(NIV[1][0], 1)} °C): ${hot.filter(([, x]) => x.hi < NIV[1][0]).slice(0, 12).map(([n, x]) => `${esc(n)} ${fmt(x.hi, 0)}`).join(", ")}${hot.length - peligro.length > 12 ? "…" : ""}.<br>` : "")
           + `<span class="sub">Máximo del día del pronóstico Open-Meteo (${p2(new Date(FC_AT).getHours())}:${p2(new Date(FC_AT).getMinutes())}). Toque un municipio para ver la hora, la sensación térmica y la estación más cercana.</span>`;
       } catch (e) { sum.textContent = "No se pudo cargar el pronóstico de temperatura de Open-Meteo."; }
     }
@@ -109,34 +104,7 @@
         + (s ? `<br>Ahora en la estación <b>${esc(s.name)}</b> (${fmt(s.km, 0)} km): ${fmt(s.temp, 1)} °C, ${fmt(s.hum, 0)} % → índice de calor <b style="color:${sn?.[1] || "inherit"}">${fmt(shi, 0)} °C</b>${s.last ? ` <span class="sub">(${p2(new Date(s.last).getHours())}:${p2(new Date(s.last).getMinutes())})</span>` : ""}` : `<br><span class="sub">Sin estación con temperatura y humedad a menos de 40 km.</span>`)
         + `</div>`;
     }
-    async function paintLst(){
-      const rg = box.querySelector("[data-a=lt]"), info = box.querySelector(".gplst");
-      rg.hidden = info.hidden = !st.lst;
-      if (!st.lst) { if (img) g.removeLayer(img); return; }
-      try {
-        if (!idx || Date.now() - idx._at > 10 * 6e4) { idx = await GoesProd.loadIndex(GoesProd.LIVE, true); idx._at = Date.now(); }
-        const L1 = idx.lst || []; if (!L1.length) throw new Error("sin LST");
-        rg.max = L1.length - 1;
-        // newest image with enough clear sky (LST is only measured without clouds); daytime is the useful one
-        let k = st.lt ? L1.findIndex(f => f.t === st.lt) : -1;
-        if (k < 0) { k = L1.length - 1; for (let j = L1.length - 1; j >= 0; j--) { const h = (+L1[j].t.slice(9, 11) + 19) % 24; if (h >= 10 && h <= 15) { k = j; break; } } }
-        rg.value = k;
-        const fr = L1[k], f = await GoesProd.field(idx, fr.t, "lst");
-        if (!f) throw new Error("imagen");
-        const cv = document.createElement("canvas"); cv.width = idx.nx; cv.height = idx.ny;
-        const cx = cv.getContext("2d"), im = cx.createImageData(idx.nx, idx.ny), cols = LST.map(([v, c]) => [v, hex(c)]);
-        let mx = -99, n = 0;
-        for (let i = 0; i < f.length; i++) { const v = f[i] - 273.15; if (!isFinite(v)) continue; n++; if (v > mx) mx = v;
-          let rgb = cols[0][1]; for (const [t, c] of cols) if (v >= t) rgb = c; im.data.set([...rgb, 190], i * 4); }
-        cx.putImageData(im, 0, 0);
-        if (!img) img = L.imageOverlay(cv.toDataURL(), GoesProd.bounds(idx), {pane:"calor", opacity:.85, interactive:false}); else img.setUrl(cv.toDataURL());
-        img.addTo(g);
-        const ms = GoesProd.keyMs(fr.t), lh = new Date(ms - 5 * 36e5);
-        info.innerHTML = `Superficie a las ${p2(lh.getUTCHours())}:00 del ${p2(lh.getUTCDate())}/${p2(lh.getUTCMonth() + 1)} (hora Colombia): ${n ? `máximo ${fmt(mx, 0)} °C` : "todo cubierto de nubes"}. `
-          + LST.map(([v, c]) => `<span class="gpk"><i style="background:${c}"></i>${v}</span>`).join("") + ` °C<br>Es la temperatura del suelo, los techos y la vegetación, no la del aire: al sol puede pasar de 50 °C. Solo se mide sin nubes (huecos = nubes).`;
-      } catch (e) { info.textContent = "La temperatura de la superficie GOES aún no está disponible."; if (img) g.removeLayer(img); }
-    }
-    g.on("add", () => { ui(); paintMun(); paintLst(); box.hidden = false; timer = setInterval(() => { if (!document.hidden) { paintMun(); if (st.lst) paintLst(); } }, 30 * 6e4); });
+    g.on("add", () => { ui(); paintMun(); box.hidden = false; timer = setInterval(() => { if (!document.hidden) paintMun(); }, 30 * 6e4); });
     g.on("remove", () => { clearInterval(timer); box.hidden = true; });
     return g;
   }

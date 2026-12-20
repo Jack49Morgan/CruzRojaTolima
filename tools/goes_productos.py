@@ -6,11 +6,11 @@ one regular lat/lon grid of 0.02° (about 2 km) and writes each field as an 8-bi
 decodes back to physical values with the scale in index.json:  value = b + (byte - 1) * a,  byte 0 = no data.
 
   tb    Cloud-top brightness temperature, band 13 (10.3 µm), ABI-L2-CMIPF C13, 2 km, every 10 min  (K)
-        The browser turns it into an estimated rain rate (GOES auto-estimator, Vicente et al. 1998) because NOAA
-        stopped publishing the open RRQPE product on 2 Nov 2026 (retired in favour of the "Enterprise" version,
-        which is only on NOAA PDA, not on AWS).
+        Kept for the point values in the tablero popups (measured band 13 temperature). The page does not turn it
+        into rain: only official products are shown (Jack 2026-12-20).
   w8 w9 w10  Water vapour bands 8 (6.2 µm, upper), 9 (6.9 µm, mid) and 10 (7.3 µm, low-mid levels), CMIPF, 2 km (K)
-  rr    Rain rate RRQPE, ABI-L2-RRQPEF, 2 km (mm/h): only where the bucket still has it (GOES-16 in 2021)
+  rr    Rain rate RRQPE, ABI-L2-RRQPEF, 2 km (mm/h): only where the bucket still has it (GOES-16 in 2021). NOAA stopped
+        publishing the open RRQPE on 2 Nov 2026 (the "Enterprise" version is only on NOAA PDA), so live frames have none.
   ht    Cloud-top height, ABI-L2-ACHAF, 10 km (km)
   ph    Cloud-top phase, ABI-L2-ACTPF, 2 km (0 clear, 1 liquid, 2 supercooled liquid, 3 mixed, 4 ice, 5 unknown)
   tpw   Total precipitable water, ABI-L2-TPWF, 10 km, clear sky only (mm)
@@ -19,8 +19,10 @@ decodes back to physical values with the scale in index.json:  value = b + (byte
   lst   Land surface temperature, ABI-L2-LSTF, 10 km, hourly, clear sky only (K)
 plus GLM lightning flashes (GLM-L2-LCFA, 20 s files) in each 10-minute frame, as points in index.json.
 
-Live:      goes_productos.py live <dir>      keeps <dir>/index.json + <dir>/f/<frame>/<product>.png (last 6 h,
-                                              LST last 24 h); only reads frames it does not have yet.
+Live:      goes_productos.py live <dir>      keeps <dir>/index.json + <dir>/f/<frame>/<product>.png (last 24 h,
+                                              LST last 24 h); only reads frames it does not have yet, newest first,
+                                              at most GOES_NEW_MAX new frames per run (so a first run fills in the
+                                              24 h over several runs while the newest image is always published).
 Simulacro: goes_productos.py simulacro       writes data/simulacro/combeima-2021/goes-productos/ (22 sep 2021
                                               18:00 to 23 sep 12:00 hora Colombia, every 10 min, GOES-16).
 Needs numpy, netCDF4, pillow.
@@ -61,8 +63,9 @@ SRC = {
     "li": ("ABI-L2-DSIF", "LI", ""),
     "lst": ("ABI-L2-LSTF", "LST", ""),
 }
-LIVE_PRODUCTS = ["tb", "w8", "w9", "w10", "rr", "ht", "ph", "tpw", "cape", "li"]
-KEEP_H = float(os.environ.get("GOES_KEEP_H", "6"))
+LIVE_PRODUCTS = ["tb", "w8", "w9", "w10", "ht", "ph", "tpw", "cape", "li"]   # no "rr": RRQPE retired on AWS (Nov 2026)
+KEEP_H = float(os.environ.get("GOES_KEEP_H", "24"))   # Jack 2026-12-20: GOES over a 24 h period
+NEW_MAX = int(os.environ.get("GOES_NEW_MAX", "18"))
 LST_KEEP_H = 24
 
 
@@ -258,8 +261,13 @@ def live(out):
                 cand.append(frame_of(key_time(k)))
         h += timedelta(hours=1)
     read = 0
-    for t in sorted(set(cand)):
+    nuevos = 0
+    for t in sorted(set(cand), reverse=True):   # newest first; older missing frames are back-filled a few per run
         key = fkey(t)
+        if key not in frames:
+            if nuevos >= NEW_MAX:
+                continue
+            nuevos += 1
         fr = frames.get(key, {"t": key, "p": [], "r": None})
         old = now - t > timedelta(minutes=40)
         todo = [p for p in LIVE_PRODUCTS if p not in fr["p"] and not (p == "rr" and fr.get("sinrr"))]

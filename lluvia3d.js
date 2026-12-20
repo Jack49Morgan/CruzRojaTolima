@@ -6,8 +6,11 @@
      · tiles a tile layer (GOES infrarrojo, GeoColor, IMERG 30 min) → draped raster
      · glm   GOES GLM lightning markers → yellow points
      · cuencas  Cuencas.ml (cuencas.js): POMCA outlines, microcuencas and streams, each POMCA on/off
+   GOES layers (capas with goes:true) follow one time bar over the last 3 to 24 h: it drives the tablero's GOES controller
+   (goes-productos.js GoesProd.grupo, passed as opts.goes), so 2D and 3D show the same GOES time; NASA GIBS tiles (GeoColor,
+   infrared) use c.urlAt(ms) for that time.
    Ticking a layer here switches the same layer on in the tablero (which loads its data); the view checks every 1.5 s for new
-   pictures or readings. Usage: Lluvia3D.open({map, capas:[{k, n, tipo, layer, ley?}], estaciones:() => [...], colorMm, mun}) */
+   pictures or readings. Usage: Lluvia3D.open({map, capas:[{k, n, tipo, layer, ley?, goes?, urlAt?}], goes, estaciones:() => [...], colorMm, mun}) */
 (() => {
 "use strict";
 const ML = "vendor/maplibre-gl-5.24.1/maplibre-gl";
@@ -48,9 +51,12 @@ function estilo(){
 // ---------- reading the tablero's Leaflet layers ----------
 const hojas = (l, out = []) => { if (!l) return out; if (l.eachLayer && !(l instanceof L.TileLayer) && !(l instanceof L.ImageOverlay)) l.eachLayer(x => hojas(x, out)); else out.push(l); return out; };
 const encendida = c => !!c.layer && O.map.hasLayer(c.layer);
+const SAT_OP = {};   // tile opacity before the tablero's own loop (opacity 0 while it plays) took over
 function contenido(c){
   if (c.tipo === "tiles") { const t = c.layer instanceof L.TileLayer ? c.layer : hojas(c.layer).find(x => x instanceof L.TileLayer);
-    return t && t._url && !/\{s\}/.test(t._url) ? {sig:t._url, url:t._url, max:t.options.maxNativeZoom || 8, op:t.options.opacity ?? .7} : null; }
+    if (!t || !t._url || /\{s\}/.test(t._url)) return null;
+    const g = c.urlAt && O.goes && !O.goes.live() && O.goes.cur(), url = g ? c.urlAt(g.ms) : t._url;   // GOES time bar
+    return {sig:url, url, max:t.options.maxNativeZoom || 8, op:SAT_OP[c.k] ?? t.options.opacity ?? .7}; }
   if (c.tipo === "img") { const i = hojas(c.layer).find(x => x instanceof L.ImageOverlay); if (!i) return null;
     const b = i.getBounds(); return {sig:i._url.length + ":" + i._url.slice(-64), url:i._url, op:i.options.opacity ?? .8,
       coords:[[b.getWest(), b.getNorth()], [b.getEast(), b.getNorth()], [b.getEast(), b.getSouth()], [b.getWest(), b.getSouth()]]}; }
@@ -97,7 +103,19 @@ function sync(){
   }
   if (O.mun && !m.getSource("mun")) { m.addSource("mun", {type:"geojson", data:O.mun});
     m.addLayer({id:"mun", type:"line", source:"mun", paint:{"line-color":base === "sat" || base === "osc" ? "#ffffff" : "#17221f", "line-width":1, "line-opacity":.55}}); }
-  info(); panel(true);
+  info(); panel(true); goesBar();
+}
+// ---------- GOES time bar (last 3 to 24 h), shared with the tablero ----------
+let gReload = 0;
+function goesBar(){
+  const bar = el.querySelector(".l3g"), G = O.goes, on = !!G && O.capas.some(c => c.goes && encendida(c));
+  bar.hidden = !on; if (!on) return;
+  if (!G.cur() || (G.live() && Date.now() - gReload > 5 * 6e4)) { gReload = Date.now(); G.ensure().then(G.draw).catch(() => {}); }
+  const fs = G.frames(), cur = G.cur(), i = cur ? fs.findIndex(f => f.t === cur.t) : -1, rg = bar.querySelector("input");
+  rg.max = Math.max(0, fs.length - 1); if (document.activeElement !== rg) rg.value = i < 0 ? fs.length - 1 : i;
+  const sel = bar.querySelector("select"); if (+sel.value !== G.horas()) sel.value = G.horas();
+  bar.querySelector(".l3gp").textContent = G.playing() ? "⏸" : "▶";
+  bar.querySelector(".l3gt").textContent = cur ? `${GoesProd.bog(cur.ms)} hora Colombia${G.live() ? " · la más reciente" : ""} · ${i + 1}/${fs.length}` : "cargando…";
 }
 function info(){
   const t = [O.satinfo?.(), O.idfinfo?.()].filter(Boolean).join(" · ");
@@ -147,6 +165,10 @@ function build(){
 #lluvia3d .l3x{background:#fff;color:#0b2a5b;border-color:#fff}
 #lluvia3d .l3bs{display:flex;gap:4px;flex-wrap:wrap}#lluvia3d .l3bs button.on{background:#fff;color:#0b2a5b}
 #lluvia3d .l3m{flex:1;min-height:0;position:relative}
+#lluvia3dmap{background:#e8eef5}  /* = sky horizon colour: at a steep tilt MapLibre leaves a thin unpainted strip between sky and fog, which showed the dark page behind as a black line */
+#lluvia3d .l3g{position:absolute;left:50%;transform:translateX(-50%);bottom:58px;z-index:3;display:flex;gap:6px;align-items:center;flex-wrap:wrap;background:#fffffff2;color:#17221f;border-radius:10px;padding:5px 10px;box-shadow:0 2px 10px #0004;font-size:12.5px;width:min(560px,calc(100% - 20px))}
+#lluvia3d .l3g input{flex:1;min-width:120px;accent-color:#0b2a5b}#lluvia3d .l3g button{background:#0b2a5b;color:#fff;border:0;padding:4px 9px}#lluvia3d .l3g select{font:inherit}
+#lluvia3d .l3gt{flex-basis:100%;font-weight:600;text-align:center}
 #lluvia3d .l3c{position:absolute;left:10px;top:10px;z-index:3;background:#fffffff2;color:#17221f;border-radius:10px;padding:8px 10px;box-shadow:0 2px 10px #0004;width:min(290px,calc(100% - 70px));max-height:calc(100% - 70px);overflow:auto;font-size:12.5px}
 #lluvia3d .l3h{display:flex;justify-content:space-between;cursor:pointer;font-size:13px;color:#0b2a5b}#lluvia3d .l3c.min .l3b,#lluvia3d .l3c.min .l3ley{display:none}
 #lluvia3d .l3b label{display:flex;gap:7px;align-items:flex-start;padding:3px 0;cursor:pointer;line-height:1.25}#lluvia3d .l3b input{margin-top:1px}
@@ -164,6 +186,8 @@ function build(){
 <div class="l3t"><button type="button" class="l3x">← Volver al tablero</button><b>🧊 Lluvia en 3D</b><button type="button" class="l3no" title="Girar el mapa para que el norte quede arriba">⬆ Norte</button><span class="l3bs">${BASES.map(b => `<button type="button" data-b="${b.id}">${b.n}</button>`).join("")}</span></div>
 <div class="l3m"><div id="lluvia3dmap" style="position:absolute;inset:0"></div><div class="l3c"></div>
 <label class="l3rel" title="Exagerar el relieve: 1× es la altura real"><span>⛰️ Relieve</span><input type="range" min="1" max="3" step="0.1" value="${EXAG}"><b>${fmt(EXAG)}×</b></label>
+<div class="l3g" hidden><b>🛰️ GOES</b><select aria-label="Periodo GOES">${(window.GoesProd?.PERIODOS || [3, 6, 12, 24]).map(h => `<option value="${h}">últimas ${h} h</option>`).join("")}</select>
+<input type="range" min="0" max="0" step="1" aria-label="Hora de las imágenes GOES"><button type="button" class="l3gp" title="Ver el movimiento">▶</button><button type="button" class="l3ga">Ahora</button><span class="l3gt"></span></div>
 <div class="l3i" hidden></div></div>`;
   document.body.appendChild(el);
   el.querySelector(".l3x").onclick = cerrar;
@@ -171,10 +195,16 @@ function build(){
   el.querySelectorAll(".l3bs button").forEach(b => b.onclick = () => setBase(b.dataset.b));
   const r = el.querySelector(".l3rel input");
   r.oninput = () => { EXAG = +r.value; el.querySelector(".l3rel b").textContent = fmt(EXAG) + "×"; LS("satTolima.lluvia3d.exag", String(EXAG)); m?.setTerrain({source:"dem", exaggeration:EXAG}); };
+  const gb = el.querySelector(".l3g"), gfs = () => O.goes?.frames() || [];
+  gb.querySelector("input").oninput = e => { const f = gfs()[+e.target.value]; if (!f) return; const last = +e.target.value >= gfs().length - 1; O.goes.set(last ? null : f.t); };
+  gb.querySelector(".l3gp").onclick = () => { O.goes.play(!O.goes.playing()); goesBar(); };
+  gb.querySelector(".l3ga").onclick = () => O.goes.set(null);
+  gb.querySelector("select").onchange = e => O.goes.setHoras(+e.target.value);
   document.addEventListener("keydown", e => { if (e.key === "Escape" && !el.hidden && !document.querySelector("dialog[open]")) cerrar(); });
 }
 let overflow = null;
-function cerrar(){ if (!el) return; el.hidden = true; clearInterval(timer); document.documentElement.style.overflow = overflow || ""; overflow = null; }
+const gSub = () => sync();
+function cerrar(){ if (!el) return; el.hidden = true; clearInterval(timer); O?.goes?.off(gSub); document.documentElement.style.overflow = overflow || ""; overflow = null; }
 
 async function open(opts){
   O = opts; if (!el) build();
@@ -194,6 +224,8 @@ async function open(opts){
     const cu = O.capas.find(x => x.tipo === "cuencas"); if (cu && encendida(cu)) cuencas()?.toggle(true);
   } else { m.resize(); m.jumpTo(view); const cu = O.capas.find(x => x.tipo === "cuencas"); if (cu && cuen && cuen.on !== encendida(cu)) cuen.toggle(encendida(cu)); }
   sigs = {}; for (const k of O.capas.map(x => "c-" + x.k)) quitar(k);
+  for (const c of O.capas) if (c.tipo === "tiles" && c.layer?.options) SAT_OP[c.k] = c.layer.options.opacity || .7;
+  O.goes?.on(gSub);
   sync(); clearInterval(timer); timer = setInterval(sync, 1500);
 }
 window.Lluvia3D = {open, cerrar};
