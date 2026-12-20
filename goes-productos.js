@@ -256,12 +256,18 @@
       const btn = () => q("[data-a=play]"), pon = t => { const b = btn(); if (b) b.textContent = t; };
       if (on && idx) {
         const fs = frames(), ks = st.incl === false ? [] : [...act].filter(k => !P[k].glm);
-        let n = 0; const tot = fs.length * ks.length;
+        // what the other layers following the bar need (NASA tiles, station records): opt.precarga lists it as jobs
+        const extra = opt.precarga ? await opt.precarga(fs) : [];
+        let n = 0; const tot = fs.length * ks.length + extra.length;
+        const avance = () => { const pc = tot ? Math.round(n / tot * 100) : 100; pon(`⏳ ${pc} %`); subs.forEach(f => f("cargando", pc)); };
         pon("⏳ 0 %"); subs.forEach(f => f("cargando", 0));
         for (let i = 0; i < fs.length; i += 6) {   // 6 images at a time
           await Promise.all(fs.slice(i, i + 6).flatMap(f => ks.map(k => productField(idx, f.t, k).then(() => n++))));
-          if (my !== cargando) return;
-          const pc = tot ? Math.round(n / tot * 100) : 100; pon(`⏳ ${pc} %`); subs.forEach(f => f("cargando", pc));
+          if (my !== cargando) return; avance();
+        }
+        for (let i = 0; i < extra.length; i += 8) {   // then the rest, 8 at a time
+          await Promise.all(extra.slice(i, i + 8).map(j => Promise.race([j(), new Promise(r => setTimeout(r, 15000))]).catch(() => {}).then(() => n++)));
+          if (my !== cargando) return; avance();
         }
         st.cargando = false;
         let i = st.live ? -1 : fs.findIndex(f => f.t === st.t); if (i >= fs.length - 1) i = -1;

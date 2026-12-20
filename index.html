@@ -957,7 +957,7 @@ const fmtPeople = n => n == null ? "sin dato" : n < 10 ? "menos de 10" : "~" + (
 <script src="ubicaciones.js?v=28"></script>
 <script src="mivehiculo.js?v=7"></script>
 <script src="firms.js?v=11"></script>
-<script src="goes-productos.js?v=5"></script>
+<script src="goes-productos.js?v=6"></script>
 <script src="calor.js?v=2"></script>
 <script src="cuencas.js?v=5"></script>
 <script src="lluvia3d.js?v=5"></script>
@@ -4233,7 +4233,7 @@ let GOESCTL = null;
 function buildGoesCtl(){
   if (!GOESCTL) { GOESCTL = GoesProd.grupo(map, {box:document.getElementById("goespinfo"), infoBtn:infoBtn("goesprod", "productos GOES"),
       barra:document.getElementById("tiempobar"), titulo:`<div class="gprow"><b>⏱ Ver en el tiempo (hasta 24 h)</b> <span class="sub">la hora de las imágenes GOES de NOAA marca el paso</span></div>`,
-      espera:() => Promise.all(["ir", "geo"].map(k => GT[k]?.p))});
+      espera:() => Promise.all(["ir", "geo"].map(k => GT[k]?.p)), precarga:tiempoPrecarga});
     GOESCTL.on(tiempoSub); map.on("overlayadd overlayremove", () => setTimeout(tiempoActualizar)); }
   return GOESCTL;
 }
@@ -4289,7 +4289,7 @@ function aplicarMomento(){
   if (!stations.length) return banner();
   if (MOM.t == null) {
     if (MOM.orig) { for (const s of stations) { const o = MOM.orig.st.get(s); if (o) Object.assign(s, o); }
-      levelNow = MOM.orig.levelNow; MOM.orig = null; renderMap(); }
+      levelNow = MOM.orig.levelNow; MOM.orig = null; MOM.sig = null; renderMap(); }
     return banner();
   }
   const d = datosMomento(); banner(); if (!d) return;
@@ -4304,10 +4304,13 @@ function aplicarMomento(){
     if (s.umb) s.alert = alertOf(s.level, s.umb);
   }
   for (const id of Object.keys(UMB)) { const n = nivelEn(d.nivel[id], t); if (n) nl[id] = {v:n[1], t:soqlTime(new Date(n[0]))}; }
-  levelNow = nl; renderMap();
+  levelNow = nl;
+  // the map is redrawn only when a value changed (a replay then does not redraw every drop each image)
+  const sg = stations.map(s => `${s.today}|${s.level}|${s.momHora}`).join(",") + JSON.stringify(nl);
+  if (sg !== MOM.sig) { MOM.sig = sg; renderMap(); }
 }
 // a reload of the station data (every 15 min, or FEWS every 5) brings the live values back: go to the GOES time again
-function momentoDeNuevo(){ if (MOM.t != null) { MOM.orig = null; aplicarMomento(); } }
+function momentoDeNuevo(){ if (MOM.t != null) { MOM.orig = null; MOM.sig = null; aplicarMomento(); } }
 // ⏱ One time bar for the tablero (Jack 2026-12-20): above "Ubicar coordenadas", shown while a GOES layer is on. Each layer that is on
 // and can go back in time gets a box: ticked = it follows the bar, unticked = it stays on its newest data.
 var TIEMPO = {incl:{goes:true, ir:true, geo:true, est:true}};
@@ -4334,6 +4337,19 @@ function tiempoActualizar(){
 function tiempoSub(ev){
   if (ev === "ui") return tiempoActualizar();
   momentoSub(ev); if (ev !== "cargando") for (const k of ["ir", "geo"]) gibsEn(k);
+}
+// Before a replay starts, everything it will show is loaded (Jack 2026-12-20, "as smooth as possible"): the NASA tiles of every image
+// for the part of the map on screen, and the station records. Returns the jobs; the bar shows the % while they run.
+async function tiempoPrecarga(fs){
+  const jobs = [], img = u => () => new Promise(r => { const i = new Image(); i.onload = i.onerror = r; i.src = u; });
+  for (const k of ["ir", "geo"]) { const o = SAT[k]; if (!o?.layer || !map.hasLayer(o.layer) || !TIEMPO.incl[k]) continue;
+    const z = Math.min(Math.round(map.getZoom()), o.maxNative || 7), b = map.getBounds(), n = 2 ** z, tope = o.time ? +o.time : Infinity;
+    const X = lon => Math.floor((lon + 180) / 360 * n), Y = lat => { const r = lat * Math.PI / 180; return Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n); };
+    const x0 = Math.max(0, X(b.getWest())), x1 = Math.min(n - 1, X(b.getEast())), y0 = Math.max(0, Y(b.getNorth())), y1 = Math.min(n - 1, Y(b.getSouth()));
+    for (const key of new Set(fs.map(f => gibsKey(Math.min(f.ms, tope))))) { const t = o.url(key);
+      for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) jobs.push(img(t.replace("{z}", z).replace("{x}", x).replace("{y}", y))); } }
+  if (TIEMPO.incl.est && layer && map.hasLayer(layer) && stations.length) jobs.push(async () => { datosMomento(); await MOM.carga?.p; });
+  return jobs;
 }
 // NASA GOES infrared / GeoColor at the bar's time: one tile layer per image (the last 6 kept), each shown only once all its tiles
 // have arrived and blended over the previous one in 0.4 s, and the next image loaded ahead, so the replay never flashes
