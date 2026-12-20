@@ -27,6 +27,7 @@ const fmt = (n, d = 1) => Number(n).toLocaleString("es-CO", {maximumFractionDigi
 const LS = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
 
 let mlP = null, m = null, el = null, O = null, cuen = null, timer = 0, sigs = {}, base = LS("satTolima.lluvia3d.base") || "sat", pop = null, mks = [];
+const DEM_Z = 11;   // relief detail up to zoom 11 (~75 m): enough for this view, and the terrain stops reshaping once loaded
 const EXAG = 1;   // relief always at true height (Jack 2026-12-20: no exaggeration slider)
 const loadML = () => mlP ||= new Promise((ok, ko) => {
   if (window.maplibregl) return ok();
@@ -37,9 +38,9 @@ function estilo(){
   const b = BASES.find(x => x.id === base) || BASES[0];
   return {version:8, sources:{
       base:{type:"raster", tiles:[b.t], tileSize:256, maxzoom:b.z, attribution:b.a},
-      dem:{type:"raster-dem", tiles:TERR, encoding:"terrarium", tileSize:256, maxzoom:12,
+      dem:{type:"raster-dem", tiles:TERR, encoding:"terrarium", tileSize:256, maxzoom:DEM_Z,
         attribution:'Relieve: <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Mapzen/AWS Terrain Tiles</a>'},
-      hs:{type:"raster-dem", tiles:TERR, encoding:"terrarium", tileSize:256, maxzoom:12}},
+      hs:{type:"raster-dem", tiles:TERR, encoding:"terrarium", tileSize:256, maxzoom:DEM_Z}},
     layers:[{id:"fondo", type:"background", paint:{"background-color":b.f}},
       {id:"base", type:"raster", source:"base", paint:{"raster-fade-duration":250, ...(b.id === "sat" ? {"raster-saturation":-.2} : {})}},
       {id:"hs", type:"hillshade", source:"hs", paint:{"hillshade-exaggeration":.35, "hillshade-shadow-color":"#1d2430"}},
@@ -70,7 +71,7 @@ function contenido(c){
 function columnas(st){
   const h = 0.0045;
   return {type:"FeatureCollection", features:st.map(s => { const k = h / Math.cos(s.lat * Math.PI / 180);
-    return {type:"Feature", properties:{n:s.name, mun:s.mun, mm:s.rain, c:O.colorMm(s.rain), h:Math.max(150, Math.min(s.rain, 150) * 80)},
+    return {type:"Feature", properties:{n:s.name, mun:s.mun, v:s.ventana || "", mm:s.rain, c:O.colorMm(s.rain), h:Math.max(150, Math.min(s.rain, 150) * 80)},
       geometry:{type:"Polygon", coordinates:[[[s.lon - k, s.lat - h], [s.lon + k, s.lat - h], [s.lon + k, s.lat + h], [s.lon - k, s.lat + h], [s.lon - k, s.lat - h]]]}}; })};
 }
 // tile layers (GeoColor, infrared, IMERG): one MapLibre layer per picture (GOES time), kept loaded and switched by opacity,
@@ -165,7 +166,7 @@ function cuencas(){ if (!m || !window.Cuencas) return null;
 function clic(e){
   const f = m.getLayer("c-est") && m.queryRenderedFeatures(e.point, {layers:["c-est"]})[0];
   if (f) { const p = f.properties; pop?.remove();
-    pop = new maplibregl.Popup({maxWidth:"260px"}).setLngLat(e.lngLat).setHTML(`<b>${esc(p.n)}</b><br>${esc(p.mun)}<br>Lluvia en la ventana del tablero: <b>${fmt(p.mm)} mm</b>`).addTo(m); return; }
+    pop = new maplibregl.Popup({maxWidth:"260px"}).setLngLat(e.lngLat).setHTML(`<b>${esc(p.n)}</b><br>${esc(p.mun)}<br>Lluvia en ${esc(p.v || "la ventana del tablero")}: <b>${fmt(p.mm)} mm</b>`).addTo(m); return; }
   // a quebrada or POMCA has its own popup (cuencas.js); otherwise the municipio that was tapped
   if (m.queryRenderedFeatures(e.point).some(x => x.layer.id.startsWith("cu-"))) return;
   const mu = munEn(e.lngLat); if (!mu) return;
@@ -183,24 +184,59 @@ function munEn(ll){
 }
 // ---------- tiles of all of Tolima loaded ahead into the browser cache (base map + relief), so moving around does not show
 // tiles appearing one by one; zoom 7 to 11 (zoom 10 on phones), about 450 small images, done once per base map and session
-const precargado = new Set();
+const precargado = new Set(), MOS = {}, TOL = {W:-76.2, E:-74.3, S:2.75, N:5.45};
+const tx = (lon, z) => Math.floor((lon + 180) / 360 * 2 ** z), ty = (lat, z) => { const r = lat * Math.PI / 180; return Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * 2 ** z); };
+const lonOf = (x, z) => x / 2 ** z * 360 - 180, latOf = (y, z) => { const n = Math.PI - 2 * Math.PI * y / 2 ** z; return 180 / Math.PI * Math.atan(Math.sinh(n)); };
+// relief tiles of all Tolima (zoom 7 to DEM_Z) read ahead into the browser cache, so the terrain does not reshape while moving
 function precarga(){
-  const b = BASES.find(x => x.id === base) || BASES[0], zmax = innerWidth < 700 ? 10 : 11, W = -76.2, E = -74.3, S = 2.75, N = 5.45;
-  const tx = (lon, z) => Math.floor((lon + 180) / 360 * 2 ** z), ty = (lat, z) => { const r = lat * Math.PI / 180; return Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * 2 ** z); };
+  if (precargado.has("dem")) return; precargado.add("dem");
   const urls = [];
-  for (const [k, t, zmx] of [["dem", TERR[0], Math.min(zmax, 12)], ["base:" + b.id, b.t, Math.min(zmax, b.z)]]) {
-    if (precargado.has(k)) continue; precargado.add(k);
-    for (let z = 7; z <= zmx; z++) for (let x = tx(W, z); x <= tx(E, z); x++) for (let y = ty(N, z); y <= ty(S, z); y++)
-      urls.push(t.replace("{z}", z).replace("{x}", x).replace("{y}", y)); }
-  let i = 0; const next = () => { if (i >= urls.length || el.hidden) return; const u = urls[i++];
-    fetch(u, {mode:"cors", priority:"low"}).catch(() => {}).finally(() => setTimeout(next, 20)); };
-  for (let k = 0; k < 4; k++) next();
+  for (let z = 7; z <= DEM_Z; z++) for (let x = tx(TOL.W, z); x <= tx(TOL.E, z); x++) for (let y = ty(TOL.N, z); y <= ty(TOL.S, z); y++)
+    urls.push(TERR[0].replace("{z}", z).replace("{x}", x).replace("{y}", y));
+  let i = 0; const next = () => { if (i >= urls.length || el.hidden) { if (i < urls.length) precargado.delete("dem"); return; } const u = urls[i++];
+    fetch(u, {mode:"cors", priority:"low"}).catch(() => {}).finally(() => setTimeout(next, 10)); };
+  for (let k = 0; k < 6; k++) next();
+}
+// The whole of Tolima as ONE picture of the base map (Jack 2026-12-20: "download all the tiles relevant to Tolima"): the tiles of one
+// zoom (11 on computers, 10 on phones) are joined once into a single image laid over the relief, so inside Tolima nothing loads or
+// swaps while moving; the normal tiles stay outside Tolima and only come back on top when zoomed in close (zoom 12.5 or more).
+async function mosaico(){
+  const b = BASES.find(x => x.id === base) || BASES[0], id = b.id;
+  if (MOS[id]?.url) return ponMosaico(id);
+  if (MOS[id]) return; MOS[id] = {};
+  let z = innerWidth < 700 ? 10 : 11;
+  const gl = m.getCanvas().getContext("webgl2") || m.getCanvas().getContext("webgl"), max = gl?.getParameter(gl.MAX_TEXTURE_SIZE) || 4096;
+  while (z > 8 && Math.max(tx(TOL.E, z) - tx(TOL.W, z) + 1, ty(TOL.S, z) - ty(TOL.N, z) + 1) * 256 > max) z--;
+  const x0 = tx(TOL.W, z), x1 = tx(TOL.E, z), y0 = ty(TOL.N, z), y1 = ty(TOL.S, z);
+  const cv = document.createElement("canvas"); cv.width = (x1 - x0 + 1) * 256; cv.height = (y1 - y0 + 1) * 256;
+  const cx = cv.getContext("2d"); cx.fillStyle = b.f; cx.fillRect(0, 0, cv.width, cv.height);
+  const jobs = []; for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) jobs.push([x, y]);
+  let i = 0, ok = 0;
+  const uno = async () => { while (i < jobs.length) { const [x, y] = jobs[i++];
+    try { const r = await fetch(b.t.replace("{z}", z).replace("{x}", x).replace("{y}", y), {mode:"cors"}); if (!r.ok) continue;
+      const im = await createImageBitmap(await r.blob()); cx.drawImage(im, (x - x0) * 256, (y - y0) * 256); ok++; } catch (e) {} } };
+  await Promise.all(Array.from({length:6}, uno));
+  if (ok < jobs.length * .9) { delete MOS[id]; return; }   // too many tiles missing: keep the normal tiles, try again next time
+  const blob = await new Promise(r => cv.toBlob(r, "image/jpeg", .9)); if (!blob) { delete MOS[id]; return; }
+  MOS[id] = {url:URL.createObjectURL(blob), coords:[[lonOf(x0, z), latOf(y0, z)], [lonOf(x1 + 1, z), latOf(y0, z)], [lonOf(x1 + 1, z), latOf(y1 + 1, z)], [lonOf(x0, z), latOf(y1 + 1, z)]], z};
+  ponMosaico(id);
+}
+function ponMosaico(id){
+  if (!m || id !== base || !MOS[id]?.url || !m.getLayer("base")) return;
+  for (const l of ["base-cerca", "tolbase"]) if (m.getLayer(l)) m.removeLayer(l);
+  if (m.getSource("tolbase")) m.removeSource("tolbase");
+  const sat = id === "sat" ? {"raster-saturation":-.2} : {};
+  m.addSource("tolbase", {type:"image", url:MOS[id].url, coordinates:MOS[id].coords});
+  m.addLayer({id:"tolbase", type:"raster", source:"tolbase", paint:{"raster-fade-duration":0, ...sat}}, "hs");
+  m.addLayer({id:"base-cerca", type:"raster", source:"base", minzoom:12.5, paint:{"raster-fade-duration":250, ...sat}}, "hs");
 }
 function setBase(id){ base = id; LS("satTolima.lluvia3d.base", id); el.querySelectorAll(".l3bs button").forEach(b => b.classList.toggle("on", b.dataset.b === id));
   const b = BASES.find(x => x.id === id);
+  for (const l of ["base-cerca", "tolbase"]) if (m.getLayer(l)) m.removeLayer(l);
+  if (m.getSource("tolbase")) m.removeSource("tolbase");
   m.removeLayer("base"); m.removeSource("base"); m.addSource("base", {type:"raster", tiles:[b.t], tileSize:256, maxzoom:b.z, attribution:b.a});
   m.addLayer({id:"base", type:"raster", source:"base", paint:{"raster-fade-duration":250, ...(b.id === "sat" ? {"raster-saturation":-.2} : {})}}, "hs");
-  m.setPaintProperty("fondo", "background-color", b.f); precarga();
+  m.setPaintProperty("fondo", "background-color", b.f); mosaico();
   if (m.getLayer("mun")) m.setPaintProperty("mun", "line-color", id === "sat" || id === "osc" ? "#ffffff" : "#17221f"); }
 
 function build(){
@@ -275,6 +311,7 @@ async function open(opts){
     m.on("click", clic);
     m.on("mousemove", e => { const on = (m.getLayer("c-est") && m.queryRenderedFeatures(e.point, {layers:["c-est"]}).length) || munEn(e.lngLat); m.getCanvas().style.cursor = on ? "pointer" : ""; });
     await new Promise(ok => m.style?._loaded ? ok() : m.once("style.load", ok));
+    mosaico();
     // cuencas follow the tablero layer: on there → on here
     const cu = O.capas.find(x => x.tipo === "cuencas"); if (cu && encendida(cu)) cuencas()?.toggle(true);
   } else { m.resize(); m.jumpTo(view); const cu = O.capas.find(x => x.tipo === "cuencas"); if (cu && cuen && cuen.on !== encendida(cu)) cuen.toggle(encendida(cu)); }

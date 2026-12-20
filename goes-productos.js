@@ -320,7 +320,7 @@
       refresh(); timer = setInterval(() => { if (!document.hidden) refresh(); }, 5 * 6e4);
       map.on("click", click); map.on("contextmenu", click);
     }
-    function parar(){ clearInterval(timer); timer = null; if (play || st.cargando) setPlay(false); map.off("click", click); map.off("contextmenu", click); if (box) box.hidden = true; }
+    function parar(){ clearInterval(timer); timer = null; if (play || st.cargando) setPlay(false); map.off("click", click); map.off("contextmenu", click); if (box) box.hidden = true; subs.forEach(f => f("parar")); }
     return {capas, ensure, frames, draw,
       cur:() => cur, live:() => st.live, horas:() => st.horas, playing:() => !!play || !!st.cargando, play:setPlay,
       set(t){ if (play || st.cargando) setPlay(false); if (t == null) st.live = true; else { st.t = t; st.live = false; } return ensure().then(draw); },
