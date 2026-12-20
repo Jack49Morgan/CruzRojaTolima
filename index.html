@@ -4840,7 +4840,7 @@ const INFO = {
     `<p>Las <b>cuencas oficiales</b> del Tolima según <a href="https://sia.cortolima.gov.co" target="_blank" rel="noopener">CORTOLIMA</a>, la misma fuente de la vista 3D del simulacro del Combeima:</p>
      <ul><li><b>Límite de los 24 POMCA del Tolima</b>, adoptados y sin adoptar (Plan de Ordenamiento y Manejo de Cuenca Hidrográfica), línea azul oscura con el nombre de la cuenca.</li>
      <li><b>Ríos y quebradas</b>: de lejos, solo los ríos principales; al acercarse, también las quebradas afluentes (zoom 11 o más). Los nombres de los ríos aparecen en azul cursiva sobre el río.</li></ul>
-     <p>En el Combeima los drenajes son los oficiales de Cortolima (1:25.000). El servidor de Cortolima no responde desde el 20 de diciembre de 2026, así que en el resto del Tolima los ríos y quebradas vienen por ahora de <b>OpenStreetMap</b> (menos completos); se cambiarán por los oficiales cuando el servidor vuelva.</p>
+     <p>Por ahora solo están los ríos y quebradas oficiales del <b>Combeima</b>: el servidor de Cortolima no responde desde el 20 de diciembre de 2026; los del resto del Tolima se agregarán cuando vuelva.</p>
      <p>Toque un río, una quebrada o un POMCA para ver su nombre. Combina bien con las <b>nubes GOES</b> y los <b>rayos GLM</b>: se ve qué cuencas están recibiendo la tormenta.</p>
      <p>Con el botón <b>🏞️ POMCA</b> (arriba a la derecha) se prende o apaga cada POMCA, los ríos principales y las quebradas. El botón <b>3D</b> del mapa muestra las cuencas sobre el relieve junto con la lluvia, las nubes y los rayos; en <b>Planificación de operativo</b> y en <b>Análisis</b>, la vista 3D tiene el botón <b>🏞️ Cuencas</b>.</p>`],
   vias: ["Vías (OpenStreetMap)",
@@ -4992,7 +4992,7 @@ function initLluvia3D(map, capa){
     {k:"glm", tipo:"glm", layer:SAT.glm?.layer, n:"GOES-19 · rayos GLM en vivo (últimos 10 min)"},
     ...(GOESCTL ? GoesProd.ORDER.map(k => ({k:"g-" + k, tipo:GoesProd.P[k].glm ? "glm" : "img", goes:true, layer:GOESCTL.capas[k],
       n:`${GoesProd.P[k].n} (NOAA)`, ley:GoesProd.ley3d(k)})) : []),
-    {k:"cuencas", tipo:"cuencas", layer:capa("cuencas"), n:"Cuencas POMCA, ríos y quebradas"}].filter(c => c.layer);
+    {k:"cuencas", tipo:"cuencas", layer:capa("cuencas"), n:"Cuencas POMCA, ríos y quebradas (Cortolima)"}].filter(c => c.layer);
   const ctl = L.control({position:"topleft"});
   ctl.onAdd = () => {
     const d = L.DomUtil.create("div", "leaflet-bar l3d"), a = L.DomUtil.create("a", "", d);
@@ -5105,7 +5105,7 @@ function renderMap(){
         [`Cierres viales (INVÍAS) ${infoBtn("cierres", "cierres viales")}`, buildCierresLayer(), "cierres"]]],
       ["Terreno", [
         [`Relieve (sombreado) ${infoBtn("altitud", "relieve y altitud")}`, buildReliefLayer(), "relieve"],
-        ...(window.Cuencas ? [[`Cuencas POMCA, ríos y quebradas ${infoBtn("cuencas", "cuencas")}`, Cuencas.leaflet(), "cuencas"]] : [])]],
+        ...(window.Cuencas ? [[`Cuencas POMCA, ríos y quebradas (Cortolima) ${infoBtn("cuencas", "cuencas")}`, Cuencas.leaflet(), "cuencas"]] : [])]],
       ["Investigación", [
         [`Sismos M4+ (elija las fechas) ${infoBtn("sismos", "sismos")}`, buildEqLayer(), "eq"],
         [`Movimientos en masa (SGC, ${MOVMASA.length}) ${infoBtn("movmasa", "movimientos en masa")}`, buildMovLayer(), "movmasa"],

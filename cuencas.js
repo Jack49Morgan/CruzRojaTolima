@@ -2,13 +2,13 @@
    en el tablero (index.html, capa de Leaflet) y en la vista 3D compartida (edif3d.js: Planificación y Análisis, botón 🏞️ Cuencas).
    Datos: data/cuencas/indice.json (límites POMCA + corriente principal de cada microcuenca, todo el Tolima) y
    data/cuencas/szh/<subzona>.json (microcuencas y todos los afluentes de una subzona hidrográfica, solo al acercarse).
-   Se reconstruyen con tools/cuencas_tolima.py. Mientras el servidor de Cortolima no responde, los ríos y quebradas fuera
-   del Combeima vienen de OpenStreetMap (tools/cuencas_osm.py → szh/p<CODPOMCA>.json). Mismas fuentes que el simulacro del Combeima (simulacro3d.js).
+   Se reconstruyen con tools/cuencas_tolima.py. (tools/cuencas_osm.py puede agregar ríos de OpenStreetMap, pero Jack
+   pidió solo datos oficiales: no se usa por ahora.) Mismas fuentes que el simulacro del Combeima (simulacro3d.js).
    Uso: Cuencas.leaflet() → L.LayerGroup · Cuencas.ml(mapLibreMap, host) → {toggle(v), on, refresh()} */
 (() => {
 "use strict";
 const D = "data/cuencas/";
-const FUENTE = 'Cuencas: <a href="https://sia.cortolima.gov.co" target="_blank" rel="noopener">CORTOLIMA</a> (límites de POMCA, drenajes 1:25.000 del Combeima); otros ríos y quebradas: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>';
+const FUENTE = 'Cuencas: <a href="https://sia.cortolima.gov.co" target="_blank" rel="noopener">CORTOLIMA</a> (límites de POMCA y drenajes 1:25.000)';
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;"}[c]));
 const fmt = (n, d = 0) => Number(n).toLocaleString("es-CO", {maximumFractionDigits:d});
 const getJSON = async u => { const r = await fetch(u); if (!r.ok) throw new Error(u + ": " + r.status); return r.json(); };

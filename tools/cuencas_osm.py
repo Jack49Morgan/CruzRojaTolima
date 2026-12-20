@@ -1,3 +1,4 @@
+# NO SE USA POR AHORA (Jack 2026-12-20: solo datos oficiales de Cortolima).
 # Ríos y quebradas de OpenStreetMap para los POMCA del Tolima, mientras sia.cortolima.gov.co (drenajes 1:25.000) no responde.
 # Cuando Cortolima vuelva, tools/cuencas_tolima.py reconstruye todo con los drenajes oficiales y estos archivos quedan sin uso.
 # Entrada: waterways.gpkg del export de OSM de HOT para Colombia (ODbL):
