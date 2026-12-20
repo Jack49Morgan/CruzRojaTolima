@@ -84,7 +84,7 @@ function htmlMc(f, pom){ const p = f.properties;
     + (p.n1 ? `<br>Subcuenca: ${esc(p.n1)}` : "") + (p.n2 && p.n2 !== p.n ? `<br>Cuenca de: ${esc(p.n2)}` : "")
     + `<br>Código: ${esc(p.cod)} · ${fmt(p.km2, p.km2 < 10 ? 1 : 0)} km²` + (pom ? `<br>POMCA ${esc(pom.properties.nom)}` : ""); }
 function htmlRio(f){ const p = f.properties;
-  return `<b>${esc(p.n || "Corriente sin nombre")}</b><br>${p.o === 1 ? "Corriente principal de la microcuenca" : "Afluente"} · código ${esc(p.cod)}`; }
+  return `<b>${esc(p.n || "Corriente sin nombre")}</b><br>${p.o === 1 ? "Corriente principal" : "Afluente"} · código ${esc(p.cod)}${p.pom ? `<br>POMCA ${esc(p.pom)}` : ""}`; }
 const nota = `<br><span style="color:#666;font-size:11px">${FUENTE}</span>`;
 
 // ================= Leaflet (tablero) =================
@@ -115,7 +115,7 @@ function leaflet(){
     // general view: main stream of each microcuenca for the whole department
     if (z < zDet) { if (!g.hasLayer(riosL)) g.addLayer(riosL); } else if (g.hasLayer(riosL)) g.removeLayer(riosL);
     for (const [cod, d] of det) { const on = quiero.has(cod);
-      if (on !== g.hasLayer(d.mc)) on ? g.addLayer(d.mc) : g.removeLayer(d.mc);
+      // (microcuencas are not drawn: Jack 2026-12-20, only the POMCA outline and its streams)
       const af = on && z >= zAfl; if (af !== g.hasLayer(d.afl)) af ? g.addLayer(d.afl) : g.removeLayer(d.afl);
       if (on !== g.hasLayer(d.pri)) on ? g.addLayer(d.pri) : g.removeLayer(d.pri); }
     for (const cod of quiero) if (!det.has(cod) && !carg.has(cod)) { carg.add(cod);
@@ -128,7 +128,7 @@ function leaflet(){
     etiquetasMc(z, B);
   }
   function etiquetasMc(z, B){
-    mcLabs.clearLayers(); if (z < 13) return;
+    mcLabs.clearLayers(); return;   // microcuencas not drawn (Jack 2026-12-20)
     let n = 0;
     for (const [, {d, mc}] of det) { if (!g.hasLayer(mc)) continue;
       for (const f of d.mc.features) { if (n > 60 || !cruza(f._b, B) || !f.properties.n || apagada(f.properties.pom)) continue;
@@ -154,10 +154,7 @@ function leaflet(){
         if (p.x < b.min.x - 6 || p.x > b.max.x + 6 || p.y < b.min.y - 6 || p.y > b.max.y + 6) return;
         if (!apagada(l.feature.properties.pom) && l._containsPoint(p)) html = htmlRio(l.feature); }); }
     let pom = pomcaEn(I, x, y); if (pom && apagada(pom.properties.nom)) pom = null;
-    if (!html) for (const [, x2] of det) { if (html || !g.hasLayer(x2.mc)) continue;
-      const f = x2.d.mc.features.find(f => !apagada(f.properties.pom) && x >= f._b[0] && x <= f._b[2] && y >= f._b[1] && y <= f._b[3] && inPoly(x, y, f.geometry));
-      if (f) html = htmlMc(f, pom); }
-    if (!html && pom && z < zDet + 2) html = htmlPomca(pom);
+    if (!html && pom) html = htmlPomca(pom);
     if (!html) return;
     ev.stopPropagation(); L.popup({maxWidth:300}).setLatLng(ll).setContent(html + nota).openOn(map);
   }
@@ -186,7 +183,7 @@ function ml(m, host, opts = {}){
   let on = false; try { on = localStorage.getItem("satTolima.cuencas3d") === "1"; } catch (e) {}
   let I = null, labs = [], pop = null, t = 0;
   const cargadas = new Set(), MC = {type:"FeatureCollection", features:[]}, DR = {type:"FeatureCollection", features:[]};
-  const LAYERS = ["cu-mc-f", "cu-mc-l", "cu-dr2", "cu-dr1-h", "cu-dr1", "cu-rios", "cu-pom-h", "cu-pom"];
+  const LAYERS = ["cu-dr2", "cu-dr1-h", "cu-dr1", "cu-rios", "cu-pom-h", "cu-pom"];
   const antes = () => opts.antes?.() ?? (m.getLayer("edif") ? "edif" : undefined);
   // POMCA switched off are left out of every layer
   const filtro = base => { const off = ["!", ["in", ["get", "pom"], ["literal", [...OFF]]]]; return base ? ["all", base, off] : off; };
@@ -205,8 +202,7 @@ function ml(m, host, opts = {}){
       m.addSource("cu-rios", {type:"geojson", data:I ? I.rios : MC});
       m.addSource("cu-mc", {type:"geojson", data:MC}); m.addSource("cu-dr", {type:"geojson", data:DR});
       const b = antes(), vis = {visibility:on ? "visible" : "none"};
-      m.addLayer({id:"cu-mc-f", type:"fill", source:"cu-mc", layout:vis, paint:{"fill-color":["get", "c"], "fill-opacity":.16}}, b);
-      m.addLayer({id:"cu-mc-l", type:"line", source:"cu-mc", layout:vis, paint:{"line-color":["get", "c"], "line-width":["interpolate", ["linear"], ["zoom"], 9, .6, 13, 1.6], "line-opacity":.9}}, b);
+      // (microcuencas are not drawn: Jack 2026-12-20, only the POMCA outline and its streams)
       m.addLayer({id:"cu-dr2", type:"line", source:"cu-dr", filter:["!=", ["get", "o"], 1], minzoom:10.5, layout:{...vis, "line-cap":"round", "line-join":"round"},
         paint:{"line-color":"#9fdcff", "line-width":["interpolate", ["linear"], ["zoom"], 10.5, .6, 14, 1.8], "line-opacity":.9}}, b);
       m.addLayer({id:"cu-dr1-h", type:"line", source:"cu-dr", filter:["==", ["get", "o"], 1], layout:{...vis, "line-cap":"round", "line-join":"round"},
@@ -246,8 +242,8 @@ function ml(m, host, opts = {}){
     const {lng:x, lat:y} = e.lngLat; let pom = pomcaEn(I, x, y); if (pom && apagada(pom.properties.nom)) pom = null;
     let html = null;
     if (fs.length) html = htmlRio({properties:fs[0].properties});
-    else { const f = MC.features.find(f => !apagada(f.properties.pom) && x >= f._b[0] && x <= f._b[2] && y >= f._b[1] && y <= f._b[3] && inPoly(x, y, f.geometry));
-      html = f ? htmlMc(f, pom) : pom ? htmlPomca(pom) : null; }
+    else {
+      html = pom ? htmlPomca(pom) : null; }
     if (!html || (opts.ocupado && opts.ocupado(e))) return;
     pop?.remove(); pop = new maplibregl.Popup({maxWidth:"300px"}).setLngLat(e.lngLat).setHTML(html + nota).addTo(m);
   }
@@ -271,7 +267,7 @@ function ml(m, host, opts = {}){
     toggle(v){ on = v ?? !on; try { localStorage.setItem("satTolima.cuencas3d", on ? "1" : "0"); } catch (e) {} capas(); vis(); opts.onToggle?.(on); if (on) cargar(); else pop?.remove(); return on; },
     // after a style change (base map with setStyle): sources are gone, add them again
     refresh(){ capas(); vis(); if (on) cargar(); },
-    leyenda: () => on ? [{n:"Límite de POMCA (Cortolima)", line:true, c:"#0d3b8c", w:3}, {n:"Microcuencas 1:25.000 (color por tramo de subcuenca)", c:"#26a69a", f:.2},
+    leyenda: () => on ? [{n:"Límite de POMCA (Cortolima)", line:true, c:"#0d3b8c", w:3}, 
       {n:"Corriente principal de cada microcuenca", line:true, c:"#3fb6ff", w:3}, {n:"Afluentes (desde zoom 10,5)", line:true, c:"#9fdcff", w:1.5}] : []
   };
   opts.onToggle?.(on); caja.hidden = !on; if (on) { capas(); cargar(); }

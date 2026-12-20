@@ -70,7 +70,7 @@ function columnas(st){
 function quitar(k){ for (const id of [k, k + "-h", k + "-l"]) if (m.getLayer(id)) m.removeLayer(id); if (m.getSource(k)) m.removeSource(k);
   if (k === "c-est") { mks.forEach(x => x.remove()); mks = []; } }
 function poner(c, x){
-  const id = "c-" + c.k, bajo = m.getLayer("cu-mc-f") ? "cu-mc-f" : "marca";   // draped rain goes under the cuencas
+  const id = "c-" + c.k, bajo = m.getLayer("cu-dr2") ? "cu-dr2" : "marca";   // draped rain goes under the cuencas
   if (c.tipo === "tiles") { quitar(id); m.addSource(id, {type:"raster", tiles:[x.url], tileSize:256, maxzoom:x.max});
     m.addLayer({id, type:"raster", source:id, paint:{"raster-opacity":Math.min(.85, x.op + .1), "raster-fade-duration":0}}, bajo); }
   else if (c.tipo === "img") { if (m.getSource(id) && m.getSource(id).updateImage) m.getSource(id).updateImage({url:x.url, coordinates:x.coords});
