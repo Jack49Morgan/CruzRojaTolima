@@ -98,6 +98,7 @@ details summary{cursor:pointer;font-weight:600}
 .s3ui{position:absolute;z-index:5;left:10px;top:52px;display:flex;flex-direction:column;gap:6px;max-width:300px}
 .s3vis{background:#fffffff2;border-radius:8px;padding:5px 7px;font-size:12px;box-shadow:0 1px 4px #0003;display:flex;flex-wrap:wrap;gap:4px;align-items:center}
 .s3vis button{border:1px solid #c9ced6;background:#fff;border-radius:6px;padding:2px 7px;font:500 12px var(--sans);cursor:pointer}
+.s3rel input{width:110px;accent-color:#1d2430}.s3rel span{min-width:30px;font-weight:600}
 .s3vis button.on{background:#1d2430;border-color:#1d2430;color:#fff}
 .s3ley{background:#fffffff2;border-radius:8px;padding:6px 8px;font-size:11.5px;line-height:1.45;box-shadow:0 1px 4px #0003}
 .s3ley summary{cursor:pointer;font-weight:700}
@@ -194,7 +195,7 @@ details summary{cursor:pointer;font-weight:600}
     </div>
   </aside>
 </div>
-<script src="simulacro3d.js?v=1"></script>
+<script src="simulacro3d.js?v=1b"></script>
 <script>
 (() => {
 "use strict";
@@ -623,7 +624,7 @@ function fuentes(){
     `<b>Cuenca</b>: Cortolima (sia.cortolima.gov.co): límite del POMCA río Coello adoptado (metodología MADS 2013), ${CU.microcuencas.features.length} microcuencas del Combeima (SZH 1:25.000, 2022) y ${CU.drenajes.features.length} quebradas y tributarios (drenajes 1:25.000).`,
     `<b>Rayos</b>: NOAA GOES-16 GLM (destellos L2), bucket abierto noaa-goes16 en AWS, ${RAYOS.f.length} destellos del 20 al 24 sep en el centro del Tolima.`,
     `<b>Suelo y atmósfera</b>: ERA5 (ECMWF/Copernicus) por hora, celda de 0,25° (unos 28 km), copia de NSF NCAR en AWS: humedad del suelo en 3 capas y CAPE.`,
-    `<b>Relieve 3D</b>: Mapzen/AWS Terrain Tiles (unos 30 m), exagerado 1,8×. Poblados: OpenStreetMap.`,
+    `<b>Relieve 3D</b>: Mapzen/AWS Terrain Tiles (unos 30 m), exagerado 1,8× por defecto (se ajusta de 1× a 3× en la vista 3D). Poblados: OpenStreetMap.`,
     `<b>Impacto</b>: UNGRD (consolidado de emergencias) y Noticias RCN.`,
     `<b>Límites</b>: IDEAM publica nivel, no caudal. Las estaciones del cañón alto (Juntas, El Silencio) no tienen datos de esa noche y Batallón Rooke marcó 0 todo el tiempo (sensor dañado, en gris). No hay imágenes de radar (SAR) libres sin cuenta para esas fechas. Los radares meteorológicos de IDEAM con datos esa noche (Barrancabermeja, Guaviare, Munchique) están a más de 290 km: no ven el cañón. ERA5 es demasiado gruesa para la lluvia de una tormenta local, por eso aquí solo se usa para el suelo y la inestabilidad.`].map(s => `<li>${s}</li>`).join("");
   $("#impacto").innerHTML = [["Personas afectadas", "2.000 (UNGRD)"], ["Viviendas destruidas o averiadas", "259 (UNGRD)"], ["Viviendas arrastradas", "23 (reporte preliminar, RCN)"],
