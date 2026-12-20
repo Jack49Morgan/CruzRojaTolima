@@ -2,12 +2,13 @@
    en el tablero (index.html, capa de Leaflet) y en la vista 3D compartida (edif3d.js: Planificación y Análisis, botón 🏞️ Cuencas).
    Datos: data/cuencas/indice.json (límites POMCA + corriente principal de cada microcuenca, todo el Tolima) y
    data/cuencas/szh/<subzona>.json (microcuencas y todos los afluentes de una subzona hidrográfica, solo al acercarse).
-   Se reconstruyen con tools/cuencas_tolima.py. Mismas fuentes que el simulacro del Combeima (simulacro3d.js).
+   Se reconstruyen con tools/cuencas_tolima.py. Mientras el servidor de Cortolima no responde, los ríos y quebradas fuera
+   del Combeima vienen de OpenStreetMap (tools/cuencas_osm.py → szh/p<CODPOMCA>.json). Mismas fuentes que el simulacro del Combeima (simulacro3d.js).
    Uso: Cuencas.leaflet() → L.LayerGroup · Cuencas.ml(mapLibreMap, host) → {toggle(v), on, refresh()} */
 (() => {
 "use strict";
 const D = "data/cuencas/";
-const FUENTE = 'Cuencas: <a href="https://sia.cortolima.gov.co" target="_blank" rel="noopener">CORTOLIMA</a> (límites de POMCA, microcuencas y drenajes 1:25.000)';
+const FUENTE = 'Cuencas: <a href="https://sia.cortolima.gov.co" target="_blank" rel="noopener">CORTOLIMA</a> (límites de POMCA, drenajes 1:25.000 del Combeima); otros ríos y quebradas: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>';
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;"}[c]));
 const fmt = (n, d = 0) => Number(n).toLocaleString("es-CO", {maximumFractionDigits:d});
 const getJSON = async u => { const r = await fetch(u); if (!r.ok) throw new Error(u + ": " + r.status); return r.json(); };
@@ -48,9 +49,23 @@ function prep(d, I){
   const dePom = {};
   for (const f of d.mc.features) { const p = f.properties; p.c = colorDe(p.cod); p.km2 = polys(f.geometry).reduce((s, q) => s + ringArea(q[0]), 0); f._b = bbox(f.geometry);
     f._lab = etiquetaPt(f.geometry); const pm = f._lab && pomcaEn(I, f._lab[0], f._lab[1]); p.pom = pm ? pm.properties.nom : ""; dePom[p.cod] = p.pom; }
-  for (const f of d.dr.features) { f._b = bbox(f.geometry); const c = f.properties.cod; f.properties.pom = dePom[c] ?? dePom[String(c).split(".").slice(0, 3).join(".")] ?? ""; }
+  for (const f of d.dr.features) { f._b = bbox(f.geometry); const p = f.properties, c = p.cod;
+    p.pom = p.pcod ? (pomPorCod(I, p.pcod) || "") : dePom[c] ?? dePom[String(c).split(".").slice(0, 3).join(".")] ?? "";
+    if (!p.pom) { const v = mitad(f.geometry), pm = pomcaEn(I, v[0], v[1]); p.pom = pm ? pm.properties.nom : ""; } }
   return d;
 }
+const pomPorCod = (I, cod) => I.pomca.features.find(f => f.properties.cod === cod)?.properties.nom;
+// main rivers and tributaries (quebradas) can be switched off too, everywhere (remembered on this device)
+const VER = {rios:true, afl:true}; try { Object.assign(VER, JSON.parse(localStorage.getItem("satTolima.cuencas.ver") || "{}")); } catch (e) {}
+function ponerVer(k, v){ VER[k] = v; try { localStorage.setItem("satTolima.cuencas.ver", JSON.stringify(VER)); } catch (e) {} oyentes.forEach(f => f()); }
+const lineaVisible = p => !apagada(p.pom) && (p.o === 1 ? VER.rios : VER.afl);
+// river label point: middle vertex of the longest part
+const mitad = g => { const ps = g.type === "LineString" ? [g.coordinates] : g.coordinates; let b = ps[0]; for (const q of ps) if (q.length > b.length) b = q; return b[Math.floor(b.length / 2)]; };
+const esQda = n => /^(quebrada|ca[ñn]o|zanj[oó]n|arroyo|chorro)\b/i.test(n || "");
+const etqRio = n => /^r[ií]o\b/i.test(n) || esQda(n) ? n : "Río " + n;
+// map labels only for rivers (names "Río …"), never closer than ~140 px to another label
+const esRio = p => p.o === 1 && p.n && !esQda(p.n);
+const lejos = (pts, x, y) => pts.every(([a, b]) => (a - x) ** 2 + (b - y) ** 2 > 140 * 140);
 // ---- POMCA on/off, shared by the tablero and the 3D views and remembered on this device (names of the ones switched off)
 const OFF = new Set(); try { for (const n of JSON.parse(localStorage.getItem("satTolima.cuencas.off") || "[]")) OFF.add(n); } catch (e) {}
 const oyentes = new Set();
@@ -61,31 +76,33 @@ function todas(on, I){ OFF.clear(); if (!on) for (const f of I.pomca.features) O
 async function panelPomcas(el){
   const I = await pomcas();
   const fs = [...I.pomca.features].sort((a, b) => a.properties.nom.localeCompare(b.properties.nom, "es"));
-  const pintar = () => { el.innerHTML = `<div class="cup-h"><b>POMCA</b><span><button type="button" data-t="1">Todas</button><button type="button" data-t="0">Ninguna</button></span></div>`
+  const pintar = () => { el.innerHTML = `<div class="cup-v"><label><input type="checkbox" data-v="rios"${VER.rios ? " checked" : ""}> Ríos principales</label><label><input type="checkbox" data-v="afl"${VER.afl ? " checked" : ""}> Quebradas (afluentes)</label></div><div class="cup-h"><b>POMCA</b><span><button type="button" data-t="1">Todas</button><button type="button" data-t="0">Ninguna</button></span></div>`
     + fs.map(f => `<label><input type="checkbox" data-n="${esc(f.properties.nom)}"${apagada(f.properties.nom) ? "" : " checked"}> ${esc(f.properties.nom)}</label>`).join(""); };
   pintar();
   el.onclick = e => { const b = e.target.closest("button[data-t]"); if (b) todas(b.dataset.t === "1", I); };
-  el.onchange = e => { const i = e.target.closest("input[data-n]"); if (i) ponerPomca(i.dataset.n, i.checked); };
+  el.onchange = e => { const v = e.target.closest("input[data-v]"); if (v) return ponerVer(v.dataset.v, v.checked);
+    const i = e.target.closest("input[data-n]"); if (i) ponerPomca(i.dataset.n, i.checked); };
   const f = () => { if (!el.isConnected) { oyentes.delete(f); return; } pintar(); }; oyentes.add(f);
 }
 let pomP = null;
 const pomcas = () => pomP ||= indice().then(I => { for (const f of I.pomca.features) { f._b = bbox(f.geometry); f._lab = etiquetaPt(f.geometry); f.properties.nom = f.properties.pom = nombrePomca(f.properties.n); }
     for (const f of I.rios.features) { const c = f.geometry.coordinates, v = f.geometry.type === "LineString" ? c[Math.floor(c.length / 2)] : c[0][Math.floor(c[0].length / 2)];
-      const pm = pomcaEn(I, v[0], v[1]); f.properties.pom = pm ? pm.properties.nom : ""; }
+      const pm = f.properties.pcod ? null : pomcaEn(I, v[0], v[1]); f.properties.pom = f.properties.pcod ? pomPorCod(I, f.properties.pcod) || "" : pm ? pm.properties.nom : ""; }
     return I; })
   .catch(e => { pomP = null; throw e; });
 const pomcaEn = (I, x, y) => I.pomca.features.find(f => x >= f._b[0] && x <= f._b[2] && y >= f._b[1] && y <= f._b[3] && inPoly(x, y, f.geometry));
 const subzonasEn = (I, b) => I.szh.filter(s => cruza(s.b, b)).map(s => s.cod);
 
 function htmlPomca(f){ const p = f.properties;
-  return `<b>POMCA ${esc(p.nom)}</b>${p.cod ? ` <span style="color:#666">(${esc(p.cod)})</span>` : ""}${p.est ? `<br>${esc(estado(p.est))}` : ""}${p.ha ? `<br>Área: ${fmt(p.ha)} ha (${fmt(p.ha / 100)} km²)` : ""}`; }
+  return `<b>POMCA ${esc(p.nom)}</b>${p.cod ? ` <span style="color:#333">(${esc(p.cod)})</span>` : ""}${p.est ? `<br>${esc(estado(p.est))}` : ""}${p.ha ? `<br>Área: ${fmt(p.ha)} ha (${fmt(p.ha / 100)} km²)` : ""}`; }
 function htmlMc(f, pom){ const p = f.properties;
   return `<b>Microcuenca ${esc(p.n || "sin nombre")}</b>`
     + (p.n1 ? `<br>Subcuenca: ${esc(p.n1)}` : "") + (p.n2 && p.n2 !== p.n ? `<br>Cuenca de: ${esc(p.n2)}` : "")
     + `<br>Código: ${esc(p.cod)} · ${fmt(p.km2, p.km2 < 10 ? 1 : 0)} km²` + (pom ? `<br>POMCA ${esc(pom.properties.nom)}` : ""); }
 function htmlRio(f){ const p = f.properties;
-  return `<b>${esc(p.n || "Corriente sin nombre")}</b><br>${p.o === 1 ? "Corriente principal" : "Afluente"} · código ${esc(p.cod)}${p.pom ? `<br>POMCA ${esc(p.pom)}` : ""}`; }
-const nota = `<br><span style="color:#666;font-size:11px">${FUENTE}</span>`;
+  const tipo = p.o === 1 && !esQda(p.n) ? "Río" : p.o === 1 ? "Quebrada, corriente principal de su microcuenca" : "Quebrada (afluente)";
+  return `<b>${esc(p.n ? etqRio(p.n) : (p.o === 1 ? "Río" : "Quebrada") + " sin nombre")}</b><br>${tipo}${p.cod ? ` · código ${esc(p.cod)}` : ""}${p.pom ? `<br>Cuenca (POMCA): ${esc(p.pom)}` : ""}`; }
+const nota = `<br><span style="color:#26323a;font-size:12px">${FUENTE}</span>`;
 
 // ================= Leaflet (tablero) =================
 function leaflet(){
@@ -95,16 +112,16 @@ function leaflet(){
   const NO = {opacity:0, fillOpacity:0};
   const sty = {
     pom: f => apagada(f.properties.pom) ? NO : {color:SAT() ? "#e3f2fd" : "#0d3b8c", weight:3.2, opacity:.95, fill:false, dashArray:null},
-    rio: f => apagada(f.properties.pom) ? NO : {color:SAT() ? "#7fd3ff" : "#1565c0", weight:2, opacity:.9},
+    rio: f => !lineaVisible(f.properties) ? NO : {color:SAT() ? "#7fd3ff" : "#1565c0", weight:2, opacity:.9},
     mc: f => apagada(f.properties.pom) ? NO : {color:f.properties.c, weight:1, opacity:.75, fillColor:f.properties.c, fillOpacity:SAT() ? .16 : .12},
-    dr: f => apagada(f.properties.pom) ? NO : f.properties.o === 1 ? {color:SAT() ? "#7fd3ff" : "#1565c0", weight:2.2, opacity:.95} : {color:SAT() ? "#b3e5fc" : "#4f8fd6", weight:1, opacity:.8}};
-  const zDet = 10, zAfl = 12;
+    dr: f => !lineaVisible(f.properties) ? NO : f.properties.o === 1 ? {color:SAT() ? "#7fd3ff" : "#1565c0", weight:2.2, opacity:.95} : {color:SAT() ? "#b3e5fc" : "#4f8fd6", weight:1, opacity:.8}};
+  const zDet = 10, zAfl = 11;
   function dibujarPomca(){
     if (pomL) return;
     pomL = L.geoJSON(I.pomca, {renderer:rend, interactive:false, style:sty.pom}).addTo(g);
     riosL = L.geoJSON(I.rios, {renderer:rend, interactive:false, style:sty.rio});
     for (const f of I.pomca.features) if (f._lab) mkP.set(f, L.marker([f._lab[1], f._lab[0]], {interactive:false, keyboard:false,
-      icon:L.divIcon({className:"cu-lab", html:`<span>${esc(f.properties.nom)}</span>`, iconSize:null})}).addTo(labs));
+      icon:L.divIcon({className:"cu-lab", html:`<span>Cuenca ${esc(f.properties.nom)}</span>`, iconSize:null})}).addTo(labs));
     labs.addTo(g);
   }
   async function actualizar(){
@@ -127,13 +144,16 @@ function leaflet(){
     pomL?.bringToFront();
     etiquetasMc(z, B);
   }
+  // river names along the main rivers in view (italic blue, so they read as rivers and not as basins)
   function etiquetasMc(z, B){
-    mcLabs.clearLayers(); return;   // microcuencas not drawn (Jack 2026-12-20)
-    let n = 0;
-    for (const [, {d, mc}] of det) { if (!g.hasLayer(mc)) continue;
-      for (const f of d.mc.features) { if (n > 60 || !cruza(f._b, B) || !f.properties.n || apagada(f.properties.pom)) continue;
-        if (!f._lab) continue; n++;
-        L.marker([f._lab[1], f._lab[0]], {interactive:false, keyboard:false, icon:L.divIcon({className:"cu-lab cu-mc", html:`<span>${esc(f.properties.n)}</span>`, iconSize:null})}).addTo(mcLabs); } }
+    mcLabs.clearLayers(); if (!VER.rios || z < 10) return;
+    const vistos = new Set(); let n = 0;
+    const fuentes = [...[...det.values()].filter(x => g.hasLayer(x.pri)).flatMap(x => x.d.dr.features.filter(f => f.properties.o === 1))];
+    const pts = [];
+    for (const f of fuentes) { const p = f.properties; if (n > 40 || !esRio(p) || apagada(p.pom) || vistos.has(p.n) || !cruza(f._b, B)) continue;
+      const v = mitad(f.geometry); if (v[0] < B[0] || v[0] > B[2] || v[1] < B[1] || v[1] > B[3]) continue;
+      const c = map.latLngToContainerPoint([v[1], v[0]]); if (!lejos(pts, c.x, c.y)) continue; pts.push([c.x, c.y]); vistos.add(p.n); n++;
+      L.marker([v[1], v[0]], {interactive:false, keyboard:false, icon:L.divIcon({className:"cu-lab cu-rio", html:`<span>${esc(etqRio(p.n))}</span>`, iconSize:null})}).addTo(mcLabs); }
   }
   // ☰ POMCA list (switch each one on or off) while the layer is on
   const ctl = L.control({position:"topright"});
@@ -149,10 +169,10 @@ function leaflet(){
     if (map.dragging && map.dragging.moved()) return;
     const ll = map.mouseEventToLatLng(ev), p = map.latLngToLayerPoint(ll), x = ll.lng, y = ll.lat, z = map.getZoom();
     let html = null;
-    for (const [, x2] of det) for (const lay of [x2.pri, x2.afl]) { if (html || !g.hasLayer(lay)) continue;
+    for (const lay of [riosL, ...[...det.values()].flatMap(x2 => [x2.pri, x2.afl])]) { if (html || !lay || !g.hasLayer(lay)) continue;
       lay.eachLayer(l => { if (html || !l._pxBounds) return; const b = l._pxBounds;
         if (p.x < b.min.x - 6 || p.x > b.max.x + 6 || p.y < b.min.y - 6 || p.y > b.max.y + 6) return;
-        if (!apagada(l.feature.properties.pom) && l._containsPoint(p)) html = htmlRio(l.feature); }); }
+        if (lineaVisible(l.feature.properties) && l._containsPoint(p)) html = htmlRio(l.feature); }); }
     let pom = pomcaEn(I, x, y); if (pom && apagada(pom.properties.nom)) pom = null;
     if (!html && pom) html = htmlPomca(pom);
     if (!html) return;
@@ -164,7 +184,8 @@ function leaflet(){
     rend ||= L.canvas({padding:.3, tolerance:6, pane:"cuencas"});
     if (!document.getElementById("cu-css")) { const s = document.createElement("style"); s.id = "cu-css";
       s.textContent = `.cu-lab{pointer-events:none;white-space:nowrap}.cu-lab span{display:inline-block;transform:translate(-50%,-50%);font:700 12px system-ui,sans-serif;color:#0d3b8c;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 2px #fff;letter-spacing:.2px}
-.cu-lab.cu-mc span{font:600 11px system-ui,sans-serif;color:#24323d}
+.cu-lab.cu-rio span{font:italic 700 12px system-ui,sans-serif;color:#0b5ea8;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff}
+.cup-v{border-bottom:1px solid #dde3e8;margin-bottom:4px;padding-bottom:3px}
 .cu-ctl .cup{max-height:min(320px,50vh);overflow:auto;min-width:190px}.cu-ctl.min .cup,.cu-ctl.min .irx{display:none}.cu-ctl:not(.min) .iropen{display:none}
 .cup-h{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:2px 0 4px}.cup-h button{font:600 11px system-ui,sans-serif;border:1px solid #c9d1d8;background:#fff;border-radius:6px;padding:1px 6px;margin-left:3px;cursor:pointer}
 .cup label{display:flex;gap:6px;align-items:center;font-size:12px;line-height:1.3;padding:2px 0;cursor:pointer}`; document.head.appendChild(s); }
@@ -186,12 +207,14 @@ function ml(m, host, opts = {}){
   const LAYERS = ["cu-dr2", "cu-dr1-h", "cu-dr1", "cu-rios", "cu-pom-h", "cu-pom"];
   const antes = () => opts.antes?.() ?? (m.getLayer("edif") ? "edif" : undefined);
   // POMCA switched off are left out of every layer
-  const filtro = base => { const off = ["!", ["in", ["get", "pom"], ["literal", [...OFF]]]]; return base ? ["all", base, off] : off; };
+  const filtro = (base, id) => { const off = ["!", ["in", ["get", "pom"], ["literal", [...OFF]]]];
+    const linea = id === "cu-dr2" ? VER.afl : id === "cu-dr1" || id === "cu-dr1-h" || id === "cu-rios" ? VER.rios : true;
+    return linea ? (base ? ["all", base, off] : off) : ["==", 1, 0]; };
   const BASEF = {"cu-dr2":["!=", ["get", "o"], 1], "cu-dr1-h":["==", ["get", "o"], 1], "cu-dr1":["==", ["get", "o"], 1]};
-  const filtrar = () => { for (const id of LAYERS) if (m.getLayer(id)) m.setFilter(id, filtro(BASEF[id])); };
+  const filtrar = () => { for (const id of LAYERS) if (m.getLayer(id)) m.setFilter(id, filtro(BASEF[id], id)); };
   // floating ☰ list of POMCA (on/off each) while the cuencas show
-  const caja = document.createElement("div"); caja.className = "cu3-box min"; caja.hidden = true;
-  caja.innerHTML = `<button type="button" class="cu3-t">🏞️ POMCA <span>▸</span></button><div class="cup"></div>`;
+  const caja = document.createElement("div"); caja.className = innerWidth < 700 ? "cu3-box min" : "cu3-box"; caja.hidden = true;
+  caja.innerHTML = `<button type="button" class="cu3-t" title="Prender o apagar cada POMCA, los ríos y las quebradas">🏞️ POMCA y quebradas <span>${innerWidth < 700 ? "▸" : "▾"}</span></button><div class="cup"></div>`;
   caja.querySelector(".cu3-t").onclick = () => { caja.classList.toggle("min"); caja.querySelector(".cu3-t span").textContent = caja.classList.contains("min") ? "▸" : "▾"; };
   host.appendChild(caja); panelPomcas(caja.querySelector(".cup")).catch(() => {});
   const alCambio = () => { if (!caja.isConnected) { oyentes.delete(alCambio); return; } filtrar(); etiquetas(); pop?.remove(); }; oyentes.add(alCambio);
@@ -221,24 +244,40 @@ function ml(m, host, opts = {}){
     if (!on) return;
     try { I ||= await pomcas(); } catch (e) { opts.onEstado?.("🏞️ No se pudieron cargar las cuencas: " + e.message); return; }
     capas(); m.getSource("cu-pom")?.setData(I.pomca); m.getSource("cu-rios")?.setData(I.rios); etiquetas();
-    if (m.getZoom() < 8.5) return;
+    if (m.getZoom() < 8.5) { rioLabs(); return; }
     const b = m.getBounds(), B = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()];
     const nuevos = subzonasEn(I, B).filter(c => !cargadas.has(c)).slice(0, 4);
     for (const cod of nuevos) { cargadas.add(cod);
       try { const d = await szh(cod); MC.features.push(...d.mc.features); DR.features.push(...d.dr.features); setData(); }
       catch (e) { cargadas.delete(cod); } }
+    rioLabs();
   }
   function etiquetas(){
     labs.forEach(k => k.remove()); labs = []; if (!on || !I) return;
     for (const f of I.pomca.features) { if (!f._lab || apagada(f.properties.nom)) continue;
-      const d = document.createElement("div"); d.className = "cu3-lab"; d.textContent = f.properties.nom;
+      const d = document.createElement("div"); d.className = "cu3-lab"; d.textContent = "Cuenca " + f.properties.nom;
       labs.push(new maplibregl.Marker({element:d}).setLngLat(f._lab).addTo(m)); }
+    rioLabs();
     verLabs();
+  }
+  // names of the main rivers in view, italic blue on the line (only close in, at most 30)
+  let rlabs = [];
+  function rioLabs(){
+    rlabs.forEach(k => k.remove()); rlabs = []; if (!on || !I || !VER.rios || m.getZoom() < 9.5) return;
+    const b = m.getBounds(), B = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()], vistos = new Set();
+    const pts = [];
+    for (const f of DR.features) { const p = f.properties; if (rlabs.length >= 30 || !esRio(p) || apagada(p.pom) || vistos.has(p.n)) continue;
+      const v = mitad(f.geometry); if (v[0] < B[0] || v[0] > B[2] || v[1] < B[1] || v[1] > B[3]) continue;
+      const c = m.project(v); if (!lejos(pts, c.x, c.y)) continue; pts.push([c.x, c.y]); vistos.add(p.n);
+      const d = document.createElement("div"); d.className = "cu3-rio"; d.textContent = etqRio(p.n);
+      rlabs.push(new maplibregl.Marker({element:d}).setLngLat(v).addTo(m)); }
   }
   function vis(){ for (const id of LAYERS) if (m.getLayer(id)) m.setLayoutProperty(id, "visibility", on ? "visible" : "none"); etiquetas(); caja.hidden = !on; }
   function clic(e){
     if (!on || !I) return;
-    const fs = m.queryRenderedFeatures(e.point, {layers:["cu-dr1", "cu-dr2"].filter(id => m.getLayer(id))}).filter(Boolean);
+    const q = [[e.point.x - 7, e.point.y - 7], [e.point.x + 7, e.point.y + 7]];   // thin lines: a few pixels around the tap
+    const fs = m.queryRenderedFeatures(q, {layers:["cu-dr1", "cu-dr2", "cu-rios"].filter(id => m.getLayer(id))}).filter(Boolean)
+      .sort((a, b) => (a.properties.n ? 0 : 1) - (b.properties.n ? 0 : 1));
     const {lng:x, lat:y} = e.lngLat; let pom = pomcaEn(I, x, y); if (pom && apagada(pom.properties.nom)) pom = null;
     let html = null;
     if (fs.length) html = htmlRio({properties:fs[0].properties});
@@ -256,6 +295,8 @@ function ml(m, host, opts = {}){
 #lluvia3d .cu3-box .cu3-t,#edif3d .cu3-box .cu3-t{border:0;background:none;font:700 12px system-ui,sans-serif;padding:2px 0}
 .cu3-box .cup label{display:flex;gap:6px;align-items:center;line-height:1.3;padding:2px 0;cursor:pointer}
 @media (max-width:600px){.cu3-box{top:auto;bottom:70px}}
+.cu3-rio{pointer-events:none;font:italic 700 12.5px system-ui,sans-serif;color:#e1f5ff;text-shadow:0 0 3px #01294f,0 0 3px #01294f,0 1px 2px #000;white-space:nowrap}
+.cu3-box .cup-v{border-bottom:1px solid #dde3e8;margin-bottom:4px;padding-bottom:3px}
 .cu3-lab{pointer-events:none;font:700 12.5px system-ui,sans-serif;color:#fff;background:#0d3b8ccc;padding:2px 7px;border-radius:10px;white-space:nowrap;box-shadow:0 1px 4px #0005}`; document.head.appendChild(s); }
   // POMCA names only once the view is close enough for them not to pile up
   const verLabs = () => { const z = m.getZoom(); for (const k of labs) k.getElement().style.display = z >= 8.6 ? "" : "none"; };
@@ -268,7 +309,7 @@ function ml(m, host, opts = {}){
     // after a style change (base map with setStyle): sources are gone, add them again
     refresh(){ capas(); vis(); if (on) cargar(); },
     leyenda: () => on ? [{n:"Límite de POMCA (Cortolima)", line:true, c:"#0d3b8c", w:3}, 
-      {n:"Corriente principal de cada microcuenca", line:true, c:"#3fb6ff", w:3}, {n:"Afluentes (desde zoom 10,5)", line:true, c:"#9fdcff", w:1.5}] : []
+      ...(VER.rios ? [{n:"Ríos principales", line:true, c:"#3fb6ff", w:3}] : []), ...(VER.afl ? [{n:"Quebradas (al acercarse)", line:true, c:"#9fdcff", w:1.5}] : [])] : []
   };
   opts.onToggle?.(on); caja.hidden = !on; if (on) { capas(); cargar(); }
   return api;
