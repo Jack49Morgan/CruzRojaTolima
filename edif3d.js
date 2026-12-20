@@ -31,8 +31,8 @@
   const fmt = n => Math.round(n).toLocaleString("es-CO");
   const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;"}[c]));
 
-  // ⛰️ relief exaggeration, slider 1× to 3× (Jack 2026-12-20), remembered on this device; the photographic 3D model needs 1×
-  let EXAG = 1.3; try { EXAG = Math.min(3, Math.max(1, +localStorage.getItem("satTolima.edif3d.exag") || 1.3)); } catch (e) {}
+  // relief always at true height, 1× (Jack 2026-12-20: no exaggeration slider)
+  const EXAG = 1;
   let mlP = null, dataP = null, m = null, sol3 = null, humo = null, cuen = null, el = null, base = "osm", pending = null, verEdif = true, leyCerrada = false, VB = null, carga = 0;
   // sources on/off, remembered on this device: 🏛️ pisos reales del Observatorio Catastral (mivuc.js) and 🏠 Google/Microsoft/OSM
   const SRC = {cat:true, huellas:true};
@@ -133,9 +133,7 @@
     if (m?.getLayer("edif")) m.setLayoutProperty("edif", "visibility", verEdif && !modelo() ? "visible" : "none"); sol3?.refresh(); }
   // 🛩️ the Alcaldía's photographic 3D model of Ibagué (modelo3d.js) inside this view; the estimated/catastro blocks hide while it shows
   const modelo = () => typeof Modelo3D !== "undefined" && !!m && Modelo3D.activo(m);
-  // the model is drawn at true height: the slider waits at 1× while it shows, then the chosen value comes back
-  function relModelo(on){ const l = el.querySelector(".e3rel"); l.classList.toggle("off", on); l.querySelector("input").disabled = on;
-    if (!on && m?.getTerrain()) m.setTerrain({...m.getTerrain(), exaggeration:EXAG}); }
+  function relModelo(on){ if (!on && m?.getTerrain()) m.setTerrain({...m.getTerrain(), exaggeration:EXAG}); }
   async function toggleModelo(){
     const b = el.querySelector(".e3m3d"), note = el.querySelector(".e3n");
     if (modelo()) { Modelo3D.apagar(m); b.classList.remove("on"); pintarEdif(); relModelo(false); return; }
@@ -184,9 +182,6 @@
 #edif3d .e3ep .e3es{font-size:11.5px;color:#5f6c78;line-height:1.35}
 #edif3d .e3o button.e3hum.on{background:#ffb27a;color:#3b1600;border-color:#ffb27a}#edif3d .e3o button.e3hum.hay:not(.on){border-color:#ff9a4d;box-shadow:0 0 0 1px #ff9a4d}
 #edif3d .humo-on .e3h{display:none}@media (max-width:600px){#edif3d .humo-on .e3p,#edif3d .humo-on .e3l,#edif3d .humo-on .e3lo{display:none}}
-#edif3d .e3rel{position:absolute;right:10px;top:118px;z-index:2;display:flex;align-items:center;gap:6px;background:#fffffff0;color:#17221f;border-radius:8px;padding:4px 8px;box-shadow:0 2px 8px #0003;font-size:12px}
-#edif3d .e3rel input{width:90px;accent-color:#0b2a5b}#edif3d .e3rel b{min-width:28px}#edif3d .e3rel.off{opacity:.5}
-@media (max-width:600px){#edif3d .e3rel{top:auto;bottom:28px;right:10px}#edif3d .e3rel input{width:70px}}
 #edif3d .e3o button.e3cu.on{background:#9fdcff;color:#062a52;border-color:#9fdcff}
 #edif3d .e3o button.e3sol.on{background:#ffd27a;color:#3b2500;border-color:#ffd27a}
 #edif3d .sol-on .e3h{display:none}
@@ -196,7 +191,6 @@
 <div class="e3t"><button type="button" class="e3x">← Volver al mapa</button><b>🏙️ Edificaciones en 3D</b><span class="e3o"><button type="button" class="e3ed on" title="Edificaciones: catastro de Ibagué y Google/OpenStreetMap (prender o apagar cada una) y el área a cargar">🏠 Edificaciones ▾</button><button type="button" class="e3m3d" hidden title="Modelo 3D fotográfico de Ibagué 2025 de la Alcaldía (MIVUC, Falcon Precision) en esta misma vista, en lugar de los bloques de edificaciones">🛩️ Modelo 3D</button><button type="button" class="e3hum" title="Humo de un incendio forestal: hacia dónde y a qué altura va con el viento pronosticado, y dónde llega al suelo (orientativo)">💨 Humo</button><button type="button" class="e3cu" title="Cuencas oficiales de Cortolima: límites de los POMCA, microcuencas y quebradas (1:25.000)">🏞️ Cuencas</button><button type="button" class="e3sol" title="Luz del sol a cualquier fecha y hora: sombras de edificaciones y montañas, amanecer y atardecer">☀️ Sol</button><button type="button" class="e3no" title="Girar el mapa para que el norte quede arriba">⬆ Norte</button><button type="button" class="e3cap" title="Guardar una imagen de esta vista con el emblema de la Cruz Roja Seccional Tolima">📷 Imagen</button><button type="button" class="e3gif" title="GIF animado: la cámara da una vuelta completa alrededor del centro de la vista (para enviar por WhatsApp)">🎞️ GIF</button></span><span class="e3b">${BASES.map(b => `<button type="button" data-b="${b.id}">${esc(b.n)}</button>`).join("")}</span></div>
 <div class="e3m"><div id="edif3dmap" style="position:absolute;inset:0"></div><div class="e3p" hidden></div><div class="e3ep" hidden></div>
 <button type="button" class="e3lo" hidden>🏠 Altura de las edificaciones</button><div class="e3l"><button type="button" class="e3lx" title="Cerrar">✕</button><b>Altura de las edificaciones</b><div class="e3g"></div><div class="e3k">${RAMP.map(r => `<span>${r[0]}${r === RAMP[RAMP.length - 1] ? "+" : ""} m</span>`).join("")}</div><div class="e3n">Cargando…</div></div>
-<label class="e3rel" title="Exagerar el relieve: 1× es la altura real"><span>⛰️ Relieve</span><input type="range" min="1" max="3" step="0.1" value="${EXAG}"><b>${EXAG.toLocaleString("es-CO")}×</b></label>
 <div class="e3h">Girar e inclinar: clic derecho y arrastrar · en celular, dos dedos</div></div>`;
     document.body.appendChild(el);
     el.querySelector(".e3x").onclick = close;
@@ -211,10 +205,6 @@
       onToggle:v => el.querySelector(".e3hum").classList.toggle("on", v)}); if (humo.toggle() && innerWidth <= 600 && sol3?.on) sol3.toggle(false); };
     // 🏞️ cuencas POMCA (cuencas.js): límites, microcuencas y quebradas sobre el relieve; se recuerda prendido o apagado en el equipo
     el.querySelector(".e3cu").onclick = () => { cuencas3d()?.toggle(); };
-    { const r = el.querySelector(".e3rel input");
-      r.oninput = () => { EXAG = +r.value; el.querySelector(".e3rel b").textContent = EXAG.toLocaleString("es-CO") + "×";
-        try { localStorage.setItem("satTolima.edif3d.exag", String(EXAG)); } catch (e) {}
-        if (m?.getTerrain() && !modelo()) m.setTerrain({...m.getTerrain(), exaggeration:EXAG}); }; }
     el.querySelector(".e3no").onclick = () => m?.easeTo({bearing:0, duration:800});
     el.querySelector(".e3gif").onclick = async ev => { const b = ev.currentTarget, t = b.textContent; b.disabled = true;
       try { await gif(n => b.textContent = `⏳ ${n}%`); } catch (e) { alert("No se pudo crear el GIF: " + e.message); } b.disabled = false; b.textContent = t; };

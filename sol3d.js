@@ -236,6 +236,7 @@ const Sol3D = (() => {
       m.setPaintProperty("hs", "hillshade-highlight-color", s.alt > 0 && s.alt < 12 ? mix("#ffb45c", "#ffffff", s.alt / 12) : "#ffffff");
       m.setPaintProperty("sol-tinte", "fill-color", k.tinte); m.setPaintProperty("sol-tinte", "fill-opacity", k.tOp);
       try { m.setSky({"sky-color":k.cielo, "horizon-color":k.horiz, "fog-color":k.horiz, "sky-horizon-blend":.55, "horizon-fog-blend":.6, "fog-ground-blend":.92, "atmosphere-blend":0}); } catch (e) {}
+      m.getContainer().style.background = k.horiz;   // no dark strip between sky and terrain at steep tilts
       const fade = clamp(s.alt / 4, 0, 1);
       m.setPaintProperty("sol-edif", "fill-opacity", verEdif ? .42 * fade : 0);
       m.setPaintProperty("sol-rel", "raster-opacity", verRel ? fade : 0);
