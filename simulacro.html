@@ -170,6 +170,10 @@ details summary{cursor:pointer;font-weight:600}
       <h2>Capas</h2>
       <label><input type="checkbox" id="cGoes" checked><span>☁️ Nubes GOES-16 (infrarrojo, cada 10 min)<small>NOAA · topes fríos = tormenta</small></span></label>
       <label><input type="checkbox" id="cImerg"><span>🛰️ Lluvia por satélite NASA IMERG (30 min)<small>NASA GIBS · cuadrícula de ~10 km</small></span></label>
+      <div style="padding:3px 0;font-size:13px">🛰️ Productos GOES-16 <select id="gpProd" aria-label="Producto GOES-16">
+        <option value="">Ninguno</option><option value="lluvia">🌧️ Tasa de lluvia (RRQPE)</option><option value="ht">☁️ Altura de las nubes</option>
+        <option value="ph">❄️ Fase de la cima (agua / hielo)</option><option value="tpw">💧 Agua precipitable</option><option value="cape">⚡ Inestabilidad (CAPE)</option></select>
+        <small style="color:var(--muted);display:block">NOAA · cada 10 min del 22 sep 18:00 al 23 sep 12:00 · toque el mapa para ver los valores</small><div id="gpLeg" class="gp"></div></div>
       <label><input type="checkbox" id="cLluvia" checked><span>🌧️ Lluvia en estaciones IDEAM
         <small>acumulada en <select id="ventana"><option value="60">la última hora</option><option value="180">3 horas</option><option value="1440" selected>24 horas</option><option value="4320">72 horas</option></select></small></span></label>
       <label><input type="checkbox" id="cNivel" checked><span>🌊 Nivel de los ríos IDEAM<small>color = alerta FEWS de IDEAM</small></span></label>
@@ -195,6 +199,7 @@ details summary{cursor:pointer;font-weight:600}
   </aside>
 </div>
 <script src="simulacro3d.js?v=1"></script>
+<script src="goes-productos.js?v=1"></script>
 <script>
 (() => {
 "use strict";
@@ -488,6 +493,7 @@ function estado(){
     ["🌧️ La Esperanza", `${fmt(lluvia(ESP, t, 60))} mm última hora · ${fmt(lluvia(ESP, t, 1440), 0)} mm en 24 h`],
     ["⚡ Rayos", `${rayosEn(t - 60, t, true).length} en el área de la cuenca en la última hora (GOES GLM)`],
     ["🟫 Suelo (ERA5)", `${fmt(ERA.swvl1[eraI(t)], 2)} m³/m³ en los primeros 7 cm · CAPE ${fmt(ERA.cape[eraI(t)], 0)} J/kg`],
+    ["🌧️ Lluvia GOES-16", `<span id="gpRain">${GPX.idx ? "…" : "—"}</span>`],
     ["☁️ Topes de nube", g?.c != null ? `${fmt(g.c, 0)} °C sobre la cuenca alta (GOES-16 ${esc(hora(g.m))})` : "—"],
     ["🔔 Alertas", activos.length ? `${activos.length} hasta ahora; la primera: ${esc(fecha(activos[0].t))}` : "ninguna todavía"]];
   $("#estadoB").innerHTML = r.map(([k, h]) => `<b>${k}</b><span>${h}</span>`).join("");
@@ -523,6 +529,34 @@ function suelo(){
     la creciente la explica sobre todo el aguacero corto y fuerte sobre el cañón, no un suelo empapado por semanas. Esa celda no ve las tormentas locales de 21-22 sep, así que el suelo del cañón pudo estar más húmedo de lo que muestra.`;
 }
 
+// ---------- GOES-16 L2 products (goes-productos.js): rain rate RRQPE, cloud-top height and phase, precipitable water, CAPE
+const GPX = {idx:null, layer:null, run:0, fr:null};
+const CUENCA_ALTA = [-75.42, -75.22, 4.42, 4.62];   // W E S N, as in tools/simulacro_goes.py
+GoesProd.css();
+GoesProd.loadIndex(D + "goes-productos/", false).then(i => { GPX.idx = i; if (IDEAM) render(); }).catch(() => {});
+const gpFrame = t => { if (!GPX.idx) return null; const ms = T0 + t * 60000; let f = null;
+  for (const x of GPX.idx.frames) { if (x.ms <= ms) f = x; else break; } return f && ms - f.ms <= 15 * 60000 ? f : null; };
+async function gpRender(t){
+  const run = ++GPX.run, idx = GPX.idx, prod = $("#gpProd").value, f = gpFrame(t); GPX.fr = f;
+  $("#gpLeg").innerHTML = prod ? GoesProd.legendHtml(prod) : "";
+  const rs = $("#gpRain");
+  if (rs) { if (!f) rs.textContent = idx ? "sin imagen a esta hora (solo 22 sep 18:00 – 23 sep 12:00)" : "—";
+    else { const r = await GoesProd.field(idx, f.t, "rr"); if (run !== GPX.run) return;
+      let mx = 0; if (r) for (let la = CUENCA_ALTA[2]; la <= CUENCA_ALTA[3]; la += idx.step) for (let lo = CUENCA_ALTA[0]; lo <= CUENCA_ALTA[1]; lo += idx.step) {
+        const i = GoesProd.cellOf(idx, la, lo); if (i >= 0 && r[i] > mx) mx = r[i]; }
+      const el = $("#gpRain"); if (el) el.innerHTML = r ? `<b>${fmt(mx, mx < 10 ? 1 : 0)} mm/h</b> máximo sobre la cuenca alta (RRQPE ${esc(hora(utcToMin(f.t)))})` : "—"; } }
+  if (!prod || !f) { if (GPX.layer && map.hasLayer(GPX.layer)) map.removeLayer(GPX.layer); return; }
+  const fld = await GoesProd.productField(idx, f.t, prod); if (run !== GPX.run) return;
+  if (!fld) { if (GPX.layer) map.removeLayer(GPX.layer); return; }
+  const url = GoesProd.paint(idx, prod, fld);
+  if (!GPX.layer) GPX.layer = L.imageOverlay(url, GoesProd.bounds(idx), {pane:"nubes", opacity:.8, interactive:false}); else GPX.layer.setUrl(url);
+  if (!map.hasLayer(GPX.layer)) GPX.layer.addTo(map);
+}
+map.on("click", async e => {
+  if (!$("#gpProd").value || !GPX.fr) return;
+  const o = await GoesProd.valuesAt(GPX.idx, GPX.fr.t, e.latlng.lat, e.latlng.lng); if (!o) return;
+  L.popup({maxWidth:300}).setLatLng(e.latlng).setContent(GoesProd.valuesHtml(o, "GOES-16 · " + hora(utcToMin(GPX.fr.t)))).openOn(map);
+});
 // ---------- render ----------
 let lastGoes = "";
 function render(){
@@ -560,7 +594,7 @@ function render(){
   // bitácora
   let cur = -1; eventos.forEach((e, i) => { if (e.t <= t) cur = i; });
   document.querySelectorAll("#bit li").forEach(li => { const i = +li.dataset.i; li.classList.toggle("fut", eventos[i].t > t); li.classList.toggle("cur", i === cur); });
-  estado(); chart(); suelo();
+  estado(); chart(); suelo(); gpRender(st.t);
 }
 function ir(t){ st.t = Math.max(T_INI, Math.min(T_FIN, t)); render(); }
 
@@ -582,6 +616,7 @@ $("#slider").oninput = e => ir(+e.target.value);
 document.addEventListener("keydown", e => { if (e.target.matches("input,select,textarea")) return;
   if (e.code === "Space") { e.preventDefault(); st.play ? pausar() : reproducir(); }
   else if (e.key === "ArrowRight") ir(st.t + 10); else if (e.key === "ArrowLeft") ir(st.t - 10); });
+$("#gpProd").onchange = () => render();
 for (const id of ["cGoes", "cImerg", "cLluvia", "cNivel", "cBarrios", "cAmenaza", "cRayos", "cCuencas"]) $("#" + id).onchange = () => { leyenda(); render(); };
 $("#ventana").onchange = e => { st.win = +e.target.value; leyenda(); render(); };
 document.querySelectorAll('input[name="s2"]').forEach(r => r.onchange = () => {
@@ -617,6 +652,7 @@ function fuentes(){
     `<b>IDEAM</b> vía datos.gov.co: lluvia cada 10 min (${n} estaciones del Tolima), nivel de ${nn} ríos (cada hora), temperatura, humedad, viento y presión, 20-25 sep 2021. Hora Colombia.`,
     `<b>Umbrales de nivel</b>: IDEAM FEWS (los mismos del tablero). <b>Alertas de lluvia</b>: 24 h ≥ 50 mm o 72 h ≥ 100 mm (umbrales del tablero).`,
     `<b>Nubes</b>: NOAA GOES-16 ABI banda 13 (10,3 µm), disco completo, cada 10 min del 22 sep 18:00 al 23 sep 12:00 y cada hora el resto (${goesFrames.length} imágenes), bucket abierto noaa-goes16 en AWS.`,
+    `<b>Productos GOES-16</b> (NOAA ABI L2, bucket abierto noaa-goes16 en AWS), cada 10 min del 22 sep 18:00 al 23 sep 12:00: tasa de lluvia RRQPE (2 km), altura (ACHA, 10 km) y fase (ACTP, 2 km) de la cima de las nubes, agua precipitable (TPW) y CAPE / índice de elevación (DSI), estos dos solo donde no hay nubes. Recortados en una grilla de 0,02° (tools/goes_productos.py).`,
     `<b>Lluvia satelital</b>: NASA GPM IMERG temprano, 30 min, servido por NASA GIBS (se pide en vivo).`,
     `<b>Sentinel-2</b> (ESA Copernicus, AWS sentinel-cogs): mosaicos sin nubes de ${S2.imagenes.map(i => `${i.desde}–${i.hasta} (${i.tomas} tomas)`).join(" y ")}. En septiembre el cañón casi siempre está nublado: ninguna toma sola sirve, y las zonas que quedaron nubladas en todas salen transparentes. Un mapa de cambios antes/después se probó y se descartó: los bordes de nube daban más ruido que señal.`,
     `<b>Barrios, amenaza y ronda</b>: Alcaldía de Ibagué, MIVUC. Los barrios son los que nombró la prensa; no es una mancha de inundación medida.`,

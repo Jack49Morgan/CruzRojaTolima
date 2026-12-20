@@ -22,7 +22,7 @@
   // ---- products shown on the map
   const bins = (list, unit) => list.map(([min, color, t]) => ({min, color, t: t || ""}));
   const P = {
-    lluvia:{n:"🌧️ Lluvia estimada", u:"mm/h", src:["rr", "tb"], bins:bins([[0.5, "#bfe3ff", "0,5–2"], [2, "#6fb6f2", "2–5"], [5, "#2f7fd0", "5–10"], [10, "#1b3fa0", "10–20"], [20, "#7a2aa8", "20–40"], [40, "#d01c8b", "> 40"]]),
+    lluvia:{n:"🌧️ Lluvia por satélite", u:"mm/h", src:["rr", "tb"], bins:bins([[0.5, "#bfe3ff", "0,5–2"], [2, "#6fb6f2", "2–5"], [5, "#2f7fd0", "5–10"], [10, "#1b3fa0", "10–20"], [20, "#7a2aa8", "20–40"], [40, "#d01c8b", "> 40"]]),
       txt:"Cuánta lluvia cae por hora según el satélite. Con GOES-19 se estima por lo fría que está la cima de la nube (algoritmo auto-estimador de NOAA); en 2021 es el producto RRQPE de NOAA. Es orientativo: puede exagerar bajo nubes altas que no llueven y no ver lluvias débiles de nubes bajas."},
     ht:{n:"☁️ Altura de las nubes", u:"km", src:["ht"], bins:bins([[0.1, "#c9c9c9", "< 3 bajas"], [3, "#9ecae1", "3–6 medias"], [6, "#4292c6", "6–9"], [9, "#fdd835", "9–12 altas"], [12, "#fb8c00", "12–15"], [15, "#d81b60", "> 15 tormenta muy alta"]]),
       txt:"Altura de la cima de las nubes sobre el nivel del mar (producto ACHA de NOAA, píxel de 10 km). Una nube que sube a más de 12 km sobre el Tolima es una tormenta profunda; si crece rápido de una imagen a la siguiente, la tormenta se está fortaleciendo."},
@@ -173,7 +173,7 @@
     const C = k => k == null ? "—" : fmt(k - 273.15, 0) + " °C";
     return `<div class="gppop"><b>🛰️ ${esc(sat)} en este punto</b><br>`
       + `Lluvia ${o.est ? "estimada" : "(RRQPE)"}: <b>${fmt(o.rain, o.rain < 10 ? 1 : 0)} mm/h</b><br>`
-      + `Tope de nube: ${C(o.tb)}${o.ht != null ? ` · ${fmt(o.ht, 1)} km de altura` : ""}${o.ph != null ? ` · ${PH[Math.round(o.ph)] || ""}` : ""}<br>`
+      + (o.tb != null || o.ht != null || o.ph != null ? `Cima de la nube: ${[o.tb != null ? C(o.tb) : "", o.ht != null ? `${fmt(o.ht, 1)} km de altura` : "", o.ph != null ? PH[Math.round(o.ph)] || "" : ""].filter(Boolean).join(" · ")}<br>` : "Sin nubes medidas<br>")
       + (o.w8 != null ? `Vapor de agua: alto ${C(o.w8)} · bajo ${C(o.w10)}<br>` : "")
       + `Agua precipitable: ${o.tpw != null ? fmt(o.tpw, 0) + " mm" : "— (solo sin nubes)"} · CAPE: ${o.cape != null ? fmt(o.cape, 0) + " J/kg" : "—"}${o.li != null ? ` · LI ${fmt(o.li, 1)}` : ""}<br>`
       + `Rayos a menos de 10 km (30 min): <b>${o.rayos}</b></div>`;
@@ -221,7 +221,10 @@
     async function draw(){
       if (!idx || !idx.frames.length) return;
       const my = ++run;
-      const fr = st.live ? idx.frames.at(-1) : idx.frames.find(f => f.t === st.t) || idx.frames.at(-1);
+      let fr = st.live ? idx.frames.at(-1) : idx.frames.find(f => f.t === st.t) || idx.frames.at(-1);
+      // live: the newest image that already has this product (height and stability come out a few minutes after band 13)
+      const need = st.prod === "lluvia" || st.prod === "tormenta" ? "tb" : st.prod === "wv" ? st.band : P[st.prod].src[0];
+      if (st.live && !fr.p.includes(need) && !fr.p.includes("rr")) fr = [...idx.frames].reverse().find(f => f.p.includes(need)) || fr;
       st.t = fr.t;
       const rg = box.querySelector(".gprange"); rg.max = idx.frames.length - 1; rg.value = idx.frames.indexOf(fr);
       box.querySelector(".gpwhen").textContent = `Imagen de las ${bog(fr.ms)} hora Colombia (${ago(fr.ms)})${st.live ? " · la más reciente" : ""} · ${idx.frames.indexOf(fr) + 1}/${idx.frames.length}`;
@@ -261,7 +264,7 @@
       box.querySelector(".gpsum").innerHTML = sum;
     }
     async function refresh(){
-      try { const n = await loadIndex(LIVE, true); if (idx) n.cache = idx.cache, n._mun = idx._mun, n._munF = idx._munF; idx = n;
+      try { const n = await loadIndex(window.GoesProd.LIVE, true); if (idx) n.cache = idx.cache, n._mun = idx._mun, n._munF = idx._munF; idx = n;
         if (!box.querySelector(".gp")) ui(); draw(); }
       catch (e) { if (!box.querySelector(".gp")) box.innerHTML = `<div class="gp"><div class="gprow"><b>🛰️ Nubes, lluvia y tormentas · GOES-19</b>${opt.infoBtn || ""}</div><div class="gprow gpsum"></div></div>`;
         box.querySelector(".gpsum").textContent = "Todavía no hay datos GOES (la copia se crea cada 5 minutos). Se intentará de nuevo."; }
@@ -277,5 +280,5 @@
     return g;
   }
 
-  window.GoesProd = {LIVE, P, ORDER, STORM, autoEst, keyMs, loadIndex, field, productField, rainField, paint, bounds, legendHtml, storm, valuesAt, valuesHtml, cellOf, css};
+  window.GoesProd = {LIVE, P, layer, ORDER, STORM, autoEst, keyMs, loadIndex, field, productField, rainField, paint, bounds, legendHtml, storm, valuesAt, valuesHtml, cellOf, css};
 })();
