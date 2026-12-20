@@ -11,6 +11,8 @@ Salida (GeoJSON en WGS84, 5 decimales):
   data/cuencas/indice.json   límites POMCA + corrientes principales (ORDEN 1) de todo el Tolima + lista de subzonas con su caja
   data/cuencas/szh/<SZH>.json  microcuencas y todos los drenajes de una subzona hidrográfica (se cargan solo al acercarse)
 Uso: python3 tools/cuencas_tolima.py      (unos minutos; el servidor de Cortolima a veces responde 500 por un rato)
+     python3 tools/cuencas_tolima.py --limites   solo los límites de los 24 POMCA desde la copia de Cortolima en ArcGIS Online
+       («Áreas Objeto de POMCA», adoptados y sin adoptar); conserva las microcuencas y quebradas que ya estén en data/cuencas.
 """
 import json, os, sys, time, urllib.parse, urllib.request
 from collections import defaultdict
@@ -44,6 +46,30 @@ def consulta(svc, where, campos, simp, pagina=1000):
             return feats
         off += len(fs)
 
+AGOL = ("https://services2.arcgis.com/7tTyW38oqNslR5t7/arcgis/rest/services/"
+        "Subzonas_Hidrogr%C3%A1ficas_y_Niveles_Subsiguientes_del_Tolima/FeatureServer/0/query?")
+
+def area_ha(g):
+    import math
+    def ring(r):
+        a = 0
+        for i in range(len(r)):
+            x1, y1 = r[i - 1]; x2, y2 = r[i]
+            a += (x1 + x2) * (y2 - y1)
+        return abs(a / 2) * 111320 * 110570 * math.cos(math.radians(4.2)) / 1e4
+    ps = [g["coordinates"]] if g["type"] == "Polygon" else g["coordinates"]
+    return round(sum(ring(p[0]) - sum(ring(h) for h in p[1:]) for p in ps), 1)
+
+def pomca_agol():
+    """Los 24 POMCA del Tolima (adoptados y sin adoptar) desde ArcGIS Online de Cortolima, mismo formato que POMCAS_adoptados."""
+    q = {"where": "1=1", "outFields": "NOM_POMCA,EST_POMCA,CODPOMCA", "outSR": 4326, "geometryPrecision": 5,
+         "maxAllowableOffset": 0.0004, "f": "geojson"}
+    fs = [f for f in pedir(AGOL + urllib.parse.urlencode(q)).get("features", []) if f.get("geometry")]
+    for f in fs:
+        p = f["properties"]
+        f["properties"] = {"POMCA_ADOPTADO": p["NOM_POMCA"], "EST_POMCA": p["EST_POMCA"], "AREA_ha": area_ha(f["geometry"]), "COD": p["CODPOMCA"]}
+    return sorted(fs, key=lambda f: f["properties"]["COD"])
+
 def fc(fs, props):
     return {"type": "FeatureCollection", "features": [{"type": "Feature", "properties": {k: f["properties"].get(v) for k, v in props.items()},
                                                        "geometry": f["geometry"]} for f in fs]}
@@ -73,7 +99,21 @@ def limpio(t):
 
 if __name__ == "__main__":
     os.makedirs(os.path.join(RAIZ, "szh"), exist_ok=True)
-    pomca = consulta("POMCAS_adoptados/MapServer/1", "1=1", "POMCA_ADOPTADO,EST_POMCA,AREA_ha", 0.0004)
+    if "--limites" in sys.argv:
+        ind = json.load(open(os.path.join(RAIZ, "indice.json")))
+        pom = pomca_agol()
+        ind["pomca"] = fc(pom, {"n": "POMCA_ADOPTADO", "est": "EST_POMCA", "ha": "AREA_ha", "cod": "COD"})
+        ind["fuente"] = ("CORTOLIMA: límites de los 24 POMCA del Tolima (Áreas Objeto de POMCA, ArcGIS Online de Cortolima); "
+                         + "microcuencas SZH_NSS_MCC 1:25.000 (2022) y drenajes 1:25.000 de sia.cortolima.gov.co donde ya se descargaron")
+        ind["fecha"] = time.strftime("%Y-%m-%d")
+        json.dump(ind, open(os.path.join(RAIZ, "indice.json"), "w"), ensure_ascii=False, separators=(",", ":"))
+        print(len(pom), "POMCA;", os.path.getsize(os.path.join(RAIZ, "indice.json")) // 1024, "KB")
+        sys.exit()
+    try:
+        pomca = pomca_agol()
+    except Exception as e:
+        print("ArcGIS Online no respondió, solo POMCA adoptados:", e, file=sys.stderr)
+        pomca = consulta("POMCAS_adoptados/MapServer/1", "1=1", "POMCA_ADOPTADO,EST_POMCA,AREA_ha", 0.0004)
     print(len(pomca), "POMCA")
     mc = consulta(MC, "1=1", "MICROC,COD_MICROC,NIVEL_1,NIVEL_2,NIVEL_3", 0.0001)
     print(len(mc), "microcuencas")
@@ -100,7 +140,7 @@ if __name__ == "__main__":
         print(" ", cod, len(fs), "microcuencas,", len(dr), "drenajes,", szh[-1]["kb"], "KB")
     ind = {"fuente": "CORTOLIMA (sia.cortolima.gov.co): límites de POMCA adoptados; microcuencas SZH_NSS_MCC 1:25.000 (2022); drenajes 1:25.000",
            "fecha": time.strftime("%Y-%m-%d"),
-           "pomca": fc(pomca, {"n": "POMCA_ADOPTADO", "est": "EST_POMCA", "ha": "AREA_ha"}),
+           "pomca": fc(pomca, {"n": "POMCA_ADOPTADO", "est": "EST_POMCA", "ha": "AREA_ha", "cod": "COD"}),
            "rios": fc(rios, {"n": "NMG", "cod": "COD_MICROC"}),
            "szh": szh}
     json.dump(ind, open(os.path.join(RAIZ, "indice.json"), "w"), ensure_ascii=False, separators=(",", ":"))

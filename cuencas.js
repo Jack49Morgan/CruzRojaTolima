@@ -7,7 +7,7 @@
 (() => {
 "use strict";
 const D = "data/cuencas/";
-const FUENTE = 'Cuencas: <a href="https://sia.cortolima.gov.co" target="_blank" rel="noopener">CORTOLIMA</a> (POMCA adoptados, microcuencas y drenajes 1:25.000)';
+const FUENTE = 'Cuencas: <a href="https://sia.cortolima.gov.co" target="_blank" rel="noopener">CORTOLIMA</a> (límites de POMCA, microcuencas y drenajes 1:25.000)';
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;"}[c]));
 const fmt = (n, d = 0) => Number(n).toLocaleString("es-CO", {maximumFractionDigits:d});
 const getJSON = async u => { const r = await fetch(u); if (!r.ok) throw new Error(u + ": " + r.status); return r.json(); };
@@ -39,7 +39,10 @@ function etiquetaPt(g){
 const PAL = ["#7e57c2", "#26a69a", "#ffa726", "#8d6e63", "#42a5f5", "#ec407a", "#9ccc65", "#ffca28", "#5c6bc0", "#26c6da", "#ef5350", "#ab47bc", "#66bb6a", "#d4e157", "#ff7043", "#8d6e63"];
 const subc = cod => String(cod || "").split(".").slice(0, 3).join(".");
 const colorDe = cod => { const s = subc(cod); let h = 0; for (const ch of s) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return PAL[h % PAL.length]; };
-const nombrePomca = n => String(n || "").replace(/\s*-\s*(SZH|NSS)\s*$/i, "").replace(/^Rio\b/, "Río").replace(/^Rios\b/, "Ríos");
+const nombrePomca = n => String(n || "").replace(/\s*-\s*(SZH|NSS)\s*$/i, "").replace(/\s+/g, " ").trim()
+  .replace(/\bRio\b/g, "Río").replace(/\brio\b/g, "río").replace(/\bRios\b/g, "Ríos").replace(/\brios\b/g, "ríos").replace(/\btetuan\b/i, "Tetuán")
+  .replace(/Guarino\b/, "Guarinó").replace(/Guali\b/, "Gualí").replace(/Amoya\b/, "Amoyá").replace(/Anamichu\b/, "Anamichú").replace(/Cambrin\b/, "Cambrín").replace(/Saldaña/, "Saldaña");
+const estado = e => /sin adop/i.test(e || "") ? "Sin adoptar todavía" : e ? String(e).replace(/adopcion/i, "adopción").replace(/metodologia/i, "metodología") : "";
 // every microcuenca and stream gets the POMCA it lies in (p.pom), so each POMCA can be switched on and off
 function prep(d, I){
   const dePom = {};
@@ -75,7 +78,7 @@ const pomcaEn = (I, x, y) => I.pomca.features.find(f => x >= f._b[0] && x <= f._
 const subzonasEn = (I, b) => I.szh.filter(s => cruza(s.b, b)).map(s => s.cod);
 
 function htmlPomca(f){ const p = f.properties;
-  return `<b>POMCA ${esc(p.nom)}</b>${p.est ? `<br>${esc(p.est)}` : ""}${p.ha ? `<br>Área: ${fmt(p.ha)} ha (${fmt(p.ha / 100)} km²)` : ""}`; }
+  return `<b>POMCA ${esc(p.nom)}</b>${p.cod ? ` <span style="color:#666">(${esc(p.cod)})</span>` : ""}${p.est ? `<br>${esc(estado(p.est))}` : ""}${p.ha ? `<br>Área: ${fmt(p.ha)} ha (${fmt(p.ha / 100)} km²)` : ""}`; }
 function htmlMc(f, pom){ const p = f.properties;
   return `<b>Microcuenca ${esc(p.n || "sin nombre")}</b>`
     + (p.n1 ? `<br>Subcuenca: ${esc(p.n1)}` : "") + (p.n2 && p.n2 !== p.n ? `<br>Cuenca de: ${esc(p.n2)}` : "")
@@ -107,7 +110,7 @@ function leaflet(){
   async function actualizar(){
     if (!map || !map.hasLayer(g) || !I) return;
     const z = map.getZoom(), b = map.getBounds(), B = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()];
-    for (const f of I.pomca.features) { const e = mkP.get(f)?.getElement(); if (e) e.style.display = z >= 8 && z < 12 && !apagada(f.properties.nom) ? "" : "none"; }
+    for (const f of I.pomca.features) { const e = mkP.get(f)?.getElement(); if (e) e.style.display = z >= 9 && z < 12 && !apagada(f.properties.nom) ? "" : "none"; }
     const quiero = z >= zDet ? new Set(subzonasEn(I, B)) : new Set();
     // general view: main stream of each microcuenca for the whole department
     if (z < zDet) { if (!g.hasLayer(riosL)) g.addLayer(riosL); } else if (g.hasLayer(riosL)) g.removeLayer(riosL);
@@ -232,8 +235,9 @@ function ml(m, host, opts = {}){
   function etiquetas(){
     labs.forEach(k => k.remove()); labs = []; if (!on || !I) return;
     for (const f of I.pomca.features) { if (!f._lab || apagada(f.properties.nom)) continue;
-      const d = document.createElement("div"); d.className = "cu3-lab"; d.textContent = "POMCA " + f.properties.nom;
+      const d = document.createElement("div"); d.className = "cu3-lab"; d.textContent = f.properties.nom;
       labs.push(new maplibregl.Marker({element:d}).setLngLat(f._lab).addTo(m)); }
+    verLabs();
   }
   function vis(){ for (const id of LAYERS) if (m.getLayer(id)) m.setLayoutProperty(id, "visibility", on ? "visible" : "none"); etiquetas(); caja.hidden = !on; }
   function clic(e){
@@ -257,6 +261,9 @@ function ml(m, host, opts = {}){
 .cu3-box .cup label{display:flex;gap:6px;align-items:center;line-height:1.3;padding:2px 0;cursor:pointer}
 @media (max-width:600px){.cu3-box{top:auto;bottom:70px}}
 .cu3-lab{pointer-events:none;font:700 12.5px system-ui,sans-serif;color:#fff;background:#0d3b8ccc;padding:2px 7px;border-radius:10px;white-space:nowrap;box-shadow:0 1px 4px #0005}`; document.head.appendChild(s); }
+  // POMCA names only once the view is close enough for them not to pile up
+  const verLabs = () => { const z = m.getZoom(); for (const k of labs) k.getElement().style.display = z >= 8.6 ? "" : "none"; };
+  m.on("zoom", verLabs);
   m.on("moveend", () => { clearTimeout(t); t = setTimeout(cargar, 300); });
   m.on("click", clic);
   const api = {
