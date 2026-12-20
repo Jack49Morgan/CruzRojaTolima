@@ -56,7 +56,7 @@ const SAT_OP = {};   // tile opacity before the tablero's own loop (opacity 0 wh
 function contenido(c){
   if (c.tipo === "tiles") { const t = c.layer instanceof L.TileLayer ? c.layer : hojas(c.layer).find(x => x instanceof L.TileLayer);
     if (!t || !t._url || /\{s\}/.test(t._url)) return null;
-    const g = c.urlAt && O.goes && !O.goes.live() && O.goes.cur(), url = g ? c.urlAt(g.ms) : t._url;   // GOES time bar
+    const g = c.urlAt && O.goes && !O.goes.live() && (!c.incl || c.incl()) && O.goes.cur(), url = g ? c.urlAt(g.ms) : t._url;   // GOES time bar
     return {sig:url, url, max:t.options.maxNativeZoom || 8, op:SAT_OP[c.k] ?? t.options.opacity ?? .7}; }
   if (c.tipo === "img") { const i = hojas(c.layer).find(x => x instanceof L.ImageOverlay); if (!i) return null;
     const b = i.getBounds(); return {sig:i._url.length + ":" + i._url.slice(-64), url:i._url, op:i.options.opacity ?? .8,
@@ -199,7 +199,7 @@ function precarga(){
 }
 // The whole of Tolima as ONE picture of the base map (Jack 2026-12-20: "download all the tiles relevant to Tolima"): the tiles of one
 // zoom (11 on computers, 10 on phones) are joined once into a single image laid over the relief, so inside Tolima nothing loads or
-// swaps while moving; the normal tiles stay outside Tolima and only come back on top when zoomed in close (zoom 12.5 or more).
+// swaps while moving; the normal tiles stay only outside Tolima. Sharper blocks are laid on top (below).
 async function mosaico(){
   const b = BASES.find(x => x.id === base) || BASES[0], id = b.id;
   if (MOS[id]?.url) return ponMosaico(id);
@@ -219,20 +219,80 @@ async function mosaico(){
   if (ok < jobs.length * .9) { delete MOS[id]; return; }   // too many tiles missing: keep the normal tiles, try again next time
   const blob = await new Promise(r => cv.toBlob(r, "image/jpeg", .9)); if (!blob) { delete MOS[id]; return; }
   MOS[id] = {url:URL.createObjectURL(blob), coords:[[lonOf(x0, z), latOf(y0, z)], [lonOf(x1 + 1, z), latOf(y0, z)], [lonOf(x1 + 1, z), latOf(y1 + 1, z)], [lonOf(x0, z), latOf(y1 + 1, z)]], z};
-  ponMosaico(id);
+  ponMosaico(id); cacheDetalle();
 }
 function ponMosaico(id){
   if (!m || id !== base || !MOS[id]?.url || !m.getLayer("base")) return;
-  for (const l of ["base-cerca", "tolbase"]) if (m.getLayer(l)) m.removeLayer(l);
+  if (m.getLayer("tolbase")) m.removeLayer("tolbase");
   if (m.getSource("tolbase")) m.removeSource("tolbase");
   const sat = id === "sat" ? {"raster-saturation":-.2} : {};
   m.addSource("tolbase", {type:"image", url:MOS[id].url, coordinates:MOS[id].coords});
   m.addLayer({id:"tolbase", type:"raster", source:"tolbase", paint:{"raster-fade-duration":0, ...sat}}, "hs");
-  m.addLayer({id:"base-cerca", type:"raster", source:"base", minzoom:12.5, paint:{"raster-fade-duration":250, ...sat}}, "hs");
+  detalle();
+}
+// Sharp detail on top (Jack 2026-12-20: "download the high resolution imagery for Tolima and keep it loaded"): Tolima is cut into
+// blocks of 8×8 tiles at zoom 13 (~19 m per pixel; zoom 12 on phones), each joined into one picture. The blocks around the view are
+// built ahead (from zoom 9) and kept in memory, and each one fades in whole, so zooming in never shows tiles appearing one by one.
+// On computers the zoom-13 tiles of all Tolima are also read into the browser cache in the background (not for OpenStreetMap,
+// whose rules forbid bulk downloads), so later blocks build at once.
+const BLQ = {}, BLQ_N = () => innerWidth < 700 ? 6 : 16, BLQ_Z = () => innerWidth < 700 ? 12 : 13;
+let blqUso = 0, blqCola = [], blqCorriendo = 0;
+function bloquesCerca(){
+  if (!m || m.getZoom() < 9) return [];
+  const z = BLQ_Z(), c = m.getCenter(), r = Math.min(.9, 80 / 2 ** (m.getZoom() - 3));   // degrees around the centre worth having sharp
+  const W = Math.max(TOL.W, c.lng - r), E = Math.min(TOL.E, c.lng + r), N = Math.min(TOL.N, c.lat + r), S = Math.max(TOL.S, c.lat - r);
+  if (W > E || S > N) return [];
+  const out = [];
+  for (let bx = Math.floor(tx(W, z) / 8); bx <= Math.floor(tx(E, z) / 8); bx++) for (let by = Math.floor(ty(N, z) / 8); by <= Math.floor(ty(S, z) / 8); by++) {
+    const lo = lonOf(bx * 8 + 4, z), la = latOf(by * 8 + 4, z); out.push({bx, by, z, d:(lo - c.lng) ** 2 + (la - c.lat) ** 2}); }
+  return out.sort((a, b) => a.d - b.d).slice(0, BLQ_N());
+}
+function detalle(){
+  if (!m || !MOS[base]?.url) return;
+  const want = bloquesCerca();
+  for (const w of want) { const id = `blq-${base}-${w.z}-${w.bx}-${w.by}`; const b = BLQ[id];
+    if (b) { b.uso = ++blqUso; if (b.url && !m.getLayer(id)) ponBloque(id); continue; }
+    BLQ[id] = {uso:++blqUso, ...w, base}; blqCola.push(id); }
+  // forget the blocks used longest ago
+  const ids = Object.keys(BLQ).filter(id => BLQ[id].url || BLQ[id].hecho); if (ids.length > BLQ_N()) for (const id of ids.sort((a, b) => BLQ[a].uso - BLQ[b].uso).slice(0, ids.length - BLQ_N())) {
+    if (m.getLayer(id)) m.removeLayer(id); if (m.getSource(id)) m.removeSource(id); if (BLQ[id].url) URL.revokeObjectURL(BLQ[id].url); delete BLQ[id]; }
+  blqCola = blqCola.filter(id => BLQ[id] && !BLQ[id].url).sort((a, b) => BLQ[a].d - BLQ[b].d);
+  while (blqCorriendo < 2 && blqCola.length) hacerBloque(blqCola.shift());
+}
+async function hacerBloque(id){
+  const k = BLQ[id]; if (!k || k.hecho) return; k.hecho = true; blqCorriendo++;
+  try {
+    const b = BASES.find(x => x.id === k.base), cv = document.createElement("canvas"); cv.width = cv.height = 2048;
+    const cx = cv.getContext("2d"); let ok = 0;
+    await Promise.all(Array.from({length:64}, async (_, n) => { const x = k.bx * 8 + n % 8, y = k.by * 8 + Math.floor(n / 8);
+      try { const r = await fetch(b.t.replace("{z}", k.z).replace("{x}", x).replace("{y}", y), {mode:"cors"}); if (!r.ok) return;
+        cx.drawImage(await createImageBitmap(await r.blob()), (n % 8) * 256, Math.floor(n / 8) * 256); ok++; } catch (e) {} }));
+    if (ok < 60 || !BLQ[id]) return;
+    const blob = await new Promise(r => cv.toBlob(r, "image/jpeg", .88)); if (!blob || !BLQ[id]) return;
+    k.url = URL.createObjectURL(blob);
+    k.coords = [[lonOf(k.bx * 8, k.z), latOf(k.by * 8, k.z)], [lonOf(k.bx * 8 + 8, k.z), latOf(k.by * 8, k.z)], [lonOf(k.bx * 8 + 8, k.z), latOf(k.by * 8 + 8, k.z)], [lonOf(k.bx * 8, k.z), latOf(k.by * 8 + 8, k.z)]];
+    ponBloque(id);
+  } finally { blqCorriendo--; detalle(); }
+}
+function ponBloque(id){
+  const k = BLQ[id]; if (!m || !k?.url || k.base !== base || m.getLayer(id) || !m.getLayer("tolbase")) return;
+  m.addSource(id, {type:"image", url:k.url, coordinates:k.coords});
+  m.addLayer({id, type:"raster", source:id, paint:{"raster-opacity":0, "raster-opacity-transition":{duration:700, delay:0}, "raster-fade-duration":0,
+    ...(k.base === "sat" ? {"raster-saturation":-.2} : {})}}, "hs");
+  requestAnimationFrame(() => m?.getLayer(id) && m.setPaintProperty(id, "raster-opacity", 1));
+}
+function quitarBloques(){ for (const id of Object.keys(BLQ)) { if (m?.getLayer(id)) m.removeLayer(id); if (m?.getSource(id)) m.removeSource(id); if (BLQ[id].url) URL.revokeObjectURL(BLQ[id].url); delete BLQ[id]; } blqCola = []; }
+// zoom-13 tiles of all Tolima into the browser cache, slowly, once per base map and session (computers only, not OSM)
+function cacheDetalle(){
+  const b = BASES.find(x => x.id === base); if (!b || b.id === "osm" || innerWidth < 700 || precargado.has("z13:" + b.id)) return; precargado.add("z13:" + b.id);
+  const z = 13, urls = []; for (let x = tx(TOL.W, z); x <= tx(TOL.E, z); x++) for (let y = ty(TOL.N, z); y <= ty(TOL.S, z); y++) urls.push(b.t.replace("{z}", z).replace("{x}", x).replace("{y}", y));
+  let i = 0; const next = () => { if (i >= urls.length || el.hidden || base !== b.id) { if (i < urls.length) precargado.delete("z13:" + b.id); return; }
+    fetch(urls[i++], {mode:"cors", priority:"low"}).catch(() => {}).finally(() => setTimeout(next, 40)); };
+  for (let k = 0; k < 3; k++) next();
 }
 function setBase(id){ base = id; LS("satTolima.lluvia3d.base", id); el.querySelectorAll(".l3bs button").forEach(b => b.classList.toggle("on", b.dataset.b === id));
   const b = BASES.find(x => x.id === id);
-  for (const l of ["base-cerca", "tolbase"]) if (m.getLayer(l)) m.removeLayer(l);
+  quitarBloques(); if (m.getLayer("tolbase")) m.removeLayer("tolbase");
   if (m.getSource("tolbase")) m.removeSource("tolbase");
   m.removeLayer("base"); m.removeSource("base"); m.addSource("base", {type:"raster", tiles:[b.t], tileSize:256, maxzoom:b.z, attribution:b.a});
   m.addLayer({id:"base", type:"raster", source:"base", paint:{"raster-fade-duration":250, ...(b.id === "sat" ? {"raster-saturation":-.2} : {})}}, "hs");
@@ -269,7 +329,7 @@ function build(){
 <div class="l3t"><button type="button" class="l3x">← Volver al tablero</button><b>🧊 Lluvia en 3D</b><button type="button" class="l3no" title="Girar el mapa para que el norte quede arriba">⬆ Norte</button><span class="l3bs">${BASES.map(b => `<button type="button" data-b="${b.id}">${b.n}</button>`).join("")}</span></div>
 <div class="l3m"><div id="lluvia3dmap" style="position:absolute;inset:0"></div><div class="l3c"></div>
 <div class="l3g" hidden><b>🛰️ GOES</b><button type="button" class="l3gp" title="Reproducir las imágenes del periodo">▶ Reproducir</button><button type="button" class="l3gm">−10 min</button><button type="button" class="l3gn">+10 min</button>
-<select class="l3gv" aria-label="Velocidad">${(window.GoesProd ? [[1, "1 h en 1 s"], [2, "1 h en 2 s"], [4, "1 h en 4 s"]] : []).map(([v, t]) => `<option value="${v}">${t}</option>`).join("")}</select>
+<select class="l3gv" aria-label="Velocidad">${(window.GoesProd ? [[2, "1 h en 2 s"], [4, "1 h en 4 s"], [8, "1 h en 8 s"]] : []).map(([v, t]) => `<option value="${v}">${t}</option>`).join("")}</select>
 <select class="l3gh" aria-label="Periodo GOES">${(window.GoesProd?.PERIODOS || [3, 6, 12, 24]).map(h => `<option value="${h}">últimas ${h} h</option>`).join("")}</select><button type="button" class="l3ga">Ahora</button>
 <input type="range" min="0" max="0" step="1" aria-label="Hora de las imágenes GOES"><span class="l3gt"></span><span class="l3gc" hidden></span></div>
 <div class="l3i" hidden></div></div>`;
@@ -303,7 +363,7 @@ async function open(opts){
   const c = O.map.getCenter(), z = O.map.getZoom();
   const view = z < 8.6 ? {center:[-75.15, 3.95], zoom:7.7, pitch:50, bearing:-10} : {center:[c.lng, c.lat], zoom:z - .3, pitch:58, bearing:-15};
   try { await loadML(); } catch (e) { const b = el.querySelector(".l3i"); b.textContent = e.message; b.hidden = false; return; }
-  if (!m) { m = new maplibregl.Map({container:"lluvia3dmap", style:estilo(), ...view, maxPitch:80, attributionControl:{compact:true}, fadeDuration:0,
+  if (!m) { m = new maplibregl.Map({container:"lluvia3dmap", style:estilo(), ...view, maxPitch:80, maxZoom:15, attributionControl:{compact:true}, fadeDuration:0,
       pixelRatio:Math.min(devicePixelRatio || 1, 2), refreshExpiredTiles:false, maxTileCacheSize:3000, cancelPendingTileRequestsWhileZooming:false});
     precarga();
     m.addControl(new maplibregl.NavigationControl({visualizePitch:true}), "top-right");
@@ -311,7 +371,7 @@ async function open(opts){
     m.on("click", clic);
     m.on("mousemove", e => { const on = (m.getLayer("c-est") && m.queryRenderedFeatures(e.point, {layers:["c-est"]}).length) || munEn(e.lngLat); m.getCanvas().style.cursor = on ? "pointer" : ""; });
     await new Promise(ok => m.style?._loaded ? ok() : m.once("style.load", ok));
-    mosaico();
+    mosaico(); m.on("moveend", detalle);
     // cuencas follow the tablero layer: on there → on here
     const cu = O.capas.find(x => x.tipo === "cuencas"); if (cu && encendida(cu)) cuencas()?.toggle(true);
   } else { m.resize(); m.jumpTo(view); const cu = O.capas.find(x => x.tipo === "cuencas"); if (cu && cuen && cuen.on !== encendida(cu)) cuen.toggle(encendida(cu)); }
