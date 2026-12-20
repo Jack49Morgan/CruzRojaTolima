@@ -1,0 +1,107 @@
+#!/usr/bin/env python3
+"""🏞️ Cuencas (POMCA) del Tolima para el tablero (index.html) y la vista 3D compartida (edif3d.js: Planificación y Análisis).
+Misma fuente que el simulacro del Combeima (tools/simulacro_cuencas.py), ahora para todo el departamento:
+servicios ArcGIS públicos de CORTOLIMA (sia.cortolima.gov.co).
+
+· POMCAS_adoptados, capa 1 «Limite POMCAS Adoptados»: el límite de cada POMCA adoptado (todos los del Tolima).
+· SZH/SZH_NSS_MCC_2022, capa 0: microcuencas 1:25.000 (2022). COD_MICROC = SZH.subcuenca.tramo.microcuenca (p. ej. 2121.10.4.32).
+· Hidrologia/Drenajes_Tolima, capa 0: drenajes 1:25.000 con ORDEN 1 = corriente principal de la microcuenca, 2 = afluente.
+
+Salida (GeoJSON en WGS84, 5 decimales):
+  data/cuencas/indice.json   límites POMCA + corrientes principales (ORDEN 1) de todo el Tolima + lista de subzonas con su caja
+  data/cuencas/szh/<SZH>.json  microcuencas y todos los drenajes de una subzona hidrográfica (se cargan solo al acercarse)
+Uso: python3 tools/cuencas_tolima.py      (unos minutos; el servidor de Cortolima a veces responde 500 por un rato)
+"""
+import json, os, sys, time, urllib.parse, urllib.request
+from collections import defaultdict
+
+C = "https://sia.cortolima.gov.co/arcgis/rest/services/"
+RAIZ = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "cuencas")
+MC = "SZH/SZH_NSS_MCC_2022/MapServer/0"
+DR = "Hidrologia/Drenajes_Tolima/MapServer/0"
+
+def pedir(url, intentos=5):
+    for k in range(intentos):
+        try:
+            return json.load(urllib.request.urlopen(url, timeout=240))
+        except Exception as e:  # 500 del servidor, cortes: reintentar con espera creciente
+            if k == intentos - 1:
+                raise
+            print("  reintento", k + 1, e, file=sys.stderr)
+            time.sleep(10 * (k + 1))
+
+def consulta(svc, where, campos, simp, pagina=1000):
+    feats, off = [], 0
+    while True:
+        q = {"where": where, "outFields": campos, "outSR": 4326, "geometryPrecision": 5, "maxAllowableOffset": simp,
+             "resultOffset": off, "resultRecordCount": pagina, "orderByFields": "OBJECTID", "f": "geojson"}
+        d = pedir(C + svc + "/query?" + urllib.parse.urlencode(q))
+        if "error" in d:
+            raise RuntimeError(svc + ": " + json.dumps(d["error"]))
+        fs = d.get("features", [])
+        feats += [f for f in fs if f.get("geometry")]
+        if len(fs) < pagina and not d.get("properties", {}).get("exceededTransferLimit"):
+            return feats
+        off += len(fs)
+
+def fc(fs, props):
+    return {"type": "FeatureCollection", "features": [{"type": "Feature", "properties": {k: f["properties"].get(v) for k, v in props.items()},
+                                                       "geometry": f["geometry"]} for f in fs]}
+
+def caja(fs):
+    w = s = 999; e = n = -999
+    def pts(c):
+        if isinstance(c[0], (int, float)):
+            yield c
+        else:
+            for x in c:
+                yield from pts(x)
+    for f in fs:
+        for x, y in pts(f["geometry"]["coordinates"]):
+            w, e, s, n = min(w, x), max(e, x), min(s, y), max(n, y)
+    return [round(w, 4), round(s, 4), round(e, 4), round(n, 4)]
+
+def orden(f):
+    try:
+        f["properties"]["ORDEN"] = int(f["properties"].get("ORDEN") or 0)
+    except ValueError:
+        f["properties"]["ORDEN"] = 0
+    return f
+
+def limpio(t):
+    return (t or "").strip() or None
+
+if __name__ == "__main__":
+    os.makedirs(os.path.join(RAIZ, "szh"), exist_ok=True)
+    pomca = consulta("POMCAS_adoptados/MapServer/1", "1=1", "POMCA_ADOPTADO,EST_POMCA,AREA_ha", 0.0004)
+    print(len(pomca), "POMCA")
+    mc = consulta(MC, "1=1", "MICROC,COD_MICROC,NIVEL_1,NIVEL_2,NIVEL_3", 0.0001)
+    print(len(mc), "microcuencas")
+    grupos = defaultdict(list)
+    for f in mc:
+        cod = str(f["properties"].get("COD_MICROC") or "")
+        if cod[:4].isdigit():
+            grupos[cod[:4]].append(f)
+    szh, rios = [], []
+    for cod, fs in sorted(grupos.items()):
+        dr = [orden(f) for f in consulta(DR, f"COD_MICROC LIKE '{cod}%'", "NMG,ORDEN,MICROC,COD_MICROC", 0.00005)]
+        # la corriente principal de cada microcuenca va también al índice (todo el Tolima), más simplificada
+        rios += [f for f in consulta(DR, f"COD_MICROC LIKE '{cod}%' AND ORDEN = 1", "NMG,ORDEN,COD_MICROC", 0.0003) if f.get("geometry")]
+        out = {"szh": cod,
+               "mc": fc(fs, {"n": "MICROC", "cod": "COD_MICROC", "n1": "NIVEL_1", "n2": "NIVEL_2"}),
+               "dr": fc(dr, {"n": "NMG", "o": "ORDEN", "cod": "COD_MICROC"})}
+        for f in out["mc"]["features"]:
+            for k in ("n", "n1", "n2"):
+                f["properties"][k] = limpio(f["properties"][k])
+        json.dump(out, open(os.path.join(RAIZ, "szh", cod + ".json"), "w"), ensure_ascii=False, separators=(",", ":"))
+        # nombre de la subzona: el NIVEL_1 más común no sirve (es la subcuenca); se toma del POMCA si lo hay, si no del río principal
+        szh.append({"cod": cod, "b": caja(fs), "mc": len(fs), "dr": len(dr),
+                    "kb": os.path.getsize(os.path.join(RAIZ, "szh", cod + ".json")) // 1024})
+        print(" ", cod, len(fs), "microcuencas,", len(dr), "drenajes,", szh[-1]["kb"], "KB")
+    ind = {"fuente": "CORTOLIMA (sia.cortolima.gov.co): límites de POMCA adoptados; microcuencas SZH_NSS_MCC 1:25.000 (2022); drenajes 1:25.000",
+           "fecha": time.strftime("%Y-%m-%d"),
+           "pomca": fc(pomca, {"n": "POMCA_ADOPTADO", "est": "EST_POMCA", "ha": "AREA_ha"}),
+           "rios": fc(rios, {"n": "NMG", "cod": "COD_MICROC"}),
+           "szh": szh}
+    json.dump(ind, open(os.path.join(RAIZ, "indice.json"), "w"), ensure_ascii=False, separators=(",", ":"))
+    print("indice.json", os.path.getsize(os.path.join(RAIZ, "indice.json")) // 1024, "KB")
