@@ -1,0 +1,61 @@
+name: Productos GOES-19 (topes, altura de nube, fase, agua precipitable, CAPE, rayos, temperatura del suelo)
+# Every 5 minutes: reads the newest GOES-19 ABI L2 full-disk products (band 13 cloud tops, cloud-top height ACHA, phase
+# ACTP, precipitable water TPW, stability DSI: CAPE and lifted index, land surface temperature LST hourly) and the GLM
+# lightning flashes from NOAA's open AWS bucket (noaa-goes19, no key), crops Tolima on a 0.02° grid and publishes small
+# grayscale PNGs + index.json on the branch "goes-datos" (one commit, replaced each run, so main's history and the Pages
+# deploys are not touched). The tablero reads https://raw.githubusercontent.com/<repo>/goes-datos/index.json.
+#
+# GitHub's own schedule fires about twice a day here, so each run stays alive for about 5 h 40 min and then starts the
+# next run itself (same pattern as focos-firms.yml and fews-niveles.yml). The hourly schedule only restarts the chain
+# if it ever breaks. Public repository: Actions minutes are free.
+on:
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/goes-productos.yml
+      - tools/goes_productos.py
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: goes-productos
+  cancel-in-progress: true
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instalar lector de NetCDF
+        run: pip install --quiet netCDF4 numpy pillow
+      - name: Leer GOES-19 cada 5 minutos y publicar en la rama goes-datos
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          W="$RUNNER_TEMP/goes"
+          # start from what the branch already has, so a restart does not read 6 h of files again
+          if git fetch --depth=1 origin goes-datos 2>/dev/null; then
+            mkdir -p "$W" && git archive FETCH_HEAD | tar -x -C "$W"
+          fi
+          mkdir -p "$W"
+          END=$(( $(date +%s) + 340*60 ))
+          while [ "$(date +%s)" -lt "$END" ]; do
+            if python3 tools/goes_productos.py live "$W" > "$RUNNER_TEMP/log.txt" 2>&1; then
+              tail -1 "$RUNNER_TEMP/log.txt"
+              ( cd "$W" && rm -rf .git && git init -q -b goes-datos \
+                && git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" add -A \
+                && git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Productos GOES-19 $(date -u +%FT%RZ)" \
+                && git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" goes-datos ) && echo "  publicado $(date -u +%T)"
+            else
+              echo "Falló la lectura $(date -u +%T)"; tail -5 "$RUNNER_TEMP/log.txt"
+            fi
+            sleep 300
+          done
+      - name: Encadenar la siguiente ejecución
+        if: success() || failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run goes-productos.yml --repo "${{ github.repository }}" --ref main
