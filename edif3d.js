@@ -76,11 +76,16 @@
   function extras(){
     for (const id of ["ov-pt", "ov-dash", "ov-line", "ov-fill"]) if (m.getLayer(id)) m.removeLayer(id);
     for (let i = 0; m.getLayer("ov-img" + i); i++) { m.removeLayer("ov-img" + i); m.removeSource("ov-img" + i); }
+    for (let i = 0; m.getLayer("ov-tl" + i); i++) { m.removeLayer("ov-tl" + i); m.removeSource("ov-tl" + i); }
     if (m.getSource("ov")) m.getSource("ov").setData(X?.feats || NOFEATS); else m.addSource("ov", {type:"geojson", data:X?.feats || NOFEATS});
     if (!X) return;
     const first = m.getLayer("edif") ? "edif" : undefined;
     (X.imgs || []).forEach((g, i) => { m.addSource("ov-img" + i, {type:"image", url:g.url, coordinates:g.c});
       m.addLayer({id:"ov-img" + i, type:"raster", source:"ov-img" + i, paint:{"raster-opacity":g.op, "raster-fade-duration":0}}, first); });
+    // tiled layers of the 2D map (Planificación: GWIS FWI / DC / BUI), draped on the relief under the drawn elements
+    if (X.tiles?.some(t => t.url.startsWith("gwisrecol:"))) window.VientoTerreno?.protocolo3D?.();
+    (X.tiles || []).forEach((t, i) => { m.addSource("ov-tl" + i, {type:"raster", tiles:[t.url], tileSize:256, attribution:t.attr || ""});
+      m.addLayer({id:"ov-tl" + i, type:"raster", source:"ov-tl" + i, paint:{"raster-opacity":t.op ?? .6, "raster-fade-duration":0}}, first); });
     m.addLayer({id:"ov-fill", type:"fill", source:"ov", filter:["all", ["==", ["get", "k"], "pg"], [">", ["get", "fo"], 0]],
       paint:{"fill-color":["get", "fill"], "fill-opacity":["get", "fo"]}}, first);
     const lp = {"line-color":["get", "color"], "line-width":["get", "width"], "line-opacity":["get", "opacity"]};
