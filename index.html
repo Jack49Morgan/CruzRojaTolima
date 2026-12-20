@@ -137,6 +137,9 @@ header button:focus-visible{outline-color:#fff}
 .panel{background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--red);border-radius:10px;padding:12px;min-width:0}
 .panel h2{font-size:14px;font-weight:600;margin:0 0 8px}
 #map{height:max(560px,min(78vh,820px));border-radius:8px}
+#momento{position:absolute;z-index:1001;top:10px;left:50%;transform:translateX(-50%);width:max-content;max-width:min(640px,calc(100% - 120px));background:#0b2a5bee;color:#fff;border-radius:8px;padding:6px 10px;font-size:12.5px;line-height:1.35;box-shadow:0 2px 8px #0004}
+#momento button{margin-left:6px;font:600 12px system-ui,sans-serif;border:0;border-radius:6px;padding:3px 8px;background:#fff;color:#0b2a5b;cursor:pointer}
+@media (max-width:600px){#momento{top:auto;bottom:34px;max-width:calc(100% - 20px);font-size:11.5px}}
 @media (max-width:900px){#map{height:max(460px,70vh)}}
 /* ⛶ Ampliar mapa: full-viewport map (CSS, works on iPhone/iPad where the Fullscreen API is not available for a div) */
 .lfull a{color:#17221f!important}
@@ -952,10 +955,10 @@ const fmtPeople = n => n == null ? "sin dato" : n < 10 ? "menos de 10" : "~" + (
 <script src="ubicaciones.js?v=28"></script>
 <script src="mivehiculo.js?v=7"></script>
 <script src="firms.js?v=11"></script>
-<script src="goes-productos.js?v=3"></script>
+<script src="goes-productos.js?v=4"></script>
 <script src="calor.js?v=2"></script>
 <script src="cuencas.js?v=5"></script>
-<script src="lluvia3d.js?v=3"></script>
+<script src="lluvia3d.js?v=4"></script>
 <script src="mivuc.js?v=5"></script>
 <script src="igac-orto.js?v=5"></script>
 <script src="calaviso.js?v=1"></script>
@@ -1293,7 +1296,7 @@ async function refreshFews(){
   await loadFews();
   if (!FEWS || FEWS.consultado === before) return;
   applyFews(stations);
-  renderStatus(); renderKpis(); renderMap(); renderTable();
+  renderStatus(); renderKpis(); renderMap(); renderTable(); momentoDeNuevo();
   if (sel && stations.some(x => x.id === sel)) loadDetail(sel);
 }
 setInterval(refreshFews, 5*60e3);
@@ -1483,7 +1486,7 @@ async function load(){
     }
     stations = Object.values(byId);
     DG_ERR = ""; clearTimeout(dgRetry); saveStations();
-    renderStatus(); renderKpis(); renderMap(); renderTable();
+    renderStatus(); renderKpis(); renderMap(); renderTable(); momentoDeNuevo();
     if (SHARE) return;
     loadDry().then(renderKpis);
     if (sel && byId[sel]) loadDetail(sel); else if (topRain()) loadDetail(topRain().id);
@@ -4280,8 +4283,80 @@ function buildHotspotLayer(){
 // over the last 24 h. Only official products (Jack 2026-12-20): no rain estimate, no storm indicator of our own.
 let GOESCTL = null;
 function buildGoesCtl(){
-  return GOESCTL ||= GoesProd.grupo(map, {box:document.getElementById("goespinfo"), infoBtn:infoBtn("goesprod", "productos GOES")});
+  if (!GOESCTL) { GOESCTL = GoesProd.grupo(map, {box:document.getElementById("goespinfo"), infoBtn:infoBtn("goesprod", "productos GOES")}); GOESCTL.on(momentoSub); }
+  return GOESCTL;
 }
+// The station map follows the GOES time bar (Jack 2026-12-20: "when i click 1.20 am it is showing the exact data for that time"). On an
+// earlier image the drops show the IDEAM rain of the 24 h up to that moment and the river levels (diamonds, popups) the reading at that
+// moment, from the same official records: datos.gov.co 10-minute readings and the hourly FEWS series. Nothing is estimated: datos.gov.co
+// publishes hours late, so for a moment after a station's newest record the drop says "sin dato". "Ahora" (or turning GOES off) goes back.
+var MOM = {t:null, data:null, key:"", carga:null, orig:null};   // var + function declarations: renderMap can run before this point
+function horaCO(ms){ return fmtLocal(new Date(ms)).slice(11); }
+function diaCO(ms){ const f = fmtLocal(new Date(ms)); return `${f.slice(8, 10)}/${f.slice(5, 7)}`; }
+function lbl24(){ return MOM?.t != null ? `Lluvia 24 h hasta las ${horaCO(MOM.t)} (${diaCO(MOM.t)})` : "Lluvia últimas 24 h"; }
+function momentoSub(ev){
+  if (ev === "cargando") return;
+  const c = GOESCTL, t = !c || ev === "parar" || c.live() || !c.cur() ? null : c.cur().ms;
+  if (t === MOM.t) return;
+  MOM.t = t; aplicarMomento();
+}
+function datosMomento(){
+  const fr = GOESCTL?.frames() || [], t0 = fr.length ? fr[0].ms : Date.now() - 24*3600e3;
+  const desde = new Date(Math.floor(t0 / 36e5) * 36e5 - 24*3600e3), key = desde.getTime() + "|" + (latest?.getTime() || 0);
+  if (MOM.key === key && MOM.data) return MOM.data;
+  if (MOM.carga?.key === key) return null;
+  const vecIn = `codigoestacion in(${Object.keys(VEC).map(k => `'${k}'`).join(",")})`, hasta = soqlTime(latest || new Date());
+  const p = Promise.all([
+    both("rain", {select:"codigoestacion,fechaobservacion,valorobservado", order:"fechaobservacion", limit:"50000"},
+      `(${DEP} OR ${vecIn}) AND valorobservado>0 AND fechaobservacion>'${soqlTime(desde)}' AND fechaobservacion<='${hasta}'`),
+    both("level", {select:"codigoestacion,fechaobservacion,valorobservado", order:"fechaobservacion", limit:"50000"},
+      `(${DEP} OR ${vecIn}) AND fechaobservacion>'${soqlTime(new Date(desde.getTime() + 21*3600e3))}' AND fechaobservacion<='${hasta}'`)])
+  .then(([r, l]) => {
+    const lluvia = {}, nivel = {};
+    for (const x of r) (lluvia[x.codigoestacion] ||= []).push([toDate(x.fechaobservacion).getTime(), +x.valorobservado]);
+    for (const x of l) (nivel[sid(x.codigoestacion)] ||= []).push([toDate(x.fechaobservacion).getTime(), +x.valorobservado, false]);
+    for (const [id, e] of Object.entries(FEWS?.est || {})) for (const k of ["Hsen", "Hobs"]) { const d = e.s?.[k]?.d; if (!d?.length) continue;
+      for (const [tt, v] of d) (nivel[id] ||= []).push([fewsDate(tt).getTime(), v, true]); break; }
+    for (const a of Object.values(nivel)) a.sort((x, y) => x[0] - y[0]);
+    if (MOM.carga?.key === key) { MOM.data = {lluvia, nivel}; MOM.key = key; MOM.carga = null; aplicarMomento(); }
+  }).catch(e => { console.warn("datos de estaciones para la hora GOES", e); if (MOM.carga?.key === key) { MOM.carga.err = true; banner(); } });
+  MOM.carga = {key, p}; return null;
+}
+function nivelEn(a, t){ let b = null; for (const x of a || []) { if (x[0] > t) break; b = x; } return b && t - b[0] <= 3*3600e3 ? b : null; }
+function banner(){
+  let b = document.getElementById("momento");
+  if (MOM.t == null || !map) { if (b) b.remove(); return; }
+  if (!b) { b = document.createElement("div"); b.id = "momento"; map.getContainer().appendChild(b); L.DomEvent.disableClickPropagation(b); }
+  const st = MOM.carga?.err ? "No se pudieron leer los datos de las estaciones para esa hora (datos.gov.co no respondió)."
+    : !MOM.data ? "⏳ Cargando los datos de las estaciones para esa hora…"
+    : `Gotas: lluvia IDEAM de las 24 h hasta esa hora · rombos y ventanas: nivel del río a esa hora.`
+      + (latest && MOM.t > latest.getTime() ? ` <b>IDEAM aún no publica lluvia después de las ${horaCO(latest.getTime())}</b> (datos.gov.co va con retraso); los niveles ⚡ FEWS sí siguen.` : "");
+  b.innerHTML = `<b>🕐 Estaciones a las ${horaCO(MOM.t)} del ${diaCO(MOM.t)}</b>, la hora de la imagen GOES. ${st} <button type="button">Volver a ahora</button>`;
+  b.querySelector("button").onclick = () => GOESCTL?.set(null);
+}
+function aplicarMomento(){
+  if (!stations.length) return banner();
+  if (MOM.t == null) {
+    if (MOM.orig) { for (const s of stations) { const o = MOM.orig.st.get(s); if (o) Object.assign(s, o); }
+      levelNow = MOM.orig.levelNow; MOM.orig = null; renderMap(); }
+    return banner();
+  }
+  const d = datosMomento(); banner(); if (!d) return;
+  if (!MOM.orig) MOM.orig = {levelNow, st:new Map(stations.map(s => [s, {today:s.today, level:s.level, levelT:s.levelT, levelFews:s.levelFews, alert:s.alert, momHora:undefined}]))};
+  const t = MOM.t, lim = latest ? latest.getTime() : 0, nl = {};
+  for (const s of stations) {
+    const ok = t <= (s.vec ? lim : s.last ? s.last.getTime() : 0), r = d.lluvia[s.id] || [];
+    let d24 = 0, d1 = 0; for (const [tt, v] of r) if (tt > t - 24*3600e3 && tt <= t) { d24 += v; if (tt > t - 3600e3) d1 += v; }
+    s.today = ok ? Math.round(d24 * 10) / 10 : null; s.momHora = ok ? Math.round(d1 * 10) / 10 : null;
+    const n = nivelEn(d.nivel[sid(s.id)], t);
+    s.level = n ? n[1] : null; s.levelT = n ? new Date(n[0]) : null; s.levelFews = !!n?.[2];
+    if (s.umb) s.alert = alertOf(s.level, s.umb);
+  }
+  for (const id of Object.keys(UMB)) { const n = nivelEn(d.nivel[id], t); if (n) nl[id] = {v:n[1], t:soqlTime(new Date(n[0]))}; }
+  levelNow = nl; renderMap();
+}
+// a reload of the station data (every 15 min, or FEWS every 5) brings the live values back: go to the GOES time again
+function momentoDeNuevo(){ if (MOM.t != null) { MOM.orig = null; aplicarMomento(); } }
 // Heat (calor.js): heat index per municipio for 7 days (Open-Meteo) + nearest station
 function buildCalorLayer(){
   return Calor.layer(map, {box:document.getElementById("calorinfo"), munFeatures:TOLIMA_GEO.mun.features, mun:MUNPOP, infoBtn:infoBtn("calor", "calor"),
@@ -4924,7 +4999,7 @@ function openStationPop(s, extra){
   const row = (l, v) => `<tr><td>${l}</td><td><b>${v}</b></td></tr>`;
   const stt = s.status === "ok" ? `<span class="badge ok">Transmitiendo</span>` : `<span class="badge ${STATUS[s.status][0]}">${STATUS[s.status][1]}</span>`;
   const html = `<div class="stpop"><b class="nm">${esc(s.name)}</b><div class="mu">${esc(s.mun)} · cód. ${esc(String(s.id).replace(/^0+(?=\d)/,""))} · Fuente: ${srcTag("IDEAM")}</div>${stt}<table>`
-    + (s.vec ? row("Ubicación", "fuera del Tolima") + row("Lluvia últimas 24 h", s.today != null ? fmt(s.today) + " mm" : "sin dato") : row("Lluvia últimas 24 h", s.today != null ? fmt(s.today) + " mm" : "sin dato")
+    + (s.vec ? row("Ubicación", "fuera del Tolima") + row(lbl24(), s.today != null ? fmt(s.today) + " mm" : "sin dato") + (MOM?.t != null && s.momHora != null ? row(`Lluvia en la hora hasta las ${horaCO(MOM.t)}`, fmt(s.momHora) + " mm") : "") : row(lbl24(), s.today != null ? fmt(s.today) + " mm" : "sin dato") + (MOM?.t != null && s.momHora != null ? row(`Lluvia en la hora hasta las ${horaCO(MOM.t)}`, fmt(s.momHora) + " mm") : "")
     + row(`Lluvia en la ventana (${hours === 168 ? "7 días" : hours + " h"})`, s.rain != null ? fmt(s.rain) + " mm" : "sin dato")
     + row("Días sin lluvia", dryText(s)))
     + (s.temp != null ? row("Temperatura", fmt(s.temp) + " °C") : "")
@@ -5000,7 +5075,7 @@ function initLluvia3D(map, capa){
     a.title = "Lluvia en 3D: estaciones, lluvia por satélite, pronóstico, nubes GOES, rayos y cuencas sobre el relieve"; a.setAttribute("aria-label", a.title);
     L.DomEvent.disableClickPropagation(d);
     L.DomEvent.on(a, "click", e => { L.DomEvent.preventDefault(e);
-      Lluvia3D.open({map, capas:capas(), goes:GOESCTL, estaciones:() => stations.filter(s => !s.vec), colorMm:v => rbin(v).color, mun:TOLIMA_GEO.mun, pob:n => MUNPOP[n]?.[2],
+      Lluvia3D.open({map, capas:capas(), goes:GOESCTL, estaciones:() => stations.filter(s => !s.vec).map(s => MOM.t != null ? {...s, rain:s.today, ventana:`las 24 h hasta las ${horaCO(MOM.t)} (hora de la imagen GOES)`} : s), colorMm:v => rbin(v).color, mun:TOLIMA_GEO.mun, pob:n => MUNPOP[n]?.[2],
         satinfo:() => txt("satinfo"), idfinfo:() => txt("idfinfo")}); });
     return d; };
   ctl.addTo(map);
@@ -5211,11 +5286,11 @@ function renderMap(){
   for (const s of stations) {
     if (!isFinite(s.lat) || !isFinite(s.lon)) continue;
     const tip = s.vec ? `<b>${esc(s.name)}</b><br>${esc(s.mun)}<br>Estación fuera del Tolima`
-      + `<br>Lluvia últimas 24 h: <b>${s.today != null ? fmt(s.today) + " mm" : "sin dato"}</b>`
+      + `<br>${lbl24()}: <b>${s.today != null ? fmt(s.today) + " mm" : "sin dato"}</b>` + (MOM?.t != null && s.momHora != null ? `<br>Lluvia en la hora hasta las ${horaCO(MOM.t)}: <b>${fmt(s.momHora)} mm</b>` : "")
       + `<br>Nivel: <b>${s.level != null ? fmt(s.level,2) + " m" : "sin dato"}</b>${s.levelFews ? " ⚡" : ""}` + (s.levelT ? `<br>Último nivel: ${fmtDMY(s.levelT)}` : "")
       : `<b>${esc(s.name)}</b><br>${esc(s.mun)}` + (s.status !== "ok" ? `<br><b>${STATUS[s.status][1]}</b>` : "")
       + `<br>${VARS.map(([v,l]) => icon(v, s.has[v], l)).join(" ")}`
-      + `<br>Lluvia últimas 24 h: <b>${s.today != null ? fmt(s.today) + " mm" : "sin dato"}</b>`
+      + `<br>${lbl24()}: <b>${s.today != null ? fmt(s.today) + " mm" : "sin dato"}</b>` + (MOM?.t != null && s.momHora != null ? `<br>Lluvia en la hora hasta las ${horaCO(MOM.t)}: <b>${fmt(s.momHora)} mm</b>` : "")
       + (s.rain != null ? `<br>Lluvia en la ventana (${hours === 168 ? "7 días" : hours + " h"}): ${fmt(s.rain)} mm<br>Temp: ${fmt(s.temp)} °C · HR: ${fmt(s.hum,0)} %` : "")
       + (s.last ? `<br>Último dato: ${fmtDMY(s.last)}` : `<br>Sin datos en la ventana`);
     let m;
