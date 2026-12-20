@@ -954,7 +954,7 @@ const fmtPeople = n => n == null ? "sin dato" : n < 10 ? "menos de 10" : "~" + (
 <script src="firms.js?v=11"></script>
 <script src="goes-productos.js?v=2"></script>
 <script src="calor.js?v=2"></script>
-<script src="cuencas.js?v=4"></script>
+<script src="cuencas.js?v=5"></script>
 <script src="lluvia3d.js?v=2"></script>
 <script src="mivuc.js?v=5"></script>
 <script src="igac-orto.js?v=5"></script>
@@ -4838,10 +4838,11 @@ const INFO = {
      <p>La capa <b>Relieve (sombreado)</b> dibuja las montañas con luz desde el noroeste, a partir de los mismos datos. Solo cubre el Tolima y unos 2 km alrededor.</p>`],
   cuencas: ["Cuencas POMCA y quebradas",
     `<p>Las <b>cuencas oficiales</b> del Tolima según <a href="https://sia.cortolima.gov.co" target="_blank" rel="noopener">CORTOLIMA</a>, la misma fuente de la vista 3D del simulacro del Combeima:</p>
-     <ul><li><b>Límite de los 24 POMCA del Tolima</b>, adoptados y sin adoptar (Plan de Ordenamiento y Manejo de Cuenca Hidrográfica), línea azul oscura con su nombre.</li>
-     <li><b>Quebradas y ríos</b> 1:25.000: de lejos, solo los ríos principales; al acercarse, también las quebradas afluentes (zoom 12 o más).</li></ul>
-     <p>Toque una quebrada o un POMCA para ver su nombre, código y área. Combina bien con las <b>nubes GOES</b> y los <b>rayos GLM</b>: se ve qué cuencas están recibiendo la tormenta.</p>
-     <p>Con el botón <b>🏞️ POMCA</b> (arriba a la derecha) se prende o apaga cada POMCA. El botón <b>3D</b> del mapa muestra las cuencas sobre el relieve junto con la lluvia, las nubes y los rayos; en <b>Planificación de operativo</b> y en <b>Análisis</b>, la vista 3D tiene el botón <b>🏞️ Cuencas</b>.</p>`],
+     <ul><li><b>Límite de los 24 POMCA del Tolima</b>, adoptados y sin adoptar (Plan de Ordenamiento y Manejo de Cuenca Hidrográfica), línea azul oscura con el nombre de la cuenca.</li>
+     <li><b>Ríos y quebradas</b>: de lejos, solo los ríos principales; al acercarse, también las quebradas afluentes (zoom 11 o más). Los nombres de los ríos aparecen en azul cursiva sobre el río.</li></ul>
+     <p>Por ahora solo están los ríos y quebradas oficiales del <b>Combeima</b>: el servidor de Cortolima no responde desde el 20 de diciembre de 2026; los del resto del Tolima se agregarán cuando vuelva.</p>
+     <p>Toque un río, una quebrada o un POMCA para ver su nombre. Combina bien con las <b>nubes GOES</b> y los <b>rayos GLM</b>: se ve qué cuencas están recibiendo la tormenta.</p>
+     <p>Con el botón <b>🏞️ POMCA</b> (arriba a la derecha) se prende o apaga cada POMCA, los ríos principales y las quebradas. El botón <b>3D</b> del mapa muestra las cuencas sobre el relieve junto con la lluvia, las nubes y los rayos; en <b>Planificación de operativo</b> y en <b>Análisis</b>, la vista 3D tiene el botón <b>🏞️ Cuencas</b>.</p>`],
   vias: ["Vías (OpenStreetMap)",
     `<p>Red de carreteras del Tolima tomada de <b>OpenStreetMap</b> (OSM), el mapa libre que construyen voluntarios, instituciones y empresas. Se usó la exportación de OSM para Colombia del Humanitarian OpenStreetMap Team (HOT) del 2 de noviembre de 2026, recortada al Tolima y simplificada (unos 15 m) para que cargue rápido en el celular.</p>
      <p><span style="color:#d50000">━</span> <b>Primaria</b>: troncales y vías nacionales · <span style="color:#ff8f00">━</span> <b>secundaria</b>: vías departamentales · <span style="color:#7b4a2a">━</span> <b>terciaria o veredal</b>: carreteables entre veredas y cabeceras (visible desde zoom 9) · <span style="color:#7b4a2a">┅</span> <b>camino o trocha</b> (desde zoom 11). Sobre la imagen satelital las terciarias se dibujan en amarillo claro. No se incluyen calles urbanas ni senderos peatonales.</p>
@@ -4991,7 +4992,7 @@ function initLluvia3D(map, capa){
     {k:"glm", tipo:"glm", layer:SAT.glm?.layer, n:"GOES-19 · rayos GLM en vivo (últimos 10 min)"},
     ...(GOESCTL ? GoesProd.ORDER.map(k => ({k:"g-" + k, tipo:GoesProd.P[k].glm ? "glm" : "img", goes:true, layer:GOESCTL.capas[k],
       n:`${GoesProd.P[k].n} (NOAA)`, ley:GoesProd.ley3d(k)})) : []),
-    {k:"cuencas", tipo:"cuencas", layer:capa("cuencas"), n:"Cuencas POMCA y quebradas (Cortolima)"}].filter(c => c.layer);
+    {k:"cuencas", tipo:"cuencas", layer:capa("cuencas"), n:"Cuencas POMCA, ríos y quebradas (Cortolima)"}].filter(c => c.layer);
   const ctl = L.control({position:"topleft"});
   ctl.onAdd = () => {
     const d = L.DomUtil.create("div", "leaflet-bar l3d"), a = L.DomUtil.create("a", "", d);
@@ -5104,7 +5105,7 @@ function renderMap(){
         [`Cierres viales (INVÍAS) ${infoBtn("cierres", "cierres viales")}`, buildCierresLayer(), "cierres"]]],
       ["Terreno", [
         [`Relieve (sombreado) ${infoBtn("altitud", "relieve y altitud")}`, buildReliefLayer(), "relieve"],
-        ...(window.Cuencas ? [[`Cuencas POMCA y quebradas (Cortolima) ${infoBtn("cuencas", "cuencas")}`, Cuencas.leaflet(), "cuencas"]] : [])]],
+        ...(window.Cuencas ? [[`Cuencas POMCA, ríos y quebradas (Cortolima) ${infoBtn("cuencas", "cuencas")}`, Cuencas.leaflet(), "cuencas"]] : [])]],
       ["Investigación", [
         [`Sismos M4+ (elija las fechas) ${infoBtn("sismos", "sismos")}`, buildEqLayer(), "eq"],
         [`Movimientos en masa (SGC, ${MOVMASA.length}) ${infoBtn("movmasa", "movimientos en masa")}`, buildMovLayer(), "movmasa"],
