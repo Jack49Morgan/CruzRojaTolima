@@ -950,7 +950,8 @@ const fmtPeople = n => n == null ? "sin dato" : n < 10 ? "menos de 10" : "~" + (
 <script src="ubicaciones.js?v=28"></script>
 <script src="mivehiculo.js?v=7"></script>
 <script src="firms.js?v=11"></script>
-<script src="cuencas.js?v=1"></script>
+<script src="cuencas.js?v=2"></script>
+<script src="lluvia3d.js?v=1"></script>
 <script src="mivuc.js?v=5"></script>
 <script src="igac-orto.js?v=5"></script>
 <script src="calaviso.js?v=1"></script>
@@ -4802,7 +4803,7 @@ const INFO = {
      <li><b>Microcuencas</b> 1:25.000 (2022), coloreadas por tramo de cada subcuenca. Aparecen al acercarse (zoom 10 o más).</li>
      <li><b>Quebradas y ríos</b> 1:25.000: de lejos, solo la corriente principal de cada microcuenca; al acercarse, también sus afluentes (zoom 12 o más).</li></ul>
      <p>Toque una quebrada, una microcuenca o un POMCA para ver su nombre, código y área. Combina bien con las <b>nubes GOES</b> y los <b>rayos GLM</b>: se ve qué cuencas están recibiendo la tormenta.</p>
-     <p>En <b>Planificación de operativo</b> y en <b>Análisis</b>, la vista 3D tiene el botón <b>🏞️ Cuencas</b> con las mismas capas sobre el relieve.</p>`],
+     <p>Con el botón <b>🏞️ POMCA</b> (arriba a la derecha) se prende o apaga cada POMCA. El botón <b>3D</b> del mapa muestra las cuencas sobre el relieve junto con la lluvia, las nubes y los rayos; en <b>Planificación de operativo</b> y en <b>Análisis</b>, la vista 3D tiene el botón <b>🏞️ Cuencas</b>.</p>`],
   vias: ["Vías (OpenStreetMap)",
     `<p>Red de carreteras del Tolima tomada de <b>OpenStreetMap</b> (OSM), el mapa libre que construyen voluntarios, instituciones y empresas. Se usó la exportación de OSM para Colombia del Humanitarian OpenStreetMap Team (HOT) del 2 de noviembre de 2026, recortada al Tolima y simplificada (unos 15 m) para que cargue rápido en el celular.</p>
      <p><span style="color:#d50000">━</span> <b>Primaria</b>: troncales y vías nacionales · <span style="color:#ff8f00">━</span> <b>secundaria</b>: vías departamentales · <span style="color:#7b4a2a">━</span> <b>terciaria o veredal</b>: carreteables entre veredas y cabeceras (visible desde zoom 9) · <span style="color:#7b4a2a">┅</span> <b>camino o trocha</b> (desde zoom 11). Sobre la imagen satelital las terciarias se dibujan en amarillo claro. No se incluyen calles urbanas ni senderos peatonales.</p>
@@ -4929,6 +4930,39 @@ function initMapFull(map){
   document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && isOn()) set(false); });
   addEventListener("resize", () => { if (isOn()) map.invalidateSize({pan:false}); });
 }
+// 🧊 Lluvia en 3D (lluvia3d.js, Jack 2026-12-20): every rain layer of the tablero over the 3D relief, with the cuencas.
+// Only this rain view brings 3D to the tablero (buildings and fire analysis stay in Planificación and Análisis).
+function initLluvia3D(map, capa){
+  const leyBins = (t, bins) => `<div class="hd">${t}</div>` + bins.map(([c, x]) => `<div class="r"><span class="sw" style="background:${c}"></span><span>${x}</span></div>`).join("");
+  const win = () => hours === 168 ? "7 días" : hours + " h";
+  // the tablero's status lines (image times, IDEAM validity), without their ⓘ and ▶ buttons
+  const txt = id => { const e = document.getElementById(id); if (!e || e.hidden) return ""; const c = e.cloneNode(true);
+    c.querySelectorAll("button").forEach(b => b.remove()); return c.textContent.replace(/\s+/g, " ").trim(); };
+  const capas = () => [
+    {k:"est", tipo:"est", layer:capa("est"), n:`Lluvia en estaciones IDEAM (últimas ${win()}), en columnas`,
+      ley:leyBins("Columnas: lluvia en estaciones (mm)", RBINS.map(b => [b.color, `${b.short} · ${b.label}`]))},
+    {k:"acum", tipo:"img", layer:SAT.acum?.layer, n:`Lluvia acumulada por satélite IMERG (${acPeriod(ACUM.h)})`,
+      ley:leyBins(`Lluvia acumulada ${acPeriod(ACUM.h)} (mm)`, ACBINS.map(b => [b.color, b.short]))},
+    {k:"imerg", tipo:"tiles", layer:SAT.imerg?.layer, n:"Lluvia satelital IMERG (últimos 30 min)"},
+    {k:"idf", tipo:"img", layer:capa("idf"), n:"Lluvia pronosticada 24 h · mapa del IDEAM",
+      ley:leyBins("Pronóstico IDEAM 24 h (mm)", IDFCL.filter((c, i) => i > 0).map(c => [c.c, c.t]))},
+    {k:"ir", tipo:"tiles", layer:SAT.ir?.layer, n:"Nubes GOES-East · infrarrojo",
+      ley:leyBins("Nubes GOES infrarrojo", IRLEG.map(([g, t, a]) => [g, `${a} · ${t}`]))},
+    {k:"geo", tipo:"tiles", layer:SAT.geo?.layer, n:"Satélite GOES-East · GeoColor"},
+    {k:"glm", tipo:"glm", layer:SAT.glm?.layer, n:"Rayos GOES GLM (últimos 10 min)"},
+    {k:"cuencas", tipo:"cuencas", layer:capa("cuencas"), n:"Cuencas POMCA, microcuencas y quebradas (Cortolima)"}].filter(c => c.layer);
+  const ctl = L.control({position:"topleft"});
+  ctl.onAdd = () => {
+    const d = L.DomUtil.create("div", "leaflet-bar l3d"), a = L.DomUtil.create("a", "", d);
+    a.href = "#"; a.setAttribute("role", "button"); a.textContent = "3D"; a.style.cssText = "font:700 13px var(--sans);width:auto;padding:0 7px";
+    a.title = "Lluvia en 3D: estaciones, lluvia por satélite, pronóstico, nubes GOES, rayos y cuencas sobre el relieve"; a.setAttribute("aria-label", a.title);
+    L.DomEvent.disableClickPropagation(d);
+    L.DomEvent.on(a, "click", e => { L.DomEvent.preventDefault(e);
+      Lluvia3D.open({map, capas:capas(), estaciones:() => stations.filter(s => !s.vec), colorMm:v => rbin(v).color, mun:TOLIMA_GEO.mun,
+        satinfo:() => txt("satinfo"), idfinfo:() => txt("idfinfo")}); });
+    return d; };
+  ctl.addTo(map);
+}
 function renderMap(){
   if (!map) {
     map = L.map("map", {scrollWheelZoom:!!SHARE}).setView([4.1,-75.1], 8);
@@ -5036,6 +5070,7 @@ function renderMap(){
     for (const o of Object.values(SAT)) if (!inGroup.has(o.layer)) LAYER_GROUPS.find(([g]) => g === "Clima actual")[1].push(satL(Object.keys(SAT).find(k => SAT[k] === o)));
     for (const [, ls] of LAYER_GROUPS) for (const [, l, id] of ls) l._shId = id;
     SHARE_LAYERS = LAYER_GROUPS.map(([g, ls]) => [g, ls.map(([lab, l, id]) => [plainLabel(lab), id, l])]);
+    if (!SHARE && window.Lluvia3D) initLluvia3D(map, id => LAYER_GROUPS.flatMap(([, ls]) => ls).find(x => x[2] === id)?.[1]);
     const shHl = SHARE ? shareHlLayers(SHARE) : null;
     const shAdd = SHARE ? SHARE.x.map((gr, i) => [esc(gr.n), addFeatureLayer(gr), "add" + i]) : [];
     if (SHARE) shareFilterLayers(LAYER_GROUPS, shHl, shAdd);
