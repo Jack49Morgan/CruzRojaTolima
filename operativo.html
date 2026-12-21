@@ -29,7 +29,7 @@
 <script src="vientoterreno.js?v=7" data-export="drop"></script>
 <script src="deslizatrigrs.js?v=2" data-export="drop"></script>
 <script src="firms.js?v=11" data-export="drop"></script>
-<script src="quema.js?v=4" data-export="drop" defer></script>
+<script src="quema.js?v=5" data-export="drop" defer></script>
 <script src="lugar-osm.js?v=3" data-export="drop"></script>
 <script src="sol3d.js?v=3" data-export="drop" defer></script>
 <script src="mivuc.js?v=5" data-export="drop" defer></script>
@@ -2778,7 +2778,7 @@ async function incQuema(f){
   const pinta = t => { incQmEst.set(f.id, t); const el = $(`#evbox [data-inc="${CSS.escape(f.id)}"] .incqmst`); if (el) el.innerHTML = `<span class="spin"></span> ${esc(t)}`; else incDraw(); };
   pinta("Cargando…");
   try {
-    if (!window.QUEMA) await incLib("quema.js?v=4");
+    if (!window.QUEMA) await incLib("quema.js?v=5");
     const q = await QUEMA.auto(z.polys, fecha, pinta, {fin:hasta, semilla:z.semilla, umbrales:dl.umbrales});
     const c = q.cic || {ha:0, sev:[], anillos:[]}, r1 = x => Math.round(x * 100) / 100;
     const img = c.img && c.img.length < 120000 ? c.img : null;   // severity picture of the scar (a few KB) is kept with the fire
@@ -2833,6 +2833,7 @@ function incQmMet(q){
     ["Contorno", m.contorno || "bordes de píxel simplificados"],
     ["Zona vista", `${q.visto} % de la zona tenía dato despejado en las dos fechas`],
     ["Resultado", `${incHa(q.ha)} · ${["baja", "moderada baja", "moderada alta", "alta"].map((n, k) => `${n} ${incHa(q.sev[k + 1] || 0)}`).join(" · ")} · todo lo quemado en el rectángulo (también fuera de la cicatriz): ${incHa(q.caja || 0)}`],
+    ...[["antes", "Imagen completa antes"], ["despues", "Imagen completa después"]].map(([k, t]) => { const l = incQmEnlace(q, k); return l ? [t, `${l.sitio}: ${l.url}`] : null; }).filter(Boolean),
     ["Calculado", `${fmtWhen(q.t)}${q.autor ? " por " + q.autor : ""}${q.metodo ? "" : " · (parámetros de la versión de entonces; recalcule para guardarlos con el resultado)"}`],
   ];
 }
@@ -2845,6 +2846,22 @@ function incQmMini(q, k, alto){
   const vb = `0 0 ${((e - w) * kx).toFixed(6)} ${(n - s).toFixed(6)}`;
   return `<span class="incqmimg" style="${alto ? "" : "max-width:100%"}"><img src="${src}" alt=""><svg viewBox="${vb}" preserveAspectRatio="none">${pts.map(p => `<polygon points="${p}" fill="none" stroke="#ff2d55" stroke-width="1.6" vector-effect="non-scaling-stroke" stroke-dasharray="4 3"/>`).join("")}</svg></span>`;
 }
+// link to the full-size scene on the provider's site (Jack 2026-12-21): Sentinel-2 → Copernicus Browser at the fire and the scene's day;
+// Landsat → USGS EarthExplorer scene page (needs the entity id, saved since this version). Main scene = the one that gave most pixels.
+function incQmEnlace(q, k){
+  const e = q?.[k], es = (e?.escenas || []).slice().sort((x, y) => (y.px || 0) - (x.px || 0))[0], fecha = es?.fecha || e?.fecha;
+  if (!fecha || !q.b) return null;
+  const [[s, w], [n, o]] = q.b, lat = ((s + n) / 2).toFixed(5), lng = ((w + o) / 2).toFixed(5);
+  const km = Math.max((n - s) * 111, (o - w) * 111 * Math.cos(lat * Math.PI / 180)), zoom = Math.max(10, Math.min(15, Math.round(14 - Math.log2(Math.max(km, 1) / 3))));
+  const landsat = /landsat/i.test(es?.sat || q.sensor || "");
+  if (landsat) return es?.ee ? {url:`https://earthexplorer.usgs.gov/scene/metadata/full/5e81f14f59432a27/${encodeURIComponent(es.ee)}`, sitio:"USGS EarthExplorer", fecha} : null;
+  return {url:`https://browser.dataspace.copernicus.eu/?zoom=${zoom}&lat=${lat}&lng=${lng}&themeId=DEFAULT-THEME&datasetId=S2_L2A_CDAS&layerId=1_TRUE_COLOR&fromTime=${fecha}T00%3A00%3A00.000Z&toTime=${fecha}T23%3A59%3A59.999Z&dateMode=SINGLE`, sitio:"Copernicus Browser", fecha};
+}
+function incQmEnlacesHtml(q){
+  const ls = [["antes", "Antes"], ["despues", "Después"]].map(([k, t]) => { const l = incQmEnlace(q, k);
+    return l ? `<a href="${esc(l.url)}" target="_blank" rel="noopener" title="Abre la imagen completa en ${l.sitio} (nueva pestaña)">${t} · ${l.fecha.split("-").reverse().join("/")}</a>` : ""; }).filter(Boolean);
+  return ls.length ? `<div class="small">🔗 Imagen completa en ${/landsat/i.test(q.sensor || "") ? "USGS EarthExplorer" : "Copernicus Browser"}: ${ls.join(" · ")}</div>` : "";
+}
 function incQmHtml(f, ed){
   if (f.est !== "extinguido" && !f.quema) return "";
   const q = f.quema, st = incQmEst.get(f.id), fd = d => d.split("-").reverse().join("/");
@@ -2856,6 +2873,7 @@ function incQmHtml(f, ed){
       <div class="small">${q.ha ? `Es la vegetación que se ve quemada desde el satélite (${esc(q.sensor)}), comparando una imagen de <b>antes</b> del incendio con una de <b>después</b> de la extinción. En el mapa es la <b>línea roja punteada</b>.` : `El satélite (${esc(q.sensor)}) no ve vegetación quemada junto al incendio: puede ser muy pequeño (menos de ~1 ha), estar bajo nubes o ser solo pasto que ya rebrotó.`}${q.visto < 80 ? ` <b>Solo se vio el ${q.visto} % de la zona por las nubes</b>: el área puede ser mayor; recalcule en unos días.` : ""}</div>`;
     if (q.foto) h += `<div class="incqmfotos" data-i="qmfotos" title="Ver más grande">${q.foto.antes ? `<figure>${incQmMini(q, "antes")}<figcaption>Antes · ${esc(incQmFechas(q.antes))}</figcaption></figure>` : ""}${q.foto.despues ? `<figure>${incQmMini(q, "despues")}<figcaption>Después · ${esc(incQmFechas(q.despues))}</figcaption></figure>` : ""}</div>`;
     else if (q.ha) h += `<div class="small muted">Imágenes: antes ${esc(incQmFechas(q.antes))}, después ${esc(incQmFechas(q.despues))}${ed ? ". Pulse Recalcular para ver las fotos de satélite aquí." : "."}</div>`;
+    h += incQmEnlacesHtml(q);
     if (q.ha) h += `<div class="small" style="margin-top:4px"><b>Qué tan fuerte se quemó</b> (severidad; 👁 la muestra en el mapa):</div><div class="incqmbar">${q.sev.slice(1).map((x, k) => x ? `<i style="flex:${x};background:${CLC[k]}" title="${CLN[k]}: ${incHa(x)}"></i>` : "").join("")}</div>
       <div class="small">${q.sev.slice(1).map((x, k) => x ? `<span style="white-space:nowrap">${fwiSw(CLC[k])} ${CLN[k]} ${incHa(x)}</span>` : "").filter(Boolean).join(" · ")}</div>
       <div class="small muted">Baja = pasto o rastrojo chamuscado · Alta = vegetación totalmente quemada.${q.metodo?.usgs === false ? ` <b>Umbrales cambiados a mano: ${q.metodo.umbrales.map(x => String(x).replace(".", ",")).join(" · ")}</b> (USGS: 0,1 · 0,27 · 0,44 · 0,66).` : ""}</div>`;
@@ -3270,7 +3288,7 @@ function incStart(){
     if (a === "qmfoto") { incQmFoto.has(f.id) ? incQmFoto.delete(f.id) : incQmFoto.add(f.id); if (incQmFoto.has(f.id)) incQmZoom(f); return incDraw(); }
     if (a === "qmfotos") { const q = f.quema;
       dialog(`🛰️ ${f.n}: antes y después`, `<div class="incqmgr">${q.foto.antes ? `<figure>${incQmMini(q, "antes", true)}<figcaption><b>Antes</b> · ${esc(incQmFechas(q.antes))}</figcaption></figure>` : ""}${q.foto.despues ? `<figure>${incQmMini(q, "despues", true)}<figcaption><b>Después</b> · ${esc(incQmFechas(q.despues))}</figcaption></figure>` : ""}</div>
-        <div class="small muted">${esc(q.sensor)}, color natural. Línea roja punteada (solo en «Después»): borde del área quemada (${incHa(q.ha)}). Las manchas blancas son nubes. Si en «Antes» ya se ve quemado, recalcule con una fecha de inicio más temprana.</div>`, [["Cerrar"]]); $("#dlg").classList.add("ancho"); return; }
+        <div class="small muted">${esc(q.sensor)}, color natural. Línea roja punteada (solo en «Después»): borde del área quemada (${incHa(q.ha)}). Las manchas blancas son nubes. Si en «Antes» ya se ve quemado, recalcule con una fecha de inicio más temprana.</div>${incQmEnlacesHtml(q)}`, [["Cerrar"]]); $("#dlg").classList.add("ancho"); return; }
     if (a === "qmper") { const q = f.quema, ar = r => Math.abs(OpUtil.area(r)), c = q?.c?.slice().sort((x, y) => ar(y) - ar(x))[0]; if (!c) return;
       if (!await askBox(`¿Cambiar el perímetro de "${f.n}" por el borde del área quemada (${incHa(q.ha)}${q.c.length > 1 ? `; se usa la parte más grande, ${incHa(ar(c) / 1e4)}` : ""})? Se puede deshacer con ↶ Deshacer perímetro.`, {ok:"Sí, usar"})) return;
       if (!incVer.mapa) { incVer.mapa = true; incLS("ver", incVer); }   // the perimeter must be seen: "Nombres en el mapa" hides perimeters

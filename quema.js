@@ -116,7 +116,7 @@ const QUEMA = (() => {
     if (!usadas.length) return null;
     const pri = usadas.slice().sort((a, b) => b.n - a.n)[0], fs = usadas.map(u => u.fecha).sort();
     return {...pri, nbr:comp, libre:tot ? ok / tot : 0, fechas:fs, desde:fs[0], hasta:fs.at(-1), n:usadas.length,
-      escenas:usadas.map(u => ({id:u.item.id, fecha:u.fecha, sat:u.sat, nubes:u.nubes, px:u.n}))}; }
+      escenas:usadas.map(u => ({id:u.item.id, fecha:u.fecha, sat:u.sat, nubes:u.nubes, px:u.n, ...(u.item.properties["landsat:scene_id"] ? {ee:u.item.properties["landsat:scene_id"]} : {})}))}; }
 
   // opt: sensor "s2" | "landsat", fin = last day of the fire (after-images start that day; default the fire date),
   // antes/despues = days searched, semilla(lat, lon) = true where the fire surely was (for the scar outline)
