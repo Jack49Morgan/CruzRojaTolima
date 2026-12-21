@@ -99,13 +99,20 @@ const QUEMA = (() => {
     return {item, nbr, libre:tot ? ok / tot : 0, fecha:item.properties.datetime.slice(0, 10), nubes:item.properties["eo:cloud_cover"],
       sat:item.properties.platform || S.n}; }
 
-  // the clearest of the candidate scenes (looks at up to 6, nearest to the fire first, stops at ≥ 90 % clear)
+  // cloud-free composite of the candidate scenes (Tolima is cloudy): nearest to the fire first, each pixel takes the first scene that
+  // saw it clear; up to 6 scenes, stops at ≥ 95 % of the area seen. The scene that gave most pixels is the one shown in colour.
   async function mejor(S, items, g, dentro, prog, txt){
-    let best = null; const N = Math.min(6, items.length);
+    let comp = null, tot = 0, ok = 0; const usadas = []; const N = Math.min(6, items.length);
     for (const [k, it] of items.slice(0, N).entries()) { prog(`${S.n} · ${txt}: revisando nubes en la imagen ${k + 1} de ${N}…`);
       let e; try { e = await escena(S, it, g, dentro); } catch (err) { console.warn(err); continue; }
-      if (!best || e.libre > best.libre + .03) best = e; if (best.libre >= .9) break; }
-    return best; }
+      if (!comp) { comp = e.nbr.slice(); tot = dentro.reduce((a, x) => a + x, 0); }
+      let n = 0; for (let i = 0; i < comp.length; i++) if (Number.isNaN(comp[i]) && !Number.isNaN(e.nbr[i])) { comp[i] = e.nbr[i]; n++; }
+      if (!usadas.length) n = e.nbr.reduce((a, x) => a + !Number.isNaN(x), 0);
+      if (n > tot * .01 || !usadas.length) usadas.push({...e, n}); ok += n;
+      if (ok >= tot * .95) break; }
+    if (!usadas.length) return null;
+    const pri = usadas.slice().sort((a, b) => b.n - a.n)[0], fs = usadas.map(u => u.fecha).sort();
+    return {...pri, nbr:comp, libre:tot ? ok / tot : 0, fechas:fs, desde:fs[0], hasta:fs.at(-1), n:usadas.length}; }
 
   // opt: sensor "s2" | "landsat", fin = last day of the fire (after-images start that day; default the fire date),
   // antes/despues = days searched, semilla(lat, lon) = true where the fire surely was (for the scar outline)
@@ -220,5 +227,8 @@ const QUEMA = (() => {
     r.notas = notas; r.probados = [s2 && `Sentinel-2 vio ${Math.round(s2.cubierto * 100)} %`, ls && `Landsat 8/9 vio ${Math.round(ls.cubierto * 100)} %`].filter(Boolean);
     return r; }
 
-  return {calcular, auto, CL, MAXKM2, SENS};
+  // "18/12/2026" or "18/12/2026 a 28/12/2026 (3 imágenes)" for the before/after composites
+  const fechasTxt = e => { const f = d => d.split("-").reverse().join("/"), a = e.desde || e.fecha, b = e.hasta || e.fecha;
+    return a === b ? f(a) : `${f(a)} a ${f(b)} (${e.n} imágenes)`; };
+  return {calcular, auto, fechasTxt, CL, MAXKM2, SENS};
 })();

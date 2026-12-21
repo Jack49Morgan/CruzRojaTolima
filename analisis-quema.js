@@ -38,11 +38,11 @@ function qmPintar(){
       <div class="kpi"><div class="v">${fmt(q.cubierto * 100)} %</div><div class="l">del área se pudo ver (sin nubes)</div></div></div>
     <div class="stack">${CL.map((c, k) => k && q.ha[k] ? `<i style="width:${pct(q.ha[k] / q.pxha)}%;background:${c.c}" title="${esc(c.n)}"></i>` : "").join("")}</div>
     ${CL.map((c, k) => `<div class="bar"><span class="nm"><span class="dot" style="background:${c.c || "#cfd8dc"}"></span>${esc(c.n)}</span><span class="nb">${fmt1(q.ha[k])} ha · ${fmt1(pct(q.ha[k] / q.pxha))} %</span></div>`).join("")}
-    <div class="mini">${esc(q.sensor)} · imagen antes: <b>${fd(q.antes.fecha)}</b> · después: <b>${fd(q.despues.fecha)}</b>${q.probados?.length > 1 ? ` <span class="muted">(${esc(q.probados.join(", "))})</span>` : ""}</div>
+    <div class="mini">${esc(q.sensor)} · imágenes antes: <b>${esc(QUEMA.fechasTxt(q.antes))}</b> · después: <b>${esc(QUEMA.fechasTxt(q.despues))}</b>${q.probados?.length > 1 ? ` <span class="muted">(${esc(q.probados.join(", "))})</span>` : ""}</div>
     <div class="seg" id="qmver" style="margin:4px 0">${[["sev", "Severidad"], ["antes", "Antes"], ["despues", "Después"], ["no", "Ocultar"]].map(([k, n]) => `<button type="button" data-v="${k}" class="${QM_UI.ver === k ? "on" : ""}">${n}</button>`).join("")}</div>
     <div class="fu2">dNBR = NBR antes − NBR después (infrarrojo cercano y SWIR2: B08/B12 en Sentinel-2, B5/B7 en Landsat). Umbrales USGS: baja 0,10 · moderada baja 0,27 · moderada alta 0,44 · alta 0,66. En gris: píxeles con nubes en alguna de las dos imágenes. Cambios por cosechas o quemas agrícolas también pueden aparecer: revise con Antes y Después.</div>`;
   if (typeof expPintar === "function") expPintar();
   $$("#qmver button").forEach(b => b.onclick = () => { QM_UI.ver = b.dataset.v; $$("#qmver button").forEach(x => x.classList.toggle("on", x === b)); qmCapa(); });
   qmCapa(); }
 function textoQuema(r){ const q = r.quema; if (!q) return [];
-  return [`🔥 Área quemada (${q.sensor}, ${q.antes.fecha.split("-").reverse().join("/")} → ${q.despues.fecha.split("-").reverse().join("/")}): ${fmt1(q.quemadas)} ha, ${fmt1(q.ha[3] + q.ha[4])} ha de severidad moderada alta o alta`]; }
+  return [`🔥 Área quemada (${q.sensor}, ${QUEMA.fechasTxt(q.antes)} → ${QUEMA.fechasTxt(q.despues)}): ${fmt1(q.quemadas)} ha, ${fmt1(q.ha[3] + q.ha[4])} ha de severidad moderada alta o alta`]; }

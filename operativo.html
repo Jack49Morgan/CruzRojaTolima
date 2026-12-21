@@ -2714,6 +2714,7 @@ function incDeshacer(f){
 const incQmEst = new Map(), incQmVer = new Set();
 let incQmL = null;
 const incBogDia = ms => new Date(ms - 5 * 36e5).toISOString().slice(0, 10);
+const incQmFechas = e => { const f = d => d.split("-").reverse().join("/"), a = e.desde || e.fecha, b = e.hasta || e.fecha; return a === b ? f(a) : `${f(a)} a ${f(b)} (${e.n})`; };
 const incHa = x => String(Math.round(x * 10) / 10).replace(".", ",") + " ha";
 function incQmZona(f){
   const e = incGeom(f), pol = (incGrupo(f) || []).filter(p => p.fam !== "GOES"), pts = [...(e?.g.c || []), ...pol.map(p => [p.lat, p.lon]), ...(f.p ? [f.p] : [])];
@@ -2744,11 +2745,11 @@ async function incQuema(f){
     const img = c.img && c.img.length < 120000 ? c.img : null;   // severity picture of the scar (a few KB) is kept with the fire
     const ff = incFuego(f.id) || f;
     ff.quema = {t:new Date().toISOString(), autor:OpStore.who(), sensor:q.sensor, fuente:q.fuente, R:q.R, inicio:fecha, fin:hasta,
-      antes:{fecha:q.antes.fecha, sat:q.antes.sat}, despues:{fecha:q.despues.fecha, sat:q.despues.sat},
+      antes:{fecha:q.antes.fecha, desde:q.antes.desde, hasta:q.antes.hasta, n:q.antes.n}, despues:{fecha:q.despues.fecha, desde:q.despues.desde, hasta:q.despues.hasta, n:q.despues.n},
       ha:r1(c.ha), sev:c.sev.map(r1), visto:Math.round(q.cubierto * 100), caja:r1(q.quemadas), c:c.anillos, img, b:img ? q.bounds : null, probados:q.probados};
     const fd = d => d.split("-").reverse().join("/");
-    (ff.ups ||= []).unshift({t:new Date().toISOString(), autor:OpStore.who(), txt:c.ha ? `🛰️ Área quemada calculada: ${incHa(c.ha)} (${q.sensor}, imagen antes ${fd(q.antes.fecha)}, después ${fd(q.despues.fecha)}; se vio el ${Math.round(q.cubierto * 100)} % de la zona).`
-      : `🛰️ Área quemada: no se ve área quemada junto al incendio (${q.sensor}, ${fd(q.antes.fecha)} → ${fd(q.despues.fecha)}; se vio el ${Math.round(q.cubierto * 100)} % de la zona).`, s:""});
+    (ff.ups ||= []).unshift({t:new Date().toISOString(), autor:OpStore.who(), txt:c.ha ? `🛰️ Área quemada calculada: ${incHa(c.ha)} (${q.sensor}, antes ${QUEMA.fechasTxt(q.antes)}, después ${QUEMA.fechasTxt(q.despues)}; se vio el ${Math.round(q.cubierto * 100)} % de la zona).`
+      : `🛰️ Área quemada: no se ve área quemada junto al incendio (${q.sensor}, ${QUEMA.fechasTxt(q.antes)} → ${QUEMA.fechasTxt(q.despues)}; se vio el ${Math.round(q.cubierto * 100)} % de la zona).`, s:""});
     if (c.ha) incQmVer.add(f.id);
     save(); toast(c.ha ? `🛰️ ${esc(ff.n)}: ${incHa(c.ha)} quemadas (${esc(q.sensor)}).` : `🛰️ ${esc(ff.n)}: no se ve área quemada.`);
   } catch (e) { console.error(e); aviso("No se pudo calcular el área quemada: " + (e.message || e)); }
@@ -2764,7 +2765,7 @@ function incQmHtml(f, ed){
     h += ` <span class="small muted">(${esc(q.sensor)}, después del incendio)</span><div style="font-size:15px;margin-top:2px"><b>${q.ha ? incHa(q.ha) : "No se ve área quemada"}</b>${q.ha ? ` <span class="small">· ${incHa((q.sev[3] || 0) + (q.sev[4] || 0))} de severidad moderada alta o alta</span>` : ""}</div>`;
     if (q.ha) h += `<div class="incqmbar">${q.sev.slice(1).map((x, k) => x ? `<i style="flex:${x};background:${CLC[k]}" title="${CLN[k]}: ${incHa(x)}"></i>` : "").join("")}</div>
       <div class="small">${q.sev.slice(1).map((x, k) => x ? `<span style="white-space:nowrap">${fwiSw(CLC[k])} ${CLN[k]} ${incHa(x)}</span>` : "").filter(Boolean).join(" · ")}</div>`;
-    h += `<div class="small muted">Imagen antes: ${esc(fd(q.antes.fecha))} · después: ${esc(fd(q.despues.fecha))} · se vio el ${q.visto} % de la zona${q.visto < 80 ? " (nubes: el área puede ser mayor)" : ""}${q.probados?.length > 1 ? ` · ${esc(q.probados.join(", "))}` : ""} · calculado ${esc(fmtWhen(q.t))}</div>`;
+    h += `<div class="small muted">Imágenes antes: ${esc(incQmFechas(q.antes))} · después: ${esc(incQmFechas(q.despues))} · se vio el ${q.visto} % de la zona${q.visto < 80 ? " (nubes: el área puede ser mayor)" : ""}${q.probados?.length > 1 ? ` · ${esc(q.probados.join(", "))}` : ""} · calculado ${esc(fmtWhen(q.t))}</div>`;
   } else if (!ed) h += `<div class="small muted">Sin calcular.</div>`;
   else h += `<div class="small muted">Compara una imagen de satélite de antes del incendio (${esc(fd(incBogDia(incInicio(f))))}) con la más despejada después de la extinción. Si el área sale pequeña o con nubes, recalcule en unos días.</div>`;
   if (!st) { const bt = [];
@@ -2788,7 +2789,7 @@ function incQmPintar(){
 function incQmKml(f){
   const q = f.quema, x = s => esc(String(s));
   const pm = q.c.map((r, k) => `<Placemark><name>${x(f.n)}${q.c.length > 1 ? " " + (k + 1) : ""}</name><styleUrl>#q</styleUrl><Polygon><outerBoundaryIs><LinearRing><coordinates>${[...r, r[0]].map(([la, lo]) => lo + "," + la).join(" ")}</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark>`).join("");
-  const kml = `<?xml version="1.0" encoding="UTF-8"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>Área quemada · ${x(f.n)}</name><description>${x(`${incHa(q.ha)} · ${q.sensor} · antes ${q.antes.fecha}, después ${q.despues.fecha} · Cruz Roja Colombiana, Seccional Tolima`)}</description>
+  const kml = `<?xml version="1.0" encoding="UTF-8"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>Área quemada · ${x(f.n)}</name><description>${x(`${incHa(q.ha)} · ${q.sensor} · antes ${incQmFechas(q.antes)}, después ${incQmFechas(q.despues)} · Cruz Roja Colombiana, Seccional Tolima`)}</description>
 <Style id="q"><LineStyle><color>ff11005c</color><width>2.5</width></LineStyle><PolyStyle><color>40000080</color></PolyStyle></Style>${pm}</Document></kml>`;
   download(new Blob([kml], {type:"application/vnd.google-earth.kml+xml"}), fname("kml").replace(/\.kml$/, "-area-quemada-" + f.n.normalize("NFD").replace(/[^\w]+/g, "-").toLowerCase() + ".kml"));
 }
