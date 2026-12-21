@@ -1,12 +1,17 @@
 [page] Error: Todavía no hay imágenes Landsat 8/9 con pocas nubes después del 16/12/2026.
-    at calcular (http://localhost:8000/quema.js:122:43)
-    at async auto (http://localhost:8000/quema.js:217:18)
+    at calcular (http://localhost:8000/quema.js:129:43)
+    at async auto (http://localhost:8000/quema.js:224:18)
     at async window.prueba (http://localhost:8000/tools/tmp/quema-prueba.html:12:13)
     at async <anon
-auto {"c":[4.6368366666666665,-74.26010666666664],"s":6.445,"sensor":"Sentinel-2","antes":"2026-11-23","despues":"2026-12-18","libreA":0.809376,"libreD":0.465408,"caja":330.08000000000004,"visto":0.302912,"cic":{"ha":110.92,"sev":[0,62.52,35.160000000000004,12.200000000000001,1.04],"anillos":40,"pts":[277,76,62,46,36,37,21,24,20,17,18,20,16,18,12,16,9,13,9,8,10,8,8,8,8,7,8,7,6,5,5,8,8,4,4,4,5,4,5,4],"imgKB":7},"probados":["Sentinel-2 vio 30 %"],"notas":["Todavía no hay imágenes Landsat 8/9 con pocas nubes después del 16/12/2026."],"pasos":10}
-auto {"c":[3.5256636363636358,-75.15282727272728],"s":6.852,"sensor":"Sentinel-2","antes":"2026-11-23","despues":"2026-12-18","libreA":0.98008,"libreD":0.998192,"caja":130.08,"visto":0.978272,"cic":{"ha":88.36,"sev":[0,23.76,35,21.16,8.44],"anillos":13,"pts":[262,12,8,6,5,4,5,4,4,4,4,4,4],"imgKB":6},"probados":["Sentinel-2 vio 98 %"],"notas":[],"pasos":8}
+auto {"c":[4.6368366666666665,-74.26010666666664],"s":4.177,"sensor":"Sentinel-2","antes":"2026-12-08","despues":"2026-12-18","libreA":0.957616,"libreD":0.465408,"caja":354.52,"visto":0.436144,"cic":{"ha":106.28,"sev":[0,78.08,23.96,3.24,1],"anillos":40,"pts":[152,68,76,68,65,52,51,43,35,33,34,28,22,23,18,16,16,15,16,12,15,10,9,8,12,6,8,8,8,8,8,10,6,7,6,5,6,4,5,5],"imgKB":7},"probados":["Sentinel-2 vio 44 %"],"notas":["Todavía no hay imágenes Landsat 8/9 con pocas nubes después del 16/12/2026."],"pasos":9}
+auto {"c":[3.5256636363636358,-75.15282727272728],"s":3.859,"sensor":"Sentinel-2","antes":"2026-12-08","despues":"2026-12-18","libreA":0.985616,"libreD":0.998192,"caja":193.72,"visto":0.983808,"cic":{"ha":93.24,"sev":[0,23.8,32.96,27.04,9.44],"anillos":17,"pts":[256,46,10,7,8,5,4,8,6,5,5,4,4,4,4,4,4],"imgKB":6},"probados":["Sentinel-2 vio 98 %"],"notas":[],"pasos":8}
 landsat ERROR page.evaluate: Error: Todavía no hay imágenes Landsat 8/9 con pocas nubes después del 16/12/2026.
-    at Object.calcular (http://localhost:8000/quema.js:122:43)
+    at Object.calcular (http://localhost:8000/quema.js:129:43)
     at async window.prueba (http://localhost:8000/tools/tmp/quema-prueba.html:12:13)
     at async <anonymous>:260:30
-s2 {"c":[5.065,-73.875],"s":3.762,"sensor":"Sentinel-2","antes":"2024-01-18","despues":"2024-02-12","libreA":0.9959505097876018,"libreD":0.9083502729004274,"caja":787.64,"visto":0.9069257486755126,"cic":{"ha":58.04,"sev":[0,46.76,9.84,1.08,0.36],"anillos":28,"pts":[219,140,87,48,32,30,10,6,5,5,5,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4],"imgKB":5},"pasos":5}
+s2 {"c":[5.065,-73.875],"s":2.911,"sensor":"Sentinel-2","antes":"2024-01-18","despues":"2024-02-12","libreA":0.9959505097876018,"libreD":0.9512780703298814,"caja":798.4,"visto":0.949725498983626,"cic":{"ha":43.800000000000004,"sev":[0,37.24,6.24,0.32,0],"anillos":30,"pts":[229,84,32,30,26,19,12,11,9,6,4,8,5,5,4,5,4,4,4,4,4,4,4,4,4,4,4,4,4,4],"imgKB":5},"pasos":7}
+[page] GoTrueClient@sat-tolima-auth:0 (2.118.0) 2026-12-21T15:56:31.972Z The "lock" option is deprecated and will be removed in v3. The client now coordinates session refreshes without a lock, so most apps can drop the option. See https://github.com/supabase/supabase-js/blob/master/packages/core/auth-js/mi
+[page] GoTrueClient@sat-tolima-auth:0 (2.118.0) 2026-12-21T15:56:32.670Z The "lock" option is deprecated and will be removed in v3. The client now coordinates session refreshes without a lock, so most apps can drop the option. See https://github.com/supabase/supabase-js/blob/master/packages/core/auth-js/mi
+[page] aportes de campo: prueba sin nube
+url http://localhost:8000/operativo.html?modo=incendios&id=mxxgjg7uv6poy3
+quema {"t":"2026-12-21T15:56:42.897Z","autor":"Prueba","sensor":"Sentinel-2","fuente":"Sentinel-2 L2A (ESA Copernicus) en AWS Open Data","R":20,"inicio":"2026-12-15","fin":"2026-12-16","antes":{"fecha":"2026-12-08","desde":"2026-11-23","hasta":"2026-12-13","n":4},"despues":{"fecha":"2026-12-18","desde":"2026-12-18","hasta":"2026-12-18","n":1},"ha":92.28,"sev":[0,22.84,32.96,27.04,9.44],"visto":98,"caja":167.8,"c":[256,46,10,8,8,5,5,4,4,4],"img":5814,"b":[[3.5061354713457566,-75.17575544069827],[3.5468542046747062,-75.13019031499176]],"probados":["Sentinel-2 vio 98 %"]}
