@@ -2589,11 +2589,16 @@ function incDurTxt(f, s){
   if (!f.ext) return ""; const ini = Math.min(...[s?.ini, Date.parse(f.creado)].filter(x => x > 0)), h = (Date.parse(f.ext) - ini) / 36e5;
   if (!isFinite(h) || h <= 0) return ""; return h < 48 ? `${Math.round(h)} h` : `${Math.round(h / 24 * 10) / 10} días`.replace(".", ",");
 }
+// 🕛 one click: 12 hours after the fire's last detection (any satellite, all loaded days), Jack 2026-12-21; never in the future
 function incExtDialog(f, nuevo){
   const v = incBogVal(f.ext ? Date.parse(f.ext) : Date.now()), hoy = incBogVal(Date.now()).d;
+  const tod = incStats(f)?.todos || [], ult0 = tod.length ? Math.max(...tod.map(p => p.ms)) : 0, ult = ult0 && ult0 + 12 * 36e5 <= Date.now() + 5 * 6e4 ? ult0 : 0;
   dialog("⚫ Fecha de extinción", `<p class="small" style="margin-top:0">${nuevo ? `<b>${esc(f.n)}</b> pasa a Extinguido. ¿Cuándo se extinguió?` : `¿Cuándo se extinguió <b>${esc(f.n)}</b>?`} Si no se puso a tiempo, ponga aquí la fecha y la hora reales (hora Colombia). Puede ser aproximada.</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><label class="f"><span>Fecha</span><input id="extd" type="date" max="${hoy}" value="${v.d}" required></label>
     <label class="f"><span>Hora</span><input id="exth" type="time" value="${v.h}" required></label></div>
+    ${ult ? `<div style="margin-top:8px"><button class="btn sm" type="button" id="ext12" title="Última detección: ${esc(FocosFirms.fmt(ult))}">🕛 12 h sin detecciones: ${esc(FocosFirms.fmt(ult + 12 * 36e5).slice(0, 16))}</button>
+      <div class="small muted" style="margin-top:2px">= 12 horas después de la última detección (${esc(FocosFirms.fmt(ult).slice(0, 16))}).</div></div>`
+      : `<div class="small muted" style="margin-top:8px">🕛 «12 h sin detecciones» no está disponible: ${ult0 ? `la última detección (${esc(FocosFirms.fmt(ult0).slice(0, 16))}) fue hace menos de 12 horas` : "no hay detecciones de este incendio en los días cargados"}.</div>`}
     <div class="small" id="extok" style="margin-top:6px"></div>`, [["Cancelar"], ["Guardar", "red", "ok"]]);
   const ms = () => Date.parse(`${$("#extd").value}T${$("#exth").value || "00:00"}:00-05:00`);
   const ver = () => { const t = ms(), ok = $("#extok"), b = $("#dlgf [data-v=ok]");
@@ -2601,6 +2606,7 @@ function incExtDialog(f, nuevo){
     if (t > Date.now() + 5 * 6e4) { ok.textContent = "La fecha no puede ser en el futuro."; b.disabled = true; return; }
     b.disabled = false; ok.innerHTML = `= <b>${esc(new Date(t).toLocaleString("es-CO", {timeZone:"America/Bogota", weekday:"long", day:"numeric", month:"long", year:"numeric", hour:"2-digit", minute:"2-digit", hour12:false}))}</b>`; };
   $("#extd").oninput = $("#exth").oninput = ver; ver();
+  $("#ext12")?.addEventListener("click", () => { const w = incBogVal(ult + 12 * 36e5); $("#extd").value = w.d; $("#exth").value = w.h; ["#extd", "#exth"].forEach(k => $(k).dispatchEvent(new Event("input", {bubbles:true}))); ver(); $("#dlgf [data-v=ok]")?.focus(); });
   return new Promise(res => {
     $("#dlgf [data-v=ok]").onclick = ev => { ev.preventDefault(); const t = ms(); if (!isFinite(t) || t > Date.now() + 5 * 6e4) return;
       const antes = f.ext; f.ext = new Date(t).toISOString(); $("#dlg").close();

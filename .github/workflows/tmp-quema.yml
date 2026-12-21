@@ -17,7 +17,7 @@ jobs:
           cp $GITHUB_WORKSPACE/tools/tmp/*.mjs /tmp/pw/
       - run: |
           (python3 -m http.server 8000 >/dev/null 2>&1 &) ; sleep 1
-          cd /tmp/pw && (node quema-prueba.mjs; node ui-prueba.mjs) 2>&1 | tee resultado.txt
+          cd /tmp/pw && (node ui-prueba.mjs) 2>&1 | tee resultado.txt
         timeout-minutes: 15
       - run: |
           mkdir -p tools/tmp/res && cp /tmp/pw/*.png /tmp/pw/resultado.txt tools/tmp/res/
