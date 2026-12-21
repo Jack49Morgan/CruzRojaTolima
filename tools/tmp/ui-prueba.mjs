@@ -81,7 +81,7 @@ for (let i = 0; i < 240; i++) { await W(1000); if (!(await ev(() => incSerie.get
 await W(1000); await p.screenshot({path:"r-6-imagenes.png"});
 await log("serie", () => { const c = incSerie.get("f2"); return {err:c.err, desde:c.desde, hasta:c.hasta, total:c.res?.total, n:c.res?.escenas.length, esc:c.res?.escenas.map(e => [e.fecha, e.hora, e.sat, e.visto, e.tc.length, e.swir.length]), notas:c.res?.notas}; });
 await ev(() => { document.querySelector("#dlgb").scrollTop = 600; }); await W(400); await p.screenshot({path:"r-7-imagenes-abajo.png"});
-await ev(() => { const fs = [...document.querySelectorAll('#dlgb [data-sr="swir"]')]; const best = fs.find(x => 1) ; best?.click(); }); await W(2000);
+await ev(() => { incLS("ancho", 310); }); await ev(() => { const fs = [...document.querySelectorAll('#dlgb [data-sr="swir"]')]; fs[1]?.click(); }); await W(2000); await ev(() => incDraw()); await W(800);
 await p.screenshot({path:"r-8-swir-en-mapa.png"});
 await log("mapa", () => ({imgs:document.querySelectorAll(".leaflet-incqm-pane img").length, dlg:document.querySelector("#dlg").open}));
 } catch (e) { console.log("ERROR", e.message.slice(0, 500)); await p.screenshot({path:"r-error.png"}); }

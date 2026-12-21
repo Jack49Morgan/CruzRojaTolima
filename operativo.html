@@ -284,8 +284,8 @@ dialog .ft{display:flex;gap:8px;justify-content:flex-end;padding:10px 14px;borde
 .incqmcomp{position:relative;line-height:0;touch-action:none;cursor:ew-resize;user-select:none}.incqmcomp .qd{position:absolute;inset:0}.incqmcomp .incqmimg img{border-radius:6px}
 .incqmcomp .qmlin{position:absolute;top:0;bottom:0;width:3px;margin-left:-1.5px;background:#fff;box-shadow:0 0 0 1px #0006;pointer-events:none}
 .incqmcomp .qmlbl{position:absolute;top:6px;background:#000b;color:#fff;font:600 12px/1.3 system-ui;padding:3px 7px;border-radius:5px;pointer-events:none}
-.incsr{display:flex;flex-direction:column;gap:10px;margin-top:6px}.incsrc{border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:13px}
-.incsrf{display:flex;gap:6px;margin:4px 0}.incsrf figure{flex:1;margin:0;min-width:0;cursor:pointer}.incsrf img{width:100%;border-radius:5px;display:block;image-rendering:auto}.incsrf figcaption{font-size:11.5px;color:var(--muted)}
+.incsr{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:10px;margin-top:6px}.incsrc{border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:13px}
+.incsrf{display:flex;gap:6px;margin:4px 0}.incsrf figure{flex:1;margin:0;min-width:0;cursor:pointer}.incsrf img{width:100%;max-height:200px;object-fit:contain;background:#0001;border-radius:5px;display:block}.incsrf figcaption{font-size:11.5px;color:var(--muted)}
 #evbox .incconteo{font-size:12.5px;margin:2px 0 4px;text-transform:none;letter-spacing:0;font-weight:400;color:var(--fg)}#evbox .incconteo b{font-size:14px}
 .fwictl{background:var(--panel);color:var(--fg);border-radius:8px;box-shadow:0 1px 6px #0004;padding:7px 9px;width:230px;max-width:calc(100vw - 80px);font-size:12.5px}
 .fwictl.min .fwir,.fwictl.min label,.fwictl.min .fwinota{display:none!important}.fwictl.min{width:200px}.fwictl .fwih span{white-space:nowrap;flex:none}
@@ -2918,7 +2918,7 @@ function incSerieMapa(f, e, tipo){
 }
 function incSerieHtml(f){
   const c = incSerie.get(f.id), r = c?.res, fd = d => d.split("-").reverse().join("/");
-  let h = `<div class="small" style="margin-bottom:6px">Todas las pasadas de <b>Sentinel-2</b> (10-20 m, ~cada 5 días) y <b>Landsat 8/9</b> (30 m, ~cada 8 días) sobre el rectángulo del incendio (+1,5 km). <b>Color natural</b> = como lo vería desde un avión. <b>SWIR</b> (infrarrojo de onda corta) atraviesa el humo: <span style="color:#d33">rojo/naranja brillante = fuego activo o muy caliente</span>, marrón oscuro = recién quemado, verde = vegetación. «Despejado» = parte del rectángulo sin nubes ni sombras.</div>
+  let h = `<div class="small" style="margin-bottom:6px">Todas las pasadas de <b>Sentinel-2</b> (10-20 m, ~cada 5 días) y <b>Landsat 8/9</b> (30 m, ~cada 8 días) sobre el rectángulo del incendio (+1,5 km). <b>Color natural</b> = como lo vería desde un avión. <b>SWIR</b> (infrarrojo de onda corta) atraviesa el humo: <span style="color:#d33">naranja o amarillo brillante = fuego activo</span>, rojo oscuro o marrón = recién quemado, verde = vegetación. «Despejado» = parte del rectángulo sin nubes ni sombras.</div>
     <div class="evbt" style="align-items:center;gap:6px;margin-bottom:6px"><label class="small">Desde <input type="date" id="srdes" value="${esc(c.desde)}"></label><label class="small">Hasta <input type="date" id="srhas" value="${esc(c.hasta)}"></label>
       <button class="btn sm red" type="button" data-sr="buscar"${c.est ? " disabled" : ""}>🔎 Buscar</button><label class="small"><input type="checkbox" id="srtod"${c.todas ? " checked" : ""}> mostrar también las tapadas (< 10 % despejado)</label></div>`;
   if (c.est) h += `<div class="small incqmst"><span class="spin"></span> ${esc(c.est)}</div>`;
