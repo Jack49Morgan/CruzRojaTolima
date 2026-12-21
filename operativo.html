@@ -2831,6 +2831,9 @@ function incQmMet(q){
     ["Cicatriz: partes pequeñas", m.minimo || "—"],
     ["Área", m.area || "píxeles quemados de la cicatriz × área del píxel"],
     ["Contorno", m.contorno || "bordes de píxel simplificados"],
+    ["Clases incluidas", `todas desde severidad baja (dNBR ≥ ${String(m.umbrales?.[0] ?? .1).replace(".", ",")}) entran en el área y en el contorno; «sin quemar» no`],
+    ["Partes", q.c?.length > 1 ? (P => `${q.c.length}: principal ≈ ${incHa(P.haPri)}, aparte ≈ ${incHa(P.haOtros)} (reparto según el área de cada contorno)`)(incQmPartes(q)) : "1"],
+    ["Perímetro del incendio", "«Usar como perímetro» = contorno de la parte más grande; las partes aparte siguen sumando al área quemada y se dibujan con línea roja punteada"],
     ["Zona vista", `${q.visto} % de la zona tenía dato despejado en las dos fechas`],
     ["Resultado", `${incHa(q.ha)} · ${["baja", "moderada baja", "moderada alta", "alta"].map((n, k) => `${n} ${incHa(q.sev[k + 1] || 0)}`).join(" · ")} · todo lo quemado en el rectángulo (también fuera de la cicatriz): ${incHa(q.caja || 0)}`],
     ...[["antes", "Imagen completa antes"], ["despues", "Imagen completa después"]].map(([k, t]) => { const l = incQmEnlace(q, k); return l ? [t, `${l.sitio}: ${l.url}`] : null; }).filter(Boolean),
@@ -2857,6 +2860,12 @@ function incQmEnlace(q, k){
   if (landsat) return es?.ee ? {url:`https://earthexplorer.usgs.gov/scene/metadata/full/5e81f14f59432a27/${encodeURIComponent(es.ee)}`, sitio:"USGS EarthExplorer", fecha} : null;
   return {url:`https://browser.dataspace.copernicus.eu/?zoom=${zoom}&lat=${lat}&lng=${lng}&themeId=DEFAULT-THEME&datasetId=S2_L2A_CDAS&layerId=1_TRUE_COLOR&fromTime=${fecha}T00%3A00%3A00.000Z&toTime=${fecha}T23%3A59%3A59.999Z&dateMode=SINGLE`, sitio:"Copernicus Browser", fecha};
 }
+// the scar can be several separate pieces (each burned patch next to a VIIRS/MODIS detection); «Usar como perímetro» takes the largest.
+// Areas split in proportion to each outline's area (the burned-pixel count is only kept for the whole scar).
+function incQmPartes(q){
+  const ar = r => Math.abs(OpUtil.area(r)), rs = (q?.c || []).map(r => ({r, a:ar(r)})).sort((x, y) => y.a - x.a), tot = rs.reduce((t, x) => t + x.a, 0) || 1;
+  return {pri:rs[0]?.r, otros:rs.slice(1).map(x => x.r), haPri:(rs[0]?.a || 0) / tot * (q?.ha || 0), haOtros:rs.slice(1).reduce((t, x) => t + x.a, 0) / tot * (q?.ha || 0)};
+}
 function incQmEnlacesHtml(q){
   const ls = [["antes", "Antes"], ["despues", "Después"]].map(([k, t]) => { const l = incQmEnlace(q, k);
     return l ? `<a href="${esc(l.url)}" target="_blank" rel="noopener" title="Abre la imagen completa en ${l.sitio} (nueva pestaña)">${t} · ${l.fecha.split("-").reverse().join("/")}</a>` : ""; }).filter(Boolean);
@@ -2874,6 +2883,8 @@ function incQmHtml(f, ed){
     if (q.foto) h += `<div class="incqmfotos" data-i="qmfotos" title="Ver más grande">${q.foto.antes ? `<figure>${incQmMini(q, "antes")}<figcaption>Antes · ${esc(incQmFechas(q.antes))}</figcaption></figure>` : ""}${q.foto.despues ? `<figure>${incQmMini(q, "despues")}<figcaption>Después · ${esc(incQmFechas(q.despues))}</figcaption></figure>` : ""}</div>`;
     else if (q.ha) h += `<div class="small muted">Imágenes: antes ${esc(incQmFechas(q.antes))}, después ${esc(incQmFechas(q.despues))}${ed ? ". Pulse Recalcular para ver las fotos de satélite aquí." : "."}</div>`;
     h += incQmEnlacesHtml(q);
+    if (q.c?.length > 1) { const P = incQmPartes(q);
+      h += `<div class="small" style="margin-top:4px">La quema tiene <b>${q.c.length} partes</b>: la principal (≈ ${incHa(P.haPri)}) y ${q.c.length - 1} mancha${q.c.length > 2 ? "s" : ""} aparte (≈ ${incHa(P.haOtros)}), cada una junto a una detección del satélite. Todas se cuentan en el total. ${f.perim === "quema" ? "El perímetro es solo la parte principal; las manchas aparte llevan línea roja punteada." : "«Usar como perímetro» toma solo la parte principal."}</div>`; }
     if (q.ha) h += `<div class="small" style="margin-top:4px"><b>Qué tan fuerte se quemó</b> (severidad; 👁 la muestra en el mapa):</div><div class="incqmbar">${q.sev.slice(1).map((x, k) => x ? `<i style="flex:${x};background:${CLC[k]}" title="${CLN[k]}: ${incHa(x)}"></i>` : "").join("")}</div>
       <div class="small">${q.sev.slice(1).map((x, k) => x ? `<span style="white-space:nowrap">${fwiSw(CLC[k])} ${CLN[k]} ${incHa(x)}</span>` : "").filter(Boolean).join(" · ")}</div>
       <div class="small muted">Baja = pasto o rastrojo chamuscado · Alta = vegetación totalmente quemada.${q.metodo?.usgs === false ? ` <b>Umbrales cambiados a mano: ${q.metodo.umbrales.map(x => String(x).replace(".", ",")).join(" · ")}</b> (USGS: 0,1 · 0,27 · 0,44 · 0,66).` : ""}</div>`;
@@ -2901,8 +2912,10 @@ function incQmPintar(){
       L.marker([q.b[1][0], q.b[0][1]], {pane:"incqm", interactive:false, icon:L.divIcon({className:"", iconSize:null, iconAnchor:[0, 0],
         html:`<div style="background:#000b;color:#fff;font:600 12px system-ui;padding:3px 7px;border-radius:0 0 6px 0;white-space:nowrap">🖼️ ${esc(q.sensor)} · ${esc(incQmFechas(q.despues))}</div>`})}).addTo(incQmL); }
     if (q.img && q.b && incQmVer.has(f.id)) L.imageOverlay(q.img, q.b, {pane:"incqm", opacity:.85, interactive:false}).addTo(incQmL);
-    if (f.perim === "quema" || !q.c?.length) continue;   // the perimeter already is the scar outline
-    L.polygon(q.c, {pane:"incqm", color:"#5c0011", weight:2.5, dashArray:"6 4", fill:true, fillOpacity:0, interactive:true})
+    if (!q.c?.length) continue;
+    // perimeter = scar: only the pieces left out of it (Jack 2026-12-21: "baja outside the perimeter" had no line around it)
+    const rs = f.perim === "quema" ? incQmPartes(q).otros : q.c; if (!rs.length) continue;
+    L.polygon(rs.map(r => [r]), {pane:"incqm", color:"#5c0011", weight:2.5, dashArray:"6 4", fill:true, fillOpacity:0, interactive:true})
       .bindTooltip(`🛰️ ${esc(f.n)}: área quemada ${incHa(q.ha)} (${esc(q.sensor)})`, {sticky:true}).on("click", () => incIr(f)).addTo(incQmL); }
 }
 // bring the fire's picture into view: zoom in when it is off screen or too small to see (< 200 px)
