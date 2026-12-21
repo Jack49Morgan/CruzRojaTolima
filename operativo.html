@@ -2807,12 +2807,13 @@ function incQmHtml(f, ed){
 }
 // the scars on the map (dark red dashed outline) and, for fires with 👁 on, the severity picture
 function incQmPintar(){
-  if (!map.getPane("incqm")) { map.createPane("incqm").style.zIndex = 420; }
+  if (!map.getPane("incqm")) { map.createPane("incqm").style.zIndex = 395; }   // under the plan elements (400): the fire perimeter stays visible on top of the pictures
   incQmL ||= L.layerGroup().addTo(map); incQmL.clearLayers();
   if (!incVer.mapa) return;
   for (const f of incLista()) { const q = f.quema; if (!q?.c?.length || !incVisible(f)) continue;
     if (q.foto?.despues && q.b && incQmFoto.has(f.id)) L.imageOverlay(q.foto.despues, q.b, {pane:"incqm", opacity:1, interactive:false}).addTo(incQmL);
     if (q.img && q.b && incQmVer.has(f.id)) L.imageOverlay(q.img, q.b, {pane:"incqm", opacity:.85, interactive:false}).addTo(incQmL);
+    if (f.perim === "quema") continue;   // the perimeter already is the scar outline
     L.polygon(q.c, {pane:"incqm", color:"#5c0011", weight:2.5, dashArray:"6 4", fill:true, fillOpacity:0, interactive:true})
       .bindTooltip(`🛰️ ${esc(f.n)}: área quemada ${incHa(q.ha)} (${esc(q.sensor)})`, {sticky:true}).on("click", () => incIr(f)).addTo(incQmL); }
 }
