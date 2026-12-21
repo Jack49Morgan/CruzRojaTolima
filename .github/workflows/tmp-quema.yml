@@ -1,0 +1,22 @@
+name: tmp prueba quema
+on:
+  push:
+    branches: [claude/project-thread-7tzxo1]
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - run: |
+          mkdir /tmp/pw && cd /tmp/pw && npm i playwright@1.49 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+          cp $GITHUB_WORKSPACE/tools/tmp/*.mjs /tmp/pw/
+      - run: |
+          curl -s -o /dev/null -w "pc sas %{http_code}\n" https://planetarycomputer.microsoft.com/api/sas/v1/token/landsat-c2-l2
+          (python3 -m http.server 8000 >/dev/null 2>&1 &) ; sleep 1
+          cd /tmp/pw && node quema-prueba.mjs
+        timeout-minutes: 15
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: shots, path: /tmp/pw/*.png}
