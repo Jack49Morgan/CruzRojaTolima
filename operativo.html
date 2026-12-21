@@ -2778,7 +2778,6 @@ async function incQuema(f){
     const fd = d => d.split("-").reverse().join("/");
     (ff.ups ||= []).unshift({t:new Date().toISOString(), autor:OpStore.who(), txt:c.ha ? `🛰️ Área quemada calculada: ${incHa(c.ha)} (${q.sensor}, antes ${QUEMA.fechasTxt(q.antes)}, después ${QUEMA.fechasTxt(q.despues)}; se vio el ${Math.round(q.cubierto * 100)} % de la zona).`
       : `🛰️ Área quemada: no se ve área quemada junto al incendio (${q.sensor}, ${QUEMA.fechasTxt(q.antes)} → ${QUEMA.fechasTxt(q.despues)}; se vio el ${Math.round(q.cubierto * 100)} % de la zona).`, s:""});
-    if (c.ha) incQmVer.add(f.id);
     save(); toast(c.ha ? `🛰️ ${esc(ff.n)}: ${incHa(c.ha)} quemadas (${esc(q.sensor)}).` : `🛰️ ${esc(ff.n)}: no se ve área quemada.`);
   } catch (e) { console.error(e); aviso("No se pudo calcular el área quemada: " + (e.message || e)); }
   finally { incQmEst.delete(f.id); incDraw(); }
