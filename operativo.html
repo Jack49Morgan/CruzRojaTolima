@@ -3303,9 +3303,11 @@ function incStart(){
       dialog(`🛰️ ${f.n}: antes y después`, `<div class="incqmgr">${q.foto.antes ? `<figure>${incQmMini(q, "antes", true)}<figcaption><b>Antes</b> · ${esc(incQmFechas(q.antes))}</figcaption></figure>` : ""}${q.foto.despues ? `<figure>${incQmMini(q, "despues", true)}<figcaption><b>Después</b> · ${esc(incQmFechas(q.despues))}</figcaption></figure>` : ""}</div>
         <div class="small muted">${esc(q.sensor)}, color natural. Línea roja punteada (solo en «Después»): borde del área quemada (${incHa(q.ha)}). Las manchas blancas son nubes. Si en «Antes» ya se ve quemado, recalcule con una fecha de inicio más temprana.</div>${incQmEnlacesHtml(q)}`, [["Cerrar"]]); $("#dlg").classList.add("ancho"); return; }
     if (a === "qmper") { const q = f.quema, ar = r => Math.abs(OpUtil.area(r)), c = q?.c?.slice().sort((x, y) => ar(y) - ar(x))[0]; if (!c) return;
-      if (!await askBox(`¿Cambiar el perímetro de "${f.n}" por el borde del área quemada (${incHa(q.ha)}${q.c.length > 1 ? `; se usa la parte más grande, ${incHa(ar(c) / 1e4)}` : ""})? Se puede deshacer con ↶ Deshacer perímetro.`, {ok:"Sí, usar"})) return;
+      const P = incQmPartes(q);   // same numbers as the card (Jack 2026-12-21: no mixed figures)
+      if (!await askBox(q.c.length > 1 ? `¿Cambiar el perímetro de "${f.n}" por el borde de la parte principal del área quemada (≈ ${incHa(P.haPri)} quemadas de ${incHa(q.ha)})? Las ${q.c.length - 1} manchas aparte (≈ ${incHa(P.haOtros)}) quedan fuera del perímetro, con línea roja punteada, y siguen en el total. Se puede deshacer con ↶ Deshacer perímetro.`
+        : `¿Cambiar el perímetro de "${f.n}" por el borde del área quemada (${incHa(q.ha)})? Se puede deshacer con ↶ Deshacer perímetro.`, {ok:"Sí, usar"})) return;
       if (!incVer.mapa) { incVer.mapa = true; incLS("ver", incVer); }   // the perimeter must be seen: "Nombres en el mapa" hides perimeters
-      incSetPerim(f, c, "quema"); (f.ups ||= []).unshift({t:new Date().toISOString(), autor:OpStore.who(), txt:`Perímetro cambiado por el borde del área quemada del satélite (${incHa(ar(c) / 1e4)}).`, s:""}); save(); incDraw();
+      incSetPerim(f, c, "quema"); (f.ups ||= []).unshift({t:new Date().toISOString(), autor:OpStore.who(), txt:`Perímetro cambiado por el borde del área quemada del satélite${q.c.length > 1 ? ` (parte principal, ≈ ${incHa(P.haPri)} quemadas; ${q.c.length - 1} manchas aparte ≈ ${incHa(P.haOtros)} fuera del perímetro)` : ` (${incHa(q.ha)})`}.`, s:""}); save(); incDraw();
       const e = incGeom(f); if (e) map.fitBounds(L.latLngBounds(e.g.c).pad(.4));
       toast(`Perímetro de <b>${esc(f.n)}</b> = borde del área quemada.`); return; }
     if (a === "uprm") { const u = (f.ups || []).find(x => x.t === b.dataset.t); if (!u) return;

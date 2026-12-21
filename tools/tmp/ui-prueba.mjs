@@ -31,6 +31,7 @@ for (let i = 0; i < 90; i++) { await p.waitForTimeout(1000); const st = await p.
 await p.waitForTimeout(2500);
 console.log("quema", JSON.stringify(await p.evaluate(() => { const q = incFuego("f1").quema; return q && {...q, img:q.img?.length, c:q.c?.map(r => r.length)}; })));
 
+await p.evaluate(() => { const m = [...document.querySelectorAll("button")].find(b => b.textContent.trim() === "–" || b.textContent.trim() === "—"); }); await p.addStyleTag({content:".leaflet-control .firms,.leaflet-control:has(.firms){display:none!important}"});
 const shot = async (n, sel) => { await p.waitForTimeout(1200); await p.screenshot({path:n}); };
 console.log("PARTES", JSON.stringify(await p.evaluate(() => { const q = incFuego("f1").quema, P = incQmPartes(q); return {ha:q.ha, n:q.c.length, haPri:P.haPri, haOtros:P.haOtros}; })));
 // severity on + zoom
@@ -38,7 +39,7 @@ await p.evaluate(() => { const b = document.querySelector('#evbox [data-inc="f1"
 await p.evaluate(() => { const q = incFuego("f1").quema; map.fitBounds(L.latLngBounds(q.b).pad(.05)); }); await shot("p186-1-severidad-antes-perimetro.png");
 // usar como perímetro
 await p.evaluate(() => document.querySelector('#evbox [data-inc="f1"] [data-i="qmper"]').click()); await p.waitForTimeout(700);
-await p.screenshot({path:"p186-2-confirmar.png"}); await p.click('#dlgf [data-v=ok]'); await p.waitForTimeout(1000);
+await p.screenshot({path:"p186-2-confirmar.png"}); await p.click('#asksi'); await p.waitForTimeout(1000);
 await p.evaluate(() => { const b = document.querySelector('#evbox [data-inc="f1"] [data-i="qmver"]'); if (!incQmVer.has("f1")) b.click(); const q = incFuego("f1").quema; map.fitBounds(L.latLngBounds(q.b).pad(.05)); });
 console.log("DESPUES", JSON.stringify(await p.evaluate(() => ({perim:incFuego("f1").perim, paths:document.querySelectorAll(".leaflet-incqm-pane path").length, imgs:document.querySelectorAll(".leaflet-incqm-pane img").length,
   texto:document.querySelector('#evbox [data-inc="f1"] .incqm')?.innerText.slice(0, 900)}))));
