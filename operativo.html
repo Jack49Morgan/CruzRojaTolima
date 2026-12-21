@@ -2822,7 +2822,11 @@ function incQmPintar(){
   incQmL ||= L.layerGroup().addTo(map); incQmL.clearLayers();
   // not tied to "Nombres en el mapa" (that box hid everything here: Jack 2026-12-21 "not working"); 🖼️ and 👁 were asked for on the card
   for (const f of incLista()) { const q = f.quema; if (!q || !incVisible(f)) continue;
-    if (q.foto?.despues && q.b && incQmFoto.has(f.id)) L.imageOverlay(q.foto.despues, q.b, {pane:"incqm", opacity:1, interactive:false}).addTo(incQmL);
+    if (q.foto?.despues && q.b && incQmFoto.has(f.id)) { L.imageOverlay(q.foto.despues, q.b, {pane:"incqm", opacity:1, interactive:false}).addTo(incQmL);
+      // frame + label, so the photo is told apart from the satellite base map
+      L.rectangle(q.b, {pane:"incqm", color:"#fff", weight:2, dashArray:"6 4", fill:false, interactive:false}).addTo(incQmL);
+      L.marker([q.b[1][0], q.b[0][1]], {pane:"incqm", interactive:false, icon:L.divIcon({className:"", iconSize:null, iconAnchor:[0, 0],
+        html:`<div style="background:#000b;color:#fff;font:600 12px system-ui;padding:3px 7px;border-radius:0 0 6px 0;white-space:nowrap">🖼️ ${esc(q.sensor)} · ${esc(incQmFechas(q.despues))}</div>`})}).addTo(incQmL); }
     if (q.img && q.b && incQmVer.has(f.id)) L.imageOverlay(q.img, q.b, {pane:"incqm", opacity:.85, interactive:false}).addTo(incQmL);
     if (f.perim === "quema" || !q.c?.length) continue;   // the perimeter already is the scar outline
     L.polygon(q.c, {pane:"incqm", color:"#5c0011", weight:2.5, dashArray:"6 4", fill:true, fillOpacity:0, interactive:true})
