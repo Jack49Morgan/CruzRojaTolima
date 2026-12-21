@@ -29,7 +29,7 @@
 <script src="vientoterreno.js?v=7" data-export="drop"></script>
 <script src="deslizatrigrs.js?v=2" data-export="drop"></script>
 <script src="firms.js?v=11" data-export="drop"></script>
-<script src="quema.js?v=3" data-export="drop" defer></script>
+<script src="quema.js?v=4" data-export="drop" defer></script>
 <script src="lugar-osm.js?v=3" data-export="drop"></script>
 <script src="sol3d.js?v=3" data-export="drop" defer></script>
 <script src="mivuc.js?v=5" data-export="drop" defer></script>
@@ -2747,24 +2747,39 @@ function incInicio(f){
 }
 // the fire's start date decides which images count as "before": they are taken until 2 days before it. A fire that began before
 // the first detection or before the 7 days of hotspots kept here shows burned already in "Antes": then give an earlier date.
+// dNBR thresholds of the severity classes, editable per fire (Jack 2026-12-21); the first one also decides what counts as burned
+function incQmUmbHtml(f){
+  const u = f.quema?.metodo?.umbrales || QUEMA.USGS, n = ["Severidad baja desde", "Moderada baja desde", "Moderada alta desde", "Severidad alta desde"], c = ["#fff35c", "#ffae3b", "#f2552c", "#8b1a8b"];
+  return `<details style="margin-top:8px"${f.quema?.metodo?.usgs === false ? " open" : ""}><summary class="small"><b>Umbrales de dNBR</b> (severidad)</summary>
+    <div class="small muted" style="margin:4px 0">dNBR = NBR antes − NBR después. Un píxel con dNBR desde el primer umbral cuenta como quemado. Bajar el primero (p. ej. 0,05) incluye pasto apenas chamuscado; subirlo (p. ej. 0,15) quita ruido de cosechas y sombras.</div>
+    <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px">${n.map((t, i) => `<label class="f"><span>${fwiSw(c[i])} ${t}</span><input id="qmu${i + 1}" class="qmu" inputmode="decimal" value="${String(u[i]).replace(".", ",")}"></label>`).join("")}</div>
+    <div style="display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap"><button class="btn sm" type="button" id="qmusgs">↺ Restaurar USGS</button><span class="small" id="qmuok"></span></div></details>`;
+}
 function incQmInicioDlg(f){
   const def = f.quema?.inicio || incBogDia(incInicio(f)), hoy = incBogDia(Date.now()), fd = d => d.split("-").reverse().join("/");
   dialog("🛰️ Calcular área quemada", `<p class="small" style="margin-top:0">Se compara una foto de satélite de <b>antes</b> del incendio con la más despejada de <b>después</b> de la extinción${f.ext ? ` (${esc(incExtTxt(f).slice(0, 10))})` : ""}.</p>
     <label class="f"><span>¿Cuándo empezó el incendio?</span><input id="qmini" type="date" max="${hoy}" value="${def}" required></label>
+    ${incQmUmbHtml(f)}
     <div class="small muted" style="margin-top:6px">Las fotos «antes» se buscan hasta 2 días antes de esa fecha. Primera detección conocida: ${esc(fd(incBogDia(incInicio(f))))}. Si en la foto «Antes» ya se ve la mancha quemada, el incendio empezó antes: ponga una fecha más temprana y recalcule.</div>`, [["Cancelar"], ["Calcular", "red", "ok"]]);
-  return new Promise(res => { $("#dlgf [data-v=ok]").onclick = ev => { ev.preventDefault(); const v = $("#qmini").value; if (!v) return; $("#dlg").close(); res(v); };
+  const U = () => [1, 2, 3, 4].map(k => parseFloat(String($("#qmu" + k).value).replace(",", ".")));
+  const ver = () => { const u = U(), ok = u.every((x, i) => isFinite(x) && x > -1 && x < 2 && (!i || x > u[i - 1])), b = $("#dlgf [data-v=ok]");
+    $("#qmuok").textContent = ok ? (u.every((x, i) => x === QUEMA.USGS[i]) ? "Umbrales del USGS." : "Umbrales cambiados: se guardan con este resultado.") : "Los 4 umbrales deben ser números que suben (por ejemplo 0,1 · 0,27 · 0,44 · 0,66)."; b.disabled = !ok; };
+  $$("#dlgb .qmu").forEach(i => i.oninput = ver);
+  $("#qmusgs").onclick = () => { QUEMA.USGS.forEach((x, i) => $("#qmu" + (i + 1)).value = String(x).replace(".", ",")); ver(); };
+  ver();
+  return new Promise(res => { $("#dlgf [data-v=ok]").onclick = ev => { ev.preventDefault(); const v = $("#qmini").value; if (!v || $("#dlgf [data-v=ok]").disabled) return; const u = U(); $("#dlg").close(); res({ini:v, umbrales:u}); };
     $("#dlg").addEventListener("close", () => res(null), {once:true}); });
 }
 async function incQuema(f){
   if (incQmEst.has(f.id)) return;
   const z = incQmZona(f); if (!z) return aviso("Este incendio no tiene perímetro ni focos: dibuje el perímetro primero.");
-  const iniD = await incQmInicioDlg(f); if (!iniD) return;
+  const dl = await incQmInicioDlg(f); if (!dl) return; const iniD = dl.ini;
   const fin = f.ext ? Date.parse(f.ext) : Date.now(), hasta = incBogDia(fin), fecha = new Date(Date.parse(iniD + "T12:00:00Z") - 864e5).toISOString().slice(0, 10);
   const pinta = t => { incQmEst.set(f.id, t); const el = $(`#evbox [data-inc="${CSS.escape(f.id)}"] .incqmst`); if (el) el.innerHTML = `<span class="spin"></span> ${esc(t)}`; else incDraw(); };
   pinta("Cargando…");
   try {
-    if (!window.QUEMA) await incLib("quema.js?v=3");
-    const q = await QUEMA.auto(z.polys, fecha, pinta, {fin:hasta, semilla:z.semilla});
+    if (!window.QUEMA) await incLib("quema.js?v=4");
+    const q = await QUEMA.auto(z.polys, fecha, pinta, {fin:hasta, semilla:z.semilla, umbrales:dl.umbrales});
     const c = q.cic || {ha:0, sev:[], anillos:[]}, r1 = x => Math.round(x * 100) / 100;
     const img = c.img && c.img.length < 120000 ? c.img : null;   // severity picture of the scar (a few KB) is kept with the fire
     // true colour pictures before/after (JPEG, ≤ 640 px, ~20-60 KB each) for the card and the map (Jack 2026-12-21)
@@ -2807,6 +2822,7 @@ function incQmMet(q){
     ["Máscara de nubes", m.mascara || (S2 ? "SCL: solo 4, 5 y 7" : "QA_PIXEL bits 0-5 y 7")],
     ["Elección del satélite", m.eleccion || "Sentinel-2 primero; Landsat 8/9 si Sentinel-2 vio < 80 %"],
     ["Índice", `${m.nbr || "NBR = (NIR − SWIR2) / (NIR + SWIR2)"} · ${m.dnbr || "dNBR = NBR antes − NBR después"}`],
+    ["Umbrales dNBR", m.umbrales ? `${m.umbrales.map(x => String(x).replace(".", ",")).join(" · ")}${m.usgs ? " (USGS)" : " (cambiados a mano)"}` : "0,1 · 0,27 · 0,44 · 0,66 (USGS)"],
     ["Clases de severidad", m.clases || "Severidad baja ≥ 0,1 · Moderada baja ≥ 0,27 · Moderada alta ≥ 0,44 · Severidad alta ≥ 0,66 (USGS)"],
     ["Píxeles sin dato", m.fuera || "nubes en alguna de las dos fechas: no se cuentan"],
     ["Cicatriz: semilla", m.semilla || "píxeles dentro del perímetro o a ≤ 400 m de detecciones VIIRS/MODIS"],
@@ -2842,8 +2858,8 @@ function incQmHtml(f, ed){
     else if (q.ha) h += `<div class="small muted">Imágenes: antes ${esc(incQmFechas(q.antes))}, después ${esc(incQmFechas(q.despues))}${ed ? ". Pulse Recalcular para ver las fotos de satélite aquí." : "."}</div>`;
     if (q.ha) h += `<div class="small" style="margin-top:4px"><b>Qué tan fuerte se quemó</b> (severidad; 👁 la muestra en el mapa):</div><div class="incqmbar">${q.sev.slice(1).map((x, k) => x ? `<i style="flex:${x};background:${CLC[k]}" title="${CLN[k]}: ${incHa(x)}"></i>` : "").join("")}</div>
       <div class="small">${q.sev.slice(1).map((x, k) => x ? `<span style="white-space:nowrap">${fwiSw(CLC[k])} ${CLN[k]} ${incHa(x)}</span>` : "").filter(Boolean).join(" · ")}</div>
-      <div class="small muted">Baja = pasto o rastrojo chamuscado · Alta = vegetación totalmente quemada.</div>`;
-    h += `<details class="small incqmmet" style="margin-top:3px"><summary><b>📐 Metodología y parámetros</b></summary>${incQmMetHtml(q)}<div class="evbt" style="margin-top:4px"><button class="btn sm" type="button" data-i="qmmetver">🔍 Ver en grande</button><button class="btn sm" type="button" data-i="qmmet">📋 Copiar metodología</button></div></details>`;
+      <div class="small muted">Baja = pasto o rastrojo chamuscado · Alta = vegetación totalmente quemada.${q.metodo?.usgs === false ? ` <b>Umbrales cambiados a mano: ${q.metodo.umbrales.map(x => String(x).replace(".", ",")).join(" · ")}</b> (USGS: 0,1 · 0,27 · 0,44 · 0,66).` : ""}</div>`;
+    h += `<details class="small incqmmet" style="margin-top:3px"><summary><b>📐 Metodología y parámetros</b></summary>${incQmMetHtml(q)}<div class="evbt" style="margin-top:4px">${ed ? `<button class="btn sm" type="button" data-i="qm" title="Abre el cálculo con los umbrales para cambiarlos">✏️ Cambiar umbrales y recalcular</button>` : ""}<button class="btn sm" type="button" data-i="qmmetver">🔍 Ver en grande</button><button class="btn sm" type="button" data-i="qmmet">📋 Copiar metodología</button></div></details>`;
   } else if (!ed) h += `<div class="small muted">Sin calcular.</div>`;
   else h += `<div class="small">Calcula cuántas hectáreas se quemaron, con fotos de satélite de antes del incendio y de después de la extinción. Si sale con nubes, recalcule en unos días.</div>`;
   if (!st) { const bt = [];
