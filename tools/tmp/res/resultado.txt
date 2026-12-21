@@ -1,0 +1,19 @@
+[page] GoTrueClient@sat-tolima-auth:0 (2.118.0) 2026-12-21T18:14:30.358Z The "lock" option is deprecated and will be removed in v3. The client now coordinates session refreshes without a lock, so most apps can drop the option. See https://github.com/supabase/supabase-js/blob/master/packages/core/auth-js/mi
+[page] GoTrueClient@sat-tolima-auth:0 (2.118.0) 2026-12-21T18:14:30.780Z The "lock" option is deprecated and will be removed in v3. The client now coordinates session refreshes without a lock, so most apps can drop the option. See https://github.com/supabase/supabase-js/blob/master/packages/core/auth-js/mi
+[page] aportes de campo: prueba sin nube
+## conteo "🔴 1 activo · 🟠 1 controlado · ⚫ 1 extinguido"
+## det 7 días {"sum":"🛰️ DETECCIONES: HORA Y FRP (16)","txt":"🛰️ DETECCIONES: HORA Y FRP (16)\n16 detecciones en la ventana elegida (14/12/2026 13:14 a 21/12/2026 13:14) · focos a menos de 1 km entre sí; GOES si su píxel de 2 km los cubre · ocultar GOES (5)\nHora (Colombia)\tSatélite\tFRP\n16/12/2026 13:30\tVIIRS NOAA-20\t3 MW\n16/12/2026 13:30\tVIIRS NOAA-20\t2,4 MW\n1"}
+## det 1 h {"sum":"🛰️ DETECCIONES: HORA Y FRP (0)","txt":"🛰️ DETECCIONES: HORA Y FRP (0)\nNinguna en la ventana elegida (21/12/2026 12:14 a 21/12/2026 13:14). · ver todas desde el inicio (16)"}
+## det todas "🛰️ DETECCIONES: HORA Y FRP (16)\n16 detecciones desde el inicio (días cargados, hasta 7) · focos a menos de 1 km entre sí; GOES si su píxel de 2 km los cubre · ocultar GOES (5) · solo la ventana elegi"
+## ancho {"w":640,"btn":"⇥ Normal"}
+## arrastre {"w":794,"ls":"794"}
+## quema {"ha":97.16,"n":4}
+## comparar {"clip":"inset(0px 0px 0px 35%)","imgs":2}
+## perim quema {"perim":"quema","prev":true,"btn":true,"auto":true}
+## quitar {"perim":"focos","area":273,"toast":"Perímetro de Cerro Pacandé prueba recalculado con 11 focos VIIRS/MODIS.\n↶ Deshacer","ups":["Perímetro recalculado desde 11 focos VIIRS/MODIS (deja de ser el borde del área quemada).","Perímetro cambiado por el borde del área quemada del satélite (parte principal, ≈ 87,1 ha quemadas; 3 manchas aparte ≈ 10 ha fuera del perímetro)."]}
+## recalcular desde focos {"perim":"focos","ups":"Perímetro recalculado desde 11 focos VIIRS/MODIS (deja de ser el borde del área quemada)."}
+## sin focos → anterior {"perim":"focos","ups":"Perímetro devuelto al que tenía antes del área quemada."}
+## SI {"si":{"si":true,"t":"2026-12-21T18:15:09.606Z","autor":"Prueba"},"txt":"🛰️ Área quemada (cicatriz del incendio)\n❔ Hectáreas quemadas: sin información\nNo hay una imagen de satélite buena para medirlo (marcado por Prueba, 21 de dic de 2026, 06:15 p. m.). En el resumen sale «Sin información».\nÚltimo cálculo del satélite (no se usa: 97,2 ha)\n✕ Quitar «Sin información»\n🛰️ Recalcular\n🖼️ Foto en el mapa\n👁 Severidad\nUsar como perímetro\n⬇ KML"}
+## SI quitado {"si":false,"txt":"🛰️ Área quemada (cicatriz del incendio)\n97,2 ha quemadas\nEs la vegetación que se ve quemada desde el satélite (Sentinel"}
+## serie {"err":"","desde":"2026-12-09","hasta":"2026-12-21","total":4,"n":4,"esc":[["2026-12-18","15:32","sentinel-2b",100,34087,35871],["2026-12-15","15:32","sentinel-2a",100,33823,34471],["2026-12-13","15:32","sentinel-2c",12,18367,18919],["2026-12-12","15:13","landsat-9",45,11151,13179]],"notas":[]}
+## mapa {"imgs":1,"dlg":false}
