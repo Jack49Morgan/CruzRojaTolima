@@ -22,7 +22,10 @@ const QUEMA = (() => {
     {n:"Moderada alta", min:.44, c:"#f2552c"},
     {n:"Severidad alta", min:.66, c:"#8b1a8b"},
   ];
-  const clase = d => { let k = 0; for (let i = 1; i < CL.length; i++) if (d >= CL[i].min) k = i; return k; };
+  const USGS = CL.slice(1).map(c => c.min);   // [0.1, 0.27, 0.44, 0.66]
+  // thresholds can be changed per calculation (opt.umbrales: 4 increasing numbers); the first one is also "burned" for the scar
+  const umbralesOk = u => Array.isArray(u) && u.length === 4 && u.every((x, i) => isFinite(x) && (!i || x > u[i - 1])) ? u.map(Number) : USGS;
+  const numTxt = x => String(x).replace(".", ",");
 
   // ---- sensors ----
   const SCL_OK = new Set([4, 5, 7]);   // Sentinel-2 SCL: 4 vegetation, 5 bare soil, 7 unclassified; water, clouds, shadows, snow, no data are out
@@ -31,9 +34,9 @@ const QUEMA = (() => {
   const SAS = {};   // Planetary Computer token per collection {token, hasta}
   const SENS = {
     s2:{n:"Sentinel-2", R:20, stac:"https://earth-search.aws.element84.com/v1/search", cols:["sentinel-2-c1-l2a", "sentinel-2-l2a"],
-      nir:"nir", sw:"swir22", qa:"scl", ok:v => SCL_OK.has(v), rgb:["visual"], fuente:"Sentinel-2 L2A (ESA Copernicus) en AWS Open Data", query:{}},
+      nir:"nir", sw:"swir22", qa:"scl", ok:v => SCL_OK.has(v), rgb:["visual"], bandas:"B08 (NIR, 842 nm, 10 m) y B12 (SWIR2, 2190 nm, 20 m)", mascara:"SCL (Scene Classification): se usan solo 4 vegetación, 5 suelo desnudo y 7 sin clasificar; fuera 0 sin datos, 1 saturado, 2 sombra topográfica, 3 sombra de nube, 6 agua, 8-9 nubes, 10 cirros, 11 nieve", catalogo:"Earth Search (Element 84), colección sentinel-2-c1-l2a (si no hay, sentinel-2-l2a)", reflect:"reflectancia de superficie L2A con escala y desplazamiento del catálogo (raster:bands)", fuente:"Sentinel-2 L2A (ESA Copernicus) en AWS Open Data", query:{}},
     landsat:{n:"Landsat 8/9", R:30, stac:"https://planetarycomputer.microsoft.com/api/stac/v1/search", cols:["landsat-c2-l2"],
-      nir:"nir08", sw:"swir22", qa:"qa_pixel", ok:v => (v & QA_MALO) === 0, rgb:["red", "green", "blue"], fuente:"Landsat 8/9 Colección 2 nivel 2 (USGS/NASA) en Microsoft Planetary Computer",
+      nir:"nir08", sw:"swir22", qa:"qa_pixel", ok:v => (v & QA_MALO) === 0, rgb:["red", "green", "blue"], bandas:"B5 (NIR, 865 nm, 30 m) y B7 (SWIR2, 2200 nm, 30 m)", mascara:"QA_PIXEL: fuera si está activo el bit 0 relleno, 1 nube dilatada, 2 cirros, 3 nube, 4 sombra de nube, 5 nieve o 7 agua", catalogo:"Microsoft Planetary Computer, colección landsat-c2-l2 (solo Landsat 8 y 9)", reflect:"reflectancia de superficie = ND × 0,0000275 − 0,2", fuente:"Landsat 8/9 Colección 2 nivel 2 (USGS/NASA) en Microsoft Planetary Computer",
       query:{platform:{in:["landsat-8", "landsat-9"]}}, firmar:true, sr:true},
   };
 
@@ -112,7 +115,8 @@ const QUEMA = (() => {
       if (ok >= tot * .95) break; }
     if (!usadas.length) return null;
     const pri = usadas.slice().sort((a, b) => b.n - a.n)[0], fs = usadas.map(u => u.fecha).sort();
-    return {...pri, nbr:comp, libre:tot ? ok / tot : 0, fechas:fs, desde:fs[0], hasta:fs.at(-1), n:usadas.length}; }
+    return {...pri, nbr:comp, libre:tot ? ok / tot : 0, fechas:fs, desde:fs[0], hasta:fs.at(-1), n:usadas.length,
+      escenas:usadas.map(u => ({id:u.item.id, fecha:u.fecha, sat:u.sat, nubes:u.nubes, px:u.n, ...(u.item.properties["landsat:scene_id"] ? {ee:u.item.properties["landsat:scene_id"]} : {})}))}; }
 
   // opt: sensor "s2" | "landsat", fin = last day of the fire (after-images start that day; default the fire date),
   // antes/despues = days searched, semilla(lat, lon) = true where the fire surely was (for the scar outline)
@@ -143,6 +147,8 @@ const QUEMA = (() => {
     const A = await mejor(S, ord(pre, true), g, dentro, prog, "antes"), D = A && await mejor(S, ord(post, false), g, dentro, prog, "después");
     if (!A || !D) throw Object.assign(new Error(`No se pudieron leer las imágenes ${S.n}.`), {sinDespues:!D});
     prog("Calculando la severidad…");
+    const U = umbralesOk(opt.umbrales), CLu = CL.map((c, i) => i ? {...c, min:U[i - 1]} : c), usgs = U.every((x, i) => x === USGS[i]);
+    const clase = d => { let k = 0; for (let i = 1; i < CLu.length; i++) if (d >= CLu[i].min) k = i; return k; };
     const cnt = new Array(CL.length).fill(0), px = new Uint8Array(g.w * g.h); let validos = 0, total = 0;
     for (let i = 0; i < px.length; i++) { if (!dentro[i]) continue; total++;
       const a = A.nbr[i], d = D.nbr[i]; if (Number.isNaN(a) || Number.isNaN(d)) { px[i] = 255; continue; }
@@ -171,16 +177,24 @@ const QUEMA = (() => {
       let c2 = c; while (c2 + 1 < g.w && px[r * g.w + c2 + 1] === k && dentro[r * g.w + c2 + 1]) c2++;
       const q = [[g.x0 + c * R, g.y1 - r * R], [g.x0 + (c2 + 1) * R, g.y1 - r * R], [g.x0 + (c2 + 1) * R, g.y1 - (r + 1) * R], [g.x0 + c * R, g.y1 - (r + 1) * R]].map(p => P.inverse(p).map(v => +v.toFixed(6)));
       feats.push({type:"Feature", properties:{severidad:CL[k].n, clase:k}, geometry:{type:"Polygon", coordinates:[[...q, q[0]]]}}); c = c2 + 1; }
-    const res = {fecha, fin:fin0, sensor:S.n, fuente:S.fuente, R, pxha, antes:A, despues:D, ha, quemadas, validos, total, cubierto:total ? validos / total : 0, sev, bounds, color,
-      fc:{type:"FeatureCollection", features:feats}, CL};
-    if (opt.semilla) Object.assign(res, cicatriz(px, dentro, {...g, R}, ll, P, opt.semilla, pxha, pintar));
+    const metodo = {sensor:S.n, catalogo:S.catalogo, bandas:S.bandas, reflect:S.reflect, mascara:S.mascara, pixel:R, utm:"EPSG:" + epsg,
+      remuestreo:`vecino más cercano a una grilla de ${R} m`, filtroEscena:"nubosidad de la escena < 80 % y la escena cubre toda la zona",
+      ventanaAntes:`${dia(fecha, -antesD)} a ${dia(fecha, -1)} (${antesD} días)`, ventanaDespues:`${fin0} a ${fin} (hasta ${despuesD} días)`,
+      composicion:"cada píxel toma la imagen despejada más cercana al incendio (antes: la más reciente; después: la primera); máximo 6 imágenes por lado, se detiene al ver el 95 % de la zona",
+      nbr:"NBR = (NIR − SWIR2) / (NIR + SWIR2)", dnbr:"dNBR = NBR antes − NBR después (sin multiplicar por 1000)",
+      clases:CLu.slice(1).map(c => `${c.n} ≥ ${numTxt(c.min)}`).join(" · ") + ` · sin quemar < ${numTxt(U[0])}` + (usgs ? " (umbrales USGS, Key y Benson 2006)" : ` (umbrales cambiados a mano; USGS: ${USGS.map(numTxt).join(" / ")})`),
+      umbrales:U, usgs,
+      fuera:"píxeles sin dato despejado en alguna de las dos fechas no se cuentan (gris)"};
+    const res = {metodo, fecha, fin:fin0, sensor:S.n, fuente:S.fuente, R, pxha, antes:A, despues:D, ha, quemadas, validos, total, cubierto:total ? validos / total : 0, sev, bounds, color,
+      fc:{type:"FeatureCollection", features:feats}, CL:CLu};
+    if (opt.semilla) Object.assign(res, cicatriz(px, dentro, {...g, R}, ll, P, opt.semilla, pxha, pintar, U[0]));
     return res; }
 
   // ---- the scar of THIS fire: the burned pixels (dNBR ≥ 0.10) connected to where the fire was (its perimeter or hotspots), through
   // gaps of up to 1 pixel (cloud specks, a road, a stream); then closed (1 pixel dilation + erosion) and holes filled so it is one
   // patch, and bits under ~0.3 ha dropped. Area = burned pixels inside that outline. Other burned or harvested patches of the box
   // that don't touch it are left out.
-  function cicatriz(px, dentro, g, ll, P, semilla, pxha, pintar){
+  function cicatriz(px, dentro, g, ll, P, semilla, pxha, pintar, u0 = .1){
     const W = g.w, H = g.h, N = W * H, q = new Uint8Array(N), cola = new Int32Array(N); let a = 0, z = 0;
     const quem = i => dentro[i] && px[i] >= 1 && px[i] !== 255;
     for (let i = 0; i < N; i++) if (quem(i) && semilla(ll[2 * i], ll[2 * i + 1])) { q[i] = 1; cola[z++] = i; }
@@ -228,7 +242,10 @@ const QUEMA = (() => {
     const chaikin = r => r.flatMap((p, i) => { const n = r[(i + 1) % r.length]; return [[.75 * p[0] + .25 * n[0], .75 * p[1] + .25 * n[1]], [.25 * p[0] + .75 * n[0], .25 * p[1] + .75 * n[1]]]; });
     const geo = anillos.map(r => ({n:r.length, c:chaikin(simp(r, .8)).map(([x, y]) => { const [lo, la] = P.inverse([g.x0 + x * R, g.y1 - y * R]); return [+la.toFixed(6), +lo.toFixed(6)]; })}))
       .filter(r => r.c.length >= 3).sort((x, y) => y.n - x.n).map(r => r.c);
-    return {cic:{ha:nq * pxha, sev:cnt.map(n => n * pxha), anillos:geo.slice(0, 40), img:pintar(qq)}}; }
+    return {cic:{ha:nq * pxha, sev:cnt.map(n => n * pxha), anillos:geo.slice(0, 40), img:pintar(qq),
+      metodo:{semilla:"píxeles dentro del perímetro del incendio o a ≤ 400 m de sus detecciones VIIRS/MODIS", crecimiento:`píxeles con dNBR ≥ ${numTxt(u0)} unidos a la semilla, saltando huecos de hasta 1 píxel (vecindad 5×5)`,
+        cierre:"cierre morfológico de 1 píxel (dilatar + erosionar, 3×3) y huecos interiores rellenados", minimo:`se quitan partes de menos de ${minPx} píxeles (≈ ${String(Math.round(minPx * pxha * 100) / 100).replace(".", ",")} ha)`,
+        area:`área = píxeles quemados (dNBR ≥ ${numTxt(u0)}) dentro del contorno × área del píxel`, contorno:"bordes de píxel, simplificado Douglas-Peucker 0,8 píxel y suavizado Chaikin (1 pasada)"}}}; }
 
   // Sentinel-2, then Landsat 8/9 when Sentinel-2 has nothing usable after the fire or saw < 80 % of the area; the one that saw more wins
   async function auto(polys, fecha, prog = () => {}, opt = {}){
@@ -244,5 +261,5 @@ const QUEMA = (() => {
   // "18/12/2026" or "18/12/2026 a 28/12/2026 (3 imágenes)" for the before/after composites
   const fechasTxt = e => { const f = d => d.split("-").reverse().join("/"), a = e.desde || e.fecha, b = e.hasta || e.fecha;
     return a === b ? f(a) : `${f(a)} a ${f(b)} (${e.n} imágenes)`; };
-  return {calcular, auto, fechasTxt, CL, MAXKM2, SENS};
+  return {calcular, auto, fechasTxt, CL, USGS, MAXKM2, SENS};
 })();
