@@ -9,7 +9,8 @@ const stub = `
     channel:() => ({on(){return this;}, subscribe(){return this;}}), removeChannel(){}, auth:{onAuthStateChange(){return {data:{subscription:{unsubscribe(){}}}};}}};
   Object.assign(IncStore, {remote:true, client:fake, ready:async () => {}, user:() => "prueba@cruzroja", handle:() => "Prueba", esJack:async () => true, esAdmin:() => true, onChange:() => {}, list:async () => [], get:async () => null}); })();`;
 await p.route(/incstore\.js/, async r => { const resp = await r.fetch(); r.fulfill({response:resp, body:(await resp.text()) + stub}); });
-await p.goto("http://localhost:8000/operativo.html?modo=incendios");
+async function run(base, tag){
+await p.goto(base + "operativo.html?modo=incendios");
 await p.waitForTimeout(4000);
 console.log("url", p.url());
 // put a fake extinguished fire on the Tolima scar of 15-16/12/2026 (VIIRS points from focos.json)
@@ -22,16 +23,22 @@ await p.evaluate(pts => { const d = D(); const ring = [];
 await p.waitForTimeout(3000);
 await p.screenshot({path:"ui-0-antes.png"});
 await p.click('#evbox [data-inc="f1"] [data-i="qm"]');
-await p.waitForTimeout(600); await p.screenshot({path:"ui-0b-dialogo-inicio.png"}); await p.click('#dlgf [data-v=ok]');
+await p.waitForTimeout(800); if (await p.$('#dlg[open] #dlgf [data-v=ok]')) await p.click('#dlgf [data-v=ok]');
 for (let i = 0; i < 90; i++) { await p.waitForTimeout(1000); const st = await p.evaluate(() => incQmEst.size); if (!st) break; if (i === 3) await p.screenshot({path:"ui-1-calculando.png"}); }
 await p.waitForTimeout(2500);
 console.log("quema", JSON.stringify(await p.evaluate(() => { const q = incFuego("f1").quema; return q && {...q, img:q.img?.length, c:q.c?.map(r => r.length)}; })));
-await p.screenshot({path:"ui-2-resultado.png"});
-await p.evaluate(() => document.querySelector('#evbox [data-inc="f1"] .incqm').scrollIntoView()); await p.waitForTimeout(500); await p.screenshot({path:"ui-3-tarjeta.png"});
-await p.click('#evbox [data-inc="f1"] [data-i="qmfoto"]'); await p.waitForTimeout(2500); await p.screenshot({path:"ui-4-foto-mapa.png"});
-await p.click('#evbox [data-inc="f1"] [data-i="qmfotos"]'); await p.waitForTimeout(800); await p.screenshot({path:"ui-5-antes-despues.png"});
-await p.keyboard.press("Escape"); await p.waitForTimeout(400);
-await p.click('#evbox [data-inc="f1"] [data-i="qmper"]'); await p.waitForTimeout(500); await p.screenshot({path:"ui-6-usar.png"});
-await p.click('#asksi'); await p.waitForTimeout(1500); await p.screenshot({path:"ui-7-perimetro.png"});
-console.log("perim", await p.evaluate(() => { const f = incFuego("f1"); return [f.perim, incGeom(f)?.g.c.length, incStats(f)?.area]; }));
+
+const estado = async t => console.log(tag, t, JSON.stringify(await p.evaluate(() => ({mapa:incVer.mapa, imgs:document.querySelectorAll(".leaflet-incqm-pane img").length,
+  outline:document.querySelectorAll(".leaflet-incqm-pane path").length, perim:incFuego("f1").perim, perimOculto:incElemOculto(D().elementos.find(e => e.id === incFuego("f1").el) || {}), zoom:map.getZoom()}))));
+await p.evaluate(() => { incVer.mapa = false; drawElems(); incDraw(); map.setView([4.0, -75.2], 8); }); await p.waitForTimeout(800);
+await estado("nombres apagados");
+await p.evaluate(() => document.querySelector('#evbox [data-inc="f1"] .incqm').scrollIntoView());
+await p.click('#evbox [data-inc="f1"] [data-i="qmfoto"]'); await p.waitForTimeout(2500); await estado("foto"); await p.screenshot({path:`${tag}-1-foto.png`});
+await p.click('#evbox [data-inc="f1"] [data-i="qmfoto"]'); await p.waitForTimeout(500);
+await p.evaluate(() => map.setView([4.0, -75.2], 8)); await p.waitForTimeout(500);
+await p.click('#evbox [data-inc="f1"] [data-i="qmver"]'); await p.waitForTimeout(2000); await estado("severidad"); await p.screenshot({path:`${tag}-2-severidad.png`});
+await p.click('#evbox [data-inc="f1"] [data-i="qmver"]'); await p.waitForTimeout(500);
+await p.click('#evbox [data-inc="f1"] [data-i="qmper"]'); await p.waitForTimeout(500); await p.click('#asksi'); await p.waitForTimeout(2000); await estado("usar perimetro"); await p.screenshot({path:`${tag}-3-perimetro.png`});
+}
+for (const [base, tag] of [["https://jack49morgan.github.io/CruzRojaTolima/", "publicado"], ["http://localhost:8000/", "nuevo"]]) { try { await run(base, tag); } catch (e) { console.log(tag, "ERROR", e.message.slice(0, 300)); } }
 await b.close();

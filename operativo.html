@@ -2821,13 +2821,20 @@ function incQmHtml(f, ed){
 function incQmPintar(){
   if (!map.getPane("incqm")) { map.createPane("incqm").style.zIndex = 395; }   // under the plan elements (400): the fire perimeter stays visible on top of the pictures
   incQmL ||= L.layerGroup().addTo(map); incQmL.clearLayers();
-  if (!incVer.mapa) return;
-  for (const f of incLista()) { const q = f.quema; if (!q?.c?.length || !incVisible(f)) continue;
+  // not tied to "Nombres en el mapa" (that box hid everything here: Jack 2026-12-21 "not working"); 🖼️ and 👁 were asked for on the card
+  for (const f of incLista()) { const q = f.quema; if (!q || !incVisible(f)) continue;
     if (q.foto?.despues && q.b && incQmFoto.has(f.id)) L.imageOverlay(q.foto.despues, q.b, {pane:"incqm", opacity:1, interactive:false}).addTo(incQmL);
     if (q.img && q.b && incQmVer.has(f.id)) L.imageOverlay(q.img, q.b, {pane:"incqm", opacity:.85, interactive:false}).addTo(incQmL);
-    if (f.perim === "quema") continue;   // the perimeter already is the scar outline
+    if (f.perim === "quema" || !q.c?.length) continue;   // the perimeter already is the scar outline
     L.polygon(q.c, {pane:"incqm", color:"#5c0011", weight:2.5, dashArray:"6 4", fill:true, fillOpacity:0, interactive:true})
       .bindTooltip(`🛰️ ${esc(f.n)}: área quemada ${incHa(q.ha)} (${esc(q.sensor)})`, {sticky:true}).on("click", () => incIr(f)).addTo(incQmL); }
+}
+// bring the fire's picture into view: zoom in when it is off screen or too small to see (< 200 px)
+function incQmZoom(f){
+  const b = f.quema?.b ? L.latLngBounds(f.quema.b) : incBounds(f); if (!b) return;
+  const px = map.latLngToContainerPoint(b.getNorthWest()).distanceTo(map.latLngToContainerPoint(b.getSouthEast()));
+  if (!map.getBounds().contains(b) || px < 200) map.fitBounds(b, {padding:[30, 30]});
+  if (matchMedia("(max-width:900px)").matches) evMin(true);
 }
 function incQmKml(f){
   const q = f.quema, x = s => esc(String(s));
@@ -3198,14 +3205,15 @@ function incStart(){
     if (a === "lnk") return incCompartir(f);
     if (a === "ext") { if (await incExtDialog(f, false)) { save(); incDraw(); } return; }
     if (a === "qm") return incQuema(f);
-    if (a === "qmver") { incQmVer.has(f.id) ? incQmVer.delete(f.id) : incQmVer.add(f.id); return incDraw(); }
+    if (a === "qmver") { incQmVer.has(f.id) ? incQmVer.delete(f.id) : incQmVer.add(f.id); if (incQmVer.has(f.id)) incQmZoom(f); return incDraw(); }
     if (a === "qmkml") return incQmKml(f);
-    if (a === "qmfoto") { incQmFoto.has(f.id) ? incQmFoto.delete(f.id) : incQmFoto.add(f.id); if (incQmFoto.has(f.id)) { const b2 = L.latLngBounds(f.quema.b); if (!map.getBounds().contains(b2)) map.fitBounds(b2); } return incDraw(); }
+    if (a === "qmfoto") { incQmFoto.has(f.id) ? incQmFoto.delete(f.id) : incQmFoto.add(f.id); if (incQmFoto.has(f.id)) incQmZoom(f); return incDraw(); }
     if (a === "qmfotos") { const q = f.quema;
       dialog(`🛰️ ${f.n}: antes y después`, `<div class="incqmgr">${q.foto.antes ? `<figure>${incQmMini(q, "antes", true)}<figcaption><b>Antes</b> · ${esc(incQmFechas(q.antes))}</figcaption></figure>` : ""}${q.foto.despues ? `<figure>${incQmMini(q, "despues", true)}<figcaption><b>Después</b> · ${esc(incQmFechas(q.despues))}</figcaption></figure>` : ""}</div>
         <div class="small muted">${esc(q.sensor)}, color natural. Línea roja punteada (solo en «Después»): borde del área quemada (${incHa(q.ha)}). Las manchas blancas son nubes. Si en «Antes» ya se ve quemado, recalcule con una fecha de inicio más temprana.</div>`, [["Cerrar"]]); $("#dlg").classList.add("ancho"); return; }
     if (a === "qmper") { const q = f.quema, ar = r => Math.abs(OpUtil.area(r)), c = q?.c?.slice().sort((x, y) => ar(y) - ar(x))[0]; if (!c) return;
       if (!await askBox(`¿Cambiar el perímetro de "${f.n}" por el borde del área quemada (${incHa(q.ha)}${q.c.length > 1 ? `; se usa la parte más grande, ${incHa(ar(c) / 1e4)}` : ""})? Se puede deshacer con ↶ Deshacer perímetro.`, {ok:"Sí, usar"})) return;
+      if (!incVer.mapa) { incVer.mapa = true; incLS("ver", incVer); }   // the perimeter must be seen: "Nombres en el mapa" hides perimeters
       incSetPerim(f, c, "quema"); (f.ups ||= []).unshift({t:new Date().toISOString(), autor:OpStore.who(), txt:`Perímetro cambiado por el borde del área quemada del satélite (${incHa(ar(c) / 1e4)}).`, s:""}); save(); incDraw();
       const e = incGeom(f); if (e) map.fitBounds(L.latLngBounds(e.g.c).pad(.4));
       toast(`Perímetro de <b>${esc(f.n)}</b> = borde del área quemada.`); return; }
