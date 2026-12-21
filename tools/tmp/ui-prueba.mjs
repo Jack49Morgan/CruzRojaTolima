@@ -45,10 +45,10 @@ for (const nombres of [true, false]) {
   await paso("estado inicial", () => estado(T + " inicio"));
   await paso("foto", async () => { await clic("qmfoto"); await p.waitForTimeout(2500); await estado(T + " foto"); await p.screenshot({path:`${T}-1-foto.png`}); });
   await paso("foto off", async () => { await clic("qmfoto"); await p.waitForTimeout(800); await estado(T + " foto apagada"); });
-  await paso("severidad", async () => { await p.evaluate(() => map.setView([4.0, -75.2], 8)); await p.waitForTimeout(600); await clic("qmver"); await p.waitForTimeout(2000); await estado(T + " severidad"); await p.screenshot({path:`${T}-2-severidad.png`}); });
+  await paso("severidad", async () => { await p.evaluate(() => { map.setView([4.0, -75.2], 8); }); await p.waitForTimeout(600); await clic("qmver"); await p.waitForTimeout(2000); await estado(T + " severidad"); await p.screenshot({path:`${T}-2-severidad.png`}); });
   await paso("severidad off", async () => { await clic("qmver"); await p.waitForTimeout(800); await estado(T + " severidad apagada"); });
   await paso("usar perimetro", async () => { await clic("qmper"); await p.waitForTimeout(600); await p.click("#asksi"); await p.waitForTimeout(2000); await estado(T + " usar perimetro"); await p.screenshot({path:`${T}-3-perimetro.png`}); });
 }
 }
-for (const [base, tag] of [["http://localhost:8000/", "nuevo"], ["https://jack49morgan.github.io/CruzRojaTolima/", "publicado"]]) { try { await run(base, tag); } catch (e) { console.log(tag, "ERROR", e.message.slice(0, 300)); } }
+for (const [base, tag] of [["http://localhost:8000/", "nuevo"]]) { try { await run(base, tag); } catch (e) { console.log(tag, "ERROR", e.message.slice(0, 300)); } }
 await b.close();
