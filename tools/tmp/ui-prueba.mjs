@@ -29,6 +29,7 @@ await p.waitForTimeout(2500);
 console.log("quema", JSON.stringify(await p.evaluate(() => { const q = incFuego("f1").quema; return q && {...q, img:q.img?.length, c:q.c?.map(r => r.length)}; })));
 
 p.on("framenavigated", fr => { if (fr === p.mainFrame()) console.log(tag, "NAVEGA", fr.url()); });
+await p.evaluate(() => { addEventListener("beforeunload", () => console.log("UNLOAD", location.href)); document.addEventListener("click", e => console.log("CLICK en", e.target.outerHTML.slice(0, 160)), true); addEventListener("submit", e => console.log("SUBMIT", e.target.outerHTML.slice(0, 120)), true); });
 const clic = async k => { await p.evaluate(k => document.querySelector(`#evbox [data-inc="f1"] [data-i="${k}"]`).scrollIntoView({block:"center"}), k); await p.waitForTimeout(300);
   const el = await p.$(`#evbox [data-inc="f1"] [data-i="${k}"]`); const bb = await el.boundingBox(); console.log(tag, "clic", k, Math.round(bb.x), Math.round(bb.y)); await p.mouse.click(bb.x + bb.width / 2, bb.y + bb.height / 2); };
 const estado = async t => console.log(tag, t, JSON.stringify(await p.evaluate(() => ({mapa:incVer.mapa, imgs:document.querySelectorAll(".leaflet-incqm-pane img").length,
