@@ -39,7 +39,8 @@ const estado = async t => console.log(tag, t, JSON.stringify(await p.evaluate(()
   outline:document.querySelectorAll(".leaflet-incqm-pane path").length, perim:incFuego("f1").perim, perimOculto:incElemOculto(D().elementos.find(e => e.id === incFuego("f1").el) || {}), zoom:map.getZoom()}))));
 
 console.log("USGS", JSON.stringify(await p.evaluate(() => { const q = incFuego("f1").quema; return [q.ha, q.sev, q.metodo.umbrales, q.metodo.usgs]; })));
-await clic("qm"); await p.waitForTimeout(800);
+const abrirQm = async () => { await p.evaluate(() => { const b = [...document.querySelectorAll('#evbox [data-inc="f1"] [data-i="qm"]')].at(-1); b.scrollIntoView({block:"center"}); b.click(); }); await p.waitForTimeout(800); };
+await abrirQm();
 await p.evaluate(() => { document.querySelector("#dlgb details").open = true; const i = document.querySelector("#qmu1"); i.value = "0,15"; i.dispatchEvent(new Event("input")); });
 await p.waitForTimeout(300); await p.screenshot({path:"dialogo-umbrales-cambiados.png"});
 await p.click('#dlgf [data-v=ok]');
@@ -48,7 +49,7 @@ await p.waitForTimeout(1500);
 console.log("CUSTOM", JSON.stringify(await p.evaluate(() => { const q = incFuego("f1").quema; return [q.ha, q.sev, q.metodo.umbrales, q.metodo.usgs, q.metodo.clases, q.metodo.crecimiento]; })));
 await p.evaluate(() => { const d = document.querySelector('#evbox [data-inc="f1"] .incqmmet'); d.open = true; document.querySelector('#evbox [data-inc="f1"] .incqm').scrollIntoView({block:"start"}); }); await p.waitForTimeout(600);
 await p.screenshot({path:"tarjeta-umbrales.png"});
-await clic("qm"); await p.waitForTimeout(800); await p.click("#qmusgs"); await p.waitForTimeout(300);
+await abrirQm(); await p.evaluate(() => { document.querySelector("#dlgb details").open = true; }); await p.click("#qmusgs"); await p.waitForTimeout(300);
 console.log("RESTAURAR", await p.evaluate(() => [1, 2, 3, 4].map(k => document.querySelector("#qmu" + k).value).join(" ") + " | " + document.querySelector("#qmuok").textContent));
 }
 for (const [base, tag] of [["http://localhost:8000/", "nuevo"]]) { try { await run(base, tag); } catch (e) { console.log(tag, "ERROR", e.message.slice(0, 300)); } }
