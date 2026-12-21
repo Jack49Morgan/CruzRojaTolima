@@ -176,23 +176,36 @@ const QUEMA = (() => {
     if (opt.semilla) Object.assign(res, cicatriz(px, dentro, {...g, R}, ll, P, opt.semilla, pxha, pintar));
     return res; }
 
-  // ---- the scar of THIS fire: the burned pixels (dNBR ≥ 0.10) connected (8 neighbours) to where the fire was (its perimeter or
-  // hotspots), with holes filled; outline traced along pixel edges and simplified. Other burned or harvested patches of the box
+  // ---- the scar of THIS fire: the burned pixels (dNBR ≥ 0.10) connected to where the fire was (its perimeter or hotspots), through
+  // gaps of up to 1 pixel (cloud specks, a road, a stream); then closed (1 pixel dilation + erosion) and holes filled so it is one
+  // patch, and bits under ~0.3 ha dropped. Area = burned pixels inside that outline. Other burned or harvested patches of the box
   // that don't touch it are left out.
   function cicatriz(px, dentro, g, ll, P, semilla, pxha, pintar){
     const W = g.w, H = g.h, N = W * H, q = new Uint8Array(N), cola = new Int32Array(N); let a = 0, z = 0;
     const quem = i => dentro[i] && px[i] >= 1 && px[i] !== 255;
     for (let i = 0; i < N; i++) if (quem(i) && semilla(ll[2 * i], ll[2 * i + 1])) { q[i] = 1; cola[z++] = i; }
     while (a < z) { const i = cola[a++], r = (i / W) | 0, c = i % W;
-      for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) { const rr = r + dr, cc = c + dc; if (rr < 0 || cc < 0 || rr >= H || cc >= W) continue;
+      for (let dr = -2; dr <= 2; dr++) for (let dc = -2; dc <= 2; dc++) { const rr = r + dr, cc = c + dc; if (rr < 0 || cc < 0 || rr >= H || cc >= W) continue;
         const j = rr * W + cc; if (!q[j] && quem(j)) { q[j] = 1; cola[z++] = j; } } }
-    // fill holes: whatever outside pixel can't reach the border through non-scar pixels (4 neighbours)
+    const vec = (m, fn) => { const o = new Uint8Array(N); for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) { let k = fn === "max" ? 0 : 1;
+      for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) { const rr = r + dr, cc = c + dc, v = rr < 0 || cc < 0 || rr >= H || cc >= W ? 0 : m[rr * W + cc];
+        if (fn === "max" ? v : !v) { k = fn === "max" ? 1 : 0; } } o[r * W + c] = k; } return o; };
+    const cerr = vec(vec(q, "max"), "min");
+    for (let i = 0; i < N; i++) if (q[i]) cerr[i] = 1;
+    // fill holes: whatever pixel can't reach the border through non-scar pixels (4 neighbours)
     const fuera = new Uint8Array(N); a = 0; z = 0;
-    for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) if ((r === 0 || c === 0 || r === H - 1 || c === W - 1) && !q[r * W + c]) { fuera[r * W + c] = 1; cola[z++] = r * W + c; }
+    for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) if ((r === 0 || c === 0 || r === H - 1 || c === W - 1) && !cerr[r * W + c]) { fuera[r * W + c] = 1; cola[z++] = r * W + c; }
     while (a < z) { const i = cola[a++], r = (i / W) | 0, c = i % W;
-      for (const [rr, cc] of [[r - 1, c], [r + 1, c], [r, c - 1], [r, c + 1]]) { if (rr < 0 || cc < 0 || rr >= H || cc >= W) continue; const j = rr * W + cc; if (!fuera[j] && !q[j]) { fuera[j] = 1; cola[z++] = j; } } }
-    const lleno = new Uint8Array(N); let nq = 0; const cnt = new Array(CL.length).fill(0);
-    for (let i = 0; i < N; i++) { if (!fuera[i]) lleno[i] = 1; if (q[i]) { nq++; cnt[px[i]]++; } }
+      for (const [rr, cc] of [[r - 1, c], [r + 1, c], [r, c - 1], [r, c + 1]]) { if (rr < 0 || cc < 0 || rr >= H || cc >= W) continue; const j = rr * W + cc; if (!fuera[j] && !cerr[j]) { fuera[j] = 1; cola[z++] = j; } } }
+    const lleno = new Uint8Array(N); for (let i = 0; i < N; i++) if (!fuera[i]) lleno[i] = 1;
+    // drop pieces smaller than ~0.3 ha (8 neighbours)
+    const minPx = Math.max(3, Math.round(.3 / pxha)), visto = new Uint8Array(N);
+    for (let i0 = 0; i0 < N; i0++) { if (!lleno[i0] || visto[i0]) continue; const comp = [i0]; visto[i0] = 1;
+      for (let t = 0; t < comp.length; t++) { const i = comp[t], r = (i / W) | 0, c = i % W;
+        for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) { const rr = r + dr, cc = c + dc; if (rr < 0 || cc < 0 || rr >= H || cc >= W) continue; const j = rr * W + cc; if (lleno[j] && !visto[j]) { visto[j] = 1; comp.push(j); } } }
+      if (comp.length < minPx) comp.forEach(i => lleno[i] = 0); }
+    let nq = 0; const cnt = new Array(CL.length).fill(0), qq = new Uint8Array(N);
+    for (let i = 0; i < N; i++) if (lleno[i] && quem(i)) { qq[i] = 1; nq++; cnt[px[i]]++; }
     if (!nq) return {cic:{ha:0, sev:cnt.map(() => 0), anillos:[], img:null}};
     // outline: directed pixel edges with the scar on the left, chained into rings
     const at = (r, c) => r >= 0 && c >= 0 && r < H && c < W && lleno[r * W + c];
@@ -212,9 +225,10 @@ const QUEMA = (() => {
         if (m > 0) { keep[m] = 1; st.push([i, m], [m, j]); } }
       return pts.filter((_, t) => keep[t]); };
     const R = g.R;
-    const geo = anillos.map(r => ({n:r.length, c:simp(r, .6).map(([x, y]) => { const [lo, la] = P.inverse([g.x0 + x * R, g.y1 - y * R]); return [+la.toFixed(6), +lo.toFixed(6)]; })}))
+    const chaikin = r => r.flatMap((p, i) => { const n = r[(i + 1) % r.length]; return [[.75 * p[0] + .25 * n[0], .75 * p[1] + .25 * n[1]], [.25 * p[0] + .75 * n[0], .25 * p[1] + .75 * n[1]]]; });
+    const geo = anillos.map(r => ({n:r.length, c:chaikin(simp(r, .8)).map(([x, y]) => { const [lo, la] = P.inverse([g.x0 + x * R, g.y1 - y * R]); return [+la.toFixed(6), +lo.toFixed(6)]; })}))
       .filter(r => r.c.length >= 3).sort((x, y) => y.n - x.n).map(r => r.c);
-    return {cic:{ha:nq * pxha, sev:cnt.map(n => n * pxha), anillos:geo.slice(0, 40), img:pintar(q)}}; }
+    return {cic:{ha:nq * pxha, sev:cnt.map(n => n * pxha), anillos:geo.slice(0, 40), img:pintar(qq)}}; }
 
   // Sentinel-2, then Landsat 8/9 when Sentinel-2 has nothing usable after the fire or saw < 80 % of the area; the one that saw more wins
   async function auto(polys, fecha, prog = () => {}, opt = {}){

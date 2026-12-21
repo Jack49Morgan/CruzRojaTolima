@@ -29,7 +29,7 @@
 <script src="vientoterreno.js?v=7" data-export="drop"></script>
 <script src="deslizatrigrs.js?v=2" data-export="drop"></script>
 <script src="firms.js?v=11" data-export="drop"></script>
-<script src="quema.js?v=1" data-export="drop" defer></script>
+<script src="quema.js?v=2" data-export="drop" defer></script>
 <script src="lugar-osm.js?v=3" data-export="drop"></script>
 <script src="sol3d.js?v=3" data-export="drop" defer></script>
 <script src="mivuc.js?v=5" data-export="drop" defer></script>
@@ -2674,6 +2674,7 @@ function incStats(f){
   // FRP máximo: since the start (kept in f.frpG so it survives the 7-day limit; only the fire's own detections) and today (Bogotá)
   const fm = todos.reduce((a, p) => Math.max(a, p.frp || 0), 0), fh = todos.filter(p => p.ms >= hoy0).reduce((a, p) => Math.max(a, p.frp || 0), 0);
   if (fm > (f.frpG || 0) && canEdit) { f.frpG = +fm.toFixed(1); save(); }
+  if (todos.length && canEdit && (!f.ini || todos[0].ms < Date.parse(f.ini))) { f.ini = new Date(todos[0].ms).toISOString(); save(); }   // first detection, kept after it leaves the 7 days
   const reciente = todos.filter(p => p.ms >= Date.now() - 3 * 36e5), polar = todos.some(p => p.fam !== "GOES");
   // area only from VIIRS/MODIS pixels or a perimeter drawn by hand, never from GOES (Jack 2026-12-18): otherwise blank
   const area = e && (f.perim === "mano" || f.perim === "quema" || polar) ? OpUtil.area(e.g.c) : null;
@@ -2739,17 +2740,28 @@ function incQmZona(f){
 }
 // first day of the fire: its first detection, its creation or its first update, whichever is earliest
 function incInicio(f){
-  const s = incStats(f), ts = [s?.ini, Date.parse(f.creado), ...(f.ups || []).map(u => Date.parse(u.t))].filter(x => x > 0);
+  const s = incStats(f), ts = [s?.ini, Date.parse(f.ini), Date.parse(f.creado), ...(f.ups || []).map(u => Date.parse(u.t))].filter(x => x > 0);
   return ts.length ? Math.min(...ts) : Date.now();
+}
+// the fire's start date decides which images count as "before": they are taken until 2 days before it. A fire that began before
+// the first detection or before the 7 days of hotspots kept here shows burned already in "Antes": then give an earlier date.
+function incQmInicioDlg(f){
+  const def = f.quema?.inicio || incBogDia(incInicio(f)), hoy = incBogDia(Date.now()), fd = d => d.split("-").reverse().join("/");
+  dialog("🛰️ Calcular área quemada", `<p class="small" style="margin-top:0">Se compara una foto de satélite de <b>antes</b> del incendio con la más despejada de <b>después</b> de la extinción${f.ext ? ` (${esc(incExtTxt(f).slice(0, 10))})` : ""}.</p>
+    <label class="f"><span>¿Cuándo empezó el incendio?</span><input id="qmini" type="date" max="${hoy}" value="${def}" required></label>
+    <div class="small muted" style="margin-top:6px">Las fotos «antes» se buscan hasta 2 días antes de esa fecha. Primera detección conocida: ${esc(fd(incBogDia(incInicio(f))))}. Si en la foto «Antes» ya se ve la mancha quemada, el incendio empezó antes: ponga una fecha más temprana y recalcule.</div>`, [["Cancelar"], ["Calcular", "red", "ok"]]);
+  return new Promise(res => { $("#dlgf [data-v=ok]").onclick = ev => { ev.preventDefault(); const v = $("#qmini").value; if (!v) return; $("#dlg").close(); res(v); };
+    $("#dlg").addEventListener("close", () => res(null), {once:true}); });
 }
 async function incQuema(f){
   if (incQmEst.has(f.id)) return;
   const z = incQmZona(f); if (!z) return aviso("Este incendio no tiene perímetro ni focos: dibuje el perímetro primero.");
-  const ini = incInicio(f), fin = f.ext ? Date.parse(f.ext) : Date.now(), fecha = incBogDia(ini), hasta = incBogDia(fin);
+  const iniD = await incQmInicioDlg(f); if (!iniD) return;
+  const fin = f.ext ? Date.parse(f.ext) : Date.now(), hasta = incBogDia(fin), fecha = new Date(Date.parse(iniD + "T12:00:00Z") - 864e5).toISOString().slice(0, 10);
   const pinta = t => { incQmEst.set(f.id, t); const el = $(`#evbox [data-inc="${CSS.escape(f.id)}"] .incqmst`); if (el) el.innerHTML = `<span class="spin"></span> ${esc(t)}`; else incDraw(); };
   pinta("Cargando…");
   try {
-    if (!window.QUEMA) await incLib("quema.js?v=1");
+    if (!window.QUEMA) await incLib("quema.js?v=2");
     const q = await QUEMA.auto(z.polys, fecha, pinta, {fin:hasta, semilla:z.semilla});
     const c = q.cic || {ha:0, sev:[], anillos:[]}, r1 = x => Math.round(x * 100) / 100;
     const img = c.img && c.img.length < 120000 ? c.img : null;   // severity picture of the scar (a few KB) is kept with the fire
@@ -2760,13 +2772,12 @@ async function incQuema(f){
       cv.getContext("2d").drawImage(im, 0, 0, cv.width, cv.height); return cv.toDataURL("image/jpeg", .78); } catch (err) { console.warn(err); return null; } };
     const [fa, fdp] = [await jpg(q.antes), await jpg(q.despues)];
     const ff = incFuego(f.id) || f;
-    ff.quema = {t:new Date().toISOString(), autor:OpStore.who(), sensor:q.sensor, fuente:q.fuente, R:q.R, inicio:fecha, fin:hasta,
+    ff.quema = {t:new Date().toISOString(), autor:OpStore.who(), sensor:q.sensor, fuente:q.fuente, R:q.R, inicio:iniD, fin:hasta,
       antes:{fecha:q.antes.fecha, desde:q.antes.desde, hasta:q.antes.hasta, n:q.antes.n}, despues:{fecha:q.despues.fecha, desde:q.despues.desde, hasta:q.despues.hasta, n:q.despues.n},
       ha:r1(c.ha), sev:c.sev.map(r1), visto:Math.round(q.cubierto * 100), caja:r1(q.quemadas), c:c.anillos, img, b:q.bounds, foto:fa || fdp ? {antes:fa, despues:fdp} : null, probados:q.probados};
     const fd = d => d.split("-").reverse().join("/");
     (ff.ups ||= []).unshift({t:new Date().toISOString(), autor:OpStore.who(), txt:c.ha ? `🛰️ Área quemada calculada: ${incHa(c.ha)} (${q.sensor}, antes ${QUEMA.fechasTxt(q.antes)}, después ${QUEMA.fechasTxt(q.despues)}; se vio el ${Math.round(q.cubierto * 100)} % de la zona).`
       : `🛰️ Área quemada: no se ve área quemada junto al incendio (${q.sensor}, ${QUEMA.fechasTxt(q.antes)} → ${QUEMA.fechasTxt(q.despues)}; se vio el ${Math.round(q.cubierto * 100)} % de la zona).`, s:""});
-    if (c.ha) incQmVer.add(f.id);
     save(); toast(c.ha ? `🛰️ ${esc(ff.n)}: ${incHa(c.ha)} quemadas (${esc(q.sensor)}).` : `🛰️ ${esc(ff.n)}: no se ve área quemada.`);
   } catch (e) { console.error(e); aviso("No se pudo calcular el área quemada: " + (e.message || e)); }
   finally { incQmEst.delete(f.id); incDraw(); }
@@ -2775,7 +2786,7 @@ async function incQuema(f){
 function incQmMini(q, k, alto){
   const src = q.foto?.[k]; if (!src || !q.b) return "";
   const [[s, w], [n, e]] = q.b, kx = Math.cos((s + n) / 2 * Math.PI / 180);
-  const pts = (q.c || []).map(r => r.map(([la, lo]) => `${((lo - w) * kx).toFixed(6)},${(n - la).toFixed(6)}`).join(" "));
+  const pts = (k === "despues" ? q.c || [] : []).map(r => r.map(([la, lo]) => `${((lo - w) * kx).toFixed(6)},${(n - la).toFixed(6)}`).join(" "));
   const vb = `0 0 ${((e - w) * kx).toFixed(6)} ${(n - s).toFixed(6)}`;
   return `<span class="incqmimg" style="${alto ? "" : "max-width:100%"}"><img src="${src}" alt=""><svg viewBox="${vb}" preserveAspectRatio="none">${pts.map(p => `<polygon points="${p}" fill="none" stroke="#ff2d55" stroke-width="1.6" vector-effect="non-scaling-stroke" stroke-dasharray="4 3"/>`).join("")}</svg></span>`;
 }
@@ -2793,9 +2804,9 @@ function incQmHtml(f, ed){
     if (q.ha) h += `<div class="small" style="margin-top:4px"><b>Qué tan fuerte se quemó</b> (severidad; 👁 la muestra en el mapa):</div><div class="incqmbar">${q.sev.slice(1).map((x, k) => x ? `<i style="flex:${x};background:${CLC[k]}" title="${CLN[k]}: ${incHa(x)}"></i>` : "").join("")}</div>
       <div class="small">${q.sev.slice(1).map((x, k) => x ? `<span style="white-space:nowrap">${fwiSw(CLC[k])} ${CLN[k]} ${incHa(x)}</span>` : "").filter(Boolean).join(" · ")}</div>
       <div class="small muted">Baja = pasto o rastrojo chamuscado · Alta = vegetación totalmente quemada.</div>`;
-    h += `<details class="small muted" style="margin-top:3px"><summary>Detalles</summary>Satélite: ${esc(q.sensor)}${q.R ? ` (píxeles de ${q.R} m)` : ""} · imágenes antes: ${esc(incQmFechas(q.antes))} · después: ${esc(incQmFechas(q.despues))} (entre paréntesis, cuántas imágenes se juntaron para quitar nubes) · se vio el ${q.visto} % de la zona${q.probados?.length > 1 ? ` · ${esc(q.probados.join(", "))}` : ""}. Índice dNBR con los umbrales del USGS. Una cosecha o quema agrícola pegada al incendio también puede salir: compare Antes y Después. Calculado ${esc(fmtWhen(q.t))}${q.autor ? " por " + esc(q.autor) : ""}.</details>`;
+    h += `<details class="small muted" style="margin-top:3px"><summary>Detalles</summary>Inicio del incendio usado: ${esc(fd(q.inicio))} (fotos «antes» hasta 2 días antes) · satélite: ${esc(q.sensor)}${q.R ? ` (píxeles de ${q.R} m)` : ""} · imágenes antes: ${esc(incQmFechas(q.antes))} · después: ${esc(incQmFechas(q.despues))} (entre paréntesis, cuántas imágenes se juntaron para quitar nubes) · se vio el ${q.visto} % de la zona${q.probados?.length > 1 ? ` · ${esc(q.probados.join(", "))}` : ""}. Índice dNBR con los umbrales del USGS. Una cosecha o quema agrícola pegada al incendio también puede salir: compare Antes y Después. Calculado ${esc(fmtWhen(q.t))}${q.autor ? " por " + esc(q.autor) : ""}.</details>`;
   } else if (!ed) h += `<div class="small muted">Sin calcular.</div>`;
-  else h += `<div class="small">Calcula cuántas hectáreas se quemaron, con fotos de satélite de antes del incendio (${esc(fd(incBogDia(incInicio(f))))}) y de después de la extinción. Si sale con nubes, recalcule en unos días.</div>`;
+  else h += `<div class="small">Calcula cuántas hectáreas se quemaron, con fotos de satélite de antes del incendio y de después de la extinción. Si sale con nubes, recalcule en unos días.</div>`;
   if (!st) { const bt = [];
     if (ed) bt.push(`<button class="btn sm${q ? "" : " red"}" type="button" data-i="qm" title="Sentinel-2 (10-20 m, cada ~5 días); si está nublado, también Landsat 8/9 (30 m)">🛰️ ${q ? "Recalcular" : "Calcular área quemada"}</button>`);
     if (q?.foto?.despues) bt.push(`<button class="btn sm${incQmFoto.has(f.id) ? " on" : ""}" type="button" data-i="qmfoto" title="Poner en el mapa la foto de satélite de después del incendio">🖼️ Foto en el mapa</button>`);
@@ -2809,13 +2820,24 @@ function incQmHtml(f, ed){
 function incQmPintar(){
   if (!map.getPane("incqm")) { map.createPane("incqm").style.zIndex = 395; }   // under the plan elements (400): the fire perimeter stays visible on top of the pictures
   incQmL ||= L.layerGroup().addTo(map); incQmL.clearLayers();
-  if (!incVer.mapa) return;
-  for (const f of incLista()) { const q = f.quema; if (!q?.c?.length || !incVisible(f)) continue;
-    if (q.foto?.despues && q.b && incQmFoto.has(f.id)) L.imageOverlay(q.foto.despues, q.b, {pane:"incqm", opacity:1, interactive:false}).addTo(incQmL);
+  // not tied to "Nombres en el mapa" (that box hid everything here: Jack 2026-12-21 "not working"); 🖼️ and 👁 were asked for on the card
+  for (const f of incLista()) { const q = f.quema; if (!q || !incVisible(f)) continue;
+    if (q.foto?.despues && q.b && incQmFoto.has(f.id)) { L.imageOverlay(q.foto.despues, q.b, {pane:"incqm", opacity:1, interactive:false}).addTo(incQmL);
+      // frame + label, so the photo is told apart from the satellite base map
+      L.rectangle(q.b, {pane:"incqm", color:"#fff", weight:2, dashArray:"6 4", fill:false, interactive:false}).addTo(incQmL);
+      L.marker([q.b[1][0], q.b[0][1]], {pane:"incqm", interactive:false, icon:L.divIcon({className:"", iconSize:null, iconAnchor:[0, 0],
+        html:`<div style="background:#000b;color:#fff;font:600 12px system-ui;padding:3px 7px;border-radius:0 0 6px 0;white-space:nowrap">🖼️ ${esc(q.sensor)} · ${esc(incQmFechas(q.despues))}</div>`})}).addTo(incQmL); }
     if (q.img && q.b && incQmVer.has(f.id)) L.imageOverlay(q.img, q.b, {pane:"incqm", opacity:.85, interactive:false}).addTo(incQmL);
-    if (f.perim === "quema") continue;   // the perimeter already is the scar outline
+    if (f.perim === "quema" || !q.c?.length) continue;   // the perimeter already is the scar outline
     L.polygon(q.c, {pane:"incqm", color:"#5c0011", weight:2.5, dashArray:"6 4", fill:true, fillOpacity:0, interactive:true})
       .bindTooltip(`🛰️ ${esc(f.n)}: área quemada ${incHa(q.ha)} (${esc(q.sensor)})`, {sticky:true}).on("click", () => incIr(f)).addTo(incQmL); }
+}
+// bring the fire's picture into view: zoom in when it is off screen or too small to see (< 200 px)
+function incQmZoom(f){
+  const b = f.quema?.b ? L.latLngBounds(f.quema.b) : incBounds(f); if (!b) return;
+  const px = map.latLngToContainerPoint(b.getNorthWest()).distanceTo(map.latLngToContainerPoint(b.getSouthEast()));
+  if (!map.getBounds().contains(b) || px < 200) map.fitBounds(b, {padding:[30, 30]});
+  if (matchMedia("(max-width:900px)").matches) evMin(true);
 }
 function incQmKml(f){
   const q = f.quema, x = s => esc(String(s));
@@ -3185,15 +3207,16 @@ function incStart(){
     if (a === "enl") return incEnlace(f);
     if (a === "lnk") return incCompartir(f);
     if (a === "ext") { if (await incExtDialog(f, false)) { save(); incDraw(); } return; }
-    if (a === "qm") { if (f.quema && !await askBox(`¿Volver a calcular el área quemada de "${f.n}"? Se reemplaza el resultado anterior.`, {ok:"Sí, recalcular"})) return; return incQuema(f); }
-    if (a === "qmver") { incQmVer.has(f.id) ? incQmVer.delete(f.id) : incQmVer.add(f.id); return incDraw(); }
+    if (a === "qm") return incQuema(f);
+    if (a === "qmver") { incQmVer.has(f.id) ? incQmVer.delete(f.id) : incQmVer.add(f.id); if (incQmVer.has(f.id)) incQmZoom(f); return incDraw(); }
     if (a === "qmkml") return incQmKml(f);
-    if (a === "qmfoto") { incQmFoto.has(f.id) ? incQmFoto.delete(f.id) : incQmFoto.add(f.id); if (incQmFoto.has(f.id)) { const b2 = L.latLngBounds(f.quema.b); if (!map.getBounds().contains(b2)) map.fitBounds(b2); } return incDraw(); }
+    if (a === "qmfoto") { incQmFoto.has(f.id) ? incQmFoto.delete(f.id) : incQmFoto.add(f.id); if (incQmFoto.has(f.id)) incQmZoom(f); return incDraw(); }
     if (a === "qmfotos") { const q = f.quema;
       dialog(`🛰️ ${f.n}: antes y después`, `<div class="incqmgr">${q.foto.antes ? `<figure>${incQmMini(q, "antes", true)}<figcaption><b>Antes</b> · ${esc(incQmFechas(q.antes))}</figcaption></figure>` : ""}${q.foto.despues ? `<figure>${incQmMini(q, "despues", true)}<figcaption><b>Después</b> · ${esc(incQmFechas(q.despues))}</figcaption></figure>` : ""}</div>
-        <div class="small muted">${esc(q.sensor)}, color natural. Línea roja punteada: borde del área quemada (${incHa(q.ha)}). Las manchas blancas son nubes.</div>`, [["Cerrar"]]); $("#dlg").classList.add("ancho"); return; }
+        <div class="small muted">${esc(q.sensor)}, color natural. Línea roja punteada (solo en «Después»): borde del área quemada (${incHa(q.ha)}). Las manchas blancas son nubes. Si en «Antes» ya se ve quemado, recalcule con una fecha de inicio más temprana.</div>`, [["Cerrar"]]); $("#dlg").classList.add("ancho"); return; }
     if (a === "qmper") { const q = f.quema, ar = r => Math.abs(OpUtil.area(r)), c = q?.c?.slice().sort((x, y) => ar(y) - ar(x))[0]; if (!c) return;
       if (!await askBox(`¿Cambiar el perímetro de "${f.n}" por el borde del área quemada (${incHa(q.ha)}${q.c.length > 1 ? `; se usa la parte más grande, ${incHa(ar(c) / 1e4)}` : ""})? Se puede deshacer con ↶ Deshacer perímetro.`, {ok:"Sí, usar"})) return;
+      if (!incVer.mapa) { incVer.mapa = true; incLS("ver", incVer); }   // the perimeter must be seen: "Nombres en el mapa" hides perimeters
       incSetPerim(f, c, "quema"); (f.ups ||= []).unshift({t:new Date().toISOString(), autor:OpStore.who(), txt:`Perímetro cambiado por el borde del área quemada del satélite (${incHa(ar(c) / 1e4)}).`, s:""}); save(); incDraw();
       const e = incGeom(f); if (e) map.fitBounds(L.latLngBounds(e.g.c).pad(.4));
       toast(`Perímetro de <b>${esc(f.n)}</b> = borde del área quemada.`); return; }
