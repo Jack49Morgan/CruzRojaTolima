@@ -37,15 +37,18 @@ const clic = async k => { await p.evaluate(k => document.querySelector(`#evbox [
   const el = await p.$(`#evbox [data-inc="f1"] [data-i="${k}"]`); const bb = await el.boundingBox(); console.log(tag, "clic", k, Math.round(bb.x), Math.round(bb.y)); await p.mouse.click(bb.x + bb.width / 2, bb.y + bb.height / 2); };
 const estado = async t => console.log(tag, t, JSON.stringify(await p.evaluate(() => ({mapa:incVer.mapa, imgs:document.querySelectorAll(".leaflet-incqm-pane img").length,
   outline:document.querySelectorAll(".leaflet-incqm-pane path").length, perim:incFuego("f1").perim, perimOculto:incElemOculto(D().elementos.find(e => e.id === incFuego("f1").el) || {}), zoom:map.getZoom()}))));
-await p.evaluate(() => { incVer.mapa = false; drawElems(); incDraw(); map.setView([4.0, -75.2], 8); }); await p.waitForTimeout(800);
-await estado("nombres apagados");
 
-await clic("qmfoto"); await p.waitForTimeout(2500); await estado("foto"); await p.screenshot({path:`${tag}-1-foto.png`});
-await clic("qmfoto"); await p.waitForTimeout(500);
-await p.evaluate(() => map.setView([4.0, -75.2], 8)); await p.waitForTimeout(500);
-await clic("qmver"); await p.waitForTimeout(2000); await estado("severidad"); await p.screenshot({path:`${tag}-2-severidad.png`});
-await clic("qmver"); await p.waitForTimeout(500);
-await clic("qmper"); await p.waitForTimeout(500); await p.click('#asksi'); await p.waitForTimeout(2000); await estado("usar perimetro"); await p.screenshot({path:`${tag}-3-perimetro.png`});
+const paso = async (n, fn) => { try { await fn(); } catch (e) { console.log(tag, "FALLA en", n, e.message.slice(0, 200)); } };
+for (const nombres of [true, false]) {
+  const T = tag + (nombres ? "-con-nombres" : "-sin-nombres");
+  await paso("preparar", async () => { await p.evaluate(nm => { incVer.mapa = nm; incQmFoto.clear(); incQmVer.clear(); const f = incFuego("f1"); if (f.perim === "quema") incDeshacer(f); drawElems(); incDraw(); map.setView([4.0, -75.2], 8); }, nombres); await p.waitForTimeout(800); });
+  await paso("estado inicial", () => estado(T + " inicio"));
+  await paso("foto", async () => { await clic("qmfoto"); await p.waitForTimeout(2500); await estado(T + " foto"); await p.screenshot({path:`${T}-1-foto.png`}); });
+  await paso("foto off", async () => { await clic("qmfoto"); await p.waitForTimeout(800); await estado(T + " foto apagada"); });
+  await paso("severidad", async () => { await p.evaluate(() => map.setView([4.0, -75.2], 8)); await p.waitForTimeout(600); await clic("qmver"); await p.waitForTimeout(2000); await estado(T + " severidad"); await p.screenshot({path:`${T}-2-severidad.png`}); });
+  await paso("severidad off", async () => { await clic("qmver"); await p.waitForTimeout(800); await estado(T + " severidad apagada"); });
+  await paso("usar perimetro", async () => { await clic("qmper"); await p.waitForTimeout(600); await p.click("#asksi"); await p.waitForTimeout(2000); await estado(T + " usar perimetro"); await p.screenshot({path:`${T}-3-perimetro.png`}); });
+}
 }
 for (const [base, tag] of [["http://localhost:8000/", "nuevo"], ["https://jack49morgan.github.io/CruzRojaTolima/", "publicado"]]) { try { await run(base, tag); } catch (e) { console.log(tag, "ERROR", e.message.slice(0, 300)); } }
 await b.close();
