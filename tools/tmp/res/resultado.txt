@@ -1,0 +1,12 @@
+[page] Error: Todavía no hay imágenes Landsat 8/9 con pocas nubes después del 16/12/2026.
+    at calcular (http://localhost:8000/quema.js:122:43)
+    at async auto (http://localhost:8000/quema.js:217:18)
+    at async window.prueba (http://localhost:8000/tools/tmp/quema-prueba.html:12:13)
+    at async <anon
+auto {"c":[4.6368366666666665,-74.26010666666664],"s":6.445,"sensor":"Sentinel-2","antes":"2026-11-23","despues":"2026-12-18","libreA":0.809376,"libreD":0.465408,"caja":330.08000000000004,"visto":0.302912,"cic":{"ha":110.92,"sev":[0,62.52,35.160000000000004,12.200000000000001,1.04],"anillos":40,"pts":[277,76,62,46,36,37,21,24,20,17,18,20,16,18,12,16,9,13,9,8,10,8,8,8,8,7,8,7,6,5,5,8,8,4,4,4,5,4,5,4],"imgKB":7},"probados":["Sentinel-2 vio 30 %"],"notas":["Todavía no hay imágenes Landsat 8/9 con pocas nubes después del 16/12/2026."],"pasos":10}
+auto {"c":[3.5256636363636358,-75.15282727272728],"s":6.852,"sensor":"Sentinel-2","antes":"2026-11-23","despues":"2026-12-18","libreA":0.98008,"libreD":0.998192,"caja":130.08,"visto":0.978272,"cic":{"ha":88.36,"sev":[0,23.76,35,21.16,8.44],"anillos":13,"pts":[262,12,8,6,5,4,5,4,4,4,4,4,4],"imgKB":6},"probados":["Sentinel-2 vio 98 %"],"notas":[],"pasos":8}
+landsat ERROR page.evaluate: Error: Todavía no hay imágenes Landsat 8/9 con pocas nubes después del 16/12/2026.
+    at Object.calcular (http://localhost:8000/quema.js:122:43)
+    at async window.prueba (http://localhost:8000/tools/tmp/quema-prueba.html:12:13)
+    at async <anonymous>:260:30
+s2 {"c":[5.065,-73.875],"s":3.762,"sensor":"Sentinel-2","antes":"2024-01-18","despues":"2024-02-12","libreA":0.9959505097876018,"libreD":0.9083502729004274,"caja":787.64,"visto":0.9069257486755126,"cic":{"ha":58.04,"sev":[0,46.76,9.84,1.08,0.36],"anillos":28,"pts":[219,140,87,48,32,30,10,6,5,5,5,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4],"imgKB":5},"pasos":5}
