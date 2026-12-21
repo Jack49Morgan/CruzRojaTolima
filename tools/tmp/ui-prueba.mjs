@@ -1,6 +1,9 @@
 import {chromium} from "playwright";
 const b = await chromium.launch(); const ctx = await b.newContext({viewport:{width:1500, height:900}, userAgent:"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"});
 const p = await ctx.newPage();
+const cdp = await ctx.newCDPSession(p); await cdp.send("Page.enable");
+cdp.on("Page.frameRequestedNavigation", e => console.log("NAVREQ", e.reason, e.disposition, e.url));
+cdp.on("Page.frameScheduledNavigation", e => console.log("NAVSCHED", e.reason, e.url));
 p.on("console", m => { const t = m.text(); if (!/tile|404|Failed to load/i.test(t)) console.log("[page]", t.slice(0, 300)); });
 p.on("pageerror", e => console.log("[pageerror]", e.message));
 const stub = `
@@ -44,5 +47,5 @@ await clic("qmver"); await p.waitForTimeout(2000); await estado("severidad"); aw
 await clic("qmver"); await p.waitForTimeout(500);
 await clic("qmper"); await p.waitForTimeout(500); await p.click('#asksi'); await p.waitForTimeout(2000); await estado("usar perimetro"); await p.screenshot({path:`${tag}-3-perimetro.png`});
 }
-for (const [base, tag] of [["https://jack49morgan.github.io/CruzRojaTolima/", "publicado"], ["http://localhost:8000/", "nuevo"]]) { try { await run(base, tag); } catch (e) { console.log(tag, "ERROR", e.message.slice(0, 300)); } }
+for (const [base, tag] of [["http://localhost:8000/", "nuevo"], ["https://jack49morgan.github.io/CruzRojaTolima/", "publicado"]]) { try { await run(base, tag); } catch (e) { console.log(tag, "ERROR", e.message.slice(0, 300)); } }
 await b.close();
