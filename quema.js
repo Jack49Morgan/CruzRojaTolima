@@ -63,11 +63,11 @@ const QUEMA = (() => {
   const activo = (item, key) => { const a = item.assets[key]; if (a && /^https:.*\.tif(\?|$)/i.test(a.href)) return a;
     return Object.entries(item.assets).find(([k, v]) => k.split("-")[0] === key && /^https:.*\.tif(\?|$)/i.test(v.href))?.[1] || null; };
 
-  async function buscar(S, b, desde, hasta){
+  async function buscar(S, b, desde, hasta, nubesMax = 80){
     let todos = [];
     for (const col of S.cols) {
       const r = await fetch(S.stac, {method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify({collections:[col],
-        bbox:[b.w, b.s, b.e, b.n], datetime:`${desde}T00:00:00Z/${hasta}T23:59:59Z`, limit:100, query:{"eo:cloud_cover":{lt:80}, ...S.query}})});
+        bbox:[b.w, b.s, b.e, b.n], datetime:`${desde}T00:00:00Z/${hasta}T23:59:59Z`, limit:100, query:{"eo:cloud_cover":{lt:nubesMax}, ...S.query}})});
       if (!r.ok) throw new Error(`La búsqueda de imágenes ${S.n} falló (${r.status}).`);
       const j = await r.json();
       // the area must be fully inside the scene footprint (scenes at the edge of a swath are cut)
@@ -258,8 +258,53 @@ const QUEMA = (() => {
     r.notas = notas; r.probados = [s2 && `Sentinel-2 vio ${Math.round(s2.cubierto * 100)} %`, ls && `Landsat 8/9 vio ${Math.round(ls.cubierto * 100)} %`].filter(Boolean);
     return r; }
 
+  // ---- every Sentinel-2 and Landsat 8/9 pass over a fire between two dates (Jack 2026-12-21: "scan the days since the fire has been
+  // active for images"): for each scene the share of the area seen clear (mask of each satellite), a true-colour picture and a
+  // short-wave infrared one (SWIR2 · NIR · red ×2,5, as Copernicus' "SWIR" view): flames and fresh burns show red/orange through
+  // the smoke, green vegetation green. Scenes cloudier than 100 % are not filtered here: the clear share over THIS area decides.
+  async function serie(polys, desde, hasta, prog = () => {}, opt = {}){
+    await libs(); const b = box(polys), out = [], notas = [];
+    const km2 = (b.n - b.s) * 110.574 * (b.e - b.w) * 111.32 * Math.cos((b.s + b.n) / 2 * Math.PI / 180);
+    if (km2 > MAXKM2) throw new Error(`El área es muy grande (${Math.round(km2)} km² de rectángulo). Máximo ${MAXKM2} km².`);
+    const lista = [];
+    for (const k of opt.sensores || ["s2", "landsat"]) { const S = SENS[k];
+      prog(`Buscando pasadas de ${S.n}…`);
+      try { (await buscar(S, b, desde, hasta, 101)).forEach(it => lista.push({S, it})); } catch (e) { notas.push(e.message); } }
+    lista.sort((x, y) => x.it.properties.datetime < y.it.properties.datetime ? 1 : -1);
+    const N = Math.min(lista.length, opt.max || 30), grids = new Map();
+    const grilla = (S, epsg) => { const k = S.R + ":" + epsg; if (grids.has(k)) return grids.get(k);
+      const utm = `+proj=utm +zone=${String(epsg).slice(-2)} ${String(epsg).startsWith("327") ? "+south " : ""}+datum=WGS84 +units=m +no_defs`, R = S.R;
+      const P = proj4("EPSG:4326", utm), cs = [[b.w, b.s], [b.e, b.s], [b.e, b.n], [b.w, b.n]].map(c => P.forward(c));
+      const g = {x0:Math.floor(Math.min(...cs.map(c => c[0])) / R) * R, x1:Math.ceil(Math.max(...cs.map(c => c[0])) / R) * R,
+        y0:Math.floor(Math.min(...cs.map(c => c[1])) / R) * R, y1:Math.ceil(Math.max(...cs.map(c => c[1])) / R) * R};
+      g.w = (g.x1 - g.x0) / R; g.h = (g.y1 - g.y0) / R;
+      const gc = [[g.x0, g.y0], [g.x1, g.y0], [g.x1, g.y1], [g.x0, g.y1]].map(c => P.inverse(c));
+      const r = {g, bounds:[[Math.min(...gc.map(c => c[1])), Math.min(...gc.map(c => c[0]))], [Math.max(...gc.map(c => c[1])), Math.max(...gc.map(c => c[0]))]]};
+      grids.set(k, r); return r; };
+    const jpg = (g, fill) => { const cv = document.createElement("canvas"); cv.width = g.w; cv.height = g.h; const x = cv.getContext("2d"), id = x.createImageData(g.w, g.h);
+      fill(id.data); x.putImageData(id, 0, 0); return cv.toDataURL("image/jpeg", .86); };
+    const st = v => Math.max(0, Math.min(255, v));
+    for (let i = 0; i < N; i++) { const {S, it} = lista[i], f = it.properties.datetime.slice(0, 10);
+      prog(`Leyendo ${S.n} del ${f.split("-").reverse().join("/")} (${i + 1} de ${N})…`);
+      try {
+        const {g, bounds} = grilla(S, epsgDe(it)), n = g.w * g.h;
+        const [qa, sw, ni, re] = await Promise.all([banda(S, it, S.qa, g), banda(S, it, S.sw, g), banda(S, it, S.nir, g), banda(S, it, "red", g)]);
+        let ok = 0, dato = 0; for (let p = 0; p < n; p++) { if (qa.d[p] || sw.d[p]) dato++; if (S.ok(qa.d[p]) && sw.d[p]) ok++; }
+        if (!dato) continue;
+        const rf = (bd, p) => bd.d[p] * bd.scale + bd.offset;
+        const swir = jpg(g, d => { for (let p = 0; p < n; p++) d.set([st(255 * 2.5 * rf(sw, p)), st(255 * 2.5 * rf(ni, p)), st(255 * 2.5 * rf(re, p)), 255], 4 * p); });
+        let tc;
+        if (S.rgb.length === 1) { const v = await banda(S, it, "visual", g); tc = jpg(g, d => { for (let p = 0; p < n; p++) d.set([v.d[3 * p], v.d[3 * p + 1], v.d[3 * p + 2], 255], 4 * p); }); }
+        else { const [gr, bl] = await Promise.all([banda(S, it, "green", g), banda(S, it, "blue", g)]);
+          tc = jpg(g, d => { for (let p = 0; p < n; p++) d.set([re, gr, bl].map(bd => st(255 * Math.pow(Math.max(0, rf(bd, p)) / .3, .8))).concat(255), 4 * p); }); }
+        out.push({id:it.id, fecha:f, hora:it.properties.datetime.slice(11, 16), sat:it.properties.platform || S.n, sensor:S.n, R:S.R, nubes:it.properties["eo:cloud_cover"],
+          visto:Math.round(ok / n * 100), tc, swir, bounds, ...(it.properties["landsat:scene_id"] ? {ee:it.properties["landsat:scene_id"]} : {})});
+        opt.cada?.(out.at(-1), out, N, lista.length);
+      } catch (e) { console.warn(e); notas.push(`${S.n} ${f}: ${e.message}`); } }
+    return {escenas:out, total:lista.length, leidas:N, notas, caja:b}; }
+
   // "18/12/2026" or "18/12/2026 a 28/12/2026 (3 imágenes)" for the before/after composites
   const fechasTxt = e => { const f = d => d.split("-").reverse().join("/"), a = e.desde || e.fecha, b = e.hasta || e.fecha;
     return a === b ? f(a) : `${f(a)} a ${f(b)} (${e.n} imágenes)`; };
-  return {calcular, auto, fechasTxt, CL, USGS, MAXKM2, SENS};
+  return {calcular, auto, serie, fechasTxt, CL, USGS, MAXKM2, SENS};
 })();
