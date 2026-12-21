@@ -303,7 +303,8 @@ dialog .ft{display:flex;gap:8px;justify-content:flex-end;padding:10px 14px;borde
 #evbox .incqmfotos figcaption,.incqmgr figcaption{font-size:11.5px;color:var(--muted);margin-top:2px}
 .incqmimg{position:relative;display:block;line-height:0}.incqmimg img{width:100%;height:auto;border-radius:6px;display:block}.incqmimg svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .incqmgr{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin-bottom:6px}.incqmgr figure{margin:0}
-#evbox .incqmt{border-collapse:collapse;margin-top:4px;font-size:11.5px;width:100%}#evbox .incqmt th{text-align:left;vertical-align:top;padding:2px 6px 2px 0;white-space:nowrap;color:var(--muted);font-weight:600}#evbox .incqmt td{padding:2px 0;word-break:break-word}#evbox .incqmt tr+tr{border-top:1px solid #0001}
+.incqmt{border-collapse:collapse;margin-top:4px;font-size:12px;width:100%}.incqmt th{text-align:left;vertical-align:top;padding:4px 10px 4px 0;color:var(--muted);font-weight:600;white-space:nowrap}.incqmt td{padding:4px 0;overflow-wrap:anywhere}.incqmt tr+tr{border-top:1px solid #0001}
+#evbox .incqmt th,#evbox .incqmt td{display:block;padding:0}#evbox .incqmt th{padding-top:5px}
 #evbox .incqmbar{display:flex;height:9px;border-radius:5px;overflow:hidden;margin:4px 0 2px;border:1px solid #0002}
 #evbox .incqm .spin{display:inline-block;width:11px;height:11px;border:2px solid #5c001155;border-top-color:#5c0011;border-radius:50%;animation:incqmgira .8s linear infinite;vertical-align:-1px}
 @keyframes incqmgira{to{transform:rotate(360deg)}}
@@ -2776,7 +2777,7 @@ async function incQuema(f){
     ff.quema = {t:new Date().toISOString(), autor:OpStore.who(), sensor:q.sensor, fuente:q.fuente, R:q.R, inicio:iniD, fin:hasta,
       antes:{fecha:q.antes.fecha, desde:q.antes.desde, hasta:q.antes.hasta, n:q.antes.n, escenas:q.antes.escenas}, despues:{fecha:q.despues.fecha, desde:q.despues.desde, hasta:q.despues.hasta, n:q.despues.n, escenas:q.despues.escenas},
       metodo:{...q.metodo, ...(c.metodo || {}), zona:"rectángulo que encierra el perímetro, las detecciones VIIRS/MODIS y el foco inicial, más 1,5 km por cada lado",
-        inicio:`inicio del incendio ${iniD}; imágenes «antes» hasta el día ${fecha} (2 días antes del inicio)`, fin:`extinción ${hasta}; imágenes «después» desde ese día`,
+        inicio:`inicio del incendio ${iniD}; imágenes «antes» hasta 2 días antes del inicio`, fin:`extinción ${hasta}; imágenes «después» desde ese día`,
         eleccion:"Sentinel-2 primero; si no hay imagen después o se vio menos del 80 % de la zona, también Landsat 8/9 y se queda el que vio más (Sentinel-2 si empatan ±5 %)" + (q.probados?.length ? ` · ${q.probados.join(", ")}` : "")},
       ha:r1(c.ha), sev:c.sev.map(r1), visto:Math.round(q.cubierto * 100), caja:r1(q.quemadas), c:c.anillos, img, b:q.bounds, foto:fa || fdp ? {antes:fa, despues:fdp} : null, probados:q.probados};
     const fd = d => d.split("-").reverse().join("/");
@@ -2842,7 +2843,7 @@ function incQmHtml(f, ed){
     if (q.ha) h += `<div class="small" style="margin-top:4px"><b>Qué tan fuerte se quemó</b> (severidad; 👁 la muestra en el mapa):</div><div class="incqmbar">${q.sev.slice(1).map((x, k) => x ? `<i style="flex:${x};background:${CLC[k]}" title="${CLN[k]}: ${incHa(x)}"></i>` : "").join("")}</div>
       <div class="small">${q.sev.slice(1).map((x, k) => x ? `<span style="white-space:nowrap">${fwiSw(CLC[k])} ${CLN[k]} ${incHa(x)}</span>` : "").filter(Boolean).join(" · ")}</div>
       <div class="small muted">Baja = pasto o rastrojo chamuscado · Alta = vegetación totalmente quemada.</div>`;
-    h += `<details class="small incqmmet" style="margin-top:3px"><summary><b>📐 Metodología y parámetros</b></summary>${incQmMetHtml(q)}<button class="btn sm" type="button" data-i="qmmet" style="margin-top:4px">📋 Copiar metodología</button></details>`;
+    h += `<details class="small incqmmet" style="margin-top:3px"><summary><b>📐 Metodología y parámetros</b></summary>${incQmMetHtml(q)}<div class="evbt" style="margin-top:4px"><button class="btn sm" type="button" data-i="qmmetver">🔍 Ver en grande</button><button class="btn sm" type="button" data-i="qmmet">📋 Copiar metodología</button></div></details>`;
   } else if (!ed) h += `<div class="small muted">Sin calcular.</div>`;
   else h += `<div class="small">Calcula cuántas hectáreas se quemaron, con fotos de satélite de antes del incendio y de después de la extinción. Si sale con nubes, recalcule en unos días.</div>`;
   if (!st) { const bt = [];
@@ -3248,6 +3249,7 @@ function incStart(){
     if (a === "qm") return incQuema(f);
     if (a === "qmver") { incQmVer.has(f.id) ? incQmVer.delete(f.id) : incQmVer.add(f.id); if (incQmVer.has(f.id)) incQmZoom(f); return incDraw(); }
     if (a === "qmkml") return incQmKml(f);
+    if (a === "qmmetver") { dialog(`📐 Metodología del área quemada · ${f.n}`, incQmMetHtml(f.quema), [["Cerrar"]]); $("#dlg").classList.add("ancho"); return; }
     if (a === "qmmet") return copiar(`Metodología del área quemada · ${f.n}\n` + incQmMet(f.quema).map(([k, v]) => `${k}: ${v}`).join("\n"), b);
     if (a === "qmfoto") { incQmFoto.has(f.id) ? incQmFoto.delete(f.id) : incQmFoto.add(f.id); if (incQmFoto.has(f.id)) incQmZoom(f); return incDraw(); }
     if (a === "qmfotos") { const q = f.quema;

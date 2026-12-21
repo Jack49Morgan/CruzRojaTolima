@@ -41,7 +41,7 @@ const estado = async t => console.log(tag, t, JSON.stringify(await p.evaluate(()
 await p.evaluate(() => { const d = document.querySelector('#evbox [data-inc="f1"] .incqmmet'); d.open = true; d.scrollIntoView({block:"start"}); }); await p.waitForTimeout(600);
 await p.screenshot({path:"metodologia.png"});
 console.log("MET", JSON.stringify(await p.evaluate(() => incQmMet(incFuego("f1").quema))));
-await clic("qmmet"); await p.waitForTimeout(500);
+await clic("qmmetver"); await p.waitForTimeout(700); await p.screenshot({path:"metodologia-grande.png"});
 }
 for (const [base, tag] of [["http://localhost:8000/", "nuevo"]]) { try { await run(base, tag); } catch (e) { console.log(tag, "ERROR", e.message.slice(0, 300)); } }
 await b.close();
