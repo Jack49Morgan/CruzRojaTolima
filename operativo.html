@@ -29,7 +29,7 @@
 <script src="vientoterreno.js?v=7" data-export="drop"></script>
 <script src="deslizatrigrs.js?v=2" data-export="drop"></script>
 <script src="firms.js?v=11" data-export="drop"></script>
-<script src="quema.js?v=2" data-export="drop" defer></script>
+<script src="quema.js?v=3" data-export="drop" defer></script>
 <script src="lugar-osm.js?v=3" data-export="drop"></script>
 <script src="sol3d.js?v=3" data-export="drop" defer></script>
 <script src="mivuc.js?v=5" data-export="drop" defer></script>
@@ -303,6 +303,7 @@ dialog .ft{display:flex;gap:8px;justify-content:flex-end;padding:10px 14px;borde
 #evbox .incqmfotos figcaption,.incqmgr figcaption{font-size:11.5px;color:var(--muted);margin-top:2px}
 .incqmimg{position:relative;display:block;line-height:0}.incqmimg img{width:100%;height:auto;border-radius:6px;display:block}.incqmimg svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .incqmgr{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin-bottom:6px}.incqmgr figure{margin:0}
+#evbox .incqmt{border-collapse:collapse;margin-top:4px;font-size:11.5px;width:100%}#evbox .incqmt th{text-align:left;vertical-align:top;padding:2px 6px 2px 0;white-space:nowrap;color:var(--muted);font-weight:600}#evbox .incqmt td{padding:2px 0;word-break:break-word}#evbox .incqmt tr+tr{border-top:1px solid #0001}
 #evbox .incqmbar{display:flex;height:9px;border-radius:5px;overflow:hidden;margin:4px 0 2px;border:1px solid #0002}
 #evbox .incqm .spin{display:inline-block;width:11px;height:11px;border:2px solid #5c001155;border-top-color:#5c0011;border-radius:50%;animation:incqmgira .8s linear infinite;vertical-align:-1px}
 @keyframes incqmgira{to{transform:rotate(360deg)}}
@@ -2761,7 +2762,7 @@ async function incQuema(f){
   const pinta = t => { incQmEst.set(f.id, t); const el = $(`#evbox [data-inc="${CSS.escape(f.id)}"] .incqmst`); if (el) el.innerHTML = `<span class="spin"></span> ${esc(t)}`; else incDraw(); };
   pinta("Cargando…");
   try {
-    if (!window.QUEMA) await incLib("quema.js?v=2");
+    if (!window.QUEMA) await incLib("quema.js?v=3");
     const q = await QUEMA.auto(z.polys, fecha, pinta, {fin:hasta, semilla:z.semilla});
     const c = q.cic || {ha:0, sev:[], anillos:[]}, r1 = x => Math.round(x * 100) / 100;
     const img = c.img && c.img.length < 120000 ? c.img : null;   // severity picture of the scar (a few KB) is kept with the fire
@@ -2773,7 +2774,10 @@ async function incQuema(f){
     const [fa, fdp] = [await jpg(q.antes), await jpg(q.despues)];
     const ff = incFuego(f.id) || f;
     ff.quema = {t:new Date().toISOString(), autor:OpStore.who(), sensor:q.sensor, fuente:q.fuente, R:q.R, inicio:iniD, fin:hasta,
-      antes:{fecha:q.antes.fecha, desde:q.antes.desde, hasta:q.antes.hasta, n:q.antes.n}, despues:{fecha:q.despues.fecha, desde:q.despues.desde, hasta:q.despues.hasta, n:q.despues.n},
+      antes:{fecha:q.antes.fecha, desde:q.antes.desde, hasta:q.antes.hasta, n:q.antes.n, escenas:q.antes.escenas}, despues:{fecha:q.despues.fecha, desde:q.despues.desde, hasta:q.despues.hasta, n:q.despues.n, escenas:q.despues.escenas},
+      metodo:{...q.metodo, ...(c.metodo || {}), zona:"rectángulo que encierra el perímetro, las detecciones VIIRS/MODIS y el foco inicial, más 1,5 km por cada lado",
+        inicio:`inicio del incendio ${iniD}; imágenes «antes» hasta el día ${fecha} (2 días antes del inicio)`, fin:`extinción ${hasta}; imágenes «después» desde ese día`,
+        eleccion:"Sentinel-2 primero; si no hay imagen después o se vio menos del 80 % de la zona, también Landsat 8/9 y se queda el que vio más (Sentinel-2 si empatan ±5 %)" + (q.probados?.length ? ` · ${q.probados.join(", ")}` : "")},
       ha:r1(c.ha), sev:c.sev.map(r1), visto:Math.round(q.cubierto * 100), caja:r1(q.quemadas), c:c.anillos, img, b:q.bounds, foto:fa || fdp ? {antes:fa, despues:fdp} : null, probados:q.probados};
     const fd = d => d.split("-").reverse().join("/");
     (ff.ups ||= []).unshift({t:new Date().toISOString(), autor:OpStore.who(), txt:c.ha ? `🛰️ Área quemada calculada: ${incHa(c.ha)} (${q.sensor}, antes ${QUEMA.fechasTxt(q.antes)}, después ${QUEMA.fechasTxt(q.despues)}; se vio el ${Math.round(q.cubierto * 100)} % de la zona).`
@@ -2782,6 +2786,40 @@ async function incQuema(f){
   } catch (e) { console.error(e); aviso("No se pudo calcular el área quemada: " + (e.message || e)); }
   finally { incQmEst.delete(f.id); incDraw(); }
 }
+// 📐 every step and parameter of the calculation (Jack 2026-12-21: "the exact methodology ... all the parameters"). Results from before
+// this was saved get the parameters of the code version that made them (same values) and say so.
+function incQmMet(q){
+  const m = q.metodo || {}, fd = d => d ? d.split("-").reverse().join("/") : "", L = d => (d || "").replace(/(\d{4})-(\d\d)-(\d\d)/g, "$3/$2/$1");
+  const esc2 = e => (e?.escenas || []).map(x => `${x.id} (${fd(x.fecha)}${x.nubes != null ? `, nubes escena ${Math.round(x.nubes)} %` : ""})`).join("; ");
+  const S2 = /Sentinel/.test(q.sensor);
+  return [
+    ["Satélite", `${q.sensor}${m.catalogo ? " · " + m.catalogo : ""}`],
+    ["Bandas", m.bandas || (S2 ? "B08 (NIR, 842 nm) y B12 (SWIR2, 2190 nm)" : "B5 (NIR, 865 nm) y B7 (SWIR2, 2200 nm)")],
+    ["Reflectancia", m.reflect || (S2 ? "reflectancia de superficie L2A" : "ND × 0,0000275 − 0,2")],
+    ["Tamaño de píxel", `${q.R || (S2 ? 20 : 30)} m${m.utm ? " · proyección " + m.utm : ""}${m.remuestreo ? " · " + m.remuestreo : ""}`],
+    ["Zona analizada", m.zona || "rectángulo del perímetro y los focos + 1,5 km"],
+    ["Fechas del incendio", [L(m.inicio) || `inicio ${fd(q.inicio)}`, L(m.fin) || `extinción ${fd(q.fin)}`].join(" · ")],
+    ["Búsqueda de imágenes", [m.ventanaAntes && "antes: " + L(m.ventanaAntes), m.ventanaDespues && "después: " + L(m.ventanaDespues), m.filtroEscena].filter(Boolean).join(" · ") || "antes: 90 días · después: hasta 60 días · nubosidad < 80 %"],
+    ["Imágenes usadas antes", `${incQmFechas(q.antes)}${esc2(q.antes) ? " · " + esc2(q.antes) : ""}`],
+    ["Imágenes usadas después", `${incQmFechas(q.despues)}${esc2(q.despues) ? " · " + esc2(q.despues) : ""}`],
+    ["Composición sin nubes", m.composicion || "cada píxel toma la imagen despejada más cercana; máximo 6 por lado, hasta ver el 95 %"],
+    ["Máscara de nubes", m.mascara || (S2 ? "SCL: solo 4, 5 y 7" : "QA_PIXEL bits 0-5 y 7")],
+    ["Elección del satélite", m.eleccion || "Sentinel-2 primero; Landsat 8/9 si Sentinel-2 vio < 80 %"],
+    ["Índice", `${m.nbr || "NBR = (NIR − SWIR2) / (NIR + SWIR2)"} · ${m.dnbr || "dNBR = NBR antes − NBR después"}`],
+    ["Clases de severidad", m.clases || "Severidad baja ≥ 0,1 · Moderada baja ≥ 0,27 · Moderada alta ≥ 0,44 · Severidad alta ≥ 0,66 (USGS)"],
+    ["Píxeles sin dato", m.fuera || "nubes en alguna de las dos fechas: no se cuentan"],
+    ["Cicatriz: semilla", m.semilla || "píxeles dentro del perímetro o a ≤ 400 m de detecciones VIIRS/MODIS"],
+    ["Cicatriz: crecimiento", m.crecimiento || "dNBR ≥ 0,10 conectado (8 vecinos)"],
+    ["Cicatriz: cierre y huecos", m.cierre || "huecos interiores rellenados"],
+    ["Cicatriz: partes pequeñas", m.minimo || "—"],
+    ["Área", m.area || "píxeles quemados de la cicatriz × área del píxel"],
+    ["Contorno", m.contorno || "bordes de píxel simplificados"],
+    ["Zona vista", `${q.visto} % de la zona tenía dato despejado en las dos fechas`],
+    ["Resultado", `${incHa(q.ha)} · ${["baja", "moderada baja", "moderada alta", "alta"].map((n, k) => `${n} ${incHa(q.sev[k + 1] || 0)}`).join(" · ")} · todo lo quemado en el rectángulo (también fuera de la cicatriz): ${incHa(q.caja || 0)}`],
+    ["Calculado", `${fmtWhen(q.t)}${q.autor ? " por " + q.autor : ""}${q.metodo ? "" : " · (parámetros de la versión de entonces; recalcule para guardarlos con el resultado)"}`],
+  ];
+}
+const incQmMetHtml = q => `<table class="incqmt">${incQmMet(q).map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join("")}</table>`;
 // small picture with the scar outline on top (SVG in lat/lon over the image's bounds)
 function incQmMini(q, k, alto){
   const src = q.foto?.[k]; if (!src || !q.b) return "";
@@ -2804,7 +2842,7 @@ function incQmHtml(f, ed){
     if (q.ha) h += `<div class="small" style="margin-top:4px"><b>Qué tan fuerte se quemó</b> (severidad; 👁 la muestra en el mapa):</div><div class="incqmbar">${q.sev.slice(1).map((x, k) => x ? `<i style="flex:${x};background:${CLC[k]}" title="${CLN[k]}: ${incHa(x)}"></i>` : "").join("")}</div>
       <div class="small">${q.sev.slice(1).map((x, k) => x ? `<span style="white-space:nowrap">${fwiSw(CLC[k])} ${CLN[k]} ${incHa(x)}</span>` : "").filter(Boolean).join(" · ")}</div>
       <div class="small muted">Baja = pasto o rastrojo chamuscado · Alta = vegetación totalmente quemada.</div>`;
-    h += `<details class="small muted" style="margin-top:3px"><summary>Detalles</summary>Inicio del incendio usado: ${esc(fd(q.inicio))} (fotos «antes» hasta 2 días antes) · satélite: ${esc(q.sensor)}${q.R ? ` (píxeles de ${q.R} m)` : ""} · imágenes antes: ${esc(incQmFechas(q.antes))} · después: ${esc(incQmFechas(q.despues))} (entre paréntesis, cuántas imágenes se juntaron para quitar nubes) · se vio el ${q.visto} % de la zona${q.probados?.length > 1 ? ` · ${esc(q.probados.join(", "))}` : ""}. Índice dNBR con los umbrales del USGS. Una cosecha o quema agrícola pegada al incendio también puede salir: compare Antes y Después. Calculado ${esc(fmtWhen(q.t))}${q.autor ? " por " + esc(q.autor) : ""}.</details>`;
+    h += `<details class="small incqmmet" style="margin-top:3px"><summary><b>📐 Metodología y parámetros</b></summary>${incQmMetHtml(q)}<button class="btn sm" type="button" data-i="qmmet" style="margin-top:4px">📋 Copiar metodología</button></details>`;
   } else if (!ed) h += `<div class="small muted">Sin calcular.</div>`;
   else h += `<div class="small">Calcula cuántas hectáreas se quemaron, con fotos de satélite de antes del incendio y de después de la extinción. Si sale con nubes, recalcule en unos días.</div>`;
   if (!st) { const bt = [];
@@ -3210,6 +3248,7 @@ function incStart(){
     if (a === "qm") return incQuema(f);
     if (a === "qmver") { incQmVer.has(f.id) ? incQmVer.delete(f.id) : incQmVer.add(f.id); if (incQmVer.has(f.id)) incQmZoom(f); return incDraw(); }
     if (a === "qmkml") return incQmKml(f);
+    if (a === "qmmet") return copiar(`Metodología del área quemada · ${f.n}\n` + incQmMet(f.quema).map(([k, v]) => `${k}: ${v}`).join("\n"), b);
     if (a === "qmfoto") { incQmFoto.has(f.id) ? incQmFoto.delete(f.id) : incQmFoto.add(f.id); if (incQmFoto.has(f.id)) incQmZoom(f); return incDraw(); }
     if (a === "qmfotos") { const q = f.quema;
       dialog(`🛰️ ${f.n}: antes y después`, `<div class="incqmgr">${q.foto.antes ? `<figure>${incQmMini(q, "antes", true)}<figcaption><b>Antes</b> · ${esc(incQmFechas(q.antes))}</figcaption></figure>` : ""}${q.foto.despues ? `<figure>${incQmMini(q, "despues", true)}<figcaption><b>Después</b> · ${esc(incQmFechas(q.despues))}</figcaption></figure>` : ""}</div>
