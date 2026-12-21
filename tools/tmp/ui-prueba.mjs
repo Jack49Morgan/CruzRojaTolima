@@ -54,35 +54,5 @@ await ev(() => { const r = document.querySelector("#qmcr"); r.value = 35; r.disp
 await p.screenshot({path:"r-3-comparar.png"});
 await log("comparar", () => ({clip:document.querySelector("#dlg .qd")?.style.clipPath, imgs:document.querySelectorAll("#dlg .incqmcomp img").length}));
 await ev(() => document.querySelector("#dlg").close()); await W(300);
-// usar como perímetro, then quitar
-await clicI("f1", "qmper"); await W(600); await p.click("#asksi"); await W(1200);
-await log("perim quema", () => ({perim:incFuego("f1").perim, prev:!!incFuego("f1").perimPrev, btn:!!document.querySelector('#evbox [data-inc="f1"] [data-i="qmperq"]'), auto:!!document.querySelector('#evbox [data-inc="f1"] [data-i="auto"]')}));
-await clicI("f1", "qmperq"); await W(1200);
-await log("quitar", () => ({perim:incFuego("f1").perim, area:Math.round(OpUtil.area(incGeom(incFuego("f1")).g.c) / 1e4), toast:document.querySelector(".toast,#toast")?.innerText, ups:incFuego("f1").ups.slice(0, 2).map(u => u.txt)}));
-// again quema → Recalcular desde focos
-await clicI("f1", "qmper"); await W(600); await p.click("#asksi"); await W(1000);
-await clicI("f1", "auto"); await W(1200);
-await log("recalcular desde focos", () => ({perim:incFuego("f1").perim, ups:incFuego("f1").ups[0].txt}));
-// with no focos loaded: prev perimeter
-await clicI("f1", "qmper"); await W(600); await p.click("#asksi"); await W(1000);
-await ev(() => { window._g = incGrupo; incGrupo = () => []; }); await clicI("f1", "auto"); await W(1200); await ev(() => { incGrupo = window._g; });
-await log("sin focos → anterior", () => ({perim:incFuego("f1").perim, ups:incFuego("f1").ups[0].txt}));
-// 4 sin información
-await clicI("f1", "qmsi"); await W(800);
-await ev(() => document.querySelector('#evbox [data-inc="f1"] .incqm').scrollIntoView({block:"start"})); await W(400);
-await p.screenshot({path:"r-4-sin-informacion.png"});
-await log("SI", () => ({si:incFuego("f1").quemaSI, txt:document.querySelector('#evbox [data-inc="f1"] .incqm').innerText.slice(0, 400)}));
-await clicI("f1", "qmsi"); await W(500);
-await log("SI quitado", () => ({si:incFuego("f1").quemaSI?.si, txt:document.querySelector('#evbox [data-inc="f1"] .incqm').innerText.slice(0, 120)}));
-// 5 imágenes (active fire)
-await ev(() => { const f = incFuego("f2"); f.el = "el1"; incDraw(); });
-await clicI("f2", "serie"); await W(1500); await p.screenshot({path:"r-5-imagenes-cargando.png"});
-for (let i = 0; i < 240; i++) { await W(1000); if (!(await ev(() => incSerie.get("f2")?.est))) break; }
-await W(1000); await p.screenshot({path:"r-6-imagenes.png"});
-await log("serie", () => { const c = incSerie.get("f2"); return {err:c.err, desde:c.desde, hasta:c.hasta, total:c.res?.total, n:c.res?.escenas.length, esc:c.res?.escenas.map(e => [e.fecha, e.hora, e.sat, e.visto, e.tc.length, e.swir.length]), notas:c.res?.notas}; });
-await ev(() => { document.querySelector("#dlgb").scrollTop = 600; }); await W(400); await p.screenshot({path:"r-7-imagenes-abajo.png"});
-await ev(() => { incLS("ancho", 310); incDraw(); map.invalidateSize(); }); await p.addStyleTag({content:".leaflet-control:has(.firms){display:none!important}"}); await W(500); await ev(() => { const fs = [...document.querySelectorAll('#dlgb [data-sr="swir"]')]; fs[1]?.click(); }); await W(2000); await ev(() => incDraw()); await W(800);
-await p.screenshot({path:"r-8-swir-en-mapa.png"});
-await log("mapa", () => ({imgs:document.querySelectorAll(".leaflet-incqm-pane img").length, dlg:document.querySelector("#dlg").open}));
 } catch (e) { console.log("ERROR", e.message.slice(0, 500)); await p.screenshot({path:"r-error.png"}); }
 await b.close();

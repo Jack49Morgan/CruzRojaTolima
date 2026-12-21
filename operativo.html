@@ -281,7 +281,7 @@ dialog .ft{display:flex;gap:8px;justify-content:flex-end;padding:10px 14px;borde
   #evbox .incres:hover,#evbox .incres.on{background:linear-gradient(90deg,transparent 3px,var(--red) 3px,var(--red) 5px,transparent 5px)}
 }
 #evbox .incres{display:none}@media (min-width:901px) and (min-height:501px){#evbox.inc:not(.min) .incres{display:block}}
-.incqmcomp{position:relative;display:inline-block;max-width:100%;line-height:0;touch-action:none;cursor:ew-resize;user-select:none}.incqmcomp .incqmimg{display:inline-block}.incqmcomp .incqmimg img{width:auto;max-width:100%;max-height:68vh}.incqmcomp .qd{position:absolute;inset:0}.incqmcomp .incqmimg img{border-radius:6px}
+.incqmcomp{position:relative;display:inline-block;max-width:100%;line-height:0;touch-action:none;cursor:ew-resize;user-select:none}.incqmcomp .qd{position:absolute;inset:0}.incqmcomp .incqmimg img{border-radius:6px}
 .incqmcomp .qmlin{position:absolute;top:0;bottom:0;width:3px;margin-left:-1.5px;background:#fff;box-shadow:0 0 0 1px #0006;pointer-events:none}
 .incqmcomp .qmlbl{position:absolute;top:6px;background:#000b;color:#fff;font:600 12px/1.3 system-ui;padding:3px 7px;border-radius:5px;pointer-events:none}
 .incsr{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:10px;margin-top:6px}.incsrc{border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:13px}
@@ -2969,6 +2969,9 @@ function incQmComparar(f){
     <input type="range" min="0" max="100" value="50" id="qmcr" style="width:100%" aria-label="Cortina antes / después">
     <div class="small muted">Mueva la cortina: a la izquierda <b>antes</b>, a la derecha <b>después</b> (${esc(q.sensor)}, color natural; línea roja punteada = borde del área quemada).${lA || lD ? ` Imagen completa: ${[lA && `<a href="${esc(lA.url)}" target="_blank" rel="noopener">antes</a>`, lD && `<a href="${esc(lD.url)}" target="_blank" rel="noopener">después</a>`].filter(Boolean).join(" · ")} (en Copernicus Browser puede comparar las dos fechas con 📌 Fijar y luego «Comparar»).` : ""}</div>`, [["Cerrar"]]);
   $("#dlg").classList.add("ancho");
+  // as wide as the dialog allows while the picture stays under 68 % of the screen height (both layers keep the same size)
+  { const [[sb, wb], [nb, eb]] = q.b, asp = (eb - wb) * Math.cos((sb + nb) / 2 * Math.PI / 180) / (nb - sb), c0 = $("#dlg .incqmcomp");
+    c0.style.width = Math.round(Math.min($("#dlgb").clientWidth - 4, innerHeight * .68 * asp)) + "px"; }
   const r = $("#qmcr"), mv = () => { const v = r.value + "%"; $("#dlg .qd").style.clipPath = `inset(0 0 0 ${v})`; $("#dlg .qmlin").style.left = v; };
   r.addEventListener("input", mv);
   // drag on the picture too
