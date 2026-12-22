@@ -4,7 +4,7 @@ const r = await ctx.newPage();
 r.on("pageerror", e => console.log("[pageerror]", e.message));
 await r.goto("https://jack49morgan.github.io/CruzRojaTolima/incendio.html?c=bo7Jl96RaJPANwl8GwYijwJn&f=mxrv68u4ji6nw4"); await r.waitForTimeout(15000);
 const out = await r.evaluate(() => {
-  const d = window.D?.(); if (!d) return {err:"sin datos", plan:!!window.plan};
+  let d; try { d = D(); } catch (e) { return {err:e.message}; } if (!d) return {err:"sin datos"};
   const F = d.monitoreo.incendios, v = focosL?.ventana;
   const lista = F.map(f => [f.id, f.n, f.est, f.ini, f.ext, f.perim, f.p, f.det ? [f.det.v.length, f.det.v.filter(x => x[4] === "M").length, f.det.g.length] : null]);
   const sr = F.filter(f => /santa\s*rosa/i.test(f.n));
