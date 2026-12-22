@@ -382,10 +382,10 @@ def clima(ev, T0, n_min):
     return out
 
 
-def altura(xs, ys):
+def altura(xs, ys, z=12):
     """Altura (m) de las teselas Terrarium (AWS, las mismas del mapa 3D) en puntos Web Mercator (x, y del mismo largo)."""
     from PIL import Image
-    z, R = 12, 20037508.342789244
+    R = 20037508.342789244
     res = 2 * R / (256 * 2 ** z)
     px, py = (xs + R) / res - .5, (R - ys) / res - .5
     a0, a1, b0, b1 = int(px.min() // 256), int((px.max() + 2) // 256), int(py.min() // 256), int((py.max() + 2) // 256)
@@ -398,9 +398,9 @@ def altura(xs, ys):
     return ndimage.map_coordinates(M, [py - b0 * 256, px - a0 * 256], order=1)
 
 
-def relieve(x0, y1, w, h, paso):
+def relieve(x0, y1, w, h, paso, z=12):
     X, Y = np.meshgrid(x0 + np.arange(w) * paso, y1 - np.arange(h) * paso)
-    return altura(X.ravel(), Y.ravel()).reshape(h, w)
+    return altura(X.ravel(), Y.ravel(), z).reshape(h, w)
 
 
 CLASES = {10: "Bosque y arbolado", 20: "Arbustos", 30: "Pastos", 40: "Cultivos", 50: "Construido", 60: "Suelo desnudo", 80: "Agua", 90: "Humedal"}
