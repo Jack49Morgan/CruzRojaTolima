@@ -2752,7 +2752,7 @@ function incArchRevisar(lista){
   const v = focosL?.ventana; if (!v?.all?.length) return;
   let desde = incDesde.get(v.all); if (desde == null) { desde = v.all.reduce((a, p) => Math.min(a, p.ms), Infinity); incDesde.set(v.all, desde); }
   for (const f of lista) { if (incArchHecho.has(f.id)) continue; incArchHecho.add(f.id);
-    incArchivo(f, desde).then(n => { if (n) { if (canEdit) (f.ups ||= []).unshift({t:new Date().toISOString(), autor:"Automático", txt:`🛰️ Se recuperaron ${n} ${n === 1 ? "foco" : "focos"} VIIRS/MODIS de más de 7 días que no se habían guardado (archivo de focos GWIS de Copernicus: los mismos datos de NASA FIRMS).`, s:""}); if (canEdit) save(); incDraw(); } })
+    incArchivo(f, desde).then(n => { if (n) { if (canEdit) (f.ups ||= []).unshift({t:new Date().toISOString(), autor:"Automático", txt:`🛰️ ${n === 1 ? "Se recuperó 1 foco" : `Se recuperaron ${n} focos`} VIIRS/MODIS de más de 7 días que no se ${n === 1 ? "había" : "habían"} guardado (archivo de focos GWIS de Copernicus: los mismos datos de NASA FIRMS).`, s:""}); if (canEdit) save(); incDraw(); } })
       .catch(e => { incArchHecho.delete(f.id); console.warn("archivo de focos", f.n, e); }); }
 }
 // the fire's detections since it began (not the FIRMS window: Jack 2026-12-22); FRP of the window kept for the map labels
