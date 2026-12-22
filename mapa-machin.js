@@ -54,7 +54,8 @@ $("#fuentes div").innerHTML = `<p><b>Amenaza y textos.</b> ${esc(M.cita.t)} ${pg
   <p><b>Zonas y círculos.</b> Capas del SGC que acompañan el mapa (VCM_AmenazaVolcanica_2daVersion2026 y CaidaPiroclastosCenizaLapilli_omni_L). Los bordes se simplificaron 8 m para que la página abra rápido.</p>
   <p><b>Ríos.</b> ${esc(RIOS.fuente)}.</p>
   <p><b>Límites.</b> Departamento y municipios: DANE. Veredas: CRVeredas 2024. Solo el Tolima; fuera de él, los límites son los del mapa base.</p>
-  <p><b>Población.</b> ${esc(POB.fuente)}. En la historia, los habitantes por zona son los que publica el SGC con el censo DANE 2018.</p>`;
+  <p><b>Población.</b> ${esc(POB.fuente)}. En la historia, los habitantes por zona son los que publica el SGC con el censo DANE 2018.</p>
+  <p><b>Relieve del mapa 3D.</b> ${Relieve.creditoLargo()}. Altura real, sin exagerar.</p>`;
 $("#bFuentes").onclick = () => $("#fuentes").showModal();
 
 // ---------- mapa ----------
@@ -67,7 +68,8 @@ const BASES = {
   topo:["Topográfico (Esri)", () => L.tileLayer(ESRI + "World_Topo_Map/MapServer/tile/{z}/{y}/{x}", {maxZoom:18, attribution:"Mapa © Esri y colaboradores"})],
   sat:["Imagen satelital (Esri)", () => L.layerGroup([L.tileLayer(ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}", {maxZoom:19, attribution:"Imágenes © Esri, Vantor, Earthstar Geographics"}),
     L.tileLayer(ESRI + "Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", {maxZoom:19})])]};
-let base = null; const ponerBase = k => { base?.remove(); base = BASES[k][1]().addTo(map); };
+let base = null, T3 = null; const BASE = {2:"osm", 3:"sat"};   // T3: el mapa 3D cuando está abierto; el 3D recuerda su propio mapa base
+const ponerBase = k => { base?.remove(); base = BASES[k][1]().addTo(map); };
 [["zCeniza", 410], ["zLahar", 415], ["zCdp", 420], ["pob", 425], ["rios", 430], ["lim", 435], ["circ", 440]].forEach(([n, z]) => { map.createPane(n).style.zIndex = z; map.getPane(n).style.pointerEvents = "none"; });
 
 const CAPA = {}, zona = Object.fromEntries(Z.zonas.map(z => [z.id, z]));
@@ -78,7 +80,8 @@ CAPA.circ = L.layerGroup(Z.circulos.map(c => L.geoJSON(c.g, {pane:"circ", intera
 
 const lienzo = p => L.canvas({pane:p, padding:.3});
 const gj = (g, st, pane, r) => L.geoJSON(g, {pane, renderer:r, interactive:false, style:st});
-{ const letreros = [], r = lienzo("rios"), nombrado = n => /^r[ií]o /i.test(n);
+const letreros = [];
+{ const r = lienzo("rios"), nombrado = n => /^r[ií]o /i.test(n);
   const rios = L.featureGroup([gj(RIOS.cuenca, {color:"#0b4f8a", weight:1.6, dashArray:"7 5", fill:false}, "rios", r),
     ...RIOS.doble.map(x => gj(x.g, {color:"#1f7ac0", weight:.8, fillColor:"#6db3e3", fillOpacity:.9}, "rios", r))]);
   const peq = L.layerGroup(RIOS.rios.filter(x => !nombrado(x.n)).map(x => gj(x.g, {color:"#2f86c8", weight:.9, opacity:.85}, "rios", r)));
@@ -116,9 +119,10 @@ const on = {mun:true, ver:true, rios:true, pob:false}; let pobMano = false;
 const ACT = {}, C = {};
 $("#capas .in").innerHTML = FILAS.map(([t, fs]) => `<h4>${t}</h4>` + fs.map(([k, s, n]) => `<label class="f"><input type="checkbox" data-k="${k}">${s}<span>${n}</span></label>`).join("")).join("") +
   `<div id="esc"><div id="escala">${POB.clases.map(([n, c]) => `<span><i style="background:rgb(${c})"></i>${n ? "&gt;" + n : "&gt;0"}</span>`).join("")}</div><small>Habitantes por celda de 100 m</small></div>
-  <h4><label for="base">Mapa base</label></h4><select id="base">${Object.entries(BASES).map(([k, [n]]) => `<option value="${k}">${n}</option>`).join("")}</select>`;
+  <h4><label for="base">Mapa base</label></h4><select id="base">${Object.entries(BASES).map(([k, [n]]) => `<option value="${k}">${n}</option>`).join("")}</select>
+  <p id="n3d" class="nota" hidden><b>Nota de esta página</b>En 3D la altura es la del terreno, a escala real. Las zonas del SGC van pegadas al relieve; no muestran espesor.</p>`;
 document.querySelectorAll("#capas input").forEach(i => { C[i.dataset.k] = i; i.onchange = () => { if (i.dataset.k === "pob") pobMano = true; on[i.dataset.k] = i.checked; pintar(); }; });
-$("#base").onchange = e => ponerBase(e.target.value);
+$("#base").onchange = e => { const k = e.target.value; BASE[T3 ? 3 : 2] = k; T3 ? T3.base(k) : ponerBase(k); };
 function pintar(){
   const z = map.getZoom();
   for (const k in CAPA) { const q = !!on[k]; C[k].checked = q;
@@ -126,13 +130,14 @@ function pintar(){
     if (q) CAPA[k].porZoom?.(z); }
   $("#esc").hidden = !on.pob;
   // con la población prendida las zonas se aclaran, para que se vean las celdas
-  for (const p of ["zCeniza", "zLahar", "zCdp"]) map.getPane(p).style.opacity = on.pob ? .6 : 1; }
+  for (const p of ["zCeniza", "zLahar", "zCdp"]) map.getPane(p).style.opacity = on.pob ? .6 : 1;
+  T3?.pintar(on); }
 map.on("zoomend", pintar);
 
 // ---------- vistas de la historia ----------
 const caja = (...ids) => ids.reduce((b, i) => b.extend(L.geoJSON(zona[i].g).getBounds()), L.latLngBounds([]));
 const VISTA = {
-  inicio:{z:[3, 4, 5, 6], b:caja(3, 5)}, volcan:{z:[], c:Z.centro, zoom:12.5}, todo:{z:[1, 2, 3, 4, 5, 6], b:caja(2, 5)},
+  inicio:{z:[3, 4, 5, 6], b:caja(3, 5)}, volcan:{z:[], c:Z.centro, zoom:12.5, zoom3:12.6, giro:45, incl:62}, todo:{z:[1, 2, 3, 4, 5, 6], b:caja(2, 5)},
   cdp:{z:[4], b:caja(4)}, lahares1:{z:[5], b:caja(5)}, lahares2:{z:[5, 6], b:caja(6)},
   cenizaalta:{z:[3], b:caja(3)}, cenizamedia:{z:[2, 3], b:caja(2)}, cenizabaja:{z:[1, 2, 3], b:caja(1)},
   viento:{z:[1, 2, 3], circ:true, b:L.geoJSON(Z.circulos.at(-1).g).getBounds()}, poblacion:{z:[3, 4, 5, 6], pob:true, b:caja(4, 5)}};
@@ -145,6 +150,7 @@ function mostrar(id){
   on.circ = !!v.circ; if (!pobMano) on.pob = !!v.pob;
   map.closePopup(); pintar(); encuadrar(v); }
 function encuadrar(v = VISTA[actual === "portada" ? "inicio" : M.caps.find(c => c.id === actual).ver]){
+  if (T3) return T3.ir({...v, caja:v.b && [[v.b.getWest(), v.b.getSouth()], [v.b.getEast(), v.b.getNorth()]]}, !quieto.matches, $("#capas").open && !celular.matches ? 276 : 0);
   const anim = !quieto.matches, o = {animate:anim, duration:1.1};
   if (v.c) return anim ? map.flyTo(v.c, v.zoom, o) : map.setView(v.c, v.zoom, {animate:false});
   const der = $("#capas").open && !celular.matches && map.getSize().x > 760 ? 290 : 14;
@@ -168,19 +174,36 @@ new ResizeObserver(() => map.invalidateSize({animate:false})).observe($("#map"))
 const enAnillo = (la, lo, r) => { let s = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [y, x] = r[i], [v, u] = r[j]; if ((y > la) !== (v > la) && lo < (u - x) * (la - y) / (v - y) + x) s = !s; } return s; };
 const dentro = (la, lo, ps) => ps.some(p => enAnillo(la, lo, p[0]) && !p.slice(1).some(h => enAnillo(la, lo, h)));
 const zPolis = Object.fromEntries(Z.zonas.map(z => [z.id, aPolis(z.g)])), cPolis = Z.circulos.map(c => ({ame:c.ame, r:(c.g.type === "LineString" ? c.g.coordinates : c.g.coordinates[0]).map(([x, y]) => [y, x])}));
-map.on("click", e => { const {lat, lng} = e.latlng, v = VER.find(v => dentro(lat, lng, v.polis)), m = MUN.find(m => dentro(lat, lng, m.polis));
+const ficha = (lat, lng) => { const v = VER.find(v => dentro(lat, lng, v.polis)), m = MUN.find(m => dentro(lat, lng, m.polis));
   const zs = [4, 5, 6, 3, 2, 1].filter(i => dentro(lat, lng, zPolis[i])), ci = cPolis.find(c => enAnillo(lat, lng, c.r));
   const nombre = i => i > 3 ? zona[i].desc : mayus(M.ceniza.t);
-  map.openPopup(L.popup({maxWidth:300, minWidth:230}).setLatLng(e.latlng).setContent(`<div class="pop">
+  return `<div class="pop">
     ${v ? `<b class="t">Vereda ${esc(v.n)}</b><p>${num(v.pob)} habitantes (GHSL 2025)</p>` : ""}
     ${m ? `<p>${v ? "Municipio: " : ""}<b${v ? "" : ' class="t"'}>${esc(m.n)}</b>${v ? ", " : "<br>"}${num(m.pob)} habitantes (GHSL 2025)</p>` : `<b class="t">Fuera del Tolima</b>`}
     ${zs.map(i => `<div class="z">${sw(i)}<div><b>${esc(zona[i].ame)}</b><br>${esc(nombre(i))}<br><small>${cita(M.zonas[i].t)} ${pg(M.zonas[i].p)}</small></div></div>`).join("") || "<p>Este punto queda fuera de las zonas del mapa del SGC.</p>"}
     ${ci ? `<div class="z"><svg class="sw" width="26" height="17" aria-hidden="true"><circle cx="13" cy="8.5" r="7" fill="none" stroke="${COLOR_AME[ci.ame]}" stroke-width="1.8" stroke-dasharray="4 2.4"/></svg><div>Círculo de ${esc(ci.ame.toLowerCase())} por ceniza y lapilli, para todas las direcciones del viento</div></div>` : ""}
-    <hr><small>${esc(M.limites.t)} ${pg(M.limites.p)}</small></div>`)); });
+    <hr><small>${esc(M.limites.t)} ${pg(M.limites.p)}</small></div>`; };
+map.on("click", e => map.openPopup(L.popup({maxWidth:300, minWidth:230}).setLatLng(e.latlng).setContent(ficha(e.latlng.lat, e.latlng.lng))));
+
+// ---------- 3D (mapa-machin-3d.js): el mismo mapa y la misma historia sobre el relieve ----------
+let abriendo = false;
+async function tresD(q){
+  if (abriendo || q === !!T3) return; const b = $("#b3d"), el = $("#map3");
+  if (q) { abriendo = true; b.disabled = true; b.textContent = "Cargando 3D…"; el.hidden = false; const c = map.getCenter();
+    try { T3 = await Machin3D.abrir({el, on, base:BASE[3], Z, RIOS, LIM, MUN, VER, POB, SIM, COLOR_AME, letreros, popup:ficha, ghsl:D + "ghsl.png", inicio:{center:[c.lng, c.lat], zoom:map.getZoom() - 1, pitch:50}}); }
+    catch (e) { console.error(e); el.hidden = true; el.innerHTML = ""; alertar("No se pudo abrir el mapa en 3D en este equipo."); }
+    abriendo = false; b.disabled = false; }
+  else { const v = T3.vista(); T3.cerrar(); T3 = null; el.hidden = true; map.setView(v.c, v.zoom, {animate:false}); }
+  $("#map").inert = !!T3; map.closePopup(); b.textContent = T3 ? "Ver en 2D" : "Ver en 3D"; $("#base").value = BASE[T3 ? 3 : 2]; $("#n3d").hidden = !T3;
+  const u = new URL(location); T3 ? u.searchParams.set("3d", "1") : u.searchParams.delete("3d"); history.replaceState(null, "", u);
+  pintar(); if (!document.body.classList.contains("solo")) encuadrar(); }
+function alertar(t){ const a = $("#aviso"); a.textContent = t; a.hidden = false; setTimeout(() => { a.hidden = true; }, 6000); }
+$("#b3d").onclick = () => tresD(!T3);
 
 $("#capas").open = !celular.matches;
 ponerBase("osm");
 const h = decodeURIComponent(location.hash.slice(1));
 if (partes.some(p => p.id === h)) irA(h); else mirar();
-window.MACHIN = {map, on, mostrar};   // para pruebas
+if (new URLSearchParams(location.search).has("3d")) tresD(true);
+window.MACHIN = {map, on, mostrar, get t3(){ return T3; }};   // para pruebas
 })();
