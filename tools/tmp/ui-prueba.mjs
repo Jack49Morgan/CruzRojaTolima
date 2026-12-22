@@ -40,14 +40,14 @@ async function run(base, tag, full){
     await p.screenshot({path:tag + "-2-recalcular.png"});
     if (!full) return;
     // stored detections survive when the loaded days no longer have them
-    await ev(() => { const v = focosL.ventana; v.all = v.all.filter(p => p.ms > Date.now() - 864e5); incGrCache = new WeakMap(); });
+    await ev(() => { const v = focosL.ventana; v.all = v.all.filter(p => p.ms > Date.now() - 864e5); });
     await log("sin datos cargados (det guardadas)", id => { const s = incStats(incFuego(id)); return {by:s?.by, todos:s?.todos?.length}; }, FID);
     await clic("auto"); await W(1500);
     console.log("##", tag, "recalcular con focos guardados", JSON.stringify(await est()));
   } catch (e) { console.log(tag, "ERROR", e.message.slice(0, 500)); await p.screenshot({path:tag + "-error.png"}); }
   return p;
 }
-await run(LIVE, "publicado", false);
+
 const p = await run("http://localhost:8000/", "rama", true);
 // burned area on San Antonio, all parts as perimeter, the new hectare options
 if (p) { const W = ms => p.waitForTimeout(ms), ev = (fn, a) => p.evaluate(fn, a), tag = "rama";

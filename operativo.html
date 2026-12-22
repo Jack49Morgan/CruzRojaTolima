@@ -3477,7 +3477,9 @@ function incStart(){
           return aviso(s0?.by?.GOES ? `«${f.n}» solo tiene detecciones GOES (${s0.by.GOES}), que no sirven para el perímetro (píxel de 2 km). Puede dibujarlo con ✏️.` : `«${f.n}» no tiene focos VIIRS ni MODIS guardados${f.ini ? ` (su primer foco fue el ${FocosFirms.fmt(Date.parse(f.ini)).slice(0, 10)}; los focos de más de 7 días solo se guardan desde esta versión)` : ""}. Puede dibujar el perímetro con ✏️.`); }
         const ar0 = incGeom(f) ? incAreaTot(f) : 0; incSetPerim(f, r.c, "focos"); delete f.perimPrev;
         (f.ups ||= []).unshift({t:new Date().toISOString(), autor:OpStore.who(), txt:`Perímetro recalculado desde ${r.n} focos VIIRS/MODIS (desde el inicio del incendio).`, s:""}); save(); incDraw();
-        toast(`Perímetro de <b>${esc(f.n)}</b> recalculado con ${r.n} ${r.n === 1 ? "foco" : "focos"} VIIRS/MODIS desde el inicio${ar0 ? ` (antes ${OpUtil.fmtA(ar0).replace(/ \(.*\)/, "")}, ahora ${OpUtil.fmtA(incAreaTot(f)).replace(/ \(.*\)/, "")})` : ""}.`, true);
+        const igual = ar0 && Math.abs(ar0 - incAreaTot(f)) < 1, q0 = incQ(f);
+        toast(igual ? `El perímetro de <b>${esc(f.n)}</b> ya era el de sus ${r.n} focos VIIRS/MODIS (${OpUtil.fmtA(ar0).replace(/ \(.*\)/, "")}): no cambia.${q0 ? " La línea roja punteada es la cicatriz del satélite, otra cosa: se quita con 🚫 No usar análisis Sentinel-2." : ""}`
+          : `Perímetro de <b>${esc(f.n)}</b> recalculado con ${r.n} ${r.n === 1 ? "foco" : "focos"} VIIRS/MODIS desde el inicio${ar0 ? ` (antes ${OpUtil.fmtA(ar0).replace(/ \(.*\)/, "")}, ahora ${OpUtil.fmtA(incAreaTot(f)).replace(/ \(.*\)/, "")})` : ""}.`, true);
         const b0 = incBounds(f); if (b0) map.fitBounds(b0.pad(.3)); };
       if (incGeom(f) || f.p || f.det?.v?.length) return hacer();
       return incTocar(`<b>${esc(f.n)}</b>: toque un foco de calor en el mapa.`, seed => { const p = incFocoCerca(seed); if (!p) return aviso("No hay un foco ahí en la ventana elegida."); f.p = [p.lat, p.lon]; hacer(); }); }
