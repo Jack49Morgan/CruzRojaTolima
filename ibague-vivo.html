@@ -14,13 +14,13 @@
      Lo "vivo": el sol y las sombras a la hora real (o la que elija), la noche con luces, y la lluvia y el viento actuales
      de Open-Meteo. -->
 <link rel="preload" href="vendor/maplibre-gl-5.24.1/maplibre-gl.js" as="script">
-<link rel="preload" href="data/ibague-vivo/ciudad.json?v=2026-12-22c" as="fetch" crossorigin>
-<link rel="preload" href="data/ibague-vivo/b/indice.json?v=2026-12-22c" as="fetch" crossorigin>
+<link rel="preload" href="data/ibague-vivo/ciudad.json?v=2026-12-22d" as="fetch" crossorigin>
+<link rel="preload" href="data/ibague-vivo/b/indice.json?v=2026-12-22d" as="fetch" crossorigin>
 <link rel="stylesheet" href="vendor/maplibre-gl-5.24.1/maplibre-gl.css">
 <script src="vendor/supabase-2.118.0.min.js"></script>
 <script src="incstore.js?v=44"></script>
 <script src="relieve.js?v=1"></script>
-<script src="ivciudad.js?v=2026-12-22c"></script>
+<script src="ivciudad.js?v=2026-12-22d"></script>
 <style>
 :root{--red:#c8102e; --navy:#0b2a5b; --sans:system-ui,-apple-system,"Segoe UI",sans-serif}
 *{box-sizing:border-box} [hidden]{display:none!important}
@@ -69,7 +69,6 @@ body.noche .btn{background:#2a3350;color:#e8ecf4;border-color:#46507a}
     <button class="btn" id="b_lluvia" title="Ver cómo se vería con lluvia fuerte">🌧️ Simular lluvia</button>
     <button class="btn" id="b_giro" title="Girar la cámara despacio">🔄 Girar</button>
     <button class="btn on" id="b_ts" title="Desenfoque arriba y abajo: la ciudad se ve como una maqueta">📷 Miniatura</button>
-    <button class="btn" id="b_trafico" title="Tráfico en tiempo real (TomTom). La clave se guarda solo en este navegador">🚗 Tráfico</button>
     <button class="btn" id="b_suelo" title="Suelo: maqueta pintada, ortofoto 2025 de la Alcaldía o mapa OSM">📷 Suelo: foto</button>
     <a class="btn" href="index.html">← Tablero</a>
   </div>
@@ -80,7 +79,7 @@ body.noche .btn{background:#2a3350;color:#e8ecf4;border-color:#46507a}
 const T0 = performance.now();
 // the browser may keep an old copy of this page (GitHub Pages lets it cache 10 min): compare with the server's copy and,
 // if this one is older, reload once (Jack 2026-12-17: "no recarga"). Change VER on every change of the page or its data.
-const VER = "2026-12-22c";
+const VER = "2026-12-22d";
 if (location.protocol === "https:") fetch(location.pathname, {cache:"no-store"}).then(r => r.text()).then(t => {
   const v = (t.match(/const VER = "([^"]+)"/) || [])[1];
   if (v && v !== VER && sessionStorage.getItem("ivRecarga") !== v) { sessionStorage.setItem("ivRecarga", v); location.reload(); }
@@ -324,39 +323,6 @@ $("#b_suelo").onclick = e => { if (!m) return; suelo = {pint:"orto", orto:"osm",
   m.setLayoutProperty("orto", "visibility", suelo === "orto" ? "visible" : "none"); m.setLayoutProperty("osm", "visibility", suelo === "osm" ? "visible" : "none");
   for (const id of ["urbano", "suelo", "aceras", "monte", "relieve"]) m.setLayoutProperty(id, "visibility", suelo === "pint" ? "visible" : "none");
   e.target.textContent = {pint:"📷 Suelo: foto", orto:"🗺️ Suelo: mapa", osm:"🧸 Suelo: maqueta"}[suelo]; aplicarHora(); };
-// 🚗 real traffic: TomTom Orbis Traffic Flow vector tiles (layer "Traffic flow", relative_speed 0..1 vs free flow,
-// road_closure). The key is NOT in the repo: Jack types it once and it stays in this browser (localStorage).
-// Tiles refresh every 5 min; source maxzoom 16 (overzoomed above) keeps requests inside TomTom's free daily allowance.
-const TT_LS = "ivTomTomKey";
-let trafico = false, ttFase = 0, ttRelojes = [];
-function ttUrl(k){ return `https://api.tomtom.com/maps/orbis/traffic/flow/vector/tile/{z}/{x}/{y}?apiVersion=2&key=${encodeURIComponent(k)}&t=${Math.floor(Date.now() / 300e3)}`; }
-function ttPoner(k){
-  const antes = "luces";
-  m.addSource("tt", {type:"vector", tiles:[ttUrl(k)], minzoom:10, maxzoom:16, attribution:"© TomTom"});
-  const filtro = ["!", ["in", ["get", "road_category"], ["literal", ["service", "track"]]]];
-  const ancho = ["interpolate", ["linear"], ["zoom"], 13, 1.5, 17, 6, 19, 12];
-  const color = ["case", ["has", "road_closure"], "#7a0019",
-    ["interpolate", ["linear"], ["coalesce", ["get", "relative_speed"], 1], 0, "#d7191c", .4, "#f07c1e", .7, "#f2c12e", .9, "#3cb371"]];
-  m.addLayer({id:"tt", type:"line", source:"tt", "source-layer":"Traffic flow", filter:filtro,
-    layout:{"line-cap":"round", "line-join":"round"}, paint:{"line-color":color, "line-width":ancho, "line-opacity":.85}}, antes);
-  // moving dashes = cars; slower roads get denser dashes (looks like a queue)
-  m.addLayer({id:"tt_autos", type:"line", source:"tt", "source-layer":"Traffic flow", filter:["all", filtro, ["!", ["has", "road_closure"]]],
-    paint:{"line-color":"#ffffff", "line-width":["interpolate", ["linear"], ["zoom"], 13, .7, 17, 2.7, 19, 5.4], "line-opacity":.9, "line-dasharray":[0, 4, 3]}}, antes);
-  m.on("error", e => { if (e.sourceId === "tt" && /40[13]/.test(String(e.error?.status || e.error?.message))) {
-    localStorage.removeItem(TT_LS); $("#t_carga").textContent = "TomTom rechazó la clave; vuelva a tocar 🚗 Tráfico"; } });
-  // dash animation: shift the pattern a step at a time (MapLibre has no dash offset)
-  const pasos = [[0, 4, 3], [.5, 4, 2.5], [1, 4, 2], [1.5, 4, 1.5], [2, 4, 1], [2.5, 4, .5], [3, 4, 0], [0, .5, 3, 3.5], [0, 1, 3, 3], [0, 1.5, 3, 2.5], [0, 2, 3, 2], [0, 2.5, 3, 1.5], [0, 3, 3, 1], [0, 3.5, 3, .5]];
-  ttRelojes.push(setInterval(() => { if (!trafico) return; ttFase = (ttFase + 1) % pasos.length; m.setPaintProperty("tt_autos", "line-dasharray", pasos[ttFase]); }, 90));
-  ttRelojes.push(setInterval(() => { if (trafico) m.getSource("tt").setTiles([ttUrl(k)]); }, 300e3));
-}
-$("#b_trafico").onclick = e => {
-  if (!m) return;
-  let k = localStorage.getItem(TT_LS);
-  if (!k) { k = (prompt("Clave de TomTom (developer.tomtom.com). Se guarda solo en este navegador:") || "").trim(); if (!k) return; localStorage.setItem(TT_LS, k); }
-  trafico = !trafico; e.target.classList.toggle("on", trafico); $("#c_tt").hidden = !trafico;
-  if (trafico && !m.getSource("tt")) ttPoner(k);
-  for (const id of ["tt", "tt_autos"]) if (m.getLayer(id)) m.setLayoutProperty(id, "visibility", trafico ? "visible" : "none");
-};
 // 📅 month for the flowering: "Este mes" follows the calendar
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 MESES.forEach((n, i) => $("#mes").add(new Option(n[0].toUpperCase() + n.slice(1), i)));

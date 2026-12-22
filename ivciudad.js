@@ -139,7 +139,7 @@ const IVCiudad = (() => {
     v_p = i_p / 32. + p; v_n = n; gl_Position = u_m * vec4(v_p, 1.);
   }`;
   const FS = `#version 300 es
-  precision highp float; uniform vec3 u_sun; uniform float u_noche; uniform int u_tipo;
+  precision highp float; uniform vec3 u_sun; uniform float u_noche; uniform int u_tipo; uniform vec3 u_cam;
   in vec3 v_p; in vec2 v_uv; in vec3 v_cw; in vec3 v_cr; in vec3 v_n; in vec3 v_c; in vec3 v_f; in float v_b; flat in int v_k; out vec4 o;
   float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   void main(){
@@ -169,8 +169,21 @@ const IVCiudad = (() => {
     } else if (k == 0) {                              // roof: a touch lighter, with a faint tile pattern
       c = min(c * 1.06, 1.) * (.96 + .04 * hash(floor(v_p.xy * .8)));
     }
-    vec3 dia = c * (amb + .55 * dif);
-    vec3 noc = c * vec3(.10, .10, .16) * (.8 + .4 * n.z) + luz * (k == 1 ? 1. : 0.);
+    // light like Living DC: warm sun (more golden when low), cool sky light from above, warm bounce from the ground below
+    vec3 V = normalize(u_cam - v_p); float dist = length(u_cam - v_p);
+    float bajo = 1. - smoothstep(.15, .7, s.z);
+    vec3 solc = mix(vec3(1.05, .98, .88), vec3(1.15, .86, .62), bajo);
+    vec3 cielo = mix(vec3(.62, .68, .78), vec3(.70, .66, .72), bajo), suelo = vec3(.55, .50, .43);
+    vec3 ambc = mix(suelo, cielo, n.z * .5 + .5) * (.78 + .1 * n.z);
+    vec3 dia = c * (ambc * .66 + solc * .72 * dif);
+    if (k == 1 && luz == vec3(0.) && c.b > c.r * .9 && v_uv.y > 3.) {   // window glass: a touch of sky reflected at grazing angles
+      float fr = pow(1. - max(dot(n, V), 0.), 3.); dia = mix(dia, cielo * 1.1, .35 * fr); }
+    if (k == 0) dia += solc * .05 * pow(max(dot(reflect(-s, n), V), 0.), 24.);   // soft sheen on roofs
+    // a little more contrast and colour (toy look), then haze far away like MapLibre's fog on the terrain
+    dia = mix(dia, dia * dia * (3. - 2. * dia), .35); float lum = dot(dia, vec3(.299, .587, .114)); dia = mix(vec3(lum), dia, 1.15);
+    float hz = smoothstep(1500., 9000., dist) * .55;
+    dia = mix(dia, vec3(.937, .910, .863), hz);    vec3 noc = c * vec3(.10, .10, .16) * (.8 + .4 * n.z) + luz * (k == 1 ? 1. : 0.);
+    noc = mix(noc, vec3(.10, .094, .22), smoothstep(1500., 9000., dist) * .5 * (k == 1 && luz != vec3(0.) ? .3 : 1.));
     o = vec4(mix(dia, noc, u_noche), 1.);
   }`;
 
@@ -301,8 +314,8 @@ const IVCiudad = (() => {
       const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); return x; };
       const prog = (vs, U, us) => { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(p);
         if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); for (const u of us) U[u] = gl.getUniformLocation(p, u); return p; };
-      PE = prog(VS_E, UE, ["u_m", "u_sun", "u_noche", "u_tipo"]);
-      PA = prog(VS_A, UA, ["u_m", "u_sun", "u_noche", "u_tipo", "u_forma", "u_flor", "u_florc"]);
+      PE = prog(VS_E, UE, ["u_m", "u_sun", "u_noche", "u_tipo", "u_cam"]);
+      PA = prog(VS_A, UA, ["u_m", "u_sun", "u_noche", "u_tipo", "u_cam", "u_forma", "u_flor", "u_florc"]);
       MOD = modelos().map(M => { const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, M.A, gl.STATIC_DRAW);
         const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, M.I, gl.STATIC_DRAW); return {vb, ib, n:M.I.length}; });
       for (const t of TES.values()) if (t.estado === "lista" && !t.g) subirGPU(t);
@@ -311,15 +324,18 @@ const IVCiudad = (() => {
     render(g, a){
       const P = a?.defaultProjectionData?.mainMatrix || a?.modelViewProjectionMatrix || a;
       const primera = !LASTP; LASTP = Float64Array.from(P); if (primera) setTimeout(revisar, 0);
+      // camera position (mercator) = the centre of the near plane, for the haze and the reflections
+      const inv = invertir(LASTP), q = [0, 1, 2, 3].map(r => inv[8 + r] * -1 + inv[12 + r]), cam = [q[0] / q[3], q[1] / q[3], q[2] / q[3]];
+      const camLocal = gm => { const s = gm[0]; return new Float32Array([(cam[0] - gm[12]) / s, -(cam[1] - gm[13]) / s, (cam[2] - gm[14]) / s]); };
       gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND);
       gl.useProgram(PE); gl.uniform3fv(UE.u_sun, sun); gl.uniform1f(UE.u_noche, noche); gl.uniform1i(UE.u_tipo, 0);
       for (const t of DIBUJAR) { if (!t.g) continue; t.M = mult(P, t.g.model);
-        gl.uniformMatrix4fv(UE.u_m, false, new Float32Array(t.M));
+        gl.uniformMatrix4fv(UE.u_m, false, new Float32Array(t.M)); gl.uniform3fv(UE.u_cam, camLocal(t.g.model));
         gl.bindVertexArray(t.g.vao); gl.drawElements(gl.TRIANGLES, t.g.n, t.g.tipoI, 0); }
       gl.useProgram(PA); gl.uniform3fv(UA.u_sun, sun); gl.uniform1f(UA.u_noche, noche); gl.uniform1i(UA.u_tipo, 1);
       gl.uniform1fv(UA.u_flor, floresMes(mesAct)); gl.uniform3fv(UA.u_florc, FLORC);
       for (const t of DIBUJAR) { if (!t.g || !t.g.arb.length) continue;
-        gl.uniformMatrix4fv(UA.u_m, false, new Float32Array(t.M || mult(P, t.g.model)));
+        gl.uniformMatrix4fv(UA.u_m, false, new Float32Array(t.M || mult(P, t.g.model))); gl.uniform3fv(UA.u_cam, camLocal(t.g.model));
         for (const A of t.g.arb) { gl.uniform1i(UA.u_forma, A.f); gl.bindVertexArray(A.vao); gl.drawElementsInstanced(gl.TRIANGLES, MOD[A.f].n, gl.UNSIGNED_SHORT, 0, A.cnt); } }
       gl.bindVertexArray(null);
     }};
