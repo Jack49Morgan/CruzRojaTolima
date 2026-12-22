@@ -80,29 +80,19 @@ CAPA.circ = L.layerGroup(Z.circulos.map(c => L.geoJSON(c.g, {pane:"circ", intera
 
 const lienzo = p => L.canvas({pane:p, padding:.3});
 const gj = (g, st, pane, r) => L.geoJSON(g, {pane, renderer:r, interactive:false, style:st});
-const letreros = [];
+const {VER, MUN, letreros} = Machin3D.datos(RIOS, LIM), aPolis = Machin3D.aPolis;
 { const r = lienzo("rios"), nombrado = n => /^r[ií]o /i.test(n);
   const rios = L.featureGroup([gj(RIOS.cuenca, {color:"#0b4f8a", weight:1.6, dashArray:"7 5", fill:false}, "rios", r),
     ...RIOS.doble.map(x => gj(x.g, {color:"#1f7ac0", weight:.8, fillColor:"#6db3e3", fillOpacity:.9}, "rios", r))]);
   const peq = L.layerGroup(RIOS.rios.filter(x => !nombrado(x.n)).map(x => gj(x.g, {color:"#2f86c8", weight:.9, opacity:.85}, "rios", r)));
   L.layerGroup(RIOS.rios.filter(x => nombrado(x.n)).map(x => gj(x.g, {color:"#0f64ad", weight:2.4}, "rios", r))).addTo(rios);
-  // un nombre por río, en la mitad de su tramo más largo (no en los que solo asoman en el borde de la cuenca)
-  const largo = l => l.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - l[i][0], p[1] - l[i][1]), 0), rot = L.layerGroup();
-  for (const x of RIOS.rios.filter(x => nombrado(x.n))) { const ls = x.g.type === "LineString" ? [x.g.coordinates] : x.g.coordinates, m = ls.reduce((a, b) => largo(b) > largo(a) ? b : a);
-    if (ls.reduce((s, l) => s + largo(l), 0) < .05) continue;
-    let r = largo(m) / 2, i = 1; for (; i < m.length - 1; i++) { r -= Math.hypot(m[i][0] - m[i - 1][0], m[i][1] - m[i - 1][1]); if (r <= 0) break; }
-    letreros.push({n:x.n, largo:ls.reduce((s, l) => s + largo(l), 0), ll:[m[i][1], m[i][0]]}); }
-  letreros.sort((a, b) => b.largo - a.largo);
+  const rot = L.layerGroup();
   // si dos nombres se montan, queda el del río más largo
   const ponerLetreros = () => { rot.clearLayers(); const ya = [];
     for (const x of letreros) { const q = map.project(x.ll); if (ya.some(p => Math.abs(p.x - q.x) < 95 && Math.abs(p.y - q.y) < 16)) continue; ya.push(q);
       L.marker(x.ll, {interactive:false, keyboard:false, icon:L.divIcon({className:"rio", iconSize:[0, 0], html:`<span>${esc(x.n)}</span>`})}).addTo(rot); } };
   CAPA.rios = L.layerGroup([rios]); CAPA.rios.porZoom = z => { ponerLetreros(); for (const [l, ok] of [[peq, z >= 10], [rot, z >= 10]]) ok ? CAPA.rios.addLayer(l) : CAPA.rios.removeLayer(l); }; }
 
-function decPoly(s){ const out = []; let i = 0, x = 0, y = 0; const nx = () => { let r = 0, sh = 0, b; do { b = s.charCodeAt(i++) - 63; r |= (b & 31) << sh; sh += 5; } while (b >= 32); return r & 1 ? ~(r >> 1) : r >> 1; };
-  while (i < s.length) { y += nx(); x += nx(); out.push([y / 1e4, x / 1e4]); } return out; }
-const aPolis = g => (g.type === "Polygon" ? [g.coordinates] : g.coordinates).map(p => p.map(r => r.map(([x, y]) => [y, x])));
-const VER = LIM.v.map(([m, n, ps], i) => ({n:n.trim(), m:LIM.vm[m], pob:LIM.vp[i], polis:ps.map(p => p.map(decPoly))})), MUN = LIM.mun.map(([n, pob, g]) => ({n, pob, polis:aPolis(g)}));
 const rLim = lienzo("lim");
 CAPA.mun = L.layerGroup([gj(LIM.dep, {color:"#0b2a5b", weight:3, fill:false}, "lim", rLim), ...MUN.map(m => L.polygon(m.polis, {pane:"lim", renderer:rLim, interactive:false, color:"#0b2a5b", weight:1.3, opacity:.85, fill:false}))]);
 const lineasVer = L.layerGroup(VER.map(v => L.polygon(v.polis, {pane:"lim", renderer:rLim, interactive:false, color:"#5b3f8c", weight:.9, opacity:.8, fill:false})));
@@ -120,8 +110,9 @@ const ACT = {}, C = {};
 $("#capas .in").innerHTML = FILAS.map(([t, fs]) => `<h4>${t}</h4>` + fs.map(([k, s, n]) => `<label class="f"><input type="checkbox" data-k="${k}">${s}<span>${n}</span></label>`).join("")).join("") +
   `<div id="esc"><div id="escala">${POB.clases.map(([n, c]) => `<span><i style="background:rgb(${c})"></i>${n ? "&gt;" + n : "&gt;0"}</span>`).join("")}</div><small>Habitantes por celda de 100 m</small></div>
   <h4><label for="base">Mapa base</label></h4><select id="base">${Object.entries(BASES).map(([k, [n]]) => `<option value="${k}">${n}</option>`).join("")}</select>
+  <label class="f" id="fsolo" hidden><input type="checkbox" id="solorel"><span>Solo el relieve, sin alrededores</span></label>
   <p id="n3d" class="nota" hidden><b>Nota de esta página</b>En 3D la altura es la del terreno, a escala real. Las zonas del SGC van pegadas al relieve; no muestran espesor.</p>`;
-document.querySelectorAll("#capas input").forEach(i => { C[i.dataset.k] = i; i.onchange = () => { if (i.dataset.k === "pob") pobMano = true; on[i.dataset.k] = i.checked; pintar(); }; });
+document.querySelectorAll("#capas input[data-k]").forEach(i => { C[i.dataset.k] = i; i.onchange = () => { if (i.dataset.k === "pob") pobMano = true; on[i.dataset.k] = i.checked; pintar(); }; });
 $("#base").onchange = e => { const k = e.target.value; BASE[T3 ? 3 : 2] = k; T3 ? T3.base(k) : ponerBase(k); };
 function pintar(){
   const z = map.getZoom();
@@ -151,9 +142,9 @@ function mostrar(id){
   map.closePopup(); pintar(); encuadrar(v); }
 const vistaDe = id => VISTA[id === "portada" ? "inicio" : M.caps.find(c => c.id === id).ver];
 const a3 = v => ({...v, caja:v.b && [[v.b.getWest(), v.b.getSouth()], [v.b.getEast(), v.b.getNorth()]]}), der3 = () => $("#capas").open && !celular.matches ? 276 : 0;
-// las dos vistas distintas que siguen en la historia
+// las cinco vistas distintas que siguen en la historia
 let espera3 = 0; function adelantar(){ clearTimeout(espera3); espera3 = setTimeout(() => { if (!T3) return; const ids = partes.map(p => p.id), vs = [vistaDe(actual)];
-  for (const id of ids.slice(ids.indexOf(actual) + 1)) { const v = vistaDe(id); if (vs.length < 3 && !vs.includes(v)) vs.push(v); } T3.adelantar(vs.slice(1).map(a3), der3()); }, quieto.matches ? 600 : 2400); }
+  for (const id of ids.slice(ids.indexOf(actual) + 1)) { const v = vistaDe(id); if (vs.length < 6 && !vs.includes(v)) vs.push(v); } T3.adelantar(vs.slice(1).map(a3), der3()); }, quieto.matches ? 600 : 2400); }
 function encuadrar(v = vistaDe(actual)){
   if (T3) { T3.ir(a3(v), !quieto.matches, der3()); return adelantar(); }
   const anim = !quieto.matches, o = {animate:anim, duration:1.1};
@@ -197,21 +188,23 @@ async function tresD(q){
   if (q) { abriendo = true; b.disabled = true; b.textContent = "Cargando 3D…"; el.hidden = false; el.classList.remove("listo");
     try { const id = actual; T3 = await Machin3D.abrir({el, on, base:BASE[3], Z, RIOS, LIM, MUN, VER, POB, SIM, COLOR_AME, letreros, popup:ficha, ghsl:D + "ghsl.png", 
         vista:a3(vistaDe(id)), der:der3(), avance:p => { b.textContent = `Cargando 3D… ${Math.round(p * 100)} %`; }});
+      if ($("#solorel").checked) await T3.aislar(true);
       el.classList.add("listo"); if (id !== actual) encuadrar(); else adelantar(); }
     catch (e) { console.error(e); el.hidden = true; el.innerHTML = ""; alertar("No se pudo abrir el mapa en 3D en este equipo."); }
     abriendo = false; b.disabled = false; }
   else { const v = T3.vista(); T3.cerrar(); T3 = null; el.hidden = true; el.classList.remove("listo"); map.setView(v.c, v.zoom, {animate:false}); }
-  $("#map").inert = !!T3; map.closePopup(); b.textContent = T3 ? "Ver en 2D" : "Ver en 3D"; $("#base").value = BASE[T3 ? 3 : 2]; $("#n3d").hidden = !T3;
+  $("#map").inert = !!T3; map.closePopup(); b.textContent = T3 ? "Ver en 2D" : "Ver en 3D"; $("#base").value = BASE[T3 ? 3 : 2]; $("#n3d").hidden = $("#fsolo").hidden = !T3;
   const u = new URL(location); T3 ? u.searchParams.set("3d", "1") : u.searchParams.delete("3d"); history.replaceState(null, "", u);
   pintar(); if (!T3 && !document.body.classList.contains("solo")) encuadrar(); }
 function alertar(t){ const a = $("#aviso"); a.textContent = t; a.hidden = false; setTimeout(() => { a.hidden = true; }, 6000); }
 $("#b3d").onclick = () => tresD(!T3);
+$("#solorel").onchange = e => T3?.aislar(e.target.checked);
 
 $("#capas").open = !celular.matches;
 ponerBase("osm");
 const h = decodeURIComponent(location.hash.slice(1));
 if (partes.some(p => p.id === h)) irA(h); else mirar();
 if (new URLSearchParams(location.search).has("3d")) tresD(true);
-else setTimeout(() => Machin3D.preparar(), 2500);   // el botón «Ver en 3D» abre casi de inmediato
+else setTimeout(() => Machin3D.preparar(BASE[3]), 1200);   // el botón «Ver en 3D» abre casi de inmediato
 window.MACHIN = {map, on, mostrar, get t3(){ return T3; }};   // para pruebas
 })();

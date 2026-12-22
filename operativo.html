@@ -724,14 +724,14 @@ $("#newplan").onclick = async () => {
 
 // ---------- 🌋 simulacro ----------
 let simP = null;
-const simScript = () => simP ||= new Promise((ok, no) => { const s = document.createElement("script"); s.src = "simulacro-machin.js?v=1"; s.onload = ok; s.onerror = () => { simP = null; s.remove(); no(new Error("sin conexión")); }; document.head.append(s); });
+const simScript = () => simP ||= new Promise((ok, no) => { const s = document.createElement("script"); s.src = "simulacro-machin.js?v=2"; s.onload = ok; s.onerror = () => { simP = null; s.remove(); no(new Error("sin conexión")); }; document.head.append(s); });
 async function simStart(){
   if (EMBED) return;   // el archivo .html exportado lleva el plan, no el simulacro
   try { await simScript(); const nuevo = !D().vista;
     // al recargar la página no vuelve a arrancar solo
     const jugar = QS.get("jugar") === "1"; if (jugar) { const u = new URL(location); u.searchParams.delete("jugar"); history.replaceState(null, "", u); }
     $("#side").classList.add("min"); sideTxt();   // el mapa manda; las herramientas se abren con ▸
-    SIM = await SimMachin.abrir({map, sim:D().simulacro, editar:canEdit, guardar:() => save(), elementos:() => D().elementos, nombre:elemLabel, jugar});
+    SIM = await SimMachin.abrir({map, sim:D().simulacro, editar:canEdit, guardar:() => save(), elementos:() => D().elementos, nombre:elemLabel, jugar, enlace:canEdit});
     map.invalidateSize({animate:false}); if (nuevo) map.fitBounds(SIM.encuadre, {paddingTopLeft:[50, matchMedia(APILADO).matches ? 50 : 110], paddingBottomRight:[10, 110], animate:false}); legend(); }
   catch (e) { console.error(e); toast("No se pudo cargar el simulacro: " + esc(e.message)); }
 }
