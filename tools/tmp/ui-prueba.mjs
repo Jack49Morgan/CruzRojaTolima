@@ -12,8 +12,17 @@ const out = await r.evaluate(() => {
   const det = sr.map(f => { const g = incGrupo(f) || [], c = incCentro(f), s = incStats(f);
     const near = all.filter(p => p.fam !== "GOES" && incM(p, {lat:c[0], lon:c[1]}) < 15000).map(p => ({fam:p.fam, sat:p.sat, t:new Date(p.ms).toISOString().slice(0, 16), lat:p.lat, lon:p.lon, frp:p.frp, enGrupo:g.includes(p),
       dCentro:Math.round(incM(p, {lat:c[0], lon:c[1]})), dGrupo:Math.round(Math.min(...g.filter(q => q !== p && q.fam !== "GOES").map(q => incM(p, q)), 1e9))}));
-    return {id:f.id, n:f.n, est:f.est, ini:f.ini, ext:f.ext, perim:f.perim, p:f.p, centro:c, anillos:incAnillos(f).map(a => a.length), det:f.det, by:s?.by, grupo:g.filter(p => p.fam !== "GOES").map(p => [p.fam, p.sat, new Date(p.ms).toISOString().slice(0, 16), p.lat, p.lon]), near}; });
+    return {quemaKeys:f.quema ? Object.keys(f.quema) : null, metodo:f.quema?.metodo ? JSON.stringify(f.quema.metodo).slice(0, 3000) : null, ups:(f.ups || []).map(u => u.t.slice(0, 16) + " " + u.txt.slice(0, 160)), id:f.id, n:f.n, est:f.est, ini:f.ini, ext:f.ext, perim:f.perim, p:f.p, centro:c, anillos:incAnillos(f).map(a => a.length), det:f.det, by:s?.by, grupo:g.filter(p => p.fam !== "GOES").map(p => [p.fam, p.sat, new Date(p.ms).toISOString().slice(0, 16), p.lat, p.lon]), near}; });
   return {desde:new Date(desde).toISOString(), win:v ? [new Date(v.from).toISOString(), new Date(v.to).toISOString()] : null, nAll:all.length, modisTotal:all.filter(p => p.fam === "MODIS").length, lista, det};
 });
 console.log("##", JSON.stringify(out, null, 1));
+const G = "https://maps.effis.emergency.copernicus.eu/gwis";
+const cap = await (await fetch(G + "?service=WFS&request=GetCapabilities&version=2.0.0")).text();
+const capas = [...cap.matchAll(/<Name>([^<]+)<\/Name>/g)].map(m => m[1]).filter(n => /hs|hotspot|fire|ba\./i.test(n));
+console.log("## capas", capas.join(" "));
+for (const c of capas.filter(n => /hs/i.test(n))) {
+  const u = G + "?service=WFS&version=2.0.0&request=GetFeature&typeNames=" + c + "&bbox=3.5,-75.55,3.8,-75.25,urn:ogc:def:crs:EPSG::4326&count=200";
+  try { const t = await (await fetch(u)).text(); const n = (t.match(/<wfs:member>/g) || []).length; console.log("## WFS", c, n, t.slice(0, 200).replace(/\s+/g, " "));
+    if (n) console.log("## ejemplo", c, t.split("<wfs:member>").slice(1, 40).map(x => x.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 260)).join("\n")); } catch (e) { console.log("## WFS", c, "error", e.message); }
+}
 await b.close();
