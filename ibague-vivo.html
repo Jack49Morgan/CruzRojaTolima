@@ -13,15 +13,14 @@
      Alcaldía, tools/ibague_vivo.py) que la tarjeta gráfica levanta en 3D, sobre un mapa base OSM estilizado y el relieve.
      Lo "vivo": el sol y las sombras a la hora real (o la que elija), la noche con luces, y la lluvia y el viento actuales
      de Open-Meteo. -->
-<link rel="preload" href="data/ibague-vivo/comuna1.json?v=2026-12-22b" as="fetch" crossorigin>
 <link rel="preload" href="vendor/maplibre-gl-5.24.1/maplibre-gl.js" as="script">
-<link rel="preload" href="data/ibague-vivo/arboles1.bin?v=2026-12-22b" as="fetch" crossorigin>
-<link rel="preload" href="data/ibague-vivo/ciudad.json?v=2026-12-22b" as="fetch" crossorigin>
+<link rel="preload" href="data/ibague-vivo/ciudad.json?v=2026-12-22c" as="fetch" crossorigin>
+<link rel="preload" href="data/ibague-vivo/b/indice.json?v=2026-12-22c" as="fetch" crossorigin>
 <link rel="stylesheet" href="vendor/maplibre-gl-5.24.1/maplibre-gl.css">
 <script src="vendor/supabase-2.118.0.min.js"></script>
 <script src="incstore.js?v=44"></script>
 <script src="relieve.js?v=1"></script>
-<script src="ivciudad.js?v=2026-12-22b"></script>
+<script src="ivciudad.js?v=2026-12-22c"></script>
 <style>
 :root{--red:#c8102e; --navy:#0b2a5b; --sans:system-ui,-apple-system,"Segoe UI",sans-serif}
 *{box-sizing:border-box} [hidden]{display:none!important}
@@ -56,7 +55,7 @@ body.noche .btn{background:#2a3350;color:#e8ecf4;border-color:#46507a}
 </style>
 </head>
 <body>
-<div id="map"></div><div class="ts" id="ts1"></div><div class="ts" id="ts2"></div><div id="night"></div><div id="vin"></div><canvas id="rain"></canvas>
+<div id="map" style="visibility:hidden"></div><div class="ts" id="ts1"></div><div class="ts" id="ts2"></div><div id="night"></div><div id="vin"></div><canvas id="rain"></canvas>
 <div id="gate" class="card" hidden></div>
 <div id="hud" class="card" hidden>
   <h1>Ibagué Vivo</h1>
@@ -81,7 +80,7 @@ body.noche .btn{background:#2a3350;color:#e8ecf4;border-color:#46507a}
 const T0 = performance.now();
 // the browser may keep an old copy of this page (GitHub Pages lets it cache 10 min): compare with the server's copy and,
 // if this one is older, reload once (Jack 2026-12-17: "no recarga"). Change VER on every change of the page or its data.
-const VER = "2026-12-22b";
+const VER = "2026-12-22c";
 if (location.protocol === "https:") fetch(location.pathname, {cache:"no-store"}).then(r => r.text()).then(t => {
   const v = (t.match(/const VER = "([^"]+)"/) || [])[1];
   if (v && v !== VER && sessionStorage.getItem("ivRecarga") !== v) { sessionStorage.setItem("ivRecarga", v); location.reload(); }
@@ -91,12 +90,11 @@ const CEN = [-75.2495, 4.4485];
 // 🧸 ciudad de juguete (Jack 2026-12-18, como Living DC y el video "The North Wind Goes South"): cada bloque del catastro lleva el
 // color de su techo en el modelo 3D de la Alcaldía (tools/ibague_vivo_colores.py), fachadas claras pintadas, árboles redondos
 // del Censo de Arbolado (ivciudad.js) y desenfoque de miniatura.
-// 🏙️ whole city (Jack 2026-12-22): data/ibague-vivo/ciudad.json lists the 13 comunas (outline, bbox); each one has its own
-// comunaN.json (buildings), arbolesN.bin + arboles-infoN.json (census trees) and sueloN.json (painted ground), loaded as
-// the camera gets near (tools/ibague_vivo_ciudad.py, ibague_vivo_arboles.py, ibague_vivo_suelo.py). At most MAXC stay loaded.
-const DAT = "data/ibague-vivo/", MAXC = 4; let NARB = 0, NEDIF = 0;
-const ciudadP = fetch(DAT + "ciudad.json?v=2026-12-22b").then(r => r.json());
-const c1P = fetch(DAT + "comuna1.json?v=2026-12-22b").then(r => r.json());   // the first view is Comuna 1
+// 🏙️ whole city (Jack 2026-12-22), streamed in small tiles like Living DC (Jack 2026-12-22: "very slow loading"):
+// buildings and trees in data/ibague-vivo/b/ (tools/ibague_vivo_bloques.py, drawn by ivciudad.js), painted ground and fallen
+// petals as vector tiles in data/ibague-vivo/s/ (tools/ibague_vivo_suelo_mvt.js). Only what is on screen loads.
+const DAT = "data/ibague-vivo/";
+const ciudadP = fetch(DAT + "ciudad.json?v=" + VER).then(r => r.json());
 const mlP = new Promise((ok, no) => { const s = document.createElement("script"); s.src = "vendor/maplibre-gl-5.24.1/maplibre-gl.js"; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
 
 // ---------- sun (NOAA approximation): altitude and azimuth in degrees, for a Date ----------
@@ -141,6 +139,8 @@ let suelo = "pint";
 // 🗺️ painted ground (Living DC style): lots, parks and streams from the Alcaldía (tools/ibague_vivo_suelo.py); streets are the gaps
 const SUELO_C = {dia:{calle:"#8f8b84", lote:["#cdc5b3", "#c9c1ae", "#d2cab8", "#c6bfae"], parque:"#a3b57c", verde:"#adbb85", bosque:"#869b68", agua:"#5f8e99", acera:"#bdb5a6"},
   noche:{calle:"#2a2118", lote:["#2c2824", "#2a2622", "#2e2a26", "#28241f"], parque:"#1c261b", verde:"#1e281c", bosque:"#141e14", agua:"#14202c", acera:"#3a3229"}};
+// the lots come in from zoom 14 (lighter far view): below it the urban area is plain light ground, above it asphalt between the lots
+function urbanoColor(P){ return ["step", ["zoom"], P.lote[0], 14, P.calle]; }
 function sueloColor(P){ return ["match", ["get", "k"], "lote", ["match", ["get", "v"], 0, P.lote[0], 1, P.lote[1], 2, P.lote[2], P.lote[3]],
   "parque", P.parque, "verde", P.verde, "bosque", P.bosque, "agua", P.agua, P.lote[0]]; }
 let m = null, horaFija = null, lluviaSim = false, clima = null, giro = false;
@@ -165,7 +165,7 @@ function aplicarHora(){
   const P = noche ? NOCHE : DIA;
   const SC = noche ? SUELO_C.noche : SUELO_C.dia;
   m.setPaintProperty("fondo", "background-color", suelo === "pint" ? SC.calle : P.bg);
-  m.setPaintProperty("urbano", "fill-color", urbanoColor()); m.setPaintProperty("suelo", "fill-color", sueloColor(SC)); m.setPaintProperty("aceras", "line-color", SC.acera);
+  m.setPaintProperty("urbano", "fill-color", urbanoColor(SC)); m.setPaintProperty("suelo", "fill-color", sueloColor(SC)); m.setPaintProperty("aceras", "line-color", SC.acera);
   // 🌄 the mountains around the city: deep green like Jack's photos by day, almost black at night
   // night like Jack's reel (2026-12-22): mountains a dark blue silhouette under an indigo sky with a pink glow on the horizon
   m.setPaintProperty("monte", "fill-color", noche ? "#10162a" : crep ? "#557a34" : "#4d7d2c");
@@ -214,7 +214,6 @@ function lluvia(){
 }
 
 async function abrir(){
-  $("#hud").hidden = $("#foot").hidden = false;
   await mlP;
   const base = location.href.replace(/[?#].*$/, "").replace(/[^/]*$/, "");
   m = new maplibregl.Map({container:"map", center:[-75.2424, 4.4447], zoom:16.4, pitch:55, bearing:-25, maxPitch:80, minZoom:12, attributionControl:false,
@@ -231,20 +230,25 @@ async function abrir(){
   m.setTerrain({source:"dem", exaggeration:1});
   const mundo = {type:"Feature", geometry:{type:"Polygon", coordinates:[[[-76, 3.8], [-74.5, 3.8], [-74.5, 5], [-76, 5], [-76, 3.8]]]}};
   const urbano = {type:"FeatureCollection", features:C.comunas.map(c => ({type:"Feature", properties:{n:c.n}, geometry:c.g}))};
-  const vacio = {type:"FeatureCollection", features:[]};
   // 🌄 mountains: green fill + hillshade of the same relief; the urban area on top (asphalt = streets between the lots)
   m.addSource("mundo", {type:"geojson", data:mundo}); m.addLayer({id:"monte", type:"fill", source:"mundo", paint:{"fill-color":"#4d7d2c"}});
   m.addLayer({id:"relieve", type:"hillshade", source:"demh", paint:{"hillshade-exaggeration":.75, "hillshade-shadow-color":"#16300d", "hillshade-highlight-color":"#b5d17c", "hillshade-accent-color":"#2c4d1c"}});
   m.addLayer({id:"osm", type:"raster", source:"osm", layout:{visibility:"none"}, paint:{"raster-saturation":DIA.sat, "raster-contrast":-.1, "raster-brightness-min":DIA.bmin, "raster-fade-duration":0}});
   m.addLayer({id:"orto", type:"raster", source:"orto", layout:{visibility:"none"}, paint:{"raster-saturation":.25, "raster-contrast":.08, "raster-fade-duration":0}});
   m.addSource("urbano", {type:"geojson", data:urbano});
-  m.addLayer({id:"urbano", type:"fill", source:"urbano", paint:{"fill-color":SUELO_C.dia.calle}});
-  m.addSource("suelo", {type:"geojson", data:vacio});
-  m.addLayer({id:"suelo", type:"fill", source:"suelo", paint:{"fill-color":sueloColor(SUELO_C.dia), "fill-antialias":true}});
-  m.addLayer({id:"aceras", type:"line", source:"suelo", filter:["==", ["get", "k"], "lote"], paint:{"line-color":SUELO_C.dia.acera, "line-width":["interpolate", ["linear"], ["zoom"], 15, .3, 18, 1.6]}});
+  m.addLayer({id:"urbano", type:"fill", source:"urbano", paint:{"fill-color":urbanoColor(SUELO_C.dia)}});
+  // painted ground + fallen petals: gzip vector tiles (GitHub Pages does not compress .pbf), unzipped by the ivs:// protocol
+  if (!window.__ivs) { window.__ivs = 1; maplibregl.addProtocol("ivs", async (p, ac) => {
+    const r = await fetch(p.url.replace("ivs://", base), {signal:ac.signal}); if (!r.ok) return {data:new ArrayBuffer(0)};
+    let b = await r.arrayBuffer(); const u = new Uint8Array(b, 0, 2);
+    if (u[0] === 0x1f && u[1] === 0x8b) b = await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+    return {data:b}; }); }
+  m.addSource("suelo", {type:"vector", tiles:[`ivs://${DAT}s/{z}/{x}/{y}.pbf?v=${VER}`], minzoom:12, maxzoom:16, bounds:[-75.33, 4.38, -75.08, 4.52]});
+  m.addLayer({id:"suelo", type:"fill", source:"suelo", "source-layer":"suelo", paint:{"fill-color":sueloColor(SUELO_C.dia), "fill-antialias":true}});
+  m.addLayer({id:"aceras", type:"line", source:"suelo", "source-layer":"suelo", minzoom:14, filter:["==", ["get", "k"], "lote"], paint:{"line-color":SUELO_C.dia.acera, "line-width":["interpolate", ["linear"], ["zoom"], 15, .3, 18, 1.6]}});
   // 🌸 fallen petals, draped on the terrain like the ground paint (so they lie exactly on it)
-  m.addSource("petalos", {type:"geojson", data:vacio});
-  m.addLayer({id:"petalos", type:"circle", source:"petalos", minzoom:16, paint:{"circle-color":["get", "c"], "circle-pitch-alignment":"map", "circle-pitch-scale":"map",
+  const pc = ["match", ["get", "g"]]; for (let g = 1; g <= 11; g++) pc.push(g, `rgb(${IVCiudad.floracion(g).c.join(",")})`); pc.push("#e576b8");
+  m.addLayer({id:"petalos", type:"circle", source:"suelo", "source-layer":"petalos", minzoom:16, paint:{"circle-color":pc, "circle-pitch-alignment":"map", "circle-pitch-scale":"map",
     "circle-radius":["interpolate", ["exponential", 2], ["zoom"], 16, .35, 20, 5.5], "circle-opacity":0, "circle-blur":.3}});
   m.addLayer({id:"borde", type:"line", source:"urbano", paint:{"line-color":"#c8102e", "line-width":1.2, "line-opacity":.35, "line-dasharray":[3, 2]}});
   // 🛣️ street names (Nomenclatura vial, MIVUC) + night street lights along them
@@ -263,41 +267,13 @@ async function abrir(){
   aplicarMes(); m.on("click", clicArbol);
   let mm = 0; m.on("mousemove", e => { if (performance.now() - mm < 80) return; mm = performance.now(); m.getCanvas().style.cursor = IVCiudad.arbolEn(e.point.x, e.point.y) != null ? "pointer" : ""; });
   aplicarHora();
-  m.on("moveend", revisar); await revisar();
-  m.once("idle", () => { $("#t_carga").textContent = `lista en ${((performance.now() - T0) / 1000).toFixed(1)} s · ${estado()}`; });
+  let tot = null, listo = false;
+  const contar = () => { if (!tot) return; const e = IVCiudad.estado();
+    $("#t_carga").textContent = (e.bajando ? `cargando ${e.bajando} sector${e.bajando > 1 ? "es" : ""}… · ` : listo ? "" : "") + `${tot.edificios.toLocaleString("es-CO")} edificios · ${tot.arboles.toLocaleString("es-CO")} árboles del censo`; };
+  tot = await IVCiudad.iniciar(m, base + DAT + "b/", VER, "luces", contar); contar();
+  const espera = () => IVCiudad.estado().bajando ? m.once("idle", espera) : (listo = true, console.log("ivlista", performance.now() - T0), $("#t_carga").textContent = `lista en ${((performance.now() - T0) / 1000).toFixed(1)} s · ${tot.edificios.toLocaleString("es-CO")} edificios · ${tot.arboles.toLocaleString("es-CO")} árboles del censo`);
+  m.once("idle", espera);
 }
-// ---------- comunas loaded as the camera gets near ----------
-const CARG = new Map();   // n -> {capa, suelo, petalos, edif, arb}
-let cola = Promise.resolve();
-function estado(){ return `${CARG.size} de 13 comunas · ${NEDIF.toLocaleString("es-CO")} edificios · ${NARB.toLocaleString("es-CO")} árboles del censo`; }
-function distKm(c, [lon, lat]){ const [x0, y0, x1, y1] = c.b, dx = Math.max(x0 - lon, 0, lon - x1) * 111, dy = Math.max(y0 - lat, 0, lat - y1) * 111; return Math.hypot(dx, dy); }
-async function revisar(){
-  const C = await ciudadP, cen = m.getCenter().toArray(), z = m.getZoom();
-  const radio = z >= 16 ? .3 : z >= 15 ? 1.5 : z >= 14 ? 3 : 5;   // km around the centre of the view (few comunas when close)
-  const quiero = C.comunas.map(c => [c, distKm(c, cen)]).filter(([, d]) => d <= radio).sort((a, b) => a[1] - b[1]).slice(0, MAXC).map(([c]) => c.n);
-  for (const n of quiero) if (!CARG.has(n)) { CARG.set(n, null); cola = cola.then(() => cargar(n)).catch(e => { console.warn(e); CARG.delete(n); }); }
-  // forget comunas far away once too many are loaded
-  if (CARG.size > MAXC) for (const [n, x] of [...CARG].filter(([n]) => !quiero.includes(n))) { if (!x || CARG.size <= MAXC) continue; quitar(n); }
-  return cola;
-}
-async function cargar(n){
-  $("#t_carga").textContent = `cargando comuna ${n}…`;
-  const v = "?v=" + VER, d = n === 1 ? await c1P : await fetch(DAT + `comuna${n}.json` + v).then(r => r.json());
-  const sP = fetch(DAT + `suelo${n}.json` + v).then(r => r.json()).catch(() => ({features:[]}));
-  const info = await IVCiudad.poner(m, d, d.p.map((q, i) => juguete(d.c?.[i], Math.round(q[2][0][0] / 40) * 7919 + Math.round(q[2][0][1] / 40))), DAT + `arboles${n}.bin` + v, String(n), "luces");
-  const x = {capa:info.id, suelo:(await sP).features, petalos:info.petalos.features, edif:d.p.length, arb:info.arboles};
-  if (!CARG.has(n)) { m.removeLayer(info.id); return; }   // dropped while loading
-  CARG.set(n, x); NEDIF += x.edif; NARB += x.arb; unir(); aplicarHora(); aplicarMes();
-  $("#t_carga").textContent = estado();
-}
-function quitar(n){ const x = CARG.get(n); CARG.delete(n); if (!x) return; if (m.getLayer(x.capa)) m.removeLayer(x.capa); NEDIF -= x.edif; NARB -= x.arb; unir(); }
-function urbanoColor(){   // loaded comunas: asphalt between the lots; the others a plain light ground until they load
-  const SC = document.body.classList.contains("noche") ? SUELO_C.noche : SUELO_C.dia, ns = [...CARG].filter(([, x]) => x).map(([n]) => n);
-  return ["case", ["in", ["get", "n"], ["literal", ns]], SC.calle, SC.lote[0]]; }
-function unir(){ const L = [...CARG.values()].filter(Boolean); m.setPaintProperty("urbano", "fill-color", urbanoColor());
-  m.getSource("suelo").setData({type:"FeatureCollection", features:L.flatMap(x => x.suelo)});
-  m.getSource("petalos").setData({type:"FeatureCollection", features:L.flatMap(x => x.petalos)}); }
-
 // ---------- 🔎 directions: "Calle 10 # 4-20", "Cra 5 con Calle 10", "Carrera 5" → the corner / the street ----------
 let CALLES = null, marca = null;
 const TIPOS = {calle:"Calle", cl:"Calle", cll:"Calle", clle:"Calle", carrera:"Carrera", cra:"Carrera", kra:"Carrera", kr:"Carrera", cr:"Carrera", carr:"Carrera",
@@ -392,12 +368,10 @@ function aplicarMes(){ const v = $("#mes").value, mm = v === "" ? new Date().get
   $("#t_flor").textContent = en.length ? "🌸 En flor: " + en.join(", ") : "🌳 Pocos árboles en flor"; }
 $("#mes").onchange = aplicarMes; aplicarMes();
 // 🌳 click a tree: its card from the Censo de Arbolado
-let INFO = null, popup = null;
+let popup = null;
 async function clicArbol(e){
   const a = IVCiudad.arbolEn(e.point.x, e.point.y); if (a == null) return;
-  const n = a.capa.replace("ciudad", ""); INFO ??= {};
-  INFO[n] ??= await fetch(DAT + `arboles-info${n}.json?v=` + VER).then(r => r.json()).catch(() => []);
-  const t = INFO[n][a.i]; if (!t) return;
+  const t = await IVCiudad.arbolInfo(a.capa, a.i); if (!t) return;
   const [nom, cien, fam, proc, fis, san, empl, barrio, num, alt, cop] = t, esc = x => String(x ?? "").replace(/[<>&"]/g, c => ({"<":"&lt;", ">":"&gt;", "&":"&amp;", '"':"&quot;"})[c]);
   popup?.remove();
   popup = new maplibregl.Popup({maxWidth:"280px"}).setLngLat(e.lngLat).setHTML(`<div class="arb"><h3>🌳 ${esc(nom)}</h3><i>${esc(cien)}</i> · ${esc(fam)}
@@ -411,14 +385,17 @@ setInterval(() => { if (horaFija == null) aplicarHora(); }, 60e3);
 
 (async () => {
   // only the main administrator (Jack) for now: IncStore.esJack() = rpc puede_permisos. The data itself is public.
+  // the map and the city start downloading at once, hidden, while the account is checked (the data is public)
+  const abiertoP = abrir().catch(e => { $("#t_carga").textContent = "error: " + e.message; });
   await IncStore.ready().catch(() => {});
-  const gate = $("#gate");
-  if (!IncStore.remote) { gate.hidden = false; gate.textContent = "No hay conexión con el servidor. Esta página necesita internet."; return; }
-  if (!IncStore.user()) { gate.hidden = false; return incLoginBox(gate, () => location.reload(), "Ibagué Vivo: en prueba, solo para el administrador principal. Inicie sesión."); }
-  if (!(await IncStore.esJack().catch(() => false))) { gate.hidden = false; gate.textContent = "Ibagué Vivo está en prueba y por ahora solo la puede abrir el administrador principal."; return; }
+  const gate = $("#gate"), no = () => { $("#map").remove(); };
+  if (!IncStore.remote) { no(); gate.hidden = false; gate.textContent = "No hay conexión con el servidor. Esta página necesita internet."; return; }
+  if (!IncStore.user()) { no(); gate.hidden = false; return incLoginBox(gate, () => location.reload(), "Ibagué Vivo: en prueba, solo para el administrador principal. Inicie sesión."); }
+  if (!(await IncStore.esJack().catch(() => false))) { no(); gate.hidden = false; gate.textContent = "Ibagué Vivo está en prueba y por ahora solo la puede abrir el administrador principal."; return; }
+  $("#hud").hidden = $("#foot").hidden = false; $("#map").style.visibility = "";
   leerClima(); setInterval(leerClima, 10 * 60e3);
   requestAnimationFrame(lluvia);
-  abrir().catch(e => { $("#t_carga").textContent = "error: " + e.message; });
+  await abiertoP;
 })();
 </script>
 </body>
