@@ -8,7 +8,7 @@
 (() => {
 "use strict";
 const D = "data/cuencas/";
-const FUENTE = 'Cuencas: <a href="https://sia.cortolima.gov.co" target="_blank" rel="noopener">CORTOLIMA</a> (límites de POMCA y drenajes 1:25.000)';
+const FUENTE = 'Cuencas: <a href="https://sia.cortolima.gov.co" target="_blank" rel="noopener">CORTOLIMA</a> (límites de POMCA, drenajes 1:25.000 y zonificación ambiental de los POMCA)';
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;"}[c]));
 const fmt = (n, d = 0) => Number(n).toLocaleString("es-CO", {maximumFractionDigits:d});
 const getJSON = async u => { const r = await fetch(u); if (!r.ok) throw new Error(u + ": " + r.status); return r.json(); };
@@ -56,8 +56,27 @@ function prep(d, I){
 }
 const pomPorCod = (I, cod) => I.pomca.features.find(f => f.properties.cod === cod)?.properties.nom;
 // main rivers and tributaries (quebradas) can be switched off too, everywhere (remembered on this device)
-const VER = {rios:true, afl:true}; try { Object.assign(VER, JSON.parse(localStorage.getItem("satTolima.cuencas.ver") || "{}")); } catch (e) {}
+const VER = {rios:true, afl:true, zon:false}; try { Object.assign(VER, JSON.parse(localStorage.getItem("satTolima.cuencas.ver") || "{}")); } catch (e) {}
 function ponerVer(k, v){ VER[k] = v; try { localStorage.setItem("satTolima.cuencas.ver", JSON.stringify(VER)); } catch (e) {} oyentes.forEach(f => f()); }
+// ---- zonificación ambiental of the POMCA we have the official files for (data/cuencas/zonif, tools/pomca_zonificacion.py)
+let zlP = null; const zonP = new Map(), ZONLEY = new Map();   // cod → {nom, ley}
+const zonLista = () => zlP ||= getJSON(D + "zonif/indice.json").catch(() => []);
+const zonif = cod => { if (!zonP.has(cod)) zonP.set(cod, Promise.all([getJSON(D + "zonif/" + cod + ".json"), pomcas()]).then(([z, I]) => {
+    const nom = pomPorCod(I, cod) || cod;
+    for (const f of z.fc.features) { const l = z.leyenda[f.properties.l]; Object.assign(f.properties, {c:l.c, n:l.n, zona:l.zona, cat:l.cat, pom:nom}); f._b = bbox(f.geometry); }
+    ZONLEY.set(cod, {nom, ley:z.leyenda}); oyentes.forEach(f => f()); return z; }).catch(e => { zonP.delete(cod); throw e; }));
+  return zonP.get(cod); };
+// POMCA with a zonificación file that are switched on and touch the view box B
+const zonEn = async (I, B) => (await zonLista()).filter(cod => { const f = I.pomca.features.find(x => x.properties.cod === cod); return f && !apagada(f.properties.nom) && cruza(f._b, B); });
+function htmlZon(p){ return `<b>${esc(p.n)}</b><br>${esc(p.zona)}${p.cat ? ` · ${esc(p.cat)}` : ""}<br>Este polígono: ${fmt(p.ha, p.ha < 10 ? 1 : 0)} ha<br>Zonificación ambiental del POMCA ${esc(p.pom)}`; }
+function leyendaZon(){
+  if (!ZONLEY.size) return `<div class="cuz"><i>Acérquese a un POMCA con zonificación para verla.</i></div>`;
+  const vistos = new Map(); for (const [, {ley}] of ZONLEY) for (const l of ley) if (!vistos.has(l.n)) vistos.set(l.n, l);
+  let h = "", zona = null;
+  for (const l of vistos.values()) { if (l.zona !== zona) { zona = l.zona; h += `<div class="cuz-z">${esc(zona)}</div>`; }
+    h += `<div class="cuz-r"><i style="background:${l.c}"></i>${esc(l.n)}</div>`; }
+  return `<div class="cuz">${h}</div>`;
+}
 const lineaVisible = p => !apagada(p.pom) && (p.o === 1 ? VER.rios : VER.afl);
 // river label point: middle vertex of the longest part
 const mitad = g => { const ps = g.type === "LineString" ? [g.coordinates] : g.coordinates; let b = ps[0]; for (const q of ps) if (q.length > b.length) b = q; return b[Math.floor(b.length / 2)]; };
@@ -76,7 +95,8 @@ function todas(on, I){ OFF.clear(); if (!on) for (const f of I.pomca.features) O
 async function panelPomcas(el){
   const I = await pomcas();
   const fs = [...I.pomca.features].sort((a, b) => a.properties.nom.localeCompare(b.properties.nom, "es"));
-  const pintar = () => { el.innerHTML = `<div class="cup-v"><label><input type="checkbox" data-v="rios"${VER.rios ? " checked" : ""}> Ríos principales</label><label><input type="checkbox" data-v="afl"${VER.afl ? " checked" : ""}> Quebradas (afluentes)</label></div><div class="cup-h"><b>POMCA</b><span><button type="button" data-t="1">Todas</button><button type="button" data-t="0">Ninguna</button></span></div>`
+  const zonNom = (await zonLista()).map(c => pomPorCod(I, c)).filter(Boolean).map(n => n.replace(/^Río /, "")).join(", ");
+  const pintar = () => { el.innerHTML = `<div class="cup-v"><label><input type="checkbox" data-v="rios"${VER.rios ? " checked" : ""}> Ríos principales</label><label><input type="checkbox" data-v="afl"${VER.afl ? " checked" : ""}> Quebradas (afluentes)</label>${zonNom ? `<label><input type="checkbox" data-v="zon"${VER.zon ? " checked" : ""}> Zonificación ambiental (${esc(zonNom)})</label>${VER.zon ? leyendaZon() : ""}` : ""}</div><div class="cup-h"><b>POMCA</b><span><button type="button" data-t="1">Todas</button><button type="button" data-t="0">Ninguna</button></span></div>`
     + fs.map(f => `<label><input type="checkbox" data-n="${esc(f.properties.nom)}"${apagada(f.properties.nom) ? "" : " checked"}> ${esc(f.properties.nom)}</label>`).join(""); };
   pintar();
   el.onclick = e => { const b = e.target.closest("button[data-t]"); if (b) todas(b.dataset.t === "1", I); };
@@ -107,13 +127,14 @@ const nota = `<br><span style="color:#26323a;font-size:12px">${FUENTE}</span>`;
 // ================= Leaflet (tablero) =================
 function leaflet(){
   const g = L.layerGroup(); let map = null, I = null, rend = null, labs = L.layerGroup(), mcLabs = L.layerGroup(), carg = new Set();
-  let pomL = null, riosL = null; const det = new Map(), mkP = new Map();   // (markers kept apart: the features also go to MapLibre's workers)   // subzona → {mc, dr}
+  let pomL = null, riosL = null; const det = new Map(), mkP = new Map(), zonL = new Map();   // (markers kept apart: the features also go to MapLibre's workers)   // subzona → {mc, dr}
   const SAT = () => typeof SATBASE !== "undefined" && SATBASE;
   const NO = {opacity:0, fillOpacity:0};
   const sty = {
     pom: f => apagada(f.properties.pom) ? NO : {color:SAT() ? "#e3f2fd" : "#0d3b8c", weight:3.2, opacity:.95, fill:false, dashArray:null},
     rio: f => !lineaVisible(f.properties) ? NO : {color:SAT() ? "#7fd3ff" : "#1565c0", weight:2, opacity:.9},
     mc: f => apagada(f.properties.pom) ? NO : {color:f.properties.c, weight:1, opacity:.75, fillColor:f.properties.c, fillOpacity:SAT() ? .16 : .12},
+    zon: f => apagada(f.properties.pom) ? NO : {color:f.properties.c, weight:.6, opacity:.9, fillColor:f.properties.c, fillOpacity:.45},
     dr: f => !lineaVisible(f.properties) ? NO : f.properties.o === 1 ? {color:SAT() ? "#7fd3ff" : "#1565c0", weight:2.2, opacity:.95} : {color:SAT() ? "#b3e5fc" : "#4f8fd6", weight:1, opacity:.8}};
   const zDet = 10, zAfl = 11;
   function dibujarPomca(){
@@ -129,6 +150,11 @@ function leaflet(){
     const z = map.getZoom(), b = map.getBounds(), B = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()];
     for (const f of I.pomca.features) { const e = mkP.get(f)?.getElement(); if (e) e.style.display = z >= 9 && z < 12 && !apagada(f.properties.nom) ? "" : "none"; }
     const quiero = z >= zDet ? new Set(subzonasEn(I, B)) : new Set();
+    // zonificación ambiental (when switched on), below the streams and outlines
+    const zq = VER.zon ? new Set(await zonEn(I, B)) : new Set();
+    for (const [cod, l] of zonL) { const v = zq.has(cod); if (v !== g.hasLayer(l)) v ? g.addLayer(l) : g.removeLayer(l); }
+    for (const cod of zq) if (!zonL.has(cod) && !carg.has("z" + cod)) { carg.add("z" + cod);
+      zonif(cod).then(zd => { carg.delete("z" + cod); zonL.set(cod, L.geoJSON(zd.fc, {renderer:rend, interactive:false, style:sty.zon})); actualizar(); }).catch(() => carg.delete("z" + cod)); }
     // general view: main stream of each microcuenca for the whole department
     if (z < zDet) { if (!g.hasLayer(riosL)) g.addLayer(riosL); } else if (g.hasLayer(riosL)) g.removeLayer(riosL);
     for (const [cod, d] of det) { const on = quiero.has(cod);
@@ -141,6 +167,8 @@ function leaflet(){
           pri:L.geoJSON({type:"FeatureCollection", features:d.dr.features.filter(f => f.properties.o === 1)}, {renderer:rend, interactive:false, style:sty.dr}),
           afl:L.geoJSON({type:"FeatureCollection", features:d.dr.features.filter(f => f.properties.o !== 1)}, {renderer:rend, interactive:false, style:sty.dr})});
         actualizar(); }).catch(() => carg.delete(cod)); }
+    for (const [, x] of det) { if (g.hasLayer(x.pri)) x.pri.bringToFront(); if (g.hasLayer(x.afl)) x.afl.bringToFront(); }
+    if (riosL && g.hasLayer(riosL)) riosL.bringToFront();
     pomL?.bringToFront();
     etiquetasMc(z, B);
   }
@@ -162,7 +190,7 @@ function leaflet(){
     d.querySelector(".iropen").onclick = () => d.classList.remove("min"); d.querySelector(".irx").onclick = () => d.classList.add("min");
     L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d); panelPomcas(d.querySelector(".cup")); return d; };
   const alCambio = () => { restyle(); if (map) { etiquetasMc(map.getZoom(), (b => [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()])(map.getBounds())); actualizar(); } };
-  function restyle(){ pomL?.setStyle(sty.pom); riosL?.setStyle(sty.rio); for (const [, x] of det) { x.mc.setStyle(sty.mc); x.pri.setStyle(sty.dr); x.afl.setStyle(sty.dr); } }
+  function restyle(){ pomL?.setStyle(sty.pom); riosL?.setStyle(sty.rio); for (const [, x] of det) { x.mc.setStyle(sty.mc); x.pri.setStyle(sty.dr); x.afl.setStyle(sty.dr); } for (const [, l] of zonL) l.setStyle(sty.zon); }
   // taps (capture phase, like Vías): a stream within a few pixels, else the microcuenca, else the POMCA; otherwise the map below gets the tap
   function onClick(ev){
     if (!I || !map.hasLayer(g) || map.getContainer().classList.contains("measuring") || ev.target.closest(".leaflet-control, .leaflet-popup, .leaflet-marker-icon, .leaflet-marker-pane")) return;
@@ -174,6 +202,12 @@ function leaflet(){
         if (p.x < b.min.x - 6 || p.x > b.max.x + 6 || p.y < b.min.y - 6 || p.y > b.max.y + 6) return;
         if (lineaVisible(l.feature.properties) && l._containsPoint(p)) html = htmlRio(l.feature); }); }
     let pom = pomcaEn(I, x, y); if (pom && apagada(pom.properties.nom)) pom = null;
+    if (!html && VER.zon) for (const [, l] of zonL) { if (html || !g.hasLayer(l)) continue;
+      // smallest polygon under the tap (they can overlap: e.g. a threat zone inside a protected area)
+      let best = null; for (const k of l.getLayers()) { const f = k.feature, pp = f.properties;
+        if (apagada(pp.pom) || x < f._b[0] || x > f._b[2] || y < f._b[1] || y > f._b[3] || !inPoly(x, y, f.geometry)) continue;
+        if (!best || pp.ha < best.properties.ha) best = f; }
+      if (best) html = htmlZon(best.properties); }
     if (!html && pom) html = htmlPomca(pom);
     if (!html) return;
     ev.stopPropagation(); L.popup({maxWidth:300}).setLatLng(ll).setContent(html + nota).openOn(map);
@@ -186,6 +220,8 @@ function leaflet(){
       s.textContent = `.cu-lab{pointer-events:none;white-space:nowrap}.cu-lab span{display:inline-block;transform:translate(-50%,-50%);font:700 12px system-ui,sans-serif;color:#0d3b8c;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 2px #fff;letter-spacing:.2px}
 .cu-lab.cu-rio span{font:italic 700 12px system-ui,sans-serif;color:#0b5ea8;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff}
 .cup-v{border-bottom:1px solid #dde3e8;margin-bottom:4px;padding-bottom:3px}
+.cuz{margin:3px 0 4px 20px;font-size:11px;line-height:1.25;max-height:min(220px,35vh);overflow:auto}.cuz-z{font-weight:700;margin:4px 0 1px;color:#24323d}
+.cuz-r{display:flex;gap:5px;align-items:center;padding:1px 0}.cuz-r i{flex:0 0 14px;height:10px;border:1px solid #0003;border-radius:2px}
 .cu-ctl .cup{max-height:min(320px,50vh);overflow:auto;min-width:190px}.cu-ctl.min .cup,.cu-ctl.min .irx{display:none}.cu-ctl:not(.min) .iropen{display:none}
 .cup-h{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:2px 0 4px}.cup-h button{font:600 11px system-ui,sans-serif;border:1px solid #c9d1d8;background:#fff;border-radius:6px;padding:1px 6px;margin-left:3px;cursor:pointer}
 .cup label{display:flex;gap:6px;align-items:center;font-size:12px;line-height:1.3;padding:2px 0;cursor:pointer}`; document.head.appendChild(s); }
@@ -204,11 +240,12 @@ function ml(m, host, opts = {}){
   let on = false; try { on = localStorage.getItem("satTolima.cuencas3d") === "1"; } catch (e) {}
   let I = null, labs = [], pop = null, t = 0;
   const cargadas = new Set(), MC = {type:"FeatureCollection", features:[]}, DR = {type:"FeatureCollection", features:[]};
-  const LAYERS = ["cu-dr2", "cu-dr1-h", "cu-dr1", "cu-rios", "cu-pom-h", "cu-pom"];
+  const ZON = {type:"FeatureCollection", features:[]}, zcarg = new Set();
+  const LAYERS = ["cu-zon-f", "cu-zon-l", "cu-dr2", "cu-dr1-h", "cu-dr1", "cu-rios", "cu-pom-h", "cu-pom"];
   const antes = () => opts.antes?.() ?? (m.getLayer("edif") ? "edif" : undefined);
   // POMCA switched off are left out of every layer
   const filtro = (base, id) => { const off = ["!", ["in", ["get", "pom"], ["literal", [...OFF]]]];
-    const linea = id === "cu-dr2" ? VER.afl : id === "cu-dr1" || id === "cu-dr1-h" || id === "cu-rios" ? VER.rios : true;
+    const linea = id.startsWith("cu-zon") ? VER.zon : id === "cu-dr2" ? VER.afl : id === "cu-dr1" || id === "cu-dr1-h" || id === "cu-rios" ? VER.rios : true;
     return linea ? (base ? ["all", base, off] : off) : ["==", 1, 0]; };
   const BASEF = {"cu-dr2":["!=", ["get", "o"], 1], "cu-dr1-h":["==", ["get", "o"], 1], "cu-dr1":["==", ["get", "o"], 1]};
   const filtrar = () => { for (const id of LAYERS) if (m.getLayer(id)) m.setFilter(id, filtro(BASEF[id], id)); };
@@ -217,14 +254,16 @@ function ml(m, host, opts = {}){
   caja.innerHTML = `<button type="button" class="cu3-t" title="Prender o apagar cada POMCA, los ríos y las quebradas">🏞️ POMCA y quebradas <span>${innerWidth < 700 ? "▸" : "▾"}</span></button><div class="cup"></div>`;
   caja.querySelector(".cu3-t").onclick = () => { caja.classList.toggle("min"); caja.querySelector(".cu3-t span").textContent = caja.classList.contains("min") ? "▸" : "▾"; };
   host.appendChild(caja); panelPomcas(caja.querySelector(".cup")).catch(() => {});
-  const alCambio = () => { if (!caja.isConnected) { oyentes.delete(alCambio); return; } filtrar(); etiquetas(); pop?.remove(); }; oyentes.add(alCambio);
+  const alCambio = () => { if (!caja.isConnected) { oyentes.delete(alCambio); return; } filtrar(); etiquetas(); pop?.remove(); if (on && VER.zon) cargarZon(); }; oyentes.add(alCambio);
   function capas(){
     if (!m.style?._loaded) { m.once("styledata", () => api.refresh()); return; }   // (isStyleLoaded() is false while tiles load)
     if (!m.getSource("cu-pom")) {
       m.addSource("cu-pom", {type:"geojson", data:I ? I.pomca : MC, attribution:FUENTE});
       m.addSource("cu-rios", {type:"geojson", data:I ? I.rios : MC});
-      m.addSource("cu-mc", {type:"geojson", data:MC}); m.addSource("cu-dr", {type:"geojson", data:DR});
+      m.addSource("cu-mc", {type:"geojson", data:MC}); m.addSource("cu-dr", {type:"geojson", data:DR}); m.addSource("cu-zon", {type:"geojson", data:ZON});
       const b = antes(), vis = {visibility:on ? "visible" : "none"};
+      m.addLayer({id:"cu-zon-f", type:"fill", source:"cu-zon", layout:vis, paint:{"fill-color":["get", "c"], "fill-opacity":.42}}, b);
+      m.addLayer({id:"cu-zon-l", type:"line", source:"cu-zon", minzoom:10, layout:vis, paint:{"line-color":["get", "c"], "line-width":.7, "line-opacity":.9}}, b);
       // (microcuencas are not drawn: Jack 2026-12-20, only the POMCA outline and its streams)
       m.addLayer({id:"cu-dr2", type:"line", source:"cu-dr", filter:["!=", ["get", "o"], 1], minzoom:10.5, layout:{...vis, "line-cap":"round", "line-join":"round"},
         paint:{"line-color":"#9fdcff", "line-width":["interpolate", ["linear"], ["zoom"], 10.5, .6, 14, 1.8], "line-opacity":.9}}, b);
@@ -239,11 +278,18 @@ function ml(m, host, opts = {}){
       filtrar();
     }
   }
-  const setData = () => { m.getSource("cu-mc")?.setData(MC); m.getSource("cu-dr")?.setData(DR); };
+  const setData = () => { m.getSource("cu-mc")?.setData(MC); m.getSource("cu-dr")?.setData(DR); m.getSource("cu-zon")?.setData(ZON); };
+  async function cargarZon(){
+    if (!I || !VER.zon) return;
+    const b = m.getBounds();
+    for (const cod of await zonEn(I, [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()])) { if (zcarg.has(cod)) continue; zcarg.add(cod);
+      try { const z = await zonif(cod); ZON.features.push(...z.fc.features); setData(); } catch (e) { zcarg.delete(cod); } }
+  }
   async function cargar(){
     if (!on) return;
     try { I ||= await pomcas(); } catch (e) { opts.onEstado?.("🏞️ No se pudieron cargar las cuencas: " + e.message); return; }
     capas(); m.getSource("cu-pom")?.setData(I.pomca); m.getSource("cu-rios")?.setData(I.rios); etiquetas();
+    cargarZon();
     if (m.getZoom() < 8.5) { rioLabs(); return; }
     const b = m.getBounds(), B = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()];
     const nuevos = subzonasEn(I, B).filter(c => !cargadas.has(c)).slice(0, 4);
@@ -281,8 +327,10 @@ function ml(m, host, opts = {}){
     const {lng:x, lat:y} = e.lngLat; let pom = pomcaEn(I, x, y); if (pom && apagada(pom.properties.nom)) pom = null;
     let html = null;
     if (fs.length) html = htmlRio({properties:fs[0].properties});
-    else {
-      html = pom ? htmlPomca(pom) : null; }
+    else if (VER.zon && m.getLayer("cu-zon-f")) {
+      const zs = m.queryRenderedFeatures(e.point, {layers:["cu-zon-f"]}).sort((a, b) => a.properties.ha - b.properties.ha);
+      if (zs.length) html = htmlZon(zs[0].properties); }
+    if (!html) html = pom ? htmlPomca(pom) : null;
     if (!html || (opts.ocupado && opts.ocupado(e))) return;
     pop?.remove(); pop = new maplibregl.Popup({maxWidth:"300px"}).setLngLat(e.lngLat).setHTML(html + nota).addTo(m);
   }
@@ -296,6 +344,8 @@ function ml(m, host, opts = {}){
 .cu3-box .cup label{display:flex;gap:6px;align-items:center;line-height:1.3;padding:2px 0;cursor:pointer}
 @media (max-width:600px){.cu3-box{top:auto;bottom:70px}}
 .cu3-rio{pointer-events:none;font:italic 700 12.5px system-ui,sans-serif;color:#e1f5ff;text-shadow:0 0 3px #01294f,0 0 3px #01294f,0 1px 2px #000;white-space:nowrap}
+.cu3-box .cuz{margin:3px 0 4px 20px;font-size:11px;line-height:1.25;max-height:min(200px,30vh);overflow:auto}.cu3-box .cuz-z{font-weight:700;margin:4px 0 1px}
+.cu3-box .cuz-r{display:flex;gap:5px;align-items:center;padding:1px 0}.cu3-box .cuz-r i{flex:0 0 14px;height:10px;border:1px solid #0003;border-radius:2px}
 .cu3-box .cup-v{border-bottom:1px solid #dde3e8;margin-bottom:4px;padding-bottom:3px}
 .cu3-lab{pointer-events:none;font:700 12.5px system-ui,sans-serif;color:#fff;background:#0d3b8ccc;padding:2px 7px;border-radius:10px;white-space:nowrap;box-shadow:0 1px 4px #0005}`; document.head.appendChild(s); }
   // POMCA names only once the view is close enough for them not to pile up
@@ -315,5 +365,5 @@ function ml(m, host, opts = {}){
   return api;
 }
 
-window.Cuencas = {leaflet, ml, indice, szh, FUENTE, panelPomcas};
+window.Cuencas = {leaflet, ml, indice, szh, zonif, FUENTE, panelPomcas};
 })();
