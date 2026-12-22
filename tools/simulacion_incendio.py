@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """🔥 Simulación de incendios forestales reales (simulacion-incendio.html): baja los datos oficiales y arma cada evento.
 
-Eventos (EV): natagaima-2024 (oriente del río Magdalena + cerro Pacandé, 10-22 sep 2024) y san-luis-2026 (10-14 ago 2026).
+Eventos (EV): natagaima-2024 (oriente del río Magdalena + cerro Pacandé, 10-22 sep 2024) y san-luis-2026 (San Luis y todos los
+incendios del Tolima, 10 ago - 11 sep 2026). Solo se guarda lo que cae dentro del departamento.
 Pasos (cada uno guarda su resultado en la carpeta de trabajo, CACHE=/tmp/simulacion por defecto):
   firms   focos VIIRS de 375 m (NOAA-20, NOAA-21, S-NPP) de NASA FIRMS, sin llave.
   viirs-noaa  respaldo del anterior: producto operacional de incendios activos de NOAA/NESDIS
@@ -11,8 +12,15 @@ Pasos (cada uno guarda su resultado en la carpeta de trabajo, CACHE=/tmp/simulac
   ideam   temperatura, humedad, viento y lluvia de estaciones IDEAM (datos.gov.co). OJO: datos.gov.co no tiene 1-11 ago 2026
           para el Tolima, y en 2024 varias estaciones (Nataima, Chaparral, Ibagué) traen la hora corrida 5 h: no se usan.
   era5    ERA5 (ECMWF/Copernicus, espejo NSF NCAR en AWS) por hora en la celda del incendio, desde el 1 de junio.
+  era5-malla  ERA5 en los nodos de 0,25° del Tolima (viento, temperatura, punto de rocío, nubes): entrada de WindNinja y clima en
+          cualquier punto. El espejo de NCAR no tiene la lluvia de septiembre de 2026: ese mes usa el promedio de las estaciones.
+  viento  WindNinja 4.0 (US Forest Service, conservación de masa + vientos diurnos de ladera) con ERA5 de entrada, sobre
+          Copernicus GLO-30. Variables: WINDNINJA = ejecutable, WINDNINJA_DATA = su carpeta data, HILOS. Se compila como en
+          .github/workflows/viento-terreno.yml. Cada hora queda guardada: si se corta, sigue donde iba.
+  s2c     (sin recuadros fijos) dNBR de cada incendio = focos VIIRS encadenados a menos de 1 km, con la fecha de cada sitio.
+  s2t     antes y después de todo el Tolima a 60 m.
   s2      Sentinel-2 L2A (sentinel-cogs): compuestos sin nubes antes y después, y dNBR (Key & Benson 2006).
-  armar   data/simulacion/<evento>/{evento.json, llegada-*.png, relieve-*.png, antes.webp, despues.webp}
+  armar   data/simulacion/<evento>/{evento.json, llegada.webp, relieve.webp, clima.webp, viento-<malla>-<día>.webp, antes.webp, despues.webp}
 
 Cómo se reconstruye el avance (armar):
   1. Huella = píxeles de 20 m con dNBR >= 0,1 (umbral USGS; se resta la mediana del terreno sin quemar) conectados con focos VIIRS.
@@ -26,7 +34,7 @@ Cómo se reconstruye el avance (armar):
 Uso: python3 tools/simulacion_incendio.py <evento> <paso> [<paso> ...]   (o "todo")
 Necesita: numpy scipy rasterio pyproj netCDF4 h5py fsspec aiohttp sgp4 pillow. TLE: rama focos-datos (focos.json).
 """
-import concurrent.futures as cf, csv, datetime as dt, io, json, math, os, re, subprocess, sys, tempfile, threading, time, urllib.error, urllib.parse, urllib.request
+import concurrent.futures as cf, csv, datetime as dt, io, json, math, os, re, shutil, subprocess, sys, tempfile, threading, time, urllib.error, urllib.parse, urllib.request
 import numpy as np
 
 RAIZ = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
@@ -40,15 +48,15 @@ EV = {
                 antes=["20240904", "20240830", "20240825", "20240815"], despues=["20240924", "20241014", "20241024", "20241029"]),
         era5=dict(celda=(3.5, 285.0), meses=["202406", "202407", "202408", "202409"]),
         ideam=["0022055020", "0021185080"],
+        viento={"zona": (-75.24, 3.41, -74.87, 3.74, 250, 400, 1), "tolima": (-76.13, 2.85, -74.45, 5.34, 1000, 2000, 3)},   # O, S, E, N, malla de WindNinja (m), malla guardada (m), cada cuántas horas
         fuegos={"oriente": (-75.075, 3.46, -74.91, 3.70), "pacande": (-75.20, 3.47, -75.11, 3.585)}),
     "san-luis-2026": dict(
-        ini="2026-08-10T06:00", fin="2026-08-15T00:00", goes="goes19",
-        zona=(-75.30, 3.98, -74.90, 4.40),
-        s2=dict(box=(-75.16, 4.045, -75.005, 4.275), cuadros=("VK",),
-                antes=["20260810", "20260807", "20260721"], despues=["20260820", "20260827", "20260904", "20260909"]),
-        era5=dict(celda=(4.25, 285.0), meses=["202606", "202607", "202608"]),
+        ini="2026-08-10T06:00", fin="2026-09-12T00:00", goes="goes19",
+        zona=(-76.13, 2.85, -74.45, 5.34),                     # todo el departamento
+        era5=dict(celda=(4.25, 285.0), meses=["202606", "202607", "202608", "202609"]),
         ideam=["0021185080", "0021185030", "0021185090"],
-        fuegos={"flor": (-75.105, 4.215, -75.055, 4.265), "cerrogordo": (-75.103, 4.085, -75.012, 4.165), "puno": (-75.16, 4.105, -75.108, 4.165)}),
+        viento={"zona": (-75.25, 3.99, -74.93, 4.35, 250, 400, 1), "tolima": (-76.13, 2.85, -74.45, 5.34, 1000, 2000, 3)},
+        ),   # sin recuadros: cada incendio del Tolima se arma con sus focos (complejos) y lleva el nombre de su vereda
 }
 SATS = {"N20": ("noaa-nesdis-n20-pds", "n20"), "N21": ("noaa-nesdis-n21-pds", "n21"), "SNPP": ("noaa-nesdis-snpp-pds", "npp")}
 FIRMS = {"SNPP": ("N", "SNPP"), "NOAA20": ("N20", "N20"), "NOAA21": ("N21", "N21")}
@@ -79,6 +87,20 @@ def bajar(url, timeout=90, intentos=4, ok=()):
 
 def listar(bucket, pre):
     return re.findall(r"<Key>([^<]+)</Key>", bajar(f"https://{bucket}.s3.amazonaws.com/?list-type=2&max-keys=1000&prefix={pre}").decode())
+
+
+def en_tolima(la, lo):
+    """¿Está dentro del departamento? (límite de limites-tolima.js)"""
+    global TOL
+    if "TOL" not in globals():
+        t = open(os.path.join(RAIZ, "limites-tolima.js"), encoding="utf8").read()
+        TOL = [r for g in json.loads(t[t.index("=") + 1:].strip().rstrip(";")) for r in g]
+    c = False
+    for r in TOL:
+        for (y1, x1), (y0, x0) in zip(r, r[-1:] + r[:-1]):
+            if (y1 > la) != (y0 > la) and lo < (x0 - x1) * (la - y1) / (y0 - y1) + x1:
+                c = not c
+    return c
 
 
 def horas(ev):
@@ -116,23 +138,26 @@ def firms(ev):
     """Focos VIIRS de 375 m de NASA FIRMS (consulta pública sin llave, por satélite y día): SP = versión definitiva, NRT = casi tiempo real."""
     o, s, e, n = EV[ev]["zona"]
     a, b = horas(ev)
-    r = max(n - s, e - o) / 2 + .01
+    # FIRMS responde en cuadros de hasta 1° de lado: la zona se cubre con varios
+    nx, ny = max(1, math.ceil((e - o) / .98)), max(1, math.ceil((n - s) / .98))
+    r = max((e - o) / nx, (n - s) / ny) / 2 + .005
+    cs = [(o + (i + .5) * (e - o) / nx, s + (j + .5) * (n - s) / ny) for i in range(nx) for j in range(ny)]
     ds = [a.date() + dt.timedelta(days=i) for i in range(-1, (b.date() - a.date()).days + 2)]
 
     def q(z):
-        sat, d = z
+        sat, d, c = z
         for v in ("SP", "NRT"):
-            t = bajar(f"https://firms.modaps.eosdis.nasa.gov/api/identify/csv/VIIRS_{sat}_{v}/{FIRMS[sat][0]}/{d}..{d}/{(o + e) / 2:.4f},{(s + n) / 2:.4f},{r:.3f}", ok=(400,)).decode()
+            t = bajar(f"https://firms.modaps.eosdis.nasa.gov/api/identify/csv/VIIRS_{sat}_{v}/{FIRMS[sat][0]}/{d}..{d}/{c[0]:.4f},{c[1]:.4f},{r:.3f}", ok=(400,)).decode()
             f = list(csv.DictReader(io.StringIO(t))) if t.startswith("latitude") else []
             if f:
                 return v, sat, f
         return "", sat, []
     R, V = set(), {}
     with cf.ThreadPoolExecutor(6) as ex:
-        for v, sat, f in ex.map(q, [(x, d) for x in FIRMS for d in ds]):
+        for v, sat, f in ex.map(q, [(x, d, c) for x in FIRMS for d in ds for c in cs]):
             for x in f:
                 la, lo = float(x["latitude"]), float(x["longitude"])
-                if s <= la <= n and o <= lo <= e:
+                if s <= la <= n and o <= lo <= e and x.get("type", "0") in ("0", "") and en_tolima(la, lo):   # tipo 0 = fuego de vegetación (sin volcanes ni industria)
                     R.add((x["acquire_time"].replace(" ", "T") + "Z", la, lo, float(x["frp"]), FIRMS[sat][1], x["confidence"]))
                     V[f"{sat} {v}"] = V.get(f"{sat} {v}", 0) + 1
     json.dump(sorted(R), open(ruta(ev, "viirs.json"), "w"))
@@ -265,6 +290,105 @@ def era5(ev):
     print("era5", ev, {v: len(d) for v, d in R.items()})
 
 
+def era5_malla(ev):
+    """Viento a 10 m, temperatura y nubes de ERA5 en cada nodo de 0,25° sobre el Tolima: la entrada de WindNinja."""
+    a, b = horas(ev)
+    ms = sorted({f"{a + UTC5 + dt.timedelta(days=i):%Y%m}" for i in range((b - a).days + 2)})
+    js = [(v, k, ruta(ev, f"malla_{v}_{m}.npz")) for m in ms for v, c in (("10u", "128_165_10u"), ("10v", "128_166_10v"), ("2t", "128_167_2t"), ("2d", "128_168_2d"), ("tcc", "128_164_tcc"))
+          for k in listar("nsf-ncar-era5", f"e5.oper.an.sfc/{m}/") if f".{c}." in k and k.endswith(".nc")]
+    with cf.ThreadPoolExecutor(5) as ex:
+        list(ex.map(lambda z: os.path.exists(z[2]) or subprocess.run([sys.executable, os.path.abspath(__file__), ev, "era5-malla-archivo", z[1], z[2]], check=True), js))
+    print("era5-malla", ev, len(js), "archivos")
+
+
+def era5_malla_archivo(ev, k, fn):
+    import fsspec, h5py
+    with fsspec.open(ERA + k, "rb", block_size=2 ** 20) as fh, h5py.File(fh, "r") as f:
+        v = [x for x in f if f[x].ndim >= 3][0]
+        la, lo = f["latitude"][:], f["longitude"][:]
+        i, j = np.nonzero((la >= 2.5) & (la <= 5.75))[0], np.nonzero((lo >= 283.5) & (lo <= 286))[0]
+        np.savez(fn, t=f["time"][:], la=la[i], lo=lo[j] - 360, d=f[v][:, i[0]:i[-1] + 1, j[0]:j[-1] + 1])
+
+
+# ---------- viento sobre el terreno: WindNinja ----------
+WN, WN_DATA = os.environ.get("WINDNINJA", "WindNinja_cli"), os.environ.get("WINDNINJA_DATA", "")
+WESC = .15   # m/s por unidad en los archivos de viento
+
+
+def viento(ev, dom):
+    """WindNinja (US Forest Service, masa conservada con vientos diurnos de ladera) con el viento ERA5 de cada nodo como entrada.
+    Guarda viento_<dom>.npz: u, v (m/s, hacia dónde sopla, 10 m sobre la vegetación) por hora en una malla Web Mercator."""
+    import rasterio
+    from rasterio.enums import Resampling
+    from rasterio.transform import from_origin
+    from rasterio.warp import reproject
+    from pyproj import Transformer
+    from scipy.interpolate import RegularGridInterpolator
+    o, s, e, n, malla, sal, cada = EV[ev]["viento"][dom]
+    tmp = ruta(ev, "wn_" + dom)
+    os.makedirs(tmp, exist_ok=True)
+    env = {**os.environ, "GDAL_DISABLE_READDIR_ON_OPEN": "EMPTY_DIR", **({"WINDNINJA_DATA": WN_DATA} if WN_DATA else {})}
+    dem = os.path.join(tmp, "dem.tif")
+    if not os.path.exists(dem):   # Copernicus GLO-30 en UTM 18N, a un cuarto de la malla, con borde de sobra
+        T = [f"/vsicurl/https://copernicus-dem-30m.s3.eu-central-1.amazonaws.com/{x}/{x}.tif" for la in range(math.floor(s - .03), math.floor(n + .03) + 1) for lo in range(math.floor(o - .03), math.floor(e + .03) + 1)
+             for x in [f"Copernicus_DSM_COG_10_N{la:02d}_00_W{-lo:03d}_00_DEM"]]
+        subprocess.run(["gdalbuildvrt", "-q", os.path.join(tmp, "dem.vrt"), *T], check=True, env=env)
+        subprocess.run(["gdalwarp", "-q", "-multi", "-t_srs", "EPSG:32618", "-tr", str(malla / 4), str(malla / 4), "-r", "average", "-te_srs", "EPSG:4326", "-te", str(o - .03), str(s - .03), str(e + .03), str(n + .03),
+                        "-dstnodata", "-9999", os.path.join(tmp, "dem.vrt"), dem], check=True, env=env)
+    with rasterio.open(dem) as d:
+        b = d.bounds
+    M = {}
+    for v in ("10u", "10v", "2t", "tcc"):
+        zs = [np.load(os.path.join(CACHE, ev, f)) for f in sorted(os.listdir(os.path.join(CACHE, ev))) if f.startswith(f"malla_{v}_")]
+        M[v] = (np.concatenate([z["t"] for z in zs]), zs[0]["la"], zs[0]["lo"], np.concatenate([z["d"] for z in zs]))
+    # rejilla de entrada (5 km, UTM) y de salida (Web Mercator)
+    C = 5000
+    ex, ny = np.arange(b.left - C, b.right + 2 * C, C), np.arange(b.top + C, b.bottom - 2 * C, -C)
+    GX, GY = np.meshgrid(ex + C / 2, ny - C / 2)
+    glo, gla = Transformer.from_crs(32618, 4326, always_xy=True).transform(GX, GY)
+    tr = Transformer.from_crs(4326, 3857, always_xy=True)
+    (X0, Y0), (X1, Y1) = tr.transform(o, s), tr.transform(e, n)
+    W, H = int((X1 - X0) / sal), int((Y1 - Y0) / sal)
+    T0, T1 = horas(ev)
+    hs = [T0 + dt.timedelta(hours=i) for i in range(0, int((T1 - T0).total_seconds() // 3600) + 1, cada)]
+
+    def corre(t):
+        fn = os.path.join(tmp, f"{t:%Y%m%d%H}.npy")
+        if os.path.exists(fn):
+            return np.load(fn)
+        k = round((t + UTC5 - dt.datetime(1900, 1, 1)).total_seconds() / 3600)
+        g = {}
+        for v, (tt, la, lo, d) in M.items():
+            g[v] = RegularGridInterpolator((la[::-1], lo), d[int(np.nonzero(tt == k)[0][0])][::-1], bounds_error=False, fill_value=None)((gla, glo))
+        od = os.path.join(tmp, f"r{t:%Y%m%d%H}")
+        os.makedirs(od, exist_ok=True)
+        prj = rasterio.crs.CRS.from_epsg(32618).to_wkt(version="WKT1_ESRI")
+        for nom, a in (("vel", np.maximum(np.hypot(g["10u"], g["10v"]), .2)), ("dir", np.degrees(np.arctan2(-g["10u"], -g["10v"])) % 360)):
+            with open(os.path.join(od, nom + ".asc"), "w") as f:
+                f.write(f"ncols {GX.shape[1]}\nnrows {GX.shape[0]}\nxllcorner {ex[0]}\nyllcorner {ny[-1] - C}\ncellsize {C}\nNODATA_value -9999\n")
+                np.savetxt(f, a, fmt="%.2f")
+            open(os.path.join(od, nom + ".prj"), "w").write(prj)
+        r = subprocess.run([WN, "--num_threads", "1", "--elevation_file", dem, "--initialization_method", "griddedInitialization", "--input_speed_grid", os.path.join(od, "vel.asc"), "--input_dir_grid", os.path.join(od, "dir.asc"),
+                            "--input_speed_units", "mps", "--output_speed_units", "mps", "--time_zone", "America/Bogota", "--input_wind_height", "10", "--units_input_wind_height", "m", "--output_wind_height", "10",
+                            "--units_output_wind_height", "m", "--vegetation", "brush", "--diurnal_winds", "true", "--year", str(t.year), "--month", str(t.month), "--day", str(t.day), "--hour", str(t.hour), "--minute", "0",
+                            "--uni_air_temp", f"{g['2t'].mean() - 273.15:.1f}", "--air_temp_units", "C", "--uni_cloud_cover", f"{100 * min(1, max(0, g['tcc'].mean())):.0f}", "--cloud_cover_units", "percent",
+                            "--mesh_resolution", str(malla), "--units_mesh_resolution", "m", "--write_ascii_output", "true", "--ascii_out_uv", "true", "--output_path", od], capture_output=True, text=True, env=env)
+        us = [f for f in os.listdir(od) if f.endswith("_u.asc")]
+        if not us:
+            raise RuntimeError(f"WindNinja {t}: {(r.stdout + r.stderr)[-600:]}")
+        out = np.zeros((2, H, W), "f4")
+        for i, q in enumerate(("_u.asc", "_v.asc")):
+            with rasterio.open(os.path.join(od, us[0].replace("_u.asc", q))) as d:
+                reproject(d.read(1), out[i], src_transform=d.transform, src_crs="EPSG:32618", src_nodata=-9999, dst_transform=from_origin(X0, Y0 + H * sal, sal, sal), dst_crs="EPSG:3857", resampling=Resampling.bilinear)
+        np.save(fn, out)
+        shutil.rmtree(od)
+        return out
+    with cf.ThreadPoolExecutor(int(os.environ.get("HILOS", "4"))) as ex_:
+        R = np.stack(list(ex_.map(corre, hs)))
+    np.savez_compressed(ruta(ev, f"viento_{dom}.npz"), uv=R, marco=[X0, Y0 + H * sal, W, H, sal, cada])
+    print("viento", ev, dom, R.shape, "vel. media", round(float(np.hypot(R[:, 0], R[:, 1]).mean()), 2), "m/s")
+
+
 # ---------- Sentinel-2 ----------
 RES = 20   # m en Web Mercator (19,95 m reales a 4° N)
 
@@ -319,6 +443,183 @@ def s2(ev):
     np.savez_compressed(ruta(ev, "s2.npz"), **R)
 
 
+def complejos(V, km=1.0, minimo=3):
+    """Focos VIIRS encadenados a menos de `km` = un incendio (la regla de Monitoreo de incendios). V: [min, x, y, ...] en metros reales."""
+    from scipy.spatial import cKDTree
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    P = np.array([r[1:3] for r in V])
+    q = cKDTree(P).query_pairs(km * 1000, output_type="ndarray")
+    _, g = connected_components(coo_matrix((np.ones(len(q)), (q[:, 0], q[:, 1])), shape=(len(P), len(P))), directed=False)
+    out = [[V[i] for i in np.nonzero(g == j)[0]] for j in np.unique(g)]
+    return sorted((c for c in out if len(c) >= minimo), key=lambda c: -len(c))
+
+
+def focos_m(ev):
+    """Focos VIIRS del evento: [minuto desde t0, x, y (Web Mercator), lat, lon, FRP, satélite]."""
+    from pyproj import Transformer
+    tr = Transformer.from_crs(4326, 3857, always_xy=True)
+    T0 = horas(ev)[0]
+    return [[(dt.datetime.strptime(r[0], "%Y-%m-%dT%H:%M:%SZ") - UTC5 - T0).total_seconds() / 60, *tr.transform(r[2], r[1]), *r[1:]] for r in json.load(open(ruta(ev, "viirs.json")))]
+
+
+def cuadros_mgrs(lons, lats):
+    """Cuadros Sentinel-2 (zona 18N) que contienen esos puntos."""
+    from pyproj import Transformer
+    e, n = Transformer.from_crs(4326, 32618, always_xy=True).transform(lons, lats)
+    return sorted({"STUVWXYZ"[int(a // 1e5) - 1] + "ABCDEFGHJKLMNPQRSTUV"[(int(b // 1e5) + 5) % 20] for a, b in zip(e, n)})
+
+
+S2B = "https://sentinel-cogs.s3.us-west-2.amazonaws.com"
+
+
+def s2_fechas(q, a, b):
+    """{fecha: carpeta} de las escenas L2A del cuadro q entre dos días."""
+    out = {}
+    for m in sorted({(d.year, d.month) for d in (a + dt.timedelta(days=i) for i in range((b - a).days + 1))}):
+        x = bajar(f"{S2B}/?list-type=2&prefix=sentinel-s2-l2a-cogs/18/N/{q}/{m[0]}/{m[1]}/&delimiter=/").decode()
+        for p in re.findall(r"<Prefix>([^<]*_L2A/)</Prefix>", x):
+            d = dt.datetime.strptime(p.split("_")[2], "%Y%m%d").date()
+            if a <= d <= b:
+                out[d] = max(p, out.get(d, ""))
+    return out
+
+
+def s2_banda(p, b, x0, y1, w, h, res=20):
+    import rasterio
+    from rasterio.enums import Resampling
+    from rasterio.transform import from_origin
+    from rasterio.vrt import WarpedVRT
+    for i in range(4):
+        try:
+            with rasterio.open(f"{S2B}/{p}{b}.tif") as src, WarpedVRT(src, crs="EPSG:3857", transform=from_origin(x0, y1, res, res), width=w, height=h, nodata=0,
+                                                                  resampling=Resampling.nearest if b == "SCL" else Resampling.bilinear) as v:
+                return v.read(1)
+        except Exception:  # noqa: BLE001
+            if i == 3:
+                raise
+            time.sleep(2 + 2 * i)
+
+
+MARGEN = 3   # días entre la imagen y el primer o el último foco
+
+
+def s2_complejos(ev):
+    """dNBR de cada incendio con la fecha que le toca a cada píxel: antes = última escena sin nube antes del primer foco cercano;
+    después = primera escena sin nube tras el último foco de ese sitio (hasta 45 días)."""
+    from scipy import ndimage
+    from scipy.spatial import cKDTree
+    os.environ.update(GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR", GDAL_HTTP_MAX_RETRY="4", GDAL_HTTP_RETRY_DELAY="1")
+    T0 = horas(ev)[0]
+    V = focos_m(ev)
+    FE = {}
+    dia = lambda m: (T0 + dt.timedelta(minutes=m)).date()
+    for j, c in enumerate(complejos(V)):
+        fn = ruta(ev, f"s2c_{j}.npz")
+        X = np.array([r[1:3] for r in c])
+        x0, y1 = math.floor(X[:, 0].min() / RES - 60) * RES, math.ceil(X[:, 1].max() / RES + 60) * RES
+        w, h = int((X[:, 0].max() - x0) / RES + 60), int((y1 - X[:, 1].min()) / RES + 60)
+        t = np.array([r[0] for r in c])
+        clave = f"m{MARGEN}_{len(c)}_{x0}_{y1}_{w}_{h}"
+        if os.path.exists(fn) and str(np.load(fn)["clave"]) == clave:
+            continue
+        # primer y último foco de cada sitio (500 m, huecos < 5 días)
+        T = cKDTree(X)
+        ini, ult = t.copy(), t.copy()
+        for i, vs in enumerate(T.query_ball_point(X, 500)):
+            tv = np.sort(t[vs])
+            ini[i] = tv[0]
+            u = tv[0]
+            for q in tv:
+                if q - u < 7200:
+                    u = q
+            ult[i] = u
+        ii, jj = np.mgrid[0:h, 0:w]
+        _, k = T.query(np.c_[x0 + (jj.ravel() + .5) * RES, y1 - (ii.ravel() + .5) * RES], workers=2)
+        d0 = np.array([dia(m).toordinal() for m in ini])[k].reshape(h, w)
+        d1 = np.array([dia(m).toordinal() for m in ult])[k].reshape(h, w)
+        a, b = dt.date.fromordinal(int(d0.min()) - 50), dt.date.fromordinal(int(d1.max()) + 45)
+        lo, la = [min(r[4] for r in c), max(r[4] for r in c)], [min(r[3] for r in c), max(r[3] for r in c)]
+        E = {}
+        for q in cuadros_mgrs([lo[0], lo[0], lo[1], lo[1]], [la[0], la[1], la[0], la[1]]):
+            if q not in FE:
+                FE[q] = s2_fechas(q, T0.date() - dt.timedelta(days=60), horas(ev)[1].date() + dt.timedelta(days=60))
+            for d, p in FE[q].items():
+                if a <= d <= b:
+                    E.setdefault(d, []).append(p)
+        with cf.ThreadPoolExecutor(24) as ex:
+            js = [(d, p) for d in sorted(E) for p in E[d]]
+            L = {}
+            for (d, _), z in zip(js, ex.map(lambda z: s2_banda(z[1], "SCL", x0, y1, w, h), js)):
+                L[d] = np.where(L[d] == 0, z, L[d]) if d in L else z
+            claro = {d: np.isin(z, [2, 4, 5, 6, 7]) & ~ndimage.binary_dilation(np.isin(z, [3, 8, 9, 10]), iterations=4) for d, z in L.items()}
+            pre, pos = np.zeros((h, w), "i4"), np.zeros((h, w), "i4")
+            for d in sorted(claro):   # antes: la última, con margen (VIIRS no ve el fuego chico ni el de entre pasos)
+                o = d.toordinal()
+                pre[claro[d] & (o <= d0 - MARGEN)] = o
+            for d in sorted(claro, reverse=True):
+                o = d.toordinal()
+                pos[claro[d] & (o >= d1 + MARGEN) & (o <= d1 + 45)] = o
+            usa = [o for o in np.unique(np.r_[pre.ravel(), pos.ravel()]) if o]
+            js = [(o, p, b) for o in usa for p in E[dt.date.fromordinal(int(o))] for b in ("B03", "B08", "B12")]
+            B = {}
+            for (o, _, b_), z in zip(js, ex.map(lambda z: s2_banda(z[1], z[2], x0, y1, w, h), js)):
+                B[o, b_] = np.where(B[o, b_] == 0, z, B[o, b_]) if (o, b_) in B else z
+        out = {}
+        for n, D in (("antes", pre), ("despues", pos)):
+            for b_ in ("B03", "B08", "B12"):
+                A = np.zeros((h, w), "u2")
+                for o in np.unique(D):
+                    if o:
+                        A[D == o] = B[o, b_][D == o]
+                out[f"{n}_{b_}"] = A
+        np.savez_compressed(fn, clave=clave, marco=[x0, y1, w, h], pre=pre, pos=pos, **out)
+        print("s2c", j, len(c), "focos", f"{w}x{h}", len(L), "escenas", f"visto {((pre > 0) & (pos > 0)).mean():.0%}", flush=True)
+
+
+def s2_tolima(ev, res=60):
+    """Antes y después en color infrarrojo (B12, B8, B4) de todo el departamento, a 60 m, recortado al límite."""
+    from PIL import Image, ImageDraw
+    from pyproj import Transformer
+    from scipy import ndimage
+    os.environ.update(GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR", GDAL_HTTP_MAX_RETRY="4", GDAL_HTTP_RETRY_DELAY="1")
+    tr = Transformer.from_crs(4326, 3857, always_xy=True)
+    en_tolima(0, 0)
+    P = [[tr.transform(lo, la) for la, lo in q] for q in TOL]
+    xs, ys = [p[0] for q in P for p in q], [p[1] for q in P for p in q]
+    x0, y1 = min(xs), max(ys)
+    w, h = int((max(xs) - x0) / res) + 1, int((y1 - min(ys)) / res) + 1
+    m = Image.new("L", (w, h))
+    for q in P:
+        ImageDraw.Draw(m).polygon([((x - x0) / res, (y1 - y) / res) for x, y in q], fill=255)
+    m = np.asarray(m)
+    T0, T1 = (d.date() for d in horas(ev))
+    qs = sorted({q for la in np.arange(2.9, 5.35, .2) for lo in np.arange(-76.1, -74.4, .2) if en_tolima(la, lo) for q in cuadros_mgrs([lo], [la])})
+    out = os.path.join(RAIZ, "data", "simulacion", ev)
+    for lado, a, b in (("antes", T0 - dt.timedelta(days=50), T0), ("despues", T1, T1 + dt.timedelta(days=50))):
+        A, ok = np.zeros((3, h, w), "u2"), m == 0
+        F = {}
+        for q in qs:
+            for d, p in s2_fechas(q, a, b).items():
+                F.setdefault(d, []).append(p)
+        with cf.ThreadPoolExecutor(8) as ex:
+            for d in sorted(F, reverse=lado == "antes"):
+                if ok.mean() > .995:
+                    break
+                L = {}
+                js = [(p, b_) for p in F[d] for b_ in ("SCL", "B12", "B08", "B04")]
+                for (_, b_), z in zip(js, ex.map(lambda z: s2_banda(z[0], z[1], x0, y1, w, h, res), js)):
+                    L[b_] = np.maximum(L[b_], z) if b_ in L else z
+                c = np.isin(L["SCL"], [2, 4, 5, 6, 7]) & ~ndimage.binary_dilation(np.isin(L["SCL"], [3, 8, 9, 10]), iterations=2) & ~ok
+                for i, b_ in enumerate(("B12", "B08", "B04")):
+                    A[i][c] = L[b_][c]
+                ok |= c
+        rgb = np.clip(np.stack([A[0] / 4200, A[1] / 4500, A[2] / 3000], -1), 0, 1) ** .7 * 255
+        Image.fromarray(np.dstack([rgb, np.where((A[1] > 0) & (m > 0), 255, 0)]).astype("u1"), "RGBA").save(os.path.join(out, lado + ".webp"), quality=60, method=6)
+        print("s2t", lado, f"{ok.mean():.1%}", w, h, flush=True)
+    json.dump([x0, y1, w * res, h * res], open(ruta(ev, "s2t.json"), "w"))
+
+
 # ---------- armar ----------
 def fwi(T, H, W, P):
     """Índices del sistema canadiense (Van Wagner 1987), con los factores de duración del día para el ecuador."""
@@ -362,7 +663,13 @@ def clima(ev, T0, n_min):
     h = lambda t: round((t + UTC5 - H0).total_seconds() / 3600)   # hora local → horas ERA5 (UTC desde 1900)
     es = lambda c: 6.112 * math.exp(17.67 * c / (c + 243.5))      # hPa (Bolton 1980)
     rh = lambda k: min(100., 100 * es(E["2d"][k] - 273.15) / es(E["2t"][k] - 273.15))
-    lluvia = lambda k: 1000 * max(0., E["lsp"].get(k, 0) + E["cp"].get(k, 0))
+    # lluvia: ERA5; donde el espejo de NCAR no la tiene (desde el 1 sep 2026), promedio de las estaciones IDEAM del evento
+    Li = {}
+    for e in json.load(open(ruta(ev, "ideam.json"))).values():
+        for a, b in e.get("lluvia", []):
+            q = Li.setdefault(h(dt.datetime.fromisoformat(a)), {})
+            q[e["n"]] = q.get(e["n"], 0) + b
+    lluvia = lambda k: 1000 * max(0., E["lsp"][k] + E["cp"].get(k, 0)) if k in E["lsp"] else sum(Li[k].values()) / len(Li[k]) if k in Li else 0.
     out = {"celda": [EV[ev]["era5"]["celda"][0], EV[ev]["era5"]["celda"][1] - 360], "h": []}
     for i in range(int(n_min // 60) + 1):
         k = h(T0 + dt.timedelta(hours=i))
@@ -390,10 +697,13 @@ def altura(xs, ys, z=12):
     px, py = (xs + R) / res - .5, (R - ys) / res - .5
     a0, a1, b0, b1 = int(px.min() // 256), int((px.max() + 2) // 256), int(py.min() // 256), int((py.max() + 2) // 256)
     M = np.zeros(((b1 - b0 + 1) * 256, (a1 - a0 + 1) * 256))
-    for a in range(a0, a1 + 1):
-        for b in range(b0, b1 + 1):
-            t = np.asarray(Image.open(io.BytesIO(bajar(f"https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{a}/{b}.png"))).convert("RGB")).astype(float)
-            M[(b - b0) * 256:(b - b0 + 1) * 256, (a - a0) * 256:(a - a0 + 1) * 256] = t[..., 0] * 256 + t[..., 1] + t[..., 2] / 256 - 32768
+    def uno(z_):
+        a, b = z_
+        t = np.asarray(Image.open(io.BytesIO(bajar(f"https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{a}/{b}.png"))).convert("RGB")).astype(float)
+        M[(b - b0) * 256:(b - b0 + 1) * 256, (a - a0) * 256:(a - a0 + 1) * 256] = t[..., 0] * 256 + t[..., 1] + t[..., 2] / 256 - 32768
+    usados = {(int(u // 256) + i, int(v // 256) + j) for u, v in zip(px, py) for i in (0, 1) for j in (0, 1) if i + j == 0 or (u % 256 > 254 and i) or (v % 256 > 254 and j)}   # solo teselas con puntos
+    with cf.ThreadPoolExecutor(16) as ex:
+        list(ex.map(uno, sorted(q for q in usados if a0 <= q[0] <= a1 and b0 <= q[1] <= b1)))
     from scipy import ndimage
     return ndimage.map_coordinates(M, [py - b0 * 256, px - a0 * 256], order=1)
 
@@ -420,99 +730,235 @@ def cobertura(x0, y1, w, h):
     return out
 
 
-def armar(ev):
+def nombres(pts):
+    """Vereda y municipio (CRVeredas DANE 2024, veredas.js) de cada [lat, lon]."""
+    js = ("const window={};" + open(os.path.join(RAIZ, "veredas.js"), encoding="utf8").read() +
+          ";console.log(JSON.stringify(" + json.dumps(pts) + ".map(([a,b])=>{const v=window.incVeredaAt(a,b);return v?[v.name,v.mun]:null})))")
+    return json.loads(subprocess.run(["node", "-"], input=js, capture_output=True, text=True, check=True).stdout)
+
+
+def fuentes_cicatriz(ev, V):
+    """Por cada incendio: (id, focos, x0, y1, w, h, dNBR, agua). Natagaima: recuadros fijos sobre un solo compuesto; San Luis y Tolima: focos encadenados."""
+    nd = lambda a, b: (a.astype("f4") - b) / np.maximum(a.astype("f4") + b, 1)
+    c = EV[ev]
+    if "fuegos" in c:
+        tr, x0, y1, w, h = marco(ev)
+        S = np.load(ruta(ev, "s2.npz"))
+        d = np.where(S["antes_ok"] & S["despues_ok"], nd(S["antes_B08"], S["antes_B12"]) - nd(S["despues_B08"], S["despues_B12"]), np.nan)
+        agua = (nd(S["antes_B03"], S["antes_B08"]) > 0) | (nd(S["despues_B03"], S["despues_B08"]) > 0)
+        for g, (o, s, e, n) in c["fuegos"].items():
+            sel = sorted(r for r in V if s <= r[3] <= n and o <= r[4] <= e)
+            lim = np.zeros((h, w), bool)
+            (a0, b0), (a1, b1) = tr.transform(o, s), tr.transform(e, n)
+            lim[max(0, int((y1 - b1) / RES)):int((y1 - b0) / RES), max(0, int((a0 - x0) / RES)):int((a1 - x0) / RES)] = True
+            yield g, sel, x0, y1, w, h, d, agua, lim
+    else:
+        for j, sel in enumerate(complejos(V)):
+            S = np.load(ruta(ev, f"s2c_{j}.npz"))
+            x0, y1, w, h = (int(q) for q in S["marco"])
+            d = np.where((S["pre"] > 0) & (S["pos"] > 0), nd(S["antes_B08"], S["antes_B12"]) - nd(S["despues_B08"], S["despues_B12"]), np.nan)
+            agua = (nd(S["antes_B03"], S["antes_B08"]) > 0) | (nd(S["despues_B03"], S["despues_B08"]) > 0)
+            yield f"f{j}", sorted(sel), x0, y1, w, h, d, agua, np.ones((h, w), bool)
+
+
+def empacar(ims, ancho=2048):
+    """Junta las imágenes en una sola (estantes por altura). Devuelve la imagen y la esquina de cada una."""
+    x = y = alto = 0
+    pos = {}
+    for i in sorted(range(len(ims)), key=lambda i: -ims[i].shape[0]):
+        h, w = ims[i].shape[:2]
+        if x + w > ancho:
+            x, y, alto = 0, y + alto + 1, 0
+        pos[i] = [x, y]
+        x, alto = x + w + 1, max(alto, h)
+    W = max(p[0] + ims[i].shape[1] for i, p in pos.items())
+    A = np.zeros((y + alto, W, 3), "u1")
+    for i, (a, b) in pos.items():
+        A[b:b + ims[i].shape[0], a:a + ims[i].shape[1]] = ims[i]
+    return A, [pos[i] for i in range(len(ims))]
+
+
+def guardar(a, fn):
     from PIL import Image
+    Image.fromarray(a.astype("u1")).save(fn, lossless=True, quality=90, method=6, exact=True)
+
+
+def armar_viento(ev, out, I):
+    """Viento de WindNinja en imágenes de un día (R, G = u, v / WESC + 128; 24 h + la primera del día siguiente) y su comparación con las estaciones."""
+    T0, T1 = horas(ev)
+    D = {}
+    for dom in EV[ev]["viento"]:
+        Z = np.load(ruta(ev, f"viento_{dom}.npz"))
+        uv, (X0, Y1, W, H, sal, cada) = Z["uv"], Z["marco"]
+        por = int(24 / cada)
+        nd = 0
+        for i in range(0, len(uv) - 1, por):
+            f = np.clip(np.round(uv[i:i + por + 1] / WESC) + 128, 0, 255)
+            a = np.concatenate([np.dstack([q[0], q[1], np.zeros_like(q[0])]) for q in f])
+            guardar(a, os.path.join(out, f"viento-{dom}-{nd}.webp"))
+            nd += 1
+        D[dom] = dict(esq=[float(X0), float(Y1)], w=int(W), h=int(H), res=int(sal), cada=int(cada) * 60, esc=WESC, malla=EV[ev]["viento"][dom][4], dias=nd)
+        for e in I.values():   # estación dentro de la malla: velocidad y dirección medidas (promedio de la hora) contra el modelo
+            from pyproj import Transformer
+            x, y = Transformer.from_crs(4326, 3857, always_xy=True).transform(e["lon"], e["lat"])
+            c, r = int((x - X0) / sal), int((Y1 - y) / sal)
+            if not (0 <= c < W and 0 <= r < H) or "wn" in e:
+                continue
+            obs = {}
+            for m, v in e["vvel"]:
+                obs.setdefault(round(m / 60), []).append(v)
+            p = [(float(np.mean(v)), float(np.hypot(*uv[k // int(cada), :, r, c]))) for k, v in obs.items() if k % int(cada) == 0 and 0 <= k // int(cada) < len(uv)]
+            if len(p) > 48:
+                p = np.array(p) * 3.6
+                e["wn"] = dict(dom=dom, n=len(p), med=round(float(p[:, 0].mean()), 1), mod=round(float(p[:, 1].mean()), 1), err=round(float(abs(p[:, 0] - p[:, 1]).mean()), 1), r=round(float(np.corrcoef(p.T)[0, 1]), 2))
+                print("viento contra IDEAM", ev, e["n"], e["wn"])
+    return D
+
+
+def armar_clima_malla(ev, out):
+    """Temperatura (R, 0,2 °C), humedad relativa (G, %) y viento a 10 m (B, 0,1 m/s) de ERA5 en cada nodo de 0,25°: una fila por hora."""
+    T0, T1 = horas(ev)
+    M = {}
+    for v in ("2t", "2d", "10u", "10v"):
+        zs = [np.load(os.path.join(CACHE, ev, f)) for f in sorted(os.listdir(os.path.join(CACHE, ev))) if f.startswith(f"malla_{v}_")]
+        M[v] = np.concatenate([z["d"] for z in zs]) - (273.15 if v[0] == "2" else 0)
+        t, la, lo = np.concatenate([z["t"] for z in zs]), zs[0]["la"], zs[0]["lo"]
+    k = int(np.nonzero(t == round((T0 + UTC5 - dt.datetime(1900, 1, 1)).total_seconds() / 3600))[0][0])
+    n = int((T1 - T0).total_seconds() // 3600) + 1
+    T, Td = M["2t"][k:k + n], M["2d"][k:k + n]
+    es = lambda c: np.exp(17.67 * c / (c + 243.5))
+    hr = np.clip(100 * es(Td) / es(T), 0, 100)
+    f = lambda a: a.reshape(n, -1)
+    guardar(np.dstack([np.clip(np.round(f(T) * 5), 0, 255), np.round(f(hr)), np.clip(np.round(10 * f(np.hypot(M["10u"], M["10v"])[k:k + n])), 0, 255)]), os.path.join(out, "clima.webp"))
+    return dict(la=[float(x) for x in la], lo=[float(x) for x in lo], n=n)
+
+
+def armar(ev):
+    from PIL import Image, ImageDraw
+    from pyproj import Transformer
     from scipy import ndimage
     from scipy.spatial import cKDTree
     c, out = EV[ev], os.path.join(RAIZ, "data", "simulacion", ev)
     os.makedirs(out, exist_ok=True)
+    for f in os.listdir(out):
+        if re.match(r"(llegada|relieve|viento)[-.]", f):
+            os.remove(os.path.join(out, f))
     T0, T1 = horas(ev)
     fin = (T1 - T0).total_seconds() / 60
-    tr, x0, y1, w, h = marco(ev)
-    S = np.load(ruta(ev, "s2.npz"))
-    B = {k: S[k].astype("f4") for k in S.files if not k.endswith("_ok")}
-    nd = lambda a, b: (a - b) / np.maximum(a + b, 1)
-    d = np.where(S["antes_ok"] & S["despues_ok"], nd(B["antes_B08"], B["antes_B12"]) - nd(B["despues_B08"], B["despues_B12"]), np.nan)
-    agua = (nd(B["antes_B03"], B["antes_B08"]) > 0) | (nd(B["despues_B03"], B["despues_B08"]) > 0)
-    V = [[(dt.datetime.strptime(r[0], "%Y-%m-%dT%H:%M:%SZ") - UTC5 - T0).total_seconds() / 60, *tr.transform(r[2], r[1]), *r[1:]] for r in json.load(open(ruta(ev, "viirs.json")))]
+    tr = Transformer.from_crs(4326, 3857, always_xy=True)
+    V = focos_m(ev)
     G = json.load(open(ruta(ev, "goes.json")))
     e0 = (T0 + UTC5 - dt.datetime(1970, 1, 1)).total_seconds() / 60
     Gf = [[r[0] - e0, *r[1:]] for r in G["f"]]
     k = math.cos(math.radians((c["zona"][1] + c["zona"][3]) / 2))      # metro real por metro Mercator
     pha = (RES * k) ** 2 / 1e4
-    fi, co = lambda y: int((y1 - y) / RES), lambda x: int((x - x0) / RES)
-    lejos = np.ones((h, w), bool)
-    for r in V:
-        i, j = fi(r[2]), co(r[1])
-        lejos[max(0, i - 60):max(0, i + 60), max(0, j - 60):max(0, j + 60)] = False
-    d -= float(np.nanmedian(d[lejos]))
-    WC = cobertura(x0, y1, w, h)
+    en_tolima(0, 0)
+    TP = [[tr.transform(lo, la) for la, lo in q] for q in TOL]
+    F = list(fuentes_cicatriz(ev, V))
     # cada píxel GOES (2 km) va a un solo incendio: el del foco VIIRS más cercano en espacio y tiempo (1 km = 10 h), a menos de 3,5 km
-    VF = [(g, r) for g, (o, s, e, n) in c["fuegos"].items() for r in V if s <= r[3] <= n and o <= r[4] <= e]
-    vx, vt, vg = np.array([r[1:3] for _, r in VF]) * k / 1000, np.array([r[0] for _, r in VF]), [g for g, _ in VF]
-    GF = {g: {} for g in c["fuegos"]}
+    VF = [(i, r) for i, f in enumerate(F) for r in f[1]]
+    vx, vt, vg = np.array([r[1:3] for _, r in VF]) * k / 1000, np.array([r[0] for _, r in VF]), np.array([i for i, _ in VF])
+    TV = cKDTree(vx)
+    GF = [{} for _ in F]
     for r in Gf:
-        km = np.hypot(*(vx - np.array(tr.transform(r[2], r[1])) * k / 1000).T)
-        j = int(np.argmin(np.where(km < 3.5, km + abs(vt - r[0]) / 600, 1e9)))
-        if km[j] < 3.5:
-            GF[vg[j]][r[0]] = GF[vg[j]].get(r[0], 0) + (r[3] or 0)
-    fuegos = []
-    for g, (o, s, e, n) in c["fuegos"].items():
-        sel = sorted(r for r in V if s <= r[3] <= n and o <= r[4] <= e)
+        p = np.array(tr.transform(r[2], r[1])) * k / 1000
+        near = TV.query_ball_point(p, 3.5)
+        if near:
+            j = min(near, key=lambda j: math.dist(p, vx[j]) + abs(vt[j] - r[0]) / 600)
+            if abs(vt[j] - r[0]) < 2880:
+                g = GF[vg[j]]
+                g[r[0]] = g.get(r[0], 0) + (r[3] or 0)
+    fuegos, IA, IR, sin = [], [], [], 0
+
+    def uno(z):
+        i, (g, sel, x0, y1, w, h, d, agua, lim) = z
+        fi, co = lambda y: int((y1 - y) / RES), lambda x: int((x - x0) / RES)
+        tm = Image.new("L", (w, h))
+        for q in TP:
+            ImageDraw.Draw(tm).polygon([((x - x0) / RES, (y1 - y) / RES) for x, y in q], fill=1)
+        lim = lim & (np.asarray(tm) > 0)
+        lejos = np.ones((h, w), bool)
+        for r in V:
+            a, b = fi(r[2]), co(r[1])
+            if -60 < a < h + 60 and -60 < b < w + 60:
+                lejos[max(0, a - 50):max(0, a + 50), max(0, b - 50):max(0, b + 50)] = False
+        d = d - float(np.nanmedian(d[lejos] if np.isfinite(d[lejos]).sum() > 2000 else d))
         # huella: dNBR ≥ 0,1 conectado con los focos; donde hubo nube, solo el píxel de 375 m del foco
         sem = np.zeros((h, w), bool)
         for r in sel:
-            sem[fi(r[2]), co(r[1])] = True
+            if 0 <= fi(r[2]) < h and 0 <= co(r[1]) < w:
+                sem[fi(r[2]), co(r[1])] = True
+        if not sem.any():
+            return None
         cerca = ndimage.distance_transform_edt(~sem) * RES * k
-        lim = np.zeros((h, w), bool)
-        a0, b0 = tr.transform(o, s)
-        a1, b1 = tr.transform(e, n)
-        lim[max(0, fi(b1)):fi(b0), max(0, co(a0)):co(a1)] = True
-        m = ((ndimage.median_filter(np.nan_to_num(d), 5) >= .1) | (np.isnan(d) & (cerca < 190))) & ~agua & lim
-        m = ndimage.binary_closing(m, iterations=2) & ~agua
+        m = ((ndimage.median_filter(np.nan_to_num(d), 5) >= .1) | (np.isnan(d) & (cerca < 190))) & ~agua & lim & (cerca < 2500)
+        m = ndimage.binary_closing(m, iterations=2) & ~agua & lim
+        # manchas de 2 ha o más que tocan un foco (de cualquier incendio: una mancha puede repartirse entre dos)
+        todos = sem.copy()
+        for r in V:
+            if 0 <= fi(r[2]) < h and 0 <= co(r[1]) < w:
+                todos[fi(r[2]), co(r[1])] = True
         lb, nl = ndimage.label(m, np.ones((3, 3)))
         ok = np.zeros(nl + 1, bool)
-        ok[np.unique(lb[ndimage.binary_dilation(sem, iterations=9)])] = True
+        ok[np.unique(lb[ndimage.binary_dilation(sem if "fuegos" in c else todos, iterations=9)])] = True
         ok &= ndimage.sum(m, lb, range(nl + 1)) * pha >= 2
         ok[0] = False
         m = ok[lb]
+        if "fuegos" not in c:   # el píxel es del incendio con el foco más cercano
+            ii, jj = np.nonzero(m)
+            if not len(ii):
+                return None
+            _, q = TV.query(np.c_[x0 + (jj + .5) * RES, y1 - (ii + .5) * RES] * k / 1000)
+            m[ii[vg[q] != i], jj[vg[q] != i]] = False
+        if not m.any():
+            return None
         hl, hn = ndimage.label(ndimage.binary_fill_holes(m) & ~m & ~agua)
         m |= (hl > 0) & (ndimage.sum(hl > 0, hl, range(hn + 1))[hl] * pha < 1)
-        # primer foco de cada sitio (dentro de la huella, desde que hay focos seguidos: huecos < 48 h)
+        # primer foco de cada sitio, desde que hay focos seguidos (Natagaima: huecos < 48 h)
         dm = ndimage.distance_transform_edt(~m) * RES * k
-        sel = [r for r in sel if dm[fi(r[2]), co(r[1])] < 300]
-        t = np.array([r[0] for r in sel])
-        cortes = [i for i in range(1, len(t)) if t[i] - t[i - 1] > 2880]
-        sel = sel[cortes[-1] if cortes and cortes[-1] < len(t) / 2 else 0:]
+        sel = [r for r in sel if 0 <= fi(r[2]) < h and 0 <= co(r[1]) < w and dm[fi(r[2]), co(r[1])] < 300 and r[0] <= fin]
+        if "fuegos" in c:
+            t = np.array([r[0] for r in sel])
+            cortes = [i for i in range(1, len(t)) if t[i] - t[i - 1] > 2880]
+            sel = sel[cortes[-1] if cortes and cortes[-1] < len(t) / 2 else 0:]
+        else:
+            sel = [r for r in sel if r[0] >= 0]
+        if not sel:
+            return None
         X, t = np.array([r[1:3] for r in sel]), np.array([r[0] for r in sel])
         kp = []
-        for i in range(len(t)):
-            if not any(np.hypot(*(X[i] - X[j])) * k < 260 for j in kp):
-                kp.append(i)
+        for a in range(len(t)):
+            if not any(np.hypot(*(X[a] - X[j])) * k < 260 for j in kp):
+                kp.append(a)
         ii, jj = np.nonzero(m)
         D, I = cKDTree(X[kp]).query(np.c_[x0 + (jj + .5) * RES, y1 - (ii + .5) * RES], k=min(5, len(kp)))
-        pe = 1 / np.maximum(D * k, 20) ** 2
-        F = np.zeros((h, w))
-        F[ii, jj] = (pe * t[kp][I]).sum(1) / pe.sum(1)
-        v = (ndimage.gaussian_filter(F, 3) / np.maximum(ndimage.gaussian_filter(m.astype(float), 3), 1e-9))[ii, jj]
+        D, I = D.reshape(len(ii), -1), I.reshape(len(ii), -1)
+        ti = t[kp][I]
+        pe = (abs(ti - ti[:, :1]) < 2880) / np.maximum(D * k, 20) ** 2      # solo se promedian focos de la misma oleada (48 h)
+        v = (pe * ti).sum(1) / pe.sum(1)
+        if "fuegos" in c or np.ptp(t) < 2880:
+            Fz = np.zeros((h, w))
+            Fz[ii, jj] = v
+            v = (ndimage.gaussian_filter(Fz, 3) / np.maximum(ndimage.gaussian_filter(m.astype(float), 3), 1e-9))[ii, jj]
         # ritmo entre pasos: energía radiada medida por GOES
-        gm = GF[g]
+        gm = {x: y for x, y in GF[i].items() if x >= 0}
         gt = np.array(sorted(gm))
-        gv = np.array([gm[x] for x in gt])
-        ps = [p for i, p in enumerate(np.unique(np.round(t)))]
-        ps = np.array([p for i, p in enumerate(ps) if not i or p - ps[i - 1] > 12] + [t.max() + 1])
-        ll = v.copy()
+        gv = np.array([gm[x] for x in gt], float)
+        ps = np.unique(np.round(t))
+        ps = np.array([p for j, p in enumerate(ps) if not j or p - ps[j - 1] > 12] + [t.max() + 1])
         # lo que ya ardía en el primer paso de VIIRS se quemó antes: desde el primer píxel GOES seguido (huecos < 2 h, máximo 12 h antes)
         a0 = ps[0]
         for x in gt[(gt < ps[0]) & (gt > ps[0] - 720)][::-1]:
             if a0 - x > 120:
                 break
             a0 = x
-        if a0 < ps[0] - 12:
-            D, I = D.reshape(len(ii), -1)[:, 0], I.reshape(len(ii), -1)[:, 0]
-            ya = (D * k < 260) & (t[kp][I] <= ps[0] + 12)
-            v[ya] = a0 + 1 + (np.argsort(np.argsort(v[ya], kind="stable")) + .5) / max(1, ya.sum()) * (ps[0] - a0 - 1)
+        a0 = min(a0, ps[0] - 13)      # sin GOES: el tiempo entre dos imágenes
+        a0 = max(a0, 0)
+        ya = (D[:, 0] * k < 260) & (t[kp][I[:, 0]] <= ps[0] + 12)
+        if ya.any() and a0 < ps[0]:
+            v[ya] = a0 + 1 + (np.argsort(np.argsort(v[ya], kind="stable")) + .5) / ya.sum() * (ps[0] - a0 - 1)
             ps = np.r_[a0, ps]
+        ll = v.copy()
         for a, b in zip(ps[:-1], ps[1:]):
             q = (v > a) & (v <= b)
             if not q.any():
@@ -526,63 +972,89 @@ def armar(ev):
                 ys = np.r_[0, np.stack([np.r_[0, cs[:-1]], cs], 1).ravel()] / cs[-1] + np.linspace(0, 1e-6, 2 * len(cs) + 1)
                 ll[q] = np.minimum(np.interp(u, ys / ys[-1], xs), b)
             else:
-                ll[q] = a + u * (b - a)
+                ll[q] = b - (1 - u) * min(b - a, 720)      # sin GOES: ritmo constante, a lo sumo en las 12 h antes del paso
         A = np.zeros((h, w), "u2")
         A[ii, jj] = np.clip(np.round(ll), 1, fin - 1)
-        # recorte + PNG: R,G = minuto de llegada (0 = no se quemó), B = dNBR × 255
-        r0, r1, c0, c1 = max(0, ii.min() - 12), min(h, ii.max() + 13), max(0, jj.min() - 12), min(w, jj.max() + 13)
+        # recorte: R,G = minuto de llegada (0 = no se quemó), B = dNBR × 255
+        r0, r1, c0, c1 = max(0, ii.min() - 6), min(h, ii.max() + 7), max(0, jj.min() - 6), min(w, jj.max() + 7)
         a = A[r0:r1, c0:c1]
         sv = (np.clip(np.nan_to_num(d[r0:r1, c0:c1], nan=.3), 0, 1) * 255).astype("u1")
-        Image.fromarray(np.dstack([a >> 8, a & 255, np.where(a > 0, sv, 0)]).astype("u1")).save(os.path.join(out, f"llegada-{g}.png"), optimize=True)
         paso = 5
         mw, mh = -(-(c1 - c0) // paso) + 1, -(-(r1 - r0) // paso) + 1
-        z = relieve(x0 + c0 * RES, y1 - r0 * RES, mw, mh, paso * RES)
-        zi = np.round(np.clip(z, 0, 6000) * 8).astype("u2")
-        Image.fromarray(np.dstack([zi >> 8, zi & 255, zi * 0]).astype("u1")).save(os.path.join(out, f"relieve-{g}.png"), optimize=True)
-        zf = ndimage.zoom(z, paso, order=1)[:r1 - r0, :c1 - c0]
+        zz = relieve(x0 + c0 * RES, y1 - r0 * RES, mw, mh, paso * RES)
+        zi = np.round(np.clip(zz, 0, 6000) * 8).astype("u2")
+        zf = ndimage.zoom(zz, paso, order=1)[:r1 - r0, :c1 - c0]
         gy, gx = np.gradient(zf, RES * k)
         pen = np.degrees(np.arctan(np.hypot(gx, gy)))[a > 0]
         ha = float(m.sum() * pha)
         dd = d[m]
         dd = dd[np.isfinite(dd)]
-        sev = [round(float(((dd >= x) & (dd < y)).mean() * ha)) for x, y in ((-9, .27), (.27, .44), (.44, .66), (.66, 9))]
-        wc = WC[m]
+        sev = [round(float(((dd >= x) & (dd < y)).mean() * ha)) if len(dd) else 0 for x, y in ((-9, .27), (.27, .44), (.44, .66), (.66, 9))]
+        wc = cobertura(x0 + c0 * RES, y1 - r0 * RES, c1 - c0, r1 - r0)[a > 0]
         cob = sorted(((CLASES.get(int(x), "Otra"), round(float((wc == x).mean() * ha))) for x in np.unique(wc)), key=lambda q: -q[1])
         tt = np.sort(A[m])
         sup = [[int(x), round(float(np.searchsorted(tt, x, "right") * pha), 1)] for x in range(0, int(fin) + 1, 10)]
-        sup = [p for i, p in enumerate(sup) if i in (0, len(sup) - 1) or not sup[i - 1][1] == p[1] == sup[i + 1][1]]
-        fuegos.append(dict(id=g, ha=round(ha), esq=[x0 + c0 * RES, y1 - r0 * RES], w=c1 - c0, h=r1 - r0, res=RES, malla=[mw, mh, paso * RES],
-                           pend=[round(float(np.median(pen))), round(float(np.percentile(pen, 90)))], sev=sev, cob=[q for q in cob if q[1] >= max(1, ha * .005)],
-                           primera=round(min(r[0] for r in sel)), ultima=round(max(r[0] for r in sel)), n=len(sel),
-                           frp=[[int(a), round(float(b))] for a, b in zip(gt, gv)], sup=sup))
-        print("armar", ev, g, round(ha), "ha", len(sel), "focos", "severidad", sev, "pendiente", fuegos[-1]["pend"], cob[:4])
-    # Sentinel-2 en color SWIR (B12, B8, B4): el terreno quemado se ve rojizo
-    for lado in ("antes", "despues"):
-        rgb = np.dstack([B[lado + "_B12"] / 4200, B[lado + "_B08"] / 4500, B[lado + "_B04"] / 3000])
-        rgb = np.dstack([np.clip(rgb, 0, 1) ** .7 * 255, S[lado + "_ok"] * 255]).astype("u1")
-        Image.fromarray(rgb, "RGBA").save(os.path.join(out, lado + ".webp"), quality=72, method=6)
+        sup = [p for j, p in enumerate(sup) if j in (0, len(sup) - 1) or not sup[j - 1][1] == p[1] == sup[j + 1][1]]
+        cen = min(((x, y) for x, y in X), key=lambda q: sum(math.dist(q, z) for z in X))      # foco más central
+        inv = Transformer.from_crs(3857, 4326, always_xy=True)
+        lo, la = inv.transform(*cen)
+        J = dict(id=g, ha=round(ha), cen=[round(la, 4), round(lo, 4)], esq=[x0 + c0 * RES, y1 - r0 * RES], w=c1 - c0, h=r1 - r0, res=RES, malla=[mw, mh, paso * RES],
+                 pend=[round(float(np.median(pen))), round(float(np.percentile(pen, 90)))], sev=sev, cob=[q for q in cob if q[1] >= max(1, ha * .005)],
+                 primera=round(min(r[0] for r in sel)), ultima=round(max(r[0] for r in sel)), n=len(sel), frp=[[int(a), round(float(b))] for a, b in zip(gt, gv)], sup=sup)
+        return J, np.dstack([a >> 8, a & 255, np.where(a > 0, sv, 0)]).astype("u1"), np.dstack([zi >> 8, zi & 255, zi * 0]).astype("u1")
+
+    with cf.ThreadPoolExecutor(4) as ex:
+        for z in ex.map(uno, enumerate(F)):
+            if z is None:
+                sin += 1
+            else:
+                fuegos.append(z[0]), IA.append(z[1]), IR.append(z[2])
+    for f, q in zip(fuegos, nombres([f["cen"] for f in fuegos])):
+        f["lug"] = q
+    A, pa = empacar(IA)
+    Z, pz = empacar(IR, 1024)
+    for f, a, b in zip(fuegos, pa, pz):
+        f["at"], f["zt"] = a, b
+    guardar(A, os.path.join(out, "llegada.webp"))
+    guardar(Z, os.path.join(out, "relieve.webp"))
+    print("armar", ev, len(fuegos), "incendios con cicatriz,", sin, "sin cicatriz de 2 ha;", sum(f["ha"] for f in fuegos), "ha; atlas", A.shape, Z.shape)
+    if "s2" in c:      # Sentinel-2 en color SWIR (B12, B8, B4): el terreno quemado se ve rojizo
+        _, x0, y1, w, h = marco(ev)
+        S = np.load(ruta(ev, "s2.npz"))
+        for lado in ("antes", "despues"):
+            rgb = np.dstack([S[lado + "_B12"] / 4200, S[lado + "_B08"] / 4500, S[lado + "_B04"] / 3000])
+            rgb = np.dstack([np.clip(rgb, 0, 1) ** .7 * 255, S[lado + "_ok"] * 255]).astype("u1")
+            Image.fromarray(rgb, "RGBA").save(os.path.join(out, lado + ".webp"), quality=72, method=6)
+        ext, f1, f2 = [x0, y1, w * RES, h * RES], c["s2"]["antes"], c["s2"]["despues"]
+    else:
+        ext, f1, f2 = json.load(open(ruta(ev, "s2t.json"))), [], []
     I = json.load(open(ruta(ev, "ideam.json")))
     for e in I.values():
         for v in ("temp", "hum", "vvel", "vdir", "lluvia"):
             e[v] = [[int((dt.datetime.fromisoformat(a) - T0).total_seconds() / 60), b] for a, b in e.get(v, []) if v != "lluvia" or b > 0]
             e[v] = [p for p in e[v] if -120 <= p[0] <= fin]
-    from pyproj import Transformer
+    vi = armar_viento(ev, out, I)
+    for e in I.values():
+        for v in ("vvel", "vdir"):
+            e[v] = [p for p in e[v] if p[0] % 60 == 0]
     inv = Transformer.from_crs(3857, 4326, always_xy=True)
-    Vj, Gj = [r for r in V if 0 <= r[0] <= fin], [r for r in Gf if 0 <= r[0] <= fin]
+    Vj, Gj = [r for r in V if 0 <= r[0] <= fin], [r for r in Gf if 0 <= r[0] <= fin and en_tolima(r[1], r[2])]
     zv = altura(np.array([r[1] for r in Vj]), np.array([r[2] for r in Vj]))
     gx, gy = tr.transform([r[2] for r in Gj], [r[1] for r in Gj])
     zg = altura(np.array(gx), np.array(gy))
     # viirs: minuto, lat, lon, FRP MW, satélite, altura m · goes: minuto, lat, lon, FRP MW (null si NOAA no la calculó), altura m
-    J = dict(t0=c["ini"], fin=int(fin), sat=c["goes"], s2={"o": list(inv.transform(x0, y1 - h * RES)) + list(inv.transform(x0 + w * RES, y1)), "antes": c["s2"]["antes"], "despues": c["s2"]["despues"]},
-             fuegos=fuegos, viirs=[[round(r[0]), r[3], r[4], r[5], r[6], round(z)] for r, z in zip(Vj, zv)],
-             goes=[[int(r[0]), r[1], r[2], r[3], round(z)] for r, z in zip(Gj, zg)], goes_img=G["imagenes"], clima=clima(ev, T0, fin), ideam=I)
+    J = dict(t0=c["ini"], fin=int(fin), sat=c["goes"], s2={"o": list(inv.transform(ext[0], ext[1] - ext[3])) + list(inv.transform(ext[0] + ext[2], ext[1])), "antes": f1, "despues": f2},
+             fuegos=fuegos, sin=sin, viirs=[[round(r[0]), r[3], r[4], r[5], r[6], round(z)] for r, z in zip(Vj, zv)],
+             goes=[[int(r[0]), r[1], r[2], r[3], round(z)] for r, z in zip(Gj, zg)], goes_img=G["imagenes"], clima=clima(ev, T0, fin), malla=armar_clima_malla(ev, out), viento=vi, ideam=I)
     json.dump(J, open(os.path.join(out, "evento.json"), "w"), ensure_ascii=False, separators=(",", ":"), default=lambda v: v.item())
 
 
 if __name__ == "__main__":
     ev, pasos = sys.argv[1], sys.argv[2:]
-    if pasos[0] == "era5-archivo":
+    if pasos[0] == "era5-malla-archivo":
+        era5_malla_archivo(ev, *pasos[1:])
+    elif pasos[0] == "era5-archivo":
         era5_archivo(ev, *pasos[1:])
     else:
-        for p in ["firms", "goes", "ideam", "era5", "s2", "armar"] if pasos == ["todo"] else pasos:
-            {"firms": firms, "viirs-noaa": viirs_noaa, "goes": goes, "ideam": ideam, "era5": era5, "s2": s2, "armar": armar}[p](ev)
+        for p in ["firms", "goes", "ideam", "era5", "era5-malla", "viento", *(["s2"] if "s2" in EV[ev] else ["s2c", "s2t"]), "armar"] if pasos == ["todo"] else pasos:
+            {"firms": firms, "viirs-noaa": viirs_noaa, "goes": goes, "ideam": ideam, "era5": era5, "era5-malla": era5_malla, "s2": s2, "s2c": s2_complejos, "s2t": s2_tolima, "viento": lambda e: [viento(e, d) for d in EV[e]["viento"]], "armar": armar}[p](ev)
