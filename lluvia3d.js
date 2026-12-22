@@ -221,13 +221,14 @@ async function mosaico(){
   MOS[id] = {url:URL.createObjectURL(blob), coords:[[lonOf(x0, z), latOf(y0, z)], [lonOf(x1 + 1, z), latOf(y0, z)], [lonOf(x1 + 1, z), latOf(y1 + 1, z)], [lonOf(x0, z), latOf(y1 + 1, z)]], z};
   ponMosaico(id); cacheDetalle();
 }
+const sobre = () => m.getLayer("fino") ? "fino" : "hs";   // the joined pictures go below the close-up tiles
 function ponMosaico(id){
   if (!m || id !== base || !MOS[id]?.url || !m.getLayer("base")) return;
   if (m.getLayer("tolbase")) m.removeLayer("tolbase");
   if (m.getSource("tolbase")) m.removeSource("tolbase");
   const sat = id === "sat" ? {"raster-saturation":-.2} : {};
   m.addSource("tolbase", {type:"image", url:MOS[id].url, coordinates:MOS[id].coords});
-  m.addLayer({id:"tolbase", type:"raster", source:"tolbase", paint:{"raster-fade-duration":0, ...sat}}, "hs");
+  m.addLayer({id:"tolbase", type:"raster", source:"tolbase", paint:{"raster-fade-duration":0, ...sat}}, sobre());
   detalle();
 }
 // Sharp detail on top (Jack 2026-12-20: "download the high resolution imagery for Tolima and keep it loaded"): Tolima is cut into
@@ -278,8 +279,16 @@ function ponBloque(id){
   const k = BLQ[id]; if (!m || !k?.url || k.base !== base || m.getLayer(id) || !m.getLayer("tolbase")) return;
   m.addSource(id, {type:"image", url:k.url, coordinates:k.coords});
   m.addLayer({id, type:"raster", source:id, paint:{"raster-opacity":0, "raster-opacity-transition":{duration:700, delay:0}, "raster-fade-duration":0,
-    ...(k.base === "sat" ? {"raster-saturation":-.2} : {})}}, "hs");
+    ...(k.base === "sat" ? {"raster-saturation":-.2} : {})}}, sobre());
   requestAnimationFrame(() => m?.getLayer(id) && m.setPaintProperty(id, "raster-opacity", 1));
+}
+// closer than the blocks can show (about zoom 12.5; 11.5 on phones), the base map's own tiles go over them, up to its full detail.
+// The source starts one zoom above the blocks: a tile covers them only when it is sharper, and they stay visible while it loads
+function fino(){
+  if (m.getLayer("fino")) m.removeLayer("fino"); if (m.getSource("fino")) m.removeSource("fino");
+  const b = BASES.find(x => x.id === base) || BASES[0], z = BLQ_Z() + 1; if (b.z < z) return;
+  m.addSource("fino", {type:"raster", tiles:[b.t], tileSize:256, minzoom:z, maxzoom:b.z});
+  m.addLayer({id:"fino", type:"raster", source:"fino", paint:{"raster-fade-duration":250, ...(b.id === "sat" ? {"raster-saturation":-.2} : {})}}, "hs");
 }
 function quitarBloques(){ for (const id of Object.keys(BLQ)) { if (m?.getLayer(id)) m.removeLayer(id); if (m?.getSource(id)) m.removeSource(id); if (BLQ[id].url) URL.revokeObjectURL(BLQ[id].url); delete BLQ[id]; } blqCola = []; }
 // zoom-13 tiles of all Tolima into the browser cache, slowly, once per base map and session (computers only, not OSM)
@@ -296,7 +305,7 @@ function setBase(id){ base = id; LS("satTolima.lluvia3d.base", id); el.querySele
   if (m.getSource("tolbase")) m.removeSource("tolbase");
   m.removeLayer("base"); m.removeSource("base"); m.addSource("base", {type:"raster", tiles:[b.t], tileSize:256, maxzoom:b.z, attribution:b.a});
   m.addLayer({id:"base", type:"raster", source:"base", paint:{"raster-fade-duration":250, ...(b.id === "sat" ? {"raster-saturation":-.2} : {})}}, "hs");
-  m.setPaintProperty("fondo", "background-color", b.f); mosaico();
+  m.setPaintProperty("fondo", "background-color", b.f); fino(); mosaico();
   if (m.getLayer("mun")) m.setPaintProperty("mun", "line-color", id === "sat" || id === "osc" ? "#ffffff" : "#17221f"); }
 
 function build(){
@@ -322,6 +331,7 @@ function build(){
 #lluvia3d .l3lg .r{display:flex;gap:5px;align-items:center;margin:1px 0;flex:0 0 calc(50% - 4px);font-size:11.5px;line-height:1.2}
 #lluvia3d .l3lg .sw{flex:none;width:22px;height:11px;border-radius:3px;border:1px solid #0003}#lluvia3d .l3lg .hd{font-weight:700;color:#0b2a5b}
 #lluvia3d .l3i{position:absolute;left:310px;bottom:30px;z-index:2;background:#0b2a5bdd;color:#fff;border-radius:8px;padding:5px 9px;font-size:12px;line-height:1.35;max-width:calc(100% - 420px);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;cursor:help}
+#lluvia3d .maplibregl-popup-content{color:#17221f}
 #lluvia3d .l3-mm{font:700 11px system-ui,sans-serif;color:#fff;background:#0b2a5bcc;border-radius:6px;padding:0 4px;margin-top:3px;pointer-events:none}
 @media (max-width:900px){#lluvia3d .l3i{left:10px;max-width:calc(100% - 20px);bottom:28px}}
 @media (max-width:600px){#lluvia3d .l3bs{flex-wrap:nowrap;overflow-x:auto;width:100%;scrollbar-width:none}#lluvia3d .l3bs button{white-space:nowrap}#lluvia3d .l3i{bottom:28px;font-size:11px}}
@@ -371,7 +381,7 @@ async function open(opts){
     m.on("click", clic);
     m.on("mousemove", e => { const on = (m.getLayer("c-est") && m.queryRenderedFeatures(e.point, {layers:["c-est"]}).length) || munEn(e.lngLat); m.getCanvas().style.cursor = on ? "pointer" : ""; });
     await new Promise(ok => m.style?._loaded ? ok() : m.once("style.load", ok));
-    mosaico(); m.on("moveend", detalle);
+    fino(); mosaico(); m.on("moveend", detalle);
     // cuencas follow the tablero layer: on there → on here
     const cu = O.capas.find(x => x.tipo === "cuencas"); if (cu && encendida(cu)) cuencas()?.toggle(true);
   } else { m.resize(); m.jumpTo(view); const cu = O.capas.find(x => x.tipo === "cuencas"); if (cu && cuen && cuen.on !== encendida(cu)) cuen.toggle(encendida(cu)); }
