@@ -1,0 +1,155 @@
+{
+"cita": {"t": "Ceballos, J. A., Valencia, L. G., Martínez L. M., Cortés, G. P., Monsalve, M. L., Muñoz, C. J., Galarza J. J., Laverde, C. A., Medina, E., Obando, M. G., Méndez, R. A., Ávila, H., Raigosa, S., Vallejo, J. A. y Martínez, J. C. (2026). Memoria explicativa del mapa de amenaza volcánica del volcán Cerro Machín, segunda versión. Manizales: Servicio Geológico Colombiano.", "p": 2},
+"licencia": {"t": "Esta obra es distribuida bajo licencia internacional Creative Commons Atribución/Reconocimiento 4.0", "p": 2},
+"pdf": "https://www2.sgc.gov.co/sgc/volcanes/VolcanCerroMachin/Documents/Memoria-MapaAmenVolcCerroMachin2026.pdf",
+"ceniza": {"t": "caídas de piroclastos (ceniza y lapilli)", "p": 43},
+"limites": {"t": "Los límites de las áreas de amenaza son transicionales y no absolutos.", "p": 54},
+"zonas": {
+ "3": {"t": "corresponde al área que puede ser potencialmente afectada con acumulaciones mayores a 10 cm", "p": 49},
+ "2": {"t": "acumulaciones entre 1 y 10 cm", "p": 50},
+ "1": {"t": "acumulaciones entre 0,5 mm y 1 cm", "p": 51},
+ "4": {"t": "Entre los sitios que pueden ser impactados se encuentran las áreas pobladas de Anaime, Cajamarca, Toche y Tapias.", "p": 48},
+ "5": {"t": "Zona de amenaza alta por lahares primarios y secundarios definida con base en información del registro geológico, análisis geomorfológico y simulaciones numéricas.", "p": 48},
+ "6": {"t": "Zona de amenaza por lahares secundarios definida con base en información del registro geológico", "p": 49}},
+"caps": [
+ {"id": "volcan", "ver": "volcan", "h": {"t": "El volcán Cerro Machín", "p": 6},
+  "b": [
+   {"fig": "fig3.jpg", "t": "Figura 3. Fotografía panorámica del edificio del volcán Cerro Machín", "p": 14, "cred": {"t": "Fuente: SGC, John Makario Londoño.", "p": 14}},
+   {"t": "El volcán Cerro Machín (VCM) es un volcán de tipo poligenético activo, lo que significa que es un volcán que nace, duerme y vuelve a despertarse muchas veces a lo largo de su vida.", "p": 6},
+   {"t": "El VCM se localiza en la cordillera central de Colombia al sur del Segmento Volcánico Norte (SVN), a 17 km al oeste de la ciudad de Ibagué, en el departamento del Tolima.", "p": 6},
+   {"t": "El volcán presenta una altitud de 2750 metros sobre el nivel del mar (m s.n.m).", "p": 14},
+   {"mas": "Cómo es el volcán", "b": [
+     {"t": "Está conformado por un cono-anillo piroclástico y un complejo de domos intracratéricos (es un volcán que primero forma un borde circular de ceniza y rocas por explosiones, y luego, dentro de ese cráter, empieza a crecer varios montículos de lava muy espesa).", "p": 6},
+     {"t": "El cráter actual presenta un diámetro de 2,4 km con una morfología de colapso orientada al suroeste.", "p": 19},
+     {"fig": "fig6.jpg", "t": "Figura 6. Vista panorámica del flanco oeste-suroeste del volcán Cerro Machín (VCM)", "p": 20},
+     {"fig": "fig11.jpg", "t": "Figura 11. Panorámica donde se observa el Complejo de Domos Intracratérico", "p": 32, "cred": {"t": "Fuente: Milton Ordóñez (SGC-OVSMA).", "p": 32}}]}]},
+
+ {"id": "historia", "ver": "volcan", "h": {"t": "El registro geológico", "p": 19},
+  "b": [
+   {"t": "La actividad eruptiva del VCM ha sido fundamentalmente explosiva, con erupciones de tipo pliniano, (erupciones muy energéticas y explosivas con alturas de columna mayores a 25 km) desde finales del Pleistoceno y durante el Holoceno, es decir desde hace aproximadamente 11 mil años hasta 1200 años atrás en el tiempo.", "p": 6},
+   {"t": "El registro geológico muestra 11 erupciones importantes, que han generado fenómenos recurrentes de corrientes de densidad piroclástica (concentradas y diluidas) con alcance de más de 15 km. Lahares de gran volumen han cubierto un área de más de 1000 km² hacia el oriente a lo largo de los valles de los ríos Coello y Magdalena. Depósitos de caídas piroclásticas por transporte eólico de ceniza y lapilli se han acumulado con más de 10 cm de espesor a distancias de más de 45 km al noroeste-oeste-suroeste del centro de emisión.", "p": 11},
+   {"mas": "Tabla 1. Actividad eruptiva", "b": [{"tabla": {
+      "t": "Tabla 1. Actividad eruptiva del volcán Cerro Machín", "p": 21,
+      "cols": ["Unidades de actividad volcánica", "Rango de edad (años A.P.)", "Unidades Eruptivas UE/ Cronoestratigráficas UC", "Erupciones", "Fases eruptivas", "Tipo de actividad"],
+      "filas": [
+       ["Época", "11 269-11 122 y 6662-6453", ["UE Entrerios (CDP concentradas y diluidas)", "UC Coello? (lahares)"], "~ 3?", "> 3", "Explosiva"],
+       ["Época", "6662-6453 y 6192-5760", ["Conjunto de Depósitos (Avalanchas de escombros)"], "> 1?", "> 1?", "Destructiva"],
+       ["Época", "6192-5760 y 5850-5750", ["UE Espartillal (CDP-Caídas de ceniza y lapilli)", "UE San Lorenzo (Caídas piroclásticas)", "UC El Guamo? (lahares)"], "> 1?", "≥ 6?", "Explosiva"],
+       ["Erupción", "4150- 3929 y 3574-3407", ["UE Toche (CDP-Caídas de ceniza y lapilli)", "UC Espinal (lahares)"], "1", "≥ 5", "Explosiva"],
+       ["Erupción", "> 3382-3217", ["UE Domo San Juan"], "1", "≥ 1", "Efusiva"],
+       ["Época", "3382-3217 y 1872-1178", ["UE Anillo Inferior (CDP)", "UE Anillo Intermedio (CDP", "UE Anillo Superior (CDP)", "UC Chicoral? (lahares)", "UC Chagualá? (lahares)", "UC El Carmen? (lahares)"], "3", "> 6", "Explosiva"],
+       ["Erupción", "< 1872-1178", ["UE Complejo intracratérico de Domos Actual"], "1", "≥ 1", "Efusiva"]]}}]}]},
+
+ {"id": "historica", "ver": "volcan", "h": {"t": "Actividad histórica", "p": 33},
+  "b": [
+   {"fig": "fig13.jpg", "t": "Figura 13. Grabado en xilografía en donde se aprecia el edificio del volcán Cerro Machín", "p": 34, "cred": {"t": "No se evidencia actividad superficial apreciable y al fondo el volcán Nevado del Tolima (Humboldt, 1801).", "p": 34}},
+   {"t": "Durante los últimos 500 años (figura 13) no existe evidencia histórica (de acuerdo con consultas en fondos documentales físicos a nivel nacional y de manera virtual, en sistemas de información en línea) que permitiera evidenciar actividad eruptiva del VCM. Esta información también es importante en la evaluación de la amenaza volcánica, ya que confirma largos períodos de reposo de la estructura volcánica (Méndez et al., 2023).", "p": 34}]},
+
+ {"id": "actual", "ver": "volcan", "h": {"t": "Escenario presente (actual)", "p": 47},
+  "b": [
+   {"t": "Al año 2026 el VCM se encuentra en estado de alerta amarillo.", "p": 13},
+   {"t": "Desde que empezó su monitoreo en el año de 1987, la actividad volcánica ha estado caracterizada predominantemente por variaciones en la sismicidad volcano-téctonica (o asociada a fracturamiento de roca) (Castaño et al., 2022).", "p": 47},
+   {"t": "Este comportamiento de la actividad volcánica a la fecha no manifiesta un proceso eruptivo latente (Castaño et al., 2022).", "p": 47},
+   {"t": "Actualmente, es monitoreado de forma permanente por el Servicio Geológico Colombiano (SGC) a través de su Observatorio Vulcanológico y Sismológico de Manizales (OVSMA) que mantiene vigilancia sobre su actividad para informar oportunamente a las autoridades y la comunidad.", "p": 7},
+   {"nota": "alerta"}]},
+
+ {"id": "zonas", "ver": "todo", "h": {"t": "Zonificación de la amenaza volcánica para el VCM", "p": 48},
+  "b": [
+   {"t": "Los volcanes que hacen parte del territorio colombiano pueden afectar directamente la vida cotidiana de las comunidades, la infraestructura y las actividades productivas y, aunque muchos permanecen en calma por largos periodos, pueden reactivarse y generar erupciones de gran impacto.", "p": 7},
+   {"t": "La zonificación de la amenaza volcánica se puede entender como las áreas que pueden verse afectadas por distintos fenómenos del volcán y qué tan graves podrían ser esos impactos ante una eventual erupción. Estas áreas están representadas por polígonos de colores rojo, naranja y amarillo.", "p": 9},
+   {"t": "Es importante saber que los límites entre las zonas no son exactos ni rígidos, sino que pueden cambiar gradualmente y no representan fronteras totalmente definidas.", "p": 9}]},
+
+ {"id": "cdp", "ver": "cdp", "z": [4], "h": {"t": "Amenaza por corrientes de densidad piroclástica", "p": 35},
+  "b": [
+   {"t": "Las Corrientes de Densidad Piroclástica (CDP) son nubes de material incandescente compuestas por fragmentos densos (líticos) y/o vesiculados (pómez o escoria), cenizas y gases calientes, con temperaturas entre 300 ° a más de 800 °C, que se mueven a grandes velocidades (de decenas a varios centenares de km/h) desde el centro de emisión, desplazándose por los flancos del volcán tendiendo a seguir los valles y depresiones topográficas, arrasando y sepultando todo lo que encuentra en su trayectoria", "p": 35},
+   {"t": "Los flujos avanzarían por los ríos Toche y Coello, con alcances de hasta 16 km hacia el suroriente, en el sector de Coello-Cocora.", "p": 48},
+   {"t": "El área de afectación por CDP sería de ~162 km². Entre los sitios que pueden ser impactados se encuentran las áreas pobladas de Anaime, Cajamarca, Toche y Tapias.", "p": 48},
+   {"mas": "Qué efectos podrían causar", "b": [
+     {"li": ["Muerte de seres vivos. Destrucción de infraestructura.", "Arrasamiento e incendio de los elementos expuestos en su trayectoria.", "Cubrimiento y enterramiento del área expuesta, incluidos obstrucción de cauces, relleno de depresiones topográficas e interrupción de vías.", "Oscurecimiento y dificultades respiratorias por partículas finas suspendidas en el aire.", "Afectación del transporte aéreo."], "p": 36}]},
+   {"mas": "Por dónde se canalizarían", "b": [
+     {"t": "En el caso del fenómeno de corrientes de densidad piroclástica, las CDP concentradas (tanto de flujos piroclásticos de bloques y ceniza, como de ceniza y pómez) afectaría las áreas cercanas al volcán y se canalizarían por las quebradas Santa Marta, Azufral y Aguas Calientes. Los ríos San Juan y Tochecito también pueden verse afectados.", "p": 48},
+     {"t": "Las CDP diluidas (nube acompañante) podrían afectar todas las laderas del volcán y sobrepasar altos topográficos, como la cuchilla de San Lorenzo (ubicada al suroeste del VCM).", "p": 48}]}]},
+
+ {"id": "balisticos", "ver": "cdp", "z": [4], "h": {"t": "Amenaza por caída de piroclastos de proyección balística", "p": 44},
+  "b": [
+   {"t": "proyectiles balísticos expulsados desde el cráter del volcán a gran velocidad siguiendo trayectorias parabólicas (se comportan como balas de cañón)", "p": 6},
+   {"t": "Los proyectiles balísticos de tamaños submétricos afectarían el área en un radio aproximado de 7 km alrededor del cráter.", "p": 48},
+   {"nota": "balisticos"},
+   {"mas": "Qué efectos podrían causar", "b": [
+     {"li": ["Muerte de seres vivos por impacto de fragmentos.", "Destrucción de infraestructuras.", "Daños en cultivos.", "Obstrucción de drenajes. Contaminación de fuentes de agua.", "Incendios forestales localizados o de viviendas."], "p": 42}]}]},
+
+ {"id": "lahares1", "ver": "lahares1", "z": [5], "h": {"t": "Amenaza por lahares", "p": 38},
+  "b": [
+   {"t": "Los lahares son una mezcla de fragmentos de roca, arena, limo, arcilla y agua que se desplazan por los cauces y valles de las quebradas y ríos.", "p": 38},
+   {"t": "Los lahares se canalizarían por los ríos Toche, Bermellón y el río Coello. Estos flujos pueden movilizarse hasta alcanzar distancias de más de 100 km, desde su punto de origen, con potencial de afectar todo lo que encuentre a su paso, por los valles de estos ríos y poblaciones cercanas a los cauces en los municipios de Cajamarca, Ibagué, Rovira, San Luis, Espinal, Guamo, Flandes, Coello, Suárez y Purificación en el departamento de Tolima. Nariño, Girardot y Ricaurte en Cundinamarca.", "p": 48},
+   {"t": "En la parte baja del río Coello, estos flujos pueden desbordarse hacia el sur y suroriente, y alcanzar las áreas urbanas y rurales del Espinal, Flandes, El Guamo y Suarez (Tolima). La trayectoria de los lahares puede alcanzar el cauce actual del río Magdalena con la generación de potenciales represamientos.", "p": 48},
+   {"mas": "Cómo se mueve un lahar", "b": [
+     {"t": "Un lahar en movimiento se comporta como una masa de concreto húmedo que carga fragmentos que varían desde arcilla hasta bloques de más de 10 metros en diámetro; los lahares grandes, son de cientos de metros de ancho y decenas de metros de profundidad y pueden fluir a varias decenas de metros por segundo.", "p": 38},
+     {"t": "Los lahares secundarios pueden generarse durante varios años después de la ocurrencia de las erupciones volcánicas debido a la removilización de depósitos piroclásticos a causa del aporte de agua procedente de corrientes fluviales, precipitaciones intensas o la ruptura de embalses naturales.", "p": 38}]},
+   {"mas": "Qué efectos podrían causar", "b": [
+     {"li": ["Arrasamiento y destrucción de vegetación, cultivos e infraestructura existentes a lo largo de su trayectoria (puentes, caseríos en las orillas de los ríos, carreteras).", "Enterramiento y aislamiento pasivo y tardío de grandes extensiones de terreno (cerca los cauces y por fuera de ellos) incluida la infraestructura ubicada sobre las mismas.", "Relleno de cauces naturales y artificiales.", "Inundación de las regiones planas donde se abren los cañones de los ríos.", "Inundación de áreas aledañas en el caso de presentarse represamiento de los ríos."], "p": 38}]},
+   {"mas": "Puntos críticos de represamiento", "b": [
+     {"t": "Se definió a partir del registro de depósitos lacustres presentes en las unidades eruptivas de Espartillal y Toche, evidencias de represamientos en las confluencias de los ríos Bermellón-Anaime, Coello - Toche y Coello–Cocora. A partir de la evaluación de las condiciones geomorfológicas actuales, estos sitios constituyen puntos críticos de acumulación y posterior liberación de lahares secundarios", "p": 39}]}]},
+
+ {"id": "lahares2", "ver": "lahares2", "z": [6], "h": {"t": "Zona de amenaza por lahares secundarios", "p": 49},
+  "b": [
+   {"t": "Zona de amenaza por lahares secundarios definida con base en información del registro geológico, la cual se determinó considerando escenarios de desborde del río Coello en cercanías de Payandé; estos flujos pueden ocurrir inclusive años después de ocurrida una fase eruptiva del VCM. En esta zona podrían ser afectados los centros poblados de Payandé, Valle de San Juan, San Luis, El Guamo y Saldaña (Tolima).", "p": 49},
+   {"t": "Este escenario ha ocurrido en el pasado (en un posible lapso entre 9130 y 4646 años A.P.) y presenta evidencia en el registro geológico de los depósitos de lahar de las unidades Coello y el Guamo.", "p": 41}]},
+
+ {"id": "ceniza", "ver": "cenizaalta", "z": [3], "h": {"t": "Amenaza por caída de piroclastos transportados por el viento", "p": 42},
+  "b": [
+   {"t": "caídas piroclásticas transportadas por el viento (son cuando el volcán lanza ceniza y rocas al aire, y luego estas caen como una lluvia sobre el terreno)", "p": 6},
+   {"sub": {"t": "Zona de amenaza volcánica alta", "p": 48}, "ame": 1},
+   {"t": "La zona de amenaza alta por caída de piroclastos por transporte eólico corresponde al área que puede ser potencialmente afectada con acumulaciones mayores a 10 cm, y con una carga sobreimpuesta sobre estructuras > 123 kg/m², para ceniza y lapilli en condiciones secas.", "p": 49},
+   {"t": "El área de afectación podría extenderse hasta 46 km en la dirección predominante de los vientos al oeste.", "p": 49},
+   {"t": "En esta zona se podrían afectar las cabeceras y/o zonas rurales de los municipios de Cajamarca e Ibagué, norte de Rovira y Roncesvalles y sur de Anzoátegui en el departamento del Tolima (aproximadamente 370 000 habitantes, censo DANE 2018).", "p": 49},
+   {"mas": "En el Quindío", "b": [{"t": "En el departamento del Quindío se afectarían los municipios de Córdoba, Calarcá, Armenia, Buenavista, centro-norte de Pijao, centro-sur de Salento, oriente de La Tebaida y sureste de Circasia (aproximadamente 370 000 habitantes, censo DANE 2018).", "p": 49}]},
+   {"mas": "Qué efectos podría causar", "b": [
+     {"li": ["Oscurecimiento del ambiente y dificultades respiratorias por la presencia de partículas finas suspendidas en el aire. Intoxicaciones.", "Pérdida parcial o total de cultivos y ganado. Cubrimiento y enterramiento de la superficie. Incendios forestales o de viviendas.", "Obstrucción de drenajes. Contaminación de fuentes de agua por sólidos y químicos. Daños por sobrecarga en estructuras livianas y líneas de conducción eléctrica. Corrosión a elementos metálicos.", "Afectación al transporte aéreo y terrestre."], "p": 42}]}]},
+
+ {"id": "media", "ver": "cenizamedia", "z": [2], "h": {"t": "Zona de amenaza volcánica media", "p": 50}, "ame": 2,
+  "b": [
+   {"t": "La zona de amenaza media corresponde a la zona que sería potencialmente afectada por caída de piroclastos transportados por el viento (ceniza y lapilli) con acumulaciones entre 1 y 10 cm (carga sobreimpuesta sobre estructuras entre 12 y 123 kg/m², para ceniza y lapilli secos).", "p": 50},
+   {"t": "El área de afectación puede extenderse hasta 100 km en la dirección predominante de los vientos al oeste.", "p": 50},
+   {"t": "Las áreas que pueden ser afectadas corresponden a las cabeceras y/o zonas rurales de los municipios de Santa Isabel, Valle de San Juan, Roncesvalles, Rovira, Alvarado y Anzoátegui. El centro-norte de San Antonio y San Luis, oeste de Coello y Piedras. El sector más al norte de El Guamo y la parte más occidental de El Espinal y Venadillo, norte de Ortega, el sector más sur de Murillo y este de Ibagué en el departamento del Tolima. (aproximadamente 210 000 habitantes, censo DANE 2018).", "p": 50},
+   {"mas": "En otros departamentos", "b": [
+     {"t": "En el departamento del Quindío se verían afectados los municipios de Génova, Finlandia, Quimbaya y Montenegro, casi la totalidad de Circasia y La Tebaida, centro-norte de Salento, sector más suroeste de Buenavista y Calarcá, sur de Pijao y parte este de Armenia (aproximadamente 140 000 habitantes, censo DANE 2018).", "p": 50},
+     {"t": "En el departamento del Valle se verían afectados los municipios de Caicedonia, Zarzal, La Victoria, Obando, Alcalá y La Unión, casi la totalidad de Ulloa, Sevilla, Roldanillo y Bugalagrande, noreste de Tuluá, Andalucía y Trujillo, sureste de Bolívar, El Dovio, Toro y Cartago, y el extremo más sureste de Versalles en el Valle del Cauca (aproximadamente 260 000 habitantes, censo DANE, 2018).", "p": 50},
+     {"t": "En el departamento de Risaralda, se vería afectado el sur de Pereira y Santa Rosa de Cabal (aproximadamente 15 000 habitantes, censo DANE 2018).", "p": 50}]}]},
+
+ {"id": "baja", "ver": "cenizabaja", "z": [1], "h": {"t": "Zona de amenaza volcánica baja", "p": 51}, "ame": 3,
+  "b": [
+   {"t": "La zona de amenaza baja corresponde al área que sería potencialmente afectada por caída de piroclastos de tamaño ceniza, transportados en la dirección predominante del viento con acumulaciones entre 0,5 mm y 1 cm (carga sobreimpuesta sobre estructuras entre 0,6 y 12 kg/m² en condiciones secas).", "p": 51},
+   {"t": "El área de afectación puede extenderse hasta 260 km en la dirección predominante de los vientos al oeste.", "p": 51},
+   {"mas": "En el Tolima", "b": [
+     {"t": "En el departamento del Tolima se afectarían los municipios de Herveo, Casabianca, Palocabildo, Falán, Armero Guayabal, Ambalema, Flandes, Melgar, Suárez, Carmen de Apicalá, Icononzo, Villarrica, Prado, Coyaima, Natagaima, Saldaña, Purificación, Cunday, Lérida, Líbano y Villahermosa, casi la totalidad de Murillo, Venadillo, Chaparral, El Guamo, Ortega, Rioblanco, Ataco y Dolores, sur de Fresno y Honda, sector más sur de Mariquita y Roncesvalles, norte de Alpujarra y Planadas, noroeste de Alvarado, Piedras y Santa Isabel, sector centro-sur de San Antonio, sureste de San Luis y este de Coello (aproximadamente 430 000 habitantes, censo DANE 2018).", "p": 51}]}]},
+
+ {"id": "viento", "ver": "viento", "h": {"t": "cambios de la dirección preferencial de los vientos", "p": 49},
+  "b": [
+   {"t": "Como parte de la metodología para la zonificación por caídas piroclásticas dispersadas por el viento, adicionalmente, se consideró el trazado de tres círculos concéntricos con líneas discontinuas, cuyos radios son los ejes máximos en cada una de las zonas de amenaza por este tipo de evento volcánico (alta, media y baja). Cada uno de estos círculos definen las áreas de amenazas que pueden ser afectadas en caso de cambios de la dirección preferencial de los vientos, cubriendo todas las direcciones alrededor del foco de emisión (incluso aquellas contempladas por la tendencia principal) (figura 17).", "p": 49}]},
+
+ {"id": "poblacion", "ver": "poblacion", "h": {"t": "población asentada", "p": 49},
+  "b": [
+   {"cifras": [["490 000", "habitantes en el departamento del Tolima (censo DANE 2018)"], ["370 000", "habitantes en el departamento del Quindío (censo DANE 2018)"], ["30 000", "habitantes en Cundinamarca (censo DANE 2018)"]], "p": 49},
+   {"t": "En la zona de influencia del VCM teniendo en cuenta todos los fenómenos asociados con amenaza alta, en caso de presentarse el evento eruptivo mayor con los escenarios extremos evaluados, posiblemente se verían afectados aproximadamente 490 000 habitantes en el departamento del Tolima (censo DANE 2018), 370 000 habitantes en el departamento del Quindío (censo DANE 2018) y aproximadamente 30 000 habitantes en Cundinamarca (censo DANE 2018), los cuales corresponden a la población asentada en los valles de los ríos del departamento. Estos valores de población pueden ser incluso mayores por el posible aumento poblacional en los últimos años.", "p": 49},
+   {"nota": "ghsl"}]},
+
+ {"id": "otras", "ver": "volcan", "h": {"t": "Otras amenazas", "p": 45},
+  "b": [
+   {"t": "Antes, durante y después de una erupción, principalmente en las partes más cercanas del volcán, se pueden presentar otros fenómenos que no dejan registro geológico y no están representados en el mapa, y pueden representar amenaza:", "p": 45},
+   {"mas": "Gases volcánicos", "b": [
+     {"t": "Los gases disueltos en el magma se liberan antes, durante y después de las erupciones volcánicas.", "p": 45},
+     {"li": ["Irritaciones de las vías respiratorias.", "Intoxicaciones por inhalación.", "Lluvias ácidas cuando se mezclan con las cenizas en la atmósfera, que pueden ser nocivas para las personas, la vegetación y la infraestructura.", "Envenenamiento.", "Contaminación del aire y agua."], "p": 45}]},
+   {"mas": "Onda de choque", "b": [
+     {"t": "En una onda de choque ocasionada por una erupción volcánica, el frente de choque corresponde a discontinuidades en la velocidad, densidad, presión y temperatura.", "p": 46},
+     {"li": ["Ruptura de cristales, paneles, daños a estructuras.", "Afectación auditiva y lesiones por cortaduras a personas expuestas."], "p": 46}]},
+   {"mas": "Sismos de origen volcánico", "b": [
+     {"t": "Los sismos volcánicos ocurren antes de una erupción debido al movimiento ascendente del magma, pero también durante las erupciones debido a explosiones de gas poco profundas, fracturas del suelo y colapso de caldera o domo (Schick, 1981).", "p": 46},
+     {"li": ["Colapso del edificio volcánico.", "Deslizamientos y daños a estructuras."], "p": 46}]}]},
+
+ {"id": "conclusiones", "ver": "todo", "h": {"t": "Conclusiones y recomendaciones", "p": 54},
+  "b": [
+   {"t": "Los límites de las áreas de amenaza son transicionales y no absolutos. Además, se considera la posibilidad de afectación en áreas por uno o varios de estos fenómenos al mismo tiempo.", "p": 54},
+   {"t": "En la elaboración del mapa de amenaza se definió como centro de emisión, en caso de erupción, el actual complejo de domos intracratérico. Si ocurre un escenario eruptivo potencial diferente o incluso mayor al registrado en el pasado geológico del volcán, si hay cambios considerables en su morfología y topografía, o si cambia su foco de emisión, el mapa de amenaza deberá actualizarse.", "p": 54},
+   {"t": "Este mapa de amenaza constituye una herramienta fundamental para la toma de decisiones por parte de comunidades, autoridades civiles y organismos de atención y prevención de desastres.", "p": 10}]}
+]}
