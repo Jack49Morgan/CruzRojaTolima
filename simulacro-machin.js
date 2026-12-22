@@ -7,7 +7,8 @@
    es la zona del SGC reducida y girada con el viento, dentro de los círculos del SGC. Lo que no sale del SGC se marca como supuesto (tabla()).
    El orden de las señales antes de la erupción sigue el del Pinatubo en 1991, volcán de referencia de la memoria (p. 47); cifras de
    referencia: Harlow et al. y Wolfe y Hoblitt, en «Fire and Mud» (pubs.usgs.gov/pinatubo).
-   Uso: SimMachin.nuevo() → datos.simulacro;  SimMachin.abrir({map, sim, editar, guardar, elementos, nombre, jugar}) */
+   Uso: SimMachin.nuevo() → datos.simulacro;  SimMachin.abrir({map, sim, editar, guardar, elementos, nombre, jugar, enlace, alPintar}).
+   enlace: muestra el botón del mapa web de solo lectura (simulacro-machin.html). alPintar(estado): se llama en cada momento, para la vista 3D. */
 "use strict";
 const SimMachin = (() => {
 const D = "data/machin/", rad = Math.PI / 180;
@@ -112,7 +113,9 @@ const llegaCdp = (E, C, j) => { if (!(C.z[j] & 1)) return Infinity; let m = Infi
 const llegaLahar = (E, C, j) => { if (!C.km[j]) return Infinity; let m = Infinity; const solo6 = !(C.z[j] & 2);
   for (const l of E.lahares) { if (solo6 && !l.guamo) continue; const x = C.km[j] / l.km; if (x > 1 || C.lej[j] > l.ancho * (1 - .55 * x ** 5)) continue; m = Math.min(m, l.t + C.km[j] / l.kmh); } return m; };
 
-async function abrir({map, sim, editar, guardar, elementos, nombre, jugar}){
+// dirección del mapa web de solo lectura: la semilla basta para repetir el mismo escenario, así que no pide cuenta ni base de datos
+const direccion = sim => { const u = new URL("simulacro-machin.html", location.href); u.search = new URLSearchParams({s:sim.semilla, ...(sim.tam !== "azar" && {tam:sim.tam}), ...(sim.viento !== "azar" && {viento:sim.viento})}); return u.href; };
+async function abrir({map, sim, editar, guardar, elementos, nombre, jugar, enlace, alPintar}){
   if (!document.getElementById("simcss")) { const s = document.createElement("style"); s.id = "simcss"; s.textContent = CSS; document.head.append(s); }
   const {I, Z, C, ceniza, eje, a} = await cargar(), stage = document.getElementById("stage"), wrap = document.getElementById("mapwrap");
   stage.classList.add("consim"); let E, F, tC, tL, nov, i = 0, tocando = 0;
@@ -125,9 +128,13 @@ async function abrir({map, sim, editar, guardar, elementos, nombre, jugar}){
   new ResizeObserver(() => stage.style.setProperty("--simalto", bar.offsetHeight + 14 + "px")).observe(bar);
   box.innerHTML = `<div class="al" role="status"></div><div class="ul"></div><div class="cu"><h4>Sismicidad</h4><canvas width="620" height="156" role="img" aria-label="Sismograma simulado de 10 minutos"></canvas><div class="nt">Sismograma simulado, 10 minutos</div><div class="ps"></div>
     <h4>En el mapa</h4><div class="lgs"></div><h4>Alcance hasta este momento</h4><div class="afe"></div><h4>Todas las novedades</h4><ul class="nv"></ul>
+    ${enlace ? `<h4>Compartir</h4><p class="nt">Mapa web de solo lectura, en 2D y 3D. Muestra la erupción, no los puntos del plan. No pide cuenta ni lleva al tablero.</p><button type="button" class="btn sm red" data-w="copiar">Copiar enlace</button> <a class="btn sm" data-w="abrir" target="_blank" rel="noopener">Abrir</a>` : ""}
     <details><summary>Datos del escenario (para quien dirige)</summary><div class="esc"></div></details></div>`;
   const $ = s => box.querySelector(s), rg = bar.querySelector("input"), sel = bar.querySelector("select");
   box.querySelector(".ul").setAttribute("aria-live", "polite");
+
+  if (enlace) { const a = $("[data-w=abrir]"), b = $("[data-w=copiar]"); a.onpointerdown = a.onfocus = a.onclick = () => { a.href = direccion(sim); }; a.href = direccion(sim);
+    b.onclick = async () => { const u = direccion(sim); try { await navigator.clipboard.writeText(u); b.textContent = "Enlace copiado"; setTimeout(() => { b.textContent = "Copiar enlace"; }, 2500); } catch { prompt("Copie el enlace:", u); } }; }
 
   // ---------- capas ----------
   for (const [n, z] of [["simceniza", 396], ["simrej", 398], ["simsis", 402]]) if (!map.getPane(n)) { map.createPane(n).style.zIndex = z; map.getPane(n).style.pointerEvents = "none"; }
@@ -138,14 +145,15 @@ async function abrir({map, sim, editar, guardar, elementos, nombre, jugar}){
   const cen = L.layerGroup().addTo(map), sis = L.layerGroup().addTo(map), max = L.layerGroup(); rej.addTo(map);
   const pano = L.svg({pane:"simceniza"}), rSis = L.canvas({pane:"simsis", padding:.2});
   for (const z of Z.zonas) L.geoJSON(z.g, {pane:"simceniza", renderer:pano, interactive:false, style:{fill:false, color:z.id > 3 ? "#111" : z.id === 3 ? "#d50000" : z.id === 2 ? "#e07b00" : "#b3a500", weight:1.4, dashArray:"5 5", opacity:.85}}).addTo(max);
-  const ver = {max:true, sis:true}; max.addTo(map);
+  const ver = {max:true, sis:true}, P3 = {};   // P3: lo último que se pintó, para la vista 3D max.addTo(map);
   const vol = L.marker(Z.centro, {interactive:false, keyboard:false, zIndexOffset:900, icon:L.divIcon({className:"simcol", iconSize:[22, 20], iconAnchor:[11, 12], html:""})}).addTo(map);
   // no se guarda en el plan: cada quien enciende lo suyo
   $(".lgs").innerHTML = `<div class="lg"><i style="background:rgb(${COL.cdp})"></i>Corrientes de densidad piroclástica</div><div class="lg"><i style="background:rgb(${COL.lahar})"></i>Lahares</div>
     <div class="lg"><i style="background:${COL.c3}88"></i>Ceniza y lapilli, más de 10 cm</div><div class="lg"><i style="background:${COL.c2}88"></i>Ceniza y lapilli, 1 a 10 cm</div><div class="lg"><i style="background:${COL.c1}88"></i>Ceniza, 0,5 mm a 1 cm</div>
     <div class="lg"><i style="border:2px solid #7b1fa2;border-radius:50%;width:14px;margin:0 3px"></i>Proyectiles balísticos</div>
     <label><input type="checkbox" data-c="sis" checked> Sismos simulados (color por profundidad)</label><label><input type="checkbox" data-c="max" checked> Zonas del mapa de amenaza del SGC (el máximo)</label>`;
-  box.querySelectorAll("[data-c]").forEach(c => c.onchange = () => { ver[c.dataset.c] = c.checked; const l = {sis, max}[c.dataset.c]; c.checked ? l.addTo(map) : l.remove(); });
+  box.querySelectorAll("[data-c]").forEach(c => c.onchange = () => { ver[c.dataset.c] = c.checked; const l = {sis, max}[c.dataset.c]; c.checked ? l.addTo(map) : l.remove(); avisar(); });
+  const avisar = () => alPintar?.({...P3, ver, lienzo, bounds:I.bounds, t:F[i], columna:columna(E, F[i]), centro:Z.centro});
 
   function preparar(){
     E = escenario(sim); F = E.F; const n = C.i.length; tC = new Float32Array(n); tL = new Float32Array(n); const mC = new Map(), mL = new Map();
@@ -191,7 +199,7 @@ async function abrir({map, sim, editar, guardar, elementos, nombre, jugar}){
       <p style="margin:8px 0 0">${Object.entries(por).sort((x, y) => y[1].u - x[1].u || y[1].v - x[1].v).map(([m, q]) => `<b>${esc(m)}</b>: ${[q.u && "zona urbana", q.v && `${q.v} ${q.v === 1 ? "vereda" : "veredas"}`].filter(Boolean).join(" y ")}`).join("; ")}.</p><div class="nt">Población GHSL 2025 en las celdas alcanzadas, sin evacuación. No cuenta la ceniza.</div>` : `<div class="nt">Todavía no hay corrientes de densidad piroclástica ni lahares.</div>`)
       + (dentro.length ? `<div class="ojo"><b>Dentro del área alcanzada:</b> ${dentro.map(esc).join(", ")}</div>` : "");
     const hoy = nov.filter(x => x.t <= t + 1e-6); if ($(".nv").dataset.n !== hoy.length + ":" + sim.semilla + sim.tam) { $(".nv").dataset.n = hoy.length + ":" + sim.semilla + sim.tam; $(".nv").innerHTML = hoy.slice().reverse().map((x, j) => `<li class="${j ? "" : "u"}"><time>${relTxt(x.t)}</time>${esc(x.x)}</li>`).join(""); $(".ul").innerHTML = `<b>${relTxt(hoy.at(-1).t)}.</b> ${esc(hoy.at(-1).x)}`; }
-  }
+    avisar(); }
   // lo que el equipo puso en el plan (puesto de comando, refugios, recursos) y quedó dentro de lo alcanzado
   function enPeligro(t){ const [[S, W], [N, Ee]] = I.bounds, my = la => Math.log(Math.tan(Math.PI / 4 + la * rad / 2)), out = [];
     if (!enPeligro.p) { enPeligro.p = new Int32Array(I.w * I.h).fill(-1); C.i.forEach((c, j) => { enPeligro.p[c] = j; }); }
@@ -203,11 +211,12 @@ async function abrir({map, sim, editar, guardar, elementos, nombre, jugar}){
     const f = t <= 0 ? 0 : E.fCeniza * Math.sqrt(lim(t / E.dura, 0, 1)), frente = t * E.kmh;
     for (const z of [1, 2, 3]) { const R = z === 1 ? Math.max(...ceniza[1].map(p => p[0])) : 0, m = Math.max(...ceniza[z].map(p => p[0])), pts = ceniza[z].map(([r, az]) => a(Math.max(Math.min(r * f, frente * (.35 + .65 * r / m)), z === 1 ? chico * r / R : 0), az - eje + E.viento));
       if (f * m > .3 || (z === 1 && chico)) capas.push([z, pts]); }
+    P3.ceniza = capas.map(([z, pts]) => ({z, c:COL["c" + z], pts})); P3.balistico = t >= 0 ? E.balistico : 0;
     for (const [z, pts] of capas) L.polygon(pts, {pane:"simceniza", renderer:pano, interactive:false, color:COL["c" + z], weight:1.5, fillColor:COL["c" + z], fillOpacity:[0, .18, .26, .32][z]}).addTo(cen);
     if (t >= 0) L.circle(Z.centro, {radius:E.balistico * 1000, pane:"simceniza", renderer:pano, interactive:false, color:"#7b1fa2", weight:2.5, fill:false}).addTo(cen); }
   const profCol = p => p < 2 ? "#e53935" : p < 4 ? "#fb8c00" : "#1e88e5";
-  function pintarSismos(t, s){ sis.clearLayers(); const r = azar(sim.semilla + i * 977), n = Math.round(lim(s.vt / 3, 3, 70)), ab = t < 0 ? 4.5 - 3 * suave(E.crisis, 0, t) : 3;
-    for (let k = 0; k < n; k++) { const m = s.mag - 2.4 * r() ** .45, p = Math.max(.2, s.prof + 2.4 * (r() - .5)), ll = a(ab * r() ** .7, 360 * r()); L.circleMarker(ll, {pane:"simsis", renderer:rSis, interactive:false, radius:Math.max(1.6, 1.8 + 1.9 * m), color:"#fff", weight:.8, fillColor:profCol(p), fillOpacity:.9}).addTo(sis); } }
+  function pintarSismos(t, s){ sis.clearLayers(); P3.sismos = []; const r = azar(sim.semilla + i * 977), n = Math.round(lim(s.vt / 3, 3, 70)), ab = t < 0 ? 4.5 - 3 * suave(E.crisis, 0, t) : 3;
+    for (let k = 0; k < n; k++) { const m = s.mag - 2.4 * r() ** .45, p = Math.max(.2, s.prof + 2.4 * (r() - .5)), ll = a(ab * r() ** .7, 360 * r()); P3.sismos.push({ll, r:Math.max(1.6, 1.8 + 1.9 * m), c:profCol(p)}); L.circleMarker(ll, {pane:"simsis", renderer:rSis, interactive:false, radius:Math.max(1.6, 1.8 + 1.9 * m), color:"#fff", weight:.8, fillColor:profCol(p), fillOpacity:.9}).addTo(sis); } }
 
   // ---------- sismograma de 10 minutos ----------
   function sismograma(s, semi){ const cv = $("canvas"), c = cv.getContext("2d"), W = cv.width, H = cv.height, r = azar(sim.semilla + semi * 31), y = new Float32Array(W), seg = 600 / W;
@@ -243,5 +252,5 @@ function tabla(E){ const S = p => `SGC, p. ${p}`, X = "Supuesto del ejercicio", 
     ...(c.length ? [["Colapso de columna", `${c.length} ${c.length === 1 ? "vez" : "veces"}, H/L ${num(Math.min(...c.map(p => p.mu)), 2)}`, `Cono de energía desde 500 m. ${S(37)}: mínimo 0,18 y hasta 700 m`]] : []),
     ["Primer lahar", `${num(l.km)} km, ${num(l.kmh)} km/h`, `Sorteado. ${S(31)}: promedio 30 km/h; ${S(48)}: más de 100 km`], ["Lahares secundarios", String(E.lahares.length - 1), `${S(38)}: durante varios años después. Fechas: supuesto`],
     ["Señales antes de la erupción", E.dias + " días", `Las señales: ${S("46 y 47")}. Orden y tiempos: como en el Pinatubo, 1991`], ["Cifras de sismos, SO₂ y deformación", "simuladas", X]]; }
-return {nuevo, abrir, escenario, tabla};
+return {nuevo, abrir, escenario, tabla, direccion};
 })();
