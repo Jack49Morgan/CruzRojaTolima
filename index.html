@@ -223,7 +223,6 @@ th .ic{margin-right:3px}
 .animbar .at{font:500 12px var(--mono);color:var(--muted)}
 .animbar .btn,.animbtn{padding:3px 10px;font-size:12px}
 .tiempobar{margin-bottom:8px}.tiempobar .gpincl{gap:4px 12px}.tiempobar .gpincl label{display:inline-flex;gap:4px;align-items:center;cursor:pointer;white-space:nowrap}
-.leaflet-layer.gibsfade{transition:opacity .4s linear}
 .animbtn{margin-left:6px}
 .irleg{background:#fffffff2;color:#17221f;border-radius:10px;box-shadow:0 1px 6px #0004;padding:7px 9px;font:11px/1.25 var(--sans);border-left:4px solid var(--navy-dk);max-width:220px}
 .irleg{position:relative}.irleg .hd{padding-right:18px}
@@ -957,10 +956,10 @@ const fmtPeople = n => n == null ? "sin dato" : n < 10 ? "menos de 10" : "~" + (
 <script src="ubicaciones.js?v=28"></script>
 <script src="mivehiculo.js?v=7"></script>
 <script src="firms.js?v=11"></script>
-<script src="goes-productos.js?v=7"></script>
+<script src="goes-productos.js?v=8"></script>
 <script src="calor.js?v=2"></script>
 <script src="cuencas.js?v=5"></script>
-<script src="lluvia3d.js?v=6"></script>
+<script src="lluvia3d.js?v=7"></script>
 <script src="mivuc.js?v=5"></script>
 <script src="igac-orto.js?v=5"></script>
 <script src="calaviso.js?v=1"></script>
@@ -1876,13 +1875,16 @@ const IRLEG = [
   ["linear-gradient(90deg,#ffe600,#ff8000,#ff1a00,#990000)", "−50 a −70 °C", "Topes muy fríos"],
   ["linear-gradient(90deg,#1a0000,#666666,#e6e6e6,#cc4cad)", "menos de −70 °C", "Topes extremadamente fríos"],
 ];
+// Short note on the chance of rain (Jack 2026-12-22, "like the one before"), worded as the general reading NOAA/NWS teach for band 13:
+// cold tops = deep convective clouds that can rain hard; the satellite measures temperature, not rain, so it points to station data.
+const IRLLUVIA = "Los topes muy fríos (más fríos que unos −50 °C: amarillo, naranja, rojo y más) suelen ser nubes de tormenta de gran desarrollo, que pueden dar aguaceros fuertes, rayos y granizo; cuanto más frío y más extenso, más probable. Los topes más tibios rara vez dan lluvia fuerte, aunque las nubes bajas pueden dar llovizna. El satélite mide la temperatura del tope, no la lluvia: para saber si está lloviendo, mire las estaciones IDEAM y la lluvia satelital IMERG.";
 const irLegend = L.control({position:"topright"});
 irLegend.onAdd = () => { const d = L.DomUtil.create("div", "irleg");
   d.innerHTML = `<button type="button" class="irx" aria-label="Cerrar leyenda" title="Cerrar leyenda">✕</button>`
     + `<button type="button" class="iropen" title="Mostrar leyenda de nubes">Leyenda de nubes</button>`
     + `<div class="hd">Temperatura del tope de las nubes (GOES-19, banda 13) ${infoBtn("ir", "leyenda de nubes")}</div>`
     + IRLEG.map(([g, t, a]) => `<div class="r"><span class="sw" style="background:${g}"></span><span><b>${t}</b><br><span class="t">${a}</span></span></div>`).join("")
-    + `<div class="ft">Temperatura medida por el satélite (colores de NASA GIBS). No es lluvia medida.</div>`;
+    + `<div class="ft"><b>¿Puede llover?</b> ${IRLLUVIA}</div>`;
   // ✕ shrinks the legend to a small button that brings it back
   d.querySelector(".irx").onclick = () => d.classList.add("min");
   d.querySelector(".iropen").onclick = () => d.classList.remove("min");
@@ -4313,7 +4315,7 @@ function aplicarMomento(){
 function momentoDeNuevo(){ if (MOM.t != null) { MOM.orig = null; MOM.sig = null; aplicarMomento(); } }
 // ⏱ One time bar for the tablero (Jack 2026-12-20): above "Ubicar coordenadas", shown while a GOES layer is on. Each layer that is on
 // and can go back in time gets a box: ticked = it follows the bar, unticked = it stays on its newest data.
-var TIEMPO = {incl:{goes:true, ir:true, geo:true, est:true}};
+var TIEMPO = {incl:{goes:true, ir:true, geo:true, est:true}, ligero:navigator.maxTouchPoints > 0 && matchMedia("(hover: none)").matches};
 try { Object.assign(TIEMPO.incl, JSON.parse(localStorage.getItem("satTolima.tiempo.incl") || "{}")); } catch (e) {}
 function tiempoCapas(){
   const on = []; if (!map) return on;
@@ -4360,17 +4362,24 @@ function gibsEn(k){
   let ms = on && TIEMPO.incl[k] && c && !c.live() && c.cur() ? c.cur().ms : null;
   const tope = o.time ? +o.time : Infinity;   // NASA's newest image
   if (ms == null) { for (const l of g.ls.values()) map.removeLayer(l); g.ls.clear(); g.front = null; g.p = null; if (on) o.layer.setOpacity(o.opacity); return; }
+  // own pane, see-through as a whole: inside it the pictures are solid, so the old one fading out over the new one never pulses
+  const pn = "gibs-" + k; if (!map.getPane(pn)) { const e = map.createPane(pn); e.style.zIndex = 351; e.style.pointerEvents = "none"; }
+  map.getPane(pn).style.opacity = o.opacity;
   const key = gibsKey(Math.min(ms, tope)); g.want = key; if (g.front === key) return;
+  const MAXL = TIEMPO.ligero ? 3 : 6;
   const capa = kk => { let l = g.ls.get(kk);
-    if (!l) { l = L.tileLayer(o.url(kk), {pane:"sat", opacity:0, maxNativeZoom:o.maxNative, maxZoom:17, className:"gibsfade"});
+    if (!l) { l = L.tileLayer(o.url(kk), {pane:pn, opacity:0, maxNativeZoom:o.maxNative, maxZoom:17, zIndex:1});
       l._lista = new Promise(r => l.once("load", r)); l.addTo(map); g.ls.set(kk, l);
-      for (const [k0, l0] of g.ls) { if (g.ls.size <= 6) break; if (k0 !== g.front && k0 !== key && k0 !== kk) { map.removeLayer(l0); g.ls.delete(k0); } } }
+      for (const [k0, l0] of g.ls) { if (g.ls.size <= MAXL) break; if (k0 !== g.front && k0 !== key && k0 !== kk) { map.removeLayer(l0); g.ls.delete(k0); } } }
     return l; };
   const l = capa(key);
   g.p = Promise.race([l._lista, new Promise(r => setTimeout(r, 4000))]).then(() => {
     if (g.want !== key || !g.ls.has(key)) return;
     const dur = c.playing() ? Math.max(200, c.vel() * 1000 / 6 * .9) : 300;   // while playing, one image melts into the next
-    for (const [kk, x] of g.ls) { const e = x.getContainer(); if (e) e.style.transition = `opacity ${dur}ms linear`; x.setOpacity(kk === key ? o.opacity : 0); }
+    const viejo = g.ls.get(g.front);
+    // new picture solid underneath at once; the old one on top fades out
+    for (const [kk, x] of g.ls) { const e = x.getContainer(); if (!e || x === viejo) continue; e.style.transition = "none"; x.setZIndex(1); x.setOpacity(kk === key ? 1 : 0); }
+    if (viejo) { const e = viejo.getContainer(); viejo.setZIndex(2); if (e) { e.style.transition = `opacity ${dur}ms linear`; requestAnimationFrame(() => viejo.setOpacity(0)); } else viejo.setOpacity(0); }
     o.layer.setOpacity(0); g.front = key; });
   const fs = c.frames(), i = fs.findIndex(f => f.ms === c.cur().ms); if (fs[i + 1]) capa(gibsKey(Math.min(fs[i + 1].ms, tope)));
 }
@@ -5080,7 +5089,7 @@ function initLluvia3D(map, capa){
     // GOES: every GOES layer of the tablero; they all follow the GOES time bar of the 3D view (last 24 h)
     {k:"geo", tipo:"tiles", goes:true, layer:SAT.geo?.layer, n:"GOES-19 · GeoColor (NASA)", urlAt:ms => SAT.geo.url(gibsKey(Math.min(ms, SAT.geo.time ? +SAT.geo.time : Infinity))), incl:() => TIEMPO.incl.geo},
     {k:"ir", tipo:"tiles", goes:true, layer:SAT.ir?.layer, n:"GOES-19 · infrarrojo, banda 13 (NASA)", urlAt:ms => SAT.ir.url(gibsKey(Math.min(ms, SAT.ir.time ? +SAT.ir.time : Infinity))), incl:() => TIEMPO.incl.ir,
-      ley:leyBins("Temperatura del tope de las nubes", IRLEG.map(([g, t, a]) => [g, `${t} · ${a}`]))},
+      ley:leyBins("Temperatura del tope de las nubes", IRLEG.map(([g, t, a]) => [g, `${t} · ${a}`])) + `<div class="r" style="flex-basis:100%"><span><b>¿Puede llover?</b> ${IRLLUVIA}</span></div>`},
     {k:"glm", tipo:"glm", layer:SAT.glm?.layer, n:"GOES-19 · rayos GLM en vivo (últimos 10 min)"},
     ...(GOESCTL ? GoesProd.ORDER.map(k => ({k:"g-" + k, tipo:GoesProd.P[k].glm ? "glm" : "img", goes:true, layer:GOESCTL.capas[k],
       n:`${GoesProd.P[k].n} (NOAA)`, ley:GoesProd.ley3d(k)})) : []),

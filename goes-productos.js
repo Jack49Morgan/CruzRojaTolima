@@ -94,7 +94,8 @@
     if (d.hourly) { const l = lstAt(idx, keyMs(t)); return l ? field(idx, l.t, "lst") : null; }
     return field(idx, t, d.src[0]);
   }
-  function paint(idx, prod, f){
+  // opaco: every painted cell fully opaque (the tablero sets the transparency on the whole layer, so a cross-fade does not pulse)
+  function lienzo(idx, prod, f, opaco){
     const cv = document.createElement("canvas"); cv.width = idx.nx; cv.height = idx.ny;
     const cx = cv.getContext("2d"), img = cx.createImageData(idx.nx, idx.ny), d = P[prod];
     const binsRgb = d.bins?.map(b => ({min:b.min, rgb:hex(b.color)})), cats = d.cats && Object.fromEntries(d.cats.map(([v, c]) => [v, hex(c)]));
@@ -104,10 +105,13 @@
       else if (cats) { rgb = cats[Math.round(v)]; }
       else if (binsRgb) { for (const b of binsRgb) if (v >= b.min) rgb = b.rgb; }
       if (!rgb) continue;
-      img.data.set([rgb[0], rgb[1], rgb[2], al], i * 4); }
+      img.data.set([rgb[0], rgb[1], rgb[2], opaco ? 255 : al], i * 4); }
     cx.putImageData(img, 0, 0);
-    return cv.toDataURL();
+    return cv;
   }
+  const paint = (idx, prod, f) => lienzo(idx, prod, f).toDataURL();
+  // tablets and phones (touch, no mouse) have far less memory: fewer images kept (Jack 2026-12-22: the iPad page restarted)
+  const LIGERO = navigator.maxTouchPoints > 0 && matchMedia("(hover: none)").matches;
   const bounds = idx => [[idx.bbox[1], idx.bbox[0]], [idx.bbox[3], idx.bbox[2]]];
   const WVSW = [["linear-gradient(90deg,#003c82,#1e8cc8,#f5f5f5)", "húmedo / nubes altas"], ["linear-gradient(90deg,#aaa,#d77828,#783200)", "aire seco"]];
   const swatches = prod => { const d = P[prod];
@@ -169,11 +173,14 @@
   // lluvia3d.js uses the same controller, so the 3D view and the tablero always show the same GOES time.
   function grupo(map, opt = {}){
     css();
-    if (!map.getPane("goesp")) { map.createPane("goesp"); map.getPane("goesp").style.zIndex = 395; map.getPane("goesp").style.pointerEvents = "none"; }
+    if (!map.getPane("goesp")) { map.createPane("goesp"); map.getPane("goesp").style.zIndex = 396; map.getPane("goesp").style.pointerEvents = "none"; }
+    // the product pictures have their own pane, transparent as a whole (65 %): the old picture fades out over the new one without
+    // the pulse two see-through pictures make while they overlap (Jack 2026-12-22: still flickering)
+    if (!map.getPane("goespimg")) { const pn = map.createPane("goespimg"); pn.style.zIndex = 395; pn.style.pointerEvents = "none"; pn.style.opacity = .65; }
     const box = opt.box, rend = L.canvas({pane:"goesp", padding:.3});
     const st = {t:null, live:true, horas:PERIODOS.includes(+LS("satTolima.goes.horas")) ? +LS("satTolima.goes.horas") : 24};
     const act = new Set(), capas = {}, img = {}, subs = new Set();
-    const pintadas = new Map();   // painted images by product and time, so a replay does not paint them again
+    const pintadas = new Map(), MAXP = LIGERO ? 48 : 160;   // painted images (blob: addresses) by product and time, so a replay does not paint them again
     let idx = null, loadP = null, loadAt = 0, timer = null, play = null, run = 0, cur = null;
     for (const k of ORDER) { const g = L.layerGroup(); capas[k] = g;
       g.on("add", () => { act.add(k); arrancar(); });
@@ -305,13 +312,15 @@
         // no NOAA value in this image: the last image stays (and the note says from when), so the replay does not blink
         if (!f) { falta.push(d.n + (img[k] && g.hasLayer(img[k]) ? ` (se deja la imagen de las ${hora(img[k]._ms)})` : "")); return; }
         const ck = k + "|" + frP.t; let url = pintadas.get(ck);
-        if (!url) { url = paint(idx, k, f); pintadas.set(ck, url); if (pintadas.size > 400) pintadas.delete(pintadas.keys().next().value); }
+        if (!url) { const b = await new Promise(r => lienzo(idx, k, f, true).toBlob(r)); if (my !== run || !b) return;
+          url = URL.createObjectURL(b); pintadas.set(ck, url);
+          while (pintadas.size > MAXP) { const [k0, u0] = pintadas.entries().next().value; if (u0 === img[k]?._url) { pintadas.delete(k0); pintadas.set(k0, u0); continue; } pintadas.delete(k0); setTimeout(() => URL.revokeObjectURL(u0), 5000); } }
         try { const im = new Image(); im.src = url; await im.decode(); } catch (e) {}   // decoded before it is shown: no blank frame
         if (my !== run) return;
-        if (!img[k]) img[k] = L.imageOverlay(url, bounds(idx), {pane:"goesp", opacity:.8, interactive:false});
+        if (!img[k]) img[k] = L.imageOverlay(url, bounds(idx), {pane:"goespimg", opacity:1, op3d:.65, interactive:false});
         else if (img[k]._url !== url) {
           // the previous image fades out over the new one (cross-fade), shorter than the time between images
-          if (g.hasLayer(img[k]) && img[k]._url) { const old = L.imageOverlay(img[k]._url, bounds(idx), {pane:"goesp", opacity:.8, interactive:false, className:"gpfade"}).addTo(map);
+          if (g.hasLayer(img[k]) && img[k]._url) { const old = L.imageOverlay(img[k]._url, bounds(idx), {pane:"goespimg", opacity:1, interactive:false, className:"gpfade"}).addTo(map);
             const dur = play || st.cargando ? Math.max(200, st.vel * 1000 / 6 * .9) : 300;   // while playing, one image melts into the next old.getElement().style.transition = `opacity ${dur}ms linear`;
             requestAnimationFrame(() => requestAnimationFrame(() => old.setOpacity(0))); setTimeout(() => old.remove(), dur + 80); }
           img[k].setUrl(url); }
