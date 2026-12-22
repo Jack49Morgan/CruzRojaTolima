@@ -11,12 +11,13 @@
 // Local metres east/north/up from the origin in comuna1.json ("o", "h0").
 "use strict";
 const IVCiudad = (() => {
-  let sun = [0, 0, 1], noche = 0, mesAct = new Date().getMonth(), Mpick = null, PICK = null, mapa = null, FLORG = [];
+  let sun = [0, 0, 1], noche = 0, mesAct = new Date().getMonth(), mapa = null;
+  const CAPAS = new Map();   // one layer per comuna (whole city, Jack 2026-12-22): id -> {PICK, M (last matrix), d}
   // 🌸 flowering by season (Jack 2026-12-18). Ibagué has two dry seasons (Dec-Mar, Jul-Sep), when most trees bloom; months are
   // approximate (0 = not in flower, 1 = full bloom), ene..dic. Group numbers come from tools/ibague_vivo_arboles.py.
   const FLORES = {
-    1:{n:"ocobo", c:[238, 142, 196], m:[.6, 1, .8, .2, 0, 0, .3, .9, .6, 0, 0, .2]},            // Tabebuia rosea, pink
-    2:{n:"gualanday", c:[168, 134, 222], m:[.3, .7, 1, .5, 0, 0, 0, .5, .8, .3, 0, 0]},          // Jacaranda caucana, lilac
+    1:{n:"ocobo", c:[234, 118, 188], m:[.6, 1, .8, .2, 0, 0, .3, .9, .6, 0, 0, .2]},            // Tabebuia rosea, pink
+    2:{n:"gualanday", c:[156, 108, 206], m:[.3, .7, 1, .5, 0, 0, 0, .5, .8, .3, 0, 0]},          // Jacaranda caucana, lilac
     3:{n:"guayacán", c:[246, 206, 52], m:[.4, 1, .6, 0, 0, 0, .2, .8, .4, 0, 0, 0]},             // Handroanthus, yellow
     4:{n:"vainillo", c:[244, 200, 60], m:[1, .6, .2, 0, 0, 0, .3, .8, .6, .2, .2, .7]},           // Senna, yellow
     5:{n:"tulipán africano", c:[232, 92, 44], m:[.8, .8, .7, .4, .3, .3, .4, .5, .5, .4, .4, .6]},// Spathodea, orange-red
@@ -26,6 +27,14 @@ const IVCiudad = (() => {
     9:{n:"veranera", c:[204, 52, 146], m:Array(12).fill(.75)},
     10:{n:"clavellino", c:[242, 152, 40], m:Array(12).fill(.5)},
     11:{n:"chicalá", c:[246, 210, 60], m:[.5, 1, .6, 0, 0, 0, 0, .6, .4, 0, 0, 0]}};
+  // fallen petals under flowering trees, as GeoJSON points for a layer draped on the terrain (it can never float):
+  // a dozen or more random petals per tree inside its crown; properties g (group) and c (colour)
+  function petalos(d, FL){ const KX = 111320 * Math.cos(d.o[1] * Math.PI / 180), F = []; let sd = 1;
+    const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+    for (let k = 0; k < FL.length; k += 4) { const [x, y, R, g] = FL.slice(k, k + 4), c = "rgb(" + FLORES[g].c.join(",") + ")", n = Math.round(12 + R * 5);
+      for (let q = 0; q < n; q++) { const a = rnd() * 2 * Math.PI, rr = R * Math.sqrt(rnd()) * (.4 + .6 * rnd());
+        F.push({type:"Feature", properties:{g, c}, geometry:{type:"Point", coordinates:[d.o[0] + (x + Math.cos(a) * rr) / KX, d.o[1] + (y + Math.sin(a) * rr) / KY]}}); } }
+    return {type:"FeatureCollection", features:F}; }
   const floresMes = mes => { const f = new Float32Array(12); for (const k in FLORES) f[k] = FLORES[k].m[mes]; return f; };
   const KY = 110574;
   // ---- small ear-clipping triangulation for roof polygons (outer ring, CCW) ----
@@ -191,35 +200,36 @@ const IVCiudad = (() => {
       c = min(c * 1.06, 1.) * (.96 + .04 * hash(floor(v_uv * .8)));
     }
     vec3 dia = c * (amb + .55 * dif);
-    vec3 noc = c * vec3(.16, .18, .30) * (.8 + .4 * n.z) + luz * (v_k == 1 ? 1. : 0.);
+    vec3 noc = c * vec3(.17, .16, .19) * (.8 + .4 * n.z) + luz * (v_k == 1 ? 1. : 0.);
     o = vec4(mix(dia, noc, u_noche), 1.);
   }`;
   function mult(a, b){ const r = new Float64Array(16); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + j] * b[i * 4 + k]; r[i * 4 + j] = s; } return r; }
-  function capa(G, h0){
-    let prog, vao, model, gl, U = {};
-    return {id:"ciudad", type:"custom", renderingMode:"3d",
+  function capa(G, h0, L){
+    let prog, vao, model, gl, U = {}, bufs = [];
+    return {id:L.id, type:"custom", renderingMode:"3d",
       onAdd(map, g){ gl = g;
         const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); return x; };
         prog = gl.createProgram(); gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog);
         if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
         vao = gl.createVertexArray(); gl.bindVertexArray(vao);
-        const fb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, fb); gl.bufferData(gl.ARRAY_BUFFER, G.F, gl.STATIC_DRAW);
+        const fb = gl.createBuffer(); bufs.push(fb); gl.bindBuffer(gl.ARRAY_BUFFER, fb); gl.bufferData(gl.ARRAY_BUFFER, G.F, gl.STATIC_DRAW);
         const at = (nm, n, off) => { const l = gl.getAttribLocation(prog, nm); if (l < 0) return; gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, gl.FLOAT, false, 32, off); };
         at("a_p", 3, 0); at("a_n", 3, 12); at("a_uv", 2, 24);
-        const cb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, cb); gl.bufferData(gl.ARRAY_BUFFER, G.C, gl.STATIC_DRAW);
+        const cb = gl.createBuffer(); bufs.push(cb); gl.bindBuffer(gl.ARRAY_BUFFER, cb); gl.bufferData(gl.ARRAY_BUFFER, G.C, gl.STATIC_DRAW);
         const lc = gl.getAttribLocation(prog, "a_c"); gl.enableVertexAttribArray(lc); gl.vertexAttribPointer(lc, 4, gl.UNSIGNED_BYTE, true, 0, 0);
-        const fb2 = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, fb2); gl.bufferData(gl.ARRAY_BUFFER, G.Fl, gl.STATIC_DRAW);
+        const fb2 = gl.createBuffer(); bufs.push(fb2); gl.bindBuffer(gl.ARRAY_BUFFER, fb2); gl.bufferData(gl.ARRAY_BUFFER, G.Fl, gl.STATIC_DRAW);
         const lf = gl.getAttribLocation(prog, "a_f"); if (lf >= 0) { gl.enableVertexAttribArray(lf); gl.vertexAttribPointer(lf, 4, gl.UNSIGNED_BYTE, true, 0, 0); }
-        const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, G.I, gl.STATIC_DRAW);
+        const ib = gl.createBuffer(); bufs.push(ib); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, G.I, gl.STATIC_DRAW);
         gl.bindVertexArray(null);
         for (const u of ["u_m", "u_sun", "u_noche", "u_flor"]) U[u] = gl.getUniformLocation(prog, u);
         const c = maplibregl.MercatorCoordinate.fromLngLat([G.lon0, G.lat0], h0), s = c.meterInMercatorCoordinateUnits();
         model = new Float64Array([s,0,0,0, 0,-s,0,0, 0,0,s,0, c.x,c.y,c.z,1]);
       },
+      onRemove(){ for (const b of bufs) gl.deleteBuffer(b); gl.deleteVertexArray(vao); gl.deleteProgram(prog); CAPAS.delete(L.id); },
       render(g, a){
         const P = a?.defaultProjectionData?.mainMatrix || a?.modelViewProjectionMatrix || a;
-        Mpick = mult(P, model);
-        gl.useProgram(prog); gl.uniformMatrix4fv(U.u_m, false, new Float32Array(Mpick));
+        L.M = mult(P, model);
+        gl.useProgram(prog); gl.uniformMatrix4fv(U.u_m, false, new Float32Array(L.M));
         gl.uniform3fv(U.u_sun, sun); gl.uniform1f(U.u_noche, noche); gl.uniform1fv(U.u_flor, floresMes(mesAct));
         gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND);
         gl.bindVertexArray(vao); gl.drawElements(gl.TRIANGLES, G.I.length, gl.UNSIGNED_INT, 0); gl.bindVertexArray(null);
@@ -231,39 +241,38 @@ const IVCiudad = (() => {
     return new Float32Array(b.slice(32, 32 + dv.getUint32(28, true) * 28));
   }
   return {
-    async poner(map, d, colores, urlArb){ const arb = await arboles(urlArb).catch(() => new Float32Array(0));
+    // adds one comuna as its own layer (id "ciudad" + suffix); returns counts, the terrain sampler and its fallen petals
+    async poner(map, d, colores, urlArb, suf = "", antes){ const arb = await arboles(urlArb).catch(() => new Float32Array(0));
       const [lon0, lat0] = d.o, KX = 111320 * Math.cos(lat0 * Math.PI / 180); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
       for (const [, , rings] of d.p) { let x = 0, y = 0; const e = rings[0]; for (let k = 0; k < e.length; k += 2) { x += e[k]; y += e[k + 1];
         const X = (x / 1e6 - lon0) * KX, Y = (y / 1e6 - lat0) * KY; if (X < x0) x0 = X; if (X > x1) x1 = X; if (Y < y0) y0 = Y; if (Y > y1) y1 = Y; } }
       const dem = await suelo(lon0, lat0, x0 - 200, y0 - 200, x1 + 200, y1 + 200);
-      const G = construir(d, colores.map(({cr, cw}) => ({cr:hex(cr.replace("#", "")), cw:hex(cw.replace("#", ""))})), arb, dem); map.addLayer(capa(G, d.h0)); PICK = G.P; mapa = map; FLORG = G.FLOR; return {vertices:G.F.length / 8, arboles:arb.length / 7, dem}; },
+      const G = construir(d, colores.map(({cr, cw}) => ({cr:hex(cr.replace("#", "")), cw:hex(cw.replace("#", ""))})), arb, dem);
+      const L = {id:"ciudad" + suf, PICK:G.P, M:null, d}; CAPAS.set(L.id, L); mapa = map;
+      map.addLayer(capa(G, d.h0, L), antes && map.getLayer(antes) ? antes : undefined);
+      return {id:L.id, vertices:G.F.length / 8, arboles:arb.length / 7, dem, petalos:petalos(d, G.FLOR)}; },
     sol(dir, n){ sun = dir; noche = n; },
-    // fallen petals under flowering trees, as GeoJSON points for a layer draped on the terrain (it can never float):
-    // ~30 random petals per tree inside its crown, more near the trunk; properties g (group) and c (colour)
-    petalos(d){ const KX = 111320 * Math.cos(d.o[1] * Math.PI / 180), F = []; let sd = 1;
-      const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
-      for (let k = 0; k < FLORG.length; k += 4) { const [x, y, R, g] = FLORG.slice(k, k + 4), c = "rgb(" + FLORES[g].c.join(",") + ")", n = Math.round(12 + R * 5);
-        for (let q = 0; q < n; q++) { const a = rnd() * 2 * Math.PI, rr = R * Math.sqrt(rnd()) * (.4 + .6 * rnd());
-          F.push({type:"Feature", properties:{g, c}, geometry:{type:"Point", coordinates:[d.o[0] + (x + Math.cos(a) * rr) / KX, d.o[1] + (y + Math.sin(a) * rr) / KY]}}); } }
-      return {type:"FeatureCollection", features:F}; },
     // month 0-11 for the flowering
     mes(m){ mesAct = m; mapa?.triggerRepaint(); },
+    capas(){ return [...CAPAS.keys()]; },
     floracion(grupo, m = mesAct){ return FLORES[grupo] ? {nombre:FLORES[grupo].n, nivel:FLORES[grupo].m[m]} : null; },
     // the tree under a screen point (CSS px): nearest crown on screen within its own size, front-most wins
     arbolEn(px, py){
-      if (!Mpick || !PICK || !mapa) return null;
-      const cv = mapa.getCanvas(), W = cv.clientWidth, H = cv.clientHeight, M = Mpick; let best = null, bd = 1e9;
-      for (let k = 0; k < PICK.length; k += 5) {
-        const x = PICK[k], y = PICK[k + 1], z = PICK[k + 2];
-        const w = M[3] * x + M[7] * y + M[11] * z + M[15]; if (w <= 0) continue;
-        const sx = ((M[0] * x + M[4] * y + M[8] * z + M[12]) / w + 1) / 2 * W, sy = (1 - (M[1] * x + M[5] * y + M[9] * z + M[13]) / w) / 2 * H;
-        const x2 = x + PICK[k + 3], w2 = M[3] * x2 + M[7] * y + M[11] * z + M[15], sx2 = ((M[0] * x2 + M[4] * y + M[8] * z + M[12]) / w2 + 1) / 2 * W;
-        const rad = Math.max(10, Math.abs(sx2 - sx) * 1.1), dd = Math.hypot(sx - px, sy - py);
-        if (dd < rad && dd / rad + w * 1e-3 < bd) { bd = dd / rad + w * 1e-3; best = PICK[k + 4]; }
-      }
+      if (!mapa) return null;
+      const cv = mapa.getCanvas(), W = cv.clientWidth, H = cv.clientHeight; let best = null, bd = 1e9;
+      for (const L of CAPAS.values()) { const M = L.M, PICK = L.PICK; if (!M) continue;
+        for (let k = 0; k < PICK.length; k += 5) {
+          const x = PICK[k], y = PICK[k + 1], z = PICK[k + 2];
+          const w = M[3] * x + M[7] * y + M[11] * z + M[15]; if (w <= 0) continue;
+          const sx = ((M[0] * x + M[4] * y + M[8] * z + M[12]) / w + 1) / 2 * W, sy = (1 - (M[1] * x + M[5] * y + M[9] * z + M[13]) / w) / 2 * H;
+          if (Math.abs(sx - px) > 200 || Math.abs(sy - py) > 200) continue;
+          const x2 = x + PICK[k + 3], w2 = M[3] * x2 + M[7] * y + M[11] * z + M[15], sx2 = ((M[0] * x2 + M[4] * y + M[8] * z + M[12]) / w2 + 1) / 2 * W;
+          const rad = Math.max(10, Math.abs(sx2 - sx) * 1.1), dd = Math.hypot(sx - px, sy - py);
+          if (dd < rad && dd / rad + w * 1e-3 < bd) { bd = dd / rad + w * 1e-3; best = {capa:L.id, i:PICK[k + 4]}; }
+        } }
       return best;
     },
-    arbolPos(i, d){ const k = PICK.findIndex((_, j) => j % 5 === 4 && PICK[j] === i) - 4, KX = 111320 * Math.cos(d.o[1] * Math.PI / 180);
-      return [d.o[0] + PICK[k] / KX, d.o[1] + PICK[k + 1] / KY]; }
+    arbolPos(capa, i){ const L = CAPAS.get(capa), P = L.PICK, d = L.d, k = P.findIndex((_, j) => j % 5 === 4 && P[j] === i) - 4, KX = 111320 * Math.cos(d.o[1] * Math.PI / 180);
+      return [d.o[0] + P[k] / KX, d.o[1] + P[k + 1] / KY]; }
   };
 })();
