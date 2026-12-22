@@ -151,9 +151,9 @@ function mostrar(id){
   map.closePopup(); pintar(); encuadrar(v); }
 const vistaDe = id => VISTA[id === "portada" ? "inicio" : M.caps.find(c => c.id === id).ver];
 const a3 = v => ({...v, caja:v.b && [[v.b.getWest(), v.b.getSouth()], [v.b.getEast(), v.b.getNorth()]]}), der3 = () => $("#capas").open && !celular.matches ? 276 : 0;
-// las dos vistas distintas que siguen en la historia
+// las cinco vistas distintas que siguen en la historia
 let espera3 = 0; function adelantar(){ clearTimeout(espera3); espera3 = setTimeout(() => { if (!T3) return; const ids = partes.map(p => p.id), vs = [vistaDe(actual)];
-  for (const id of ids.slice(ids.indexOf(actual) + 1)) { const v = vistaDe(id); if (vs.length < 3 && !vs.includes(v)) vs.push(v); } T3.adelantar(vs.slice(1).map(a3), der3()); }, quieto.matches ? 600 : 2400); }
+  for (const id of ids.slice(ids.indexOf(actual) + 1)) { const v = vistaDe(id); if (vs.length < 6 && !vs.includes(v)) vs.push(v); } T3.adelantar(vs.slice(1).map(a3), der3()); }, quieto.matches ? 600 : 2400); }
 function encuadrar(v = vistaDe(actual)){
   if (T3) { T3.ir(a3(v), !quieto.matches, der3()); return adelantar(); }
   const anim = !quieto.matches, o = {animate:anim, duration:1.1};
@@ -212,6 +212,6 @@ ponerBase("osm");
 const h = decodeURIComponent(location.hash.slice(1));
 if (partes.some(p => p.id === h)) irA(h); else mirar();
 if (new URLSearchParams(location.search).has("3d")) tresD(true);
-else setTimeout(() => Machin3D.preparar(), 2500);   // el botón «Ver en 3D» abre casi de inmediato
+else setTimeout(() => Machin3D.preparar(BASE[3]), 1200);   // el botón «Ver en 3D» abre casi de inmediato
 window.MACHIN = {map, on, mostrar, get t3(){ return T3; }};   // para pruebas
 })();

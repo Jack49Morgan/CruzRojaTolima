@@ -49,8 +49,31 @@ async function altura([x, y], z){ await relieve(); const s = Math.sin(y * Math.P
     const im = await createImageBitmap(new Blob([await cuadro(k)]), i & 255, j & 255, 1, 1, {colorSpaceConversion:"none", premultiplyAlpha:"none"}), c = document.createElement("canvas"); c.width = c.height = 1;
     const g = c.getContext("2d", {willReadFrequently:true}); g.drawImage(im, 0, 0); im.close(); const d = g.getImageData(0, 0, 1, 1).data; return d[0] * 256 + d[1] + d[2] / 256 - 32768; }
   return await Relieve.altura(y, x, 12) || 0; }
+// ---------- fondo fijo: el mapa base ya armado en memoria, para que nunca se vea un cuadro vacío ----------
+// Los cuadros de MapLibre llegan de a poco y se descartan al alejarse. Debajo de ellos van estas imágenes completas, de lo general a lo fino hacia
+// el volcán, que están listas antes de mostrar el 3D y no se descartan. Se arman en el navegador con el mismo mapa base y no se guardan en el sitio.
+const COLOR = {sat:"#26351f", topo:"#e6ebe0", osm:"#f2efe9"};
+const NIVELES = [[4, -105, -30, -45, 35], [6, -82, -3, -69, 12], [8, -78.8, 1.5, -72.3, 7.8], [10, -76, 3.75, -74.55, 5], [12, -75.56, 4.3, -75.2, 4.66], [14, -75.44, 4.44, -75.34, 4.53]];   // zoom, oeste, sur, este, norte
+const enX = (lon, z) => (lon + 180) / 360 * 2 ** z, enY = (lat, z) => { const s = Math.sin(lat * Math.PI / 180); return (.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * 2 ** z; };
+const lonDe = (x, z) => x / 2 ** z * 360 - 180, latDe = (y, z) => Math.atan(Math.sinh(Math.PI * (1 - 2 * y / 2 ** z))) * 180 / Math.PI;
+const direc = (k, z, x, y) => BASES[k][0].replace("{z}", z).replace("{x}", x).replace("{y}", y);
+async function cuadroBase(u){ for (let i = 0; i < 2; i++) { const a = new AbortController(), t = setTimeout(() => a.abort(), 7000);
+  try { const r = await fetch(u, {signal:a.signal}); if (r.ok) return await createImageBitmap(await r.blob()); } catch {} finally { clearTimeout(t); } } return null; }
+const fondos = {}, cuenta = {n:0, de:0};   // cuántos cuadros del fondo han llegado, para el porcentaje del botón
+const fondo = k => fondos[k] ||= (async () => {
+  const ns = (k === "osm" ? NIVELES.slice(0, 4) : NIVELES).map(([z, o, s, e, n]) => { const x0 = Math.floor(enX(o, z)), x1 = Math.floor(enX(e, z)), y0 = Math.floor(enY(n, z)), y1 = Math.floor(enY(s, z)), ims = [];   // OpenStreetMap pide no bajar de más
+    for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) { cuenta.de++; ims.push(cuadroBase(direc(k, z, x, y)).then(im => { cuenta.n++; for (const f of oyen) f(); return {im, x, y}; })); } return {z, x0, y0, nx:x1 - x0 + 1, ny:y1 - y0 + 1, ims}; });
+  let previo = null, faltan = 0; const out = [];
+  for (const {z, x0, y0, nx, ny, ims} of ns) { const c = document.createElement("canvas"); c.width = nx * 256; c.height = ny * 256; const g = c.getContext("2d", {alpha:false}); g.fillStyle = COLOR[k]; g.fillRect(0, 0, c.width, c.height);
+    // primero el nivel anterior ampliado: si un cuadro no llega se ve menos nítido, nunca vacío
+    if (previo) { const q = 2 ** (z - previo.z); g.imageSmoothingQuality = "high"; g.drawImage(previo.c, (previo.x0 * q - x0) * 256, (previo.y0 * q - y0) * 256, previo.c.width * q, previo.c.height * q); }
+    for (const {im, x, y} of await Promise.all(ims)) if (im) { g.drawImage(im, (x - x0) * 256, (y - y0) * 256, 256, 256); im.close(); } else faltan++;
+    previo = {c, z, x0, y0}; const O = lonDe(x0, z), E = lonDe(x0 + nx, z), N = latDe(y0, z), S = latDe(y0 + ny, z);
+    out.push({url:URL.createObjectURL(await new Promise(ok => c.toBlob(ok, "image/jpeg", .93))), coordinates:[[O, N], [E, N], [E, S], [O, S]]}); }
+  if (faltan) delete fondos[k];   // la próxima vez lo intenta de nuevo
+  return out; })();
 // deja listo lo pesado mientras se lee el mapa 2D
-const preparar = () => { if (!navigator.connection?.saveData) { relieve(); cargar().catch(() => {}); } };
+const preparar = (k = "sat") => { if (!navigator.connection?.saveData) { relieve(); cargar().catch(() => {}); fondo(k); } };
 
 // un letrero como imagen: así lo dibuja la tarjeta gráfica con el mapa y se tapa detrás de las montañas sin frenar el movimiento
 const PX = 3, DURA = 1800;
@@ -64,15 +87,15 @@ const fc = fs => ({type:"FeatureCollection", features:fs});
 const ft = (geometry, properties = {}) => ({type:"Feature", properties, geometry});
 
 async function abrir({el, on, base, Z, RIOS, LIM, MUN, VER, POB, SIM, COLOR_AME, ghsl, letreros, popup, vista, der = 0, avance}){
-  const dice = () => { if (R) avance?.(Math.min(1, R.n / R.prim)); }; oyen.add(dice); relieve(); await cargar(); registrar(); await document.fonts?.ready;
+  const dice = () => { if (R) avance?.((Math.min(1, R.n / R.prim) + (cuenta.de ? cuenta.n / cuenta.de : 0)) / 2); }; oyen.add(dice); relieve(); const [F0] = await Promise.all([fondo(base), cargar()]); registrar(); await document.fonts?.ready;
   const poli = ps => ({type:"MultiPolygon", coordinates:ps.map(p => p.map(r => r.map(([y, x]) => [x, y])))});   // de [lat, lon] a [lon, lat]
   const fuenteBase = (k, lado = 256) => ({type:"raster", tiles:[BASES[k][0]], tileSize:lado, maxzoom:BASES[k][1], attribution:BASES[k][2]});
   // MapLibre 5.24 no actualiza la altura del centro durante flyTo sobre relieve (la vista cae corrida): se la damos cuadro a cuadro
   let vuelo = null; const suelo = () => { if (!vuelo) return {}; const t = Math.min(1, (performance.now() - vuelo.t0) / DURA), k = t * t * (3 - 2 * t); return {elevation:vuelo.de + (vuelo.a - vuelo.de) * k}; };
-  const m = new maplibregl.Map({container:el, transformCameraUpdate:suelo, center:[Z.centro[1], Z.centro[0]], zoom:8, pitch:50, minZoom:4.5, maxZoom:16, maxPitch:75, attributionControl:false, pixelRatio:Math.min(devicePixelRatio, 2), canvasContextAttributes:{antialias:!FINO},
+  const m = new maplibregl.Map({container:el, transformCameraUpdate:suelo, center:[Z.centro[1], Z.centro[0]], zoom:8, pitch:50, minZoom:5, maxBounds:[[-81.5, -2.5], [-69.5, 11.5]], maxZoom:16, maxPitch:75, attributionControl:false, pixelRatio:Math.min(devicePixelRatio, 2), canvasContextAttributes:{antialias:!FINO},
     locale:{"NavigationControl.ZoomIn":"Acercar", "NavigationControl.ZoomOut":"Alejar", "NavigationControl.ResetBearing":"Arrastre para girar; toque para ver el norte arriba", "Popup.Close":"Cerrar"},
     style:{version:8, sources:{dem:{type:"raster-dem", tiles:["machin3d://{z}/{x}/{y}"], encoding:"terrarium", tileSize:256, maxzoom:13, attribution:Relieve.credito()}},
-      layers:[{id:"fondo", type:"background", paint:{"background-color":"#cfd6d2"}}], terrain:{source:"dem", exaggeration:1},
+      layers:[{id:"fondo", type:"background", paint:{"background-color":COLOR[base]}}], terrain:{source:"dem", exaggeration:1},
       sky:{"sky-color":"#9ec5e8", "horizon-color":"#e8eef5", "fog-color":"#e8eef5", "sky-horizon-blend":.6, "horizon-fog-blend":.6, "fog-ground-blend":.75}}});
   // sin barra de escala: en perspectiva no vale para todo el mapa, y MapLibre la calcula leyendo la pantalla en cada movimiento
   m.addControl(new maplibregl.NavigationControl({visualizePitch:true}), "top-left"); m.addControl(new maplibregl.AttributionControl({compact:true, customAttribution:"Amenaza: SGC 2026"}), "bottom-right");
@@ -83,15 +106,21 @@ async function abrir({el, on, base, Z, RIOS, LIM, MUN, VER, POB, SIM, COLOR_AME,
   const cred = el.querySelector(".maplibregl-ctrl-attrib"); cred.classList.remove("maplibregl-compact-show"); cred.removeAttribute("open");
 
   // ---------- mapa base ----------
-  // dos niveles: «base» llega rápido y nunca deja huecos; «fina» la reemplaza donde ya bajó, en pantallas de alta densidad
-  let baseK = null;
-  function ponerBase(k){ for (const id of ["sombra", "fina", "base"]) { if (m.getLayer(id)) m.removeLayer(id); if (m.getSource(id)) m.removeSource(id); } baseK = k;
+  // de abajo hacia arriba se alternan las imágenes fijas y los cuadros de zoom parecido: MapLibre estira un cuadro viejo mientras llega el nuevo,
+  // y así ese cuadro borroso nunca tapa una imagen fija más nítida
+  let baseK = null, pedida = base;
+  const TRAMOS = [[0, 8], [9, 10], [11, 12], [13, 19]], lado = k => FINO && k !== "osm" ? 128 : 256, puestas = [];
+  function ponerBase(k, fijas){ for (const id of puestas.splice(0)) { m.removeLayer(id); m.removeSource(id); } baseK = k;
     const antes = m.getLayer("z1") ? "z1" : undefined, sat = k === "sat", paint = {"raster-fade-duration":150, ...(sat && {"raster-brightness-min":.07, "raster-contrast":.12, "raster-saturation":.12})};
-    m.addSource("base", fuenteBase(k)); m.addLayer({id:"base", type:"raster", source:"base", paint}, antes);
-    if (FINO && k !== "osm") { m.addSource("fina", fuenteBase(k, 128)); m.addLayer({id:"fina", type:"raster", source:"fina", paint}, antes); }
+    const pon = (id, src, l) => { m.addSource(id, src); m.addLayer({id, source:id, type:"raster", paint, ...l}, antes); puestas.push(id); };
+    m.setPaintProperty("fondo", "background-color", COLOR[k]);
+    // las finas solo se usan de cerca: de lejos se notaría el recuadro
+    const fija = i => fijas[i] && pon("fijo" + i, {type:"image", ...fijas[i]}, {minzoom:[0, 0, 6, 8.2, 10.2, 12.2][i], paint:{...paint, "raster-fade-duration":0}});
+    const tramo = i => { const [a, b] = TRAMOS[i]; pon("base" + i, {...fuenteBase(k, lado(k)), minzoom:a, maxzoom:Math.min(b, BASES[k][1])}); };
+    fija(0); fija(1); tramo(0); fija(2); tramo(1); fija(3); tramo(2); fija(4); fija(5); tramo(3);
     // la foto ya trae sus propias sombras
-    if (!sat) { m.addSource("sombra", {type:"raster-dem", tiles:["machin3d://{z}/{x}/{y}"], encoding:"terrarium", tileSize:256, maxzoom:13}); m.addLayer({id:"sombra", type:"hillshade", source:"sombra", paint:{"hillshade-exaggeration":.4, "hillshade-shadow-color":"#1d2430"}}, antes); } }
-  ponerBase(base);
+    if (!sat) pon("sombra", {type:"raster-dem", tiles:["machin3d://{z}/{x}/{y}"], encoding:"terrarium", tileSize:256, maxzoom:13}, {type:"hillshade", paint:{"hillshade-exaggeration":.4, "hillshade-shadow-color":"#1d2430"}}); }
+  ponerBase(base, F0);
 
   const IDS = {}, capa = (k, l) => { m.addLayer(l); (IDS[k] ||= []).push(l.id); };
   // ---------- zonas del SGC, en el mismo orden del mapa 2D ----------
@@ -153,17 +182,17 @@ async function abrir({el, on, base, Z, RIOS, LIM, MUN, VER, POB, SIM, COLOR_AME,
   async function adelantar(vs, der){ if (navigator.connection?.saveData || baseK === "osm") return; const yo = ++turno, us = [];
     for (const v of vs) { const f = camara(v, der); if (!f) continue; const real = m.transform, t = real.clone();
       t.setZoom(f.zoom); t.setCenter(maplibregl.LngLat.convert(f.center)); t.setBearing(f.bearing); t.setPitch(f.pitch);
-      try { m.transform = t; for (const id of ["base", "fina"]) { const s = m.getSource(id); if (s) for (const {canonical:{z, x, y}} of m.coveringTiles({tileSize:s.tileSize, minzoom:0, maxzoom:s.maxzoom, roundZoom:true})) us.push(BASES[baseK][0].replace("{z}", z).replace("{x}", x).replace("{y}", y)); } }
+      try { m.transform = t; TRAMOS.forEach(([a, b]) => { for (const {canonical:{z, x, y}} of m.coveringTiles({tileSize:lado(baseK), minzoom:a, maxzoom:Math.min(b, BASES[baseK][1]), roundZoom:true})) us.push(direc(baseK, z, x, y)); }); }
       finally { m.transform = real; } }
-    const cola = us.filter(u => !vistos.has(u)), uno = async () => { for (let u; yo === turno && (u = cola.shift());) { vistos.add(u); await fetch(u, {priority:"low"}).then(r => r.blob()).catch(() => vistos.delete(u)); } };
+    const cola = [...new Set(us)].filter(u => !vistos.has(u)), uno = async () => { for (let u; yo === turno && (u = cola.shift());) { vistos.add(u); await fetch(u, {priority:"low"}).then(r => r.blob()).catch(() => vistos.delete(u)); } };
     await Promise.all(Array.from({length:6}, uno)); }
 
   // se muestra cuando ya están el relieve y la foto de la primera vista (o a los 8 s, si la conexión es lenta)
   ir(vista, false, der);
   await new Promise(ok => { const fin = () => { clearTimeout(t); m.off("render", mira); oyen.delete(dice); ok(); }, t = setTimeout(fin, 8000);
-    const mira = () => { if (m.isSourceLoaded("dem") && m.isSourceLoaded("base")) fin(); }; m.on("render", mira); m.triggerRepaint(); });
+    const mira = () => { if (m.isSourceLoaded("dem") && puestas.every(id => m.isSourceLoaded(id))) fin(); }; m.on("render", mira); m.triggerRepaint(); });
   return {map:m, pintar, ir, adelantar,
-    base(k){ ponerBase(k); tono(k); },
+    async base(k){ pedida = k; const f = await fondo(k); if (cerrado || pedida !== k) return; ponerBase(k, f); tono(k); },   // el mapa base anterior sigue a la vista hasta que el nuevo está listo
     vista:() => { const c = m.getCenter(); return {c:[c.lat, c.lng], zoom:m.getZoom() + 1}; },
     cerrar(){ cerrado = true; turno++; tam.disconnect(); m.remove(); el.innerHTML = ""; }};
 }
