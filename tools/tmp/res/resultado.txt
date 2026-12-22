@@ -1,4 +1,194 @@
 ## {
- "err": "sin datos",
- "plan": false
+ "desde": "2026-12-15T22:44:00.000Z",
+ "win": [
+  "2026-12-20T22:10:17.509Z",
+  "2026-12-22T22:10:17.509Z"
+ ],
+ "nAll": 589,
+ "modisTotal": 12,
+ "lista": [
+  [
+   "mxot8wmci8l1di",
+   "Santa Rosa",
+   "extinguido",
+   "2026-12-14T21:04:00.000Z",
+   "2026-12-16T15:48:00.000Z",
+   "quema",
+   null,
+   [
+    1,
+    1,
+    0
+   ]
+  ],
+  [
+   "mxpbxvm5nvxui2",
+   "Prado",
+   "extinguido",
+   "2026-12-15T20:40:00.000Z",
+   "2026-12-16T05:00:00.000Z",
+   "quema",
+   null,
+   [
+    1,
+    1,
+    1
+   ]
+  ],
+  [
+   "mxpby3i65vcsz7",
+   "Dolores",
+   "extinguido",
+   "2026-12-15T21:00:00.000Z",
+   "2026-12-18T05:00:00.000Z",
+   null,
+   null,
+   [
+    1,
+    0,
+    1
+   ]
+  ],
+  [
+   "mxpbzhe3w2c3t8",
+   "Dolores El Japon",
+   "extinguido",
+   "2026-12-15T18:49:00.000Z",
+   "2026-12-16T05:00:00.000Z",
+   "quema",
+   null,
+   [
+    1,
+    1,
+    1
+   ]
+  ],
+  [
+   "mxpbzuo04g682i",
+   "Cerro Pacandé",
+   "extinguido",
+   "2026-12-15T17:51:00.000Z",
+   "2026-12-17T06:30:00.000Z",
+   "focos",
+   null,
+   [
+    8,
+    1,
+    3
+   ]
+  ],
+  [
+   "mxpc13a24gbhsw",
+   "Incendio Ortega",
+   "extinguido",
+   "2026-12-15T18:49:00.000Z",
+   "2026-12-16T07:10:00.000Z",
+   "mano",
+   null,
+   null
+  ],
+  [
+   "mxrtr3cimjrzam",
+   "Alpujarra",
+   "extinguido",
+   "2026-12-17T16:00:00.000Z",
+   "2026-12-18T06:53:00.000Z",
+   null,
+   null,
+   [
+    5,
+    0,
+    1
+   ]
+  ],
+  [
+   "mxrv68u4ji6nw4",
+   "San Antonio",
+   "extinguido",
+   "2026-12-17T17:00:00.000Z",
+   "2026-12-18T06:53:00.000Z",
+   "focos",
+   null,
+   [
+    6,
+    0,
+    1
+   ]
+  ],
+  [
+   "mxrxmrd6awljtc",
+   "Incendio San Marcos Chaparral",
+   "extinguido",
+   "2026-12-17T18:00:00.000Z",
+   "2026-12-18T06:34:00.000Z",
+   null,
+   null,
+   [
+    0,
+    0,
+    1
+   ]
+  ]
+ ],
+ "det": [
+  {
+   "id": "mxot8wmci8l1di",
+   "n": "Santa Rosa",
+   "est": "extinguido",
+   "ini": "2026-12-14T21:04:00.000Z",
+   "ext": "2026-12-16T15:48:00.000Z",
+   "perim": "quema",
+   "centro": [
+    3.645813828125003,
+    -75.37822350000003
+   ],
+   "anillos": [
+    64
+   ],
+   "det": {
+    "g": [],
+    "v": [
+     [
+      3.6427,
+      -75.3795,
+      29956120,
+      "MODIS-A",
+      "M",
+      19.8
+     ]
+    ],
+    "gp": []
+   },
+   "by": {
+    "VIIRS": 0,
+    "MODIS": 1,
+    "GOES": 0
+   },
+   "grupo": [],
+   "near": [
+    {
+     "fam": "VIIRS",
+     "sat": "N20",
+     "t": "2026-12-16T18:30",
+     "lat": 3.6298,
+     "lon": -75.4758,
+     "frp": 4.5,
+     "enGrupo": false,
+     "dCentro": 10984,
+     "dGrupo": 1000000000
+    },
+    {
+     "fam": "VIIRS",
+     "sat": "N21",
+     "t": "2026-12-16T19:14",
+     "lat": 3.6301,
+     "lon": -75.4771,
+     "frp": 9.8,
+     "enGrupo": false,
+     "dCentro": 11121,
+     "dGrupo": 1000000000
+    }
+   ]
+  }
+ ]
 }
