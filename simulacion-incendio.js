@@ -1,5 +1,6 @@
 /* 🔥 Simulación de incendios forestales (simulacion-incendio.html?ev=natagaima-2024 | san-luis-2026).
-   MapLibre (vendor) + relief (relieve.js) at true height (1×) + Esri imagery, only inside Tolima (tiles outside are never asked for).
+   MapLibre (vendor) + relief at true height (1×) + Esri imagery; simulacion-mapa.js loads them whole, cuts the block and makes the link to share.
+   By default only the block of the event is shown and asked for (San Luis: Tolima); «Quitar alrededores» switches it.
    One custom WebGL layer (capaDatos) draws on the relief, in this order: the burned ground coloured by the hours since the fire
    arrived (llegada.webp = minute of arrival of each 20 m pixel, all fires in one atlas, on their own mesh from relieve.webp), the
    GOES pixels, the VIIRS detections and the wind: streaks that move in the WindNinja field (viento-<malla>-<día>.webp, u and v at
@@ -23,7 +24,7 @@ const EVS = {
     intro:`<p>Dos incendios forestales en el mismo mes: el del <b>oriente del río Magdalena</b>, el más grande, y el del <b>cerro Pacandé</b>, que empezó ocho días después. La repetición va del 10 al 22 de septiembre de 2024.</p>`,
     fuegos:{oriente:{n:"Oriente del río Magdalena", s:"Bateas, Colopo, Pocharco, Tamirco, Yaví, Los Planes, Tinajas y La Unión", c:[-74.988, 3.578], z:11.75, b:28, et:[-74.915, 3.60]},
       pacande:{n:"Cerro Pacandé", s:"La Molana y Velú", c:[-75.148, 3.526], z:12.75, b:-32, et:[-75.158, 3.536]}},
-    todo:{c:[-75.055, 3.565], z:11.1, b:12},
+    todo:{c:[-75.045, 3.572], z:10.6, b:-22, p:56}, zona:[-75.21, 3.455, -74.885, 3.715],
     lugares:[["Natagaima", 3.62417, -75.09306, "g"], ["Río Magdalena", 3.588, -75.072, "r"], ["Velú", 3.53057, -75.10451], ["La Molana", 3.5035, -75.15266], ["Bateas", 3.57035, -75.01837], ["Colopo", 3.55036, -74.9978],
       ["Tamirco", 3.61022, -75.04011], ["Pocharco", 3.60314, -74.99499], ["Yaví", 3.65074, -74.98586], ["Tinajas", 3.54855, -75.04782]],
     bit:[
@@ -35,7 +36,7 @@ const EVS = {
   "san-luis-2026":{
     celda:"San Luis", titulo:"Incendios de San Luis y del Tolima, agosto y septiembre de 2026", vel:180,
     intro:`<p>El 10 de agosto de 2026 se prendieron varios incendios alrededor de San Luis. La repetición empieza ese día a las 6:00 a. m. y termina el 11 de septiembre, cuando los satélites ven los últimos focos. Muestra <b>todos los incendios del Tolima</b> en ese periodo.</p><p>El <b>sismo de magnitud 7,4</b> de las 7:34 a. m. está como punto de referencia en el tiempo. Ninguna de las fuentes consultadas lo señala como causa de los incendios.</p>`,
-    todo:{c:[-75.23, 4.1], z:8.15, b:0, p:32},
+    todo:{c:[-75.23, 4.1], z:8.15, b:0, p:32}, zona:[-75.24, 3.98, -74.95, 4.32],
     vistas:[["todo", "Todo el Tolima", {c:[-75.23, 4.1], z:8.15, b:0, p:32}], ["sanluis", "San Luis", {c:[-75.085, 4.168], z:11.5, b:-10}], ["flor", "La Flor", {c:[-75.081, 4.237], z:13.3, b:-24}],
       ["cerrogordo", "Cerro Gordo", {c:[-75.05, 4.14], z:12.2, b:18}], ["puno", "El Puño", {c:[-75.137, 4.137], z:12.8, b:-38}]],
     guion:[["2026-08-10T06:00", "sanluis"], ["2026-08-15T12:00", "todo"], ["2026-08-20T00:00", "sanluis"], ["2026-08-22T18:00", "todo"], ["2026-09-07T00:00", "sanluis"], ["2026-09-11T12:00", "todo"]],
@@ -62,6 +63,7 @@ const params = new URLSearchParams(location.search), EVID = EVS[params.get("ev")
 document.querySelectorAll(".evs a").forEach(a => { if (a.href.endsWith("ev=" + EVID)) { a.setAttribute("aria-current", "page"); a.parentNode.scrollLeft = a.offsetLeft - a.parentNode.offsetLeft - 60; } });
 document.title = `🔥 ${C.titulo} · Simulación`; $("#tit").textContent = C.titulo; $("#intro").innerHTML = C.intro;
 
+const suelto0 = SimMapa.pedido(true);   // these events start as a block, without the surroundings
 let J, T0, m, F = [], t = 0, play = false, cine = true, vel = C.vel, vista = null, BIT = [], capas = {fuego:true, viento:true, datos:true, viirs:true, goes:false, est:false, s2:""};
 const min = s => (Date.parse((s.length > 10 ? s : s + "T12:00") + ":00Z") - T0) / 6e4;
 const fecha = x => new Date(T0 + x * 6e4), hh = d => { const h = d.getUTCHours(); return `${h % 12 || 12}:${String(d.getUTCMinutes()).padStart(2, "0")} ${h < 12 ? "a. m." : "p. m."}`; };
@@ -115,17 +117,13 @@ const R = 20037508.342789244, merX = x => (x + R) / (2 * R), merY = y => (R - y)
 let O, UZ;   // origin (Mercator 0..1) and Mercator units per metre of height, shared by everything drawn in WebGL
 const lonlat = (lon, lat) => { const c = maplibregl.MercatorCoordinate.fromLngLat([lon, lat]); return [c.x - O[0], c.y - O[1]]; };
 
-// Tolima as a small picture (1 = inside): decides which satellite tiles are asked for and where the wind is drawn
-let TM; const ANI = () => window.TOLIMA_DEP.flat();
-function mascara(){
-  const P = ANI().map(r => r.map(([y, x]) => { const c = maplibregl.MercatorCoordinate.fromLngLat([x, y]); return [c.x, c.y]; })), xs = P.flat().map(p => p[0]), ys = P.flat().map(p => p[1]), a = Math.min(...xs), b = Math.min(...ys), L = Math.max(Math.max(...xs) - a, Math.max(...ys) - b), n = 900, c = document.createElement("canvas"); c.width = c.height = n;
+// what is shown, as a small picture (1 = inside: Tolima, or the block when it stands alone): where the wind is drawn and a tap answers
+let TM; const ANI = () => window.TOLIMA_DEP.flat().map(r => r.map(([y, x]) => [x, y]));
+function mascara(anillos){
+  const P = anillos.map(r => r.map(q => { const c = maplibregl.MercatorCoordinate.fromLngLat(q); return [c.x, c.y]; })), xs = P.flat().map(p => p[0]), ys = P.flat().map(p => p[1]), a = Math.min(...xs), b = Math.min(...ys), L = Math.max(Math.max(...xs) - a, Math.max(...ys) - b), n = 900, c = document.createElement("canvas"); c.width = c.height = n;
   const g = c.getContext("2d", {willReadFrequently:true}); g.beginPath(); for (const r of P) r.forEach((p, i) => g[i ? "lineTo" : "moveTo"]((p[0] - a) / L * n, (p[1] - b) / L * n)); g.fill("evenodd");
   const d = g.getImageData(0, 0, n, n).data; TM = {a, b, k:n / L, n, d:Uint8Array.from({length:n * n}, (_, i) => d[i * 4 + 3] > 100 ? 1 : 0)}; }
 const dentro = (x, y) => { const i = Math.floor((x - TM.a) * TM.k), j = Math.floor((y - TM.b) * TM.k); return i >= 0 && j >= 0 && i < TM.n && j < TM.n && TM.d[j * TM.n + i] === 1; };
-function tocaTolima(z, x, y){
-  const f = v => clamp(v, 0, TM.n - 1), i0 = Math.floor((x / 2 ** z - TM.a) * TM.k) - 1, i1 = Math.ceil(((x + 1) / 2 ** z - TM.a) * TM.k) + 1, j0 = Math.floor((y / 2 ** z - TM.b) * TM.k) - 1, j1 = Math.ceil(((y + 1) / 2 ** z - TM.b) * TM.k) + 1;
-  if (i1 < 0 || j1 < 0 || i0 >= TM.n || j0 >= TM.n) return false;
-  for (let j = f(j0); j <= f(j1); j++) for (let i = f(i0); i <= f(i1); i++) if (TM.d[j * TM.n + i]) return true; return false; }
 
 let AT, MALLA;   // arrival atlas and one mesh for all the fires
 async function cargarFuegos(){
@@ -198,7 +196,8 @@ const capaDatos = {id:"datos", type:"custom", renderingMode:"3d",
       for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_ATTRIBUTES); i++) { const n = gl.getActiveAttrib(p, i).name; a[n] = gl.getAttribLocation(p, n); } return {p, u, a}; };
     const buf = (d, T = gl.ARRAY_BUFFER) => { const b = gl.createBuffer(); gl.bindBuffer(T, b); if (d) gl.bufferData(T, d, gl.STATIC_DRAW); return b; };
     gl.bindVertexArray?.(null);
-    const V = new Float32Array(J.viirs.length * 5); J.viirs.forEach((r, i) => V.set([...lonlat(r[2], r[1]), (r[5] + 15) * UZ, r[0], r[3] || 0], i * 5)); this.nv = J.viirs.length;
+    const D = J.viirs.filter(r => SimMapa.dentro(r[2], r[1])), VV = [...D, ...J.viirs.filter(r => !D.includes(r))];   // the ones of the block first: alone, only those are drawn
+    const V = new Float32Array(VV.length * 5); VV.forEach((r, i) => V.set([...lonlat(r[2], r[1]), (r[5] + 15) * UZ, r[0], r[3] || 0], i * 5)); this.nv = VV.length; this.nb = D.length;
     this.G = {F:pr(VS_F, FS_F), V:pr(VS_V, FS_V), C:pr(VS_G, FS_G), W:pr(VS_W, FS_W), bv:buf(V), bg:buf(), bw:buf(), bq:buf(new Float32Array([0, -1, 0, 1, 1, -1, 1, 1])), bp:buf(MALLA.pos), bi:buf(MALLA.idx, gl.ELEMENT_ARRAY_BUFFER), t:gl.createTexture()};
     gl.bindTexture(gl.TEXTURE_2D, this.G.t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, AT.w, AT.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, AT.d);
@@ -222,14 +221,14 @@ const capaDatos = {id:"datos", type:"custom", renderingMode:"3d",
       const k = Math.floor(t / 10);
       gl.bindBuffer(gl.ARRAY_BUFFER, G.bg);
       if (k !== tocaGoes) { tocaGoes = k; const v = [], L = 1000 * UZ;   // 2 km squares
-        for (const [x, la, lo, , z] of J.goes) if (Math.floor(x / 10) === k) { const [a, b] = lonlat(lo, la), h = (z + 60) * UZ, q = [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]; for (const [i, j] of q) v.push(a + i * L, b + j * L, h, (i + 1) / 2, (j + 1) / 2); }
+        for (const [x, la, lo, , z] of J.goes) if (Math.floor(x / 10) === k && SimMapa.visible(lo, la)) { const [a, b] = lonlat(lo, la), h = (z + 60) * UZ, q = [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]; for (const [i, j] of q) v.push(a + i * L, b + j * L, h, (i + 1) / 2, (j + 1) / 2); }
         nGoes = v.length / 5; gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.DYNAMIC_DRAW); }
       if (nGoes) { gl.disable(gl.DEPTH_TEST); usar(G.C, [["a_p", 3, 0], ["a_uv", 2, 3]], 5); gl.drawArrays(gl.TRIANGLES, 0, nGoes); soltar(G.C); gl.enable(gl.DEPTH_TEST); }
     }
     if (capas.viirs) {
       gl.bindBuffer(gl.ARRAY_BUFFER, G.bv); usar(G.V, [["a_p", 3, 0], ["a_d", 2, 3]], 5);
       gl.uniform1f(G.V.u.u_t, t); gl.uniform1f(G.V.u.u_dpr, m.getPixelRatio()); gl.uniform1f(G.V.u.u_z, clamp((m.getZoom() - 8) / 3.5, .5, 1.4));
-      gl.drawArrays(gl.POINTS, 0, this.nv); soltar(G.V);
+      gl.drawArrays(gl.POINTS, 0, SimMapa.suelto ? this.nb : this.nv); soltar(G.V);
     }
     if (capas.viento && nT) {
       gl.bindBuffer(gl.ARRAY_BUFFER, G.bq); usar(G.W, [["a_q", 2, 0]], 2);
@@ -286,7 +285,7 @@ function cielo(){
   const n = noche(t) * (play ? Math.min(1, 240 / vel) : 1), k = Math.round(n * 24)   // fast speeds: softer change between day and night
    ; if (k === cieloK) return; cieloK = k;
   const at = 1 - Math.abs(n - .45) / .45, hor = n < .45 ? mc("#dfe7ee", "#f0a35e", clamp(at, 0, 1)) : mc("#f0a35e", "#141a2c", clamp((n - .45) / .55, 0, 1));
-  m.setSky({"sky-color":mc("#6fa8dc", "#060913", n), "horizon-color":hor, "fog-color":hor, "sky-horizon-blend":.65, "horizon-fog-blend":.6, "fog-ground-blend":.72});
+  SimMapa.cielo({"sky-color":mc("#6fa8dc", "#060913", n), "horizon-color":hor, "fog-color":hor, "sky-horizon-blend":.65, "horizon-fog-blend":.6, "fog-ground-blend":.72});
   $(".mapwrap").style.background = mc("#dfe7ee", "#141a2c", n);
 }
 
@@ -342,7 +341,7 @@ let marcasE = [];
 function estaciones(){
   const L = Object.values(J.ideam).map(e => { const T = cerca(e.temp, t), H = cerca(e.hum, t), V = cerca(e.vvel, t); return {e, x:T == null && V == null ? null : [T == null ? "" : nf(T, 1) + " °C", H == null ? "" : nf(H) + " %", V == null ? "" : nf(V * 3.6) + " km/h"].filter(Boolean).join(" · ")}; });
   $("#clh").innerHTML = "Valores en el centro del mapa (la cruz): mueva el mapa para ver otro sitio. El viento en el terreno sale de WindNinja; el resto, de ERA5, que tiene un dato cada 28 km. *En la celda de " + C.celda + ". Estaciones IDEAM en este momento: " + L.map(q => `${esc(nom(q.e.n))}: ${q.x || "sin dato publicado"}`).join("; ") + ".";
-  if (capas.est) { if (!marcasE.length) marcasE = L.map(({e}) => { const el = document.createElement("div"); el.className = "est"; return new maplibregl.Marker({element:el, anchor:"bottom"}).setLngLat([e.lon, e.lat]).addTo(m); });
+  if (capas.est) { if (!marcasE.length) marcasE = L.map(({e}) => { const el = document.createElement("div"); el.className = "est"; return SimMapa.marca(new maplibregl.Marker({element:el, anchor:"bottom"}).setLngLat([e.lon, e.lat]).addTo(m)); });
     L.forEach((q, i) => marcasE[i].getElement().textContent = `${nom(q.e.n)}: ${q.x || "sin dato"}`); }
   else if (marcasE.length) { marcasE.forEach(x => x.remove()); marcasE = []; }
 }
@@ -439,22 +438,17 @@ function textos(){
 }
 
 // ---------- map ----------
-const VACIA = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="), c => c.charCodeAt(0)), FUERA = "#c3cbd3";
-function mapa(){
-  // satellite tiles only where there is Tolima; the rest of the ground is plain
-  maplibregl.addProtocol("tolima", async (p, ab) => { const [z, y, x] = p.url.slice(9).split("/").map(Number); if (!tocaTolima(z, x, y)) return {data:VACIA.slice().buffer};
-    const q = await fetch(`https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`, {signal:ab.signal}); if (!q.ok) throw new Error("Esri " + q.status); return {data:await q.arrayBuffer()}; });
-  const xs = ANI().flat().map(p => p[1]), ys = ANI().flat().map(p => p[0]), lim = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], g = .6;
-  const T = {...Relieve.fuente(12), bounds:[lim[0] - .4, lim[1] - .4, lim[2] + .4, lim[3] + .4]};
-  const anillos = ANI().map(r => r.map(([y, x]) => [x, y])), geo = (type, coordinates) => ({type:"geojson", data:{type:"Feature", properties:{}, geometry:{type, coordinates}}});
+// pictures assembled before the map appears: the country, Tolima and the place of the fires
+const LAMINAS = () => [[7, [-79, 0, -71, 8]], [10, [-76.2, 2.8, -74.4, 5.4], 6], [MOVIL() ? 12 : 13, C.zona, 9.5]];
+function mapa(laminas, corte){
+  const xs = ANI().flat().map(p => p[0]), ys = ANI().flat().map(p => p[1]), lim = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], g = .6, T = SimMapa.fuente(12), foto = {"raster-saturation":-.12};
   const [w, s, e, n] = J.s2.o, q = [[w, n], [e, n], [e, s], [w, s]];
-  m = new maplibregl.Map({container:"map", style:{version:8, sources:{sat:{type:"raster", tiles:["tolima://{z}/{y}/{x}"], tileSize:256, maxzoom:17, bounds:lim, attribution:"Imágenes © Esri, Vantor, Earthstar Geographics"}, dem:T, som:T,
-      fuera:geo("Polygon", [[[-80, -1], [-70, -1], [-70, 9], [-80, 9], [-80, -1]], ...anillos]), borde:geo("MultiLineString", anillos)},
-    layers:[{id:"fondo", type:"background", paint:{"background-color":FUERA}}, {id:"sat", type:"raster", source:"sat", paint:{"raster-fade-duration":200, "raster-saturation":-.12}},
-      {id:"fuera", type:"fill", source:"fuera", paint:{"fill-color":FUERA, "fill-antialias":false}},
+  m = new maplibregl.Map({container:"map", style:{version:8, sources:{sat:{type:"raster", tiles:SimMapa.cuadros(suelto0), tileSize:256, maxzoom:17, attribution:"Imágenes © Esri, Vantor, Earthstar Geographics"}, dem:T, som:T, borde:{type:"geojson", data:{type:"Feature", properties:{}, geometry:{type:"MultiLineString", coordinates:ANI()}}}},
+    layers:[{id:"fondo", type:"background", paint:{"background-color":SimMapa.TIERRA}}, {id:"sat", type:"raster", source:"sat", paint:{"raster-fade-duration":200, ...foto}},
       {id:"som", type:"hillshade", source:"som", paint:{"hillshade-exaggeration":.24, "hillshade-shadow-color":"#1c2430"}},
       {id:"borde", type:"line", source:"borde", paint:{"line-color":"#fff", "line-width":["interpolate", ["linear"], ["zoom"], 7, 1.2, 12, 2.5], "line-opacity":.9}}], terrain:{source:"dem", exaggeration:1}},
     ...cuadro(C.guion ? VISTAS().find(v => v[0] === C.guion[0][1])[2] : C.todo), maxPitch:78, minZoom:6.6, maxZoom:16.5, maxBounds:[lim[0] - g, lim[1] - g, lim[2] + g, lim[3] + g], renderWorldCopies:false, attributionControl:{compact:true}, fadeDuration:0, pixelRatio:Math.min(devicePixelRatio || 1, MOVIL() ? 1.5 : 2)});
+  const vestido = SimMapa.vestir(m, {c:corte, laminas, sobre:"sat", pintura:foto});
   J.q = q; window.simInc = {m, ir, get t(){ return t; }, F, J, VI, viento, vientoLL, climaEn, get nT(){ return nT; }, pausa:() => reproducir(false)};   // tests / console
   m.addControl(new maplibregl.NavigationControl({visualizePitch:true}), "top-right"); m.addControl(new maplibregl.ScaleControl({unit:"metric"}), "bottom-right");
   for (const [x, la, lo, k] of C.lugares) if (!MOVIL() || k) etiqueta(x, lo, la, k || "");
@@ -463,16 +457,14 @@ function mapa(){
   for (const ev of ["dragstart", "zoomstart", "rotatestart", "pitchstart"]) m.on(ev, e => { if (e.originalEvent) { ponCine(false); marcarVista(null); } });
   let em; m.on("moveend", () => { if (cine && play) return; clearTimeout(em); em = setTimeout(() => { dibC(); pintar(true); }, 200); });
   m.on("click", toque); m.on("rotate", () => $("#brujula").setAttribute("transform", `rotate(${(-m.getBearing()).toFixed(0)})`));
-  return new Promise(ok => m.isStyleLoaded() ? ok() : m.once("style.load", ok)).then(() => { m.addLayer(capaDatos); quieto(() => { const a = $(".maplibregl-ctrl-attrib"); a?.classList.remove("maplibregl-compact-show"); a?.removeAttribute("open"); }); });
+  return vestido.then(() => { m.addLayer(capaDatos); SimMapa.alCambiar(v => { mascara(v ? corte.p : ANI()); tocaGoes = -1; }); SimMapa.poner(suelto0); SimMapa.quieto(6000).then(() => { const a = $(".maplibregl-ctrl-attrib"); a?.classList.remove("maplibregl-compact-show"); a?.removeAttribute("open"); }); });
 }
-// the wind keeps the map drawing, so "idle" never comes: wait for the tiles (6 s at most)
-function quieto(f){ const a = performance.now(), q = setInterval(() => { if (performance.now() - a > 6000 || (performance.now() - a > 900 && m.areTilesLoaded())) { clearInterval(q); f(); } }, 250); }
 const muchosF = () => F.length > 4;
-function etiqueta(x, lo, la, k){ const el = document.createElement("div"); el.className = "lug " + k; el.textContent = x; new maplibregl.Marker({element:el, anchor:k === "f" ? "top" : "bottom", opacityWhenCovered:.92}).setLngLat([lo, la]).addTo(m); return el; }
+function etiqueta(x, lo, la, k){ const el = document.createElement("div"); el.className = "lug " + k; el.textContent = x; SimMapa.marca(new maplibregl.Marker({element:el, anchor:k === "f" ? "top" : "bottom", opacityWhenCovered:.92}).setLngLat([lo, la]).addTo(m)); return el; }
 // tap on the ground: what the data say there at this moment
 function toque(e){
   const {lng, lat} = e.lngLat, c = maplibregl.MercatorCoordinate.fromLngLat([lng, lat]); let g = null, d = 14, h = "";
-  if (capas.viirs) for (const r of J.viirs) { if (r[0] > t || t - r[0] > 1440) continue; const p = m.project([r[2], r[1]]), q = Math.hypot(p.x - e.point.x, p.y - e.point.y); if (q < d) { d = q; g = r; } }
+  if (capas.viirs) for (const r of J.viirs) { if (r[0] > t || t - r[0] > 1440 || !SimMapa.visible(r[2], r[1])) continue; const p = m.project([r[2], r[1]]), q = Math.hypot(p.x - e.point.x, p.y - e.point.y); if (q < d) { d = q; g = r; } }
   if (!dentro(c.x, c.y)) return;
   if (g) h = `<p><b>Foco VIIRS</b>, ${cuando(g[0])}<br>Satélite ${{N20:"NOAA-20", N21:"NOAA-21", SNPP:"Suomi-NPP"}[g[4]]}, energía ${nf(g[3], 1)} MW<br>${nf(g[1], 4)}, ${nf(g[2], 4)}</p>`;
   const w = vientoLL(lng, lat, t), [T, H] = climaEn(lng, lat, t), z = m.queryTerrainElevation(e.lngLat), b = quemado(c.x * 2 * R - R, R - c.y * 2 * R), S = b && SEV[[.27, .44, .66].filter(x => b.d >= x).length].toLowerCase();
@@ -517,22 +509,25 @@ function controles(){
   $("#side").addEventListener("click", e => { const b = e.target.closest("[data-f]"); if (b) vuela(F.find(f => f.id === b.dataset.f).cfg, b.dataset.f); });
   for (const [id, k] of [["cFuego", "fuego"], ["cViento", "viento"], ["cDatos", "datos"], ["cViirs", "viirs"], ["cGoes", "goes"], ["cEst", "est"]]) { const c = $("#" + id); capas[k] = c.checked; c.onchange = () => { capas[k] = c.checked; tocaGoes = -1; $("#leyv").hidden = !capas.viento; pintar(true); andar(); }; }
   $("#s2").onclick = e => { const b = e.target.closest("button"); if (!b) return; capas.s2 = b.dataset.s; $("#s2").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); 
-    for (const k of ["antes", "despues"]) { if (capas.s2 === k && !m.getSource(k)) { m.addSource(k, {type:"image", url:DIR + k + ".webp?v=3", coordinates:J.q}); m.addLayer({id:k, type:"raster", source:k, paint:{"raster-fade-duration":0}}, "fuera"); }   // downloaded only when asked for
+    for (const k of ["antes", "despues"]) { if (capas.s2 === k && !m.getSource(k)) { m.addSource(k, {type:"image", url:DIR + k + ".webp?v=3", coordinates:J.q}); m.addLayer({id:k, type:"raster", source:k, paint:{"raster-fade-duration":0}}, "som"); }   // downloaded only when asked for
       if (m.getLayer(k)) m.setLayoutProperty(k, "visibility", capas.s2 === k ? "visible" : "none"); } m.triggerRepaint(); };
   let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { dibT(); dibC(); }, 150); });
   document.addEventListener("visibilitychange", () => { ult = 0; andar(); });
 }
 
 (async () => {
+  SimMapa.carga($("#carga")); SimMapa.relieve(DIR); const [laminas, corte] = [SimMapa.foto(LAMINAS()), fetch(DIR + "corte.json").then(r => r.json())];
   J = await fetch(DIR + "evento.json?v=3").then(r => { if (!r.ok) throw new Error("evento.json " + r.status); return r.json(); });
   T0 = Date.parse(J.t0 + ":00Z");   // local time of Colombia handled as if it were UTC
   J.sismo = EVID === "san-luis-2026"; F = J.fuegos.sort((a, b) => a.primera - b.primera);
   const o = maplibregl.MercatorCoordinate.fromLngLat(C.todo.c); O = [o.x, o.y]; UZ = o.meterInMercatorCoordinateUnits();
-  await cargarFuegos(); mascara();
+  await cargarFuegos(); mascara(ANI());
   const S = new Map(); for (const f of F) for (const [x, v] of f.frp) S.set(x, (S.get(x) || 0) + v); J.frpT = [...S].sort((a, b) => a[0] - b[0]);
   J.pasos = J.viirs.map(r => Math.round(r[0] / 15) * 15);   // VIIRS passes with fire, for the dots of the time bar
   $("#amb").textContent = F.length > 4 ? " en el Tolima" : ""; textos(); controles(); if (J.sismo) insetSismo();
-  await mapa(); dibT(); dibC(); ir(clamp(+params.get("t") || 0, 0, J.fin)); $("#carga").classList.add("fin");
-  andar(); if (!params.has("t") && !CALMA) quieto(() => { if (!play && t === 0) reproducir(true); });
+  await mapa(await laminas, SimMapa.corte(await corte)); dibT(); dibC(); ir(clamp(+params.get("t") || 0, 0, J.fin)); 
+  SimMapa.botones({ev:EVID, titulo:C.titulo, en:$("#tl .row"), estado:() => ({t}), alQuitar:() => { ponCine(false); marcarVista(null); }});
+  await SimMapa.quieto(); $("#carga").classList.add("fin"); andar(); SimMapa.adelantar(VISTAS().slice(0, 6).map(v => cuadro(v[2])));
+  if (!params.has("t") && !CALMA && !play && t === 0) reproducir(true);
 })().catch(e => { console.error(e); $("#carga").textContent = "No se pudo cargar la simulación. Revise la conexión y vuelva a cargar la página."; });
 })();

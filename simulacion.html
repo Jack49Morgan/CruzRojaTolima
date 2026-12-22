@@ -209,7 +209,8 @@ details summary{cursor:pointer;font-weight:600}
   </aside>
 </div>
 <script src="relieve.js?v=1"></script>
-<script src="simulacro3d.js?v=3"></script>
+<script src="simulacion-mapa.js?v=1"></script>
+<script src="simulacro3d.js?v=4"></script>
 <script src="goes-productos.js?v=8"></script>
 <script>
 (() => {
@@ -278,6 +279,11 @@ const bases = {
   "OpenStreetMap": L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {maxZoom:19, attribution:"© OpenStreetMap"}),
   "OpenTopoMap (relieve)": L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", {subdomains:"abc", maxZoom:17, attribution:"© OpenTopoMap (CC-BY-SA) · © OpenStreetMap"})};
 bases["OpenStreetMap"].addTo(map);
+// no grey squares: under the chosen base there is always a general version of it (its own tiles from zoom 9), which loads first
+map.createPane("respaldo").style.zIndex = 150; let respaldo = null;
+const ponRespaldo = b => { const q = b.getLayers ? b.getLayers()[0] : b; respaldo?.remove(); respaldo = L.tileLayer(q._url, {...q.options, pane:"respaldo", maxNativeZoom:9, attribution:"", keepBuffer:4}).addTo(map); return respaldo; };
+const primero = new Promise(ok => { ponRespaldo(bases["OpenStreetMap"]).once("load", ok); setTimeout(ok, 6000); });
+map.on("baselayerchange", e => ponRespaldo(e.layer));
 L.control.layers(bases, null, {position:"topright"}).addTo(map);
 L.control.scale({imperial:false}).addTo(map);
 window.simMap = map;   // for the console / tests
@@ -645,8 +651,8 @@ function vista(tres){
   $("#b3d").classList.toggle("on", tres); $("#b2d").classList.toggle("on", !tres);
   const u = new URL(location.href); if (tres) u.searchParams.set("vista", "3d"); else u.searchParams.delete("vista"); history.replaceState(null, "", u);
   if (!tres) { Sim3D.cerrar(); map.invalidateSize(); return; }
-  $("#b3d").disabled = true;
-  Sim3D.abrir(ctx3d()).catch(e => { alert("No se pudo abrir la vista 3D: " + e.message); vista(false); }).finally(() => $("#b3d").disabled = false);
+  const b = $("#b3d"), x = b.textContent; b.disabled = true; SimMapa.alAvanzar(v => { b.textContent = `🏔️ Cargando 3D ${Math.round(v * 100)} %`; });
+  return Sim3D.abrir(ctx3d()).catch(e => { alert("No se pudo abrir la vista 3D: " + e.message); vista(false); }).finally(() => { SimMapa.alAvanzar(null); b.textContent = x; b.disabled = false; });
 }
 $("#b2d").onclick = () => vista(false);
 $("#b3d").onclick = () => vista(true);
@@ -661,7 +667,7 @@ function fuentes(){
   const n = Object.keys(IDEAM.vars.lluvia).length, nn = Object.keys(IDEAM.vars.nivel).length;
   $("#fuentes").innerHTML = [
     `<b>IDEAM</b> vía datos.gov.co: lluvia cada 10 min (${n} estaciones del Tolima), nivel de ${nn} ríos (cada hora), temperatura, humedad, viento y presión, 20-25 sep 2021. Hora Colombia.`,
-    `<b>Umbrales de nivel</b>: IDEAM FEWS (los mismos del tablero). <b>Alertas de lluvia</b>: 24 h ≥ 50 mm o 72 h ≥ 100 mm (umbrales del tablero).`,
+    `<b>Umbrales de nivel</b>: IDEAM FEWS. <b>Alertas de lluvia</b>: 24 h ≥ 50 mm o 72 h ≥ 100 mm.`,
     `<b>Nubes</b>: NOAA GOES-16 ABI banda 13 (10,3 µm), disco completo, cada 10 min del 22 sep 18:00 al 23 sep 12:00 y cada hora el resto (${goesFrames.length} imágenes), bucket abierto noaa-goes16 en AWS.`,
     `<b>Productos GOES-16</b> (NOAA ABI L2, bucket abierto noaa-goes16 en AWS), cada 10 min del 22 sep 18:00 al 23 sep 12:00: tasa de lluvia RRQPE (2 km), altura (ACHA, 10 km) y fase (ACTP, 2 km) de la cima de las nubes, agua precipitable (TPW) y CAPE / índice de elevación (DSI), estos dos solo donde no hay nubes. Recortados en una grilla de 0,02° (tools/goes_productos.py).`,
     `<b>Lluvia satelital</b>: NASA GPM IMERG temprano, 30 min, servido por NASA GIBS (se pide en vivo).`,
@@ -685,10 +691,11 @@ Promise.all(["ideam.json", "goes.json", "s2.json", "ibague.json", "cuencas.json"
     goesFrames = GOES.frames.map(f => ({t:f.t, m:utcToMin(f.t), c:f.tmin_cuenca_c}));
     goesFrames.forEach((f, k) => f.dur = k + 1 < goesFrames.length ? goesFrames[k + 1].m - f.m : 60);
     prepLluvia(); crearEstaciones(); crearIbague(); crearCuencas(); calcularAlertas(); bitacora(); ticks(); fuentes(); leyenda();
-    $("#loading").remove();
+    SimMapa.botones({ev:"combeima-2021", titulo:"Avenida torrencial del Combeima, septiembre de 2021", en:$("#tl .row"), estado:() => ({t:st.t, ...(Sim3D.abierto() && {vista:"3d"})}), alQuitar:async () => { if (!Sim3D.abierto()) await vista(true); }});
+    primero.then(() => $("#loading").remove());
     const q = new URLSearchParams(location.search).get("t");
     ir(q ? +q : 4320);   // 23 sep 00:00
-    if (new URLSearchParams(location.search).get("vista") === "3d") vista(true);
+    if (new URLSearchParams(location.search).get("vista") === "3d" || SimMapa.pedido(false)) vista(true);
   })
   .catch(e => { $("#loading").textContent = "No se pudieron cargar los datos: " + e.message; });
 })();
