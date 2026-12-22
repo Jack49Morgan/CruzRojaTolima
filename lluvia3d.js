@@ -27,6 +27,8 @@ const fmt = (n, d = 1) => Number(n).toLocaleString("es-CO", {maximumFractionDigi
 const LS = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
 
 let mlP = null, m = null, el = null, O = null, cuen = null, timer = 0, sigs = {}, base = LS("satTolima.lluvia3d.base") || "sat", pop = null, mks = [];
+// tablets and phones (touch, no mouse) have far less memory: smaller pictures and fewer kept (Jack 2026-12-22: the iPad page restarted)
+const LIGERO = navigator.maxTouchPoints > 0 && matchMedia("(hover: none)").matches;
 const DEM_Z = 11;   // relief detail up to zoom 11 (~75 m): enough for this view, and the terrain stops reshaping once loaded
 const EXAG = 1;   // relief always at true height (Jack 2026-12-20: no exaggeration slider)
 const loadML = () => mlP ||= new Promise((ok, ko) => {
@@ -59,7 +61,7 @@ function contenido(c){
     const g = c.urlAt && O.goes && !O.goes.live() && (!c.incl || c.incl()) && O.goes.cur(), url = g ? c.urlAt(g.ms) : t._url;   // GOES time bar
     return {sig:url, url, max:t.options.maxNativeZoom || 8, op:SAT_OP[c.k] ?? t.options.opacity ?? .7}; }
   if (c.tipo === "img") { const i = hojas(c.layer).find(x => x instanceof L.ImageOverlay); if (!i) return null;
-    const b = i.getBounds(); return {sig:i._url.length + ":" + i._url.slice(-64), url:i._url, op:i.options.opacity ?? .8,
+    const b = i.getBounds(); return {sig:i._url.length + ":" + i._url.slice(-64), url:i._url, op:i.options.op3d ?? i.options.opacity ?? .8,
       coords:[[b.getWest(), b.getNorth()], [b.getEast(), b.getNorth()], [b.getEast(), b.getSouth()], [b.getWest(), b.getSouth()]]}; }
   if (c.tipo === "glm") { const pts = hojas(c.layer).filter(x => x.getLatLng).map(x => [x.getLatLng().lng, x.getLatLng().lat, x.options.opacity ?? 1]);
     return {sig:pts.length + ":" + (pts[0] || []).join(","), pts}; }
@@ -83,7 +85,7 @@ function tileCapa(id, url, max, op, bajo, show){
   if (!mp.has(url)) { const lid = id + "~" + (++tileCapa.n);
     m.addSource(lid, {type:"raster", tiles:[url], tileSize:256, maxzoom:max});
     m.addLayer({id:lid, type:"raster", source:lid, paint:{"raster-opacity":0, "raster-fade-duration":0}}, bajo); mp.set(url, lid);
-    while (mp.size > 70) { const [u0, l0] = mp.entries().next().value; if (u0 === show) break; m.removeLayer(l0); m.removeSource(l0); mp.delete(u0); } }
+    while (mp.size > (LIGERO ? 10 : 40)) { const [u0, l0] = mp.entries().next().value; if (u0 === show) break; m.removeLayer(l0); m.removeSource(l0); mp.delete(u0); } }
   if (show !== undefined) for (const [u, lid] of mp) m.setPaintProperty(lid, "raster-opacity", u === show ? op : 0);
 }
 tileCapa.n = 0;
@@ -97,19 +99,9 @@ function poner(c, x){
     const G = O.goes, cur = G?.cur();
     if (c.urlAt && cur && !G.live()) { const fs = G.frames(), i = fs.findIndex(f => f.t === cur.t);
       for (const f of fs.slice(i + 1, i + 4)) tileCapa(id, c.urlAt(f.ms), x.max, op, bajo); } }
-  else if (c.tipo === "img") {
-    if (m.getSource(id) && m.getSource(id).updateImage) {
-      // cross-fade: the previous picture stays on top and fades out while the new one comes in underneath (no jump, no flash)
-      const prev = m.getSource(id)._l3url, v = id + "-v", G = O.goes, dur = G?.playing() ? Math.max(200, G.vel() * 1000 / 6 * .9) : 300;
-      if (prev && prev !== x.url) {
-        if (m.getSource(v)) m.getSource(v).updateImage({url:prev, coordinates:x.coords});
-        else { m.addSource(v, {type:"image", url:prev, coordinates:x.coords});
-          m.addLayer({id:v, type:"raster", source:v, paint:{"raster-opacity":x.op, "raster-fade-duration":0, "raster-resampling":"nearest"}}, bajo); }
-        m.setPaintProperty(v, "raster-opacity-transition", {duration:0, delay:0}); m.setPaintProperty(v, "raster-opacity", x.op);
-        requestAnimationFrame(() => { if (!m.getLayer(v)) return; m.setPaintProperty(v, "raster-opacity-transition", {duration:dur, delay:60}); m.setPaintProperty(v, "raster-opacity", 0); }); }
-      m.getSource(id).updateImage({url:x.url, coordinates:x.coords}); m.getSource(id)._l3url = x.url; }
-    else { quitar(id); m.addSource(id, {type:"image", url:x.url, coordinates:x.coords}); m.getSource(id)._l3url = x.url;
-      m.addLayer({id, type:"raster", source:id, paint:{"raster-opacity":x.op, "raster-fade-duration":0, "raster-resampling":"nearest"}}, bajo); } }
+  // GOES pictures are swapped at once (already decoded, as in the Simulacro): two see-through pictures over each other pulse
+  else if (c.tipo === "img") { if (m.getSource(id) && m.getSource(id).updateImage) m.getSource(id).updateImage({url:x.url, coordinates:x.coords});
+    else { quitar(id); m.addSource(id, {type:"image", url:x.url, coordinates:x.coords}); m.addLayer({id, type:"raster", source:id, paint:{"raster-opacity":x.op, "raster-fade-duration":0, "raster-resampling":"nearest"}}, bajo); } }
   else if (c.tipo === "glm") { const fc = {type:"FeatureCollection", features:x.pts.map(([a, b, o]) => ({type:"Feature", properties:{o}, geometry:{type:"Point", coordinates:[a, b]}}))};
     if (m.getSource(id)) m.getSource(id).setData(fc); else { m.addSource(id, {type:"geojson", data:fc});
       m.addLayer({id:id + "-h", type:"circle", source:id, paint:{"circle-radius":11, "circle-color":"#ffd21f", "circle-opacity":["*", .25, ["get", "o"]], "circle-blur":.6}});
@@ -215,7 +207,7 @@ async function mosaico(){
   const b = BASES.find(x => x.id === base) || BASES[0], id = b.id;
   if (MOS[id]?.url) return ponMosaico(id);
   if (MOS[id]) return; MOS[id] = {};
-  let z = innerWidth < 700 ? 10 : 11;
+  let z = innerWidth < 700 || LIGERO ? 10 : 11;
   const gl = m.getCanvas().getContext("webgl2") || m.getCanvas().getContext("webgl"), max = gl?.getParameter(gl.MAX_TEXTURE_SIZE) || 4096;
   while (z > 8 && Math.max(tx(TOL.E, z) - tx(TOL.W, z) + 1, ty(TOL.S, z) - ty(TOL.N, z) + 1) * 256 > max) z--;
   const x0 = tx(TOL.W, z), x1 = tx(TOL.E, z), y0 = ty(TOL.N, z), y1 = ty(TOL.S, z);
@@ -246,7 +238,7 @@ function ponMosaico(id){
 // built ahead (from zoom 9) and kept in memory, and each one fades in whole, so zooming in never shows tiles appearing one by one.
 // On computers the zoom-13 tiles of all Tolima are also read into the browser cache in the background (not for OpenStreetMap,
 // whose rules forbid bulk downloads), so later blocks build at once.
-const BLQ = {}, BLQ_N = () => innerWidth < 700 ? 6 : 16, BLQ_Z = () => innerWidth < 700 ? 12 : 13;
+const BLQ = {}, BLQ_N = () => innerWidth < 700 ? 3 : LIGERO ? 5 : 16, BLQ_Z = () => innerWidth < 700 || LIGERO ? 12 : 13;
 let blqUso = 0, blqCola = [], blqCorriendo = 0;
 function bloquesCerca(){
   if (!m || m.getZoom() < 9) return [];
@@ -295,7 +287,7 @@ function ponBloque(id){
 function quitarBloques(){ for (const id of Object.keys(BLQ)) { if (m?.getLayer(id)) m.removeLayer(id); if (m?.getSource(id)) m.removeSource(id); if (BLQ[id].url) URL.revokeObjectURL(BLQ[id].url); delete BLQ[id]; } blqCola = []; }
 // zoom-13 tiles of all Tolima into the browser cache, slowly, once per base map and session (computers only, not OSM)
 function cacheDetalle(){
-  const b = BASES.find(x => x.id === base); if (!b || b.id === "osm" || innerWidth < 700 || precargado.has("z13:" + b.id)) return; precargado.add("z13:" + b.id);
+  const b = BASES.find(x => x.id === base); if (!b || b.id === "osm" || innerWidth < 700 || LIGERO || precargado.has("z13:" + b.id)) return; precargado.add("z13:" + b.id);
   const z = 13, urls = []; for (let x = tx(TOL.W, z); x <= tx(TOL.E, z); x++) for (let y = ty(TOL.N, z); y <= ty(TOL.S, z); y++) urls.push(b.t.replace("{z}", z).replace("{x}", x).replace("{y}", y));
   let i = 0; const next = () => { if (i >= urls.length || el.hidden || base !== b.id) { if (i < urls.length) precargado.delete("z13:" + b.id); return; }
     fetch(urls[i++], {mode:"cors", priority:"low"}).catch(() => {}).finally(() => setTimeout(next, 40)); };
@@ -375,7 +367,7 @@ async function open(opts){
   const view = z < 8.6 ? {center:[-75.15, 3.95], zoom:7.7, pitch:50, bearing:-10} : {center:[c.lng, c.lat], zoom:z - .3, pitch:58, bearing:-15};
   try { await loadML(); } catch (e) { const b = el.querySelector(".l3i"); b.textContent = e.message; b.hidden = false; return; }
   if (!m) { m = new maplibregl.Map({container:"lluvia3dmap", style:estilo(), ...view, maxPitch:80, maxZoom:15, attributionControl:{compact:true}, fadeDuration:0,
-      pixelRatio:Math.min(devicePixelRatio || 1, 2), refreshExpiredTiles:false, maxTileCacheSize:3000, cancelPendingTileRequestsWhileZooming:false});
+      pixelRatio:Math.min(devicePixelRatio || 1, LIGERO ? 1.5 : 2), refreshExpiredTiles:false, maxTileCacheSize:LIGERO ? 600 : 3000, cancelPendingTileRequestsWhileZooming:false});
     precarga();
     m.addControl(new maplibregl.NavigationControl({visualizePitch:true}), "top-right");
     m.addControl(new maplibregl.ScaleControl({unit:"metric"}), "bottom-right");
