@@ -26,6 +26,7 @@ const DAN = {total:["#e31a1c", "Viviendas dentro de la zona inundada"], parcial:
 const FOTOS = [["mapa-cruz-roja.webp", "Mapa de daños, Cruz Roja Colombiana. Base: Google; edificios: OpenStreetMap; inundación: Sentinel-2.", "Mapa de la Cruz Roja Colombiana con los edificios afectados por la creciente súbita de Quetame"],
   ["foto-naranjal-1.webp", "Vereda Naranjal después del flujo. Foto: Noticias Caracol.", "Rescatistas entre casas destruidas y lodo en la vereda Naranjal, vista desde el aire"],
   ["foto-naranjal-2.webp", "La quebrada y las casas que quedaron en pie. Autor de la foto por confirmar.", "Cauce de la quebrada Naranjal lleno de rocas y lodo junto a varias casas en pie"]];
+const BLOQUE = {c:[-73.84, 4.28], z:11.3, b:-18, p:52};
 const LUG = [["Quetame", -73.8642, 4.3306, "g"], ["Guayabetal", -73.8150, 4.2153, "g"], ["Cáqueza", -73.9469, 4.4053], ["Bogotá", -74.0836, 4.6097, "g"], ["Villavicencio", -73.6266, 4.1420, "g"],
   ["Peaje Naranjal", ...PEAJE, "f"], ["Quebrada Naranjal", null, null, "r"], ["Río Negro", -73.8438, 4.2894, "r"]];
 
@@ -144,7 +145,7 @@ function cielo(){
 }
 
 // ---------- camera ----------
-const zv = v => v.z - (MOVIL() ? .9 : 0), pose = v => ({center:v.c, zoom:zv(v), bearing:v.b, pitch:MOVIL() ? Math.min(v.p, 54) : v.p});
+const zv = v => v.z - (MOVIL() ? .9 : 0), pose = v => { if (v === VISTAS.region && SimMapa.suelto) v = BLOQUE; return {center:v.c, zoom:zv(v), bearing:v.b, pitch:MOVIL() ? Math.min(v.p, 54) : v.p}; };   // alone, the block is the whole region
 function frenteCam(x){ const c = K.cam; if (x <= c[0][0]) return c[0]; if (x >= c[c.length - 1][0]) return c[c.length - 1]; let i = 0; while (c[i + 1][0] < x) i++; const k = (x - c[i][0]) / (c[i + 1][0] - c[i][0]); return c[i].map((v, j) => mez(v, c[i + 1][j], k)); }
 function objetivo(){
   if (t < 560) return VISTAS.region;

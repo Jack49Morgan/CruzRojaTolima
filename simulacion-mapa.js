@@ -103,7 +103,7 @@ function borrador(gl, anillos){
   const u = gl.getUniformLocation(p, "u"), a = gl.getAttribLocation(p, "a"), b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW);
   return ({z, x, y}) => { const k = 2 ** z; gl.useProgram(p); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND); gl.disable(gl.SCISSOR_TEST); gl.enable(gl.STENCIL_TEST); gl.stencilMask(255); gl.clearStencil(0); gl.clear(gl.STENCIL_BUFFER_BIT);
-    gl.uniform3f(u, O[0] * k - x, O[1] * k - y, k); gl.colorMask(false, false, false, false); gl.stencilFunc(gl.ALWAYS, 0, 255); gl.stencilOp(gl.KEEP, gl.KEEP, gl.INVERT); gl.drawArrays(gl.TRIANGLES, 0, n);
+    if (toca(z, x, y)) { gl.uniform3f(u, O[0] * k - x, O[1] * k - y, k); gl.colorMask(false, false, false, false); gl.stencilFunc(gl.ALWAYS, 0, 255); gl.stencilOp(gl.KEEP, gl.KEEP, gl.INVERT); gl.drawArrays(gl.TRIANGLES, 0, n); }
     gl.uniform3f(u, .5, .5, 1); gl.colorMask(true, true, true, true); gl.stencilFunc(gl.EQUAL, 0, 255); gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP); gl.drawArrays(gl.TRIANGLE_STRIP, n, 4); gl.clear(gl.STENCIL_BUFFER_BIT); gl.disableVertexAttribArray(a); };
 }
 
@@ -168,7 +168,7 @@ async function adelantar(vistas, id = "sat"){ const s = m.getSource(id); if (nav
 // ---------- botones: quitar alrededores y compartir ----------
 const EST = `.suelto,.suelto #map3d{background:radial-gradient(75% 75% at 50% 42%,#33424f,#111a24)!important}.suelto .s3cielo{display:none}.fuera-corte{display:none!important}
 #carga .pc{display:block;width:220px;height:5px;border-radius:3px;background:#ffffff2e;margin:12px auto 0;overflow:hidden}#carga .pc i{display:block;height:100%;width:0;background:#fff;transition:width .2s}
-.solo header nav,.solo header>a{display:none!important}
+.solo header h1{font-size:15px}.solo header nav,.solo header>a{display:none!important}
 #comp{border:0;border-radius:14px;padding:18px 20px;width:min(460px,calc(100vw - 24px));color:#1d2430;font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}#comp::backdrop{background:#0009}
 #comp h2{font-size:17px;margin:0 0 6px}#comp p{margin:0 0 10px}#comp label{display:flex;gap:8px;align-items:center;padding:3px 0;cursor:pointer}#comp input[type=text]{width:100%;font:13px ui-monospace,monospace;padding:9px;border:1px solid #c9ced6;border-radius:8px;margin:10px 0}
 #comp .fila{display:flex;gap:8px;flex-wrap:wrap}#comp button,#comp a.b{border:1px solid #c9ced6;background:#fff;color:#1d2430;border-radius:8px;padding:8px 12px;font:inherit;font-weight:600;cursor:pointer;text-decoration:none}#comp .p{background:#c8102e;border-color:#c8102e;color:#fff}#comp details{margin-top:12px}#comp summary{cursor:pointer;font-weight:600}`;

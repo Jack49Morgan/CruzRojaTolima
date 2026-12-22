@@ -388,6 +388,22 @@ function insetSismo(){
     <p class="hint">Magnitud, hora y profundidad: <a href="${SISMO.sgc}" target="_blank" rel="noopener">Servicio Geológico Colombiano</a>. Punto del epicentro, distancia e intensidad: <a href="${SISMO.url}" target="_blank" rel="noopener">USGS</a>. El primer foco VIIRS de La Flor es de las ${hh(fecha(F.find(f => f.cfg.n === "La Flor").primera))}, cinco horas después. Los datos no permiten decir que haya relación.</p>`;
 }
 
+// ---------- before the fire: 90 days of rain (CHIRPS) and what burned (WorldCover) ----------
+function antes(){
+  const S = new Map(); for (const f of F) for (const [n, v] of f.cob) S.set(n, (S.get(n) || 0) + v); const Q = [...S].filter(q => q[1] >= 1).sort((a, b) => b[1] - a[1]), tq = Q.reduce((s, q) => s + q[1], 0);
+  $("#cob").innerHTML = `<table class="cob"><tr><th>Cobertura</th><th>Hectáreas</th><th>Parte</th></tr>${Q.map(([n, v]) => `<tr><td>${esc(n)}<i style="width:${(100 * v / Q[0][1]).toFixed(1)}%"></i></td><td>${nf(v)}</td><td>${v / tq < .01 ? "menos de 1" : nf(100 * v / tq)} %</td></tr>`).join("")}</table>
+    <p class="hint">Área quemada medida con Sentinel-2, cruzada con el mapa de cobertura ESA WorldCover de 2021 (10 m). Un cultivo o un rastrojo puede salir como pasto o bosque en ese mapa.</p>
+    <p class="hint"><b>Focos y hectáreas no miden lo mismo.</b> Un foco es un píxel de 375 m donde el satélite vio calor al pasar; las hectáreas son la cicatriz que quedó. Un foco no se puede convertir en hectáreas: puede ser un fuego pequeño, y un incendio entre dos pasadas no deja ninguno.</p>`;
+  const A = J.lluvia; $("#seca").hidden = !A; if (!A) return;
+  const W = 356, H = 150, y0 = 118, mx = Math.max(...A.mm, ...A.normal) * 1.12, Y = v => y0 - v / mx * 104, an = W / 9, b = 22, d = i => new Date(Date.parse(A.ini) - (90 - i * 10) * 864e5), rango = i => { const u = new Date(+d(i) + 9 * 864e5); return `${dia(d(i))} a ${dia(u)}`; }, menos = A.anios.filter(v => v < A.total).length;
+  $("#llu").innerHTML = `<p>En los 90 días antes del fuego cayeron <b>${nf(A.total)} mm</b> en ${A.zona ? `el terreno que se quemó en ${esc(A.zona)}` : "el terreno que se quemó"}. Lo normal en esas fechas es ${nf(A.normal_total)} mm.${menos <= 6 ? ` De los 30 años entre 1991 y 2020, ${menos === 0 ? "ninguno fue más seco" : menos === 1 ? "solo uno fue más seco" : `solo ${menos} fueron más secos`} en esas fechas.` : ` En ${menos} de los 30 años entre 1991 y 2020 llovió menos que esta vez en esas fechas.`}</p>
+    <div class="ley"><span><i style="background:#2a78d6;height:10px;width:10px;vertical-align:-1px"></i>Lluvia de cada 10 días (mm)</span><span><i style="background:#1d2430;width:18px"></i>Promedio 1991-2020</span></div>
+    <svg class="llu" viewBox="0 0 ${W} ${H}" role="img" aria-label="Lluvia en bloques de 10 días antes del incendio"><path d="M0,${y0}H${W}" stroke="#c9ced6"/>${A.mm.map((v, i) => { const x = i * an + (an - b) / 2, h = Math.max(v > 0 ? 1.5 : 0, y0 - Y(v)), r = Math.min(4, h), top = Math.min(Y(v), Y(A.normal[i]));
+      return `<g><title>${rango(i)}: ${nf(v, 1)} mm. Promedio 1991-2020: ${nf(A.normal[i], 1)} mm</title><rect x="${i * an}" y="0" width="${an}" height="${H}" fill="#fff0"/><path d="M${x},${y0}V${y0 - h + r}q0,${-r} ${r},${-r}h${b - 2 * r}q${r},0 ${r},${r}V${y0}Z" fill="#2a78d6"/><path d="M${x - 4},${Y(A.normal[i])}h${b + 8}" stroke="#fff" stroke-width="4"/><path d="M${x - 4},${Y(A.normal[i])}h${b + 8}" stroke="#1d2430" stroke-width="2"/><text x="${x + b / 2}" y="${top - 5}" text-anchor="middle" fill="#1d2430">${nf(v)}</text>${i % 2 ? "" : `<text x="${x + b / 2}" y="${H - 16}" text-anchor="middle" fill="#5b6574">${dia(d(i))}</text>`}</g>`; }).join("")}<text x="${W}" y="${H - 1}" text-anchor="end" fill="#5b6574">primer foco: ${dia(new Date(A.ini))} →</text></svg>
+    <details><summary>Ver los números</summary><table><tr><th>Días</th><th>Lluvia</th><th>Promedio</th></tr>${A.mm.map((v, i) => `<tr><td>${rango(i)}</td><td>${nf(v, 1)} mm</td><td>${nf(A.normal[i], 1)} mm</td></tr>`).join("")}</table></details>
+    <p class="hint"><a href="https://www.chc.ucsb.edu/data/chirps" target="_blank" rel="noopener">CHIRPS</a> v2.0 (Universidad de California en Santa Bárbara): satélite y estaciones, cada 5,5 km. Cada celda pesa según lo que se quemó en ella. Es otra fuente que la de ERA5 usada en el índice de peligro, así que los milímetros no coinciden exactamente.</p>`;
+}
+
 // ---------- static texts ----------
 const SEV = ["Baja", "Moderada baja", "Moderada alta", "Alta"], KS = ["#f6d38b", "#f0993e", "#cf4a1f", "#6d1410"];
 const barraSev = v => { const s = v.reduce((a, b) => a + b, 0) || 1; return `<div class="sev">${v.map((x, i) => `<i style="width:${100 * x / s}%;background:${KS[i]}" title="${SEV[i]}: ${nf(x)} ha"></i>`).join("")}</div>`; };
@@ -412,7 +428,7 @@ function textos(){
     <li><b>Energía del fuego</b>: ${J.sat === "goes16" ? "GOES-16" : "GOES-19"}, cada 10 minutos (${nf(J.goes_img)} imágenes), producto FDC de <a href="https://registry.opendata.aws/noaa-goes/" target="_blank" rel="noopener">NOAA</a>. Es la potencia que irradia el fuego, en megavatios. El rótulo de cada incendio muestra el promedio de 3 horas.</li>
     <li><b>Área y severidad</b>: diferencia del índice NBR entre imágenes Sentinel-2 (Copernicus) de antes y después, con los umbrales del USGS.</li>
     <li><b>Estaciones</b> del <a href="https://www.datos.gov.co" target="_blank" rel="noopener">IDEAM</a>. ${J.sismo ? "No hay datos publicados del Tolima entre el 1 y el 11 de agosto de 2026." : "Se usan Mesa de Pole y Valle de San Juan; otras estaciones traen la hora corrida en esos días y se dejaron por fuera."}</li>
-    <li><b>Relieve</b>: IGAC (5 a 10 m) donde existe y Copernicus DEM GLO-30 (30 m) en el resto, a altura real. <b>Cobertura</b>: ESA WorldCover 2021. <b>Fondo</b>: Esri World Imagery. <b>Veredas</b>: DANE. <b>Lugares</b>: OpenStreetMap.</li></ul>
+    <li><b>Relieve</b>: IGAC (5 a 10 m) donde existe y Copernicus DEM GLO-30 (30 m) en el resto, a altura real. <b>Cobertura</b>: ESA WorldCover 2021.${J.lluvia ? " <b>Lluvia de los 90 días antes</b>: CHIRPS v2.0." : ""} <b>Fondo</b>: Esri World Imagery. <b>Veredas</b>: DANE. <b>Lugares</b>: OpenStreetMap.</li></ul>
     <p><b>Qué es calculado con un modelo</b></p><ul>
     <li><b>Viento en el terreno</b>: <a href="https://research.fs.usda.gov/firelab/products/dataandtools/windninja" target="_blank" rel="noopener">WindNinja</a> 4.0, del Servicio Forestal de Estados Unidos, el programa que usan las brigadas de incendios. Toma el viento de ERA5 y lo ajusta a los cerros y cañones, con las brisas de ladera del día y de la noche. ${Object.entries(J.viento).map(([k, v]) => `${k === "zona" ? "Alrededor de " + C.celda : "En todo el Tolima"}, malla de ${nf(v.malla)} m cada ${v.cada === 60 ? "hora" : v.cada / 60 + " horas"}`).join(". ")}. Entre dos cálculos se promedia. Las líneas corren en la dirección del modelo y más rápido donde hay más viento, aceleradas para que se vean.</li>
     ${W.length ? `<li><b>Comprobación con las estaciones</b> (velocidad promedio): ${W.map(e => `${esc(nom(e.n))}, medido ${nf(e.wn.med, 1)} km/h y modelo ${nf(e.wn.mod, 1)} km/h, con un error medio de ${nf(e.wn.err, 1)} km/h en ${nf(e.wn.n)} horas`).join("; ")}.</li>` : ""}
@@ -519,12 +535,12 @@ function controles(){
   SimMapa.carga($("#carga")); SimMapa.relieve(DIR); const [laminas, corte] = [SimMapa.foto(LAMINAS()), fetch(DIR + "corte.json").then(r => r.json())];
   J = await fetch(DIR + "evento.json?v=3").then(r => { if (!r.ok) throw new Error("evento.json " + r.status); return r.json(); });
   T0 = Date.parse(J.t0 + ":00Z");   // local time of Colombia handled as if it were UTC
-  J.sismo = EVID === "san-luis-2026"; F = J.fuegos.sort((a, b) => a.primera - b.primera);
+  J.lluvia = await fetch(DIR + "lluvia.json").then(r => r.ok ? r.json() : null).catch(() => null); J.sismo = EVID === "san-luis-2026"; F = J.fuegos.sort((a, b) => a.primera - b.primera);
   const o = maplibregl.MercatorCoordinate.fromLngLat(C.todo.c); O = [o.x, o.y]; UZ = o.meterInMercatorCoordinateUnits();
   await cargarFuegos(); mascara(ANI());
   const S = new Map(); for (const f of F) for (const [x, v] of f.frp) S.set(x, (S.get(x) || 0) + v); J.frpT = [...S].sort((a, b) => a[0] - b[0]);
   J.pasos = J.viirs.map(r => Math.round(r[0] / 15) * 15);   // VIIRS passes with fire, for the dots of the time bar
-  $("#amb").textContent = F.length > 4 ? " en el Tolima" : ""; textos(); controles(); if (J.sismo) insetSismo();
+  $("#amb").textContent = F.length > 4 ? " en el Tolima" : ""; textos(); antes(); controles(); if (J.sismo) insetSismo();
   await mapa(await laminas, SimMapa.corte(await corte)); dibT(); dibC(); ir(clamp(+params.get("t") || 0, 0, J.fin)); 
   SimMapa.botones({ev:EVID, titulo:C.titulo, en:$("#tl .row"), estado:() => ({t}), alQuitar:() => { ponCine(false); marcarVista(null); }});
   await SimMapa.quieto(); $("#carga").classList.add("fin"); andar(); SimMapa.adelantar(VISTAS().slice(0, 6).map(v => cuadro(v[2])));
