@@ -169,7 +169,7 @@ res = {"fuente": "Google Open Buildings v3 (CC BY 4.0 / ODbL), confianza ≥ %.2
 open(os.path.join(out, "resumen.json"), "w").write(json.dumps(res, separators=(",", ":"), ensure_ascii=False))
 
 # ---- boundaries for the page (the same ones index.html draws)
-open(os.path.join(out, "limites.json"), "w").write(json.dumps({"fuente": "DANE 2020 (municipios y veredas); población GHS-POP 2025 (JRC)",
+open(os.path.join(out, "limites.json"), "w").write(json.dumps({"fuente": "DANE (municipios; veredas CRVeredas 2024); población GHS-POP 2025 (JRC)",
     "mun": [[n, MUNPOP[n][2], f["geometry"]] for n, f in zip(MUNS, GEO["mun"]["features"])], "dep": GEO["dep"]["geometry"],
     "vm": VER["m"], "v": VER["f"], "vp": VPOP, "mm": const("MOVMASA")}, separators=(",", ":"), ensure_ascii=False))
 
