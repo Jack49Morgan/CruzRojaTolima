@@ -1,4 +1,4 @@
-/* 🏔️ Simulacro 3D: the Combeima basin in 3D, driven by the simulacro.html timeline.
+/* 🏔️ Simulación 3D: the Combeima basin in 3D, driven by the simulacion.html timeline.
    MapLibre (vendor, loaded on first use, same build as edif3d.js) + Mapzen/AWS Terrarium terrain (true height, 1×) and hillshade.
    🌙 Night: the sky follows the hour of the timeline (stars, storm clouds, a flash with each GLM lightning); the images on the
    ground are not darkened.
@@ -6,7 +6,7 @@
    canyon), 987 streams at 1:25.000 (Cortolima; río Combeima thickest, then the main stream of each microcuenca, then its
    tributaries), GOES-16 cloud tops draped on the relief, GLM lightning of the last 30 min, IDEAM rain/level markers and the
    barrios once the river leaves its bed. The río Combeima line takes the colour of the Montezuma alert and widens with the level.
-   Usage (simulacro.html): Sim3D.abrir(ctx) → Promise; Sim3D.render(t); Sim3D.cerrar(). */
+   Usage (simulacion.html): Sim3D.abrir(ctx) → Promise; Sim3D.render(t); Sim3D.cerrar(). */
 (() => {
 "use strict";
 const ML = "vendor/maplibre-gl-5.24.1/maplibre-gl";

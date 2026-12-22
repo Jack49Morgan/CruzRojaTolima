@@ -740,7 +740,7 @@ body.sprint #shbar{display:flex} #shbar b{margin-right:auto} #shbar .btn[aria-pr
       <a class="btn" id="incmonbtn" href="incendios.html" hidden title="Monitoreo de incendios con focos NASA FIRMS (en prueba: solo administradores)">🔥 Incendios</a>
       <a class="btn" id="fuegobtn" href="ubicar-fuego.html?v=11" hidden title="Ubicar un incendio, deslizamiento u otra emergencia vista a lo lejos con la línea de visión (en prueba: solo administradores)">🔭 Ubicar a distancia</a>
       <a class="btn" id="sis3dbtn" href="sismos3d.html" hidden title="Los sismos del Tolima en 3D, a la profundidad donde empezaron: datos del SGC y del USGS (en prueba: solo administradores)">🌎 Sismos en 3D</a>
-      <a class="btn" id="simbtn" href="simulacro.html?v=2" hidden title="Repetición con datos reales de la avenida torrencial del Combeima, 23 sep 2021 (en prueba: solo administradores)">🎬 Simulacro</a>
+      <a class="btn" id="simbtn" href="simulacion.html" hidden title="Repetición con datos reales: avenida torrencial del Combeima (2021) e incendios forestales de Natagaima (2024) y San Luis (2026). En prueba: solo administradores">🎬 Simulación</a>
       <a class="btn" id="permbtn" href="permisos.html" hidden title="Solo el administrador principal">🔑 Permisos</a>
       <a class="btn" id="convbtn" href="convocatorias.html" hidden title="En prueba: solo el administrador principal">📰 Convocatorias</a>
       <a class="btn" id="vivobtn" href="ibague-vivo.html?v=2026-12-18d" hidden title="En prueba: solo el administrador principal">🏙️ Ibagué Vivo</a>
@@ -4939,7 +4939,7 @@ const INFO = {
      <p>Precisión: unos <b>±10 m</b> en terreno plano y más en laderas muy empinadas, cañones y cumbres, donde una celda de 38 m mezcla alturas distintas. En los nevados el hielo ha cambiado desde que se tomaron los datos. Es orientativa: no sirve para obras ni deslindes.</p>
      <p>La capa <b>Relieve (sombreado)</b> dibuja las montañas con luz desde el noroeste, a partir de los mismos datos. Solo cubre el Tolima y unos 2 km alrededor.</p>`],
   cuencas: ["Cuencas POMCA y quebradas",
-    `<p>Las <b>cuencas oficiales</b> del Tolima según <a href="https://sia.cortolima.gov.co" target="_blank" rel="noopener">CORTOLIMA</a>, la misma fuente de la vista 3D del simulacro del Combeima:</p>
+    `<p>Las <b>cuencas oficiales</b> del Tolima según <a href="https://sia.cortolima.gov.co" target="_blank" rel="noopener">CORTOLIMA</a>, la misma fuente de la vista 3D de la simulación del Combeima:</p>
      <ul><li><b>Límite de los 24 POMCA del Tolima</b>, adoptados y sin adoptar (Plan de Ordenamiento y Manejo de Cuenca Hidrográfica), línea azul oscura con el nombre de la cuenca.</li>
      <li><b>Ríos y quebradas</b>: de lejos, solo los ríos principales; al acercarse, también las quebradas afluentes (zoom 11 o más). Los nombres de los ríos aparecen en azul cursiva sobre el río.</li></ul>
      <p>Por ahora solo están los ríos y quebradas oficiales del <b>Combeima</b>: el servidor de Cortolima no responde desde el 20 de diciembre de 2026; los del resto del Tolima se agregarán cuando vuelva.</p>
