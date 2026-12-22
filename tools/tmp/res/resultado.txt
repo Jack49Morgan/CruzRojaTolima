@@ -1,0 +1,21 @@
+## SAN ANTONIO {"n":"San Antonio","est":"extinguido","perim":"focos","el":"mxrv68u5eh0d54","ini":"2026-12-17T17:20:00.000Z","ext":"2026-12-18T06:53:00.000Z","hist":[[null,4],["focos",17],["focos",17],["mano",4]],"quema":{"ha":394.04,"c":13,"t":"2026-12-21T17:40:08.126Z"},"perimPts":17,"ups":["2026-12-21T17:40 🛰️ Área quemada calculada: 394 ha (Sentinel-2, antes 15/12/2026, después 18/12/2026; se vio el 33 % de la zon","2026-12-21T17:39 Estado: Extinguido (extinguido el 18/12/2026 01:53)"]}
+publicado ERROR page.evaluate: TypeError: Cannot read properties of null (reading 'datos')
+    at eval (eval at evaluate (:234:30), <anonymous>:1:38)
+    at UtilityScript.evaluate (<anonymous>:236:17)
+    at UtilityScript.<anonymous> (<anonymous>:1:44)
+## rama inicio {"perim":"focos","area":73,"partes":1,"by":{"VIIRS":6,"MODIS":0,"GOES":7},"todos":13,"det":[6,1],"card":"8\nSan Antonio\n⚫ Extinguido\n🔗\n🔍\n▾\nDetecciones desde el inicio del incendio (17/12), sin importar la ventana de focos:\n🛰️ VIIRS: 6 detecciones\n🛰️ MODIS: 0 detecciones\n🛰️ GOES: 7 detecciones en 2 píxeles de 2 km\nÚltimo foco: 17/12/2026 13:53\nPrimero: 17/12/2026 12:20\nÁrea: 72,98 ha (729.816 m²)\nFRP máximo: desde el inicio (17/12) 76 MW · hoy —\n📍 Vereda Agua de Dios, Roncesvalles\n⚫ Extinguido: 18/12/2026 01:53 · duró unas 14 h ✏️ Cambiar fecha\n🛰️ Área quemada (cicatriz del incendio)\n394 ha qu","toast":""}
+## rama recalcular {"perim":"focos","area":73,"partes":1,"by":{"VIIRS":6,"MODIS":0,"GOES":7},"todos":13,"det":[6,1],"card":"8\nSan Antonio\n⚫ Extinguido\n🔗\n🔍\n▾\nDetecciones desde el inicio del incendio (17/12), sin importar la ventana de focos:\n🛰️ VIIRS: 6 detecciones\n🛰️ MODIS: 0 detecciones\n🛰️ GOES: 7 detecciones en 2 píxeles de 2 km\nÚltimo foco: 17/12/2026 13:53\nPrimero: 17/12/2026 12:20\nÁrea: 72,98 ha (729.816 m²)\nFRP máximo: desde el inicio (17/12) 76 MW · hoy —\n📍 Vereda Agua de Dios, Roncesvalles\n⚫ Extinguido: 18/12/2026 01:53 · duró unas 14 h ✏️ Cambiar fecha\n🛰️ Área quemada (cicatriz del incendio)\n394 ha qu","toast":"Perímetro de San Antonio recalculado con 6 focos VIIRS/MODIS desde el inicio (antes 72,98 ha, ahora 72,98 ha).\n↶ Deshacer"}
+rama ERROR page.evaluate: TypeError: Assignment to constant variable.
+    at eval (eval at evaluate (:234:30), <anonymous>:1:100)
+    at UtilityScript.evaluate (<anonymous>:236:17)
+    at UtilityScript.<anonymous> (<anonymous>:1:44)
+## rama quema antes {"ha":394.04,"c":13}
+## rama quema {"ha":394.04,"c":13,"visto":33}
+## rama usar como perimetro {"perim":"quema","partes":13,"area":573,"elems":21}
+## rama recalcular desde focos (desde quema) {"perim":"focos","partes":1,"area":73,"ups":"Perímetro recalculado desde 6 focos VIIRS/MODIS (deja de ser el borde del área quemada)."}
+## rama deshacer {"perim":"quema","partes":13,"area":573}
+## rama a mano {"he":{"m":"manual","ha":45.5,"t":"2026-12-22T15:35:36.830Z","autor":"Prueba"},"txt":"🛰️ Área quemada (cicatriz del incendio)\n✏️ 45,5 ha quemadas (puestas a mano)\nPrueba, 22 de dic de 2026, 03:35 p. m.. Es la cifra que sale en el resumen.\nAnálisis del satélite (no se usa: 394 ha)\n✏️ H"}
+## rama sin suficiente {"he":{"m":"sininfo","t":"2026-12-22T15:35:38.848Z","autor":"Prueba"},"txt":"🛰️ Área quemada (cicatriz del incendio)\n❔ Hectáreas quemadas: sin suficiente información\nPrueba, 22 de dic de 2026, 03:35 p. m.. En el resumen sale «Sin sufici"}
+## rama no usar S2 {"quema":{"t":"2026-12-22T15:35:40.514Z","off":true,"autor":"Prueba"},"incQ":false,"perim":"focos","he":null,"txt":"🛰️ Área quemada (cicatriz del incendio)\nCalcula cuántas hectáreas se quemaron, con fotos de satélite de antes del incendio y de después de la extinción. Si sale con nubes, recalcule en unos días.\n✏️ "}
+## rama quitar perimetros {"el":null,"perim":"ninguno","he":{"m":"sininfo","t":"2026-12-22T15:35:42.363Z","autor":"Prueba"},"area":null,"txt":"🛰️ Área quemada (cicatriz del incendio)\n❔ Hectáreas quemadas: sin suficiente información\nPrueba, 22 de dic de 2026, 03:35 p. m.. En el resumen sale «Sin suficiente información».\n✏️ Hectáreas a mano\n❔"}
+## rama activo + recalcular {"est":"activo","perim":"focos","area":73,"by":{"VIIRS":6,"MODIS":0,"GOES":7}}
