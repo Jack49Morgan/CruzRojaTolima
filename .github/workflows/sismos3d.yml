@@ -1,0 +1,19 @@
+name: Actualizar sismos 3D (SGC vía ISC + USGS)
+on:
+  schedule:
+    - cron: "23 9 3 * *"   # monthly; the page itself reads the latest USGS earthquakes when it opens
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q "shapely>=2" numpy
+      - run: python3 tools/sismos3d_datos.py sismos
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/sismos3d/sismos.json
+          git diff --cached --quiet || (git commit -m "Actualizar sismos 3D" && git pull --rebase && git push)
