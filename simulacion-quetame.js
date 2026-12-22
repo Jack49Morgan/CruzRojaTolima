@@ -19,7 +19,13 @@ const VISTAS = {
   region:{n:"Región", c:[-73.86, 4.31], z:9.7, b:0, p:38},
   canon:{n:"Cañón", c:[-73.838, 4.287], z:12.9, b:18, p:62},
   quebrada:{n:"Quebrada Naranjal", c:[-73.829, 4.292], z:14.1, b:22, p:62},
-  peaje:{n:"Peaje Naranjal", c:[-73.8335, 4.2805], z:15.1, b:30, p:60}};
+  peaje:{n:"Peaje Naranjal", c:[-73.8335, 4.2805], z:15.1, b:30, p:60},
+  danos:{n:"Daños", c:[-73.8326, 4.2794], z:15.8, b:14, p:50}};
+// damage classes of the Cruz Roja map: colour, label
+const DAN = {total:["#e31a1c", "Viviendas dentro de la zona inundada"], parcial:["#ffe83b", "Viviendas con una parte dentro"], edificio:["#ff7f00", "Otros edificios dentro (peaje)"], no:["#4daf4a", "Edificios fuera de la zona"]}, SIN = "#e9e4da";
+const FOTOS = [["mapa-cruz-roja.webp", "Mapa de daños, Cruz Roja Colombiana. Base: Google; edificios: OpenStreetMap; inundación: Sentinel-2.", "Mapa de la Cruz Roja Colombiana con los edificios afectados por la creciente súbita de Quetame"],
+  ["foto-naranjal-1.webp", "Vereda Naranjal después del flujo. Foto: Noticias Caracol.", "Rescatistas entre casas destruidas y lodo en la vereda Naranjal, vista desde el aire"],
+  ["foto-naranjal-2.webp", "La quebrada y las casas que quedaron en pie. Autor de la foto por confirmar.", "Cauce de la quebrada Naranjal lleno de rocas y lodo junto a varias casas en pie"]];
 const LUG = [["Quetame", -73.8642, 4.3306, "g"], ["Guayabetal", -73.8150, 4.2153, "g"], ["Cáqueza", -73.9469, 4.4053], ["Bogotá", -74.0836, 4.6097, "g"], ["Villavicencio", -73.6266, 4.1420, "g"],
   ["Peaje Naranjal", ...PEAJE, "f"], ["Quebrada Naranjal", null, null, "r"], ["Río Negro", -73.8438, 4.2894, "r"]];
 
@@ -36,8 +42,8 @@ const BIT = [
   [1080, "El 28 de julio encuentran a la última persona desaparecida. El balance final es de 29 fallecidos.", "El Tiempo", "https://www.eltiempo.com/bogota/tragedia-en-quetame-encuentran-el-ultimo-cuerpo-sin-vida-murieron-29-personas-790905", "28 jul"]]
   .map(([t, x, f, u, q, g]) => ({t, x, f, u, q, g}));
 
-let I, G, Y, S2, K, A, m, t = 0, play = false, cine = true, vel = 20, seg = 0;
-const capas = {agua:true, nubes:true, rayos:true, est:true, s2:""};
+let I, G, Y, S2, K, A, DN, RG, m, t = 0, play = false, cine = true, vel = 20, seg = 0;
+const capas = {agua:true, nubes:true, rayos:true, est:true, danos:true, s2:""};
 const DIA = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
 const fecha = x => new Date(T0 + x * 6e4), hh = d => { const h = d.getUTCHours(); return `${h % 12 || 12}:${String(d.getUTCMinutes()).padStart(2, "0")} ${h < 12 ? "a. m." : "p. m."}`; };
 const cuando = x => { const d = fecha(x); return `${d.getUTCDate()} jul, ${hh(d)}`; };
@@ -162,7 +168,7 @@ function tablero(){
   $("#rniv").textContent = nf(n?.[1], 2) + " m"; $("#rllu").textContent = nf(lluvia("35020300", t, 60), 1) + " mm";
   const prev = nivel(t - 180), dif = n && prev ? n[1] - prev[1] : null, ray = Y.f.reduce((s, r) => s + (r[0] <= t && r[0] > t - 30), 0), q = haQuebrada(t);
   $("#met").innerHTML = [["Río Negro, última lectura", nf(n?.[1], 2) + " m"], ["Cambio en 3 horas", (dif > 0 ? "+" : "") + nf(dif, 2) + " m", dif > .5], ["Lluvia en Gutiérrez, 3 h", nf(lluvia("35020300", t, 180), 1) + " mm"],
-    ["Lluvia en Cáqueza, 3 h", nf(lluvia("35027001", t, 180), 1) + " mm"], ["Rayos en la región, 30 min", nf(ray)], ["Terreno que cubre el flujo", nf(q) + " ha", q > 0]].map(([a, b, r]) => `<div${r ? ' class="al"' : ""}><b>${b}</b>${a}</div>`).join("");
+    ["Lluvia en Cáqueza, 3 h", nf(lluvia("35027001", t, 180), 1) + " mm"], ["Rayos en el mapa, 30 min", nf(ray)], ["Terreno que cubre el flujo", nf(q) + " ha", q > 0]].map(([a, b, r]) => `<div${r ? ' class="al"' : ""}><b>${b}</b>${a}</div>`).join("");
   $("#meth").textContent = `El nivel se lee una vez por hora en Guayabetal, 7 km aguas abajo del peaje (lectura de las ${hh(fecha(n[0]))}). La quebrada Naranjal no tenía sensor.`;
   for (const [c, mk] of Object.entries(marcas)) { const e = I.est[c], el = mk.getElement(); el.style.display = capas.est ? "" : "none";
     el.textContent = c === RIO ? `🌊 ${nf(n?.[1], 2)} m` : c === MUDA ? "🌧️ 0 mm" : `🌧️ ${nf(lluvia(c, t, 180), 1)} mm`; }
@@ -204,12 +210,23 @@ function textos(){
   $("#res").innerHTML = `<table>${[["Personas fallecidas", "29"], ["Personas heridas", "6"], ["Personas afectadas", "137 (47 familias)"], ["Viviendas destruidas", "15"], ["Viviendas averiadas", "4"], ["Puentes vehiculares afectados", "4"], ["Vías afectadas", "17"]].map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join("")}</table>
     <p class="hint">Fuente: consolidado de emergencias de la <a href="https://www.datos.gov.co/d/rgre-6ak4" target="_blank" rel="noopener">UNGRD</a>. Los reportes de los primeros días traían otras cifras, por ejemplo 22 viviendas destruidas.</p>
     <p style="margin-top:12px"><b>Respuesta.</b> El registro de la UNGRD cuenta 168 personas en terreno en el primer reporte detallado, 14 de ellas de la Cruz Roja, y 313 en uno posterior.</p>`;
+  const D = DN.mapa, ic = (e, n, x) => `<i class="ic">${e}</i><b>${n}</b><span>${x}</span>`, mt = f => nf(DN.vias.filter(f).reduce((a, v) => a + v.m, 0));
+  $("#dan").innerHTML = `<div class="dan">${Object.entries(DAN).map(([k, [c, x]]) => `<i style="background:${c}"></i><b>${D[k]}</b><span>${x}</span>`).join("")}${ic("🌉", D.puentes, "Puentes de la vía Bogotá-Villavicencio")}${ic("🚧", D.vias, "Puntos de vía afectada")}</div>
+    <p>La zona inundada cubre ${mt(v => v.tipo === "trunk" && v.puente)} m de puentes y ${mt(v => v.tipo === "trunk" && !v.puente)} m de calzada de la vía principal, y ${mt(v => v.tipo !== "trunk")} m de vías locales, dentro del área del mapa.</p>
+    <p class="hint">Conteo del mapa de la Cruz Roja Colombiana. Dice qué edificios quedaron dentro de la zona, no cuáles se cayeron: en las fotos hay casas en pie dentro de ella. La UNGRD registró 15 viviendas destruidas y 4 averiadas.</p>`;
+  $("#fotos").innerHTML = FOTOS.map(([f, x, a], i) => `<figure><button type="button" data-i="${i}" aria-label="Ampliar: ${esc(a)}"><img src="${DIR + f}" alt="${esc(a)}" loading="lazy"></button><figcaption>${esc(x)}</figcaption></figure>`).join("");
+  const dg = $("#foto"); $("#fotos").onclick = e => { const b = e.target.closest("button"); if (!b) return; const [f, x, a] = FOTOS[+b.dataset.i]; dg.querySelector("img").src = DIR + f; dg.querySelector("img").alt = a; dg.querySelector("p").textContent = x; dg.showModal(); };
+  dg.onclick = e => { if (e.target === dg || e.target.closest(".btn")) dg.close(); };
   $("#fte").innerHTML = `<p><b>Qué es medido</b></p><ul>
     <li><b>Lluvia y nivel</b>: estaciones del IDEAM (<a href="https://www.datos.gov.co" target="_blank" rel="noopener">datos.gov.co</a>). Las de lluvia que funcionaban están a 18 y 19 km. La de Pollo Olímpico, a 6 km, marcó 0 toda la noche y no se tiene en cuenta.</li>
     <li><b>Nubes y rayos</b>: GOES-16 de <a href="https://registry.opendata.aws/noaa-goes/" target="_blank" rel="noopener">NOAA</a>. Su cálculo de lluvia (producto RRQPE) da apenas ${nf(acum, 1)} mm sobre la cuenca en las 18 horas, muy por debajo de lo que midieron las estaciones de la zona, así que no se usa.</li>
     <li><b>Imágenes de antes y después</b>: Sentinel-2 (Copernicus). <b>Relieve</b>: Terrarium (AWS), a altura real. <b>Fondo</b>: Esri World Imagery.</li></ul>
     <p><b>Zona inundada</b></p><ul>
-    <li>Es el polígono «Flood extent» entregado al proyecto, sin cambios en su forma. El archivo no trae autor, fecha ni método.</li></ul>
+    <li>Es el polígono «Flood extent» entregado al proyecto, sin cambios en su forma. Coincide con el del mapa de daños de la Cruz Roja Colombiana, que lo obtuvo de una imagen Sentinel-2.</li></ul>
+    <p><b>Análisis de daños</b></p><ul>
+    <li>Las cifras y los colores son los del mapa «Creciente Súbita Quetame (Cundinamarca) 18/07/23» de la Cruz Roja Colombiana. Los edificios se calcaron de ese mapa y de <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> (© colaboradores, ODbL).</li>
+    <li>En el mapa se dibujan ${DN.calcados.total} de las ${DN.mapa.total} viviendas dentro de la zona, ${DN.calcados.parcial} de las ${DN.mapa.parcial} con una parte dentro y ${DN.calcados.no} de los ${DN.mapa.no} edificios de afuera: los demás no se distinguen en la imagen del mapa o quedan fuera de su marco.</li>
+    <li>La altura con que se dibujan los edificios es ilustrativa. Los metros de vía salen de cruzar OpenStreetMap con la zona inundada. En las vías que suben la ladera, el polígono pudo confundir el pavimento con lodo.</li></ul>
     <p><b>Qué es estimado</b></p><ul>
     <li>La hora en que el flujo llega a cada punto. Se supone que baja a ${nf(K.vel)} metros por segundo y se ajusta para que llegue al peaje a las 11:15 p. m., la hora que dieron los bomberos. No es un modelo hidráulico.</li>
     <li>El ancho del río Negro sigue el nivel medido en Guayabetal y llena el polígono en la lectura más alta.</li>
@@ -222,20 +239,68 @@ function textos(){
   $("#bit").onclick = e => { const b = e.target.closest("button"); if (b) { ir(BIT[+b.dataset.i].t); if (MOVIL()) $(".mapwrap").scrollIntoView({behavior:"smooth"}); } };
 }
 
+// ---------- tiles ----------
+// Only Bogotá D. C., Cundinamarca and Meta are shown. Tiles that do not touch them are never requested, and the images of the
+// valley are fetched ahead (precargar), so the camera arrives at places that are already loaded.
+const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile", TES = new Map();
+const lonT = (x, z) => x / 2 ** z * 360 - 180, latT = (y, z) => Math.atan(Math.sinh(Math.PI * (1 - 2 * y / 2 ** z))) * 180 / Math.PI;
+const xT = (lo, z) => Math.floor((lo + 180) / 360 * 2 ** z), yT = (la, z) => { const s = Math.sin(la * Math.PI / 180); return Math.floor((.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * 2 ** z); };
+function dentro(lo, la){ let r = false; const P = RG.p; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > la) !== (P[j][1] > la) && lo < (P[j][0] - P[i][0]) * (la - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) r = !r; return r; }
+function toca(z, x, y){
+  const w = lonT(x, z), e = lonT(x + 1, z), n = latT(y, z), s = latT(y + 1, z); if (RG.p.some(([a, b]) => a >= w && a <= e && b >= s && b <= n)) return true;
+  for (let i = 0; i <= 4; i++) for (let j = 0; j <= 4; j++) if (dentro(mez(w, e, i / 4), mez(s, n, j / 4))) return true; return false;
+}
+function tesela(k){
+  if (!TES.has(k)) { TES.set(k, fetch(`${ESRI}/${k}`).then(r => { if (!r.ok) throw new Error("tile " + r.status); return r.arrayBuffer(); }).catch(e => { TES.delete(k); throw e; })); if (TES.size > 500) TES.delete(TES.keys().next().value); }
+  return TES.get(k);
+}
+let VACIA;
+async function protocolo(){
+  const c = document.createElement("canvas"); c.width = c.height = 1; VACIA = await (await new Promise(ok => c.toBlob(ok))).arrayBuffer();
+  maplibregl.addProtocol("esri", async q => { const [z, y, x] = q.url.slice(7).split("/").map(Number); return {data:(toca(z, x, y) ? await tesela(`${z}/${y}/${x}`) : VACIA).slice(0)}; });
+}
+async function precargar(){
+  const L = [], caj = {12:[-73.92, 4.22, -73.76, 4.36], 13:[-73.88, 4.25, -73.79, 4.33], 14:[-73.86, 4.265, -73.805, 4.315], 15:[-73.845, 4.272, -73.815, 4.308], 16:[-73.8395, 4.274, -73.8265, 4.286]};
+  for (const [z, [w, s, e, n]] of Object.entries(caj)) for (let y = yT(n, +z); y <= yT(s, +z); y++) for (let x = xT(w, +z); x <= xT(e, +z); x++) L.push(`${z}/${y}/${x}`);
+  await Promise.all(Array.from({length:MOVIL() ? 4 : 6}, async () => { while (L.length) await tesela(L.shift()).catch(() => {}); }));
+}
+
+// ---------- damage ----------
+let danK = "", iconos = [];
+function danosMapa(){
+  const v = capas.danos && !capas.s2, n = DN.edificios.reduce((s, e) => s + (e.t != null && e.t <= t), 0), fin = t >= K.fin, k = `${v}/${n}/${fin}`; if (k === danK) return; danK = k;
+  for (const id of ["danos", "vias"]) m.setLayoutProperty(id, "visibility", v ? "visible" : "none");
+  m.setPaintProperty("danos", "fill-extrusion-color", ["case", ["<=", ["get", "t"], fin ? 9999 : t], ["match", ["get", "c"], ...Object.entries(DAN).flatMap(([c, [q]]) => [c, q]), SIN], SIN]);
+  m.setFilter("vias", ["<=", ["get", "t"], t]); verIconos();
+}
+function verIconos(){ const v = capas.danos && !capas.s2 && t >= T_PEAJE && m.getZoom() >= 14; iconos.forEach(e => e.style.display = v ? "" : "none"); }
+function capasDanos(){
+  const f = (g, p) => ({type:"Feature", properties:p, geometry:g}), fc = l => ({type:"geojson", data:{type:"FeatureCollection", features:l}});
+  m.addSource("danos", fc(DN.edificios.map(e => f({type:"Polygon", coordinates:[e.p]}, {c:e.c, t:e.t ?? 9999, m2:e.m2})))); m.addSource("vias", fc(DN.vias.map(e => f({type:"Polygon", coordinates:[e.p]}, {t:e.t ?? 9999}))));
+  // both are extrusions: a flat layer after the water would make MapLibre paint the ground again over it
+  m.addLayer({id:"vias", type:"fill-extrusion", source:"vias", minzoom:12.5, paint:{"fill-extrusion-height":1.5, "fill-extrusion-color":"#ff7f00", "fill-extrusion-opacity":.9}});
+  m.addLayer({id:"danos", type:"fill-extrusion", source:"danos", minzoom:12.5, paint:{"fill-extrusion-height":6, "fill-extrusion-color":SIN, "fill-extrusion-opacity":.96}});
+  for (const [l, e, x] of [[DN.puentes, "🌉", "Puente afectado"], [DN.cortes, "🚧", "Vía afectada"]]) for (const c of l) { const el = document.createElement("div"); el.className = "dm"; el.textContent = e; el.title = x; iconos.push(el); new maplibregl.Marker({element:el, anchor:"bottom", opacityWhenCovered:.9}).setLngLat(c).addTo(m); }
+  m.on("zoom", verIconos); m.on("mouseenter", "danos", () => m.getCanvas().style.cursor = "pointer"); m.on("mouseleave", "danos", () => m.getCanvas().style.cursor = "");
+  m.on("click", "danos", e => { const p = e.features[0].properties; new maplibregl.Popup({maxWidth:"250px"}).setLngLat(e.lngLat).setHTML(`<b>${{total:"Vivienda dentro de la zona inundada", parcial:"Vivienda con una parte dentro de la zona", edificio:"Edificio del peaje, dentro de la zona", no:"Edificio fuera de la zona inundada"}[p.c]}</b><br>Área: ${nf(p.m2)} m²${p.t < 9999 ? `<br>Llegada del flujo: cerca de las ${hh(fecha(p.t))} (estimada)` : ""}`).addTo(m); });
+}
+
 // ---------- map ----------
 const caja = ([w, s, e, n]) => [[w, n], [e, n], [e, s], [w, s]];
 function mapa(){
-  const T = {type:"raster-dem", tiles:["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"], encoding:"terrarium", tileSize:256, maxzoom:13, attribution:"Relieve: Mapzen / AWS"};
-  m = new maplibregl.Map({container:"map", style:{version:8, sources:{sat:{type:"raster", tiles:["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"], tileSize:256, maxzoom:17, attribution:"Imágenes © Esri, Vantor, Earthstar Geographics"}, dem:T, som:T,
+  const xs = RG.p.map(p => p[0]), ys = RG.p.map(p => p[1]), lim = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], sat = (z, a) => ({type:"raster", tiles:["esri://{z}/{y}/{x}"], tileSize:256, maxzoom:z, bounds:lim, attribution:a});
+  const T = {type:"raster-dem", tiles:["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"], encoding:"terrarium", tileSize:256, maxzoom:13, bounds:lim, attribution:"Relieve: Mapzen / AWS"};
+  m = new maplibregl.Map({container:"map", style:{version:8, sources:{sat:sat(17, "Imágenes © Esri, Vantor, Earthstar Geographics"), sat0:sat(10, ""), fuera:{type:"geojson", data:{type:"Feature", properties:{}, geometry:{type:"Polygon", coordinates:[[[-100, -30], [-40, -30], [-40, 30], [-100, 30], [-100, -30]], RG.p]}}}, dem:T, som:T,
       antes:{type:"image", url:DIR + "antes.webp", coordinates:caja(S2.o)}, despues:{type:"image", url:DIR + "despues.webp", coordinates:caja(S2.o)},
       nubes:{type:"image", url:DIR + "goes/" + G.f[0].t + ".png", coordinates:caja(G.bounds)}, rayos:{type:"geojson", data:{type:"FeatureCollection", features:[]}}},
-    layers:[{id:"fondo", type:"background", paint:{"background-color":"#3b4a37"}}, {id:"sat", type:"raster", source:"sat", paint:{"raster-fade-duration":200, "raster-saturation":-.12}},
+    layers:[{id:"fondo", type:"background", paint:{"background-color":"#3b4a37"}}, {id:"sat0", type:"raster", source:"sat0", paint:{"raster-fade-duration":0, "raster-saturation":-.12}}, {id:"sat", type:"raster", source:"sat", paint:{"raster-fade-duration":200, "raster-saturation":-.12}},
       {id:"som", type:"hillshade", source:"som", paint:{"hillshade-exaggeration":.24, "hillshade-shadow-color":"#1c2430"}},
       ...["antes", "despues"].map(id => ({id, type:"raster", source:id, layout:{visibility:"none"}, paint:{"raster-fade-duration":0}})),
-      {id:"nubes", type:"raster", source:"nubes", paint:{"raster-fade-duration":0, "raster-resampling":"linear", "raster-opacity":["interpolate", ["linear"], ["zoom"], 9, .55, 11, .4, 12.4, 0]}},
+      {id:"nubes", type:"raster", source:"nubes", paint:{"raster-fade-duration":0, "raster-resampling":"linear", "raster-opacity":["interpolate", ["linear"], ["zoom"], 9, .55, 11, .52, 13, .5]}},
       {id:"rayos-g", type:"circle", source:"rayos", paint:{"circle-radius":11, "circle-color":"#fff59d", "circle-blur":1, "circle-opacity":["get", "op"]}},
-      {id:"rayos", type:"circle", source:"rayos", paint:{"circle-radius":3, "circle-color":"#ffeb3b", "circle-stroke-color":"#5d4037", "circle-stroke-width":.8, "circle-opacity":["get", "op"], "circle-stroke-opacity":["get", "op"]}}], terrain:{source:"dem", exaggeration:1}},
-    ...pose(VISTAS.region), maxPitch:78, minZoom:7.5, maxZoom:17, attributionControl:{compact:true}, fadeDuration:0, pixelRatio:Math.min(devicePixelRatio || 1, MOVIL() ? 1.5 : 2)});
+      {id:"rayos", type:"circle", source:"rayos", paint:{"circle-radius":3, "circle-color":"#ffeb3b", "circle-stroke-color":"#5d4037", "circle-stroke-width":.8, "circle-opacity":["get", "op"], "circle-stroke-opacity":["get", "op"]}},
+      {id:"fuera", type:"fill", source:"fuera", paint:{"fill-color":"#26303f", "fill-antialias":false}}, {id:"borde", type:"line", source:"fuera", paint:{"line-color":"#fff", "line-opacity":.55, "line-width":1.2}}], terrain:{source:"dem", exaggeration:1}},
+    ...pose(VISTAS.region), maxPitch:78, minZoom:7.5, maxZoom:17.5, maxBounds:[[lim[0] - .3, lim[1] - .3], [lim[2] + .3, lim[3] + .3]], cancelPendingTileRequestsWhileZooming:false, attributionControl:{compact:true}, fadeDuration:0, pixelRatio:Math.min(devicePixelRatio || 1, MOVIL() ? 1.5 : 2)});
   window.simQ = {m, ir, get t(){ return t; }, ponCine, pausa:() => reproducir(false), objetivo, pose};   // tests / console
   m.addControl(new maplibregl.NavigationControl({visualizePitch:true}), "top-right"); m.addControl(new maplibregl.ScaleControl({unit:"metric"}), "bottom-right");
   const med = K.cam[Math.floor(K.cam.length * .3)];   // the name of the quebrada goes on the flow itself
@@ -245,9 +310,10 @@ function mapa(){
     marcas[c] = new maplibregl.Marker({element:el, anchor:c === MUDA ? "right" : "top", offset:c === MUDA ? [-34, -8] : [0, 2], opacityWhenCovered:.9}).setLngLat([e.lon, e.lat]).addTo(m);
     el.onclick = ev => { ev.stopPropagation(); new maplibregl.Popup({maxWidth:"250px"}).setLngLat([e.lon, e.lat]).setHTML(`<b>${esc(e.n)}</b><br>IDEAM ${esc(c)} · ${cuando(t)}<br>` + (c === RIO ? `Nivel: ${nf(nivel(t)?.[1], 2)} m, una lectura por hora` : c === MUDA ? "Marcó 0 toda la noche mientras el río crecía: sensor sin datos confiables" : `Lluvia: ${nf(lluvia(c, t, 60), 1)} mm en 1 hora, ${nf(lluvia(c, t, 180), 1)} en 3 horas, ${nf(lluvia(c, t, 1440), 1)} en 24 horas`)).addTo(m); }; }
   for (const ev of ["dragstart", "zoomstart", "rotatestart", "pitchstart"]) m.on(ev, e => { if (e.originalEvent) { ponCine(false); marcarVista(null); } });
-  return new Promise(ok => m.isStyleLoaded() ? ok() : m.once("style.load", ok)).then(() => { m.addLayer(capaAgua); m.once("idle", () => { const a = $(".maplibregl-ctrl-attrib"); a?.classList.remove("maplibregl-compact-show"); a?.removeAttribute("open"); }); });
+  return new Promise(ok => m.isStyleLoaded() ? ok() : m.once("style.load", ok)).then(() => { m.addLayer(capaAgua); capasDanos(); m.once("idle", () => { const a = $(".maplibregl-ctrl-attrib"); a?.classList.remove("maplibregl-compact-show"); a?.removeAttribute("open"); }); });
 }
 let nubeT = "", rayoK = "";
+const verNubes = () => m.setLayoutProperty("nubes", "visibility", capas.nubes && !capas.s2 ? "visible" : "none");   // not over the before/after images
 const pre = new Map();
 function capasMapa(){
   const g = cuadro(t); for (const f of G.f) if (f.m > t && f.m < t + 90 && !pre.has(f.t)) { const im = new Image(); im.src = DIR + "goes/" + f.t + ".png"; pre.set(f.t, im); }
@@ -259,7 +325,7 @@ function capasMapa(){
 // ---------- time ----------
 let ult = 0, hud = 0, ref = 1, quieto = 0;
 function pintar(todo){
-  cielo(); cursor(); bitacora(); capasMapa(); const a = performance.now();
+  cielo(); cursor(); bitacora(); capasMapa(); danosMapa(); const a = performance.now();
   if (todo || a - hud > 160) { hud = a; tablero(); $("#rango").value = t; $("#rango").setAttribute("aria-valuetext", cuando(t)); }
   m.triggerRepaint();
 }
@@ -283,22 +349,26 @@ function controles(){
   addEventListener("keydown", e => { if (e.code === "Space" && !/INPUT|SELECT|BUTTON|SUMMARY|A/.test(e.target.tagName)) { e.preventDefault(); reproducir(!play); } });
   $("#vistas").innerHTML = Object.entries(VISTAS).map(([k, v]) => `<button type="button" data-v="${k}">${esc(v.n)}</button>`).join("");
   $("#vistas").onclick = e => { const b = e.target.closest("button"); if (!b) return; ponCine(false); marcarVista(b.dataset.v); m.flyTo({...pose(VISTAS[b.dataset.v]), duration:CALMA ? 0 : 1800}); };
-  for (const [id, k] of [["cAgua", "agua"], ["cNubes", "nubes"], ["cRayos", "rayos"], ["cEst", "est"]]) { const c = $("#" + id); capas[k] = c.checked; c.onchange = () => { capas[k] = c.checked; if (k === "nubes") m.setLayoutProperty("nubes", "visibility", c.checked ? "visible" : "none"); pintar(true); }; }
-  $("#s2").onclick = e => { const b = e.target.closest("button"); if (!b) return; capas.s2 = b.dataset.s; $("#s2").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); for (const k of ["antes", "despues"]) m.setLayoutProperty(k, "visibility", capas.s2 === k ? "visible" : "none");
+  for (const [id, k] of [["cAgua", "agua"], ["cNubes", "nubes"], ["cRayos", "rayos"], ["cEst", "est"], ["cDanos", "danos"]]) { const c = $("#" + id); capas[k] = c.checked; c.onchange = () => { capas[k] = c.checked; verNubes(); pintar(true); }; }
+  $("#s2").onclick = e => { const b = e.target.closest("button"); if (!b) return; capas.s2 = b.dataset.s; $("#s2").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); for (const k of ["antes", "despues"]) m.setLayoutProperty(k, "visibility", capas.s2 === k ? "visible" : "none"); verNubes(); danosMapa();
     if (capas.s2 && (m.getZoom() < 12 || m.getZoom() > 14.3)) { ponCine(false); m.flyTo({...pose(VISTAS.canon), duration:CALMA ? 0 : 1500}); } m.triggerRepaint(); };
+  $("#verDan").onclick = () => { reproducir(false); ponCine(false); capas.danos = $("#cDanos").checked = true; if (capas.s2) $('#s2 [data-s=""]').click(); if (t < K.fin) ir(720); marcarVista("danos"); pintar(true); m.flyTo({...pose(VISTAS.danos), duration:CALMA ? 0 : 1800}); if (MOVIL()) $(".mapwrap").scrollIntoView({behavior:"smooth"}); };
   let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(dib, 150); });
   document.addEventListener("visibilitychange", () => { ult = 0; });
 }
 
 (async () => {
   const js = n => fetch(DIR + n + ".json").then(r => { if (!r.ok) throw new Error(n + " " + r.status); return r.json(); });
-  let Z; [I, G, Y, S2, K, A, Z] = await Promise.all([js("ideam"), js("goes"), js("rayos"), js("s2"), js("crecida"), png(DIR + "crecida.png"), png(DIR + "relieve.png")]);
+  let Z; [I, G, Y, S2, K, DN, RG, A, Z] = await Promise.all([js("ideam"), js("goes"), js("rayos"), js("s2"), js("crecida"), js("danos"), js("region"), png(DIR + "crecida.png"), png(DIR + "relieve.png")]);
+  Y.f = Y.f.filter(r => dentro(r[2], r[1]));   // only what the map shows
   maxNiv = Math.max(...I.est[RIO].s.filter(p => p[0] >= 0 && p[0] <= FIN).map(p => p[1]));
   const o = maplibregl.MercatorCoordinate.fromLngLat(PEAJE); O = [o.x, o.y]; UZ = o.meterInMercatorCoordinateUnits(); armarMalla(Z);
   const l = []; for (let i = 0; i < A.length; i += 4) { const v = A[i] * 256 + A[i + 1]; if (v) l.push(v); } LLEG = Uint16Array.from(l).sort();
   // satellite and estimate facts come from the data itself
   BIT.push({t:K.ini, x:"El flujo entra por la parte alta de la zona inundada.", f:"Estimado en esta página", q:`17 jul, cerca de las ${hh(fecha(K.ini))}`}); BIT.sort((a, b) => a.t - b.t);
-  textos(); controles(); await mapa(); dib(); const p = new URLSearchParams(location.search); ir(clamp(+p.get("t") || 0, 0, FIN)); $("#carga").classList.add("fin");
-  if (!p.has("t") && !CALMA) m.once("idle", () => { if (!play && t === 0) reproducir(true); });
+  textos(); controles(); await protocolo(); await mapa(); dib(); const p = new URLSearchParams(location.search); ir(clamp(+p.get("t") || 0, 0, FIN)); 
+  // the map appears once its first view is complete (or after 8 s on a slow connection)
+  await new Promise(ok => { m.once("idle", ok); setTimeout(ok, 8000); }); $("#carga").classList.add("fin"); precargar();
+  if (!p.has("t") && !CALMA && !play && t === 0) reproducir(true);
 })().catch(e => { console.error(e); $("#carga").textContent = "No se pudo cargar la simulación. Revise la conexión y vuelva a cargar la página."; });
 })();

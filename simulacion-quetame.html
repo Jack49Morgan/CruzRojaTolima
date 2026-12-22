@@ -117,6 +117,21 @@ details ul,details ol{padding-left:18px;margin:6px 0;font-size:13px}
 }
 .est.gr{background:#1d2430;color:#fff}
 .est.no{color:#8a93a0;text-decoration:line-through}
+.dan{display:grid;grid-template-columns:auto auto 1fr;gap:5px 10px;align-items:center;margin:8px 0}
+.dan i{width:16px;height:16px;border-radius:3px;border:1px solid #0004}
+.dan b{font-size:17px;text-align:right;font-variant-numeric:tabular-nums}
+.dan .ic{border:0;width:auto;height:auto;font-style:normal}
+.fotos{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.fotos figure{margin:0}.fotos figure:first-child{grid-column:1/-1}
+.fotos button{border:0;padding:0;background:none;cursor:zoom-in;display:block;width:100%}
+.fotos img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px;display:block}
+.fotos figure:first-child img{aspect-ratio:1703/1220}
+.fotos figcaption,#foto p{font-size:12px;color:var(--muted);margin:4px 0 0}
+#foto{border:0;border-radius:12px;padding:12px;max-width:min(1300px,96vw);max-height:94vh}
+#foto::backdrop{background:#000b}
+#foto img{display:block;max-width:100%;max-height:calc(94vh - 90px);margin:0 auto}
+#foto .btn{float:right;margin:6px 0 0 10px}
+.dm{font-size:15px;line-height:1;background:#ff7f00;border-radius:7px;padding:4px 5px;box-shadow:0 1px 4px #0008}
 .convenc span{display:block;font-size:13px;margin:3px 0}
 .convenc i{display:inline-block;width:14px;height:14px;border-radius:3px;margin-right:8px;vertical-align:-2px}
 </style>
@@ -160,19 +175,24 @@ details ul,details ol{padding-left:18px;margin:6px 0;font-size:13px}
     <section class="convenc"><h2>Zona inundada</h2>
       <span><i style="background:#9a6236"></i>Flujo de la quebrada Naranjal</span><span><i style="background:#2f8fc4"></i>Río Negro, más ancho cuando sube el nivel</span>
       <p class="hint" id="exth"></p></section>
+    <section id="danos"><h2>Análisis de daños</h2><div id="dan"></div>
+      <button class="btn" id="verDan" type="button" style="margin-top:10px">🏚️ Ver los daños en el mapa</button>
+      <div class="fotos" id="fotos"></div></section>
     <section><h2>Cronología</h2><ol class="bit" id="bit"></ol></section>
     <section class="capas"><h2>Capas</h2>
       <label><input type="checkbox" id="cAgua" checked><span>🌊 Zona inundada</span></label>
-      <label><input type="checkbox" id="cNubes" checked><span>☁️ Nubes GOES-16 (cada 10 min)<small>gris = nubes bajas y medias; azul y verde = más altas y frías. Se ocultan al acercarse</small></span></label>
+      <label><input type="checkbox" id="cDanos" checked><span>🏚️ Daños<small>edificios, vías y puentes; toman color cuando llega el flujo</small></span></label>
+      <label><input type="checkbox" id="cNubes" checked><span>☁️ Nubes GOES-16 (cada 10 min)<small>gris = nubes bajas y medias; azul y verde = más altas y frías. Cada píxel mide unos 2 km: de cerca se ve como un velo</small></span></label>
       <label><input type="checkbox" id="cRayos" checked><span>⚡ Rayos de los últimos 30 min (GOES-16)</span></label>
       <label><input type="checkbox" id="cEst" checked><span>🌧️ Estaciones IDEAM<small>lluvia de las últimas 3 horas y nivel del río</small></span></label>
       <div style="margin-top:8px">Imagen Sentinel-2<br><span class="seg" id="s2" style="margin-top:5px"><button type="button" data-s="" class="on">No</button><button type="button" data-s="antes">Antes</button><button type="button" data-s="despues">Después</button></span><p class="hint" id="s2h"></p></div>
     </section>
-    <section><h2>Daños registrados</h2><div id="res"></div></section>
+    <section><h2>Balance oficial</h2><div id="res"></div></section>
     <section><details><summary>Cómo se hizo, fuentes y límites</summary><div id="fte"></div></details></section>
   </aside>
 </div>
+<dialog id="foto" aria-label="Imagen ampliada"><img alt=""><button class="btn" type="button">Cerrar</button><p></p></dialog>
 <script src="vendor/maplibre-gl-5.24.1/maplibre-gl.js"></script>
-<script src="simulacion-quetame.js?v=1"></script>
+<script src="simulacion-quetame.js?v=2"></script>
 </body>
 </html>
