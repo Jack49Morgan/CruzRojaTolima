@@ -81,17 +81,16 @@ th,td{text-align:left;vertical-align:top;padding:6px 8px 6px 0;border-bottom:1px
 #capas select{width:100%;padding:5px;border:1px solid var(--line);border-radius:7px;background:var(--panel)}
 .sw{flex:none;display:block;background:#fff;border-radius:2px}
 #escala{display:grid;grid-template-columns:repeat(6,1fr);margin:3px 0 2px;font-size:11.5px;color:var(--muted);text-align:center}#escala i{display:block;height:10px}
-#map3{position:absolute;inset:0;z-index:900;background:#cfdbe6;font:13px/1.4 var(--sans)}
+#map3{position:absolute;inset:0;z-index:900;background:#cfdbe6;opacity:0;pointer-events:none;font:13px/1.4 var(--sans)}
 #bots{position:absolute;left:10px;bottom:26px;z-index:1000;display:flex;gap:8px}
 #aviso{position:absolute;left:10px;bottom:74px;z-index:1000;margin:0;background:var(--panel);border-radius:8px;box-shadow:0 1px 5px #0005;padding:8px 12px;font-size:14px;max-width:calc(100% - 80px)}
 #capas .nota{font-size:12.5px;margin:10px 0 0;padding:7px 9px}
 #b3d{background:var(--red);color:#fff}
 #solo{background:var(--panel);color:var(--navy)}
 #bots button{border:0;border-radius:8px;box-shadow:0 1px 5px #0005;padding:8px 12px;font-size:14px;font-weight:600}
-.rio3{font:italic 500 12.5px/1 var(--sans);color:#0b4f8a}.mun3{font:600 13px/1 var(--sans);color:#17221f}
-.rio3,.mun3{white-space:nowrap;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 4px #fff,0 0 5px #fff;pointer-events:none}.foto .rio3{color:#d3ecff}.foto .mun3,.foto .volc span{color:#fff}.foto .rio3,.foto .mun3,.foto .volc span{text-shadow:0 0 2px #000,0 0 3px #000,0 0 4px #000,0 0 5px #000}
+#map3.listo{opacity:1;pointer-events:auto;transition:opacity .5s}#mapa:has(#map3.listo) #map{visibility:hidden;transition:visibility 0s .5s}
+@media (prefers-reduced-motion:reduce){#map3.listo,#mapa:has(#map3.listo) #map{transition:none}}
 .maplibregl-ctrl-attrib-inner{color:#17221f}.maplibregl-ctrl-attrib a{color:#0b2a5b}
-#map3 .volc{width:22px;height:20px;pointer-events:none;z-index:2}
 .maplibregl-popup{z-index:5}.maplibregl-popup-content{border-radius:10px;background:var(--panel);color:var(--fg);padding:12px 14px;max-height:48vh;overflow:auto;min-width:230px}.maplibregl-popup-close-button{font-size:20px;padding:2px 8px}
 .leaflet-container .pop a{color:var(--navy)}
 .leaflet-container{font:13px/1.4 var(--sans)}
@@ -126,7 +125,7 @@ dialog::backdrop{background:#0008}dialog h2{display:block}dialog p{margin:0 0 10
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs id="tramas"></defs></svg>
 <header id="cab"><a href="index.html" aria-label="Volver al tablero">←<span class="largo"> Tablero</span></a><b>Mapa de Amenaza Volcán Machín</b>
-  <select id="ir" aria-label="Ir a una parte"></select><button type="button" id="bFuentes">Fuentes</button></header>
+  <select id="ir" aria-label="Ir a una parte"></select><a href="operativo.html?simulacro=machin" title="Crear una erupción de práctica en Planificación de operativo (equipo)">Simulacro</a><button type="button" id="bFuentes">Fuentes</button></header>
 <main>
   <div id="relato">
     <section id="portada">
@@ -144,8 +143,8 @@ dialog::backdrop{background:#0008}dialog h2{display:block}dialog p{margin:0 0 10
     <div id="bots"><button type="button" id="b3d">Ver en 3D</button><button type="button" id="solo" aria-pressed="false">Ver solo el mapa</button></div></div>
 </main>
 <dialog id="fuentes" aria-labelledby="ft"><form method="dialog"><button>Cerrar</button></form><h2 id="ft">Fuentes</h2><a class="sgc" href="https://www.sgc.gov.co/" target="_blank" rel="noopener"><img src="data/machin/fig/sgc.png" width="465" height="182" alt="Servicio Geológico Colombiano"></a><div></div></dialog>
-<script src="relieve.js?v=1"></script>
-<script src="mapa-machin-3d.js?v=1"></script>
-<script src="mapa-machin.js?v=2"></script>
+<script src="relieve.js?v=2"></script>
+<script src="mapa-machin-3d.js?v=2"></script>
+<script src="mapa-machin.js?v=3"></script>
 </body>
 </html>

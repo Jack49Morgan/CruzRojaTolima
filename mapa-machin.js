@@ -125,7 +125,7 @@ document.querySelectorAll("#capas input").forEach(i => { C[i.dataset.k] = i; i.o
 $("#base").onchange = e => { const k = e.target.value; BASE[T3 ? 3 : 2] = k; T3 ? T3.base(k) : ponerBase(k); };
 function pintar(){
   const z = map.getZoom();
-  for (const k in CAPA) { const q = !!on[k]; C[k].checked = q;
+  for (const k in CAPA) { const q = !!on[k]; C[k].checked = q; if (T3) continue;   // con el 3D abierto el mapa 2D no se ve: se pone al día al volver
     if (q !== !!ACT[k]) { q ? CAPA[k].addTo(map) : CAPA[k].remove(); ACT[k] = q; }
     if (q) CAPA[k].porZoom?.(z); }
   $("#esc").hidden = !on.pob;
@@ -137,7 +137,7 @@ map.on("zoomend", pintar);
 // ---------- vistas de la historia ----------
 const caja = (...ids) => ids.reduce((b, i) => b.extend(L.geoJSON(zona[i].g).getBounds()), L.latLngBounds([]));
 const VISTA = {
-  inicio:{z:[3, 4, 5, 6], b:caja(3, 5)}, volcan:{z:[], c:Z.centro, zoom:12.5, zoom3:12.6, giro:45, incl:62}, todo:{z:[1, 2, 3, 4, 5, 6], b:caja(2, 5)},
+  inicio:{z:[3, 4, 5, 6], b:caja(3, 5)}, volcan:{z:[], c:Z.centro, zoom:12.5, zoom3:13.2, giro:225, incl:62}, todo:{z:[1, 2, 3, 4, 5, 6], b:caja(2, 5)},
   cdp:{z:[4], b:caja(4)}, lahares1:{z:[5], b:caja(5)}, lahares2:{z:[5, 6], b:caja(6)},
   cenizaalta:{z:[3], b:caja(3)}, cenizamedia:{z:[2, 3], b:caja(2)}, cenizabaja:{z:[1, 2, 3], b:caja(1)},
   viento:{z:[1, 2, 3], circ:true, b:L.geoJSON(Z.circulos.at(-1).g).getBounds()}, poblacion:{z:[3, 4, 5, 6], pob:true, b:caja(4, 5)}};
@@ -145,12 +145,17 @@ let actual = null;
 function mostrar(id){
   if (id === actual) return; actual = id;
   document.querySelectorAll(".cap").forEach(s => s.classList.toggle("on", s.id === id));
-  $("#ir").value = id; const v = VISTA[id === "portada" ? "inicio" : M.caps.find(c => c.id === id).ver];
+  $("#ir").value = id; const v = vistaDe(id);
   for (let i = 1; i <= 6; i++) on["z" + i] = v.z.includes(i);
   on.circ = !!v.circ; if (!pobMano) on.pob = !!v.pob;
   map.closePopup(); pintar(); encuadrar(v); }
-function encuadrar(v = VISTA[actual === "portada" ? "inicio" : M.caps.find(c => c.id === actual).ver]){
-  if (T3) return T3.ir({...v, caja:v.b && [[v.b.getWest(), v.b.getSouth()], [v.b.getEast(), v.b.getNorth()]]}, !quieto.matches, $("#capas").open && !celular.matches ? 276 : 0);
+const vistaDe = id => VISTA[id === "portada" ? "inicio" : M.caps.find(c => c.id === id).ver];
+const a3 = v => ({...v, caja:v.b && [[v.b.getWest(), v.b.getSouth()], [v.b.getEast(), v.b.getNorth()]]}), der3 = () => $("#capas").open && !celular.matches ? 276 : 0;
+// las dos vistas distintas que siguen en la historia
+let espera3 = 0; function adelantar(){ clearTimeout(espera3); espera3 = setTimeout(() => { if (!T3) return; const ids = partes.map(p => p.id), vs = [vistaDe(actual)];
+  for (const id of ids.slice(ids.indexOf(actual) + 1)) { const v = vistaDe(id); if (vs.length < 3 && !vs.includes(v)) vs.push(v); } T3.adelantar(vs.slice(1).map(a3), der3()); }, quieto.matches ? 600 : 2400); }
+function encuadrar(v = vistaDe(actual)){
+  if (T3) { T3.ir(a3(v), !quieto.matches, der3()); return adelantar(); }
   const anim = !quieto.matches, o = {animate:anim, duration:1.1};
   if (v.c) return anim ? map.flyTo(v.c, v.zoom, o) : map.setView(v.c, v.zoom, {animate:false});
   const der = $("#capas").open && !celular.matches && map.getSize().x > 760 ? 290 : 14;
@@ -189,14 +194,16 @@ map.on("click", e => map.openPopup(L.popup({maxWidth:300, minWidth:230}).setLatL
 let abriendo = false;
 async function tresD(q){
   if (abriendo || q === !!T3) return; const b = $("#b3d"), el = $("#map3");
-  if (q) { abriendo = true; b.disabled = true; b.textContent = "Cargando 3D…"; el.hidden = false; const c = map.getCenter();
-    try { T3 = await Machin3D.abrir({el, on, base:BASE[3], Z, RIOS, LIM, MUN, VER, POB, SIM, COLOR_AME, letreros, popup:ficha, ghsl:D + "ghsl.png", inicio:{center:[c.lng, c.lat], zoom:map.getZoom() - 1, pitch:50}}); }
+  if (q) { abriendo = true; b.disabled = true; b.textContent = "Cargando 3D…"; el.hidden = false; el.classList.remove("listo");
+    try { const id = actual; T3 = await Machin3D.abrir({el, on, base:BASE[3], Z, RIOS, LIM, MUN, VER, POB, SIM, COLOR_AME, letreros, popup:ficha, ghsl:D + "ghsl.png", 
+        vista:a3(vistaDe(id)), der:der3(), avance:p => { b.textContent = `Cargando 3D… ${Math.round(p * 100)} %`; }});
+      el.classList.add("listo"); if (id !== actual) encuadrar(); else adelantar(); }
     catch (e) { console.error(e); el.hidden = true; el.innerHTML = ""; alertar("No se pudo abrir el mapa en 3D en este equipo."); }
     abriendo = false; b.disabled = false; }
-  else { const v = T3.vista(); T3.cerrar(); T3 = null; el.hidden = true; map.setView(v.c, v.zoom, {animate:false}); }
+  else { const v = T3.vista(); T3.cerrar(); T3 = null; el.hidden = true; el.classList.remove("listo"); map.setView(v.c, v.zoom, {animate:false}); }
   $("#map").inert = !!T3; map.closePopup(); b.textContent = T3 ? "Ver en 2D" : "Ver en 3D"; $("#base").value = BASE[T3 ? 3 : 2]; $("#n3d").hidden = !T3;
   const u = new URL(location); T3 ? u.searchParams.set("3d", "1") : u.searchParams.delete("3d"); history.replaceState(null, "", u);
-  pintar(); if (!document.body.classList.contains("solo")) encuadrar(); }
+  pintar(); if (!T3 && !document.body.classList.contains("solo")) encuadrar(); }
 function alertar(t){ const a = $("#aviso"); a.textContent = t; a.hidden = false; setTimeout(() => { a.hidden = true; }, 6000); }
 $("#b3d").onclick = () => tresD(!T3);
 
@@ -205,5 +212,6 @@ ponerBase("osm");
 const h = decodeURIComponent(location.hash.slice(1));
 if (partes.some(p => p.id === h)) irA(h); else mirar();
 if (new URLSearchParams(location.search).has("3d")) tresD(true);
+else setTimeout(() => Machin3D.preparar(), 2500);   // el botón «Ver en 3D» abre casi de inmediato
 window.MACHIN = {map, on, mostrar, get t3(){ return T3; }};   // para pruebas
 })();
