@@ -10,7 +10,7 @@
 
 SGC's own site refuses requests from servers and from other pages, so nothing here reads it.
   pip install rasterio numpy shapely
-  python3 tools/sismos3d_datos.py sismos|placa|fallas [folder with the Slab2 .grd files]
+  python3 tools/sismos3d_datos.py sismos|tablero|placa|fallas [folder with the Slab2 .grd files]
 Slab2 grids: Slab2Distribute_Mar2018.tar.gz, https://www.sciencebase.gov/catalog/item/5aa1b00ee4b0b1c392e86467
 """
 import concurrent.futures as cf, datetime as dt, glob, json, math, os, re, sys, urllib.parse, urllib.request
@@ -40,9 +40,9 @@ def usgs():
     return out
 
 strip = lambda e: [setattr(x, "tag", x.tag.split("}")[-1]) for x in e.iter()]
-def isc_year(y):
-    raw = get("https://www.isc.ac.uk/fdsnws/event/1/query", dict(format="xml", starttime=f"{y}-01-01", endtime=f"{y+1}-01-01", minmagnitude=MMIN,
-              includeallorigins="true", includeallmagnitudes="true", **BOX))
+def isc_year(y, caja=None, mmin=MMIN):
+    raw = get("https://www.isc.ac.uk/fdsnws/event/1/query", dict(format="xml", starttime=f"{y}-01-01", endtime=f"{y+1}-01-01", minmagnitude=mmin,
+              includeallorigins="true", includeallmagnitudes="true", **(caja or BOX)))
     if not raw.strip(): return []
     raw = re.sub(rb"[\x00-\x08\x0b\x0c\x0e-\x1f]", b"", raw)       # the ISC file carries stray control characters
     root = ET.fromstring(raw); strip(root); out = []
@@ -93,6 +93,18 @@ def sismos():
               open(os.path.join(OUT, "sismos.json"), "w", encoding="utf8"), ensure_ascii=False, separators=(",", ":"))
     print(f"USGS {len(U)}, SGC via ISC {len(Sg)}, USGS only {len(sueltos)}, saved {len(rows)}; last SGC {dt.datetime.fromtimestamp(last, UTC)}")
 
+def tablero():
+    """SGC earthquakes for the map of the tablero: Tolima and about 150 km around, M 3+ (the map shows 4+; the rest tells which USGS events SGC already has)."""
+    caja, mmin = dict(minlatitude=2, maxlatitude=6.5, minlongitude=-77, maxlongitude=-73), 3.0
+    with cf.ThreadPoolExecutor(3) as ex: evs = [e for p in ex.map(lambda y: isc_year(y, caja, mmin), range(1993, dt.datetime.now(UTC).year + 1)) for e in p]
+    seen, rows = set(), []
+    for e in sorted(evs, key=lambda e: e["t"]):
+        k = (round(e["t"]), round(e["lon"], 2), round(e["lat"], 2))
+        if k in seen or e["m"] < mmin: continue
+        seen.add(k); rows.append([round(e["t"]), round(e["lon"], 3), round(e["lat"], 3), round(e["d"]), round(e["m"], 1), e["k"]])
+    json.dump(dict(hasta=rows[-1][0], q=rows), open(os.path.join(ROOT, "data", "sismos-sgc.json"), "w"), separators=(",", ":"))
+    print(len(rows), "SGC earthquakes, M4+:", sum(r[4] >= 4 for r in rows))
+
 def placa(folder):
     import numpy as np, rasterio
     from rasterio.windows import from_bounds
@@ -129,4 +141,4 @@ def fallas():
     json.dump(dict(f=out), open(os.path.join(OUT, "fallas.json"), "w", encoding="utf8"), ensure_ascii=False, separators=(",", ":"))
     print(len(out), sorted({f["n"] for f in out}))
 
-{"sismos": sismos, "fallas": fallas, "placa": lambda: placa(sys.argv[2])}[sys.argv[1]]()
+{"sismos": sismos, "tablero": tablero, "fallas": fallas, "placa": lambda: placa(sys.argv[2])}[sys.argv[1]]()

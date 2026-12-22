@@ -48,12 +48,21 @@ const dentro = (lon, lat) => borde.some(r => { let c = false;
     if ((yi > lat) !== (yj > lat) && lon < (xj - xi) * (lat - yi) / (yj - yi) + xi) c = !c; }
   return c; });
 
-// ---------------------------------------------------------------- earthquakes: saved copy + the latest from USGS
+// ---------------------------------------------------------------- earthquakes: saved copy + the latest from SGC (sgc-sismos.js) and USGS
 const fila = q => ({id: q[0], lon: q[1], lat: q[2], prof: q[3], mag: q[4], t: q[5], tipo: q[6], lugar: q[7], sgc: q[8] === "S",
   us: q[8] === "S" ? q[9] : q[0], usMag: q[10], usTipo: q[11], dentro: dentro(q[1], q[2])});
 let Q = D.sis.q.map(fila).sort((a, b) => a.t - b.t);
 const T0 = D.sis.desde + 5 * 3600, ahora = () => Math.floor(Date.now() / 1000);
-let T1 = Math.max(ahora(), Q.at(-1)?.t || 0), enVivo = false;
+let T1 = Math.max(ahora(), Q.at(-1)?.t || 0), enVivo = false, cargado = null;
+// what the team loaded from SGC's own feed: SGC's current solution replaces the saved row of the same earthquake, which keeps its USGS data
+async function delSgc() {
+  const [v, c] = await Promise.all([SgcSismos.vivos(D.sis.desde, ahora() + 3600), SgcSismos.cargado()]);
+  const n = v.filter(q => q.mag >= D.sis.mmin && q.dep != null && q.lon >= W && q.lon <= E && q.lat >= S && q.lat <= N);
+  const viejo = SgcSismos.buscador(Q), usados = new Set();
+  const filas_ = n.map(q => { const o = viejo(q), us = o && !usados.has(o) ? o : null; if (o) usados.add(o);
+    return fila([q.id, q.lon, q.lat, q.dep, q.mag, q.t, q.mt, us?.dentro && us.lugar || q.place, "S", us?.us, us && (us.sgc ? us.usMag : us.mag), us && (us.sgc ? us.usTipo : us.tipo)]); });
+  Q = [...Q.filter(q => !usados.has(q)), ...filas_].sort((a, b) => a.t - b.t); cargado = c; T1 = ahora();
+}
 async function recientes() {
   const ini = D.sis.hasta - 45 * 86400, u = "https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&eventtype=earthquake"
     + `&minmagnitude=${D.sis.mmin}&minlatitude=${S}&maxlatitude=${N}&minlongitude=${W}&maxlongitude=${E}&starttime=${new Date(ini * 1000).toISOString().slice(0, 19)}`;
@@ -500,8 +509,8 @@ function textos() {
   $("#sub").textContent = `Magnitud ${nf(D.sis.mmin, 1)} o más, ${local(T0).getUTCFullYear()} a hoy. Datos del SGC y del USGS${enVivo ? "" : ` (copia del ${fecha(D.sis.hasta)})`}.`;
   const sg = Q.filter(q => q.sgc).length;
   $("#notasTxt").innerHTML = `<p>Todo está a escala real: el relieve y la profundidad se miden con la misma regla. Las bolas no: su tamaño muestra la magnitud.</p>
-  <h3>Sismos</h3><p>Dentro y alrededor del Tolima hay ${nf(Q.length)} sismos de magnitud ${nf(D.sis.mmin, 1)} o más. ${nf(sg)} tienen la ubicación, la profundidad y la magnitud del <b>Servicio Geológico Colombiano</b> (red RSNC), tomadas del <a href="https://doi.org/10.31905/D808B830" target="_blank" rel="noopener">Boletín del International Seismological Centre</a>, que recibe el catálogo del SGC. El último es del ${fecha(D.sis.sgc_hasta)}, y los meses más recientes llegan incompletos.</p>
-  <p>Los otros ${nf(Q.length - sg)} vienen del <a href="https://earthquake.usgs.gov/earthquakes/search/" target="_blank" rel="noopener">catálogo del USGS</a>: los anteriores a 1993, los que el SGC no tiene en ese boletín y los más recientes, que la página consulta al abrirse. Si un sismo está en los dos, se usa la ubicación del SGC.</p>
+  <h3>Sismos</h3><p>Dentro y alrededor del Tolima hay ${nf(Q.length)} sismos de magnitud ${nf(D.sis.mmin, 1)} o más. ${nf(sg)} tienen la ubicación, la profundidad y la magnitud del <b>Servicio Geológico Colombiano</b> (red RSNC), tomadas del <a href="https://doi.org/10.31905/D808B830" target="_blank" rel="noopener">Boletín del International Seismological Centre</a>, que recibe el catálogo del SGC. El último de ese boletín es del ${fecha(D.sis.sgc_hasta)}, y los meses más recientes llegan incompletos. ${cargado ? `Los recientes vienen además del archivo público de sismos del SGC, que el equipo cargó por última vez el ${fecha(cargado / 1000)}.` : ""}</p>
+  <p>Los otros ${nf(Q.length - sg)} vienen del <a href="https://earthquake.usgs.gov/earthquakes/search/" target="_blank" rel="noopener">catálogo del USGS</a>: los anteriores a 1993, los que faltan en los datos del SGC y los más recientes, que la página consulta al abrirse. Si un sismo está en los dos, se usa la ubicación del SGC.</p>
   <p>La cantidad por año no mide si hay más o menos actividad. Depende de cuántas estaciones había y de qué sismos se reportaron: el USGS casi solo registra aquí los de magnitud 4 o más. Las magnitudes mezclan escalas (ML, Mw, mb). Las fechas están en hora de Colombia.</p>
   <h3>Placa de Nazca</h3><p><a href="https://www.sciencebase.gov/catalog/item/5aa1b00ee4b0b1c392e86467" target="_blank" rel="noopener">Slab2, USGS</a> (Hayes y otros, 2018). Es un modelo, no una medición: aquí su profundidad puede variar unos ${nf(D.placa.error)} km. Las líneas van cada 20 km de profundidad.</p>
   <h3>Otras placas</h3><p>Límites: <a href="https://earthquake.usgs.gov/learn/plate-boundaries.kmz" target="_blank" rel="noopener">USGS, límites de placas</a>. La línea punteada es la falla del oriente andino, que separa el bloque Norandino, donde está el Tolima, del resto de Suramérica. Los colores suaves del terreno distinguen cada placa. Bajo Colombia, Slab2 solo tiene la placa de Nazca: la del Caribe se muestra solo en la superficie, sin inventar su profundidad.</p>
@@ -515,6 +524,7 @@ const refrescar = () => { REC = pasos(); paso_a(Math.min(paso_, REC.length - 1),
 opcional(traer(BASE + "activas.json").then(d => { hacerPlanos(d.f); SOLO = [...new Set(d.f.filter(f => f.az == null).map(f => f.n))]; refrescar(); }));
 opcional(Promise.all([traer(BASE + "region.json"), traer(BASE + "region_alt.bin", "arrayBuffer"), new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error("region")); i.src = BASE + "region.webp"; })])
   .then(([j, a, img]) => { hacerRegion({...j, alt: new Int16Array(a), img}); refrescar(); }));
-// the latest earthquakes, straight from USGS; without connection the saved copy stays
-recientes().then(() => { const id = Q[eleg]?.id; hacerBolas(); REC = pasos(); if (eleg >= 0) elegir(Q.findIndex(q => q.id === id)); paso_a(Math.min(paso_, REC.length - 1), false); textos(); aplicar(); barras(); }, e => console.warn("USGS en vivo:", e));
+// the latest earthquakes: SGC first, then USGS for what SGC does not have yet; without connection the saved copy stays
+const alDia = () => { const id = Q[eleg]?.id; hacerBolas(); REC = pasos(); if (eleg >= 0) elegir(Q.findIndex(q => q.id === id)); paso_a(Math.min(paso_, REC.length - 1), false); textos(); aplicar(); barras(); };
+delSgc().catch(e => console.warn("SGC:", e)).then(recientes).catch(e => console.warn("USGS en vivo:", e)).then(alDia);
 window.Sismos3D = {st, elegirFalla, buscarFalla, get FA() { return FA; }, get R() { return R; }, rend, cam, buscar, pantalla, paso_a, vista, elegir, dibujar, get Q() { return Q; }, fin: () => { if (anim) avanzar(anim.t0 + anim.ms); }};
