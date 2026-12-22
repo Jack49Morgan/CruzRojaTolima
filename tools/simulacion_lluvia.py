@@ -5,11 +5,11 @@ CHIRPS v2.0 diario, 0,05° (Climate Hazards Center, UCSB; satélite infrarrojo +
 que se quemaron en ella (llegada.webp), así la lluvia es la del terreno quemado y no la de un cuadro. Para comparar, el promedio
 de los mismos 10 días entre 1991 y 2020. No se corrige ni se rellena nada: un día sin dato deja el bloque sin valor.
 
-El servidor de CHIRPS no se puede leer desde la página, así que corre en GitHub Actions (simulacion-lluvia.yml).
+Los años viejos se piden a NOAA CoastWatch (ERDDAP), que tiene el mismo CHIRPS y entrega solo el recuadro; lo reciente, a UCSB.
+Los servidores no se pueden leer desde la página, así que corre en GitHub Actions (simulacion-lluvia.yml).
 Uso: python3 tools/simulacion_lluvia.py        (necesita numpy, pillow, rasterio)
 """
-import datetime as dt, json, sys, time, urllib.request
-from concurrent.futures import ThreadPoolExecutor, as_completed
+import datetime as dt, gzip, json, sys, time, urllib.parse, urllib.request
 from pathlib import Path
 import numpy as np
 import rasterio
@@ -17,7 +17,8 @@ import rasterio.windows
 from PIL import Image
 
 RAIZ = Path(__file__).resolve().parent.parent / "data/simulacion"
-BASE = "https://data.chc.ucsb.edu/products/CHIRPS-2.0/global_daily/"
+UCSB = "https://data.chc.ucsb.edu/products/CHIRPS-2.0/global_daily/tifs/p05/"
+ERDDAP = "https://coastwatch.pfeg.noaa.gov/erddap/griddap/chirps20GlobalDailyP05.csv?"      # el mismo CHIRPS, servido por NOAA CoastWatch
 R, G = 20037508.342789244, 0.05
 # evento: primer día de fuego y qué incendios cuentan (None = todos)
 EVENTOS = {"natagaima-2024": (dt.date(2024, 9, 10), None),
@@ -37,44 +38,44 @@ def pesos(ev, mun):
     s = sum(P.values()); return {k: v / s for k, v in P.items()}
 
 
-def dia(d, pp):
-    """Lluvia de un día para varios eventos con una sola lectura del archivo. pp = {evento: pesos}"""
-    K = [k for P in pp.values() for k in P]; c0, c1 = min(c for c, _ in K), max(c for c, _ in K); r0, r1 = min(r for _, r in K), max(r for _, r in K)
-    u = f"{BASE}cogs/p05/{d.year}/chirps-v2.0.{d:%Y.%m.%d}.cog"
-    for i in range(4):
+def baja(u):
+    for i in range(5):
         try:
-            with rasterio.Env(**GDAL), rasterio.open("/vsicurl/" + u) as s:
-                b = s.bounds; a = s.read(1, window=rasterio.windows.Window(c0 - round((b.left + 180) / G), r0 - round((50 - b.top) / G), c1 - c0 + 1, r1 - r0 + 1))
-            o = {}
-            for ev, P in pp.items():
-                v = np.array([a[r - r0, c - c0] for c, r in P], float); o[ev] = None if (v < 0).any() else float(v @ np.array(list(P.values())))
-            return o
+            with urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "Mozilla/5.0 (compatible; open-data-script)"}), timeout=180) as r: return r.read()
         except Exception as e:  # noqa: BLE001
-            if i == 3: print("sin dato", d, e, file=sys.stderr, flush=True); return dict.fromkeys(pp)
-            time.sleep(3 * (i + 1))
+            if getattr(e, "code", 0) == 404 or i == 4: print("sin dato", u[:160], e, file=sys.stderr, flush=True); return None
+            time.sleep(8 * (i + 1))
 
 
-GDAL = dict(GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR", CPL_VSIL_CURL_ALLOWED_EXTENSIONS=".cog,.tif", GDAL_HTTP_TIMEOUT=60, GDAL_HTTP_MAX_RETRY=3, GDAL_INGESTED_BYTES_AT_OPEN=65536)
+def periodo(d0, d1, P):
+    """{día: lluvia} entre dos fechas. ERDDAP corta el recuadro en su servidor; un día que no tenga se lee del archivo original de UCSB."""
+    c0, c1 = min(c for c, _ in P), max(c for c, _ in P); r0, r1 = min(r for _, r in P), max(r for _, r in P); X = {}
+    q = f"precip[({d0}T00:00:00Z):1:({d1}T00:00:00Z)][({50 - (r1 + .5) * G:.3f}):1:({50 - (r0 + .5) * G:.3f})][({(c0 + .5) * G - 180:.3f}):1:({(c1 + .5) * G - 180:.3f})]"
+    if d1 <= dt.date(2026, 5, 31):  # la copia de ERDDAP va atrasada varios meses
+        t = baja(ERDDAP + urllib.parse.quote(q, safe="():,"))
+        for l in (t or b"").decode().splitlines()[2:]:
+            f, la, lo, v = l.split(","); X.setdefault(dt.date.fromisoformat(f[:10]), {})[(int((float(lo) + 180) // G), int((50 - float(la)) // G))] = float(v) if v != "NaN" else -1
+    o = {}
+    for n in range((d1 - d0).days + 1):
+        d = d0 + dt.timedelta(n)
+        if d not in X:
+            z = baja(f"{UCSB}{d.year}/chirps-v2.0.{d:%Y.%m.%d}.tif.gz")
+            if z is None: o[d] = None; continue
+            with rasterio.MemoryFile(gzip.decompress(z)) as m, m.open() as s:
+                b = s.bounds; cc, rr = c0 - round((b.left + 180) / G), r0 - round((50 - b.top) / G)
+                a = s.read(1, window=rasterio.windows.Window(cc, rr, c1 - c0 + 1, r1 - r0 + 1))
+            X[d] = {k: float(a[k[1] - r0, k[0] - c0]) for k in P}
+        v = [X[d].get(k, -1) for k in P]; o[d] = None if min(v) < 0 else sum(x * w for x, w in zip(v, P.values()))
+    return o
 
 
 def main():
-    PP = {ev: pesos(ev, mun) for ev, (_, mun) in EVENTOS.items()}
-    # los 90 días de los dos eventos se cruzan casi todos: cada archivo se lee una sola vez
-    pide = {}
-    for ev, (ini, _) in EVENTOS.items():
-        for a in [ini.year, *range(1991, 2021)]:
-            for k in range(1, 91): pide.setdefault(dt.date(a, ini.month, ini.day) - dt.timedelta(k), []).append(ev)
-    V, t0 = {}, time.time()
-    with ThreadPoolExecutor(24) as ex:
-        F = {ex.submit(dia, d, {e: PP[e] for e in evs}): d for d, evs in sorted(pide.items(), reverse=True)}
-        for n, f in enumerate(as_completed(F), 1):
-            V[F[f]] = f.result()
-            if n % 100 == 0: print(n, "de", len(F), "días,", round(time.time() - t0), "s", flush=True)
     for ev, (ini, mun) in EVENTOS.items():
-        def bloques(a):
-            v = [V[dt.date(a, ini.month, ini.day) - dt.timedelta(90 - k)][ev] for k in range(90)]
-            return [None if None in v[i:i + 10] else sum(v[i:i + 10]) for i in range(0, 90, 10)]
-        B = {a: bloques(a) for a in [ini.year, *range(1991, 2021)]}; P = PP[ev]
+        P = pesos(ev, mun); B = {}
+        for a in [ini.year, *range(1991, 2021)]:
+            d0 = dt.date(a, ini.month, ini.day); V = periodo(d0 - dt.timedelta(90), d0 - dt.timedelta(1), P)
+            v = [V[d0 - dt.timedelta(90 - k)] for k in range(90)]
+            B[a] = [None if None in v[i:i + 10] else sum(v[i:i + 10]) for i in range(0, 90, 10)]; print(ev, a, B[a], flush=True)
         ref = [[B[a][i] for a in range(1991, 2021) if B[a][i] is not None] for i in range(9)]
         print(ev, len(P), "celdas", B[ini.year], [len(x) for x in ref])
         if None in B[ini.year] or min(map(len, ref)) < 28: print("incompleto: no se escribe", file=sys.stderr); continue
