@@ -6,7 +6,7 @@
 // · Trees: Censo de Arbolado urbano de Ibagué (datos.gov.co am4p-tz7w, tools/ibague_vivo_arboles.py): real place, height,
 //   trunk and crown of each tree, drawn with the shape of its species (round, umbrella, cone, araucaria, tall palm, clump palm,
 //   shrub), all in greens like Living DC. arboles.bin (IVA2).
-// · Ground: every wall foot and tree stands on the SAME terrain tiles the map drapes (Mapzen terrarium z13, read here and
+// · Ground: every wall foot and tree stands on the SAME terrain tiles the map drapes (relieve.js z13, read here and
 //   sampled bilinearly like MapLibre), so nothing floats (Jack 2026-12-18 "the trees and buildings are floating").
 // Local metres east/north/up from the origin in comuna1.json ("o", "h0").
 "use strict";
@@ -35,18 +35,16 @@ const IVCiudad = (() => {
     else for (let i = 1; i + 1 < idx.length; i++) out.push(idx[0], idx[i], idx[i + 1]);   // fallback: fan
     return out;
   }
-  // ---- terrain: the terrarium tiles the map uses as raster-dem (maxzoom 13) ----
-  const DEMZ = 13, DEMURL = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png";
+  // ---- terrain: the relieve.js tiles the map uses as raster-dem (maxzoom 13) ----
+  const DEMZ = 13;
   async function suelo(lon0, lat0, x0, y0, x1, y1){
     const KX = 111320 * Math.cos(lat0 * Math.PI / 180), n = 2 ** DEMZ;
     const tx = lon => (lon + 180) / 360 * n, ty = lat => { const r = lat * Math.PI / 180; return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n; };
     const ax = Math.floor(tx(lon0 + x0 / KX)), bx = Math.floor(tx(lon0 + x1 / KX)), ay = Math.floor(ty(lat0 + y1 / KY)), by = Math.floor(ty(lat0 + y0 / KY));
     const W = (bx - ax + 1) * 256, H = (by - ay + 1) * 256, E = new Float32Array(W * H);
-    const cv = document.createElement("canvas"); cv.width = cv.height = 256; const cx = cv.getContext("2d", {willReadFrequently:true});
     for (let X = ax; X <= bx; X++) for (let Y = ay; Y <= by; Y++) {
-      const r = await fetch(DEMURL.replace("{z}", DEMZ).replace("{x}", X).replace("{y}", Y)); const im = await createImageBitmap(await r.blob());
-      cx.drawImage(im, 0, 0); const px = cx.getImageData(0, 0, 256, 256).data;
-      for (let j = 0; j < 256; j++) for (let i = 0; i < 256; i++) { const k = (j * 256 + i) * 4; E[((Y - ay) * 256 + j) * W + (X - ax) * 256 + i] = px[k] * 256 + px[k + 1] + px[k + 2] / 256 - 32768; }
+      const h = await Relieve.tile(DEMZ, X, Y); if (!h) throw new Error("No se pudo leer el relieve");
+      for (let j = 0; j < 256; j++) E.set(h.subarray(j * 256, j * 256 + 256), ((Y - ay) * 256 + j) * W + (X - ax) * 256);
     }
     return (x, y) => {   // metres east/north of lon0/lat0 -> metres above sea level
       let u = (tx(lon0 + x / KX) - ax) * 256, w = (ty(lat0 + y / KY) - ay) * 256;

@@ -20,8 +20,8 @@
     {id:"claro", n:"Claro (póster)", t:ESRI + "Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", a:"Mapa base: Esri", z:16},
     {id:"topo", n:"Topográfico", t:ESRI + "World_Topo_Map/MapServer/tile/{z}/{y}/{x}", a:"Mapa base: Esri", z:19},
   ];
-  const TERRAIN = {type:"raster-dem", tiles:["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"], encoding:"terrarium", tileSize:256, maxzoom:13,   // 13 (~19 m) is plenty for 1.3× relief and halves the tiles to fetch
-    attribution:'Relieve: <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Mapzen/AWS Terrain Tiles</a>'};
+  // relief: relieve.js (best DEM available at each place), up to the finest level it has
+  const TERRAIN = () => Relieve.fuente(Relieve.zmax());
   const ML = "vendor/maplibre-gl-5.24.1/maplibre-gl";
   const MAX_TILES = 36, MAX_FEATS = matchMedia("(pointer:coarse)").matches ? 45000 : 90000;
   // same estimate as Análisis (Google publishes no heights): 3 to 10 m from the roof area
@@ -116,8 +116,8 @@
     if (innerWidth < 600) box.classList.add("min"), box.querySelector(".e3pt span").textContent = "▸";
   }
   function layers(){ if (!m.isStyleLoaded()) return m.once("idle", layers);
-    if (!m.getSource("dem")) { m.addSource("dem", TERRAIN); m.setTerrain({source:"dem", exaggeration:(typeof Modelo3D !== "undefined" && m && Modelo3D.activo(m)) ? 1 : EXAG}); }
-    if (!m.getSource("hs")) { m.addSource("hs", TERRAIN); m.addLayer({id:"hs", type:"hillshade", source:"hs", paint:{"hillshade-exaggeration":.3, "hillshade-shadow-color":"#3a2f26"}}); }
+    if (!m.getSource("dem")) { m.addSource("dem", TERRAIN()); m.setTerrain({source:"dem", exaggeration:(typeof Modelo3D !== "undefined" && m && Modelo3D.activo(m)) ? 1 : EXAG}); }
+    if (!m.getSource("hs")) { m.addSource("hs", TERRAIN()); m.addLayer({id:"hs", type:"hillshade", source:"hs", paint:{"hillshade-exaggeration":.3, "hillshade-shadow-color":"#3a2f26"}}); }
     if (!m.getSource("edif")) m.addSource("edif", {type:"geojson", data:FC});
     if (!m.getLayer("edif")) m.addLayer({id:"edif", type:"fill-extrusion", source:"edif", paint:{
       "fill-extrusion-color":["interpolate", ["linear"], ["get", "h"], ...RAMP.flat()],
@@ -383,7 +383,7 @@
     if (feats.length >= MAX_FEATS) partes.push("<b>Muchas edificaciones:</b> acérquese o recorte un área.");
     if (!SRC.cat && !SRC.huellas) partes.push("Las dos fuentes están apagadas (menú 🏠 Edificaciones).");
     else if (!feats.length && !cargando) partes.push("No hay edificaciones en esta zona.");
-    note.innerHTML = partes.filter(Boolean).join(" ") + `<br>Fuentes: ${SRC.cat ? "Observatorio Catastral MIVUC (Alcaldía de Ibagué), " : ""}${SRC.huellas ? "Google Open Buildings, Microsoft y OpenStreetMap (Overture Maps) · " : ""}relieve exagerado ${EXAG.toLocaleString("es-CO")}×`;
+    note.innerHTML = partes.filter(Boolean).join(" ") + `<br>Fuentes: ${SRC.cat ? "Observatorio Catastral MIVUC (Alcaldía de Ibagué), " : ""}${SRC.huellas ? "Google Open Buildings, Microsoft y OpenStreetMap (Overture Maps) · " : ""}${Relieve.corto()}, a su altura real`;
     if (!el.querySelector(".e3ep").hidden) estadoMenu();
   }
 
@@ -618,7 +618,7 @@
     // caption: when it was taken and the source (written by the user in the preview)
     if (T.pie) { ctx.font = F(10.5, 600); ctx.textAlign = "left"; const pw = Math.min(ctx.measureText(T.pie).width, cv.width * .6);
       ctx.fillStyle = "#ffffffe6"; ctx.fillRect(0, cv.height - 34 * k, pw + 20 * k, 17 * k); ctx.fillStyle = "#111"; ctx.fillText(T.pie, 10 * k, cv.height - 21.5 * k, cv.width * .6); }
-    ctx.fillStyle = "#ffffffd0"; ctx.font = F(9); ctx.textAlign = "right"; const src = "Relieve: Mapzen/AWS · Edificaciones: Google, Microsoft, OpenStreetMap · Mapa base: " + (BASES.find(x => x.id === base)?.a || "").replace(/<[^>]+>/g, "");
+    ctx.fillStyle = "#ffffffd0"; ctx.font = F(9); ctx.textAlign = "right"; const src = Relieve.corto() + " · Edificaciones: Google, Microsoft, OpenStreetMap · Mapa base: " + (BASES.find(x => x.id === base)?.a || "").replace(/<[^>]+>/g, "");
     const tw = ctx.measureText(src).width; ctx.fillRect(cv.width - tw - 16 * k, cv.height - 16 * k, tw + 16 * k, 16 * k); ctx.fillStyle = "#333"; ctx.fillText(src, cv.width - 8 * k, cv.height - 5 * k);
     return {cv, titulo};
   }
