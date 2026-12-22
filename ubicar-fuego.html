@@ -11,12 +11,13 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="vendor/supabase-2.118.0.min.js"></script>
 <script src="incstore.js?v=44"></script>
+<script src="relieve.js?v=1"></script>
 <script src="mivuc.js?v=6"></script>
 <script src="wa.js?v=1"></script>
 <!--
   🔭 Ubicar fuego (line of sight / ray casting, like a fire lookout tower).
   The phone gives the direction (compass) and the tilt the back camera points at; from a fixed observation point (tapped on the
-  orthophoto, plus height above ground) a line is cast over the terrain (Mapzen/AWS Terrain Tiles, terrarium z13 ≈ 19 m, earth curvature
+  orthophoto, plus height above ground) a line is cast over the terrain (relieve.js, z13 ≈ 19 m, earth curvature
   + refraction k = 0.13) and the first slope it touches is the fire. The compass error is removed by aiming once at a known landmark
   (calibration per observation point, kept in this browser). A second line (shared link from another place) crosses the first.
   NASA FIRMS / GOES focos (focos.json, same as firms.js) near the visible part of the line can be used as the point.
@@ -179,7 +180,7 @@ details summary{cursor:pointer;font-weight:600;font-size:13px}
       <p class="hint">Con su cuenta no hace falta: todo se guarda solo. «Enlace con todas» sirve para pasar las líneas a otra persona; el GeoJSON descargado se puede volver a abrir aquí con 📂.</p></details>
     </section>
 
-    <p class="hint">Relieve: Terrain Tiles (AWS / Mapzen, ~19 m; no incluye árboles ni edificios). Se considera la curvatura de la Tierra y la refracción del aire. Focos de calor: NASA FIRMS y GOES. Todo queda guardado solo en este navegador.</p>
+    <p class="hint">Relieve: modelo de terreno del IGAC (a ~10 m) en los municipios que lo tienen, Copernicus GLO-30 (30 m) en el resto del Tolima y Mapzen/AWS (SRTM) más lejos. El de Copernicus puede incluir en parte la altura de los árboles. Se considera la curvatura de la Tierra y la refracción del aire. Focos de calor: NASA FIRMS y GOES. Todo queda guardado solo en este navegador.</p>
     <footer class="copyright">© 2026 Cruz Roja Colombiana, Seccional Tolima. Todos los derechos reservados.</footer>
   </div>
 </div>
@@ -235,19 +236,13 @@ const DECL = -7.7;
 const SIG = {b:[5, 1.2], e:[1, 0.4]};
 const KREF = 0.13, RT = 6371000;   // refraction coefficient, earth radius
 
-// ---------- terrain: Terrain Tiles terrarium, z13 (~19 m) up to 40 km, z12 (~38 m) farther; bilinear ----------
-const DZ = 13, DEMURL = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/";
+// ---------- terrain: relieve.js (best DEM at each place), z13 (~19 m) up to 40 km, z12 (~38 m) farther; bilinear ----------
+const DZ = 13;
 const tiles = new Map();
 const tileXY = (lat, lon, z = DZ) => { const n = 2 ** z, x = (lon + 180) / 360 * n, s = Math.sin(rad(lat));
   return [x, (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n]; };
 function loadTile(z, x, y){ const k = z + "/" + x + "/" + y;
-  if (!tiles.has(k)) tiles.set(k, new Promise((ok, no) => { const im = new Image(); im.crossOrigin = "anonymous";
-    im.onload = () => { const c = document.createElement("canvas"); c.width = c.height = 256; const g = c.getContext("2d", {willReadFrequently:true});
-      g.drawImage(im, 0, 0); const d = g.getImageData(0, 0, 256, 256).data, a = new Float32Array(65536);
-      for (let i = 0; i < 65536; i++) a[i] = d[i * 4] * 256 + d[i * 4 + 1] + d[i * 4 + 2] / 256 - 32768;
-      tiles.set(k, a); ok(a); };
-    im.onerror = () => { tiles.delete(k); no(new Error("No se pudo leer el relieve")); };
-    im.src = `${DEMURL}${z}/${x}/${y}.png`; }));
+  if (!tiles.has(k)) tiles.set(k, Relieve.tile(z, x, y).then(a => { if (!a) { tiles.delete(k); throw new Error("No se pudo leer el relieve"); } tiles.set(k, a); return a; }));
   return tiles.get(k); }
 async function ensure(pts){ const need = new Set();
   for (const [la, lo, z = DZ] of pts) { const [x, y] = tileXY(la, lo, z); need.add(z + "/" + Math.floor(x) + "/" + Math.floor(y));
@@ -394,7 +389,8 @@ $("#gpsBtn").onclick = () => navigator.geolocation?.getCurrentPosition(p => map.
   () => mapMsg("No se pudo leer el GPS"), {enableHighAccuracy:true, timeout:15000});
 
 // eye position of the current point (absolute m)
-async function eyeOf(o){ if (o.g == null) { await ensure([[o.lat, o.lon]]); o.g = elev(o.lat, o.lon); saveObs(); } return {lat:o.lat, lon:o.lon, eye:o.g + o.h}; }
+// gv: version of the relief the saved ground height came from (2 = relieve.js); older ones are read again
+async function eyeOf(o){ if (o.g == null || o.gv !== 2) { await ensure([[o.lat, o.lon]]); o.g = elev(o.lat, o.lon); o.gv = 2; saveObs(); } return {lat:o.lat, lon:o.lon, eye:o.g + o.h}; }
 
 // ---------- 2. reference points + calibration ----------
 let refEd = null, refMk = null;
@@ -820,8 +816,8 @@ function v3caja(){ const ls = v3 ? v3lineas() : (lines.length ? [lines[0]] : [])
     for (const p of [[l.lat, l.lon], dest(l.lat, l.lon, norm(l.b - 3), L), dest(l.lat, l.lon, l.b, L), dest(l.lat, l.lon, norm(l.b + 3), L)]) { w = Math.min(w, p[1]); e = Math.max(e, p[1]); so = Math.min(so, p[0]); no = Math.max(no, p[0]); } }
   if (w > e) return null; const m = 3000 / 111320, mx = m / Math.cos(rad((so + no) / 2));
   return [+(w - mx).toFixed(4), +(so - m).toFixed(4), +(e + mx).toFixed(4), +(no + m).toFixed(4)]; }
-const v3satSrc = bb => ({type:"raster", tiles:[ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}"], tileSize:256, maxzoom:17, attribution:"Imágenes © Esri, Vantor (Maxar), Airbus · Relieve: Terrain Tiles (AWS/Mapzen)"});
-const v3demSrc = bb => ({type:"raster-dem", tiles:[DEMURL + "{z}/{x}/{y}.png"], encoding:"terrarium", tileSize:256, maxzoom:13});
+const v3satSrc = bb => ({type:"raster", tiles:[ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}"], tileSize:256, maxzoom:17, attribution:"Imágenes © Esri, Vantor (Maxar), Airbus"});
+const v3demSrc = bb => Relieve.fuente(13);
 // (no box any more: relief and imagery load only where the camera looks, e.g. along the line up to 400 km from the eye)
 function v3relieve(){ return; const M = v3.map, bb = v3caja(); if (String(bb) === String(v3.caja)) return; v3.caja = bb;
   M.setTerrain(null); M.removeLayer("sat"); M.removeSource("sat"); M.removeSource("dem");

@@ -1,5 +1,5 @@
 /* 🔥 Simulación de incendios forestales (simulacion-incendio.html?ev=natagaima-2024 | san-luis-2026).
-   MapLibre (vendor) + Terrarium relief at true height (1×) + Esri imagery. One custom WebGL layer (capaFuego) draws, in this
+   MapLibre (vendor) + relief (relieve.js) at true height (1×) + Esri imagery. One custom WebGL layer (capaFuego) draws, in this
    order: the burned ground and the fire front (llegada-<fuego>.png = minute the fire reached each 20 m pixel, on its own mesh
    from relieve-<fuego>.png), the GOES pixels, the VIIRS detections, and smoke + sparks.
    What is measured and what is illustration: the detections, energy (FRP), burned area, weather, relief and earthquake are
@@ -380,7 +380,7 @@ function textos(){
     <li><b>Energía del fuego</b>: ${J.sat === "goes16" ? "GOES-16" : "GOES-19"}, cada 10 minutos (${nf(J.goes_img)} imágenes), producto FDC de <a href="https://registry.opendata.aws/noaa-goes/" target="_blank" rel="noopener">NOAA</a>. Es la potencia que irradia el fuego en megavatios.</li>
     <li><b>Área y severidad</b>: diferencia del índice NBR entre imágenes Sentinel-2 (Copernicus) de antes y después, con los umbrales del USGS.</li>
     <li><b>Tiempo atmosférico</b>: ERA5 (ECMWF, Copernicus) por hora y estaciones del <a href="https://www.datos.gov.co" target="_blank" rel="noopener">IDEAM</a>. ${J.sismo ? "El IDEAM no tiene publicados datos del Tolima entre el 1 y el 11 de agosto de 2026; por eso el día 10 solo hay ERA5." : "Se usan Mesa de Pole y Valle de San Juan; otras estaciones traen la hora corrida en esos días y se dejaron por fuera."}</li>
-    <li><b>Relieve</b>: Terrarium (AWS), a altura real. <b>Cobertura</b>: ESA WorldCover 2021. <b>Fondo</b>: Esri World Imagery. <b>Lugares</b>: OpenStreetMap.</li></ul>
+    <li><b>Relieve</b>: Copernicus DEM GLO-30 (30 m), a altura real. <b>Cobertura</b>: ESA WorldCover 2021. <b>Fondo</b>: Esri World Imagery. <b>Lugares</b>: OpenStreetMap.</li></ul>
     <p><b>Qué es estimado</b></p><ul>
     <li>La hora en que el fuego llegó a cada punto se calcula con los focos VIIRS más cercanos (método de Parks, 2014). VIIRS pasa pocas veces al día: entre un paso y otro, el avance se reparte según la energía que midió GOES. No es un modelo de propagación.</li>
     <li>Los colores del terreno muestran el tiempo desde que llegó el fuego: amarillo (menos de media hora), naranja (hasta dos horas), rojo (hasta unas ocho) y luego quemado.</li>
@@ -399,7 +399,7 @@ function textos(){
 
 // ---------- map ----------
 function mapa(){
-  const E = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", T = {type:"raster-dem", tiles:["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"], encoding:"terrarium", tileSize:256, maxzoom:13, attribution:"Relieve: Mapzen / AWS"};
+  const E = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", T = Relieve.fuente(13);
   const [w, s, e, n] = J.s2.o, q = [[w, n], [e, n], [e, s], [w, s]];
   m = new maplibregl.Map({container:"map", style:{version:8, sources:{sat:{type:"raster", tiles:[E], tileSize:256, maxzoom:17, attribution:"Imágenes © Esri, Vantor, Earthstar Geographics"}, dem:T, som:T,
       antes:{type:"image", url:DIR + "antes.webp", coordinates:q}, despues:{type:"image", url:DIR + "despues.webp", coordinates:q}},

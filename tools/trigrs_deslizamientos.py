@@ -7,7 +7,7 @@ el factor de seguridad (FS) de una ladera infinita. FS < 1 = la ladera puede fal
 
 Corre en GitHub Actions (.github/workflows/trigrs.yml). Para cada pedido pendiente en public.deslizamiento_trigrs
 (supabase/deslizamiento-trigrs.sql; clave = evento vinculado o "op-<plan>"), y cada 6 h durante las 24 h siguientes:
-  1. recorta el DEM (Copernicus GLO-30, 1" ≈ 30 m; otro DEM con VIENTO_DEM_URL) y calcula la pendiente,
+  1. recorta el DEM (IGAC donde haya, si no Copernicus GLO-30, en celdas de 1" ≈ 30 m; otro DEM con VIENTO_DEM_URL) y calcula la pendiente,
   2. suelo: textura de SoilGrids 250 m (ISRIC) -> 4 grupos con parámetros típicos (cohesión, fricción, Ks, porosidad);
      cobertura ESA WorldCover -> cohesión de raíces; profundidad del suelo según la pendiente (más empinado = más delgado),
   3. humedad inicial: humedad del suelo 0-81 cm de Open-Meteo relativa a su máximo de 92 días (la misma idea de la capa
@@ -27,6 +27,8 @@ try:
     import numpy as np
 except ImportError:          # el paso --revisar del Action no necesita numpy
     np = None
+if np:
+    import dem_sat               # relieve del sitio, con los modelos del IGAC
 
 SB = os.environ.get("SUPABASE_URL", "https://hxwntvubhxahzsfhxgav.supabase.co")
 KEY = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "")
@@ -258,8 +260,9 @@ def calcular(lat, lon, radio_km=3.0, trabajo=None, sigue=lambda: True):
     t_ini = time.time()
 
     # 1. DEM y pendiente (gdaldem con escala grados -> metros)
-    srcs = [DEM_URL] if DEM_URL else copernicus_tiles(G1.w, G1.s, G1.e, G1.n)
-    dem_src = "DEM propio (" + os.path.basename(urllib.parse.urlparse(DEM_URL).path) + ")" if DEM_URL else "Copernicus GLO-30 (30 m)"
+    ig = None if DEM_URL else dem_sat.igac_tif(G1.w, G1.s, G1.e, G1.n, tmp)
+    srcs = [DEM_URL] if DEM_URL else [ig[0]] if ig else copernicus_tiles(G1.w, G1.s, G1.e, G1.n)
+    dem_src = "DEM propio (" + os.path.basename(urllib.parse.urlparse(DEM_URL).path) + ")" if DEM_URL else ig[1] if ig else "Copernicus GLO-30 (30 m)"
     vrt = os.path.join(tmp, "dem_src.vrt")
     sh("gdalbuildvrt", "-q", "-overwrite", vrt, *srcs)
     dem1 = G1.warp(vrt, os.path.join(tmp, "dem1.tif"), "bilinear", "Float32", ("-dstnodata", "-9999"))
