@@ -12,8 +12,9 @@ jobs:
       - uses: actions/checkout@v4
       - run: pip install -q "shapely>=2" numpy
       - run: python3 tools/sismos3d_datos.py sismos
+      - run: python3 tools/sismos3d_datos.py tablero
       - run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/sismos3d/sismos.json
+          git add data/sismos3d/sismos.json data/sismos-sgc.json
           git diff --cached --quiet || (git commit -m "Actualizar sismos 3D" && git pull --rebase && git push)

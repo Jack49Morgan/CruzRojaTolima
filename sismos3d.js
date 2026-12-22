@@ -48,12 +48,21 @@ const dentro = (lon, lat) => borde.some(r => { let c = false;
     if ((yi > lat) !== (yj > lat) && lon < (xj - xi) * (lat - yi) / (yj - yi) + xi) c = !c; }
   return c; });
 
-// ---------------------------------------------------------------- earthquakes: saved copy + the latest from USGS
+// ---------------------------------------------------------------- earthquakes: saved copy + the latest from SGC (sgc-sismos.js) and USGS
 const fila = q => ({id: q[0], lon: q[1], lat: q[2], prof: q[3], mag: q[4], t: q[5], tipo: q[6], lugar: q[7], sgc: q[8] === "S",
   us: q[8] === "S" ? q[9] : q[0], usMag: q[10], usTipo: q[11], dentro: dentro(q[1], q[2])});
 let Q = D.sis.q.map(fila).sort((a, b) => a.t - b.t);
 const T0 = D.sis.desde + 5 * 3600, ahora = () => Math.floor(Date.now() / 1000);
-let T1 = Math.max(ahora(), Q.at(-1)?.t || 0), enVivo = false;
+let T1 = Math.max(ahora(), Q.at(-1)?.t || 0), enVivo = false, cargado = null;
+// what the team loaded from SGC's own feed: SGC's current solution replaces the saved row of the same earthquake, which keeps its USGS data
+async function delSgc() {
+  const [v, c] = await Promise.all([SgcSismos.vivos(D.sis.desde, ahora() + 3600), SgcSismos.cargado()]);
+  const n = v.filter(q => q.mag >= D.sis.mmin && q.dep != null && q.lon >= W && q.lon <= E && q.lat >= S && q.lat <= N);
+  const viejo = SgcSismos.buscador(Q), usados = new Set();
+  const filas_ = n.map(q => { const o = viejo(q), us = o && !usados.has(o) ? o : null; if (o) usados.add(o);
+    return fila([q.id, q.lon, q.lat, q.dep, q.mag, q.t, q.mt, us?.dentro && us.lugar || q.place, "S", us?.us, us && (us.sgc ? us.usMag : us.mag), us && (us.sgc ? us.usTipo : us.tipo)]); });
+  Q = [...Q.filter(q => !usados.has(q)), ...filas_].sort((a, b) => a.t - b.t); cargado = c; T1 = ahora();
+}
 async function recientes() {
   const ini = D.sis.hasta - 45 * 86400, u = "https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&eventtype=earthquake"
     + `&minmagnitude=${D.sis.mmin}&minlatitude=${S}&maxlatitude=${N}&minlongitude=${W}&maxlongitude=${E}&starttime=${new Date(ini * 1000).toISOString().slice(0, 19)}`;
@@ -173,14 +182,14 @@ const cara = poner(new T.Mesh(geo({position: [new Float32Array(12), 3]}, [0, 1, 
 cara.visible = false;
 
 // ---- earthquakes: one sphere-shaded point each
-const SISV = `attribute float aMag, aT, aIn, aCl; uniform float uPx, uT0, uT1, uMin, uBrillo, uCerca, uEleg; uniform float uOn[5]; uniform vec3 uCols[5]; attribute float aI;
+const SISV = `attribute float aMag, aT, aIn, aCl; uniform float uPx, uT0, uT1, uMin, uBrillo, uAtras, uCerca, uEleg; uniform float uOn[5]; uniform vec3 uCols[5]; attribute float aI;
   varying vec3 vC; varying float vA, vN, vR;
   void main(){ vec4 m = viewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * m;
     float r = .85 * pow(1.62, aMag - 2.5), d = -m.z; bool ver = aT <= uT1 && aT >= uT0 && aMag >= uMin - .001 && (aIn > .5 || uTodo > .5) && !quitado(position.xz);
     int k = int(aCl + .5); float on = 1.; vec3 c = uCols[0];
     for (int i = 0; i < 5; i++) if (i == k) { on = uOn[i]; c = uCols[i]; }
     if (on < .5) ver = false;
-    vN = uBrillo > 0. ? clamp(1. - (uT1 - aT) / uBrillo, 0., 1.) : 0.;
+    vN = uBrillo > 0. ? clamp(1. - (uAtras > .5 ? aT - uT0 : uT1 - aT) / uBrillo, 0., 1.) : 0.;
     float s = max(2. * r * uPx / d, 5. * float(${PXMAX})); s *= 1. + vN * .9; if (abs(aI - uEleg) < .5) s *= 1.25;
     // in the section, what is far behind the cut is dimmed
     vA = uCorte.w > .5 && uCerca > 0. ? mix(1., .22, smoothstep(uCerca, uCerca + 8., uCorte.z - dot(position.xz, uCorte.xy))) : 1.;
@@ -190,7 +199,7 @@ const SISF = `uniform float uPase; varying vec3 vC; varying float vA, vN, vR;
     float l = .5 + .6 * max(0., dot(n, normalize(vec3(-.45,.6,.65)))), sp = pow(max(0., dot(n, normalize(vec3(-.3,.45,.85)))), 26.) * .35;
     vec3 c = vC * l + sp + vN * .28; float b = 1. - smoothstep(1. - 3. / vR, 1., sqrt(r2));
     gl_FragColor = vec4(c, vA * b * uPase); }`;
-const uS = {uPx: {value: 1}, uT0: {value: 0}, uT1: {value: 1}, uMin: {value: 0}, uBrillo: {value: 0}, uCerca: {value: 0}, uEleg: {value: -1},
+const uS = {uPx: {value: 1}, uT0: {value: 0}, uT1: {value: 1}, uMin: {value: 0}, uBrillo: {value: 0}, uAtras: {value: 1}, uCerca: {value: 0}, uEleg: {value: -1},
   uOn: {value: [1, 1, 1, 1, 1]}, uCols: {value: CLASES.map(c => { const k = parseInt(c[2].slice(1), 16); return new T.Vector3((k >> 16) / 255, (k >> 8 & 255) / 255, (k & 255) / 255); })}};
 let bolas = [];
 function hacerBolas() {
@@ -297,11 +306,14 @@ function cortarRegion() {
 }
 
 // ---------------------------------------------------------------- state
-const E0 = {vista: "3d", capas: {relieve: true, placa: true, volcanes: true, fallas: false, nombres: true, vecinos: false, region: true}, t: 1, sube: 70, corte: 165, rumbo: 110, min: D.sis.mmin};
+const E0 = {vista: "3d", capas: {relieve: true, placa: true, volcanes: true, fallas: false, nombres: true, vecinos: false, region: true}, t: 1, atras: true, sube: 70, corte: 165, rumbo: 110, min: D.sis.mmin};
 const st = structuredClone(E0); let eleg = -1, sucio = true, anim = null, tocando = null, paso_ = 0;
 const pedir = () => { sucio = true; };
-const visible = q => (q.dentro || st.capas.vecinos) && q.mag >= st.min - 1e-3 && uS.uOn.value[claseDe(q.prof)] && q.t <= tAct();
-const tAct = () => T0 + (T1 - T0) * st.t;
+const visible = q => (q.dentro || st.capas.vecinos) && q.mag >= st.min - 1e-3 && uS.uOn.value[claseDe(q.prof)] && enTiempo(q);
+// st.t: part of the record already shown, 0 to 1. The playback starts today and goes back in time (Jack, 2026-12-22); st.atras = false plays it from the oldest
+const tAct = () => st.atras ? T1 - (T1 - T0) * st.t : T0 + (T1 - T0) * st.t;
+const enTiempo = q => st.atras ? q.t >= tAct() : q.t <= tAct();
+const ventana = () => { const d = (tAct() - T0) / 86400; uS.uAtras.value = +st.atras; uS.uT0.value = st.atras ? d - .01 : 0; uS.uT1.value = st.atras ? (T1 - T0) / 86400 + .01 : d + .01; };
 
 function aplicarCorte() {
   const on = st.corte < 164.5, a = st.rumbo * Math.PI / 180, dx = Math.sin(a), dz = -Math.cos(a);   // direction of the section line
@@ -320,16 +332,16 @@ function aplicar() {
   for (const b of bolas) b.material.depthTest = st.vista !== "mapa"; bolas[1].visible = st.vista !== "mapa"; bolas[0].renderOrder = st.vista === "mapa" ? 6 : 3.5;
   conos.visible = st.capas.volcanes; for (const v of volcanes) { v.o.position.y = v.y + 1.7 + st.sube; }
   if (fallas) fallas.visible = st.capas.fallas; if (planos) planos.visible = trazas.visible = st.capas.fallas;
-  uS.uMin.value = st.min; uS.uT1.value = (tAct() - T0) / 86400 + .01; aplicarCorte();
+  uS.uMin.value = st.min; ventana(); aplicarCorte();
   for (const v of volcanes) { const c = U.uCorte.value; v.oculto = c.w > .5 && X(v.lon) * c.x + Z(v.lat) * c.y > c.z; v.o.visible = !v.oculto; }
-  $("#oSube").textContent = st.sube ? `${st.sube} km` : "en su sitio"; $("#sub1").value = st.sube; $("#corte").value = st.corte; $("#rumbo").value = st.rumbo; $("#tiempo").value = Math.round(st.t * 1000);
+  $("#oSube").textContent = st.sube ? `${st.sube} km` : "en su sitio"; $("#sub1").value = st.sube; $("#corte").value = st.corte; $("#rumbo").value = st.rumbo; $("#tiempo").value = Math.round(st.t * 1000); $("#tiempo").dir = st.atras ? "rtl" : "ltr"; $("#orden").textContent = st.atras ? "De reciente a antiguo" : "De antiguo a reciente";
   $$("[data-c]").forEach(b => b.setAttribute("aria-pressed", String(st.capas[b.dataset.c]))); $$("[data-v]").forEach(b => b.setAttribute("aria-pressed", String(st.vista === b.dataset.v)));
   $$("#lMag button").forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.m === st.min)));
   contar(); pedir();
 }
 function contar() {
-  const v = Q.filter(visible), n = v.length; $("#cuenta").textContent = `${nf(n)} ${n === 1 ? "sismo" : "sismos"} hasta ${st.t >= 1 ? "hoy" : fecha(tAct())}`;
-  $$("#lProf button").forEach((b, k) => { b.setAttribute("aria-pressed", String(!!uS.uOn.value[k])); b.lastChild.textContent = nf(Q.filter(q => claseDe(q.prof) === k && (q.dentro || st.capas.vecinos) && q.mag >= st.min - 1e-3 && q.t <= tAct()).length); });
+  const v = Q.filter(visible), n = v.length; $("#cuenta").textContent = `${nf(n)} ${n === 1 ? "sismo" : "sismos"} ${st.atras ? `desde ${st.t >= 1 ? local(T0).getUTCFullYear() : `el ${fecha(tAct())}`} hasta hoy` : `hasta ${st.t >= 1 ? "hoy" : `el ${fecha(tAct())}`}`}`;
+  $$("#lProf button").forEach((b, k) => { b.setAttribute("aria-pressed", String(!!uS.uOn.value[k])); b.lastChild.textContent = nf(Q.filter(q => claseDe(q.prof) === k && (q.dentro || st.capas.vecinos) && q.mag >= st.min - 1e-3 && enTiempo(q)).length); });
 }
 
 // ---------------------------------------------------------------- camera
@@ -439,17 +451,19 @@ function saltar(d) { const g = Q.map((q, i) => i).filter(i => visible(Q[i])).sor
 
 // ---------------------------------------------------------------- time
 let jugando = null;
-function jugar(t) { const dt = Math.min(100, t - (jugando.u || t)); jugando.u = t; st.t = Math.min(1, st.t + dt / 24000); uS.uBrillo.value = (T1 - T0) / 86400 * .035; uS.uT1.value = (tAct() - T0) / 86400; $("#tiempo").value = Math.round(st.t * 1000);
+function jugar(t) { const dt = Math.min(100, t - (jugando.u || t)); jugando.u = t; st.t = Math.min(1, st.t + dt / 24000); uS.uBrillo.value = (T1 - T0) / 86400 * .035; ventana(); $("#tiempo").value = Math.round(st.t * 1000);
   if (t - (jugando.c || 0) > 120) { jugando.c = t; contar(); barras(); } if (st.t >= 1) parar(); pedir(); }
 function parar() { jugando = null; uS.uBrillo.value = 0; $("#play").textContent = "▶ Ver en el tiempo"; barras(); aplicar(); }
 $("#play").onclick = () => { if (jugando) return parar(); if (st.t >= .999) st.t = 0; jugando = {}; $("#play").textContent = "⏸ Pausa"; };
+// the other order starts again from its own beginning if it was playing
+$("#orden").onclick = () => { st.atras = !st.atras; if (jugando) st.t = 0; else st.t = 1; aplicar(); barras(); };
 $("#tiempo").oninput = e => { if (jugando) parar(); st.t = e.target.value / 1000; aplicar(); barras(); };
 function barras() {
   const c = $("#barras"), w = c.clientWidth, h = c.clientHeight, r = Math.min(2, devicePixelRatio || 1); if (c.width !== Math.round(w * r)) { c.width = Math.round(w * r); c.height = Math.round(h * r); }
   const x = c.getContext("2d"); x.setTransform(r, 0, 0, r, 0, 0); x.clearRect(0, 0, w, h);
   const a0 = local(T0).getUTCFullYear(), a1 = local(T1).getUTCFullYear(), n = Array(a1 - a0 + 1).fill(0); for (const q of Q) if ((q.dentro || st.capas.vecinos) && q.mag >= st.min - 1e-3 && q.t <= T1) n[local(q.t).getUTCFullYear() - a0]++;
   const mx = Math.max(1, ...n), pos = a => (Date.UTC(a, 0, 1) / 1000 - T0) / (T1 - T0) * (w - 16) + 8, ya = local(tAct()).getUTCFullYear();
-  n.forEach((v, i) => { const x0 = Math.max(8, pos(a0 + i)), x1 = Math.min(w - 8, pos(a0 + i + 1)); if (!v) return; x.fillStyle = a0 + i <= ya ? "#e9b04c" : "#3b4d5f"; const b = Math.max(2, v / mx * (h - 14)); x.fillRect(x0, h - b, Math.max(1, x1 - x0 - 1.5), b); });
+  n.forEach((v, i) => { const x0 = Math.max(8, pos(a0 + i)), x1 = Math.min(w - 8, pos(a0 + i + 1)); if (!v) return; x.fillStyle = (st.atras ? a0 + i >= ya : a0 + i <= ya) ? "#e9b04c" : "#3b4d5f"; const b = Math.max(2, v / mx * (h - 14)); x.fillRect(x0, h - b, Math.max(1, x1 - x0 - 1.5), b); });
   x.fillStyle = "#a3b1bf"; x.font = "11px system-ui"; x.fillText(`Sismos registrados por año (máximo ${mx})`, 8, 10);
   $("#anos").replaceChildren(...[0, .25, .5, .75, 1].map(k => el("span", {textContent: local(T0 + (T1 - T0) * k).getUTCFullYear()})));
 }
@@ -495,8 +509,8 @@ function textos() {
   $("#sub").textContent = `Magnitud ${nf(D.sis.mmin, 1)} o más, ${local(T0).getUTCFullYear()} a hoy. Datos del SGC y del USGS${enVivo ? "" : ` (copia del ${fecha(D.sis.hasta)})`}.`;
   const sg = Q.filter(q => q.sgc).length;
   $("#notasTxt").innerHTML = `<p>Todo está a escala real: el relieve y la profundidad se miden con la misma regla. Las bolas no: su tamaño muestra la magnitud.</p>
-  <h3>Sismos</h3><p>Dentro y alrededor del Tolima hay ${nf(Q.length)} sismos de magnitud ${nf(D.sis.mmin, 1)} o más. ${nf(sg)} tienen la ubicación, la profundidad y la magnitud del <b>Servicio Geológico Colombiano</b> (red RSNC), tomadas del <a href="https://doi.org/10.31905/D808B830" target="_blank" rel="noopener">Boletín del International Seismological Centre</a>, que recibe el catálogo del SGC. El último es del ${fecha(D.sis.sgc_hasta)}, y los meses más recientes llegan incompletos.</p>
-  <p>Los otros ${nf(Q.length - sg)} vienen del <a href="https://earthquake.usgs.gov/earthquakes/search/" target="_blank" rel="noopener">catálogo del USGS</a>: los anteriores a 1993, los que el SGC no tiene en ese boletín y los más recientes, que la página consulta al abrirse. Si un sismo está en los dos, se usa la ubicación del SGC.</p>
+  <h3>Sismos</h3><p>Dentro y alrededor del Tolima hay ${nf(Q.length)} sismos de magnitud ${nf(D.sis.mmin, 1)} o más. ${nf(sg)} tienen la ubicación, la profundidad y la magnitud del <b>Servicio Geológico Colombiano</b> (red RSNC), tomadas del <a href="https://doi.org/10.31905/D808B830" target="_blank" rel="noopener">Boletín del International Seismological Centre</a>, que recibe el catálogo del SGC. El último de ese boletín es del ${fecha(D.sis.sgc_hasta)}, y los meses más recientes llegan incompletos. ${cargado ? `Los recientes vienen además del archivo público de sismos del SGC, que el equipo cargó por última vez el ${fecha(cargado / 1000)}.` : ""}</p>
+  <p>Los otros ${nf(Q.length - sg)} vienen del <a href="https://earthquake.usgs.gov/earthquakes/search/" target="_blank" rel="noopener">catálogo del USGS</a>: los anteriores a 1993, los que faltan en los datos del SGC y los más recientes, que la página consulta al abrirse. Si un sismo está en los dos, se usa la ubicación del SGC.</p>
   <p>La cantidad por año no mide si hay más o menos actividad. Depende de cuántas estaciones había y de qué sismos se reportaron: el USGS casi solo registra aquí los de magnitud 4 o más. Las magnitudes mezclan escalas (ML, Mw, mb). Las fechas están en hora de Colombia.</p>
   <h3>Placa de Nazca</h3><p><a href="https://www.sciencebase.gov/catalog/item/5aa1b00ee4b0b1c392e86467" target="_blank" rel="noopener">Slab2, USGS</a> (Hayes y otros, 2018). Es un modelo, no una medición: aquí su profundidad puede variar unos ${nf(D.placa.error)} km. Las líneas van cada 20 km de profundidad.</p>
   <h3>Otras placas</h3><p>Límites: <a href="https://earthquake.usgs.gov/learn/plate-boundaries.kmz" target="_blank" rel="noopener">USGS, límites de placas</a>. La línea punteada es la falla del oriente andino, que separa el bloque Norandino, donde está el Tolima, del resto de Suramérica. Los colores suaves del terreno distinguen cada placa. Bajo Colombia, Slab2 solo tiene la placa de Nazca: la del Caribe se muestra solo en la superficie, sin inventar su profundidad.</p>
@@ -510,6 +524,7 @@ const refrescar = () => { REC = pasos(); paso_a(Math.min(paso_, REC.length - 1),
 opcional(traer(BASE + "activas.json").then(d => { hacerPlanos(d.f); SOLO = [...new Set(d.f.filter(f => f.az == null).map(f => f.n))]; refrescar(); }));
 opcional(Promise.all([traer(BASE + "region.json"), traer(BASE + "region_alt.bin", "arrayBuffer"), new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error("region")); i.src = BASE + "region.webp"; })])
   .then(([j, a, img]) => { hacerRegion({...j, alt: new Int16Array(a), img}); refrescar(); }));
-// the latest earthquakes, straight from USGS; without connection the saved copy stays
-recientes().then(() => { const id = Q[eleg]?.id; hacerBolas(); REC = pasos(); if (eleg >= 0) elegir(Q.findIndex(q => q.id === id)); paso_a(Math.min(paso_, REC.length - 1), false); textos(); aplicar(); barras(); }, e => console.warn("USGS en vivo:", e));
+// the latest earthquakes: SGC first, then USGS for what SGC does not have yet; without connection the saved copy stays
+const alDia = () => { const id = Q[eleg]?.id; hacerBolas(); REC = pasos(); if (eleg >= 0) elegir(Q.findIndex(q => q.id === id)); paso_a(Math.min(paso_, REC.length - 1), false); textos(); aplicar(); barras(); };
+delSgc().catch(e => console.warn("SGC:", e)).then(recientes).catch(e => console.warn("USGS en vivo:", e)).then(alDia);
 window.Sismos3D = {st, elegirFalla, buscarFalla, get FA() { return FA; }, get R() { return R; }, rend, cam, buscar, pantalla, paso_a, vista, elegir, dibujar, get Q() { return Q; }, fin: () => { if (anim) avanzar(anim.t0 + anim.ms); }};

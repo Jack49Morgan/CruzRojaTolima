@@ -1,5 +1,5 @@
 /* 🌊 Simulación de la avenida torrencial de Quetame, 17 jul 2023 (simulacion-quetame.html).
-   MapLibre (vendor) + Terrarium relief at true height (1×) + Esri imagery. One custom WebGL layer (capaAgua) draws the flooded
+   MapLibre (vendor) + relief (relieve.js) at true height (1×) + Esri imagery. One custom WebGL layer (capaAgua) draws the flooded
    zone on its own mesh (relieve.png) from crecida.png: R,G = tenth of a minute when the flow of the quebrada gets there,
    B = río Negro, from the middle of the bed (1) to the edge of the polygon (255).
    Measured: rain, level, clouds, lightning, images, damage. The extent is the «Flood extent» polygon given to the project.
@@ -207,7 +207,7 @@ function textos(){
   $("#fte").innerHTML = `<p><b>Qué es medido</b></p><ul>
     <li><b>Lluvia y nivel</b>: estaciones del IDEAM (<a href="https://www.datos.gov.co" target="_blank" rel="noopener">datos.gov.co</a>). Las de lluvia que funcionaban están a 18 y 19 km. La de Pollo Olímpico, a 6 km, marcó 0 toda la noche y no se tiene en cuenta.</li>
     <li><b>Nubes y rayos</b>: GOES-16 de <a href="https://registry.opendata.aws/noaa-goes/" target="_blank" rel="noopener">NOAA</a>. Su cálculo de lluvia (producto RRQPE) da apenas ${nf(acum, 1)} mm sobre la cuenca en las 18 horas, muy por debajo de lo que midieron las estaciones de la zona, así que no se usa.</li>
-    <li><b>Imágenes de antes y después</b>: Sentinel-2 (Copernicus). <b>Relieve</b>: Terrarium (AWS), a altura real. <b>Fondo</b>: Esri World Imagery.</li></ul>
+    <li><b>Imágenes de antes y después</b>: Sentinel-2 (Copernicus). <b>Relieve</b>: SRTM (Mapzen/AWS Terrain Tiles, 30 m), a altura real. <b>Fondo</b>: Esri World Imagery.</li></ul>
     <p><b>Zona inundada</b></p><ul>
     <li>Es el polígono «Flood extent» entregado al proyecto, sin cambios en su forma. El archivo no trae autor, fecha ni método.</li></ul>
     <p><b>Qué es estimado</b></p><ul>
@@ -225,7 +225,7 @@ function textos(){
 // ---------- map ----------
 const caja = ([w, s, e, n]) => [[w, n], [e, n], [e, s], [w, s]];
 function mapa(){
-  const T = {type:"raster-dem", tiles:["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"], encoding:"terrarium", tileSize:256, maxzoom:13, attribution:"Relieve: Mapzen / AWS"};
+  const T = Relieve.fuente(13);
   m = new maplibregl.Map({container:"map", style:{version:8, sources:{sat:{type:"raster", tiles:["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"], tileSize:256, maxzoom:17, attribution:"Imágenes © Esri, Vantor, Earthstar Geographics"}, dem:T, som:T,
       antes:{type:"image", url:DIR + "antes.webp", coordinates:caja(S2.o)}, despues:{type:"image", url:DIR + "despues.webp", coordinates:caja(S2.o)},
       nubes:{type:"image", url:DIR + "goes/" + G.f[0].t + ".png", coordinates:caja(G.bounds)}, rayos:{type:"geojson", data:{type:"FeatureCollection", features:[]}}},

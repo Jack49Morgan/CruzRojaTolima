@@ -15,7 +15,6 @@
 "use strict";
 const ML = "vendor/maplibre-gl-5.24.1/maplibre-gl";
 const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/";
-const TERR = ["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"];
 const OSM_A = '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">colaboradores de OpenStreetMap</a>';
 const BASES = [
   {id:"sat", n:"Satélite", t:ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}", a:"Imagen: Esri, Maxar", z:19, f:"#4b5442"},
@@ -40,9 +39,7 @@ function estilo(){
   const b = BASES.find(x => x.id === base) || BASES[0];
   return {version:8, sources:{
       base:{type:"raster", tiles:[b.t], tileSize:256, maxzoom:b.z, attribution:b.a},
-      dem:{type:"raster-dem", tiles:TERR, encoding:"terrarium", tileSize:256, maxzoom:DEM_Z,
-        attribution:'Relieve: <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Mapzen/AWS Terrain Tiles</a>'},
-      hs:{type:"raster-dem", tiles:TERR, encoding:"terrarium", tileSize:256, maxzoom:DEM_Z}},
+      dem:Relieve.fuente(DEM_Z), hs:Relieve.fuente(DEM_Z)},
     layers:[{id:"fondo", type:"background", paint:{"background-color":b.f}},
       {id:"base", type:"raster", source:"base", paint:{"raster-fade-duration":250, ...(b.id === "sat" ? {"raster-saturation":-.2} : {})}},
       {id:"hs", type:"hillshade", source:"hs", paint:{"hillshade-exaggeration":.35, "hillshade-shadow-color":"#1d2430"}},
@@ -191,11 +188,11 @@ const precargado = new Set(), MOS = {}, TOL = {W:-76.2, E:-74.3, S:2.75, N:5.45}
 const tx = (lon, z) => Math.floor((lon + 180) / 360 * 2 ** z), ty = (lat, z) => { const r = lat * Math.PI / 180; return Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * 2 ** z); };
 const lonOf = (x, z) => x / 2 ** z * 360 - 180, latOf = (y, z) => { const n = Math.PI - 2 * Math.PI * y / 2 ** z; return 180 / Math.PI * Math.atan(Math.sinh(n)); };
 // relief tiles of all Tolima (zoom 7 to DEM_Z) read ahead into the browser cache, so the terrain does not reshape while moving
-function precarga(){
-  if (precargado.has("dem")) return; precargado.add("dem");
+async function precarga(){
+  if (precargado.has("dem")) return; precargado.add("dem"); await Relieve.indice();
   const urls = [];
   for (let z = 7; z <= DEM_Z; z++) for (let x = tx(TOL.W, z); x <= tx(TOL.E, z); x++) for (let y = ty(TOL.N, z); y <= ty(TOL.S, z); y++)
-    urls.push(TERR[0].replace("{z}", z).replace("{x}", x).replace("{y}", y));
+    urls.push(Relieve.direccion(z, x, y));
   let i = 0; const next = () => { if (i >= urls.length || el.hidden) { if (i < urls.length) precargado.delete("dem"); return; } const u = urls[i++];
     fetch(u, {mode:"cors", priority:"low"}).catch(() => {}).finally(() => setTimeout(next, 10)); };
   for (let k = 0; k < 6; k++) next();

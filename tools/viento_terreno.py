@@ -3,7 +3,7 @@
 
 Corre en GitHub Actions (.github/workflows/viento-terreno.yml). Para cada pedido pendiente en la tabla
 public.viento_terreno (supabase/viento-terreno.sql; clave "op-<plan>"), y cada 3 h durante las 24 h siguientes:
-  1. recorta el DEM alrededor del evento (Copernicus GLO-30 por defecto; otro DEM con VIENTO_DEM_URL),
+  1. recorta el DEM alrededor del evento (IGAC donde haya, si no Copernicus GLO-30; otro DEM con VIENTO_DEM_URL),
   2. pide a Open-Meteo el pronóstico por hora (viento 10 m, temperatura, humedad, nubes) y la lluvia de los últimos 30 días,
   3. corre WindNinja (solucionador de masa conservada, con vientos diurnos de ladera por el sol) para la hora actual y las 12 siguientes,
   4. calcula pendiente, orientación, combustible (ESA WorldCover 2021) y un índice orientativo de propagación por hora,
@@ -18,6 +18,9 @@ try:
     import numpy as np
 except ImportError:          # el paso --revisar del Action no necesita numpy
     np = None
+
+if np:
+    import dem_sat               # relieve del sitio, con los modelos del IGAC
 
 SB = os.environ.get("SUPABASE_URL", "https://hxwntvubhxahzsfhxgav.supabase.co")
 KEY = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "")
@@ -167,8 +170,9 @@ def calcular(lat, lon, radio_km=5.0, trabajo=None):
     epsg = utm_epsg(lon)
 
     # 1. DEM -> UTM 30 m (o la resolución del DEM elegido, mínimo 10 m)
-    srcs = [DEM_URL] if DEM_URL else copernicus_tiles(w - pad, s - pad, e + pad, n + pad)
-    dem_src = "DEM propio (" + os.path.basename(urllib.parse.urlparse(DEM_URL).path) + ")" if DEM_URL else "Copernicus GLO-30 (30 m)"
+    ig = None if DEM_URL else dem_sat.igac_tif(w - pad, s - pad, e + pad, n + pad, tmp)
+    srcs = [DEM_URL] if DEM_URL else [ig[0]] if ig else copernicus_tiles(w - pad, s - pad, e + pad, n + pad)
+    dem_src = "DEM propio (" + os.path.basename(urllib.parse.urlparse(DEM_URL).path) + ")" if DEM_URL else ig[1] if ig else "Copernicus GLO-30 (30 m)"
     vrt = os.path.join(tmp, "dem_src.vrt")
     sh("gdalbuildvrt", "-q", "-overwrite", vrt, *srcs)
     dem = os.path.join(tmp, "dem.tif")

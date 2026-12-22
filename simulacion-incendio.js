@@ -1,5 +1,5 @@
 /* 🔥 Simulación de incendios forestales (simulacion-incendio.html?ev=natagaima-2024 | san-luis-2026).
-   MapLibre (vendor) + Terrarium relief at true height (1×) + Esri imagery, only inside Tolima (tiles outside are never asked for).
+   MapLibre (vendor) + relief (relieve.js) at true height (1×) + Esri imagery, only inside Tolima (tiles outside are never asked for).
    One custom WebGL layer (capaDatos) draws on the relief, in this order: the burned ground coloured by the hours since the fire
    arrived (llegada.webp = minute of arrival of each 20 m pixel, all fires in one atlas, on their own mesh from relieve.webp), the
    GOES pixels, the VIIRS detections and the wind: streaks that move in the WindNinja field (viento-<malla>-<día>.webp, u and v at
@@ -15,7 +15,8 @@ const MES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct
 const MOVIL = () => innerWidth <= 820, CALMA = matchMedia("(prefers-reduced-motion:reduce)").matches;
 
 // ---------- the two events: views, places, texts (every fact with its source) ----------
-const SISMO = {t:"2026-08-10T07:34", mag:7.4, lat:4.8601, lon:-76.2558, url:"https://earthquake.usgs.gov/earthquakes/eventpage/us6000tjl2"};
+const SISMO = {t:"2026-08-10T07:34", mag:7.4, lat:4.8601, lon:-76.2558, url:"https://earthquake.usgs.gov/earthquakes/eventpage/us6000tjl2",
+  sgc:"https://www2.sgc.gov.co/Noticias/Paginas/SGC-actualiza-la-informacion-sobre-el-sismo-ocurrido-en-San-Jose-del-Palmar-Choco.aspx"};   // magnitude, time, depth: SGC; epicentre point and intensity in San Luis: USGS
 const EVS = {
   "natagaima-2024":{
     celda:"Natagaima", titulo:"Incendios de Natagaima, septiembre de 2024", vel:120,
@@ -41,10 +42,9 @@ const EVS = {
     lugares:[["San Luis", 4.13414, -75.0947, "g"], ["Payandé", 4.29779, -75.09801], ["Valle de San Juan", 4.20036, -75.11807], ["Gualanday", 4.28285, -75.03101],
       ["Ibagué", 4.4389, -75.2322, "g"], ["Ortega", 3.9358, -75.2219, "g"], ["Chaparral", 3.7236, -75.4844, "g"], ["Cunday", 4.0606, -74.6925, "g"], ["Lérida", 4.8628, -74.9106, "g"], ["Honda", 5.2075, -74.7414, "g"], ["Natagaima", 3.62417, -75.09306, "g"], ["Planadas", 3.1964, -75.6442, "g"], ["Guamo", 4.0278, -74.9697], ["Rovira", 4.2394, -75.2403]],
     bit:[
-      ["2026-08-10T07:34", "Sismo de magnitud 7,4 a 4 km de San José del Palmar (Chocó), a 116 km de profundidad. En San Luis, a 152 km del epicentro, la intensidad estimada fue 5,3 (moderada).", "USGS", SISMO.url, 0, "sismo"],
-      ["2026-08-10T08:18", "Réplica de magnitud 5,0.", "USGS", "https://earthquake.usgs.gov/earthquakes/map/"],
-      ["2026-08-10T10:01", "Réplica de magnitud 4,3.", "USGS", "https://earthquake.usgs.gov/earthquakes/map/"],
+      ["2026-08-10T07:34", "Sismo de magnitud 7,4 en San José del Palmar (Chocó), a 103 km de profundidad. En San Luis, a 152 km del epicentro, la intensidad estimada por el USGS fue 5,3 (moderada).", "SGC", SISMO.sgc, 0, "sismo"],
       ["2026-08-10T10:25", "Sentinel-2 pasa con cielo despejado, casi tres horas después del sismo: en la vereda La Flor todavía no se ve fuego.", "Copernicus Sentinel-2", "https://browser.dataspace.copernicus.eu/"],
+      ["2026-08-10T12:00", "Desde el sismo hasta el mediodía, el SGC registra 18 réplicas en San José del Palmar y Sipí (Chocó), de magnitud 1,4 a 4,8.", "SGC", SISMO.sgc],
       ["2026-08-10T20:00", "En la noche, Ibagué envía 11 bomberos voluntarios. Según la prensa, el fuego de Cerro Gordo ardía desde el 1 de agosto y empeoró el 10.", "El Espectador", "https://www.elespectador.com/colombia/mas-regiones/incendio-forestal-en-tolima-ha-arrasado-mas-de-1500-hectareas/", 1],
       ["2026-08-11T14:45", "El Ejército reporta más de 400 ha, 45 soldados y descargas de agua de la Fuerza Aeroespacial.", "Ejército Nacional", "https://www.ejercito.mil.co/mas-de-400-hectareas-resultan-afectadas-por-incendio-forestal-en-san-luis-tolima"],
       ["2026-08-11T17:00", "En la vereda La Flor se calculan cerca de 50 ha quemadas.", "Canal PYC", "https://canalpyc.com/incendio-forestal-arrasa-cerca-de-50-hectareas-en-san-luis-refuerzan-operaciones-para-contener-las-llamas/", 1],
@@ -383,10 +383,10 @@ function insetSismo(){
   $("#inset").innerHTML = `<svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Epicentro del sismo y San Luis"><circle class="onda" cx="${ex}" cy="${ey}" r="2"/><circle class="onda" cx="${ex}" cy="${ey}" r="2"/><circle class="onda" cx="${ex}" cy="${ey}" r="2"/>
     <path d="${p}" fill="#ffffff14" stroke="#ffffff80" stroke-width=".8"/><path d="M${ex},${ey}L${sx},${sy}" stroke="#ffffff90" stroke-dasharray="3 3"/><text x="${(ex + sx) / 2 + 6}" y="${(ey + sy) / 2 - 4}" fill="#fff" font-size="10.5">152 km</text>
     <circle cx="${ex}" cy="${ey}" r="4.5" fill="#d9a6ff"/><text x="${ex - 2}" y="${ey - 9}" fill="#e8ccff" font-size="11" font-weight="600">Epicentro</text><circle cx="${sx}" cy="${sy}" r="3.5" fill="#ff7a1a"/><text x="${sx + 7}" y="${sy + 4}" fill="#fff" font-size="11" font-weight="600">San Luis</text><text x="${X(-75.2)}" y="${Y(4.75)}" fill="#ffffff90" font-size="10">Tolima</text></svg>
-    <b>Sismo M 7,4</b>, 7:34 a. m.<br>116 km de profundidad. Referencia en el tiempo, no causa.`;
+    <b>Sismo M 7,4</b>, 7:34 a. m.<br>103 km de profundidad (SGC). Referencia en el tiempo, no causa.`;
   $("#sismo").hidden = false;
-  $("#sismo").innerHTML = `<h2>Sismo de referencia</h2><table><tr><td>Magnitud</td><td>7,4</td></tr><tr><td>Hora</td><td>10 ago, 7:34 a. m.</td></tr><tr><td>Epicentro</td><td>4 km al suroccidente de San José del Palmar (Chocó)</td></tr><tr><td>Profundidad</td><td>116 km</td></tr><tr><td>Distancia a San Luis</td><td>152 km al epicentro</td></tr><tr><td>Intensidad estimada en San Luis</td><td>5,3 (moderada)</td></tr></table>
-    <p class="hint">Fuente: <a href="${SISMO.url}" target="_blank" rel="noopener">USGS</a> y su mapa de sacudida. El primer foco VIIRS de La Flor es de las ${hh(fecha(F.find(f => f.cfg.n === "La Flor").primera))}, cinco horas después. Los datos no permiten decir que haya relación.</p>`;
+  $("#sismo").innerHTML = `<h2>Sismo de referencia</h2><table><tr><td>Magnitud</td><td>7,4</td></tr><tr><td>Hora</td><td>10 ago, 7:34 a. m.</td></tr><tr><td>Epicentro</td><td>San José del Palmar (Chocó)</td></tr><tr><td>Profundidad</td><td>103 km</td></tr><tr><td>Distancia a San Luis</td><td>152 km al epicentro</td></tr><tr><td>Intensidad estimada en San Luis</td><td>5,3 (moderada)</td></tr></table>
+    <p class="hint">Magnitud, hora y profundidad: <a href="${SISMO.sgc}" target="_blank" rel="noopener">Servicio Geológico Colombiano</a>. Punto del epicentro, distancia e intensidad: <a href="${SISMO.url}" target="_blank" rel="noopener">USGS</a>. El primer foco VIIRS de La Flor es de las ${hh(fecha(F.find(f => f.cfg.n === "La Flor").primera))}, cinco horas después. Los datos no permiten decir que haya relación.</p>`;
 }
 
 // ---------- static texts ----------
@@ -413,7 +413,7 @@ function textos(){
     <li><b>Energía del fuego</b>: ${J.sat === "goes16" ? "GOES-16" : "GOES-19"}, cada 10 minutos (${nf(J.goes_img)} imágenes), producto FDC de <a href="https://registry.opendata.aws/noaa-goes/" target="_blank" rel="noopener">NOAA</a>. Es la potencia que irradia el fuego, en megavatios. El rótulo de cada incendio muestra el promedio de 3 horas.</li>
     <li><b>Área y severidad</b>: diferencia del índice NBR entre imágenes Sentinel-2 (Copernicus) de antes y después, con los umbrales del USGS.</li>
     <li><b>Estaciones</b> del <a href="https://www.datos.gov.co" target="_blank" rel="noopener">IDEAM</a>. ${J.sismo ? "No hay datos publicados del Tolima entre el 1 y el 11 de agosto de 2026." : "Se usan Mesa de Pole y Valle de San Juan; otras estaciones traen la hora corrida en esos días y se dejaron por fuera."}</li>
-    <li><b>Relieve</b>: Terrarium (AWS), a altura real. <b>Cobertura</b>: ESA WorldCover 2021. <b>Fondo</b>: Esri World Imagery. <b>Veredas</b>: DANE. <b>Lugares</b>: OpenStreetMap.</li></ul>
+    <li><b>Relieve</b>: IGAC (5 a 10 m) donde existe y Copernicus DEM GLO-30 (30 m) en el resto, a altura real. <b>Cobertura</b>: ESA WorldCover 2021. <b>Fondo</b>: Esri World Imagery. <b>Veredas</b>: DANE. <b>Lugares</b>: OpenStreetMap.</li></ul>
     <p><b>Qué es calculado con un modelo</b></p><ul>
     <li><b>Viento en el terreno</b>: <a href="https://research.fs.usda.gov/firelab/products/dataandtools/windninja" target="_blank" rel="noopener">WindNinja</a> 4.0, del Servicio Forestal de Estados Unidos, el programa que usan las brigadas de incendios. Toma el viento de ERA5 y lo ajusta a los cerros y cañones, con las brisas de ladera del día y de la noche. ${Object.entries(J.viento).map(([k, v]) => `${k === "zona" ? "Alrededor de " + C.celda : "En todo el Tolima"}, malla de ${nf(v.malla)} m cada ${v.cada === 60 ? "hora" : v.cada / 60 + " horas"}`).join(". ")}. Entre dos cálculos se promedia. Las líneas corren en la dirección del modelo y más rápido donde hay más viento, aceleradas para que se vean.</li>
     ${W.length ? `<li><b>Comprobación con las estaciones</b> (velocidad promedio): ${W.map(e => `${esc(nom(e.n))}, medido ${nf(e.wn.med, 1)} km/h y modelo ${nf(e.wn.mod, 1)} km/h, con un error medio de ${nf(e.wn.err, 1)} km/h en ${nf(e.wn.n)} horas`).join("; ")}.</li>` : ""}
@@ -445,7 +445,7 @@ function mapa(){
   maplibregl.addProtocol("tolima", async (p, ab) => { const [z, y, x] = p.url.slice(9).split("/").map(Number); if (!tocaTolima(z, x, y)) return {data:VACIA.slice().buffer};
     const q = await fetch(`https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`, {signal:ab.signal}); if (!q.ok) throw new Error("Esri " + q.status); return {data:await q.arrayBuffer()}; });
   const xs = ANI().flat().map(p => p[1]), ys = ANI().flat().map(p => p[0]), lim = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], g = .6;
-  const T = {type:"raster-dem", tiles:["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"], encoding:"terrarium", tileSize:256, maxzoom:12, bounds:[lim[0] - .4, lim[1] - .4, lim[2] + .4, lim[3] + .4], attribution:"Relieve: Mapzen / AWS"};
+  const T = {...Relieve.fuente(12), bounds:[lim[0] - .4, lim[1] - .4, lim[2] + .4, lim[3] + .4]};
   const anillos = ANI().map(r => r.map(([y, x]) => [x, y])), geo = (type, coordinates) => ({type:"geojson", data:{type:"Feature", properties:{}, geometry:{type, coordinates}}});
   const [w, s, e, n] = J.s2.o, q = [[w, n], [e, n], [e, s], [w, s]];
   m = new maplibregl.Map({container:"map", style:{version:8, sources:{sat:{type:"raster", tiles:["tolima://{z}/{y}/{x}"], tileSize:256, maxzoom:17, bounds:lim, attribution:"Imágenes © Esri, Vantor, Earthstar Geographics"}, dem:T, som:T,

@@ -690,7 +690,7 @@ def clima(ev, T0, n_min):
 
 
 def altura(xs, ys, z=12):
-    """Altura (m) de las teselas Terrarium (AWS, las mismas del mapa 3D) en puntos Web Mercator (x, y del mismo largo)."""
+    """Altura (m) de las teselas del mapa 3D (data/relieve: IGAC y Copernicus; fuera de ellas, Terrarium de AWS) en puntos Web Mercator (x, y del mismo largo)."""
     from PIL import Image
     R = 20037508.342789244
     res = 2 * R / (256 * 2 ** z)
@@ -699,7 +699,8 @@ def altura(xs, ys, z=12):
     M = np.zeros(((b1 - b0 + 1) * 256, (a1 - a0 + 1) * 256))
     def uno(z_):
         a, b = z_
-        t = np.asarray(Image.open(io.BytesIO(bajar(f"https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{a}/{b}.png"))).convert("RGB")).astype(float)
+        f = os.path.join(RAIZ, "data", "relieve", str(z), str(a), f"{b}.webp")
+        t = np.asarray(Image.open(f if os.path.exists(f) else io.BytesIO(bajar(f"https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{a}/{b}.png"))).convert("RGB")).astype(float)
         M[(b - b0) * 256:(b - b0 + 1) * 256, (a - a0) * 256:(a - a0 + 1) * 256] = t[..., 0] * 256 + t[..., 1] + t[..., 2] / 256 - 32768
     usados = {(int(u // 256) + i, int(v // 256) + j) for u, v in zip(px, py) for i in (0, 1) for j in (0, 1) if i + j == 0 or (u % 256 > 254 and i) or (v % 256 > 254 and j)}   # solo teselas con puntos
     with cf.ThreadPoolExecutor(16) as ex:

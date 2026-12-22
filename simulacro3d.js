@@ -1,5 +1,5 @@
 /* 🏔️ Simulación 3D: the Combeima basin in 3D, driven by the simulacion.html timeline.
-   MapLibre (vendor, loaded on first use, same build as edif3d.js) + Mapzen/AWS Terrarium terrain (true height, 1×) and hillshade.
+   MapLibre (vendor, loaded on first use, same build as edif3d.js) + relief from relieve.js (true height, 1×) and hillshade.
    🌙 Night: the sky follows the hour of the timeline (stars, storm clouds, a flash with each GLM lightning); the images on the
    ground are not darkened.
    Layers: official POMCA río Coello outline, the 59 Combeima microcuencas (Cortolima SZH 2022, coloured by stretch of the
@@ -11,7 +11,6 @@
 "use strict";
 const ML = "vendor/maplibre-gl-5.24.1/maplibre-gl";
 const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/";
-const TERR = ["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"];
 // stretch of the canyon = 3rd level of the Cortolima code (2121.10.N)
 const TRAMOS = {
   "2121.10.1": {n:"Cuenca alta (Juntas, El Silencio, Las Perlas)", c:"#7e57c2"},
@@ -58,9 +57,7 @@ function estilo(){
       sat:{type:"raster", tiles:[ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}"], tileSize:256, maxzoom:18,
         attribution:"Imágenes © Esri — Esri, Vantor (Maxar), Earthstar Geographics"},
       osm:{type:"raster", tiles:["https://tile.openstreetmap.org/{z}/{x}/{y}.png"], tileSize:256, maxzoom:19, attribution:"© OpenStreetMap"},
-      dem:{type:"raster-dem", tiles:TERR, encoding:"terrarium", tileSize:256, maxzoom:13,
-        attribution:'Relieve: <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Mapzen/AWS Terrain Tiles</a>'},
-      hs:{type:"raster-dem", tiles:TERR, encoding:"terrarium", tileSize:256, maxzoom:13}},
+      dem:Relieve.fuente(13), hs:Relieve.fuente(13)},
     layers:[
       {id:"fondo", type:"background", paint:{"background-color":"#dfe4ea"}},
       {id:"sat", type:"raster", source:"sat", paint:{"raster-saturation":-0.25, "raster-contrast":0.05}},

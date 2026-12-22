@@ -19,7 +19,8 @@
 <link rel="stylesheet" href="vendor/maplibre-gl-5.24.1/maplibre-gl.css">
 <script src="vendor/supabase-2.118.0.min.js"></script>
 <script src="incstore.js?v=44"></script>
-<script src="ivciudad.js?v=2026-12-18d"></script>
+<script src="relieve.js?v=1"></script>
+<script src="ivciudad.js?v=2026-12-22"></script>
 <style>
 :root{--red:#c8102e; --navy:#0b2a5b; --sans:system-ui,-apple-system,"Segoe UI",sans-serif}
 *{box-sizing:border-box} [hidden]{display:none!important}
@@ -69,7 +70,7 @@ body.noche .btn{background:#2a3350;color:#e8ecf4;border-color:#46507a}
     <a class="btn" href="index.html">← Tablero</a>
   </div>
 </div>
-<div id="foot" class="card" hidden>Construcciones: Observatorio Catastral MIVUC (3 m por piso), colores del Modelo 3D de Ibagué 2025 · Árboles: Censo de Arbolado urbano (Alcaldía de Ibagué, datos.gov.co) · Suelo: predios y parques del MIVUC, ortofoto urbana 2025 (Alcaldía de Ibagué, Falcon Precision) o © colaboradores de OpenStreetMap · Relieve: Mapzen/AWS · Clima: Open-Meteo<span id="c_tt" hidden> · Tráfico: © TomTom</span></div>
+<div id="foot" class="card" hidden>Construcciones: Observatorio Catastral MIVUC (3 m por piso), colores del Modelo 3D de Ibagué 2025 · Árboles: Censo de Arbolado urbano (Alcaldía de Ibagué, datos.gov.co) · Suelo: predios y parques del MIVUC, ortofoto urbana 2025 (Alcaldía de Ibagué, Falcon Precision) o © colaboradores de OpenStreetMap · Relieve: Copernicus DEM GLO-30 (© DLR, Airbus; UE y ESA) · Clima: Open-Meteo<span id="c_tt" hidden> · Tráfico: © TomTom</span></div>
 <script>
 "use strict";
 const T0 = performance.now();
@@ -206,7 +207,7 @@ async function abrir(){
       osm:{type:"raster", tiles:["https://tile.openstreetmap.org/{z}/{x}/{y}.png"], tileSize:256, maxzoom:19},
       // ortofoto urbana 2025 de la Alcaldía (Falcon; CORS abierto; ruta Z{z}/{y}/{x}); 18 basta y carga rápido
       orto:{type:"raster", tiles:["https://xyz-ibague-col.falconprecision.co/Z{z}/{y}/{x}.png"], tileSize:256, maxzoom:18, bounds:[-75.278, 4.372, -75.102, 4.480]},
-      dem:{type:"raster-dem", tiles:["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"], encoding:"terrarium", tileSize:256, maxzoom:13}},
+      dem:Relieve.fuente(13)},
       layers:[{id:"fondo", type:"background", paint:{"background-color":DIA.bg}},
         {id:"osm", type:"raster", source:"osm", layout:{visibility:"none"}, paint:{"raster-saturation":DIA.sat, "raster-contrast":-.1, "raster-brightness-min":DIA.bmin, "raster-fade-duration":0}},
         {id:"orto", type:"raster", source:"orto", layout:{visibility:"none"}, paint:{"raster-saturation":.25, "raster-contrast":.08, "raster-fade-duration":0}}]}});
