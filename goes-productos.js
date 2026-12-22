@@ -4,10 +4,10 @@
 // (Jack 2026-12-20: "we have to always show official info, we can't make things up or improvise models").
 // Data: grayscale PNGs on a 0.02° lat/lon grid + index.json, made by tools/goes_productos.py:
 //   live (GOES-19): .github/workflows/goes-productos.yml every 5 min on the branch goes-datos (last 24 h, every 10 min)
-//   Simulacro Combeima 2021 (GOES-16, also NOAA's RRQPE rain rate): data/simulacro/combeima-2021/goes-productos/
+//   Simulación Combeima 2021 (GOES-16, also NOAA's RRQPE rain rate): data/simulacro/combeima-2021/goes-productos/
 // Pixel byte -> value = b + (byte - 1) * a (index.json "enc"), byte 0 = no data.
 // Used by index.html (Capas > GOES, one layer per product, one shared time bar over 24 h; lluvia3d.js follows the same
-// time bar) and simulacro.html.
+// time bar) and simulacion.html.
 (function(){
   "use strict";
   const LIVE = "https://raw.githubusercontent.com/jack49morgan/cruzrojatolima/goes-datos/";
@@ -23,7 +23,7 @@
   const bins = list => list.map(([min, color, t]) => ({min, color, t: t || ""}));
   const WVTXT = " No muestra el suelo sino la humedad del aire: blanco y azul = aire húmedo o nubes altas; naranja y café = aire seco. Se ve también donde no hay nubes. Es la imagen de la banda tal como la publica NOAA (producto CMIP), solo con una escala de colores.";
   const P = {
-    // RRQPE: NOAA's rain-rate product. Only where the file still exists (GOES-16, 2021: Simulacro). NOAA retired the open
+    // RRQPE: NOAA's rain-rate product. Only where the file still exists (GOES-16, 2021: Simulación). NOAA retired the open
     // version on 2 Nov 2026, so the live tablero has no rain-rate layer (the page does not estimate one).
     lluvia:{n:"🌧️ Tasa de lluvia (RRQPE)", u:"mm/h", src:["rr"], bins:bins([[0.5, "#bfe3ff", "0,5–2"], [2, "#6fb6f2", "2–5"], [5, "#2f7fd0", "5–10"], [10, "#1b3fa0", "10–20"], [20, "#7a2aa8", "20–40"], [40, "#d01c8b", "> 40"]]),
       prod:"ABI-L2-RRQPEF", txt:"Tasa de lluvia por hora del producto RRQPE de NOAA (píxel de 2 km), tal como lo publicó NOAA."},
@@ -206,7 +206,7 @@
     const pickLive = () => { const fs = frames(); if (!fs.length) return null;
       const need = [...act].map(k => P[k].src[0]).filter(p => p && p !== "lst");
       return [...fs].reverse().find(f => need.every(p => f.p.includes(p))) || fs.at(-1); };
-    // replay like the Simulacro: speed (how many seconds one hour of images takes), −10 / +10 min, hour marks under the bar,
+    // replay like the Simulación: speed (how many seconds one hour of images takes), −10 / +10 min, hour marks under the bar,
     // and every image of the period is loaded before the replay starts, so it runs smoothly
     // at most 3 images a second, each one blended into the next (Jack 2026-12-20: the replay must not flash)
     const VEL = [[2, "1 h en 2 s"], [4, "1 h en 4 s"], [8, "1 h en 8 s"]];
