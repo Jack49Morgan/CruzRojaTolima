@@ -37,7 +37,7 @@ body.noche #map canvas{filter:none}
 #ts1{top:0;height:34%;mask-image:linear-gradient(#000,transparent);-webkit-mask-image:linear-gradient(#000,transparent)}
 #ts2{bottom:0;height:16%;backdrop-filter:blur(1.2px);-webkit-backdrop-filter:blur(1.2px);mask-image:linear-gradient(transparent,#000);-webkit-mask-image:linear-gradient(transparent,#000)}
 body.sints .ts{display:none}
-#night{position:fixed;inset:0;pointer-events:none;z-index:1;background:radial-gradient(ellipse at 50% 30%,rgba(20,16,30,0),rgba(10,8,20,.45));opacity:0;transition:opacity 1.2s}
+#night{position:fixed;inset:0;pointer-events:none;z-index:1;background:radial-gradient(ellipse at 50% 30%,rgba(30,24,70,0),rgba(14,10,40,.45));opacity:0;transition:opacity 1.2s}
 .card{position:fixed;z-index:3;background:rgba(255,255,255,.88);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-radius:12px;box-shadow:0 2px 14px rgba(0,0,0,.18);padding:10px 12px}
 #hud{left:max(10px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));max-width:min(330px,calc(100vw - 20px))}
 #hud h1{margin:0;font:600 19px/1.1 Georgia,"Times New Roman",serif}
@@ -167,11 +167,12 @@ function aplicarHora(){
   m.setPaintProperty("fondo", "background-color", suelo === "pint" ? SC.calle : P.bg);
   m.setPaintProperty("urbano", "fill-color", urbanoColor()); m.setPaintProperty("suelo", "fill-color", sueloColor(SC)); m.setPaintProperty("aceras", "line-color", SC.acera);
   // 🌄 the mountains around the city: deep green like Jack's photos by day, almost black at night
-  m.setPaintProperty("monte", "fill-color", noche ? "#0c140f" : crep ? "#557a34" : "#4d7d2c");
-  m.setPaintProperty("relieve", "hillshade-shadow-color", noche ? "#000000" : "#16300d"); m.setPaintProperty("relieve", "hillshade-highlight-color", noche ? "#1c2a22" : "#b5d17c");
-  m.setPaintProperty("relieve", "hillshade-accent-color", noche ? "#05080a" : "#2c4d1c"); m.setPaintProperty("relieve", "hillshade-illumination-direction", (s.az + 180) % 360);
+  // night like Jack's reel (2026-12-22): mountains a dark blue silhouette under an indigo sky with a pink glow on the horizon
+  m.setPaintProperty("monte", "fill-color", noche ? "#10162a" : crep ? "#557a34" : "#4d7d2c");
+  m.setPaintProperty("relieve", "hillshade-shadow-color", noche ? "#04060e" : "#16300d"); m.setPaintProperty("relieve", "hillshade-highlight-color", noche ? "#232c4a" : "#b5d17c");
+  m.setPaintProperty("relieve", "hillshade-accent-color", noche ? "#070a16" : "#2c4d1c"); m.setPaintProperty("relieve", "hillshade-illumination-direction", (s.az + 180) % 360);
   // 💡 night: warm sodium street lights along every street, like the city seen from the hills
-  m.setPaintProperty("luces", "line-opacity", noche ? .9 : crep ? .25 : 0); m.setPaintProperty("calles-n", "text-color", noche ? "#ffe3b8" : "#2f3430");
+  m.setPaintProperty("luces", "line-opacity", noche ? .95 : crep ? .3 : 0); m.setPaintProperty("luces2", "line-opacity", noche ? .85 : crep ? .2 : 0); m.setPaintProperty("calles-n", "text-color", noche ? "#ffe3b8" : "#2f3430");
   m.setPaintProperty("calles-n", "text-halo-color", noche ? "#20160c" : "rgba(255,255,255,.85)");
   for (const id of ["osm", "orto"]) {
     m.setPaintProperty(id, "raster-saturation", id === "orto" ? (noche ? -.6 : .25) : P.sat);
@@ -179,8 +180,8 @@ function aplicarHora(){
   // MapLibre light: azimuthal = direction the light comes FROM (0 = north, clockwise), polar = from straight up
   const alt = Math.max(s.alt, 6);
   m.setLight({anchor:"map", position:[1.5, s.az, 90 - alt], color:noche ? "#9fb0ff" : crep ? "#ffc58a" : "#fff6e6", intensity:noche ? .25 : crep ? .45 : .55});
-  m.setSky({"sky-color":noche ? "#0b1230" : crep ? "#f2a76b" : "#9cc9ef", "horizon-color":noche ? "#2a3560" : crep ? "#ffd8a8" : "#e8f1f7",
-    "fog-color":noche ? "#1b2236" : "#efe8dc", "sky-horizon-blend":.6, "horizon-fog-blend":.5, "fog-ground-blend":.6});
+  m.setSky({"sky-color":noche ? "#262a78" : crep ? "#5a4f9e" : "#9cc9ef", "horizon-color":noche ? "#c8457a" : crep ? "#f07a8a" : "#e8f1f7",
+    "fog-color":noche ? "#1a1838" : "#efe8dc", "sky-horizon-blend":.6, "horizon-fog-blend":.5, "fog-ground-blend":.6});
   m.getContainer().style.background = noche ? "#2a3560" : crep ? "#ffd8a8" : "#e8f1f7";   // = horizon: no dark strip at steep tilts
 }
 
@@ -248,8 +249,12 @@ async function abrir(){
   m.addLayer({id:"borde", type:"line", source:"urbano", paint:{"line-color":"#c8102e", "line-width":1.2, "line-opacity":.35, "line-dasharray":[3, 2]}});
   // 🛣️ street names (Nomenclatura vial, MIVUC) + night street lights along them
   m.addSource("calles", {type:"geojson", data:DAT + "calles.json?v=" + VER});
+  // street lights: rows of points along each street (warm sodium + some white LED), as in the city seen at night
   m.addLayer({id:"luces", type:"line", source:"calles", layout:{"line-cap":"round", "line-join":"round"},
-    paint:{"line-color":"#ffad55", "line-width":["interpolate", ["linear"], ["zoom"], 12, 1.2, 16, 4, 19, 10], "line-blur":["interpolate", ["linear"], ["zoom"], 12, 1, 18, 6], "line-opacity":0}});
+    paint:{"line-color":"#ffb25e", "line-width":["interpolate", ["linear"], ["zoom"], 12, 1.4, 16, 3.2, 19, 7], "line-blur":["interpolate", ["linear"], ["zoom"], 12, .6, 18, 3],
+      "line-dasharray":[0, 3.2], "line-opacity":0}});
+  m.addLayer({id:"luces2", type:"line", source:"calles", layout:{"line-cap":"round", "line-join":"round"},
+    paint:{"line-color":"#f4f1ff", "line-width":["interpolate", ["linear"], ["zoom"], 12, .9, 16, 2.2, 19, 5], "line-blur":.6, "line-dasharray":[0, 9], "line-opacity":0}});
   m.addLayer({id:"dir-linea", type:"line", source:"calles", filter:["==", ["get", "n"], ""], paint:{"line-color":"#c8102e", "line-width":5, "line-opacity":.8}});
   m.addLayer({id:"calles-n", type:"symbol", source:"calles", minzoom:16,
     layout:{"symbol-placement":"line", "text-field":["get", "n"], "text-font":["Open Sans Semibold"], "text-size":["interpolate", ["linear"], ["zoom"], 16, 10, 19, 14],

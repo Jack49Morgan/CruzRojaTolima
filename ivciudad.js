@@ -190,7 +190,7 @@ const IVCiudad = (() => {
         } else if (fu > .27 && fu < .73 && fv > .3 && fv < .76 && hash(vec2(cu * 1.7, floor(v_p.x / 40.) + floor(v_p.y / 40.) * 3.1)) > .18) {
           bool marco = fu < .29 || fu > .71 || fv < .33 || fv > .73;
           c = marco ? mix(c, vec3(1.), .3) : mix(v_c * .5, mix(vec3(.20,.24,.28), vec3(.42,.48,.54), .35 * dif + .15 * r), .7);
-          if (!marco && r < .38) luz = vec3(1., .82, .5);
+          if (!marco && r < .3) luz = r < .1 ? vec3(.9, .92, 1.) : vec3(1., .78, .45);
         } else if (fv > .24 && fv < .28 && fu > .2 && fu < .8) c *= .82;   // sill shadow
       }
     } else if (v_k == 2 && v_b > .01) {               // crown in flower: blossom speckles, more of them in full bloom
@@ -200,7 +200,7 @@ const IVCiudad = (() => {
       c = min(c * 1.06, 1.) * (.96 + .04 * hash(floor(v_uv * .8)));
     }
     vec3 dia = c * (amb + .55 * dif);
-    vec3 noc = c * vec3(.17, .16, .19) * (.8 + .4 * n.z) + luz * (v_k == 1 ? 1. : 0.);
+    vec3 noc = c * vec3(.10, .10, .16) * (.8 + .4 * n.z) + luz * (v_k == 1 ? 1. : 0.);
     o = vec4(mix(dia, noc, u_noche), 1.);
   }`;
   function mult(a, b){ const r = new Float64Array(16); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + j] * b[i * 4 + k]; r[i * 4 + j] = s; } return r; }
