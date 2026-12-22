@@ -173,14 +173,14 @@ const cara = poner(new T.Mesh(geo({position: [new Float32Array(12), 3]}, [0, 1, 
 cara.visible = false;
 
 // ---- earthquakes: one sphere-shaded point each
-const SISV = `attribute float aMag, aT, aIn, aCl; uniform float uPx, uT0, uT1, uMin, uBrillo, uCerca, uEleg; uniform float uOn[5]; uniform vec3 uCols[5]; attribute float aI;
+const SISV = `attribute float aMag, aT, aIn, aCl; uniform float uPx, uT0, uT1, uMin, uBrillo, uAtras, uCerca, uEleg; uniform float uOn[5]; uniform vec3 uCols[5]; attribute float aI;
   varying vec3 vC; varying float vA, vN, vR;
   void main(){ vec4 m = viewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * m;
     float r = .85 * pow(1.62, aMag - 2.5), d = -m.z; bool ver = aT <= uT1 && aT >= uT0 && aMag >= uMin - .001 && (aIn > .5 || uTodo > .5) && !quitado(position.xz);
     int k = int(aCl + .5); float on = 1.; vec3 c = uCols[0];
     for (int i = 0; i < 5; i++) if (i == k) { on = uOn[i]; c = uCols[i]; }
     if (on < .5) ver = false;
-    vN = uBrillo > 0. ? clamp(1. - (uT1 - aT) / uBrillo, 0., 1.) : 0.;
+    vN = uBrillo > 0. ? clamp(1. - (uAtras > .5 ? aT - uT0 : uT1 - aT) / uBrillo, 0., 1.) : 0.;
     float s = max(2. * r * uPx / d, 5. * float(${PXMAX})); s *= 1. + vN * .9; if (abs(aI - uEleg) < .5) s *= 1.25;
     // in the section, what is far behind the cut is dimmed
     vA = uCorte.w > .5 && uCerca > 0. ? mix(1., .22, smoothstep(uCerca, uCerca + 8., uCorte.z - dot(position.xz, uCorte.xy))) : 1.;
@@ -190,7 +190,7 @@ const SISF = `uniform float uPase; varying vec3 vC; varying float vA, vN, vR;
     float l = .5 + .6 * max(0., dot(n, normalize(vec3(-.45,.6,.65)))), sp = pow(max(0., dot(n, normalize(vec3(-.3,.45,.85)))), 26.) * .35;
     vec3 c = vC * l + sp + vN * .28; float b = 1. - smoothstep(1. - 3. / vR, 1., sqrt(r2));
     gl_FragColor = vec4(c, vA * b * uPase); }`;
-const uS = {uPx: {value: 1}, uT0: {value: 0}, uT1: {value: 1}, uMin: {value: 0}, uBrillo: {value: 0}, uCerca: {value: 0}, uEleg: {value: -1},
+const uS = {uPx: {value: 1}, uT0: {value: 0}, uT1: {value: 1}, uMin: {value: 0}, uBrillo: {value: 0}, uAtras: {value: 1}, uCerca: {value: 0}, uEleg: {value: -1},
   uOn: {value: [1, 1, 1, 1, 1]}, uCols: {value: CLASES.map(c => { const k = parseInt(c[2].slice(1), 16); return new T.Vector3((k >> 16) / 255, (k >> 8 & 255) / 255, (k & 255) / 255); })}};
 let bolas = [];
 function hacerBolas() {
@@ -297,11 +297,14 @@ function cortarRegion() {
 }
 
 // ---------------------------------------------------------------- state
-const E0 = {vista: "3d", capas: {relieve: true, placa: true, volcanes: true, fallas: false, nombres: true, vecinos: false, region: true}, t: 1, sube: 70, corte: 165, rumbo: 110, min: D.sis.mmin};
+const E0 = {vista: "3d", capas: {relieve: true, placa: true, volcanes: true, fallas: false, nombres: true, vecinos: false, region: true}, t: 1, atras: true, sube: 70, corte: 165, rumbo: 110, min: D.sis.mmin};
 const st = structuredClone(E0); let eleg = -1, sucio = true, anim = null, tocando = null, paso_ = 0;
 const pedir = () => { sucio = true; };
-const visible = q => (q.dentro || st.capas.vecinos) && q.mag >= st.min - 1e-3 && uS.uOn.value[claseDe(q.prof)] && q.t <= tAct();
-const tAct = () => T0 + (T1 - T0) * st.t;
+const visible = q => (q.dentro || st.capas.vecinos) && q.mag >= st.min - 1e-3 && uS.uOn.value[claseDe(q.prof)] && enTiempo(q);
+// st.t: part of the record already shown, 0 to 1. The playback starts today and goes back in time (Jack, 2026-12-22); st.atras = false plays it from the oldest
+const tAct = () => st.atras ? T1 - (T1 - T0) * st.t : T0 + (T1 - T0) * st.t;
+const enTiempo = q => st.atras ? q.t >= tAct() : q.t <= tAct();
+const ventana = () => { const d = (tAct() - T0) / 86400; uS.uAtras.value = +st.atras; uS.uT0.value = st.atras ? d - .01 : 0; uS.uT1.value = st.atras ? (T1 - T0) / 86400 + .01 : d + .01; };
 
 function aplicarCorte() {
   const on = st.corte < 164.5, a = st.rumbo * Math.PI / 180, dx = Math.sin(a), dz = -Math.cos(a);   // direction of the section line
@@ -320,16 +323,16 @@ function aplicar() {
   for (const b of bolas) b.material.depthTest = st.vista !== "mapa"; bolas[1].visible = st.vista !== "mapa"; bolas[0].renderOrder = st.vista === "mapa" ? 6 : 3.5;
   conos.visible = st.capas.volcanes; for (const v of volcanes) { v.o.position.y = v.y + 1.7 + st.sube; }
   if (fallas) fallas.visible = st.capas.fallas; if (planos) planos.visible = trazas.visible = st.capas.fallas;
-  uS.uMin.value = st.min; uS.uT1.value = (tAct() - T0) / 86400 + .01; aplicarCorte();
+  uS.uMin.value = st.min; ventana(); aplicarCorte();
   for (const v of volcanes) { const c = U.uCorte.value; v.oculto = c.w > .5 && X(v.lon) * c.x + Z(v.lat) * c.y > c.z; v.o.visible = !v.oculto; }
-  $("#oSube").textContent = st.sube ? `${st.sube} km` : "en su sitio"; $("#sub1").value = st.sube; $("#corte").value = st.corte; $("#rumbo").value = st.rumbo; $("#tiempo").value = Math.round(st.t * 1000);
+  $("#oSube").textContent = st.sube ? `${st.sube} km` : "en su sitio"; $("#sub1").value = st.sube; $("#corte").value = st.corte; $("#rumbo").value = st.rumbo; $("#tiempo").value = Math.round(st.t * 1000); $("#tiempo").dir = st.atras ? "rtl" : "ltr"; $("#orden").textContent = st.atras ? "De reciente a antiguo" : "De antiguo a reciente";
   $$("[data-c]").forEach(b => b.setAttribute("aria-pressed", String(st.capas[b.dataset.c]))); $$("[data-v]").forEach(b => b.setAttribute("aria-pressed", String(st.vista === b.dataset.v)));
   $$("#lMag button").forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.m === st.min)));
   contar(); pedir();
 }
 function contar() {
-  const v = Q.filter(visible), n = v.length; $("#cuenta").textContent = `${nf(n)} ${n === 1 ? "sismo" : "sismos"} hasta ${st.t >= 1 ? "hoy" : fecha(tAct())}`;
-  $$("#lProf button").forEach((b, k) => { b.setAttribute("aria-pressed", String(!!uS.uOn.value[k])); b.lastChild.textContent = nf(Q.filter(q => claseDe(q.prof) === k && (q.dentro || st.capas.vecinos) && q.mag >= st.min - 1e-3 && q.t <= tAct()).length); });
+  const v = Q.filter(visible), n = v.length; $("#cuenta").textContent = `${nf(n)} ${n === 1 ? "sismo" : "sismos"} ${st.atras ? `desde ${st.t >= 1 ? local(T0).getUTCFullYear() : `el ${fecha(tAct())}`} hasta hoy` : `hasta ${st.t >= 1 ? "hoy" : `el ${fecha(tAct())}`}`}`;
+  $$("#lProf button").forEach((b, k) => { b.setAttribute("aria-pressed", String(!!uS.uOn.value[k])); b.lastChild.textContent = nf(Q.filter(q => claseDe(q.prof) === k && (q.dentro || st.capas.vecinos) && q.mag >= st.min - 1e-3 && enTiempo(q)).length); });
 }
 
 // ---------------------------------------------------------------- camera
@@ -439,17 +442,19 @@ function saltar(d) { const g = Q.map((q, i) => i).filter(i => visible(Q[i])).sor
 
 // ---------------------------------------------------------------- time
 let jugando = null;
-function jugar(t) { const dt = Math.min(100, t - (jugando.u || t)); jugando.u = t; st.t = Math.min(1, st.t + dt / 24000); uS.uBrillo.value = (T1 - T0) / 86400 * .035; uS.uT1.value = (tAct() - T0) / 86400; $("#tiempo").value = Math.round(st.t * 1000);
+function jugar(t) { const dt = Math.min(100, t - (jugando.u || t)); jugando.u = t; st.t = Math.min(1, st.t + dt / 24000); uS.uBrillo.value = (T1 - T0) / 86400 * .035; ventana(); $("#tiempo").value = Math.round(st.t * 1000);
   if (t - (jugando.c || 0) > 120) { jugando.c = t; contar(); barras(); } if (st.t >= 1) parar(); pedir(); }
 function parar() { jugando = null; uS.uBrillo.value = 0; $("#play").textContent = "▶ Ver en el tiempo"; barras(); aplicar(); }
 $("#play").onclick = () => { if (jugando) return parar(); if (st.t >= .999) st.t = 0; jugando = {}; $("#play").textContent = "⏸ Pausa"; };
+// the other order starts again from its own beginning if it was playing
+$("#orden").onclick = () => { st.atras = !st.atras; if (jugando) st.t = 0; else st.t = 1; aplicar(); barras(); };
 $("#tiempo").oninput = e => { if (jugando) parar(); st.t = e.target.value / 1000; aplicar(); barras(); };
 function barras() {
   const c = $("#barras"), w = c.clientWidth, h = c.clientHeight, r = Math.min(2, devicePixelRatio || 1); if (c.width !== Math.round(w * r)) { c.width = Math.round(w * r); c.height = Math.round(h * r); }
   const x = c.getContext("2d"); x.setTransform(r, 0, 0, r, 0, 0); x.clearRect(0, 0, w, h);
   const a0 = local(T0).getUTCFullYear(), a1 = local(T1).getUTCFullYear(), n = Array(a1 - a0 + 1).fill(0); for (const q of Q) if ((q.dentro || st.capas.vecinos) && q.mag >= st.min - 1e-3 && q.t <= T1) n[local(q.t).getUTCFullYear() - a0]++;
   const mx = Math.max(1, ...n), pos = a => (Date.UTC(a, 0, 1) / 1000 - T0) / (T1 - T0) * (w - 16) + 8, ya = local(tAct()).getUTCFullYear();
-  n.forEach((v, i) => { const x0 = Math.max(8, pos(a0 + i)), x1 = Math.min(w - 8, pos(a0 + i + 1)); if (!v) return; x.fillStyle = a0 + i <= ya ? "#e9b04c" : "#3b4d5f"; const b = Math.max(2, v / mx * (h - 14)); x.fillRect(x0, h - b, Math.max(1, x1 - x0 - 1.5), b); });
+  n.forEach((v, i) => { const x0 = Math.max(8, pos(a0 + i)), x1 = Math.min(w - 8, pos(a0 + i + 1)); if (!v) return; x.fillStyle = (st.atras ? a0 + i >= ya : a0 + i <= ya) ? "#e9b04c" : "#3b4d5f"; const b = Math.max(2, v / mx * (h - 14)); x.fillRect(x0, h - b, Math.max(1, x1 - x0 - 1.5), b); });
   x.fillStyle = "#a3b1bf"; x.font = "11px system-ui"; x.fillText(`Sismos registrados por año (máximo ${mx})`, 8, 10);
   $("#anos").replaceChildren(...[0, .25, .5, .75, 1].map(k => el("span", {textContent: local(T0 + (T1 - T0) * k).getUTCFullYear()})));
 }

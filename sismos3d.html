@@ -71,8 +71,8 @@ summary{cursor:pointer;font-weight:600;margin-top:10px;padding:3px 0}
 dialog{max-width:660px;width:calc(100% - 28px);max-height:86vh;background:#141e29;color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:18px 22px}
 dialog::backdrop{background:#000a}dialog h2{margin:0 0 8px}dialog a{color:#8fd0ff}dialog h3{margin:14px 0 2px;font-size:15px}dialog p{margin:0 0 8px}
 @media (max-width:860px){
-  #izq{width:auto;right:14px;top:auto;bottom:calc(150px + env(safe-area-inset-bottom));max-height:34vh;padding:10px 13px}
-  #der{width:min(290px,calc(100% - 28px));max-height:calc(100% - 230px)}
+  #izq{width:auto;right:14px;top:auto;bottom:calc(186px + env(safe-area-inset-bottom));max-height:34vh;padding:10px 13px}
+  #der{width:min(290px,calc(100% - 28px));max-height:calc(100% - 266px)}
   #der:not(.ab){display:none}
   h1{font-size:18px}header{gap:6px;padding-left:10px;padding-right:10px}header a,header button{font-size:13px;padding:7px 9px;white-space:nowrap}
   #der{background:#141e29;z-index:6}.sel #cap p{display:none}
@@ -117,11 +117,11 @@ dialog::backdrop{background:#000a}dialog h2{margin:0 0 8px}dialog a{color:#8fd0f
 </section>
 
 <section id="abajo" class="caja" aria-label="Tiempo">
-  <div class="fila"><button type="button" class="bt" id="play">▶ Ver en el tiempo</button><output id="cuenta"></output></div>
-  <div id="pista"><canvas id="barras" aria-hidden="true"></canvas><input type="range" id="tiempo" min="0" max="1000" value="1000" autocomplete="off" aria-label="Mostrar sismos hasta esta fecha"></div>
+  <div class="fila"><button type="button" class="bt" id="play">▶ Ver en el tiempo</button><button type="button" class="bt" id="orden" title="Cambiar el orden"></button><output id="cuenta"></output></div>
+  <div id="pista"><canvas id="barras" aria-hidden="true"></canvas><input type="range" id="tiempo" min="0" max="1000" value="1000" autocomplete="off" aria-label="Fecha hasta donde llega el recorrido en el tiempo"></div>
   <div id="anos" aria-hidden="true"></div>
 </section>
 <dialog id="notas" aria-labelledby="nt"><form method="dialog" style="float:right"><button class="bt">Cerrar</button></form><h2 id="nt">Datos y fuentes</h2><div id="notasTxt"></div></dialog>
-<script type="module" src="sismos3d.js?v=2"></script>
+<script type="module" src="sismos3d.js?v=3"></script>
 </body>
 </html>
