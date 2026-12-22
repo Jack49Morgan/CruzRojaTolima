@@ -43,12 +43,12 @@ async function cuadro(k, signal){ await relieve(); const q = R?.idx[k];
   if (q) { const hasta = q[0] + q[1]; if (R.n < hasta) await new Promise(ok => { const f = () => { if (!R || R.n >= hasta) { oyen.delete(f); ok(); } }; oyen.add(f); }); if (R) return R.b.slice(q[0], hasta).buffer; }
   return Relieve.cuadro(...k.split("/").map(Number), signal); }
 function registrar(){ if (registrado) return; registrado = true; maplibregl.addProtocol("machin3d", async (p, ab) => ({data:await cuadro(p.url.slice(11), ab.signal)})); }
-// altura del terreno en un punto, del mismo archivo (0 si no está)
+// altura del terreno en un punto, del mismo archivo o de relieve.js
 async function altura([x, y], z){ await relieve(); const s = Math.sin(y * Math.PI / 180);
   for (z = Math.min(13, Math.round(z)); R && z > 3; z--) { const n = 2 ** z * 256, i = Math.floor((x + 180) / 360 * n), j = Math.floor((.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n), k = `${z}/${i >> 8}/${j >> 8}`; if (!R.idx[k]) continue;
     const im = await createImageBitmap(new Blob([await cuadro(k)]), i & 255, j & 255, 1, 1, {colorSpaceConversion:"none", premultiplyAlpha:"none"}), c = document.createElement("canvas"); c.width = c.height = 1;
     const g = c.getContext("2d", {willReadFrequently:true}); g.drawImage(im, 0, 0); im.close(); const d = g.getImageData(0, 0, 1, 1).data; return d[0] * 256 + d[1] + d[2] / 256 - 32768; }
-  return 0; }
+  return await Relieve.altura(y, x, 12) || 0; }
 // deja listo lo pesado mientras se lee el mapa 2D
 const preparar = () => { if (!navigator.connection?.saveData) { relieve(); cargar().catch(() => {}); } };
 
