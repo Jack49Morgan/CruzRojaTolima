@@ -15,7 +15,8 @@ const MES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct
 const MOVIL = () => innerWidth <= 820, CALMA = matchMedia("(prefers-reduced-motion:reduce)").matches;
 
 // ---------- the two events: views, places, texts (every fact with its source) ----------
-const SISMO = {t:"2026-08-10T07:34", mag:7.4, lat:4.8601, lon:-76.2558, url:"https://earthquake.usgs.gov/earthquakes/eventpage/us6000tjl2"};
+const SISMO = {t:"2026-08-10T07:34", mag:7.4, lat:4.8601, lon:-76.2558, url:"https://earthquake.usgs.gov/earthquakes/eventpage/us6000tjl2",
+  sgc:"https://www2.sgc.gov.co/Noticias/Paginas/SGC-actualiza-la-informacion-sobre-el-sismo-ocurrido-en-San-Jose-del-Palmar-Choco.aspx"};   // magnitude, time, depth: SGC; epicentre point and intensity in San Luis: USGS
 const EVS = {
   "natagaima-2024":{
     titulo:"Incendios de Natagaima, septiembre de 2024", vel:180,
@@ -40,10 +41,9 @@ const EVS = {
     todo:{c:[-75.085, 4.168], z:11.7, b:-10},
     lugares:[["San Luis", 4.13414, -75.0947, "g"], ["Payandé", 4.29779, -75.09801], ["Valle de San Juan", 4.20036, -75.11807, "g"], ["Gualanday", 4.28285, -75.03101]],
     bit:[
-      ["2026-08-10T07:34", "Sismo de magnitud 7,4 a 4 km de San José del Palmar (Chocó), a 116 km de profundidad. En San Luis, a 152 km del epicentro, la intensidad estimada fue 5,3 (moderada).", "USGS", SISMO.url, 0, "sismo"],
-      ["2026-08-10T08:18", "Réplica de magnitud 5,0.", "USGS", "https://earthquake.usgs.gov/earthquakes/map/"],
-      ["2026-08-10T10:01", "Réplica de magnitud 4,3.", "USGS", "https://earthquake.usgs.gov/earthquakes/map/"],
+      ["2026-08-10T07:34", "Sismo de magnitud 7,4 en San José del Palmar (Chocó), a 103 km de profundidad. En San Luis, a 152 km del epicentro, la intensidad estimada por el USGS fue 5,3 (moderada).", "SGC", SISMO.sgc, 0, "sismo"],
       ["2026-08-10T10:25", "Sentinel-2 pasa con cielo despejado, casi tres horas después del sismo: en la vereda La Flor todavía no se ve fuego.", "Copernicus Sentinel-2", "https://browser.dataspace.copernicus.eu/"],
+      ["2026-08-10T12:00", "Desde el sismo hasta el mediodía, el SGC registra 18 réplicas en San José del Palmar y Sipí (Chocó), de magnitud 1,4 a 4,8.", "SGC", SISMO.sgc],
       ["2026-08-10T20:00", "En la noche, Ibagué envía 11 bomberos voluntarios. Según la prensa, el fuego de Cerro Gordo ardía desde el 1 de agosto y empeoró el 10.", "El Espectador", "https://www.elespectador.com/colombia/mas-regiones/incendio-forestal-en-tolima-ha-arrasado-mas-de-1500-hectareas/", 1],
       ["2026-08-11T14:45", "El Ejército reporta más de 400 ha, 45 soldados y descargas de agua de la Fuerza Aeroespacial.", "Ejército Nacional", "https://www.ejercito.mil.co/mas-de-400-hectareas-resultan-afectadas-por-incendio-forestal-en-san-luis-tolima"],
       ["2026-08-11T17:00", "En la vereda La Flor se calculan cerca de 50 ha quemadas.", "Canal PYC", "https://canalpyc.com/incendio-forestal-arrasa-cerca-de-50-hectareas-en-san-luis-refuerzan-operaciones-para-contener-las-llamas/", 1],
@@ -358,10 +358,10 @@ function insetSismo(){
   $("#inset").innerHTML = `<svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Epicentro del sismo y San Luis"><circle class="onda" cx="${ex}" cy="${ey}" r="2"/><circle class="onda" cx="${ex}" cy="${ey}" r="2"/><circle class="onda" cx="${ex}" cy="${ey}" r="2"/>
     <path d="${p}" fill="#ffffff14" stroke="#ffffff80" stroke-width=".8"/><path d="M${ex},${ey}L${sx},${sy}" stroke="#ffffff90" stroke-dasharray="3 3"/><text x="${(ex + sx) / 2 + 6}" y="${(ey + sy) / 2 - 4}" fill="#fff" font-size="10.5">152 km</text>
     <circle cx="${ex}" cy="${ey}" r="4.5" fill="#d9a6ff"/><text x="${ex - 2}" y="${ey - 9}" fill="#e8ccff" font-size="11" font-weight="600">Epicentro</text><circle cx="${sx}" cy="${sy}" r="3.5" fill="#ff7a1a"/><text x="${sx + 7}" y="${sy + 4}" fill="#fff" font-size="11" font-weight="600">San Luis</text><text x="${X(-75.2)}" y="${Y(4.75)}" fill="#ffffff90" font-size="10">Tolima</text></svg>
-    <b>Sismo M 7,4</b>, 7:34 a. m.<br>116 km de profundidad. Referencia en el tiempo, no causa.`;
+    <b>Sismo M 7,4</b>, 7:34 a. m.<br>103 km de profundidad (SGC). Referencia en el tiempo, no causa.`;
   $("#sismo").hidden = false;
-  $("#sismo").innerHTML = `<h2>Sismo de referencia</h2><table><tr><td>Magnitud</td><td>7,4</td></tr><tr><td>Hora</td><td>10 ago, 7:34 a. m.</td></tr><tr><td>Epicentro</td><td>4 km al suroccidente de San José del Palmar (Chocó)</td></tr><tr><td>Profundidad</td><td>116 km</td></tr><tr><td>Distancia a San Luis</td><td>152 km al epicentro</td></tr><tr><td>Intensidad estimada en San Luis</td><td>5,3 (moderada)</td></tr></table>
-    <p class="hint">Fuente: <a href="${SISMO.url}" target="_blank" rel="noopener">USGS</a> y su mapa de sacudida. El primer foco VIIRS de La Flor es de las ${hh(fecha(F[0].primera))}, cinco horas después. Los datos no permiten decir que haya relación.</p>`;
+  $("#sismo").innerHTML = `<h2>Sismo de referencia</h2><table><tr><td>Magnitud</td><td>7,4</td></tr><tr><td>Hora</td><td>10 ago, 7:34 a. m.</td></tr><tr><td>Epicentro</td><td>San José del Palmar (Chocó)</td></tr><tr><td>Profundidad</td><td>103 km</td></tr><tr><td>Distancia a San Luis</td><td>152 km al epicentro</td></tr><tr><td>Intensidad estimada en San Luis</td><td>5,3 (moderada)</td></tr></table>
+    <p class="hint">Magnitud, hora y profundidad: <a href="${SISMO.sgc}" target="_blank" rel="noopener">Servicio Geológico Colombiano</a>. Punto del epicentro, distancia e intensidad: <a href="${SISMO.url}" target="_blank" rel="noopener">USGS</a>. El primer foco VIIRS de La Flor es de las ${hh(fecha(F[0].primera))}, cinco horas después. Los datos no permiten decir que haya relación.</p>`;
 }
 
 // ---------- static texts ----------
