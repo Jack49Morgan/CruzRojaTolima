@@ -805,7 +805,7 @@ function fusionar(srv){
       if (sf.det) { const ld = lf.det ||= {v:[], g:[], gp:[]}, kv = new Set(ld.v.map(x => x[2] + ":" + x[3] + ":" + x[0] + ":" + x[1])), hg = new Map(ld.g.map(x => [x[0], x]));   // detections: union
         for (const x of sf.det.v || []) if (!kv.has(x[2] + ":" + x[3] + ":" + x[0] + ":" + x[1])) { ld.v.push(x); n++; }
         for (const x of sf.det.g || []) { const y = hg.get(x[0]); if (!y) { ld.g.push(x); n++; } else if (x[1] > y[1]) { y[1] = x[1]; y[2] = Math.max(y[2], x[2]); } }
-        ld.gp = [...new Set([...(ld.gp || []), ...(sf.det.gp || [])])].slice(-200); ld.v.sort((a, b) => a[2] - b[2]); ld.g.sort((a, b) => a[0] - b[0]); } } }
+        ld.gp = [...new Set([...(ld.gp || []), ...(sf.det.gp || [])])].slice(-200); if (sf.det.gw && !(ld.gw <= sf.det.gw)) ld.gw = sf.det.gw; ld.v.sort((a, b) => a[2] - b[2]); ld.g.sort((a, b) => a[0] - b[0]); } } }
   return n;
 }
 async function guardarPlan(){
@@ -2709,7 +2709,7 @@ function incDetMerge(f, grp, v){
       if (h < fromH) continue; const x = hs.get(h) || [h, 0, 0, p.sat]; x[1]++; x[2] = Math.max(x[2], p.frp || 0); hs.set(h, x); } }
   hs.forEach(x => { x[2] = +x[2].toFixed(1); ng.push(x); });
   nv.sort((a, b) => a[2] - b[2]); ng.sort((a, b) => a[0] - b[0]);
-  const nd = {v:nv, g:ng, gp:[...gp].slice(-200)};
+  const nd = {v:nv, g:ng, gp:[...gp].slice(-200)}; if (old.gw) nd.gw = old.gw;
   if (canEdit && JSON.stringify(nd) !== JSON.stringify(f.det || null) && (nv.length || ng.length)) { f.det = nd; save(); }
   return f.det || nd;
 }
@@ -2720,6 +2720,40 @@ function incTodos(f, grp, v){
   const viejos = d.v.filter(x => x[2] * 6e4 < from).map(x => ({lat:x[0], lon:x[1], ms:x[2] * 6e4, sat:x[3], fam:x[4] === "M" ? "MODIS" : "VIIRS", frp:x[5], guardado:true}));
   const gv = d.g.filter(x => x[0] * 6e4 < Math.floor(from / 36e5) * 36e5).map(x => ({fam:"GOES", ms:x[0] * 6e4, sat:x[3], frp:x[2] || null, n:x[1], agg:true, guardado:true}));
   return [...viejos, ...gv, ...(grp || [])].sort((a, b) => a.ms - b.ms);
+}
+// Detections older than the loaded FIRMS days (FIRMS keeps 7) that were never saved on the fire (f.det only exists since 22/12/2026):
+// taken from the GWIS hotspot archive (Copernicus EFFIS, keyless, CORS open; the same NASA FIRMS VIIRS and MODIS detections, kept for
+// months). Jack 2026-12-22: Santa Rosa showed 1 MODIS and 0 VIIRS because its focos of 15/12 had left the 7 days before they were kept.
+// Same rule as incGrupo: inside the perimeter (+ half a pixel) or chained within 1 km of the fire's points. GOES is not in that archive.
+const incArchHecho = new Set();
+async function incArchivo(f, desde){
+  const ini = Date.parse(f.ini || "") || (f.det?.v?.[0] ? f.det.v[0][2] * 6e4 : NaN); if (!(ini < desde)) return 0;
+  if (f.det?.gw && f.det.gw <= ini - 864e5) return 0;
+  const b = incBounds(f); if (!b) return 0;
+  const bb = b.pad(.1), s = bb.getSouth() - .02, n = bb.getNorth() + .02, w = bb.getWest() - .02, e = bb.getEast() + .02;
+  const desdeQ = ini - 2 * 864e5, hastaQ = Math.min(desde, (Date.parse(f.ext || "") || Date.now()) + 864e5);
+  const u = `https://maps.effis.emergency.copernicus.eu/gwis?service=WFS&version=2.0.0&request=GetFeature&typeNames=ms:all.hs.query&outputFormat=geojson&count=5000&bbox=${s.toFixed(4)},${w.toFixed(4)},${n.toFixed(4)},${e.toFixed(4)},urn:ogc:def:crs:EPSG::4326`;
+  const r = await fetch(u); if (!r.ok) throw new Error("GWIS " + r.status);
+  const satDe = t => /NOAA-20/.test(t) ? "N20" : /NOAA-21/.test(t) ? "N21" : /NPP|SUOMI/i.test(t) ? "SNPP" : /AQUA/.test(t) ? "MODIS-A" : /TERRA/.test(t) ? "MODIS-T" : null;
+  const P = ((await r.json()).features || []).map(x => { const q = x.properties || {}, sat = satDe(q.satellite || ""), ms = Date.parse((q.acq_at || "").replace(" ", "T") + "Z");
+      return sat && ms >= desdeQ && ms < hastaQ ? {lat:+q.lat, lon:+q.lon, ms, sat, fam:/^MODIS/.test(sat) ? "MODIS" : "VIIRS", frp:q.frp != null ? +(+q.frp).toFixed(1) : null} : null; }).filter(Boolean);
+  const e0 = incGeom(f), seed = f.p ? [{lat:f.p[0], lon:f.p[1]}] : [], conocidos = (f.det?.v || []).map(x => ({lat:x[0], lon:x[1]}));
+  const grp = P.filter(p => (e0 && incEnPerim(f, p, INC_TOL[p.fam])) || [...seed, ...conocidos].some(a => incM(p, a) <= INC_R)), inG = new Set(grp);
+  for (let i = 0; i < grp.length; i++) for (const p of P) if (!inG.has(p) && incM(p, grp[i]) <= INC_R) { inG.add(p); grp.push(p); }
+  const d = f.det ||= {v:[], g:[], gp:[]}; let n0 = 0;
+  for (const p of grp) { const m = Math.round(p.ms / 6e4), x = [+p.lat.toFixed(4), +p.lon.toFixed(4), m, p.sat, p.fam === "MODIS" ? "M" : "V", p.frp];
+    if (d.v.some(z => z[3] === p.sat && Math.abs(z[2] - m) <= 2 && incM(p, {lat:z[0], lon:z[1]}) < 150)) continue;   // already kept
+    d.v.push(x); n0++; }
+  d.v.sort((a, b) => a[2] - b[2]); d.gw = desdeQ;
+  if (canEdit) save();
+  return n0;
+}
+function incArchRevisar(lista){
+  const v = focosL?.ventana; if (!v?.all?.length) return;
+  let desde = incDesde.get(v.all); if (desde == null) { desde = v.all.reduce((a, p) => Math.min(a, p.ms), Infinity); incDesde.set(v.all, desde); }
+  for (const f of lista) { if (incArchHecho.has(f.id)) continue; incArchHecho.add(f.id);
+    incArchivo(f, desde).then(n => { if (n) { if (canEdit) (f.ups ||= []).unshift({t:new Date().toISOString(), autor:"Automático", txt:`🛰️ Se recuperaron ${n} ${n === 1 ? "foco" : "focos"} VIIRS/MODIS de más de 7 días que no se habían guardado (archivo de focos GWIS de Copernicus: los mismos datos de NASA FIRMS).`, s:""}); if (canEdit) save(); incDraw(); } })
+      .catch(e => { incArchHecho.delete(f.id); console.warn("archivo de focos", f.n, e); }); }
 }
 // the fire's detections since it began (not the FIRMS window: Jack 2026-12-22); FRP of the window kept for the map labels
 function incStats(f){
@@ -3298,6 +3332,7 @@ function incDraw(){
     const fs = lista[0].f; document.title = `🔥 ${incTitulo(fs)} · ${new Date().toLocaleDateString("es-CO", {timeZone:"America/Bogota", day:"2-digit", month:"2-digit", year:"numeric"})}`; }
   const recs = f => D().elementos.filter(r => r.inc === f.id && OP_CAT[r.cat]?.inst);
   const S = new Map(lista.map(({f}) => [f.id, incStats(f)]));
+  incArchRevisar(lista.map(x => x.f));
   const al = lista.filter(({f}) => S.get(f.id)?.n3);
   for (const {f} of lista) { const s = S.get(f.id); if (!s) continue;
     if (s.n3) { const prev = incUlt.get(f.id); if (prev && s.ult3 > prev) toast(`🔔 Nueva detección en <b>${esc(f.n)}</b> (${esc(F.fmt(s.ult3).slice(11))})`); }
