@@ -31,8 +31,9 @@ for await (const file of walk(SRC)) {
       minifyCSS:true, minifyJS:{format:{comments:false, preamble:`/* ${NOTICE} */`}}, keepClosingSlash:true});
     await fs.writeFile(dest, out); before += src.length; after += out.length; n++;
   } else if (rel.endsWith(".js") && !vendored) {
+    // files that start with import are ES modules (top-level await is only valid there)
     const src = await fs.readFile(file, "utf8");
-    const out = (await minJs(src, {compress:true, mangle:true, format:{comments:false, preamble:`/* ${NOTICE} */`}})).code;
+    const out = (await minJs(src, {module:/^import\s.*from\s*["']/m.test(src), compress:true, mangle:true, format:{comments:false, preamble:`/* ${NOTICE} */`}})).code;
     await fs.writeFile(dest, out); before += src.length; after += out.length; n++;
   } else await fs.copyFile(file, dest);
 }
