@@ -739,6 +739,7 @@ body.sprint #shbar{display:flex} #shbar b{margin-right:auto} #shbar .btn[aria-pr
       <a class="btn" id="planbtn" href="operativo.html" hidden title="En prueba: solo administradores">🧭 Planificación</a>
       <a class="btn" id="incmonbtn" href="incendios.html" hidden title="Monitoreo de incendios con focos NASA FIRMS (en prueba: solo administradores)">🔥 Incendios</a>
       <a class="btn" id="fuegobtn" href="ubicar-fuego.html?v=11" hidden title="Ubicar un incendio, deslizamiento u otra emergencia vista a lo lejos con la línea de visión (en prueba: solo administradores)">🔭 Ubicar a distancia</a>
+      <a class="btn" id="sis3dbtn" href="sismos3d.html" hidden title="Los sismos del Tolima en 3D, a la profundidad donde empezaron: datos del SGC y del USGS (en prueba: solo administradores)">🌎 Sismos en 3D</a>
       <a class="btn" id="simbtn" href="simulacro.html?v=2" hidden title="Repetición con datos reales de la avenida torrencial del Combeima, 23 sep 2021 (en prueba: solo administradores)">🎬 Simulacro</a>
       <a class="btn" id="permbtn" href="permisos.html" hidden title="Solo el administrador principal">🔑 Permisos</a>
       <a class="btn" id="convbtn" href="convocatorias.html" hidden title="En prueba: solo el administrador principal">📰 Convocatorias</a>
@@ -3536,7 +3537,7 @@ function shareBuilder(){
   const show = () => { if (!IncStore.user()) { btn.hidden = true; return; } IncStore.puede("mapas").then(a => { btn.hidden = !a; }, () => {}); };
   IncStore.ready().then(show, () => {}); IncStore.onAuth(show);
   // Planificación de operativo: in trial, administrators only (operativo.html checks again)
-  const pb = document.getElementById("planbtn"), showPlan = () => IncStore.esAdmin().then(a => { pb.hidden = !a; const ib = document.getElementById("incmonbtn"); if (ib) ib.hidden = !a; const fb = document.getElementById("fuegobtn"); if (fb) fb.hidden = !a; const sb = document.getElementById("simbtn"); if (sb) sb.hidden = !a; }, () => {});
+  const pb = document.getElementById("planbtn"), showPlan = () => IncStore.esAdmin().then(a => { pb.hidden = !a; const ib = document.getElementById("incmonbtn"); if (ib) ib.hidden = !a; const fb = document.getElementById("fuegobtn"); if (fb) fb.hidden = !a; const sb = document.getElementById("simbtn"); if (sb) sb.hidden = !a; const s3 = document.getElementById("sis3dbtn"); if (s3) s3.hidden = !a; }, () => {});
   if (pb) { IncStore.ready().then(showPlan, () => {}); IncStore.onAuth(showPlan); }
   // Análisis espacial: in trial, only accounts in public.analistas (supabase/analisis.sql; analisis.html checks again)
   const ab = document.getElementById("anbtn"), showAn = () => { if (!IncStore.remote || !IncStore.user()) { ab.hidden = true; return; }
