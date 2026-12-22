@@ -184,7 +184,7 @@ details ul,details ol{padding-left:18px;margin:6px 0;font-size:13px}
     <section class="capas"><h2>Capas</h2>
       <label><input type="checkbox" id="cFuego" checked><span>🔥 Avance del fuego y terreno quemado<small>reconstruido con los focos y la cicatriz</small></span></label>
       <label><input type="checkbox" id="cHumo" checked><span>💨 Humo y chispas<small>ilustración: cantidad según la energía medida, rumbo según el viento</small></span></label>
-      <label><input type="checkbox" id="cViirs" checked><span>🔴 Focos VIIRS (375 m)<small>cada punto es un píxel con fuego visto por el satélite; tóquelo para ver sus datos</small></span></label>
+      <label><input type="checkbox" id="cViirs" checked><span>🔴 Focos VIIRS de NASA FIRMS (375 m)<small>cada punto es un píxel con fuego visto por el satélite; tóquelo para ver sus datos</small></span></label>
       <label><input type="checkbox" id="cGoes"><span>🟧 Píxeles GOES con fuego (2 km, cada 10 min)</span></label>
       <label><input type="checkbox" id="cEst"><span>🌡️ Estaciones IDEAM</span></label>
       <div style="margin-top:8px">Imagen Sentinel-2 (infrarrojo; lo quemado se ve rojizo)<br><span class="seg" id="s2" style="margin-top:5px"><button type="button" data-s="" class="on">No</button><button type="button" data-s="antes">Antes</button><button type="button" data-s="despues">Después</button></span><p class="hint" id="s2h"></p></div>
@@ -194,6 +194,6 @@ details ul,details ol{padding-left:18px;margin:6px 0;font-size:13px}
   </aside>
 </div>
 <script src="vendor/maplibre-gl-5.24.1/maplibre-gl.js"></script>
-<script src="simulacion-incendio.js?v=1"></script>
+<script src="simulacion-incendio.js?v=2"></script>
 </body>
 </html>

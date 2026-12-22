@@ -3,7 +3,8 @@
 
 Eventos (EV): natagaima-2024 (oriente del río Magdalena + cerro Pacandé, 10-22 sep 2024) y san-luis-2026 (10-14 ago 2026).
 Pasos (cada uno guarda su resultado en la carpeta de trabajo, CACHE=/tmp/simulacion por defecto):
-  viirs   focos VIIRS de 375 m (NOAA-20, NOAA-21, S-NPP), producto operacional de incendios activos de NOAA/NESDIS
+  firms   focos VIIRS de 375 m (NOAA-20, NOAA-21, S-NPP) de NASA FIRMS, sin llave.
+  viirs-noaa  respaldo del anterior: producto operacional de incendios activos de NOAA/NESDIS
           (VIIRS_EFIRE_VIIRSI_EDR), buckets abiertos noaa-nesdis-{n20,n21,snpp}-pds. Los pasos sobre el Tolima se hallan con
           el TLE de hoy y el ciclo exacto de 16 días de esos satélites (DESFASE: calibrado con la geolocalización).
   goes    focos GOES (ABI-L2-FDCF, disco completo cada 10 min, píxel de ~2 km): GOES-16 en 2024, GOES-19 en 2026.
@@ -25,7 +26,7 @@ Cómo se reconstruye el avance (armar):
 Uso: python3 tools/simulacion_incendio.py <evento> <paso> [<paso> ...]   (o "todo")
 Necesita: numpy scipy rasterio pyproj netCDF4 h5py fsspec aiohttp sgp4 pillow. TLE: rama focos-datos (focos.json).
 """
-import concurrent.futures as cf, datetime as dt, io, json, math, os, re, subprocess, sys, tempfile, threading, time, urllib.parse, urllib.request
+import concurrent.futures as cf, csv, datetime as dt, io, json, math, os, re, subprocess, sys, tempfile, threading, time, urllib.error, urllib.parse, urllib.request
 import numpy as np
 
 RAIZ = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
@@ -50,6 +51,7 @@ EV = {
         fuegos={"flor": (-75.105, 4.215, -75.055, 4.265), "cerrogordo": (-75.103, 4.085, -75.012, 4.165), "puno": (-75.16, 4.105, -75.108, 4.165)}),
 }
 SATS = {"N20": ("noaa-nesdis-n20-pds", "n20"), "N21": ("noaa-nesdis-n21-pds", "n21"), "SNPP": ("noaa-nesdis-snpp-pds", "npp")}
+FIRMS = {"SNPP": ("N", "SNPP"), "NOAA20": ("N20", "N20"), "NOAA21": ("N21", "N21")}
 # días que hay que sumar para usar la órbita de hoy de NOAA-20 (S-NPP vuela media órbita detrás; NOAA-20 cambió de puesto en 2024-26)
 DESFASE = {("N20", 2024): 6, ("SNPP", 2024): 7, ("N20", 2026): 0, ("SNPP", 2026): 1, ("N21", 2024): 0, ("N21", 2026): 0}
 
@@ -59,10 +61,16 @@ def ruta(ev, n):
     return os.path.join(CACHE, ev, n)
 
 
-def bajar(url, timeout=90, intentos=4):
+def bajar(url, timeout=90, intentos=4, ok=()):
     for i in range(intentos):
         try:
             return urllib.request.urlopen(url, timeout=timeout).read()
+        except urllib.error.HTTPError as e:
+            if e.code in ok:   # FIRMS responde 400 «No data.» cuando no hay focos ese día
+                return e.read()
+            if i == intentos - 1:
+                raise
+            time.sleep(2 + 3 * i)
         except Exception:  # noqa: BLE001
             if i == intentos - 1:
                 raise
@@ -104,7 +112,35 @@ def pasos_orbita(tle, a, b, la, lo):
 NC = threading.Lock()   # la librería netCDF no es segura con varios hilos
 
 
-def viirs(ev):
+def firms(ev):
+    """Focos VIIRS de 375 m de NASA FIRMS (consulta pública sin llave, por satélite y día): SP = versión definitiva, NRT = casi tiempo real."""
+    o, s, e, n = EV[ev]["zona"]
+    a, b = horas(ev)
+    r = max(n - s, e - o) / 2 + .01
+    ds = [a.date() + dt.timedelta(days=i) for i in range(-1, (b.date() - a.date()).days + 2)]
+
+    def q(z):
+        sat, d = z
+        for v in ("SP", "NRT"):
+            t = bajar(f"https://firms.modaps.eosdis.nasa.gov/api/identify/csv/VIIRS_{sat}_{v}/{FIRMS[sat][0]}/{d}..{d}/{(o + e) / 2:.4f},{(s + n) / 2:.4f},{r:.3f}", ok=(400,)).decode()
+            f = list(csv.DictReader(io.StringIO(t))) if t.startswith("latitude") else []
+            if f:
+                return v, sat, f
+        return "", sat, []
+    R, V = set(), {}
+    with cf.ThreadPoolExecutor(6) as ex:
+        for v, sat, f in ex.map(q, [(x, d) for x in FIRMS for d in ds]):
+            for x in f:
+                la, lo = float(x["latitude"]), float(x["longitude"])
+                if s <= la <= n and o <= lo <= e:
+                    R.add((x["acquire_time"].replace(" ", "T") + "Z", la, lo, float(x["frp"]), FIRMS[sat][1], x["confidence"]))
+                    V[f"{sat} {v}"] = V.get(f"{sat} {v}", 0) + 1
+    json.dump(sorted(R), open(ruta(ev, "viirs.json"), "w"))
+    print("firms", ev, len(R), "focos", V)
+
+
+def viirs_noaa(ev):
+    """Respaldo si FIRMS no responde: el mismo sensor en el producto de NOAA/NESDIS (AWS)."""
     import netCDF4
     tle = json.loads(subprocess.run(["git", "-C", RAIZ, "show", "origin/focos-datos:focos.json"], capture_output=True, check=True).stdout)["tle"]["s"]
     o, s, e, n = EV[ev]["zona"]
@@ -548,5 +584,5 @@ if __name__ == "__main__":
     if pasos[0] == "era5-archivo":
         era5_archivo(ev, *pasos[1:])
     else:
-        for p in ["viirs", "goes", "ideam", "era5", "s2", "armar"] if pasos == ["todo"] else pasos:
-            {"viirs": viirs, "goes": goes, "ideam": ideam, "era5": era5, "s2": s2, "armar": armar}[p](ev)
+        for p in ["firms", "goes", "ideam", "era5", "s2", "armar"] if pasos == ["todo"] else pasos:
+            {"firms": firms, "viirs-noaa": viirs_noaa, "goes": goes, "ideam": ideam, "era5": era5, "s2": s2, "armar": armar}[p](ev)

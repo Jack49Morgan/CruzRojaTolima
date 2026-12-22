@@ -376,7 +376,7 @@ function textos(){
   $("#s2h").textContent = `Antes: ${J.s2.antes.map(f2).join(", ")}. Después: ${J.s2.despues.map(f2).join(", ")}. Se usa la primera fecha sin nubes en cada punto.`;
   $("#fwih").innerHTML = `Índice meteorológico de peligro de incendios (sistema canadiense), calculado a mediodía con ERA5 y con las clases europeas de EFFIS. ` + (J.sismo ? "Sale bajo porque ERA5 suma 56 mm de lluvia en los 30 días anteriores en toda la celda; no refleja lo que pasó en cada ladera." : `Antes del incendio hubo ${J.clima.secos} días seguidos con menos de 5 mm.`);
   $("#fte").innerHTML = `<p><b>Qué es medido</b></p><ul>
-    <li><b>Focos VIIRS de 375 m</b> (${nf(J.viirs.length)} en la zona): satélites NOAA-20, NOAA-21 y Suomi-NPP, los mismos que muestra NASA FIRMS. Producto de incendios activos de <a href="https://registry.opendata.aws/noaa-jpss/" target="_blank" rel="noopener">NOAA/NESDIS</a>.</li>
+    <li><b>Focos VIIRS de 375 m</b> (${nf(J.viirs.length)} en la zona): satélites NOAA-20, NOAA-21 y Suomi-NPP, archivo definitivo de <a href="https://firms.modaps.eosdis.nasa.gov/" target="_blank" rel="noopener">NASA FIRMS</a>.</li>
     <li><b>Energía del fuego</b>: ${J.sat === "goes16" ? "GOES-16" : "GOES-19"}, cada 10 minutos (${nf(J.goes_img)} imágenes), producto FDC de <a href="https://registry.opendata.aws/noaa-goes/" target="_blank" rel="noopener">NOAA</a>. Es la potencia que irradia el fuego en megavatios.</li>
     <li><b>Área y severidad</b>: diferencia del índice NBR entre imágenes Sentinel-2 (Copernicus) de antes y después, con los umbrales del USGS.</li>
     <li><b>Tiempo atmosférico</b>: ERA5 (ECMWF, Copernicus) por hora y estaciones del <a href="https://www.datos.gov.co" target="_blank" rel="noopener">IDEAM</a>. ${J.sismo ? "El IDEAM no tiene publicados datos del Tolima entre el 1 y el 11 de agosto de 2026; por eso el día 10 solo hay ERA5." : "Se usan Mesa de Pole y Valle de San Juan; otras estaciones traen la hora corrida en esos días y se dejaron por fuera."}</li>
@@ -391,7 +391,7 @@ function textos(){
   const A = C.bit.map(([q, x, f, u, soloDia, k]) => { const T = min(q); return {t:T, x, f, u, k, q:q.length <= 10 || soloDia ? dia(fecha(min(q.length <= 10 ? q : q))) : cuando(T)}; });
   for (const b of A) if (b.t >= J.fin - 2) b.q = "23 y 24 sep";
   for (const f of F) { const [x, v] = pk(f);
-    A.push({t:f.primera, x:`Primer foco VIIRS en ${f.cfg.n}.`, f:"VIIRS (NOAA)", q:cuando(f.primera)}, {t:x, x:`Máxima energía en ${f.cfg.n}: ${nf(v)} MW.`, f:sat + " (NOAA)", q:cuando(x)}, {t:f.ultima, x:`Último foco VIIRS en ${f.cfg.n}. Área final: ${nf(f.ha)} ha.`, f:"VIIRS y Sentinel-2", q:cuando(f.ultima)}); }
+    A.push({t:f.primera, x:`Primer foco VIIRS en ${f.cfg.n}.`, f:"VIIRS (NASA FIRMS)", q:cuando(f.primera)}, {t:x, x:`Máxima energía en ${f.cfg.n}: ${nf(v)} MW.`, f:sat + " (NOAA)", q:cuando(x)}, {t:f.ultima, x:`Último foco VIIRS en ${f.cfg.n}. Área final: ${nf(f.ha)} ha.`, f:"VIIRS y Sentinel-2", q:cuando(f.ultima)}); }
   BIT = A.sort((a, b) => a.t - b.t);
   $("#bit").innerHTML = BIT.map((b, i) => `<li><button type="button" data-i="${i}"><span class="q">${esc(b.q)}</span><span>${b.k === "sismo" ? "〰️ " : ""}${esc(b.x)}</span></button><span class="src">${b.u ? `<a href="${esc(b.u)}" target="_blank" rel="noopener">${esc(b.f)}</a>` : `<span class="hint">${esc(b.f)}</span>`}</span></li>`).join("");
   $("#bit").onclick = e => { const b = e.target.closest("button"); if (b) { ir(BIT[+b.dataset.i].t + 1); if (MOVIL()) $(".mapwrap").scrollIntoView({behavior:"smooth"}); } };
