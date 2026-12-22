@@ -16,7 +16,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" data-export="inline"></script>
 <script src="vendor/leaflet-geoman-2.17.0/leaflet-geoman.min.js" data-export="drop"></script>
 <script src="vendor/supabase-2.118.0.min.js" data-export="drop"></script>
-<script src="incstore.js?v=43" data-export="drop"></script>
+<script src="incstore.js?v=44" data-export="drop"></script>
 <script src="wa.js?v=1"></script>
 <script src="vendor/proj4-2.15.0/proj4.js" data-export="drop"></script>
 <script src="mapadd.js?v=2" data-export="drop"></script>
@@ -1610,11 +1610,11 @@ function paneCapas(){
   $("#xgeo")?.addEventListener("click", () => download(new Blob([JSON.stringify(geojson(), null, 1)], {type:"application/geo+json"}), fname("geojson")));
   $("#xkml")?.addEventListener("click", () => download(new Blob([kml()], {type:"application/vnd.google-earth.kml+xml"}), fname("kml")));
 }
-// ---------- 🗺️ Límites: departamento, municipios y veredas (DANE 2020, los mismos del tablero) y 🔎 buscar un lugar (OpenStreetMap) ----------
+// ---------- 🗺️ Límites: departamento, municipios y veredas (DANE 2024, los mismos del tablero) y 🔎 buscar un lugar (OpenStreetMap) ----------
 // Se cargan al prender la capa (veredas.js + limites-tolima.js); lo que se prende queda en el plan (D().limites) para quien lo abra
 let limG = null, limData = null, limBusy = null, buscaMk = null;
 // colores fuertes con un borde oscuro debajo, para que se vean igual sobre el satélite y sobre los mapas claros
-const LIM = {dep:{n:"Departamento del Tolima", c:"#ff1744", w:3.6, hw:7}, mun:{n:"Municipios", c:"#ffd600", w:2.4, hw:5}, ver:{n:"Veredas (DANE 2020)", c:"#00e5ff", w:1.4, hw:3.2}};
+const LIM = {dep:{n:"Departamento del Tolima", c:"#ff1744", w:3.6, hw:7}, mun:{n:"Municipios", c:"#ffd600", w:2.4, hw:5}, ver:{n:"Veredas (DANE 2024)", c:"#00e5ff", w:1.4, hw:3.2}};
 const limHalo = k => ({renderer:limG.r, pane:"limites", color:"#000", weight:LIM[k].hw, opacity:.55, fill:false, interactive:false});
 const limLinea = k => ({renderer:limG.r, pane:"limites", color:LIM[k].c, weight:LIM[k].w, opacity:1});
 const limDec = s => { const out = []; let i = 0, x = 0, y = 0;
@@ -1648,13 +1648,13 @@ async function drawLimites(){
       const {lat, lng} = ev.latlng, inR = r => { let k = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [yi, xi] = r[i], [yj, xj] = r[j]; if ((yi > lat) !== (yj > lat) && lng < (xj - xi) * (lat - yi) / (yj - yi) + xi) k = !k; } return k; };
       const v = o.ver && limData.ver.find(x => x.polys.some(p => inR(p[0]))), m = limData.mun.find(x => x.rings.some(inR));
       if (!v && !m) return;
-      L.popup({maxWidth:260}).setLatLng(ev.latlng).setContent(v ? `<div class="pt">Vereda ${esc(v.n)}</div><div class="muted small">${esc(v.m)} · Tolima · DANE 2020</div>` : `<div class="pt">${esc(m.n)}</div><div class="muted small">Municipio · Tolima</div>`).openOn(map); }, 30)); }
+      L.popup({maxWidth:260}).setLatLng(ev.latlng).setContent(v ? `<div class="pt">Vereda ${esc(v.n)}</div><div class="muted small">${esc(v.m)} · Tolima · DANE 2024</div>` : `<div class="pt">${esc(m.n)}</div><div class="muted small">Municipio · Tolima</div>`).openOn(map); }, 30)); }
   for (const k of ["dep", "mun", "ver"]) if (!on[k] && limG[k]) { map.removeLayer(limG[k]); }
   if (!on.dep && !on.mun && !on.ver) return limEtiquetas();
   let d; try { d = await limCargar(); } catch (e) { return toast(e.message); }
   const pop = (ev, html) => { if (drawing) return; L.DomEvent.stop(ev); L.popup({maxWidth:260}).setLatLng(ev.latlng).setContent(html).openOn(map); };
   if (on.ver) (limG.ver ||= L.layerGroup([...d.ver.map(v => L.polygon(v.polys, limHalo("ver"))), ...d.ver.map(v => L.polygon(v.polys, {...limLinea("ver"), fill:true, fillOpacity:0})
-      .on("click", ev => pop(ev, `<div class="pt">Vereda ${esc(v.n)}</div><div class="muted small">${esc(v.m)} · Tolima · DANE 2020</div>`)))])).addTo(map);
+      .on("click", ev => pop(ev, `<div class="pt">Vereda ${esc(v.n)}</div><div class="muted small">${esc(v.m)} · Tolima · DANE 2024</div>`)))])).addTo(map);
   if (on.mun) (limG.mun ||= L.layerGroup([...d.mun.map(m => L.polygon(m.rings, limHalo("mun"))), ...d.mun.map(m => L.polygon(m.rings, {...limLinea("mun"), fill:!on.ver, fillOpacity:0})
       .on("click", ev => pop(ev, `<div class="pt">${esc(m.n)}</div><div class="muted small">Municipio · Tolima</div>`)))])).addTo(map);
   if (on.dep) (limG.dep ||= L.layerGroup([...d.dep.map(p => L.polygon(p, limHalo("dep"))), ...d.dep.map(p => L.polygon(p, {...limLinea("dep"), fill:false, interactive:false}))])).addTo(map);
@@ -2093,7 +2093,7 @@ function paneInfo(){
   const lin = p.querySelector('[data-k="lugar"]'); if (lin) { lin.setAttribute("list", "luglist"); lin.placeholder = "Escriba o elija una vereda o un municipio";
     lin.addEventListener("focus", lugaresLista, {once:true}); }
 }
-// list of veredas (DANE 2020) and municipios for the Lugar boxes (veredas.js is loaded the first time it is needed)
+// list of veredas (DANE 2024) and municipios for the Lugar boxes (veredas.js is loaded the first time it is needed)
 async function lugaresLista(){
   if ($("#luglist")) return;
   const dl = document.createElement("datalist"); dl.id = "luglist"; document.body.append(dl);
@@ -3053,7 +3053,7 @@ function incQmKml(f){
 <Style id="q"><LineStyle><color>ff11005c</color><width>2.5</width></LineStyle><PolyStyle><color>40000080</color></PolyStyle></Style>${pm}</Document></kml>`;
   download(new Blob([kml], {type:"application/vnd.google-earth.kml+xml"}), fname("kml").replace(/\.kml$/, "-area-quemada-" + f.n.normalize("NFD").replace(/[^\w]+/g, "-").toLowerCase() + ".kml"));
 }
-// municipio and vereda (DANE 2020) of the fire's centre; outside the veredas (town centres, other departments) OSM says
+// municipio and vereda (DANE 2024) of the fire's centre; outside the veredas (town centres, other departments) OSM says
 // the municipio and the department
 async function incLugar(f){
   const cc = incCentro(f); if (!cc || f.lugar || incLb.has(f.id)) return; incLb.add(f.id);

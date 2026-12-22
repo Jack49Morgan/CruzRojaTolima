@@ -1,5 +1,5 @@
 # One-off: builds data/poblacion-urbana.json for the "Medir → Área" population estimate.
-# The DANE 2020 veredas in index.html leave out the cabeceras (town centres), so the per-vereda GHS-POP 2025 totals (VPOP)
+# The DANE 2024 veredas in index.html leave out the cabeceras (town centres), so the per-vereda GHS-POP 2025 totals (VPOP)
 # add up to ~0.3 M of Tolima's ~1.3 M. For each municipio the rest (MUNPOP − its veredas) lives in the gaps between veredas;
 # it is spread over those gaps in proportion to the OpenStreetMap buildings there (≈110 m cells), so it lands on the
 # built-up area and not on slivers along borders. A municipio with no mapped buildings in its gaps spreads it evenly.

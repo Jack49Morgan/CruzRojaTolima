@@ -162,7 +162,7 @@ const LAY = {
   lug:{n:"Lugares", d:"OpenStreetMap · desde zoom 12", e:"🏫", on:true, g:L.layerGroup()},
   ev:{n:"Eventos", d:"Base de datos del SAT (Postgres)", e:"🚨", on:true, g:L.layerGroup()},
   mun:{n:"Municipios", d:"DANE", e:"🗺️", on:true, g:L.layerGroup()},
-  ver:{n:"Veredas", d:"DANE 2020 · se ven desde zoom 11", e:"🌾", on:false, g:L.layerGroup()},
+  ver:{n:"Veredas", d:"DANE 2024 · se ven desde zoom 11", e:"🌾", on:false, g:L.layerGroup()},
   mm:{n:"Movimientos en masa", d:"SGC · inventario SIMMA", e:"⛰️", on:false, g:L.layerGroup()},
   via:{n:"Vías", d:"OpenStreetMap · desde zoom 10", e:"🛣️", on:false, g:L.layerGroup()},
   col:{n:"Sedes educativas", d:"MinEducación · solo las de ubicación exacta", e:"🏫", on:false, g:L.layerGroup()},
@@ -320,7 +320,7 @@ function tapMapa(ll){
     if (vi >= 0) filas.push(`<div class="ps" style="margin-top:8px"><b>🗺️ ${esc(munName(mi))}</b> (municipio)</div>`);
     else filas.push(popRow("Personas (GHS-POP)", fmt(S.lim.mun[mi][1] || 0)), popRow("Edificaciones", t[0] != null ? fmt(t[0]) : ""));
     filas.push(popBtn("📊 Analizar el municipio", () => pickUnidad("m", mi))); }
-  abrirPop(ll, popCard(vi >= 0 ? `🌾 Vereda ${esc(S.lim.v[vi][1])}` : `🗺️ ${esc(munName(mi))}`, vi >= 0 ? "Vereda (DANE 2020)" : "Municipio (DANE)", filas,
+  abrirPop(ll, popCard(vi >= 0 ? `🌾 Vereda ${esc(S.lim.v[vi][1])}` : `🗺️ ${esc(munName(mi))}`, vi >= 0 ? "Vereda (DANE 2024)" : "Municipio (DANE)", filas,
     "Fuentes: límites DANE · personas GHS-POP 2025 · edificaciones Google, Microsoft y OSM")); }
 // building card; in Ibagué the catastro adds its floors (read when tapped)
 function popEdifAbrir(ll, b){
@@ -379,7 +379,7 @@ function render(r){
     <h3>Lugares importantes <span class="src2">(${fmt(r.lug.length)}) · Fuente: OpenStreetMap</span></h3>
     ${order.length ? `<div class="chips" id="rchips">${order.map(k => `<button type="button" class="chip" data-c="${k}"><span class="d" style="background:${CAT[k][2]}">${CAT[k][1]}</span>${esc(CAT[k][0])} <b>${cats[k].length}</b></button>`).join("")}</div><div class="list" id="rlist" hidden></div>`
       : `<div class="hint">OpenStreetMap no tiene lugares marcados en esta área.</div>`}
-    <h3>Veredas y sectores <span class="src2">· Límites DANE 2020 · personas GHS-POP</span></h3>
+    <h3>Veredas y sectores <span class="src2">· Límites DANE 2024 · personas GHS-POP</span></h3>
     ${unid.length ? unid.slice(0, 12).map(u => `<div class="bar"><span class="nm">${esc(u.v)} <span class="hint">· ${esc(u.m)}</span></span><span class="nb">${fmt(u.n)} edif. · ${fmt(u.p)} p.</span><div class="tr"><i style="width:${Math.max(2, 100 * u.n / maxU)}%"></i></div></div>`).join("")
       + (unid.length > 12 ? `<div class="hint">…y ${unid.length - 12} más (todas en el Excel)</div>` : "") : `<div class="hint">${r.aprox ? "No disponible para áreas tan grandes; use municipio o vereda." : "Sin edificaciones detectadas."}</div>`}
     ${htmlAbiertos(r)}
@@ -607,7 +607,7 @@ function panels(){
     ["👥 Población", `GHS-POP 2025 (JRC, Comisión Europea), la misma del tablero: ${fmt(t[2])} personas repartidas por vereda y cabecera según el área de techos.`],
     ["🏫 Lugares", `OpenStreetMap (ODbL), capas de HOT Export Tool: ${fmt(S.osm.p.length)} lugares (escuelas, salud, policía, bomberos, helipuertos, iglesias…).`],
     ["🛣️ Vías", "OpenStreetMap (ODbL) e INVÍAS, la misma capa Vías del tablero."],
-    ["🗺️ Límites", "Municipios y veredas DANE 2020, los del tablero."],
+    ["🗺️ Límites", "Municipios y veredas DANE 2024, los del tablero."],
     ["⛰️ Movimientos en masa", `Inventario SIMMA del Servicio Geológico Colombiano (${S.lim.mm.length} puntos en el Tolima).`],
     ["🚨 Eventos", "Base de datos del SAT (Supabase / PostgreSQL), en vivo."],
     ...(AB.ab ? FUENTES_ABIERTOS() : []), ...FUENTES_MIVUC(),

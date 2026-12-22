@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="vendor/supabase-2.118.0.min.js"></script>
-<script src="incstore.js?v=43"></script>
+<script src="incstore.js?v=44"></script>
 <script src="mivuc.js?v=6"></script>
 <script src="wa.js?v=1"></script>
 <!--
@@ -615,7 +615,7 @@ function drawResult(){ const {o, eye, b, e, sb, prof, h, zone, vis} = last; gRay
 const rumboTxt = b => ["norte", "nororiente", "oriente", "suroriente", "sur", "suroccidente", "occidente", "noroccidente"][Math.round(norm(b) / 45) % 8];
 let verP = null;
 async function lugar(p){ const el = () => $("#lugarTxt");
-  try { verP ??= new Promise((ok, no) => { const s = document.createElement("script"); s.src = "veredas.js?v=3"; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+  try { verP ??= new Promise((ok, no) => { const s = document.createElement("script"); s.src = "veredas.js?v=4"; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
     await verP; const v = window.incVeredaAt?.(p[0], p[1]);
     if (el()) el().textContent = v ? `Vereda ${v.name}, ${v.mun}` : "Fuera de las veredas del Tolima (o casco urbano)";
     const a = document.querySelector("#resBtns a.red"); if (a && v) a.href += "&titulo=" + encodeURIComponent(`${Q().n} en la vereda ${v.name}`); }
@@ -941,7 +941,7 @@ $("#v3gen").onclick = () => v3camara("gen");
 $("#v3todas").onchange = () => { v3relieve(); v3pintar(); v3edificios(); v3veredas(); };
 $("#v3edif").onchange = () => v3edificios();
 $("#v3vers").onchange = () => v3veredas();
-// veredas + municipios (DANE 2020, data/analisis/limites.json, same file as Análisis): borders draped on the terrain,
+// veredas + municipios (DANE 2024, data/analisis/limites.json, same file as Análisis): borders draped on the terrain,
 // names of the veredas the lines cross (≤1.5 km) and around each point found; the vereda of the point in yellow
 let limP3 = null;
 const decRing = str => { const out = []; let i = 0, x = 0, y = 0;

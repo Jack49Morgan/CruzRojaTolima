@@ -412,7 +412,7 @@
   function verRec(dur = 900){ if (!REC || !m) return; const b = REC.box;
     m.fitBounds([[b.w, b.s], [b.e, b.n]], {padding:{top:60, bottom:90, left:40, right:40}, pitch:55, bearing:m.getBearing(), duration:dur, maxZoom:17.5}); }
   function ponerRec(rec){ REC = rec; recorteCapas(); if (REC) verRec(); actualizar(); menuEdif(); }
-  // municipios and veredas (DANE 2020, same file as Análisis); barrios and comunas of Ibagué from the Alcaldía (MIVUC)
+  // municipios and veredas (DANE 2024, same file as Análisis); barrios and comunas of Ibagué from the Alcaldía (MIVUC)
   let limP = null; const limites = () => limP ||= getJSON("data/analisis/limites.json").catch(e => { limP = null; throw e; });
   const ibgP = {}; const ibg = k => ibgP[k] ||= MIVUC.geojson("Mapa_Informativo_MIVUC", k === "b" ? 5 : 3, {outFields:k === "b" ? "barrios,comuna" : "COMUNAS", maxAllowableOffset:.00002})
     .then(fc => fc.features.filter(f => f.geometry).map(f => ({n:titulo(k === "b" ? f.properties.barrios : f.properties.COMUNAS), com:f.properties.comuna, g:f.geometry})).filter(x => x.n)
