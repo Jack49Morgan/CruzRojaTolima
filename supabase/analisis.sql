@@ -36,7 +36,7 @@ create table if not exists public.an_edificios (
   area_m2  real not null,                                -- área del techo (Google Open Buildings)
   pob      real not null default 0,                      -- personas estimadas (GHS-POP 2025 repartida por área de techo)
   mun      text,                                         -- municipio
-  vereda   text                                          -- vereda DANE 2020 (vacío = cabecera o centro poblado)
+  vereda   text                                          -- vereda DANE 2024 (vacío = cabecera o centro poblado)
 );
 create index if not exists an_edificios_geom on public.an_edificios using gist (geom);
 

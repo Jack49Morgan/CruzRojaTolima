@@ -18,7 +18,8 @@
 <link rel="preload" href="data/ibague-vivo/arboles.bin?v=2026-12-18e" as="fetch" crossorigin>
 <link rel="stylesheet" href="vendor/maplibre-gl-5.24.1/maplibre-gl.css">
 <script src="vendor/supabase-2.118.0.min.js"></script>
-<script src="incstore.js?v=43"></script>
+<script src="incstore.js?v=44"></script>
+<script src="relieve.js?v=1"></script>
 <script src="ivciudad.js?v=2026-12-18e"></script>
 <style>
 :root{--red:#c8102e; --navy:#0b2a5b; --sans:system-ui,-apple-system,"Segoe UI",sans-serif}
@@ -72,7 +73,7 @@ body.noche .btn{background:#2a3350;color:#e8ecf4;border-color:#46507a}
     <a class="btn" href="index.html">← Tablero</a>
   </div>
 </div>
-<div id="foot" class="card" hidden>Construcciones: Observatorio Catastral MIVUC (3 m por piso), colores del Modelo 3D de Ibagué 2025 · Árboles: Censo de Arbolado urbano (Alcaldía de Ibagué, datos.gov.co) · Suelo: predios y parques del MIVUC, ortofoto urbana 2025 (Alcaldía de Ibagué, Falcon Precision) o © colaboradores de OpenStreetMap · Relieve: Mapzen/AWS · Clima: Open-Meteo<span id="c_tt" hidden> · Tráfico: © TomTom</span></div>
+<div id="foot" class="card" hidden>Construcciones: Observatorio Catastral MIVUC (3 m por piso), colores del Modelo 3D de Ibagué 2025 · Árboles: Censo de Arbolado urbano (Alcaldía de Ibagué, datos.gov.co) · Suelo: predios y parques del MIVUC, ortofoto urbana 2025 (Alcaldía de Ibagué, Falcon Precision) o © colaboradores de OpenStreetMap · Relieve: Copernicus DEM GLO-30 (© DLR, Airbus; UE y ESA) · Clima: Open-Meteo<span id="c_tt" hidden> · Tráfico: © TomTom</span></div>
 <script>
 "use strict";
 const T0 = performance.now();
@@ -169,6 +170,7 @@ function aplicarHora(){
   m.setLight({anchor:"map", position:[1.5, s.az, 90 - alt], color:noche ? "#9fb0ff" : crep ? "#ffc58a" : "#fff6e6", intensity:noche ? .25 : crep ? .45 : .55});
   m.setSky({"sky-color":noche ? "#0b1230" : crep ? "#f2a76b" : "#9cc9ef", "horizon-color":noche ? "#2a3560" : crep ? "#ffd8a8" : "#e8f1f7",
     "fog-color":noche ? "#1b2236" : "#efe8dc", "sky-horizon-blend":.6, "horizon-fog-blend":.5, "fog-ground-blend":.6});
+  m.getContainer().style.background = noche ? "#2a3560" : crep ? "#ffd8a8" : "#e8f1f7";   // = horizon: no dark strip at steep tilts
 }
 
 // ---------- live weather (Open-Meteo, no key), every 10 min ----------
@@ -208,7 +210,7 @@ async function abrir(){
       osm:{type:"raster", tiles:["https://tile.openstreetmap.org/{z}/{x}/{y}.png"], tileSize:256, maxzoom:19},
       // ortofoto urbana 2025 de la Alcaldía (Falcon; CORS abierto; ruta Z{z}/{y}/{x}); 18 basta y carga rápido
       orto:{type:"raster", tiles:["https://xyz-ibague-col.falconprecision.co/Z{z}/{y}/{x}.png"], tileSize:256, maxzoom:18, bounds:[-75.278, 4.372, -75.102, 4.480]},
-      dem:{type:"raster-dem", tiles:["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"], encoding:"terrarium", tileSize:256, maxzoom:13}},
+      dem:Relieve.fuente(13)},
       layers:[{id:"fondo", type:"background", paint:{"background-color":DIA.bg}},
         {id:"osm", type:"raster", source:"osm", layout:{visibility:"none"}, paint:{"raster-saturation":DIA.sat, "raster-contrast":-.1, "raster-brightness-min":DIA.bmin, "raster-fade-duration":0}},
         {id:"orto", type:"raster", source:"orto", layout:{visibility:"none"}, paint:{"raster-saturation":.25, "raster-contrast":.08, "raster-fade-duration":0}}]}});

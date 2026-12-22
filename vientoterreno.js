@@ -26,6 +26,39 @@ window.VientoTerreno = (() => {
   // BUI = combustible leñoso/arbustivo disponible para arder. Clases de GWIS; mismos colores que su mapa.
   const GWIS = "https://maps.effis.emergency.copernicus.eu/gwis";
   const CL_N = ["Bajo", "Moderado", "Alto", "Muy alto", "Extremo", "Muy extremo"], CL_C = ["#9cffc0", "#cde24e", "#e6ac00", "#d97010", "#ad060e", "#3a0015"];
+  // GWIS paints DC, BUI and FWI with the same 6 colours, so two layers on at once could not be told apart (Jack 2026-12-20).
+  // Same GWIS classes and values; each layer recoloured in the browser to its own ramp: DC = browns (drought), BUI = purples (fuel).
+  // FWI (🌡️ Clima de incendio) keeps GWIS's own green-to-red colours.
+  const PAL = {dc:["#f3e6c8", "#dcc48e", "#bf9152", "#97622b", "#6b3d14", "#3b1f07"], bui:["#e6e9f7", "#b7bfe6", "#8a8fd2", "#6a5cba", "#4b2f93", "#26085a"]};
+  const hexRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), CL_RGB = CL_C.map(hexRgb), PAL_RGB = {dc:PAL.dc.map(hexRgb), bui:PAL.bui.map(hexRgb)};
+  // every visible pixel → nearest GWIS class colour → the same class in the layer's ramp
+  function recolorear(px, k){
+    const to = PAL_RGB[k]; if (!to) return;
+    for (let i = 0; i < px.length; i += 4) { if (px[i + 3] < 8) continue;
+      let b = 0, bd = 1e9; for (let c = 0; c < 6; c++) { const q = CL_RGB[c], d = (q[0] - px[i]) ** 2 + (q[1] - px[i + 1]) ** 2 + (q[2] - px[i + 2]) ** 2; if (d < bd) { bd = d; b = c; } }
+      if (bd > 4000) { px[i + 3] = 0; continue; }   // not a class colour (edges, no data)
+      px[i] = to[b][0]; px[i + 1] = to[b][1]; px[i + 2] = to[b][2]; }
+  }
+  // Leaflet WMS layer whose tiles are recoloured (GWIS is CORS-open)
+  const WmsRecolor = L.TileLayer.WMS.extend({
+    createTile(coords, done){
+      const cv = document.createElement("canvas"), sz = this.getTileSize(); cv.width = sz.x; cv.height = sz.y;
+      const img = new Image(); img.crossOrigin = "anonymous";
+      img.onload = () => { try { const cx = cv.getContext("2d", {willReadFrequently:true}); cx.drawImage(img, 0, 0, sz.x, sz.y);
+        const d = cx.getImageData(0, 0, sz.x, sz.y); recolorear(d.data, this.options.recolor); cx.putImageData(d, 0, 0); } catch {} done(null, cv); };
+      img.onerror = e => done(e, cv); img.src = this.getTileUrl(coords); return cv; }});
+  // the same in the 3D view (MapLibre): URLs "gwisrecol://…&_pal=dc" are fetched and recoloured
+  let protocolo = false;
+  function protocolo3D(){
+    if (protocolo || !window.maplibregl?.addProtocol) return; protocolo = true;
+    maplibregl.addProtocol("gwisrecol", async (params, abort) => {
+      const u = params.url.replace(/^gwisrecol:\/\//, "https://"), k = new URL(u).searchParams.get("_pal");
+      const r = await fetch(u, {signal:abort?.signal}); if (!r.ok) throw new Error("GWIS " + r.status);
+      const bm = await createImageBitmap(await r.blob()), cv = new OffscreenCanvas(bm.width, bm.height), cx = cv.getContext("2d");
+      cx.drawImage(bm, 0, 0); const d = cx.getImageData(0, 0, bm.width, bm.height); recolorear(d.data, k); cx.putImageData(d, 0, 0);
+      return {data:await (await cv.convertToBlob({type:"image/png"})).arrayBuffer()};
+    });
+  }
   const CORTES = {dc:[256.1, 334.1, 450.6, 600, 749.4], bui:[24.2, 40.7, 73.3, 133.1, 193.1]};
   const clase = (k, v) => CORTES[k].findIndex(c => v < c) < 0 ? 5 : CORTES[k].findIndex(c => v < c);
   const diaBog = () => new Date(Date.now() - 5 * 3600e3).toISOString().slice(0, 10);
@@ -38,13 +71,13 @@ window.VientoTerreno = (() => {
     try { const t = await (await fetch(u)).text(), v = k => { const m = t.match(new RegExp("\\(" + k + "\\)</td><td>([^<]*)")); return m && m[1].trim() !== "" ? +m[1] : null; };
       return gwVal[key] = {dc:v("DC"), bui:v("BUI")}; } catch { return gwVal[key] = null; }
   }
-  const valTxt = (k, v) => v == null || isNaN(v) ? "sin dato" : `<b>${Math.round(v)}</b> <i class="vtcl" style="background:${CL_C[clase(k, v)]}"></i>${CL_N[clase(k, v)].toLowerCase()}`;
+  const valTxt = (k, v) => v == null || isNaN(v) ? "sin dato" : `<b>${Math.round(v)}</b> <i class="vtcl" style="background:${(PAL[k] || CL_C)[clase(k, v)]}"></i>${CL_N[clase(k, v)].toLowerCase()}`;
   function gwisCapas(){
     const R = actual?.r?.resultado, H = R?.horas?.[Math.min(hora, R.horas.length - 1)], dia = H ? H.t.slice(0, 10) : diaBog();
     for (const k of ["dc", "bui"]) {
       if (actual && ver[k]) {
-        if (!gwLyr[k]) gwLyr[k] = L.tileLayer.wms(GWIS, {layers:"ecmwf." + k, styles:"", format:"image/png", transparent:true, version:"1.3.0", pane:"viento",
-          opacity:opac, className:"vtpix", time:dia, attribution:"DC/BUI: Copernicus GWIS / ECMWF"});
+        if (!gwLyr[k]) gwLyr[k] = new WmsRecolor(GWIS, {layers:"ecmwf." + k, styles:"", format:"image/png", transparent:true, version:"1.3.0", pane:"viento",
+          opacity:opac, className:"vtpix", time:dia, recolor:k, attribution:"DC/BUI: Copernicus GWIS / ECMWF (colores propios de SAT por capa)"});
         else if (gwLyr[k].wmsParams.time !== dia) gwLyr[k].setParams({time:dia});
         if (!map.hasLayer(gwLyr[k])) gwLyr[k].addTo(map);
       } else if (gwLyr[k] && map.hasLayer(gwLyr[k])) map.removeLayer(gwLyr[k]);
@@ -259,7 +292,7 @@ window.VientoTerreno = (() => {
     if (ix === undefined && (ver.dc || ver.bui)) gwisPunto(c0[0], c0[1], dia).then(v => { if (v && actual) panel(); });
     const CAPAS_HTML = `<div class="vtcapas">${CAPAS.map(c => `<label${!R && !c.gw ? ' class="off" title="Primero calcule el análisis"' : ""}><input type="checkbox" name="${c.k}"${ver[c.k] ? " checked" : ""}${!R && !c.gw ? " disabled" : ""}> ${c.n}</label>`).join("")}
       <label title="Transparencia de los colores">◐ Transparencia <input type="range" name="op" min="0.15" max="0.9" step="0.05" value="${opac}"></label></div>`;
-    const GW_HTML = ver.dc || ver.bui ? `<div class="vtleg"><b>${ver.dc && ver.bui ? "DC y BUI" : ver.dc ? "Sequía profunda (DC)" : "Combustible disponible (BUI)"}</b> ${CL_N.map((n, i) => `<span><i style="background:${CL_C[i]}"></i>${n}</span>`).join("")}</div>
+    const GW_HTML = ver.dc || ver.bui ? ["dc", "bui"].filter(k => ver[k]).map(k => `<div class="vtleg"><b>${k === "dc" ? "🏜️ Sequía profunda (DC)" : "🪵 Combustible disponible (BUI)"}</b> ${CL_N.map((n, i) => `<span><i style="background:${PAL[k][i]}"></i>${n}</span>`).join("")}</div>`).join("") + `
       <div class="sub">${ver.dc ? `DC ${valTxt("dc", ix?.dc)}: sequedad de troncos y ramas gruesas (1000 h) y del suelo orgánico. ` : ""}${ver.bui ? `BUI ${valTxt("bui", ix?.bui)}: biomasa leñosa y arbustiva disponible para arder. ` : ""}
         ${ix === undefined ? "Consultando…" : `En el ${R ? "punto calculado" : "centro del mapa"}, ${esc(dia.slice(8))}/${esc(dia.slice(5, 7))}.`} Copernicus GWIS (CFFDRS, ECMWF, ~9 km).</div>` : "";
     ctl.getContainer().innerHTML = `
@@ -289,5 +322,33 @@ window.VientoTerreno = (() => {
       <div class="vtmsg sub" role="status"></div>`;
   }
 
-  return {init, abrir, cerrar, abierto:() => !!actual};
+  // what the fire analysis has on the map, as legend lines for the 3D view and the image (sym = small SVG with the colours)
+  const chips = cs => { const c = cs.filter(Boolean), w = 30 / Math.ceil(c.length / 2);
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="30" height="22" viewBox="0 0 30 22">${c.map((x, i) => `<rect x="${(i >> 1) * w}" y="${(i & 1) * 11}" width="${w}" height="11" fill="${x}"/>`).join("")}</svg>`; };
+  function leyenda(){
+    if (!actual) return [];
+    const R = actual.r?.resultado, out = [], f = "Análisis de incendio · ";
+    if (R) {
+      if (ver.flechas) out.push({sym:chips(VEL.map(v => v[1])), n:f + "Viento en el terreno (WindNinja), km/h: " + VEL.map(([m], i) => `${i ? VEL[i - 1][0] : 0}${m === Infinity ? "+" : "–" + m}`).join(", ") + " (de azul a rojo)"});
+      if (ver.riesgo) out.push({sym:chips(RIESGO.slice(1).map(r => r[1])), n:f + "Riesgo de propagación: " + RIESGO.slice(1).map(r => r[0]).join(", ") + " (de verde a vino)"});
+      if (ver.pend) out.push({sym:chips(PEND.map(p => p[1])), n:f + "Pendiente: " + PEND.map(([m], i) => `${i ? PEND[i - 1][0] : 0}${m === Infinity ? "+" : "–" + m}°`).join(", ")});
+      if (ver.sol) out.push({sym:chips(["#e8590c", "#f59f00", "#ffe8a3", "#9ec5e8", "#4a78b5", "#3d4b6b"]), n:f + "Sol en cada ladera: de frente (naranja), de lado (amarillo claro), de espaldas (azul), noche (gris azul)"});
+      if (ver.cob) { const usados = Object.entries(COB_COLOR).filter(([n]) => R.cob && Object.values(R.cob_leyenda).some(v => v[0] === n));
+        out.push({sym:chips(usados.map(u => u[1]).slice(0, 6)), n:f + "Combustible (cobertura ESA WorldCover): " + usados.map(u => u[0]).join(", ")}); }
+    }
+    if (ver.dc) out.push({sym:chips(PAL.dc), n:"Sequía profunda (DC, Copernicus GWIS), en cafés: " + CL_N.join(", ")});
+    if (ver.bui) out.push({sym:chips(PAL.bui), n:"Combustible disponible (BUI, Copernicus GWIS), en morados: " + CL_N.join(", ")});
+    return out;
+  }
+  // the GWIS DC/BUI layers for the 3D view: MapLibre raster tile URLs (recoloured through the gwisrecol protocol)
+  function tiles3D(){
+    const out = [];
+    for (const k of ["dc", "bui"]) { const l = gwLyr[k]; if (!l || !map?.hasLayer(l)) continue; protocolo3D();
+      const q = new URLSearchParams({service:"WMS", version:"1.3.0", request:"GetMap", layers:"ecmwf." + k, styles:"", crs:"EPSG:3857", width:256, height:256,
+        format:"image/png", transparent:"true", time:l.wmsParams.time, _pal:k});
+      out.push({url:GWIS.replace(/^https:\/\//, "gwisrecol://") + "?" + q + "&bbox={bbox-epsg-3857}", op:opac}); }
+    return out;
+  }
+
+  return {init, abrir, cerrar, abierto:() => !!actual, leyenda, tiles3D, protocolo3D, PAL};
 })();

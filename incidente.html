@@ -22,7 +22,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://unpkg.com/shpjs@4.0.4/dist/shp.min.js"></script>
 <script src="vendor/supabase-2.118.0.min.js"></script>
-<script src="incstore.js?v=43"></script>
+<script src="incstore.js?v=44"></script>
 <script src="wa.js?v=1"></script>
 <script src="voluntario-cr.js?v=2"></script>
 <script src="incexport.js?v=42"></script>
@@ -939,7 +939,15 @@ async function start(){
   $("#main").hidden = false;
   if (signedOut) return load(id);   // anyone with the link can follow an event
   offerMigration();
-  await load(new URLSearchParams(location.search).get("id") || "");
+  const qp = new URLSearchParams(location.search);
+  await load(qp.get("id") || "");
+  // prefilled new event (🔭 Ubicar fuego: ?nuevo=1&tipo=…&lat=…&lon=…&desc=…)
+  if (!qp.get("id") && qp.get("nuevo")) { const t = qp.get("tipo"), la = +qp.get("lat"), lo = +qp.get("lon");
+    if (t && [...f.tipo.options].some(o => o.value === t)) f.tipo.value = t;
+    if (qp.get("desc")) f.descripcion.value = qp.get("desc");
+    if (qp.get("titulo")) f.titulo.value = qp.get("titulo");
+    if (isFinite(la) && isFinite(lo) && la && lo) { setPoint([+la.toFixed(6), +lo.toFixed(6)]); map.setView([la, lo], 14); }
+    f.tipo.dispatchEvent(new Event("change", {bubbles:true})); }
 }
 $("#namebtn").onclick = () => incAskHandle(async () => { $("#whoe").textContent = IncStore.handle() || IncStore.user(); $("#namebtn").textContent = "Cambiar nombre"; if (cur) await refreshCur(); });
 $("#logout").onclick = () => { if (IncStore.user()) IncStore.signOut();

@@ -20,8 +20,8 @@
     {id:"claro", n:"Claro (póster)", t:ESRI + "Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", a:"Mapa base: Esri", z:16},
     {id:"topo", n:"Topográfico", t:ESRI + "World_Topo_Map/MapServer/tile/{z}/{y}/{x}", a:"Mapa base: Esri", z:19},
   ];
-  const TERRAIN = {type:"raster-dem", tiles:["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"], encoding:"terrarium", tileSize:256, maxzoom:13,   // 13 (~19 m) is plenty for 1.3× relief and halves the tiles to fetch
-    attribution:'Relieve: <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Mapzen/AWS Terrain Tiles</a>'};
+  // relief: relieve.js (best DEM available at each place), up to the finest level it has
+  const TERRAIN = () => Relieve.fuente(Relieve.zmax());
   const ML = "vendor/maplibre-gl-5.24.1/maplibre-gl";
   const MAX_TILES = 36, MAX_FEATS = matchMedia("(pointer:coarse)").matches ? 45000 : 90000;
   // same estimate as Análisis (Google publishes no heights): 3 to 10 m from the roof area
@@ -31,7 +31,9 @@
   const fmt = n => Math.round(n).toLocaleString("es-CO");
   const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;"}[c]));
 
-  let mlP = null, dataP = null, m = null, sol3 = null, humo = null, el = null, base = "osm", pending = null, verEdif = true, leyCerrada = false, VB = null, carga = 0;
+  // relief always at true height, 1× (Jack 2026-12-20: no exaggeration slider)
+  const EXAG = 1;
+  let mlP = null, dataP = null, m = null, sol3 = null, humo = null, cuen = null, el = null, base = "osm", pending = null, verEdif = true, leyCerrada = false, VB = null, carga = 0;
   // sources on/off, remembered on this device: 🏛️ pisos reales del Observatorio Catastral (mivuc.js) and 🏠 Google/Microsoft/OSM
   const SRC = {cat:true, huellas:true};
   try { const g = JSON.parse(localStorage.getItem("satTolima.edif3d.src") || "null"); if (g) Object.assign(SRC, g); else if (localStorage.getItem("satTolima.cat3d") === "0") SRC.cat = false; } catch (e) {}
@@ -74,11 +76,16 @@
   function extras(){
     for (const id of ["ov-pt", "ov-dash", "ov-line", "ov-fill"]) if (m.getLayer(id)) m.removeLayer(id);
     for (let i = 0; m.getLayer("ov-img" + i); i++) { m.removeLayer("ov-img" + i); m.removeSource("ov-img" + i); }
+    for (let i = 0; m.getLayer("ov-tl" + i); i++) { m.removeLayer("ov-tl" + i); m.removeSource("ov-tl" + i); }
     if (m.getSource("ov")) m.getSource("ov").setData(X?.feats || NOFEATS); else m.addSource("ov", {type:"geojson", data:X?.feats || NOFEATS});
     if (!X) return;
     const first = m.getLayer("edif") ? "edif" : undefined;
     (X.imgs || []).forEach((g, i) => { m.addSource("ov-img" + i, {type:"image", url:g.url, coordinates:g.c});
       m.addLayer({id:"ov-img" + i, type:"raster", source:"ov-img" + i, paint:{"raster-opacity":g.op, "raster-fade-duration":0}}, first); });
+    // tiled layers of the 2D map (Planificación: GWIS FWI / DC / BUI), draped on the relief under the drawn elements
+    if (X.tiles?.some(t => t.url.startsWith("gwisrecol:"))) window.VientoTerreno?.protocolo3D?.();
+    (X.tiles || []).forEach((t, i) => { m.addSource("ov-tl" + i, {type:"raster", tiles:[t.url], tileSize:256, attribution:t.attr || ""});
+      m.addLayer({id:"ov-tl" + i, type:"raster", source:"ov-tl" + i, paint:{"raster-opacity":t.op ?? .6, "raster-fade-duration":0}}, first); });
     m.addLayer({id:"ov-fill", type:"fill", source:"ov", filter:["all", ["==", ["get", "k"], "pg"], [">", ["get", "fo"], 0]],
       paint:{"fill-color":["get", "fill"], "fill-opacity":["get", "fo"]}}, first);
     const lp = {"line-color":["get", "color"], "line-width":["get", "width"], "line-opacity":["get", "opacity"]};
@@ -109,14 +116,14 @@
     if (innerWidth < 600) box.classList.add("min"), box.querySelector(".e3pt span").textContent = "▸";
   }
   function layers(){ if (!m.isStyleLoaded()) return m.once("idle", layers);
-    if (!m.getSource("dem")) { m.addSource("dem", TERRAIN); m.setTerrain({source:"dem", exaggeration:(typeof Modelo3D !== "undefined" && m && Modelo3D.activo(m)) ? 1 : 1.3}); }
-    if (!m.getSource("hs")) { m.addSource("hs", TERRAIN); m.addLayer({id:"hs", type:"hillshade", source:"hs", paint:{"hillshade-exaggeration":.3, "hillshade-shadow-color":"#3a2f26"}}); }
+    if (!m.getSource("dem")) { m.addSource("dem", TERRAIN()); m.setTerrain({source:"dem", exaggeration:(typeof Modelo3D !== "undefined" && m && Modelo3D.activo(m)) ? 1 : EXAG}); }
+    if (!m.getSource("hs")) { m.addSource("hs", TERRAIN()); m.addLayer({id:"hs", type:"hillshade", source:"hs", paint:{"hillshade-exaggeration":.3, "hillshade-shadow-color":"#3a2f26"}}); }
     if (!m.getSource("edif")) m.addSource("edif", {type:"geojson", data:FC});
     if (!m.getLayer("edif")) m.addLayer({id:"edif", type:"fill-extrusion", source:"edif", paint:{
       "fill-extrusion-color":["interpolate", ["linear"], ["get", "h"], ...RAMP.flat()],
       "fill-extrusion-height":["get", "h"], "fill-extrusion-base":["coalesce", ["get", "base"], 0], "fill-extrusion-opacity":.95, "fill-extrusion-vertical-gradient":true}});
     m.setLayoutProperty("edif", "visibility", verEdif && !modelo() ? "visible" : "none");
-    recorteCapas(); extras(); }
+    recorteCapas(); extras(); cuen?.refresh(); }
   // 🏠 buildings on/off, their legend box closed/open, ⬆ back to north
   function pintarEdif(){
     verEdif = SRC.cat || SRC.huellas;
@@ -126,11 +133,12 @@
     if (m?.getLayer("edif")) m.setLayoutProperty("edif", "visibility", verEdif && !modelo() ? "visible" : "none"); sol3?.refresh(); }
   // 🛩️ the Alcaldía's photographic 3D model of Ibagué (modelo3d.js) inside this view; the estimated/catastro blocks hide while it shows
   const modelo = () => typeof Modelo3D !== "undefined" && !!m && Modelo3D.activo(m);
+  function relModelo(on){ if (!on && m?.getTerrain()) m.setTerrain({...m.getTerrain(), exaggeration:EXAG}); }
   async function toggleModelo(){
     const b = el.querySelector(".e3m3d"), note = el.querySelector(".e3n");
-    if (modelo()) { Modelo3D.apagar(m); b.classList.remove("on"); pintarEdif(); return; }
+    if (modelo()) { Modelo3D.apagar(m); b.classList.remove("on"); pintarEdif(); relModelo(false); return; }
     b.disabled = true; b.classList.add("on");
-    try { await Modelo3D.encender(m, {onEstado:t => { note.textContent = t; }}); pintarEdif(); }
+    try { await Modelo3D.encender(m, {onEstado:t => { note.textContent = t; }}); pintarEdif(); relModelo(true); }
     catch (e) { b.classList.remove("on"); note.textContent = "🛩️ No se pudo cargar el modelo 3D: " + e.message; }
     b.disabled = false; }
   // change only the base tiles: relief, buildings and the plan's layers stay loaded
@@ -174,12 +182,13 @@
 #edif3d .e3ep .e3es{font-size:11.5px;color:#5f6c78;line-height:1.35}
 #edif3d .e3o button.e3hum.on{background:#ffb27a;color:#3b1600;border-color:#ffb27a}#edif3d .e3o button.e3hum.hay:not(.on){border-color:#ff9a4d;box-shadow:0 0 0 1px #ff9a4d}
 #edif3d .humo-on .e3h{display:none}@media (max-width:600px){#edif3d .humo-on .e3p,#edif3d .humo-on .e3l,#edif3d .humo-on .e3lo{display:none}}
+#edif3d .e3o button.e3cu.on{background:#9fdcff;color:#062a52;border-color:#9fdcff}
 #edif3d .e3o button.e3sol.on{background:#ffd27a;color:#3b2500;border-color:#ffd27a}
 #edif3d .sol-on .e3h{display:none}
 @media (max-width:1000px){#edif3d .sol-on .e3l,#edif3d .sol-on .e3lo{display:none}}
 @media (max-width:600px){#edif3d .e3ep{right:10px;left:10px;width:auto;top:8px;max-height:62%}#edif3d .e3ep .e3es{display:none}#edif3d .e3h{display:none}#edif3d .e3b{flex-wrap:nowrap;overflow-x:auto;width:100%;scrollbar-width:none}#edif3d .e3b button{white-space:nowrap}#edif3d .e3l{font-size:11px;padding:6px 8px}}
 </style>
-<div class="e3t"><button type="button" class="e3x">← Volver al mapa</button><b>🏙️ Edificaciones en 3D</b><span class="e3o"><button type="button" class="e3ed on" title="Edificaciones: catastro de Ibagué y Google/OpenStreetMap (prender o apagar cada una) y el área a cargar">🏠 Edificaciones ▾</button><button type="button" class="e3m3d" hidden title="Modelo 3D fotográfico de Ibagué 2025 de la Alcaldía (MIVUC, Falcon Precision) en esta misma vista, en lugar de los bloques de edificaciones">🛩️ Modelo 3D</button><button type="button" class="e3hum" title="Humo de un incendio forestal: hacia dónde y a qué altura va con el viento pronosticado, y dónde llega al suelo (orientativo)">💨 Humo</button><button type="button" class="e3sol" title="Luz del sol a cualquier fecha y hora: sombras de edificaciones y montañas, amanecer y atardecer">☀️ Sol</button><button type="button" class="e3no" title="Girar el mapa para que el norte quede arriba">⬆ Norte</button><button type="button" class="e3cap" title="Guardar una imagen de esta vista con el emblema de la Cruz Roja Seccional Tolima">📷 Imagen</button><button type="button" class="e3gif" title="GIF animado: la cámara da una vuelta completa alrededor del centro de la vista (para enviar por WhatsApp)">🎞️ GIF</button></span><span class="e3b">${BASES.map(b => `<button type="button" data-b="${b.id}">${esc(b.n)}</button>`).join("")}</span></div>
+<div class="e3t"><button type="button" class="e3x">← Volver al mapa</button><b>🏙️ Edificaciones en 3D</b><span class="e3o"><button type="button" class="e3ed on" title="Edificaciones: catastro de Ibagué y Google/OpenStreetMap (prender o apagar cada una) y el área a cargar">🏠 Edificaciones ▾</button><button type="button" class="e3m3d" hidden title="Modelo 3D fotográfico de Ibagué 2025 de la Alcaldía (MIVUC, Falcon Precision) en esta misma vista, en lugar de los bloques de edificaciones">🛩️ Modelo 3D</button><button type="button" class="e3hum" title="Humo de un incendio forestal: hacia dónde y a qué altura va con el viento pronosticado, y dónde llega al suelo (orientativo)">💨 Humo</button><button type="button" class="e3cu" title="Cuencas oficiales de Cortolima: límites de los POMCA, microcuencas y quebradas (1:25.000)">🏞️ Cuencas</button><button type="button" class="e3sol" title="Luz del sol a cualquier fecha y hora: sombras de edificaciones y montañas, amanecer y atardecer">☀️ Sol</button><button type="button" class="e3no" title="Girar el mapa para que el norte quede arriba">⬆ Norte</button><button type="button" class="e3cap" title="Guardar una imagen de esta vista con el emblema de la Cruz Roja Seccional Tolima">📷 Imagen</button><button type="button" class="e3gif" title="GIF animado: la cámara da una vuelta completa alrededor del centro de la vista (para enviar por WhatsApp)">🎞️ GIF</button></span><span class="e3b">${BASES.map(b => `<button type="button" data-b="${b.id}">${esc(b.n)}</button>`).join("")}</span></div>
 <div class="e3m"><div id="edif3dmap" style="position:absolute;inset:0"></div><div class="e3p" hidden></div><div class="e3ep" hidden></div>
 <button type="button" class="e3lo" hidden>🏠 Altura de las edificaciones</button><div class="e3l"><button type="button" class="e3lx" title="Cerrar">✕</button><b>Altura de las edificaciones</b><div class="e3g"></div><div class="e3k">${RAMP.map(r => `<span>${r[0]}${r === RAMP[RAMP.length - 1] ? "+" : ""} m</span>`).join("")}</div><div class="e3n">Cargando…</div></div>
 <div class="e3h">Girar e inclinar: clic derecho y arrastrar · en celular, dos dedos</div></div>`;
@@ -194,6 +203,8 @@
     // 💨 humo del incendio (humo3d.js): fuegos = eventos de incendio forestal del plan (extra.fuegos), focos FIRMS o un punto tocado
     el.querySelector(".e3hum").onclick = () => { if (!m || !window.Humo3D) return; humo ||= Humo3D.attach(m, el.querySelector(".e3m"), {fuentes:() => X?.fuegos || [],
       onToggle:v => el.querySelector(".e3hum").classList.toggle("on", v)}); if (humo.toggle() && innerWidth <= 600 && sol3?.on) sol3.toggle(false); };
+    // 🏞️ cuencas POMCA (cuencas.js): límites, microcuencas y quebradas sobre el relieve; se recuerda prendido o apagado en el equipo
+    el.querySelector(".e3cu").onclick = () => { cuencas3d()?.toggle(); };
     el.querySelector(".e3no").onclick = () => m?.easeTo({bearing:0, duration:800});
     el.querySelector(".e3gif").onclick = async ev => { const b = ev.currentTarget, t = b.textContent; b.disabled = true;
       try { await gif(n => b.textContent = `⏳ ${n}%`); } catch (e) { alert("No se pudo crear el GIF: " + e.message); } b.disabled = false; b.textContent = t; };
@@ -202,7 +213,10 @@
     el.querySelectorAll(".e3b button").forEach(b => b.onclick = () => setBase(b.dataset.b));
     document.addEventListener("keydown", e => { if (e.key === "Escape" && !el.hidden && !document.querySelector("dialog[open]")) close(); });
   }
-  function close(){ sol3?.pause(); humo?.pause(); if (modelo()) { Modelo3D.apagar(m); el.querySelector(".e3m3d").classList.remove("on"); } if (el) el.hidden = true; document.documentElement.style.overflow = pending || ""; pending = null; }
+  function cuencas3d(){ if (!m || !window.Cuencas) return null;
+    return cuen ||= Cuencas.ml(m, el.querySelector(".e3m"), {onToggle:v => el.querySelector(".e3cu").classList.toggle("on", v),
+      onEstado:t => { el.querySelector(".e3n").textContent = t; }, ocupado:e => m.queryRenderedFeatures(e.point, {layers:["edif"].filter(id => m.getLayer(id))}).length > 0}); }
+  function close(){ sol3?.pause(); humo?.pause(); if (modelo()) { Modelo3D.apagar(m); el.querySelector(".e3m3d").classList.remove("on"); relModelo(false); } if (el) el.hidden = true; document.documentElement.style.overflow = pending || ""; pending = null; }
 
   async function open(lmap, baseId, extra, opts){
     if (!el) build();
@@ -227,6 +241,8 @@
         fadeDuration:0, maxTileCacheSize:1500, pixelRatio:Math.min(devicePixelRatio || 1, 2), refreshExpiredTiles:false});
       m.addControl(new maplibregl.NavigationControl({visualizePitch:true}), "top-right");
       m.on("load", layers);
+      // cuencas were on last time on this device: switch them on again with the map
+      try { if (localStorage.getItem("satTolima.cuencas3d") === "1") m.once("load", cuencas3d); } catch (e) {}
       // out of graphics memory (too many buildings for the device): say so and draw again with less
       m.on("webglcontextlost", () => { el.querySelector(".e3n").innerHTML = "<b>El equipo se quedó sin memoria gráfica para tantas edificaciones.</b> Acérquese o recorte un área (✂️); se vuelven a dibujar."; });
       m.on("webglcontextrestored", () => { layers(); armarPronto(); });
@@ -238,6 +254,7 @@
       { const st = BASES.find(x => x.id === base) || BASES[0]; if (m.getSource("base")?.tiles?.[0] !== st.t || !!m.getSource("orto") !== hayOrto(st)) setBase(base); }
       if (m.isStyleLoaded()) extras(); else m.once("idle", layers); }
     marcadores(); leyenda();
+    el.querySelector(".e3cu").hidden = !window.Cuencas;
     el.querySelector(".e3hum").classList.toggle("hay", !!X?.fuegos?.length); el.querySelector(".e3hum").hidden = !window.Humo3D;
     humo?.refresh(); humo?.resume();
     // first load: the area the 2D map shows (a margin around it so tilting does not show an empty edge), or the cut
@@ -275,7 +292,7 @@
     const id = ++carga, r = region(), note = el.querySelector(".e3n");
     const hayCat = SRC.cat && typeof MIVUC !== "undefined" && MIVUC.cubre(r);
     const hay3d = typeof Modelo3D !== "undefined" && Modelo3D.cubre(r), m3 = el.querySelector(".e3m3d"); m3.hidden = !hay3d;
-    if (!hay3d && modelo()) { Modelo3D.apagar(m); m3.classList.remove("on"); }
+    if (!hay3d && modelo()) { Modelo3D.apagar(m); m3.classList.remove("on"); relModelo(false); }
     let K; try { K = await known(); } catch (e) { K = {tes:null, b:[]}; }
     if (id !== carga) return;
     const cx = (r.w + r.e) / 2, cy = (r.s + r.n) / 2, d2 = ([i, j], f) => ((i + .5) / f - cy) ** 2 + ((j + .5) / f - cx) ** 2;
@@ -366,7 +383,7 @@
     if (feats.length >= MAX_FEATS) partes.push("<b>Muchas edificaciones:</b> acérquese o recorte un área.");
     if (!SRC.cat && !SRC.huellas) partes.push("Las dos fuentes están apagadas (menú 🏠 Edificaciones).");
     else if (!feats.length && !cargando) partes.push("No hay edificaciones en esta zona.");
-    note.innerHTML = partes.filter(Boolean).join(" ") + `<br>Fuentes: ${SRC.cat ? "Observatorio Catastral MIVUC (Alcaldía de Ibagué), " : ""}${SRC.huellas ? "Google Open Buildings, Microsoft y OpenStreetMap (Overture Maps) · " : ""}relieve exagerado 1,3×`;
+    note.innerHTML = partes.filter(Boolean).join(" ") + `<br>Fuentes: ${SRC.cat ? "Observatorio Catastral MIVUC (Alcaldía de Ibagué), " : ""}${SRC.huellas ? "Google Open Buildings, Microsoft y OpenStreetMap (Overture Maps) · " : ""}${Relieve.corto()}, a su altura real`;
     if (!el.querySelector(".e3ep").hidden) estadoMenu();
   }
 
@@ -395,7 +412,7 @@
   function verRec(dur = 900){ if (!REC || !m) return; const b = REC.box;
     m.fitBounds([[b.w, b.s], [b.e, b.n]], {padding:{top:60, bottom:90, left:40, right:40}, pitch:55, bearing:m.getBearing(), duration:dur, maxZoom:17.5}); }
   function ponerRec(rec){ REC = rec; recorteCapas(); if (REC) verRec(); actualizar(); menuEdif(); }
-  // municipios and veredas (DANE 2020, same file as Análisis); barrios and comunas of Ibagué from the Alcaldía (MIVUC)
+  // municipios and veredas (DANE 2024, same file as Análisis); barrios and comunas of Ibagué from the Alcaldía (MIVUC)
   let limP = null; const limites = () => limP ||= getJSON("data/analisis/limites.json").catch(e => { limP = null; throw e; });
   const ibgP = {}; const ibg = k => ibgP[k] ||= MIVUC.geojson("Mapa_Informativo_MIVUC", k === "b" ? 5 : 3, {outFields:k === "b" ? "barrios,comuna" : "COMUNAS", maxAllowableOffset:.00002})
     .then(fc => fc.features.filter(f => f.geometry).map(f => ({n:titulo(k === "b" ? f.properties.barrios : f.properties.COMUNAS), com:f.properties.comuna, g:f.geometry})).filter(x => x.n)
@@ -601,7 +618,7 @@
     // caption: when it was taken and the source (written by the user in the preview)
     if (T.pie) { ctx.font = F(10.5, 600); ctx.textAlign = "left"; const pw = Math.min(ctx.measureText(T.pie).width, cv.width * .6);
       ctx.fillStyle = "#ffffffe6"; ctx.fillRect(0, cv.height - 34 * k, pw + 20 * k, 17 * k); ctx.fillStyle = "#111"; ctx.fillText(T.pie, 10 * k, cv.height - 21.5 * k, cv.width * .6); }
-    ctx.fillStyle = "#ffffffd0"; ctx.font = F(9); ctx.textAlign = "right"; const src = "Relieve: Mapzen/AWS · Edificaciones: Google, Microsoft, OpenStreetMap · Mapa base: " + (BASES.find(x => x.id === base)?.a || "").replace(/<[^>]+>/g, "");
+    ctx.fillStyle = "#ffffffd0"; ctx.font = F(9); ctx.textAlign = "right"; const src = Relieve.corto() + " · Edificaciones: Google, Microsoft, OpenStreetMap · Mapa base: " + (BASES.find(x => x.id === base)?.a || "").replace(/<[^>]+>/g, "");
     const tw = ctx.measureText(src).width; ctx.fillRect(cv.width - tw - 16 * k, cv.height - 16 * k, tw + 16 * k, 16 * k); ctx.fillStyle = "#333"; ctx.fillText(src, cv.width - 8 * k, cv.height - 5 * k);
     return {cv, titulo};
   }

@@ -8,7 +8,7 @@
 //  · Altura de la columna: elevación de Briggs con la potencia del fuego (FRP de FIRMS o el tamaño elegido; calor convectivo
 //    ≈ 3,5 × FRP), tope en la capa de mezcla.
 //  · Trayectoria: el centro de la columna sigue el viento a su altura (puede girar con la altura); sobre las montañas se
-//    levanta (la mitad de la subida del terreno, como en los modelos ISC para terreno complejo). Relieve: Terrain Tiles (AWS).
+//    levanta (la mitad de la subida del terreno, como en los modelos ISC para terreno complejo). Relieve: relieve.js.
 //  · Abertura: coeficientes de Briggs para zona rural (σy, σz) según la clase de estabilidad; el humo rebota en el suelo
 //    y en el tope de la capa de mezcla.
 //  · Zona en el suelo: PM2.5 a nivel del suelo con la fórmula gaussiana (promedio ≈1 h), emisión = FRP × 0,368 kg/MJ
@@ -22,7 +22,6 @@ const Humo3D = (() => {
   const RUMBOS = ["norte", "nornoreste", "noreste", "estenoreste", "este", "estesureste", "sureste", "sursureste", "sur", "sursuroeste", "suroeste", "oestesuroeste", "oeste", "oestenoroeste", "noroeste", "nornoroeste"];
   const rumbo = az => RUMBOS[Math.round(((az % 360) + 360) % 360 / 22.5) % 16];
   const km = m => m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toLocaleString("es-CO", {maximumFractionDigits:1})} km`;
-  const DEM = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/";
   const OM = "https://api.open-meteo.com/v1/forecast";
   const VARS = ["wind_speed_10m", "wind_direction_10m", "wind_speed_80m", "wind_direction_80m", "wind_speed_120m", "wind_direction_120m",
     "wind_speed_180m", "wind_direction_180m", "wind_speed_850hPa", "wind_direction_850hPa", "geopotential_height_850hPa",
@@ -56,17 +55,8 @@ const Humo3D = (() => {
     return u < 3 ? 5 : u < 5 ? 4 : 3;
   }
 
-  // ---------- relieve (Terrain Tiles, z11 ≈ 75 m) ----------
-  const ZD = 11, tiles = new Map();
-  function demTile(x, y){
-    const k = `${x}/${y}`; if (tiles.has(k)) return tiles.get(k);
-    const p = new Promise(ok => { const im = new Image(); im.crossOrigin = "anonymous";
-      im.onload = () => { try { const c = document.createElement("canvas"); c.width = c.height = 256; const g = c.getContext("2d", {willReadFrequently:true}); g.drawImage(im, 0, 0);
-        const d = g.getImageData(0, 0, 256, 256).data, h = new Float32Array(65536);
-        for (let i = 0; i < 65536; i++) h[i] = d[4 * i] * 256 + d[4 * i + 1] + d[4 * i + 2] / 256 - 32768; ok(h); } catch (e) { ok(null); } };
-      im.onerror = () => { tiles.delete(k); ok(null); }; im.src = `${DEM}${ZD}/${k}.png`; });
-    tiles.set(k, p); if (tiles.size > 80) tiles.delete(tiles.keys().next().value); return p;
-  }
+  // ---------- relieve (relieve.js, z11 ≈ 75 m) ----------
+  const ZD = 11, demTile = (x, y) => Relieve.tile(ZD, x, y);
   const txy = (lon, lat) => [(lon + 180) / 360 * 2 ** ZD * 256, (1 - Math.log(Math.tan(Math.PI / 4 + lat * rad / 2)) / Math.PI) / 2 * 2 ** ZD * 256];
   async function alturas(pts){   // pts: [[lon, lat]…] → metros s. n. m. (null si no hay mosaico)
     const need = new Set(pts.map(([lo, la]) => { const [x, y] = txy(lo, la); return `${Math.floor(x / 256)}/${Math.floor(y / 256)}`; }));

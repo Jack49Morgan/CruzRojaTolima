@@ -2,7 +2,7 @@
 // Para una fecha y hora (hora de Colombia, UTC−5) calcula dónde está el sol y lo aplica a la escena de MapLibre:
 //  · luz de las edificaciones (setLight) y sombreado del relieve (hillshade) desde la dirección real del sol;
 //  · sombras proyectadas por las edificaciones (largo = altura ÷ tan(elevación del sol));
-//  · sombras que proyectan las montañas, calculadas con el relieve (Terrain Tiles) en el navegador;
+//  · sombras que proyectan las montañas, calculadas con el relieve (relieve.js) en el navegador;
 //  · color del cielo y de la luz según la hora (amanecer, día, atardecer, noche) y el sol dibujado en el cielo;
 //  · rosa con la trayectoria del sol del día y la dirección de donde viene ahora;
 //  · amanecer y atardecer, y a qué hora el sol sale y se oculta detrás de las montañas en el centro del mapa.
@@ -11,7 +11,6 @@
 //      s.toggle(), s.refresh() cuando cambien las edificaciones, s.pause().
 const Sol3D = (() => {
   const rad = Math.PI / 180, OBL = rad * 23.4397, COL = 5 * 3600e3;   // Colombia: UTC−5 todo el año
-  const DEM = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/";
   const DIAS = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
   const RUMBOS = ["Norte", "Nornoreste", "Noreste", "Estenoreste", "Este", "Estesureste", "Sureste", "Sursureste", "Sur", "Sursuroeste", "Suroeste", "Oestesuroeste", "Oeste", "Oestenoroeste", "Noroeste", "Nornoroeste"];
   const rumbo = az => RUMBOS[Math.round(az / 22.5) % 16];
@@ -54,17 +53,8 @@ const Sol3D = (() => {
   }
   const barColor = alt => alt < -6 ? "#162250" : alt < 0 ? "#6a4a8c" : alt < 8 ? "#ffad5c" : "#ffe08a";
 
-  // ---------- relieve: Terrain Tiles (terrarium) leídos en el navegador ----------
-  const demCache = new Map();
-  function demTile(z, x, y){
-    const k = `${z}/${x}/${y}`; if (demCache.has(k)) return demCache.get(k);
-    const p = new Promise(ok => { const im = new Image(); im.crossOrigin = "anonymous";
-      im.onload = () => { try { const c = document.createElement("canvas"); c.width = c.height = 256; const x2 = c.getContext("2d", {willReadFrequently:true}); x2.drawImage(im, 0, 0);
-        const d = x2.getImageData(0, 0, 256, 256).data, h = new Float32Array(65536);
-        for (let i = 0; i < 65536; i++) h[i] = d[4 * i] * 256 + d[4 * i + 1] + d[4 * i + 2] / 256 - 32768; ok(h); } catch (e) { ok(null); } };
-      im.onerror = () => { demCache.delete(k); ok(null); }; im.src = `${DEM}${k}.png`; });
-    demCache.set(k, p); if (demCache.size > 160) demCache.delete(demCache.keys().next().value); return p;
-  }
+  // ---------- relieve: el mejor DEM de cada sitio (relieve.js) ----------
+  const demTile = Relieve.tile;
   const tx = (lon, z) => (lon + 180) / 360 * 2 ** z;
   const ty = (lat, z) => (1 - Math.log(Math.tan(Math.PI / 4 + lat * rad / 2)) / Math.PI) / 2 * 2 ** z;
   const lonOf = (x, z) => x / 2 ** z * 360 - 180;
@@ -236,6 +226,7 @@ const Sol3D = (() => {
       m.setPaintProperty("hs", "hillshade-highlight-color", s.alt > 0 && s.alt < 12 ? mix("#ffb45c", "#ffffff", s.alt / 12) : "#ffffff");
       m.setPaintProperty("sol-tinte", "fill-color", k.tinte); m.setPaintProperty("sol-tinte", "fill-opacity", k.tOp);
       try { m.setSky({"sky-color":k.cielo, "horizon-color":k.horiz, "fog-color":k.horiz, "sky-horizon-blend":.55, "horizon-fog-blend":.6, "fog-ground-blend":.92, "atmosphere-blend":0}); } catch (e) {}
+      m.getContainer().style.background = k.horiz;   // no dark strip between sky and terrain at steep tilts
       const fade = clamp(s.alt / 4, 0, 1);
       m.setPaintProperty("sol-edif", "fill-opacity", verEdif ? .42 * fade : 0);
       m.setPaintProperty("sol-rel", "raster-opacity", verRel ? fade : 0);

@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mapa de Amenaza Volcán Machín · SAT Tolima</title>
+<meta name="description" content="Mapa de amenaza volcánica del volcán Cerro Machín, segunda versión (Servicio Geológico Colombiano, 2026), explicado con citas textuales de su memoria.">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#c8102e">
+<!--
+  Mapa de Amenaza Volcán Machín (mapa-machin.js). Regla de Jack: aquí todo lo que se dice del volcán es del SGC, nunca texto propio.
+  Los textos viven en data/machin/memoria.json, cada uno con su página, y tools/machin_revisar_textos.py comprueba contra el PDF que son
+  citas textuales: correrlo después de cambiar cualquiera. Lo único escrito por nosotros son los botones y las "Nota de esta página".
+  Capas: tools/machin_datos.py (shapefiles del SGC, drenaje IGAC 1:100.000, GHS-POP 2025); límites y población: data/analisis/limites.json.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+:root{--bg:#f4f6f5;--panel:#fff;--fg:#17221f;--muted:#55645f;--line:#dde3e0;--red:#c8102e;--navy:#0b2a5b;--navy-dk:#0b2a5b;--soft:#e6ecf6;--cab:52px;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
+@media (prefers-color-scheme:dark){:root{--bg:#101615;--panel:#18201e;--fg:#e6ece9;--muted:#a3b2ac;--line:#2a3532;--navy:#9dbbee;--soft:#16233a;color-scheme:dark}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html{scroll-padding-top:calc(var(--cab) + 20px)}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 var(--sans)}
+button,select,input{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:2px solid var(--navy);outline-offset:2px}
+a{color:var(--navy)}
+#cab{position:sticky;top:0;z-index:1200;height:calc(var(--cab) + env(safe-area-inset-top));padding:env(safe-area-inset-top) max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left));
+  display:flex;gap:8px;align-items:center;background:var(--red);color:#fff;border-bottom:4px solid var(--navy-dk)}
+#cab :focus-visible{outline-color:#fff}
+#cab b{flex:1;min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#cab a,#cab button,#cab select{background:#fff;color:#9e0b23;border:1px solid #fff;border-radius:8px;padding:5px 11px;font-size:14px;font-weight:600;text-decoration:none;white-space:nowrap;height:34px}
+#cab select{max-width:230px;color:#0b2a5b}
+main{display:grid;grid-template-columns:minmax(360px,440px) minmax(0,1fr)}
+#mapa{position:sticky;top:calc(var(--cab) + env(safe-area-inset-top));height:calc(100vh - var(--cab) - env(safe-area-inset-top));height:calc(100dvh - var(--cab) - env(safe-area-inset-top));grid-column:2;grid-row:1}
+#map{position:absolute;inset:0;z-index:0;background:#dfe6e8;font-family:var(--sans)}
+#relato{grid-column:1;grid-row:1;background:var(--panel);border-right:1px solid var(--line);min-width:0}
+.solo main{grid-template-columns:minmax(0,1fr)}.solo #relato{display:none}.solo #mapa{grid-column:1}
+#portada,.cap{padding:30px 26px}
+#portada{padding-bottom:22px}
+h1{font-size:30px;line-height:1.15;margin:0 0 10px;color:var(--navy);text-wrap:balance}
+.sgc{display:block;width:fit-content;background:#fff;border-radius:8px;margin:0 0 16px}.sgc img{display:block;height:58px;width:auto}
+@media (prefers-color-scheme:dark){.sgc{padding:8px 12px}}
+#portada p{margin:0 0 10px}
+.fuente{font-size:13.5px;line-height:1.45;color:var(--muted)}
+.cap{border-top:1px solid var(--line);min-height:62vh;transition:background-color .25s}
+.cap.on{background:color-mix(in srgb,var(--soft) 45%,var(--panel))}
+.cap:last-of-type{min-height:80vh}
+h2{font-size:22px;line-height:1.22;margin:0 0 12px;color:var(--navy);text-wrap:balance;display:flex;gap:10px;align-items:flex-start}
+h2>span::first-letter{text-transform:uppercase}h2>span{display:block}
+h2 svg{margin-top:3px}
+h3{font-size:16.5px;margin:18px 0 6px;color:var(--navy);display:flex;gap:9px;align-items:center}
+.cap p{margin:0 0 12px;overflow-wrap:break-word}
+.pg{font-size:12px;font-weight:500;color:var(--muted);white-space:nowrap;text-decoration:none;border-bottom:1px solid var(--line);padding:3px 0;margin-left:4px}
+.pg:hover{color:var(--navy);border-color:currentColor}
+.cap ul{margin:0 0 6px;padding-left:19px}.cap li{margin:0 0 6px}
+figure{margin:0 0 16px}figure img{display:block;width:100%;height:auto;border-radius:8px;background:var(--line)}
+figcaption{font-size:13px;line-height:1.4;color:var(--muted);margin-top:6px}
+details.mas{border-top:1px solid var(--line);margin:0}details.mas:last-child{border-bottom:1px solid var(--line)}
+details.mas>summary{cursor:pointer;padding:10px 0;font-weight:600;color:var(--navy)}
+details.mas>div{padding:2px 0 8px}
+.nota{font-size:14px;line-height:1.45;border:1px dashed color-mix(in srgb,var(--muted) 60%,transparent);border-radius:8px;padding:9px 12px;color:var(--muted);margin:4px 0 14px}
+.nota b{display:block;color:var(--fg);font-size:13px}
+.cifras{display:grid;grid-template-columns:max-content 1fr;gap:10px 12px;margin:0 0 16px;align-items:baseline}
+.cifras div{display:contents}
+.cifras strong{font-size:25px;line-height:1.1;font-weight:600;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.cifras span{font-size:14.5px;line-height:1.35}
+.tabla{overflow-x:auto;margin:0 0 10px}
+table{border-collapse:collapse;font-size:12.5px;line-height:1.35;min-width:560px}
+td:nth-child(2){min-width:122px}
+th,td{text-align:left;vertical-align:top;padding:6px 8px 6px 0;border-bottom:1px solid var(--line)}th{font-weight:600}td div+div{margin-top:4px}
+#capas{position:absolute;top:10px;right:10px;z-index:1000;width:272px;max-height:calc(100% - 46px);overflow:auto;background:var(--panel);border-radius:10px;box-shadow:0 1px 6px #0004;font-size:13.5px;line-height:1.3}
+#capas>summary{cursor:pointer;padding:9px 12px;font-weight:600;color:var(--navy)}
+#capas .in{padding:0 12px 10px}
+#capas h4{font-size:12.5px;font-weight:600;color:var(--muted);margin:10px 0 2px}
+#capas label.f{display:flex;gap:8px;align-items:center;padding:4px 0;min-height:30px;cursor:pointer}
+#capas input[type=checkbox]{width:17px;height:17px;margin:0;flex:none;accent-color:var(--red)}
+#capas select{width:100%;padding:5px;border:1px solid var(--line);border-radius:7px;background:var(--panel)}
+.sw{flex:none;display:block;background:#fff;border-radius:2px}
+#escala{display:grid;grid-template-columns:repeat(6,1fr);margin:3px 0 2px;font-size:11.5px;color:var(--muted);text-align:center}#escala i{display:block;height:10px}
+#map3{position:absolute;inset:0;z-index:900;background:#cfdbe6;font:13px/1.4 var(--sans)}
+#bots{position:absolute;left:10px;bottom:26px;z-index:1000;display:flex;gap:8px}
+#aviso{position:absolute;left:10px;bottom:74px;z-index:1000;margin:0;background:var(--panel);border-radius:8px;box-shadow:0 1px 5px #0005;padding:8px 12px;font-size:14px;max-width:calc(100% - 80px)}
+#capas .nota{font-size:12.5px;margin:10px 0 0;padding:7px 9px}
+#b3d{background:var(--red);color:#fff}
+#solo{background:var(--panel);color:var(--navy)}
+#bots button{border:0;border-radius:8px;box-shadow:0 1px 5px #0005;padding:8px 12px;font-size:14px;font-weight:600}
+.rio3{font:italic 500 12.5px/1 var(--sans);color:#0b4f8a}.mun3{font:600 13px/1 var(--sans);color:#17221f}
+.rio3,.mun3{white-space:nowrap;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 4px #fff,0 0 5px #fff;pointer-events:none}.foto .rio3{color:#d3ecff}.foto .mun3,.foto .volc span{color:#fff}.foto .rio3,.foto .mun3,.foto .volc span{text-shadow:0 0 2px #000,0 0 3px #000,0 0 4px #000,0 0 5px #000}
+.maplibregl-ctrl-attrib-inner{color:#17221f}.maplibregl-ctrl-attrib a{color:#0b2a5b}
+#map3 .volc{width:22px;height:20px;pointer-events:none;z-index:2}
+.maplibregl-popup{z-index:5}.maplibregl-popup-content{border-radius:10px;background:var(--panel);color:var(--fg);padding:12px 14px;max-height:48vh;overflow:auto;min-width:230px}.maplibregl-popup-close-button{font-size:20px;padding:2px 8px}
+.leaflet-container .pop a{color:var(--navy)}
+.leaflet-container{font:13px/1.4 var(--sans)}
+.leaflet-popup-content-wrapper{border-radius:10px;background:var(--panel);color:var(--fg)}.leaflet-popup-tip{background:var(--panel)}
+.leaflet-popup-content{margin:12px 14px;max-height:58vh;overflow:auto}
+.pop b.t{font-size:15px}.pop p{margin:3px 0}.pop .z{display:flex;gap:9px;margin:9px 0 0;align-items:flex-start}.pop .z svg{margin-top:2px}.pop hr{border:0;border-top:1px solid var(--line);margin:9px 0}.pop small{color:var(--muted);font-size:12px;display:block}
+.volc{font:600 13px/1 var(--sans);white-space:nowrap}.volc span{position:absolute;left:24px;top:4px;color:#17221f;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 5px #fff,0 0 5px #fff}
+.rio{font:italic 500 12.5px/1 var(--sans);color:#0b4f8a;white-space:nowrap;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 4px #fff;pointer-events:none!important}
+.rio span{position:absolute;transform:translate(-50%,-50%)}
+#ghslimg,.leaflet-image-layer.ghsl{image-rendering:pixelated}
+dialog{max-width:640px;width:calc(100% - 28px);max-height:86vh;background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:12px;padding:18px 22px;font-size:15px}
+dialog::backdrop{background:#0008}dialog h2{display:block}dialog p{margin:0 0 10px}dialog form{float:right}dialog form button{border:1px solid var(--line);background:none;border-radius:8px;padding:5px 11px}
+#err{padding:14px 26px;color:#a11;font-weight:600}
+.corto{display:none}
+@media (max-width:860px){
+  html{scroll-padding-top:calc(var(--cab) + 45vh + 14px)}
+  main{grid-template-columns:minmax(0,1fr)}
+  #mapa{grid-column:1;grid-row:1;height:45vh;height:45svh;z-index:900;box-shadow:0 2px 8px #0004}
+  #relato{grid-row:2;border:0}.cap{min-height:46vh}.cap:last-of-type{min-height:52vh}
+  .solo #mapa{height:calc(100vh - var(--cab) - env(safe-area-inset-top));height:calc(100dvh - var(--cab) - env(safe-area-inset-top))}
+  #portada,.cap{padding:22px 18px}h1{font-size:26px}
+  .largo{display:none}.corto{display:inline}
+  #cab b{display:none}#cab select{flex:1;min-width:0;max-width:none;font-size:16px}#cab a,#cab button{padding:5px 9px}
+  /* en el celular la ficha del 3D va abajo, a todo el ancho */
+  #map3 .maplibregl-popup{transform:none!important;inset:auto 8px 8px 8px;max-width:none!important}#map3 .maplibregl-popup-tip{display:none}#map3 .maplibregl-popup-content{max-height:29vh}
+  #mapa:has(.maplibregl-popup) #bots{display:none}
+  #capas:not([open]){width:auto}#capas{max-width:calc(100% - 70px)}#capas label.f{min-height:36px}#capas select{font-size:16px}
+}
+@media print{#cab,#capas,#bots{display:none}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs id="tramas"></defs></svg>
+<header id="cab"><a href="index.html" aria-label="Volver al tablero">←<span class="largo"> Tablero</span></a><b>Mapa de Amenaza Volcán Machín</b>
+  <select id="ir" aria-label="Ir a una parte"></select><button type="button" id="bFuentes">Fuentes</button></header>
+<main>
+  <div id="relato">
+    <section id="portada">
+      <a class="sgc" href="https://www.sgc.gov.co/" target="_blank" rel="noopener"><img src="data/machin/fig/sgc.png" width="465" height="182" alt="Servicio Geológico Colombiano"></a>
+      <h1>Mapa de Amenaza Volcán Machín</h1>
+      <p>Segunda versión del mapa, Servicio Geológico Colombiano (SGC), 2026.</p>
+      <p class="fuente">Los textos son citas textuales de la memoria explicativa del SGC. El número de página al final de cada uno abre el documento original.</p>
+    </section>
+    <p id="err" role="alert" hidden></p>
+    <div id="caps"></div>
+  </div>
+  <div id="mapa"><div id="map" role="application" aria-label="Mapa de amenaza volcánica del volcán Cerro Machín"></div>
+    <details id="capas"><summary>Capas</summary><div class="in"></div></details>
+    <div id="map3" role="application" aria-label="Mapa de amenaza en 3D" hidden></div><p id="aviso" role="alert" hidden></p>
+    <div id="bots"><button type="button" id="b3d">Ver en 3D</button><button type="button" id="solo" aria-pressed="false">Ver solo el mapa</button></div></div>
+</main>
+<dialog id="fuentes" aria-labelledby="ft"><form method="dialog"><button>Cerrar</button></form><h2 id="ft">Fuentes</h2><a class="sgc" href="https://www.sgc.gov.co/" target="_blank" rel="noopener"><img src="data/machin/fig/sgc.png" width="465" height="182" alt="Servicio Geológico Colombiano"></a><div></div></dialog>
+<script src="relieve.js?v=1"></script>
+<script src="mapa-machin-3d.js?v=1"></script>
+<script src="mapa-machin.js?v=2"></script>
+</body>
+</html>

@@ -3,7 +3,7 @@ name: Viento en el terreno (WindNinja)
 # y lo repite cada 3 h mientras el evento siga Activo. Guarda flechas de viento y riesgo de propagación en
 # Supabase (tabla viento_terreno, supabase/viento-terreno.sql). Secreto: SUPABASE_SERVICE_ROLE_KEY (ya existe).
 # Variable opcional (Settings > Secrets and variables > Actions > Variables): VIENTO_DEM_URL = DEM propio legible por
-# GDAL (p. ej. un GeoTIFF COG subido a una Release, con /vsicurl/ delante). Vacía = Copernicus GLO-30.
+# GDAL (p. ej. un GeoTIFF COG subido a una Release, con /vsicurl/ delante). Vacía = IGAC donde haya y Copernicus GLO-30.
 # Arranca al instante desde la función viento-terreno de Supabase; si no, la revisión cada 10 min lo recoge.
 on:
   schedule:
@@ -43,7 +43,7 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq cmake g++ pkg-config libboost-program-options-dev \
-            libboost-date-time-dev libboost-test-dev libshp-dev libgdal-dev libnetcdf-dev libcurl4-openssl-dev gdal-bin python3-numpy
+            libboost-date-time-dev libboost-test-dev libshp-dev libgdal-dev libnetcdf-dev libcurl4-openssl-dev gdal-bin python3-numpy python3-pil
       - id: cache
         uses: actions/cache@v4
         with:
