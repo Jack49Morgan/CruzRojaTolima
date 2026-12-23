@@ -119,6 +119,9 @@ section h3{font-size:13.5px;margin:16px 0 4px}
 table{border-collapse:collapse;width:100%;font-size:13px}
 td,th{text-align:left;padding:4px 0;border-bottom:1px solid #eef0f3;vertical-align:top}
 td:not(:first-child),th:not(:first-child){text-align:right;font-variant-numeric:tabular-nums;padding-left:8px}
+.cob i{display:block;height:6px;border-radius:0 3px 3px 0;background:var(--fuego);margin-top:3px}
+.cob td:first-child{width:62%}
+.llu{display:block;width:100%;height:auto;margin-top:6px}.llu text{font:11px var(--sans);font-variant-numeric:tabular-nums}.llu g:hover rect{fill:#eef3fa}
 ol.bit{list-style:none;margin:0;padding:0}
 ol.bit button{display:grid;grid-template-columns:92px 1fr;gap:8px;width:100%;text-align:left;border:0;background:none;padding:7px 0;border-top:1px solid #eef0f3;cursor:pointer;color:inherit;font-size:13.5px}
 ol.bit li:first-child button{border-top:0}
@@ -199,6 +202,7 @@ details ul,details ol{padding-left:18px;margin:6px 0;font-size:13px}
       <canvas id="cl"></canvas><div class="ley"><span><i style="background:#d9480f"></i>Temperatura (°C)</span><span><i style="background:#1971c2"></i>Humedad relativa (%)</span><span><i style="background:#2b8a3e"></i>Viento general (km/h)</span></div>
       <p class="hint" id="clh"></p></section>
     <section><h2>Peligro de incendio del día</h2><div class="met" id="fwi"></div><p class="hint" id="fwih"></p></section>
+    <section id="seca" hidden><h2>Lluvia antes del incendio</h2><div id="llu"></div></section>
     <section id="sismo" hidden></section>
     <section><h2>Cronología</h2><ol class="bit" id="bit"></ol></section>
     <section class="capas"><h2>Capas</h2>
@@ -212,12 +216,14 @@ details ul,details ol{padding-left:18px;margin:6px 0;font-size:13px}
       <p class="hint">Toque el terreno para ver la altura, el viento, la temperatura y cuándo se quemó ese punto.</p>
     </section>
     <section><h2>Resultado medido por satélite</h2><div id="res"></div></section>
+    <section><h2>Qué se quemó</h2><div id="cob"></div></section>
     <section><details><summary>Cómo se hizo, fuentes y límites</summary><div id="fte"></div></details></section>
   </aside>
 </div>
 <script src="vendor/maplibre-gl-5.24.1/maplibre-gl.js"></script>
 <script src="limites-tolima.js"></script>
 <script src="relieve.js?v=1"></script>
-<script src="simulacion-incendio.js?v=5"></script>
+<script src="simulacion-mapa.js?v=1"></script>
+<script src="simulacion-incendio.js?v=6"></script>
 </body>
 </html>

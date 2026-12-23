@@ -1,5 +1,6 @@
 /* 🏔️ Simulación 3D: the Combeima basin in 3D, driven by the simulacion.html timeline.
-   MapLibre (vendor, loaded on first use, same build as edif3d.js) + relief from relieve.js (true height, 1×) and hillshade.
+   MapLibre (vendor, loaded on first use, same build as edif3d.js) + relief at true height (1×) and hillshade. simulacion-mapa.js loads
+   the relief and the photo whole before the view appears (no grey tiles) and cuts the block of the basin («Quitar alrededores»).
    🌙 Night: the sky follows the hour of the timeline (stars, storm clouds, a flash with each GLM lightning); the images on the
    ground are not darkened.
    Layers: official POMCA río Coello outline, the 59 Combeima microcuencas (Cortolima SZH 2022, coloured by stretch of the
@@ -10,7 +11,6 @@
 (() => {
 "use strict";
 const ML = "vendor/maplibre-gl-5.24.1/maplibre-gl";
-const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/";
 // stretch of the canyon = 3rd level of the Cortolima code (2121.10.N)
 const TRAMOS = {
   "2121.10.1": {n:"Cuenca alta (Juntas, El Silencio, Las Perlas)", c:"#7e57c2"},
@@ -52,15 +52,16 @@ function etiquetaPt(g){
   return [px, sy];
 }
 
+const FOTO = {"raster-saturation":-0.25, "raster-contrast":0.05};
 function estilo(){
   return {version:8, sources:{
-      sat:{type:"raster", tiles:[ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}"], tileSize:256, maxzoom:18,
+      sat:{type:"raster", tiles:SimMapa.cuadros(SimMapa.suelto), tileSize:256, maxzoom:18,
         attribution:"Imágenes © Esri — Esri, Vantor (Maxar), Earthstar Geographics"},
       osm:{type:"raster", tiles:["https://tile.openstreetmap.org/{z}/{x}/{y}.png"], tileSize:256, maxzoom:19, attribution:"© OpenStreetMap"},
-      dem:Relieve.fuente(13), hs:Relieve.fuente(13)},
+      dem:SimMapa.fuente(13), hs:SimMapa.fuente(13)},
     layers:[
-      {id:"fondo", type:"background", paint:{"background-color":"#dfe4ea"}},
-      {id:"sat", type:"raster", source:"sat", paint:{"raster-saturation":-0.25, "raster-contrast":0.05}},
+      {id:"fondo", type:"background", paint:{"background-color":SimMapa.TIERRA}},
+      {id:"sat", type:"raster", source:"sat", paint:FOTO},
       {id:"osm", type:"raster", source:"osm", layout:{visibility:"none"}, paint:{"raster-saturation":-0.5}},
       {id:"sombra", type:"hillshade", source:"hs", paint:{"hillshade-exaggeration":0.35, "hillshade-shadow-color":"#1d2430"}}],
     terrain:{source:"dem", exaggeration:EXAG}, sky:{"sky-color":"#9ec5e8", "horizon-color":"#e8eef5", "fog-color":"#e8eef5", "sky-horizon-blend":0.6, "horizon-fog-blend":0.6, "fog-ground-blend":0.3}};
@@ -96,7 +97,7 @@ function cielo(t){
     cieloEl.style.opacity = n;
     C.el.style.background = mixc(DIA.hor, NOCHE.hor, n);   // = horizon: no dark strip between sky and terrain at steep tilts
     // the sky turns transparent at night so the stars behind the map show; terrain and its images keep their colours
-    m.setSky({"sky-color":mixc(DIA.sky, NOCHE.sky, n, 1 - n), "horizon-color":mixc(DIA.hor, NOCHE.hor, n, 1 - .7 * n), "fog-color":mixc(DIA.fog, NOCHE.fog, n),
+    SimMapa.cielo({"sky-color":mixc(DIA.sky, NOCHE.sky, n, 1 - n), "horizon-color":mixc(DIA.hor, NOCHE.hor, n, 1 - .7 * n), "fog-color":mixc(DIA.fog, NOCHE.fog, n),
       "sky-horizon-blend":.6, "horizon-fog-blend":.6, "fog-ground-blend":.3 + .4 * n});
   }
   // storm: the colder the GOES-16 cloud tops over the upper basin, the more cloud covers the stars
@@ -153,20 +154,20 @@ function capas(){
     const a = f.properties.km2; if (!vistos.has(n) || vistos.get(n).a < a) vistos.set(n, {a, f}); }
   for (const [n, {a, f}] of vistos) {
     const d = document.createElement("div"); d.className = "s3lab" + (a >= 8 ? " big" : ""); d.textContent = n.replace(/^Quebrada /, "Q. ");
-    lab.push({a, mk:new maplibregl.Marker({element:d, anchor:"center"}).setLngLat(etiquetaPt(f.geometry)).addTo(m)});
+    lab.push({a, mk:new maplibregl.Marker({element:d, anchor:"center"}).setLngLat(etiquetaPt(f.geometry)).addTo(m)}); SimMapa.marca(lab.at(-1).mk);
   }
   const zl = () => { const z = m.getZoom(); for (const l of lab) l.mk.getElement().style.display = l.a >= 8 || z >= 12.2 ? "" : "none"; };
   m.on("zoomend", zl); zl();
   // places for orientation (OpenStreetMap nodes, data/analisis/osm.json)
   for (const [n, ll] of [["Ibagué", [-75.232, 4.438]], ["Juntas", [-75.3214, 4.556]], ["El Silencio", [-75.3301, 4.6004]], ["Villa Restrepo", [-75.3109, 4.5243]], ["Pastales", [-75.2993, 4.5098]], ["Llanitos", [-75.2865, 4.4903]], ["Cay", [-75.2585, 4.4681]]]) {
-    const d = document.createElement("div"); d.className = "s3pl"; d.textContent = n; new maplibregl.Marker({element:d, anchor:"bottom"}).setLngLat(ll).addTo(m); }
+    const d = document.createElement("div"); d.className = "s3pl"; d.textContent = n; SimMapa.marca(new maplibregl.Marker({element:d, anchor:"bottom"}).setLngLat(ll).addTo(m)); }
 
   // stations
   for (const c of new Set([...Object.keys(C.IDEAM.vars.lluvia), ...Object.keys(C.IDEAM.vars.nivel)])) {
     const e = C.IDEAM.est[c]; if (!e?.lat || e.lon < -75.6 || e.lon > -74.9 || e.lat < 4.2 || e.lat > 4.75) continue;
     const d = document.createElement("div"); d.className = "s3st"; d.title = C.nombre(c);
     d.onclick = ev => { ev.stopPropagation(); pop([e.lon, e.lat], C.popup(c)); };
-    marks[c] = new maplibregl.Marker({element:d, anchor:"center"}).setLngLat([e.lon, e.lat]).addTo(m);
+    marks[c] = SimMapa.marca(new maplibregl.Marker({element:d, anchor:"center"}).setLngLat([e.lon, e.lat]).addTo(m));
   }
 }
 
@@ -190,7 +191,7 @@ function pintar(t){
   m.setPaintProperty("combeima-halo", "line-width", ["interpolate", ["linear"], ["zoom"], 10, w + 3, 14, w * 2 + 4]);
   // lightning of the last 30 min (fading)
   const fs = [];
-  if (cap.rayos) for (const [mm, la, lo] of C.RAYOS.f) { const age = t - mm; if (age >= 0 && age < 30) fs.push({type:"Feature", properties:{op:1 - age / 36}, geometry:{type:"Point", coordinates:[lo, la]}}); }
+  if (cap.rayos) for (const [mm, la, lo] of C.RAYOS.f) { const age = t - mm; if (age >= 0 && age < 30 && SimMapa.visible(lo, la)) fs.push({type:"Feature", properties:{op:1 - age / 36}, geometry:{type:"Point", coordinates:[lo, la]}}); }
   m.getSource("rayos").setData({type:"FeatureCollection", features:fs});
   // barrios once the river is out of its bed
   m.setLayoutProperty("barrios", "visibility", cap.barrios && t >= 4620 ? "visible" : "none");
@@ -228,16 +229,18 @@ window.Sim3D = {
   async abrir(ctx){
     C = ctx; C.el.hidden = false;
     if (m) { m.resize(); pintar(C.t()); return; }
-    await loadML();
+    C.el.style.opacity = 0;   // stays behind the 2D map until its first view is complete
+    SimMapa.relieve(C.D); const [laminas, corte] = await Promise.all([SimMapa.foto([[7, [-79, 0, -71, 8]], [11, [-75.7, 4.15, -74.85, 4.85], 7], [MOVIL() ? 12 : 13, [-75.39, 4.38, -75.17, 4.65], 9.5]]), fetch(C.D + "corte.json").then(r => r.json()), loadML()]);
     m = new maplibregl.Map({container:C.el, style:estilo(), ...vista("canon"), maxPitch:80, attributionControl:{compact:true}, fadeDuration:0});
     C.el.style.background = "#e8eef5";   // = horizon colour: at steep tilts MapLibre leaves a thin strip unpainted between sky and fog
     window.sim3d = m;   // tests / console
     m.addControl(new maplibregl.NavigationControl({visualizePitch:true}), "top-right");
     m.addControl(new maplibregl.ScaleControl({unit:"metric"}), "bottom-right");
     panel(C.el);
-    await new Promise(ok => m.isStyleLoaded() ? ok() : m.once("style.load", ok));   // not "load": that waits for every first tile
-    C.el.querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show");
-    capas(); ready = true; pintar(C.t());
+    await SimMapa.vestir(m, {c:corte, laminas, sobre:"sat", pintura:FOTO});
+    capas(); for (const id of ["corte-l", "corte"]) m.moveLayer(id, "rayos-g");   // the cut goes over everything draped on the relief
+    SimMapa.alCambiar(() => pintar(C.t())); ready = true; pintar(C.t()); SimMapa.poner(SimMapa.pedido(false));
+    await SimMapa.quieto(); const cr = C.el.querySelector(".maplibregl-ctrl-attrib"); cr?.classList.remove("maplibregl-compact-show"); cr?.removeAttribute("open"); C.el.style.opacity = 1; SimMapa.adelantar(Object.keys(VISTAS).map(vista));
   },
   render(t){ if (m && !C.el.hidden) pintar(t); },
   cerrar(){ if (C) C.el.hidden = true; }

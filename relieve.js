@@ -96,12 +96,14 @@ const Relieve = (() => {
   let registrado = false;
   function registrar(){
     if (registrado || !window.maplibregl) return; registrado = true;
-    maplibregl.addProtocol("relieve", async (p, ab) => {
-      const [z, x, y] = p.url.replace("relieve://", "").split("/").map(Number), I = idx || await indice();
-      if (hay(I, z, x, y)) return {data:await (await baja(url(z, x, y), ab.signal)).arrayBuffer()};
-      if (!padre(I, z, x, y)) return {data:await (await baja(mapzen(z, x, y), ab.signal)).arrayBuffer()};
-      const h = await tile(z, x, y); if (!h) throw new Error("Relieve sin datos"); return {data:await codifica(h)};
-    });
+    maplibregl.addProtocol("relieve", async (p, ab) => ({data:await cuadro(...p.url.replace("relieve://", "").split("/").map(Number), ab.signal)}));
+  }
+  // one terrarium picture as an ArrayBuffer, for a raster-dem source
+  async function cuadro(z, x, y, signal){
+    const I = idx || await indice();
+    if (hay(I, z, x, y)) return (await baja(url(z, x, y), signal)).arrayBuffer();
+    if (!padre(I, z, x, y)) return (await baja(mapzen(z, x, y), signal)).arrayBuffer();
+    const h = await tile(z, x, y); if (!h) throw new Error("Relieve sin datos"); return codifica(h);
   }
   // short credit for the map corner; the full Copernicus notice (creditoLargo) is in ℹ️ Altitud y relieve
   const credito = () => "Relieve: " + (IGAC ? A_IGAC + ", " : "") + A_COP.replace(/<\/a>.*/, "</a> (© DLR, Airbus; UE, ESA), ") + A_MZ.replace("/AWS Terrain Tiles", "");
@@ -112,5 +114,5 @@ const Relieve = (() => {
   const zmax = () => ZP();
   const fuente = (maxzoom = 13) => { registrar(); return {type:"raster-dem", tiles:["relieve://{z}/{x}/{y}"], encoding:"terrarium", tileSize:256, maxzoom, attribution:credito()}; };
   indice();
-  return {tile, zmax, altura, origen, fuente, direccion, credito, creditoLargo, corto, indice, A_COP, A_IGAC, A_MZ};
+  return {tile, cuadro, zmax, altura, origen, fuente, direccion, credito, creditoLargo, corto, indice, A_COP, A_IGAC, A_MZ};
 })();

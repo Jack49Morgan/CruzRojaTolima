@@ -1,0 +1,26 @@
+name: Lluvia antes de los incendios (Simulación, CHIRPS)
+# Past events do not change: this runs only when the script changes (or by hand), not on a schedule.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/simulacion-lluvia.yml
+      - tools/simulacion_lluvia.py
+permissions:
+  contents: write
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install --no-cache-dir numpy==2.1.3 scipy==1.14.1 pillow==11.0.0
+      - run: python3 tools/simulacion_lluvia.py
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/simulacion/*/lluvia.json
+          git diff --cached --quiet || (git commit -m "Simulación: lluvia CHIRPS de los 90 días antes de cada incendio" && git pull --rebase && git push)
