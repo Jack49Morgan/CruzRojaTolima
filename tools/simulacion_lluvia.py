@@ -19,8 +19,7 @@ RAIZ = Path(__file__).resolve().parent.parent / "data/simulacion"
 IRI = "https://iridl.ldeo.columbia.edu/SOURCES/.UCSB/.CHIRPS/.v2p0/.daily-improved/.global/.0p05/.prcp/"
 R, G = 20037508.342789244, 0.05
 # evento: primer día de fuego y qué incendios cuentan (None = todos)
-EVENTOS = {"natagaima-2024": (dt.date(2024, 9, 10), None),
-           "san-luis-2026": (dt.date(2026, 8, 10), "San Luis")}
+EVENTOS = {"natagaima-2024": (dt.date(2024, 9, 10), None)}   # san-luis-2026 (todo el Tolima) lo arma tools/simulacion_clima.py, con las cifras por municipio
 
 
 def pesos(ev, mun):
@@ -92,4 +91,4 @@ def main():
         (RAIZ / ev / "lluvia.json").write_text(json.dumps(o, ensure_ascii=False, separators=(",", ":")) + "\n"); print(o)
 
 
-main()
+if __name__ == "__main__": main()
