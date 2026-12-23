@@ -2589,7 +2589,8 @@ function buildFcLayer(munFeatures){
 // (valid 07:00 to 06:00 the next day). IDEAM publishes it as a public ArcGIS MapServer with CORS open: the page
 // asks it for a picture of Tolima and its surroundings, keeps Tolima at full colour and fades the rest.
 const IDF = "https://visualizador.ideam.gov.co/gisserver/rest/services/StoryMaps_IDA/Pronostico_24_horas/MapServer";
-const IDF_ITEM = "https://visualizador.ideam.gov.co/portal/sharing/rest/content/items/8278fc9f49264fd09e314d6396c759f9?f=json";
+// the portal item gives the publication time; IDEAM republishes it under new ids (it did on 2026-12-23), so it is found by the service it points to
+const IDF_BUSCAR = "https://visualizador.ideam.gov.co/portal/sharing/rest/search?f=json&num=20&q=Pronostico_24_horas";
 const IDF_ATTR = 'Pronóstico de lluvia 24 h: <a href="https://www.ideam.gov.co/nuestra-entidad/servicio-de-pronosticos-y-alertas" target="_blank" rel="noopener">IDEAM · OSPA</a>';
 // IDEAM's own legend (labels and the colours its service draws)
 const IDFCL = [["0 – 0,1", "#ffffff", 0.1], ["0,1 – 1", "#00ffff", 1], ["1 – 2", "#00dbff", 2], ["2 – 4", "#0092ff", 4], ["4 – 6", "#0000ff", 6],
@@ -2621,7 +2622,8 @@ function buildIdeamFcLayer(){
     const from = new Date(day + "T07:00:00-05:00"), to = new Date(from.getTime() + 23*3600e3); return {day, from, to}; };
   async function load(){
     try {
-      const it = await (await fetch(IDF_ITEM)).json();
+      const it = ((await (await fetch(IDF_BUSCAR)).json()).results || []).filter(x => (x.url || "").toLowerCase() === IDF.toLowerCase()).sort((a, b) => b.modified - a.modified)[0];
+      if (!it) throw new Error("sin fecha de publicación");      // never show it as published now
       st.at = Date.now();
       if (it.modified && it.modified === st.mod && ov) { st.err = null; render(); return; }
       const u = `${IDF}/export?` + new URLSearchParams({bbox:[x0, y0, x1, y1].join(","), bboxSR:"3857", imageSR:"3857", size:`${W},${H}`,
