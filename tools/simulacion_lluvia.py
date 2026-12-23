@@ -5,20 +5,18 @@ CHIRPS v2.0 diario, 0,05° (Climate Hazards Center, UCSB; satélite infrarrojo +
 que se quemaron en ella (llegada.webp), así la lluvia es la del terreno quemado y no la de un cuadro. Para comparar, el promedio
 de los mismos 10 días entre 1991 y 2020. No se corrige ni se rellena nada: un día sin dato deja el bloque sin valor.
 
-Los años viejos se piden a NOAA CoastWatch (ERDDAP), que tiene el mismo CHIRPS y entrega solo el recuadro; lo reciente, a UCSB.
-Los servidores no se pueden leer desde la página, así que corre en GitHub Actions (simulacion-lluvia.yml).
-Uso: python3 tools/simulacion_lluvia.py        (necesita numpy, pillow, rasterio)
+Se pide a la biblioteca de datos de IRI (Columbia), que entrega solo el recuadro, igual que tools/chirps_historico.py.
+No se puede leer desde la página, así que corre en GitHub Actions (simulacion-lluvia.yml).
+Uso: python3 tools/simulacion_lluvia.py        (necesita numpy, pillow, scipy)
 """
-import datetime as dt, gzip, json, sys, time, urllib.parse, urllib.request
+import datetime as dt, io, json, re, sys, time, urllib.parse, urllib.request
 from pathlib import Path
 import numpy as np
-import rasterio
-import rasterio.windows
 from PIL import Image
+from scipy.io import netcdf_file
 
 RAIZ = Path(__file__).resolve().parent.parent / "data/simulacion"
-UCSB = "https://data.chc.ucsb.edu/products/CHIRPS-2.0/global_daily/tifs/p05/"
-ERDDAP = "https://coastwatch.pfeg.noaa.gov/erddap/griddap/chirps20GlobalDailyP05.csv?"      # el mismo CHIRPS, servido por NOAA CoastWatch
+IRI = "https://iridl.ldeo.columbia.edu/SOURCES/.UCSB/.CHIRPS/.v2p0/.daily-improved/.global/.0p05/.prcp/"
 R, G = 20037508.342789244, 0.05
 # evento: primer día de fuego y qué incendios cuentan (None = todos)
 EVENTOS = {"natagaima-2024": (dt.date(2024, 9, 10), None),
@@ -39,33 +37,36 @@ def pesos(ev, mun):
 
 
 def baja(u):
-    for i in range(5):
+    for i in range(3):
         try:
-            with urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "Mozilla/5.0 (compatible; open-data-script)"}), timeout=180) as r: return r.read()
+            with urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "Mozilla/5.0 (compatible; open-data-script)"}), timeout=120) as r: return r.read()
         except Exception as e:  # noqa: BLE001
-            if getattr(e, "code", 0) == 404 or i == 4: print("sin dato", u[:160], e, file=sys.stderr, flush=True); return None
+            if i == 2: print("sin dato", u, e, file=sys.stderr, flush=True); return None
             time.sleep(8 * (i + 1))
 
 
+def recorte(d0, d1, c0, c1, r0, r1):
+    """{día: {celda: mm}} del recuadro, en netCDF cortado por el servidor de IRI"""
+    q = f"T/({d0.day} {d0:%b %Y})/({d1.day} {d1:%b %Y})/RANGEEDGES/X/{(c0 + .5) * G - 180:.3f}/{(c1 + .5) * G - 180:.3f}/RANGEEDGES/Y/{50 - (r1 + .5) * G:.3f}/{50 - (r0 + .5) * G:.3f}/RANGEEDGES/data.nc"
+    z = baja(IRI + urllib.parse.quote(q, safe="/()"))
+    if z is None: return {}
+    n = netcdf_file(io.BytesIO(z), mmap=False); v = n.variables; p = v[next(k for k in v if k.lower().startswith("prcp"))]
+    if tuple(p.dimensions) != ("T", "Y", "X"): sys.exit(f"dimensiones inesperadas: {p.dimensions}")
+    u = v["T"].units; u = u.decode() if isinstance(u, bytes) else u; m = re.match(r"days since (\d{4})-(\d\d)-(\d\d)", u)
+    if m: dias = [dt.date(*map(int, m.groups())) + dt.timedelta(int(np.floor(t))) for t in v["T"].data]
+    elif u == "julian_day": dias = [dt.date.fromordinal(int(np.floor(t)) - 1721425) for t in v["T"].data]
+    else: sys.exit(f"unidad de tiempo inesperada: {u}")
+    a = np.array(p.data, float); a[~np.isfinite(a)] = -1
+    cel = [[(int((x + 180) // G), int((50 - y) // G)) for x in v["X"].data.astype(float)] for y in v["Y"].data.astype(float)]
+    return {d: {cel[j][i]: a[k, j, i] for j in range(a.shape[1]) for i in range(a.shape[2])} for k, d in enumerate(dias)}
+
+
 def periodo(d0, d1, P):
-    """{día: lluvia} entre dos fechas. ERDDAP corta el recuadro en su servidor; un día que no tenga se lee del archivo original de UCSB."""
-    c0, c1 = min(c for c, _ in P), max(c for c, _ in P); r0, r1 = min(r for _, r in P), max(r for _, r in P); X = {}
-    q = f"precip[({d0}T00:00:00Z):1:({d1}T00:00:00Z)][({50 - (r1 + .5) * G:.3f}):1:({50 - (r0 + .5) * G:.3f})][({(c0 + .5) * G - 180:.3f}):1:({(c1 + .5) * G - 180:.3f})]"
-    if d1 <= dt.date(2026, 5, 31):  # la copia de ERDDAP va atrasada varios meses
-        t = baja(ERDDAP + urllib.parse.quote(q, safe="():,"))
-        for l in (t or b"").decode().splitlines()[2:]:
-            f, la, lo, v = l.split(","); X.setdefault(dt.date.fromisoformat(f[:10]), {})[(int((float(lo) + 180) // G), int((50 - float(la)) // G))] = float(v) if v != "NaN" else -1
-    o = {}
+    """{día: lluvia} entre dos fechas; None si al día le falta alguna celda"""
+    X = recorte(d0, d1, min(c for c, _ in P), max(c for c, _ in P), min(r for _, r in P), max(r for _, r in P)); o = {}
     for n in range((d1 - d0).days + 1):
-        d = d0 + dt.timedelta(n)
-        if d not in X:
-            z = baja(f"{UCSB}{d.year}/chirps-v2.0.{d:%Y.%m.%d}.tif.gz")
-            if z is None: o[d] = None; continue
-            with rasterio.MemoryFile(gzip.decompress(z)) as m, m.open() as s:
-                b = s.bounds; cc, rr = c0 - round((b.left + 180) / G), r0 - round((50 - b.top) / G)
-                a = s.read(1, window=rasterio.windows.Window(cc, rr, c1 - c0 + 1, r1 - r0 + 1))
-            X[d] = {k: float(a[k[1] - r0, k[0] - c0]) for k in P}
-        v = [X[d].get(k, -1) for k in P]; o[d] = None if min(v) < 0 else sum(x * w for x, w in zip(v, P.values()))
+        d = d0 + dt.timedelta(n); v = [X.get(d, {}).get(k, -1) for k in P]
+        o[d] = None if min(v) < 0 else sum(x * w for x, w in zip(v, P.values()))
     return o
 
 
@@ -76,9 +77,11 @@ def main():
             d0 = dt.date(a, ini.month, ini.day); V = periodo(d0 - dt.timedelta(90), d0 - dt.timedelta(1), P)
             v = [V[d0 - dt.timedelta(90 - k)] for k in range(90)]
             B[a] = [None if None in v[i:i + 10] else sum(v[i:i + 10]) for i in range(0, 90, 10)]; print(ev, a, B[a], flush=True)
+            if a == ini.year and None in B[a]: break
+        if None in B[ini.year]: print("faltan días del año del incendio: no se escribe", file=sys.stderr); continue
         ref = [[B[a][i] for a in range(1991, 2021) if B[a][i] is not None] for i in range(9)]
         print(ev, len(P), "celdas", B[ini.year], [len(x) for x in ref])
-        if None in B[ini.year] or min(map(len, ref)) < 28: print("incompleto: no se escribe", file=sys.stderr); continue
+        if min(map(len, ref)) < 28: print("incompleto: no se escribe", file=sys.stderr); continue
         o = {"fuente": "CHIRPS v2.0 diario, 0,05° (Climate Hazards Center, UCSB)", "ini": ini.isoformat(), "zona": mun, "celdas": len(P), "mm": [round(x, 1) for x in B[ini.year]],
              "normal": [round(sum(x) / len(x), 1) for x in ref], "total": round(sum(B[ini.year]), 1), "normal_total": round(sum(sum(x) / len(x) for x in ref), 1),
              "anios": sorted(round(sum(B[a]), 1) for a in range(1991, 2021) if None not in B[a])}
