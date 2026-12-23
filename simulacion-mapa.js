@@ -41,10 +41,18 @@ const TES = new Map();
 function tesela(k){
   if (!TES.has(k)) { TES.set(k, (async () => { for (let i = 0; ; i++) try { const r = await fetch(`${ESRI}/${k}`); if (!r.ok) throw new Error("Esri " + r.status); return await r.arrayBuffer(); } catch (e) { if (i > 1) { TES.delete(k); throw e; } await espera(600 * (i + 1)); } })()); if (TES.size > (movil() ? 350 : 700)) TES.delete(TES.keys().next().value); }
   return TES.get(k); }
+// Esri usa otra foto, más oscura y verde, por debajo del zoom 12 y al acercarse se notaba el cambio. A esos cuadros se les lleva el
+// tono medio de la foto de cerca (promedio y contraste por canal, medidos en 30 sitios del Tolima). Lo claro (nubes, nieve, techos) no se toca.
+const TONO = [[.85, 23], [.77, 32], [1.15, 26]];
+async function imagen(k){ const im = await createImageBitmap(new Blob([await tesela(k)])); if (+k.split("/")[0] > 11) return im;
+  const c = document.createElement("canvas"); c.width = im.width; c.height = im.height; const g = c.getContext("2d", {willReadFrequently:true}); g.drawImage(im, 0, 0); im.close(); const q = g.getImageData(0, 0, c.width, c.height), d = q.data;
+  for (let i = 0; i < d.length; i += 4) { const l = Math.min(1, Math.max(0, ((d[i] + d[i + 1] + d[i + 2]) / 3 - 80) / 80)), e = 1 - l * l * (3 - 2 * l); for (let j = 0; j < 3; j++) d[i + j] += (d[i + j] * TONO[j][0] + TONO[j][1] - d[i + j]) * e; }
+  g.putImageData(q, 0, 0); return createImageBitmap(c); }
+const paraMapa = async k => +k.split("/")[0] > 11 ? (await tesela(k)).slice(0) : imagen(k);
 function registrar(){ if (registrado) return; registrado = true;
   maplibregl.addProtocol("simrel", async (p, ab) => ({data:await cuadro(p.url.slice(9), ab.signal)}));
   // «c»: solo los cuadros que tocan el bloque; los demás no se piden
-  maplibregl.addProtocol("simfoto", async p => { const k = p.url.slice(12), [z, y, x] = k.split("/").map(Number); return {data:p.url[10] === "c" && !toca(z, x, y) ? await createImageBitmap(VACIO) : (await tesela(k)).slice(0)}; }); }
+  maplibregl.addProtocol("simfoto", async p => { const k = p.url.slice(12), [z, y, x] = k.split("/").map(Number); return {data:p.url[10] === "c" && !toca(z, x, y) ? await createImageBitmap(VACIO) : await paraMapa(k)}; }); }
 const fuente = (maxzoom = 13) => { registrar(); return {type:"raster-dem", tiles:["simrel://{z}/{x}/{y}"], encoding:"terrarium", tileSize:256, maxzoom, attribution:Relieve.credito()}; };
 const cuadros = v => [`simfoto://${v ? "c" : "t"}/{z}/{y}/{x}`];
 const VACIO = document.createElement("canvas"); VACIO.width = VACIO.height = 1;
@@ -60,7 +68,7 @@ async function foto(cajas){
   partes.foto = [0, cola.length]; const plazo = performance.now() + 25000;
   await Promise.all(Array.from({length:movil() ? 8 : 12}, async () => { for (let q; performance.now() < plazo && (q = cola.shift());) { const [l, x, y] = q;
     // una lámina general ya cubre el hueco si un cuadro fino falla
-    try { const im = await createImageBitmap(new Blob([await tesela(`${l.z}/${y}/${x}`)])); l.g.drawImage(im, (x - l.x0) * 256, (y - l.y0) * 256); im.close(); } catch (e) { l.g.clearRect((x - l.x0) * 256, (y - l.y0) * 256, 256, 256); console.warn(e); }
+    try { const im = await imagen(`${l.z}/${y}/${x}`); l.g.drawImage(im, (x - l.x0) * 256, (y - l.y0) * 256); im.close(); } catch (e) { l.g.clearRect((x - l.x0) * 256, (y - l.y0) * 256, 256, 256); console.warn(e); }
     partes.foto[0]++; avance(); } }));
   return L;
 }
@@ -193,5 +201,5 @@ function botones({ev, titulo, en, estado, alQuitar}){
 // barra de la pantalla de carga
 function carga(e){ e.insertAdjacentHTML("beforeend", '<span class="pc"><i></i></span>'); const i = e.querySelector(".pc i"); dice = v => i.style.width = Math.round(v * 100) + "%"; }
 
-return {solo, params, pedido:q => params.has("bloque") ? params.get("bloque") === "1" : q, corte:c => corte = c, relieve, fuente, cuadros, tesela, foto, vestir, cielo, poner, marca, dentro, visible, alCambiar, quieto, adelantar, botones, carga, alAvanzar:f => dice = f, get suelto(){ return suelto; }, TIERRA};
+return {solo, params, pedido:q => params.has("bloque") ? params.get("bloque") === "1" : q, corte:c => corte = c, relieve, fuente, cuadros, tesela, paraMapa, foto, vestir, cielo, poner, marca, dentro, visible, alCambiar, quieto, adelantar, botones, carga, alAvanzar:f => dice = f, get suelto(){ return suelto; }, TIERRA};
 })();
