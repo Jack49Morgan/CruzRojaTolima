@@ -10,19 +10,21 @@ const $ = s => document.querySelector(s), nf = (v, d = 0) => v == null || !isFin
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), clamp = (x, a, b) => Math.min(b, Math.max(a, x)), mez = (a, b, k) => a + (b - a) * k;
 // escalas: [valor, color, opacidad]. Lluvia: por debajo de 1 mm no se pinta
 const ESC = {temp:[[2, "#3b4f9c", .72], [10, "#5f9bd0", .7], [16, "#a9d3dc", .66], [22, "#f7ecb0", .66], [27, "#f6b75f", .7], [32, "#e0672f", .74], [37, "#a01c1f", .8]],
-  lluvia:[[0, "#cfe6fb", 0], [0.5, "#bcdcf7", .35], [2.5, "#7db8ea", .62], [7.5, "#3a83cf", .74], [15, "#2351a3", .8], [30, "#3b1f78", .86]]};
+  lluvia:[[0, "#cfe6fb", 0], [0.5, "#bcdcf7", .35], [2.5, "#7db8ea", .62], [7.5, "#3a83cf", .74], [15, "#2351a3", .8], [30, "#3b1f78", .86]],
+  // lluvia sumada de los 90 días antes: no cambia con la fecha
+  antes:[[50, "#dcecfb", .72], [100, "#9cc9f0", .74], [150, "#4f97da", .78], [225, "#2351a3", .82], [300, "#3b1f78", .86]]};
 const FWI = [["#9cffc0", "Bajo", "menos de 11"], ["#cde24e", "Moderado", "11 a 21"], ["#e6ac00", "Alto", "21 a 38"], ["#d97010", "Muy alto", "38 a 50"], ["#ad060e", "Extremo", "50 a 70"], ["#3a0015", "Muy extremo", "más de 70"]];
 const rgb = h => [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16)), TAB = {};
 for (const k in ESC) { const E = ESC[k], a = E[0][0], b = E.at(-1)[0], T = new Uint8ClampedArray(256 * 4); for (let i = 0; i < 256; i++) { const v = a + (b - a) * i / 255, j = clamp(E.findIndex(q => q[0] >= v), 1, E.length - 1), [p, q] = [E[j - 1], E[j]], f = clamp((v - p[0]) / (q[0] - p[0]), 0, 1), c = rgb(p[1]).map((x, n) => mez(x, rgb(q[1])[n], f)); T.set([...c, 255 * mez(p[2], q[2], f)], i * 4); } TAB[k] = {T, a, b}; }
 const color = (k, v) => { const {T, a, b} = TAB[k], i = Math.round(clamp((v - a) / (b - a), 0, 1) * 255) * 4; return [T[i], T[i + 1], T[i + 2], T[i + 3]]; };
 
 let o, m, D = {}, capa = "", forma = "mapa", mun = null, orden = "temp", todos = false, ultK = "", ultT = "", src = null, lienzo, g;   // o: lo que da la página
-const existe = f => fetch(o.dir + f).then(r => r.ok ? r.json() : null).catch(() => null);
+const existe = f => fetch(o.dir + f + "?v=2").then(r => r.ok ? r.json() : null).catch(() => null);
 // ---------- datos ----------
 async function cargar(op){ o = op;
   const [t, r, f, M] = await Promise.all(["temp.json", "lluvia-mun.json", "fwi.json", "municipios.json"].map(f => o.completo || f === "fwi.json" ? existe(f) : null));
   if (t) { const q = await o.png(o.dir + "temp.webp"); D.temp = {...t, h:t.la.length, w:t.lo.length, d:q.d, W:q.w}; }
-  if (r) { const q = await o.png(o.dir + "lluvia-dias.webp"); D.lluvia = {...r, d:q.d}; }
+  if (r) { const q = await o.png(o.dir + "lluvia-dias.webp"); D.lluvia = {...r, d:q.d}; const a = await o.png(o.dir + "lluvia-antes.webp").catch(() => null); if (a) D.antes = {...r, n:1, d:a.d}; }
   if (f) { D.fwi = f; D.fwi.im = new Image(); D.fwi.im.src = o.dir + "fwi.webp"; D.fwi.im.decode().catch(() => { delete D.fwi; }); }
   if (M && D.temp) D.mun = Object.entries(M).map(([n, p]) => { const u = p.flat(2), xs = u.map(q => q[0]), ys = u.map(q => q[1]); return {n, p, b:[Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]}; }).sort((a, b) => a.n.localeCompare(b.n, "es"));
   if (D.mun) for (const q of D.mun) { q.w = pesos(q); q.r = D.lluvia?.mun[q.n]; }
@@ -54,13 +56,13 @@ function dibujar(t){
   const k = indDia(t), W = lienzo.width, H = lienzo.height; g.clearRect(0, 0, W, H);
   if (capa === "fwi") { const F = D.fwi, i = clamp(k, 0, F.n - 1); if (F.im.complete && F.im.naturalWidth) { g.globalAlpha = .62; g.imageSmoothingEnabled = false; g.drawImage(F.im, (i % F.cols) * F.w, Math.floor(i / F.cols) * F.h, F.w, F.h, 0, 0, W, H); g.globalAlpha = 1; } return; }
   if (forma === "mun") { const [w, s, e, n] = CAJA; g.lineJoin = "round"; for (const q of D.mun) { g.beginPath(); for (const p of q.p) for (const r of p) { r.forEach(([x, y], i) => g[i ? "lineTo" : "moveTo"]((x - w) / (e - w) * W, (n - y) / (n - s) * H)); g.closePath(); }
-      const c = color(capa, capa === "temp" ? tempMun(q, t) : q.r?.dias[k] ?? 0); g.fillStyle = `rgba(${c[0]},${c[1]},${c[2]},${(c[3] / 255).toFixed(3)})`; g.fill("evenodd"); g.strokeStyle = q === mun ? "#fff" : "rgba(255,255,255,.55)"; g.lineWidth = (q === mun ? 4 : 1.5) * W / 700; g.stroke(); } 
+      const c = color(capa, capa === "temp" ? tempMun(q, t) : capa === "antes" ? q.r.antes : q.r?.dias[k] ?? 0); g.fillStyle = `rgba(${c[0]},${c[1]},${c[2]},${(c[3] / 255).toFixed(3)})`; g.fill("evenodd"); g.strokeStyle = q === mun ? "#fff" : "rgba(255,255,255,.55)"; g.lineWidth = (q === mun ? 4 : 1.5) * W / 700; g.stroke(); } 
     return; }
   // entre celdas se suaviza solo para dibujar; la resolución real está en la leyenda
   const w = 175, h = 260, c = dibujar.c ||= Object.assign(document.createElement("canvas"), {width:w, height:h}); let f;
   if (capa === "temp") { const T = D.temp, [p, q, r] = hora(t), G = new Float32Array(T.w * T.h); for (let j = 0; j < T.h; j++) for (let i = 0; i < T.w; i++) G[j * T.w + i] = mez(celda(p, j, i, 0), celda(q, j, i, 0), r) / 5 - 10;   // la hora se mezcla una vez por celda
     f = (x, y) => { const u = clamp((x - T.lo[0]) / .1, 0, T.w - 1.001), v = clamp((T.la[0] - y) / .1, 0, T.h - 1.001), i = Math.floor(u), j = Math.floor(v), a = u - i, z = j * T.w + i; return color("temp", mez(mez(G[z], G[z + 1], a), mez(G[z + T.w], G[z + T.w + 1], a), v - j)); }; }
-  else { const L = D.lluvia, z = clamp(k, 0, L.n - 1); f = (x, y) => { const u = clamp((x - L.caja[0]) / L.g - .5, 0, L.w - 1.001), v = clamp((L.caja[1] - y) / L.g - .5, 0, L.h - 1.001), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j; return color("lluvia", mez(mez(mm(z, j, i), mm(z, j, i + 1), a), mez(mm(z, j + 1, i), mm(z, j + 1, i + 1), a), b)); }; }
+  else { const L = D[capa], z = clamp(k, 0, L.n - 1), mm = (k, j, i) => { const x = ((k * L.h + j) * L.w + i) * 4; return (L.d[x] * 256 + L.d[x + 1]) / 10; }; f = (x, y) => { const u = clamp((x - L.caja[0]) / L.g - .5, 0, L.w - 1.001), v = clamp((L.caja[1] - y) / L.g - .5, 0, L.h - 1.001), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j; return color(capa, mez(mez(mm(z, j, i), mm(z, j, i + 1), a), mez(mm(z, j + 1, i), mm(z, j + 1, i + 1), a), b)); }; }
   c.getContext("2d").putImageData(campo(w, h, f), 0, 0); g.imageSmoothingEnabled = true; g.drawImage(c, 0, 0, W, H);
 }
 const esquinas = ([w, s, e, n]) => [[w, n], [e, n], [e, s], [w, s]];
@@ -73,11 +75,12 @@ function leyenda(){
   const L = $("#leyc"); L.hidden = !capa; if (!capa) return;
   const barra = k => { const {T} = TAB[k], c = []; for (let i = 0; i <= 10; i++) { const q = Math.round(i * 25.5) * 4; c.push(`rgb(${T[q]},${T[q + 1]},${T[q + 2]})`); } return `linear-gradient(90deg,${c})`; };
   L.innerHTML = capa === "fwi" ? `<b>Índice FWI del día</b>, <span id="leyd"></span><ul>${FWI.map(([c, n, r]) => `<li><i style="background:${c}"></i>${n}<em>${r}</em></li>`).join("")}</ul>`
-    : `<b>${capa === "temp" ? "Temperatura del aire (°C)" : "Lluvia del día (mm)"}</b>, <span id="leyd"></span><i class="bc" style="background:${barra(capa)}"></i><span class="nu">${(capa === "temp" ? [2, 14, 25, 37] : [0, 10, 20, "30+"]).map(v => `<b>${v}</b>`).join("")}</span>`; }
+    : `<b>${{temp:"Temperatura del aire (°C)", lluvia:"Lluvia del día (mm)", antes:"Lluvia de los 90 días antes (mm)"}[capa]}</b>, <span id="leyd"></span><i class="bc" style="background:${barra(capa)}"></i><span class="nu">${{temp:[2, 14, 25, 37], lluvia:[0, 10, 20, "30+"], antes:["50", 130, 215, "300+"]}[capa].map(v => `<b>${v}</b>`).join("")}</span>`; }
+const ventana = () => `${o.dia(new Date(o.dia0 - 90 * 864e5))} a ${o.dia(new Date(o.dia0 - 864e5))}`;
 function pintar(t){   // se llama en cada refresco del reloj: redibuja solo si el dato cambió
-  if (!capa) { tabla(t); return; } const d = $("#leyd"), f = o.fecha(t), x = capa === "temp" ? o.cuando(t) : o.dia(f); if (d && d.textContent !== x) d.textContent = x;
+  if (!capa) { tabla(t); return; } const d = $("#leyd"), f = o.fecha(t), x = capa === "antes" ? ventana() : capa === "temp" ? o.cuando(t) : o.dia(f); if (d && d.textContent !== x) d.textContent = x;
   // con relieve, el suelo ya pintado se guarda: sin freeRtt la capa no cambiaría hasta mover el mapa
-  const k = capa + forma + (mun?.n || "") + (capa === "temp" ? Math.floor(t / 15) : indDia(t)) + (D.fwi?.im.complete || "");
+  const k = capa + forma + (mun?.n || "") + (capa === "antes" ? "" : capa === "temp" ? Math.floor(t / 15) : indDia(t)) + (D.fwi?.im.complete || "");
   if (k !== ultK) { ultK = k; dibujar(t); m.terrain?.tileManager.freeRtt(); src.play(); m.once("render", () => src.pause()); m.triggerRepaint(); }
   tabla(t); }
 
@@ -101,13 +104,15 @@ function detalle(t){
 function elegir(n, volar){ mun = D.mun.find(q => q.n === n) || null; if (mun && volar) o.ver(mun.b); pintar(o.t()); }
 const munEn = (x, y) => D.mun?.find(q => x >= q.b[0] && x <= q.b[2] && y >= q.b[1] && y <= q.b[3] && enPoli(x, y, q.p));
 
+function formar(k){ forma = k; for (const x of $("#climaF").querySelectorAll("button")) { x.classList.toggle("on", x.dataset.forma === k); x.setAttribute("aria-pressed", x.dataset.forma === k); } pintar(o.t()); }
+
 function iniciar(mapa){
-  m = mapa; const S = $("#climaS"), ops = [["", "Ninguna"], D.temp && ["temp", "Temperatura"], D.lluvia && ["lluvia", "Lluvia"], D.fwi && ["fwi", "FWI"]].filter(Boolean); if (ops.length < 2) { S.hidden = true; return; } S.hidden = false;
+  m = mapa; const S = $("#climaS"), ops = [["", "Ninguna"], D.temp && ["temp", "Temperatura"], D.lluvia && ["lluvia", "Lluvia"], D.fwi && ["fwi", "FWI"], D.antes && ["antes", "Lluvia 90 días antes"]].filter(Boolean); if (ops.length < 2) { S.hidden = true; return; } S.hidden = false;
   lienzo = document.createElement("canvas"); const L = matchMedia("(max-width:900px)").matches ? 700 : 1190; lienzo.width = L; lienzo.height = Math.round(L * 1.486); g = lienzo.getContext("2d");
   const seg = ops.map(([k, n]) => `<button type="button" data-clima="${k}" aria-pressed="${!k}"${k ? "" : ' class="on"'}>${n}</button>`).join(""); $("#climaB").innerHTML = seg;
   $("#climaH").innerHTML = [D.temp && "<b>Temperatura</b>: ERA5-Land, cada hora y cada 9 km.", D.lluvia && "<b>Lluvia</b>: CHIRPS, total de cada día, cada 5,5 km.", D.fwi && "<b>FWI</b>: índice meteorológico de peligro de incendio. Suma calor, sequedad, viento y falta de lluvia; dice qué tan fácil prende y se extiende un fuego ese día, no dónde hay uno. Lo calcula el ECMWF cada 8 km y lo publica GWIS (Copernicus)."].filter(Boolean).join(" ");
-  S.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; const q = b.dataset; if (q.clima != null) poner(q.clima); else if (q.forma) { forma = q.forma; $("#climaF").querySelectorAll("button").forEach(x => { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", x === b); }); pintar(o.t()); } });
+  S.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; const q = b.dataset; if (q.clima != null) poner(q.clima); else if (q.forma) formar(q.forma); });
   if (D.mun) { $("#climaM").hidden = false; $("#climaM").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; if (b.dataset.ord) orden = b.dataset.ord; else if (b.dataset.mun) return elegir(b.dataset.mun, true); else if (b.id === "cmV") todos = !todos; tabla(o.t()); }); }
   tabla(o.t()); }
-return {cargar, iniciar, pintar, poner, elegir, en, mmEn, munEn, get capa(){ return capa; }, get porMun(){ return forma === "mun" && capa && capa !== "fwi"; }, get tiene(){ return D; }};
+return {cargar, iniciar, pintar, poner, formar, ventana, elegir, en, mmEn, munEn, get capa(){ return capa; }, get porMun(){ return forma === "mun" && capa && capa !== "fwi"; }, get tiene(){ return D; }};
 })();

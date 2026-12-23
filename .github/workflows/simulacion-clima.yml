@@ -2,6 +2,10 @@ name: Clima de los incendios del Tolima (Simulación, CHIRPS y FWI)
 # Past events do not change: this runs only when the script changes (or by hand), not on a schedule.
 on:
   workflow_dispatch:
+    inputs:
+      pasos:
+        description: "Pasos, como lista JSON: fwi, chirps, antes"
+        default: '["fwi","chirps","antes"]'
 permissions:
   contents: write
 jobs:
@@ -11,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        paso: [fwi, chirps]
+        paso: ${{ fromJSON(inputs.pasos) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
