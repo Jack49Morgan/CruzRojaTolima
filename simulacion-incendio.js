@@ -442,6 +442,7 @@ function textos(){
     <li><b>Viento en el terreno</b>: <a href="https://research.fs.usda.gov/firelab/products/dataandtools/windninja" target="_blank" rel="noopener">WindNinja</a> 4.0, del Servicio Forestal de Estados Unidos, el programa que usan las brigadas de incendios. Toma el viento de ERA5 y lo ajusta a los cerros y cañones, con las brisas de ladera del día y de la noche. ${Object.entries(J.viento).map(([k, v]) => `${k === "zona" ? "Alrededor de " + C.celda : "En todo el Tolima"}, malla de ${nf(v.malla)} m cada ${v.cada === 60 ? "hora" : v.cada / 60 + " horas"}`).join(". ")}. Entre dos cálculos se promedia. Las líneas corren en la dirección del modelo y más rápido donde hay más viento, aceleradas para que se vean.</li>
     ${W.length ? `<li><b>Comprobación con las estaciones</b> (velocidad promedio): ${W.map(e => `${esc(nom(e.n))}, medido ${nf(e.wn.med, 1)} km/h y modelo ${nf(e.wn.mod, 1)} km/h, con un error medio de ${nf(e.wn.err, 1)} km/h en ${nf(e.wn.n)} horas`).join("; ")}.</li>` : ""}
     <li>${C.dir ? `<b>Temperatura y humedad</b>: <a href="https://cds.climate.copernicus.eu/" target="_blank" rel="noopener">ERA5-Land</a> (ECMWF, Copernicus), por hora y cada 9 km. En cada celda es la altura promedio del terreno, así que un pueblo de ladera puede estar más frío o más caliente. <b>Viento general</b>: ERA5, cada 28 km.</li><li><b>Cifras por municipio</b>: promedio de las celdas, cada una según la parte de su área que cae en el municipio.` : `<b>Temperatura, humedad y viento general</b>: <a href="https://cds.climate.copernicus.eu/" target="_blank" rel="noopener">ERA5</a> (ECMWF, Copernicus), por hora y cada 28 km.`}</li>
+    ${SimClima.tiene.humo ? `<li><b>Humo</b>: fotos de <a href="https://registry.opendata.aws/noaa-goes/" target="_blank" rel="noopener">GOES-19</a> (NOAA), bandas azul, roja e infrarroja cercana. El verde se calcula con las tres, porque el satélite no lo mide. A todas se les da el mismo ajuste de luz y contraste. El suelo despejado queda transparente: la página compara cada foto con lo más oscuro que se vio a esa misma hora en los 33 días y deja solo lo más claro. No separa el humo de las nubes, y lo muestra sobre el terreno, no a su altura real.</li>` : ""}
     ${SimClima.tiene.fwi ? `<li><b>FWI</b>: índice canadiense de peligro meteorológico de incendio, calculado por el ECMWF y publicado por <a href="https://gwis.jrc.ec.europa.eu/" target="_blank" rel="noopener">GWIS</a> (Copernicus), con sus clases y colores.</li>` : ""}</ul>
     <p><b>Qué es estimado</b></p><ul>
     <li>La hora en que el fuego llegó a cada punto se calcula con los focos VIIRS más cercanos (método de Parks, 2014). VIIRS pasa pocas veces al día: entre un paso y otro, el avance se reparte según la energía que midió GOES. No es un modelo de propagación.</li>
@@ -533,6 +534,10 @@ function ponS2(k){ capas.s2 = k; if (k && SimClima.capa) SimClima.poner(""); doc
   for (const q of ["antes", "despues"]) { if (k === q && !m.getSource(q)) { m.addSource(q, {type:"image", url:DIR + q + ".webp?v=3", coordinates:J.q}); m.addLayer({id:q, type:"raster", source:q, paint:{"raster-fade-duration":400}}, "som"); }
     if (m.getLayer(q)) m.setLayoutProperty(q, "visibility", k === q ? "visible" : "none"); } m.triggerRepaint(); }
 
+// with the smoke on, the wind lines and the fire labels go off (they cover it) and come back afterwards
+let tapan = null;
+function despeja(v){ if (!!tapan === v) return; if (v) tapan = ["cViento", "cDatos"].filter(k => $("#" + k).checked); for (const k of tapan) { const c = $("#" + k); if (c.checked === v) { c.checked = !v; c.onchange(); } } if (!v) tapan = null; }
+
 function controles(){
   $("#vel").innerHTML = [[20, "20 min / s"], [60, "1 hora / s"], [120, "2 horas / s"], [180, "3 horas / s"], [360, "6 horas / s"], [720, "12 horas / s"]].map(([v, n]) => `<option value="${v}"${v === vel ? " selected" : ""}>${n}</option>`).join("");
   $("#vel").onchange = e => vel = +e.target.value; $("#play").onclick = () => reproducir(!play); $("#cine").onclick = () => ponCine(!cine);
@@ -545,6 +550,7 @@ function controles(){
   $("#vistas").onclick = e => { const b = e.target.closest("button"); if (b) vuela(V.find(v => v[0] === b.dataset.v)[2], b.dataset.v); };
   $("#side").addEventListener("click", e => { const b = e.target.closest("[data-f]"); if (b) vuela(F.find(f => f.id === b.dataset.f).cfg, b.dataset.f); });
   for (const [id, k] of [["cFuego", "fuego"], ["cViento", "viento"], ["cDatos", "datos"], ["cViirs", "viirs"], ["cGoes", "goes"], ["cEst", "est"]]) { const c = $("#" + id); capas[k] = c.checked; c.onchange = () => { capas[k] = c.checked; tocaGoes = -1; $("#leyv").hidden = !capas.viento; pintar(true); andar(); }; }
+  $("#humoP").hidden = !SimClima.tiene.humo; $("#verHumo").onclick = () => { SimClima.poner("humo"); vel = 20; $("#vel").value = "20"; $("#vistas button").click(); ir(min("2026-08-10T13:40")); reproducir(true); if (MOVIL()) $(".mapwrap").scrollIntoView({behavior:"smooth"}); };
   $("#s2").onclick = e => { const b = e.target.closest("button"); if (!b) return; ponS2(b.dataset.s); if (MOVIL() && capas.s2) $(".mapwrap").scrollIntoView({behavior:"smooth"}); };
   let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { dibT(); dibC(); }, 150); });
   document.addEventListener("visibilitychange", () => { ult = 0; andar(); });
@@ -556,7 +562,7 @@ function controles(){
   T0 = Date.parse(J.t0 + ":00Z");   // local time of Colombia handled as if it were UTC
   J.lluvia = await fetch(DIR + "lluvia.json?v=2").then(r => r.ok ? r.json() : null).catch(() => null); J.sismo = EVID === "tolima-2026"; F = J.fuegos.sort((a, b) => a.primera - b.primera);
   const o = maplibregl.MercatorCoordinate.fromLngLat(C.todo.c); O = [o.x, o.y]; UZ = o.meterInMercatorCoordinateUnits();
-  await Promise.all([cargarFuegos(), SimClima.cargar({dir:DIR, completo:!!C.dir, png, fecha, dia, cuando, t:() => t, alPoner:k => { if (k && capas.s2) ponS2(""); }, dia0:Date.parse(J.t0.slice(0, 10) + "T00:00Z"), desfase:+J.t0.slice(11, 13), ver:([w, s, e, n]) => { ponCine(false); marcarVista(null); m.fitBounds([[w, s], [e, n]], {padding:60, maxZoom:11.5, pitch:MOVIL() ? 30 : 42, bearing:0, duration:CALMA ? 0 : 1600}); if (MOVIL()) $(".mapwrap").scrollIntoView({behavior:"smooth"}); }})]); mascara(ANI());
+  await Promise.all([cargarFuegos(), SimClima.cargar({dir:DIR, completo:!!C.dir, png, fecha, dia, cuando, t:() => t, alPoner:k => { if (k && capas.s2) ponS2(""); despeja(k === "humo"); }, dia0:Date.parse(J.t0.slice(0, 10) + "T00:00Z"), desfase:+J.t0.slice(11, 13), ver:([w, s, e, n]) => { ponCine(false); marcarVista(null); m.fitBounds([[w, s], [e, n]], {padding:60, maxZoom:11.5, pitch:MOVIL() ? 30 : 42, bearing:0, duration:CALMA ? 0 : 1600}); if (MOVIL()) $(".mapwrap").scrollIntoView({behavior:"smooth"}); }})]); mascara(ANI());
   $("#centro").hidden = !!C.dir;
   const S = new Map(); for (const f of F) for (const [x, v] of f.frp) S.set(x, (S.get(x) || 0) + v); J.frpT = [...S].sort((a, b) => a[0] - b[0]);
   J.pasos = J.viirs.map(r => Math.round(r[0] / 15) * 15);   // VIIRS passes with fire, for the dots of the time bar
