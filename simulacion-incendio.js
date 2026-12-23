@@ -1,6 +1,6 @@
-/* 🔥 Simulación de incendios forestales (simulacion-incendio.html?ev=natagaima-2024 | san-luis-2026).
+/* 🔥 Simulación de incendios forestales (simulacion-incendio.html?ev=natagaima-2024 | tolima-2026).
    MapLibre (vendor) + relief at true height (1×) + Esri imagery; simulacion-mapa.js loads them whole, cuts the block and makes the link to share.
-   By default only the block of the event is shown and asked for (San Luis: Tolima); «Quitar alrededores» switches it.
+   By default only the block of the event is shown and asked for (2026: Tolima); «Quitar alrededores» switches it.
    One custom WebGL layer (capaDatos) draws on the relief, in this order: the burned ground coloured by the hours since the fire
    arrived (llegada.webp = minute of arrival of each 20 m pixel, all fires in one atlas, on their own mesh from relieve.webp), the
    GOES pixels, the VIIRS detections and the wind: streaks that move in the WindNinja field (viento-<malla>-<día>.webp, u and v at
@@ -33,13 +33,13 @@ const EVS = {
       ["2024-09-22T23:59", "Balance del 23 de septiembre: más de 7.000 ha según la UNGRD, 600 personas y tres helicópteros con más de 130 descargas, cinco resguardos y nueve veredas.", "CambioIn", "https://www.cambioin.com/region/natagaima-recibe-apoyo-de-cortolima-para-enfrentar-incendio-forestal", 1],
       ["2024-09-22T23:59", "Tras el sobrevuelo del 23, la mayoría de los puntos queda bajo control. La prensa cita más de 10.000 ha y la UNGRD habla de «mega incendio».", "Noticias RCN", "https://www.noticiasrcn.com/colombia/incendios-forestales-en-tolima-en-natagaima-se-esta-dando-la-mayor-emergencia-752428", 1]],
     rep:[["UNGRD, 23 sep", "más de 7.000 ha"], ["Prensa (RCN), 24 sep", "más de 10.000 ha"]]},
-  "san-luis-2026":{
-    celda:"San Luis", titulo:"Incendios de San Luis y del Tolima, agosto y septiembre de 2026", vel:180,
-    intro:`<p>El 10 de agosto de 2026 se prendieron varios incendios alrededor de San Luis. La repetición empieza ese día a las 6:00 a. m. y termina el 11 de septiembre, cuando los satélites ven los últimos focos. Muestra <b>todos los incendios del Tolima</b> en ese periodo.</p><p>El <b>sismo de magnitud 7,4</b> de las 7:34 a. m. está como punto de referencia en el tiempo. Ninguna de las fuentes consultadas lo señala como causa de los incendios.</p>`,
-    todo:{c:[-75.23, 4.1], z:8.15, b:0, p:32}, zona:[-75.24, 3.98, -74.95, 4.32],
-    vistas:[["todo", "Todo el Tolima", {c:[-75.23, 4.1], z:8.15, b:0, p:32}], ["sanluis", "San Luis", {c:[-75.085, 4.168], z:11.5, b:-10}], ["flor", "La Flor", {c:[-75.081, 4.237], z:13.3, b:-24}],
-      ["cerrogordo", "Cerro Gordo", {c:[-75.05, 4.14], z:12.2, b:18}], ["puno", "El Puño", {c:[-75.137, 4.137], z:12.8, b:-38}]],
-    guion:[["2026-08-10T06:00", "sanluis"], ["2026-08-15T12:00", "todo"], ["2026-08-20T00:00", "sanluis"], ["2026-08-22T18:00", "todo"], ["2026-09-07T00:00", "sanluis"], ["2026-09-11T12:00", "todo"]],
+  "tolima-2026":{   // the data folder keeps its first name
+    dir:"san-luis-2026", celda:"San Luis", titulo:"Incendios del Tolima, agosto y septiembre de 2026", vel:180,
+    intro:`<p>Entre el 10 de agosto y el 11 de septiembre de 2026 los satélites vieron <b>101 incendios en el Tolima</b> que dejaron terreno quemado. Los que más hectáreas quemaron están en San Luis, Ortega y Guamo. La repetición empieza el 10 de agosto a las 6:00 a. m. y termina cuando se ven los últimos focos.</p><p>Ese día, a las 7:34 a. m., hubo un <b>sismo de magnitud 7,4</b> en el Chocó.</p>`,
+    todo:{c:[-75.29, 4.1], z:8.15, b:0, p:32, alto:2.95}, zona:[-75.24, 3.98, -74.95, 4.32],
+    vistas:[["todo", "Todo el Tolima", {c:[-75.29, 4.1], z:8.15, b:0, p:32, alto:2.95}], ["sanluis", "San Luis", {c:[-75.085, 4.168], z:11.5, b:-10}], ["ortega", "Ortega", {c:[-75.215, 4.035], z:11.6, b:14}], ["guamo", "Guamo", {c:[-75.03, 4.13], z:11.7, b:18}],
+      ["cunday", "Cunday", {c:[-74.785, 4.0], z:11.5, b:-16}], ["chaparral", "Chaparral", {c:[-75.462, 3.49], z:12.1, b:-20}], ["lerida", "Lérida", {c:[-74.925, 4.93], z:12, b:12}]],
+    guion:[["2026-08-10T06:00", "todo"], ["2026-08-10T15:00", "ortega"], ["2026-08-13T00:00", "sanluis"], ["2026-08-15T12:00", "todo"], ["2026-08-20T00:00", "sanluis"], ["2026-08-22T18:00", "guamo"], ["2026-08-24T18:00", "cunday"], ["2026-08-28T00:00", "todo"], ["2026-09-07T00:00", "sanluis"], ["2026-09-09T12:00", "cunday"], ["2026-09-11T00:00", "todo"]],
     lugares:[["San Luis", 4.13414, -75.0947, "g"], ["Payandé", 4.29779, -75.09801], ["Valle de San Juan", 4.20036, -75.11807], ["Gualanday", 4.28285, -75.03101],
       ["Ibagué", 4.4389, -75.2322, "g"], ["Ortega", 3.9358, -75.2219, "g"], ["Chaparral", 3.7236, -75.4844, "g"], ["Cunday", 4.0606, -74.6925, "g"], ["Lérida", 4.8628, -74.9106, "g"], ["Honda", 5.2075, -74.7414, "g"], ["Natagaima", 3.62417, -75.09306, "g"], ["Planadas", 3.1964, -75.6442, "g"], ["Guamo", 4.0278, -74.9697], ["Rovira", 4.2394, -75.2403]],
     bit:[
@@ -59,7 +59,7 @@ const EVS = {
     cortolima:{"Ortega":6887, "Armero (Guayabal)":5097, "San Luis":4371, "Guamo":4041, "Coyaima":2411, "Chaparral":1579, "Valle de San Juan":998, "Lérida":798, "Alvarado":765},
     rep:[["Cortolima, 26 ago (desde principios de agosto)", "31.046 ha"], ["Prensa (El Tiempo), 9 sep", "más de 50.000 ha"]]}};
 
-const params = new URLSearchParams(location.search), EVID = EVS[params.get("ev")] ? params.get("ev") : "natagaima-2024", C = EVS[EVID], DIR = `data/simulacion/${EVID}/`;
+const params = new URLSearchParams(location.search), PIDE = params.get("ev") === "san-luis-2026" ? "tolima-2026" : params.get("ev"), EVID = EVS[PIDE] ? PIDE : "natagaima-2024", C = EVS[EVID], DIR = `data/simulacion/${C.dir || EVID}/`;
 document.querySelectorAll(".evs a").forEach(a => { if (a.href.endsWith("ev=" + EVID)) { a.setAttribute("aria-current", "page"); a.parentNode.scrollLeft = a.offsetLeft - a.parentNode.offsetLeft - 60; } });
 document.title = `🔥 ${C.titulo} · Simulación`; $("#tit").textContent = C.titulo; $("#intro").innerHTML = C.intro;
 
@@ -84,7 +84,7 @@ let CL;
 function climaEn(lo, la, x){
   const {la:A, lo:L, n} = J.malla, u = clamp((lo - L[0]) / .25, 0, L.length - 1.001), v = clamp((A[0] - la) / .25, 0, A.length - 1.001), h = clamp(x / 60, 0, n - 1.001), i = Math.floor(u), j = Math.floor(v), k = Math.floor(h), o = [0, 0, 0];
   for (const [a, p] of [[0, 1 - u + i], [1, u - i]]) for (const [b, q] of [[0, 1 - v + j], [1, v - j]]) for (const [c, r] of [[0, 1 - h + k], [1, h - k]]) { const z = ((k + c) * CL.w + (j + b) * L.length + i + a) * 4, w = p * q * r; for (let e = 0; e < 3; e++) o[e] += w * CL.d[z + e]; }
-  return [o[0] / 5, o[1], o[2] * .36]; }
+  const f = SimClima.en(lo, la, x); return [f ? f[0] : o[0] / 5, f ? f[1] : o[1], o[2] * .36]; }   // ERA5-Land (9 km) for temperature and humidity where the event has it
 const dpv = (T, H) => .6108 * Math.exp(17.27 * T / (T + 237.3)) * (1 - H / 100);   // vapour pressure deficit, kPa
 // WindNinja: one image per day and mesh, asked for only when it is needed. Wind at a point (Web Mercator metres) → [u, v] m/s
 const VI = new Map();
@@ -241,7 +241,8 @@ const capaDatos = {id:"datos", type:"custom", renderingMode:"3d",
 // ---------- wind on the ground ----------
 // Each streak follows the WindNinja wind of its own place. On the screen it runs 11 px per second for each m/s, at any zoom
 // (speeded up to be seen, always in proportion), and its trail is the last second.
-const NP = MOVIL() ? 480 : 1400, K = 7, PASO = .15, tramos = new Float32Array(NP * K * 9); let par = [], nT = 0;
+const NP = MOVIL() ? 480 : 1400; let NV = NP;   // NV: how many are drawn
+const K = 7, PASO = .15, tramos = new Float32Array(NP * K * 9); let par = [], nT = 0;
 function altura(x, y){ const c = new maplibregl.MercatorCoordinate(x + O[0], y + O[1], 0).toLngLat(); return ((m.terrain?.getElevationForLngLatZoom(c, clamp(Math.round(m.getZoom()), 7, 12)) || 0) + 25) * UZ; }   // 1 µs; queryTerrainElevation takes 100
 function nace(p, vis){   // a random point of the visible ground, inside Tolima
   const d = -.6 + Math.random() * 2.1, a = (Math.random() * 2 - 1) * .62 * vis.asp * (1 + .5 * Math.max(0, d)), e = d * vis.h, w = a * vis.h; p.n = 0; p.v = 0; p.d = 2 + Math.random() * 3; p.s = 0;
@@ -250,7 +251,7 @@ function viento(dt){
   nT = 0; if (!capas.viento) return;
   const c = maplibregl.MercatorCoordinate.fromLngLat(m.getCenter()), H = m.getContainer().clientHeight, b = m.getBearing() * Math.PI / 180, mu = 1 / 512 / 2 ** m.getZoom(), vis = {x:c.x - O[0], y:c.y - O[1], h:H * mu, asp:m.getContainer().clientWidth / H, co:Math.cos(b), si:Math.sin(b)};
   while (par.length < NP) { const p = {h:new Float32Array(K * 3), x:0, y:0}; nace(p, vis); p.v = Math.random(); par.push(p); }
-  for (const p of par) {
+  for (let i0 = 0; i0 < NV; i0++) { const p = par[i0];
     p.v += dt / p.d; if (p.v >= 1 || !p.ok) { nace(p, vis); if (!p.ok) continue; }
     const w = vientoEn((p.x + O[0]) * 2 * R - R, R - (p.y + O[1]) * 2 * R, t); if (!w) { p.v = 1; continue; }
     const f = 11 * mu * dt; if (!p.n) { p.h[0] = p.x; p.h[1] = p.y; p.h[2] = altura(p.x, p.y); p.n = 1; }
@@ -291,7 +292,8 @@ function cielo(){
 
 // ---------- camera ----------
 const meta = {id:null};
-const cuadro = v => ({center:v.c, zoom:v.z - (MOVIL() ? (v.z < 9 ? 1.05 : 1) : 0), bearing:v.b, pitch:Math.min(v.p ?? 60, MOVIL() ? 52 : 60)});
+// "alto": degrees that must fit in the height of the map, whatever the screen
+const cuadro = v => ({center:v.c, zoom:v.alto ? Math.log2($("#map").clientHeight / (512 * v.alto / 360)) : v.z - (MOVIL() ? 1 : 0), bearing:v.b, pitch:Math.min(v.p ?? 60, MOVIL() ? 52 : 60)});
 const VISTAS = () => C.vistas || [["todo", "Todo", C.todo], ...F.map(f => [f.id, f.cfg.n, f.cfg])];
 function director(){   // San Luis: written script; Natagaima: the fire that grows the most in the next hours
   if (C.guion) { const g = C.guion.findLast(q => min(q[0]) <= t + vel) || C.guion[0]; return VISTAS().find(v => v[0] === g[1])[2]; }
@@ -308,6 +310,7 @@ function marcarVista(k){ document.querySelectorAll("#vistas button").forEach(b =
 
 // ---------- panels ----------
 const total = x => F.reduce((s, f) => s + ha(f, x), 0), totalMW = x => { let s = null; for (const f of F) { const v = frp(f, x); if (v != null) s = (s || 0) + v; } return s; };
+const pon = (q, h) => { const e = $(q); if (e.h !== h) { e.h = h; e.innerHTML = h; } };   // writes only what changed: lighter while it plays
 function tablero(){
   const d = fecha(t), mw = totalMW(t), o = m.getCenter(), [T, H, V] = climaEn(o.lng, o.lat, t), w = vientoLL(o.lng, o.lat, t), e = claseH(t), P = dpv(T, H), muchos = F.length > 4;
   $("#rd").textContent = `${DIA[d.getUTCDay()]} ${dia(d)} ${d.getUTCFullYear()}`; $("#rh").textContent = hh(d);
@@ -316,13 +319,11 @@ function tablero(){
   const fila = f => { const h = ha(f, t), q = frp(f, t), a = t < f.t0 ? `Empieza el ${cuando(f.t0)}` : q ? `GOES mide ${nf(q)} MW` : q === 0 ? "GOES ve fuego, sin potencia calculada" : t > f.ultima + 60 ? `Último foco VIIRS: ${cuando(f.ultima)}` : "Sin señal en GOES (poco fuego o nubes)", v = arde(f) && vientoLL(f.cen[1], f.cen[0], t);
     return `<button type="button" class="fu" data-f="${f.id}"><b>${esc(f.cfg.n)}${f.cfg.mun ? `<i>, ${esc(f.cfg.mun)}</i>` : ""}</b><b>${nf(h)} ha</b><span class="bar"><i style="width:${(100 * h / f.ha).toFixed(1)}%"></i></span><small>${a}${v ? `${a.endsWith(".") ? "" : "."} Viento ${nf(v.v)} km/h desde el ${RUMBO((v.a + 540) % 360)}` : ""}</small></button>`; };
   if (muchos) { const A = activos(), ap = F.filter(f => t > f.t0 && !arde(f)).length;
-    $("#fuegos").innerHTML = `<p class="hint" style="margin:0 0 6px"><b>${A.length}</b> ${A.length === 1 ? "incendio activo" : "incendios activos"} en el Tolima (con avance o señal en las últimas 24 horas); ${ap} ya empezaron y están quietos. ${A.length > 8 ? "Los 8 principales:" : ""}</p>` + A.slice(0, 8).map(q => fila(q.f)).join(""); }
-  else $("#fuegos").innerHTML = F.map(fila).join("");
+    pon("#fuegos", `<p class="hint" style="margin:0 0 6px"><b>${A.length}</b> ${A.length === 1 ? "incendio activo" : "incendios activos"} en el Tolima (con avance o señal en las últimas 24 horas); ${ap} ya empezaron y están quietos. ${A.length > 8 ? "Los 8 principales:" : ""}</p>` + A.slice(0, 8).map(q => fila(q.f)).join("")); }
+  else pon("#fuegos", F.map(fila).join(""));
+  SimClima.pintar(t); if (C.dir) { estaciones(); sobreFuegos(); return; }   // all of Tolima: the weather is given per municipality
   const c = [["Temperatura", nf(T, 1) + " °C"], ["Humedad relativa", nf(H) + " %", H < 30], ["Viento en el terreno", w ? nf(w.v) + " km/h" : "—"], ["Viento general (ERA5)", nf(V) + " km/h"], ["Déficit de vapor", nf(P, 1) + " kPa", P > 3], ["Humedad del suelo*", e[7] == null ? "—" : nf(e[7] * 100) + " %"]];
-  $("#met").innerHTML = c.map(([a, b, r]) => `<div${r ? ' class="al"' : ""}><b>${b}</b>${a}</div>`).join("");
-  const k = d.toISOString().slice(0, 10), i = J.clima.fwi[k];
-  if (i && $("#fwi").dataset.k !== k) { $("#fwi").dataset.k = k; const cl = ["muy bajo", "bajo", "moderado", "alto", "muy alto", "extremo"][[5.2, 11.2, 21.3, 38, 50].filter(x => i[5] >= x).length];
-    $("#fwi").innerHTML = [["FWI: " + cl, nf(i[5]), i[5] >= 38], ["Material fino (FFMC)", nf(i[0]), i[0] >= 90], ["Sequía (DC)", nf(i[2])], ["Propagación inicial (ISI)", nf(i[3], 1)], ["Combustible (BUI)", nf(i[4])], ["Lluvia, 30 días antes del inicio", nf(J.clima.lluvia30) + " mm"]].map(([a, b, r]) => `<div${r ? ' class="al"' : ""}><b>${b}</b>${a}</div>`).join(""); }
+  pon("#met", c.map(([a, b, r]) => `<div${r ? ' class="al"' : ""}><b>${b}</b>${a}</div>`).join(""));
   estaciones(); sobreFuegos();
 }
 let bitI = -2, subT = 0;
@@ -340,7 +341,7 @@ const cerca = (s, x) => { let r = null, d = 91; for (const [a, v] of s || []) { 
 let marcasE = [];
 function estaciones(){
   const L = Object.values(J.ideam).map(e => { const T = cerca(e.temp, t), H = cerca(e.hum, t), V = cerca(e.vvel, t); return {e, x:T == null && V == null ? null : [T == null ? "" : nf(T, 1) + " °C", H == null ? "" : nf(H) + " %", V == null ? "" : nf(V * 3.6) + " km/h"].filter(Boolean).join(" · ")}; });
-  $("#clh").innerHTML = "Valores en el centro del mapa (la cruz): mueva el mapa para ver otro sitio. El viento en el terreno sale de WindNinja; el resto, de ERA5, que tiene un dato cada 28 km. *En la celda de " + C.celda + ". Estaciones IDEAM en este momento: " + L.map(q => `${esc(nom(q.e.n))}: ${q.x || "sin dato publicado"}`).join("; ") + ".";
+  if (!C.dir) pon("#clh", "Valores en el centro del mapa (la cruz): mueva el mapa para ver otro sitio. El viento en el terreno sale de WindNinja; el resto, de ERA5, que tiene un dato cada 28 km. *En la celda de " + C.celda + ". Estaciones IDEAM en este momento: " + L.map(q => `${esc(nom(q.e.n))}: ${q.x || "sin dato publicado"}`).join("; ") + ".");
   if (capas.est) { if (!marcasE.length) marcasE = L.map(({e}) => { const el = document.createElement("div"); el.className = "est"; return SimMapa.marca(new maplibregl.Marker({element:el, anchor:"bottom"}).setLngLat([e.lon, e.lat]).addTo(m)); });
     L.forEach((q, i) => marcasE[i].getElement().textContent = `${nom(q.e.n)}: ${q.x || "sin dato"}`); }
   else if (marcasE.length) { marcasE.forEach(x => x.remove()); marcasE = []; }
@@ -368,12 +369,13 @@ function cursor(){
   const d = c.width / c.clientWidth || 1, x = t / J.fin * c.width; g.fillStyle = "rgba(255,255,255,.10)"; g.fillRect(0, 0, x, c.height - 17 * d); g.fillStyle = "#fff"; g.fillRect(x - d, 0, 2 * d, c.height - 15 * d); g.beginPath(); g.arc(x, c.height - 15 * d, 4.5 * d, 0, 7); g.fill();
 }
 function dibC(){
+  if (C.dir) return;
   const c = $("#cl"), [g, w, h] = lienzo(c), o = m.getCenter(), H = Array.from({length:J.malla.n}, (_, i) => climaEn(o.lng, o.lat, i * 60)), L = 34, f = [[0, "#d9480f", "°C"], [1, "#1971c2", "%"], [2, "#2b8a3e", "km/h"]], a = h / 3;
   f.forEach(([k, col], i) => { const v = H.map(r => r[k]), lo = Math.min(...v), hi = Math.max(...v), y = q => i * a + a - 7 - (q - lo) / (hi - lo || 1) * (a - 14);
     g.fillStyle = "#eef0f3"; g.fillRect(L, i * a + a - 3, w - L, 1); g.strokeStyle = col; g.lineWidth = 1.6; g.beginPath(); v.forEach((q, j) => { const x = L + j / (H.length - 1) * (w - L); j ? g.lineTo(x, y(q)) : g.moveTo(x, y(q)); }); g.stroke();
     g.fillStyle = "#5b6574"; g.textAlign = "right"; g.textBaseline = "middle"; g.fillText(nf(hi), L - 6, y(hi) + 2); g.fillText(nf(lo), L - 6, y(lo) - 1); });
   fondoC = copia(c); cursorC(); }
-function cursorC(){ const c = $("#cl"), g = c.getContext("2d"), d = c.width / c.clientWidth || 1; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height); g.drawImage(fondoC, 0, 0); g.fillStyle = "#1d2430"; g.fillRect((34 + t / J.fin * (c.clientWidth - 34)) * d, 0, 1.5 * d, c.height); }
+function cursorC(){ if (C.dir) return; const c = $("#cl"), g = c.getContext("2d"), d = c.width / c.clientWidth || 1; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height); g.drawImage(fondoC, 0, 0); g.fillStyle = "#1d2430"; g.fillRect((34 + t / J.fin * (c.clientWidth - 34)) * d, 0, 1.5 * d, c.height); }
 
 // ---------- earthquake inset ----------
 function insetSismo(){
@@ -382,10 +384,10 @@ function insetSismo(){
   $("#inset").innerHTML = `<svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Epicentro del sismo y San Luis"><circle class="onda" cx="${ex}" cy="${ey}" r="2"/><circle class="onda" cx="${ex}" cy="${ey}" r="2"/><circle class="onda" cx="${ex}" cy="${ey}" r="2"/>
     <path d="${p}" fill="#ffffff14" stroke="#ffffff80" stroke-width=".8"/><path d="M${ex},${ey}L${sx},${sy}" stroke="#ffffff90" stroke-dasharray="3 3"/><text x="${(ex + sx) / 2 + 6}" y="${(ey + sy) / 2 - 4}" fill="#fff" font-size="10.5">152 km</text>
     <circle cx="${ex}" cy="${ey}" r="4.5" fill="#d9a6ff"/><text x="${ex - 2}" y="${ey - 9}" fill="#e8ccff" font-size="11" font-weight="600">Epicentro</text><circle cx="${sx}" cy="${sy}" r="3.5" fill="#ff7a1a"/><text x="${sx + 7}" y="${sy + 4}" fill="#fff" font-size="11" font-weight="600">San Luis</text><text x="${X(-75.2)}" y="${Y(4.75)}" fill="#ffffff90" font-size="10">Tolima</text></svg>
-    <b>Sismo M 7,4</b>, 7:34 a. m.<br>103 km de profundidad (SGC). Referencia en el tiempo, no causa.`;
+    <b>Sismo M 7,4</b>, 7:34 a. m.<br>103 km de profundidad (SGC).`;
   $("#sismo").hidden = false;
-  $("#sismo").innerHTML = `<h2>Sismo de referencia</h2><table><tr><td>Magnitud</td><td>7,4</td></tr><tr><td>Hora</td><td>10 ago, 7:34 a. m.</td></tr><tr><td>Epicentro</td><td>San José del Palmar (Chocó)</td></tr><tr><td>Profundidad</td><td>103 km</td></tr><tr><td>Distancia a San Luis</td><td>152 km al epicentro</td></tr><tr><td>Intensidad estimada en San Luis</td><td>5,3 (moderada)</td></tr></table>
-    <p class="hint">Magnitud, hora y profundidad: <a href="${SISMO.sgc}" target="_blank" rel="noopener">Servicio Geológico Colombiano</a>. Punto del epicentro, distancia e intensidad: <a href="${SISMO.url}" target="_blank" rel="noopener">USGS</a>. El primer foco VIIRS de La Flor es de las ${hh(fecha(F.find(f => f.cfg.n === "La Flor").primera))}, cinco horas después. Los datos no permiten decir que haya relación.</p>`;
+  $("#sismo").innerHTML = `<h2>Sismo del 10 de agosto</h2><table><tr><td>Magnitud</td><td>7,4</td></tr><tr><td>Hora</td><td>10 ago, 7:34 a. m.</td></tr><tr><td>Epicentro</td><td>San José del Palmar (Chocó)</td></tr><tr><td>Profundidad</td><td>103 km</td></tr><tr><td>Distancia a San Luis</td><td>152 km al epicentro</td></tr><tr><td>Intensidad estimada en San Luis</td><td>5,3 (moderada)</td></tr></table>
+    <p class="hint">Magnitud, hora y profundidad: <a href="${SISMO.sgc}" target="_blank" rel="noopener">Servicio Geológico Colombiano</a>. Punto del epicentro, distancia e intensidad: <a href="${SISMO.url}" target="_blank" rel="noopener">USGS</a>.</p>`;
 }
 
 // ---------- before the fire: 90 days of rain (CHIRPS) and what burned (WorldCover) ----------
@@ -396,12 +398,12 @@ function antes(){
     <p class="hint"><b>Focos y hectáreas no miden lo mismo.</b> Un foco es un píxel de 375 m donde el satélite vio calor al pasar; las hectáreas son la cicatriz que quedó. Un foco no se puede convertir en hectáreas: puede ser un fuego pequeño, y un incendio entre dos pasadas no deja ninguno.</p>`;
   const A = J.lluvia; $("#seca").hidden = !A; if (!A) return; const suma = v => v.slice(6).reduce((s, x) => s + x, 0);
   const W = 356, H = 150, y0 = 118, mx = Math.max(...A.mm, ...A.normal) * 1.12, Y = v => y0 - v / mx * 104, an = W / 9, b = 22, d = i => new Date(Date.parse(A.ini) - (90 - i * 10) * 864e5), rango = i => { const u = new Date(+d(i) + 9 * 864e5); return `${dia(d(i))} a ${dia(u)}`; }, menos = A.anios.filter(v => v < A.total).length;
-  $("#llu").innerHTML = `<p>En los 90 días antes del fuego cayeron <b>${nf(A.total)} mm</b> en ${A.zona ? `el terreno que se quemó en ${esc(A.zona)}` : "el terreno que se quemó"}. Lo normal en esas fechas es ${nf(A.normal_total)} mm.${menos <= 6 ? ` De los 30 años entre 1991 y 2020, ${menos === 0 ? "ninguno fue más seco" : menos === 1 ? "solo uno fue más seco" : `solo ${menos} fueron más secos`} en esas fechas.` : ` En ${menos} de los 30 años entre 1991 y 2020 llovió menos que esta vez en esas fechas.`} En los últimos 30 días cayeron ${nf(suma(A.mm))} mm; lo normal es ${nf(suma(A.normal))} mm.</p>
+  $("#llu").innerHTML = `<p>En los 90 días antes del fuego cayeron <b>${nf(A.total)} mm</b> en ${C.dir ? "el terreno que se quemó en el Tolima" : "el terreno que se quemó"}. Lo normal en esas fechas es ${nf(A.normal_total)} mm.${menos <= 6 ? ` De los 30 años entre 1991 y 2020, ${menos === 0 ? "ninguno fue más seco" : menos === 1 ? "solo uno fue más seco" : `solo ${menos} fueron más secos`} en esas fechas.` : ` En ${menos} de los 30 años entre 1991 y 2020 llovió menos que esta vez en esas fechas.`} En los últimos 30 días cayeron ${nf(suma(A.mm))} mm; lo normal es ${nf(suma(A.normal))} mm.</p>
     <div class="ley"><span><i style="background:#2a78d6;height:10px;width:10px;vertical-align:-1px"></i>Lluvia de cada 10 días (mm)</span><span><i style="background:#1d2430;width:18px"></i>Promedio 1991-2020</span></div>
     <svg class="llu" viewBox="0 0 ${W} ${H}" role="img" aria-label="Lluvia en bloques de 10 días antes del incendio"><path d="M0,${y0}H${W}" stroke="#c9ced6"/>${A.mm.map((v, i) => { const x = i * an + (an - b) / 2, h = Math.max(v > 0 ? 1.5 : 0, y0 - Y(v)), r = Math.min(4, h), top = Math.min(Y(v), Y(A.normal[i]));
       return `<g><title>${rango(i)}: ${nf(v, 1)} mm. Promedio 1991-2020: ${nf(A.normal[i], 1)} mm</title><rect x="${i * an}" y="0" width="${an}" height="${H}" fill="#fff0"/><path d="M${x},${y0}V${y0 - h + r}q0,${-r} ${r},${-r}h${b - 2 * r}q${r},0 ${r},${r}V${y0}Z" fill="#2a78d6"/><path d="M${x - 4},${Y(A.normal[i])}h${b + 8}" stroke="#fff" stroke-width="4"/><path d="M${x - 4},${Y(A.normal[i])}h${b + 8}" stroke="#1d2430" stroke-width="2"/><text x="${x + b / 2}" y="${top - 5}" text-anchor="middle" fill="#1d2430">${nf(v)}</text>${i % 2 ? "" : `<text x="${x + b / 2}" y="${H - 19}" text-anchor="middle" fill="#5b6574">${dia(d(i))}</text>`}</g>`; }).join("")}<text x="${W}" y="${H - 5}" text-anchor="end" fill="#5b6574">primer foco: ${dia(new Date(A.ini))} →</text></svg>
     <details><summary>Ver los números</summary><table><tr><th>Días</th><th>Lluvia</th><th>Promedio</th></tr>${A.mm.map((v, i) => `<tr><td>${rango(i)}</td><td>${nf(v, 1)} mm</td><td>${nf(A.normal[i], 1)} mm</td></tr>`).join("")}</table></details>
-    <p class="hint"><a href="https://www.chc.ucsb.edu/data/chirps" target="_blank" rel="noopener">CHIRPS</a> v2.0 (Universidad de California en Santa Bárbara): satélite y estaciones, cada 5,5 km. Cada celda pesa según lo que se quemó en ella. Es otra fuente que la de ERA5 usada en el índice de peligro, así que los milímetros no coinciden exactamente.</p>`;
+    <p class="hint"><a href="https://www.chc.ucsb.edu/data/chirps" target="_blank" rel="noopener">CHIRPS</a> v2.0 (Universidad de California en Santa Bárbara): satélite y estaciones, cada 5,5 km. Cada celda pesa según lo que se quemó en ella.</p>`;
 }
 
 // ---------- static texts ----------
@@ -420,19 +422,19 @@ function textos(){
   } else $("#res").innerHTML = F.map((f, k) => `<p style="margin:${k ? 14 : 0}px 0 2px"><b>${esc(f.cfg.n)}: ${nf(f.ha)} ha</b><br><span class="hint">${esc(f.cfg.s)}</span></p>${barraSev(f.sev)}
       <p class="hint">Pendiente típica ${f.pend[0]}° (lo más empinado pasa de ${f.pend[1]}°). Se quemó: ${f.cob.map(([n, v]) => `${n.toLowerCase()} ${nf(100 * v / f.ha)} %`).join(", ")}.</p>`).join("") + leySev + quien + `<p class="hint">Las cifras de prensa y autoridades son de cada momento y pueden incluir otros focos del municipio.</p>`;
   const f2 = s => `${+s.slice(6)} ${MES[+s.slice(4, 6) - 1]}`;
-  $("#s2h").textContent = J.s2.antes.length ? `Antes: ${J.s2.antes.map(f2).join(", ")}. Después: ${J.s2.despues.map(f2).join(", ")}. Se usa la primera fecha sin nubes en cada punto.` : "Todo el Tolima a 60 m. Antes: la última fecha sin nubes previa al 10 de agosto. Después: la primera sin nubes desde el 12 de septiembre. Donde sigue la foto normal, hubo nubes en todas las fechas.";
-  $("#fwih").innerHTML = "Índice meteorológico de peligro de incendios (sistema canadiense), calculado a mediodía con ERA5 en la celda de " + C.celda + " y con las clases europeas de EFFIS. " + (J.sismo ? `Al comienzo sale bajo porque ERA5 suma ${nf(J.clima.lluvia30)} mm de lluvia en los 30 días anteriores en toda la celda; no refleja lo que pasó en cada ladera.` : `Antes del incendio hubo ${J.clima.secos} días seguidos con menos de 5 mm.`);
+  C.s2h = J.s2.antes.length ? `Antes: ${J.s2.antes.map(f2).join(", ")}. Después: ${J.s2.despues.map(f2).join(", ")}. Se usa la primera fecha sin nubes en cada punto.` : "Todo el Tolima a 60 m. Antes: la última fecha sin nubes previa al 10 de agosto. Después: la primera sin nubes desde el 12 de septiembre. Donde sigue la foto normal, hubo nubes en todas las fechas."; ponS2("");
   const W = Object.values(J.ideam).filter(e => e.wn);
   $("#fte").innerHTML = `<p><b>Qué es medido</b></p><ul>
     <li><b>Focos VIIRS de 375 m</b> (${nf(J.viirs.length)} dentro del Tolima): satélites NOAA-20, NOAA-21 y Suomi-NPP, de <a href="https://firms.modaps.eosdis.nasa.gov/" target="_blank" rel="noopener">NASA FIRMS</a>.</li>
     <li><b>Energía del fuego</b>: ${J.sat === "goes16" ? "GOES-16" : "GOES-19"}, cada 10 minutos (${nf(J.goes_img)} imágenes), producto FDC de <a href="https://registry.opendata.aws/noaa-goes/" target="_blank" rel="noopener">NOAA</a>. Es la potencia que irradia el fuego, en megavatios. El rótulo de cada incendio muestra el promedio de 3 horas.</li>
     <li><b>Área y severidad</b>: diferencia del índice NBR entre imágenes Sentinel-2 (Copernicus) de antes y después, con los umbrales del USGS.</li>
     <li><b>Estaciones</b> del <a href="https://www.datos.gov.co" target="_blank" rel="noopener">IDEAM</a>. ${J.sismo ? "No hay datos publicados del Tolima entre el 1 y el 11 de agosto de 2026." : "Se usan Mesa de Pole y Valle de San Juan; otras estaciones traen la hora corrida en esos días y se dejaron por fuera."}</li>
-    <li><b>Relieve</b>: IGAC (5 a 10 m) donde existe y Copernicus DEM GLO-30 (30 m) en el resto, a altura real. <b>Cobertura</b>: ESA WorldCover 2021.${J.lluvia ? " <b>Lluvia de los 90 días antes</b>: CHIRPS v2.0." : ""} <b>Fondo</b>: Esri World Imagery. <b>Veredas</b>: DANE. <b>Lugares</b>: OpenStreetMap.</li></ul>
+    <li><b>Relieve</b>: IGAC (5 a 10 m) donde existe y Copernicus DEM GLO-30 (30 m) en el resto, a altura real. <b>Cobertura</b>: ESA WorldCover 2021.${J.lluvia ? " <b>Lluvia</b>: CHIRPS v2.0." : ""} <b>Fondo</b>: Esri World Imagery. <b>Veredas</b>: DANE. <b>Lugares</b>: OpenStreetMap.</li></ul>
     <p><b>Qué es calculado con un modelo</b></p><ul>
     <li><b>Viento en el terreno</b>: <a href="https://research.fs.usda.gov/firelab/products/dataandtools/windninja" target="_blank" rel="noopener">WindNinja</a> 4.0, del Servicio Forestal de Estados Unidos, el programa que usan las brigadas de incendios. Toma el viento de ERA5 y lo ajusta a los cerros y cañones, con las brisas de ladera del día y de la noche. ${Object.entries(J.viento).map(([k, v]) => `${k === "zona" ? "Alrededor de " + C.celda : "En todo el Tolima"}, malla de ${nf(v.malla)} m cada ${v.cada === 60 ? "hora" : v.cada / 60 + " horas"}`).join(". ")}. Entre dos cálculos se promedia. Las líneas corren en la dirección del modelo y más rápido donde hay más viento, aceleradas para que se vean.</li>
     ${W.length ? `<li><b>Comprobación con las estaciones</b> (velocidad promedio): ${W.map(e => `${esc(nom(e.n))}, medido ${nf(e.wn.med, 1)} km/h y modelo ${nf(e.wn.mod, 1)} km/h, con un error medio de ${nf(e.wn.err, 1)} km/h en ${nf(e.wn.n)} horas`).join("; ")}.</li>` : ""}
-    <li><b>Temperatura, humedad y viento general</b>: <a href="https://cds.climate.copernicus.eu/" target="_blank" rel="noopener">ERA5</a> (ECMWF, Copernicus), por hora y cada 28 km. ${J.sismo ? "Para la lluvia de septiembre se usa el promedio de las estaciones IDEAM, porque el archivo consultado de ERA5 todavía no la trae." : ""}</li></ul>
+    <li>${C.dir ? `<b>Temperatura y humedad</b>: <a href="https://cds.climate.copernicus.eu/" target="_blank" rel="noopener">ERA5-Land</a> (ECMWF, Copernicus), por hora y cada 9 km. En cada celda es la altura promedio del terreno, así que un pueblo de ladera puede estar más frío o más caliente. <b>Viento general</b>: ERA5, cada 28 km.</li><li><b>Cifras por municipio</b>: promedio de las celdas, cada una según la parte de su área que cae en el municipio.` : `<b>Temperatura, humedad y viento general</b>: <a href="https://cds.climate.copernicus.eu/" target="_blank" rel="noopener">ERA5</a> (ECMWF, Copernicus), por hora y cada 28 km.`}</li>
+    ${SimClima.tiene.fwi ? `<li><b>FWI</b>: índice canadiense de peligro meteorológico de incendio, calculado por el ECMWF y publicado por <a href="https://gwis.jrc.ec.europa.eu/" target="_blank" rel="noopener">GWIS</a> (Copernicus), con sus clases y colores.</li>` : ""}</ul>
     <p><b>Qué es estimado</b></p><ul>
     <li>La hora en que el fuego llegó a cada punto se calcula con los focos VIIRS más cercanos (método de Parks, 2014). VIIRS pasa pocas veces al día: entre un paso y otro, el avance se reparte según la energía que midió GOES. No es un modelo de propagación.</li>
     <li>El color del terreno muestra las horas desde que llegó el fuego: naranja (recién), rojo ladrillo (medio día), café (un día) y vino tinto (tres días o más).</li>
@@ -460,7 +462,7 @@ function mapa(laminas, corte){
   const xs = ANI().flat().map(p => p[0]), ys = ANI().flat().map(p => p[1]), lim = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], g = .6, T = SimMapa.fuente(12), foto = {"raster-saturation":-.12};
   const [w, s, e, n] = J.s2.o, q = [[w, n], [e, n], [e, s], [w, s]];
   m = new maplibregl.Map({container:"map", style:{version:8, sources:{sat:{type:"raster", tiles:SimMapa.cuadros(suelto0), tileSize:256, maxzoom:17, attribution:"Imágenes © Esri, Vantor, Earthstar Geographics"}, dem:T, som:T, borde:{type:"geojson", data:{type:"Feature", properties:{}, geometry:{type:"MultiLineString", coordinates:ANI()}}}},
-    layers:[{id:"fondo", type:"background", paint:{"background-color":SimMapa.TIERRA}}, {id:"sat", type:"raster", source:"sat", paint:{"raster-fade-duration":200, ...foto}},
+    layers:[{id:"fondo", type:"background", paint:{"background-color":SimMapa.TIERRA}}, {id:"sat", type:"raster", source:"sat", paint:{"raster-fade-duration":600, ...foto}},
       {id:"som", type:"hillshade", source:"som", paint:{"hillshade-exaggeration":.24, "hillshade-shadow-color":"#1c2430"}},
       {id:"borde", type:"line", source:"borde", paint:{"line-color":"#fff", "line-width":["interpolate", ["linear"], ["zoom"], 7, 1.2, 12, 2.5], "line-opacity":.9}}], terrain:{source:"dem", exaggeration:1}},
     ...cuadro(C.guion ? VISTAS().find(v => v[0] === C.guion[0][1])[2] : C.todo), maxPitch:78, minZoom:6.6, maxZoom:16.5, maxBounds:[lim[0] - g, lim[1] - g, lim[2] + g, lim[3] + g], renderWorldCopies:false, attributionControl:{compact:true}, fadeDuration:0, pixelRatio:Math.min(devicePixelRatio || 1, MOVIL() ? 1.5 : 2)});
@@ -483,17 +485,21 @@ function toque(e){
   if (capas.viirs) for (const r of J.viirs) { if (r[0] > t || t - r[0] > 1440 || !SimMapa.visible(r[2], r[1])) continue; const p = m.project([r[2], r[1]]), q = Math.hypot(p.x - e.point.x, p.y - e.point.y); if (q < d) { d = q; g = r; } }
   if (!dentro(c.x, c.y)) return;
   if (g) h = `<p><b>Foco VIIRS</b>, ${cuando(g[0])}<br>Satélite ${{N20:"NOAA-20", N21:"NOAA-21", SNPP:"Suomi-NPP"}[g[4]]}, energía ${nf(g[3], 1)} MW<br>${nf(g[1], 4)}, ${nf(g[2], 4)}</p>`;
-  const w = vientoLL(lng, lat, t), [T, H] = climaEn(lng, lat, t), z = m.queryTerrainElevation(e.lngLat), b = quemado(c.x * 2 * R - R, R - c.y * 2 * R), S = b && SEV[[.27, .44, .66].filter(x => b.d >= x).length].toLowerCase();
-  h += `<table><tr><td>Altura</td><td>${nf(z)} m</td></tr>${w ? `<tr><td>Viento en el terreno</td><td>${flecha(w.a - m.getBearing(), 12)} ${nf(w.v)} km/h desde el ${RUMBO((w.a + 540) % 360)}</td></tr>` : ""}<tr><td>Temperatura</td><td>${nf(T, 1)} °C</td></tr><tr><td>Humedad relativa</td><td>${nf(H)} %</td></tr>
-    ${b ? `<tr><td>${b.a <= t ? "Se quemó" : "Se quemará"}</td><td>${cuando(b.a)} (estimado)</td></tr><tr><td>Severidad</td><td>${S}</td></tr><tr><td>Incendio</td><td>${esc(b.f.cfg.n)}, ${nf(b.f.ha)} ha</td></tr>` : ""}</table><p class="hint">${cuando(t)} Viento WindNinja; temperatura y humedad ERA5 (28 km).</p>`;
+  const Mu = SimClima.munEn(lng, lat); if (Mu && SimClima.porMun) SimClima.elegir(Mu.n);
+  const lluv = SimClima.mmEn(lng, lat, t), w = vientoLL(lng, lat, t), [T, H] = climaEn(lng, lat, t), z = m.queryTerrainElevation(e.lngLat), b = quemado(c.x * 2 * R - R, R - c.y * 2 * R), S = b && SEV[[.27, .44, .66].filter(x => b.d >= x).length].toLowerCase();
+  h += `<table>${Mu ? `<tr><td>Municipio</td><td>${esc(Mu.n)}</td></tr>` : ""}<tr><td>Altura</td><td>${nf(z)} m</td></tr>${w ? `<tr><td>Viento en el terreno</td><td>${flecha(w.a - m.getBearing(), 12)} ${nf(w.v)} km/h desde el ${RUMBO((w.a + 540) % 360)}</td></tr>` : ""}<tr><td>Temperatura</td><td>${nf(T, 1)} °C</td></tr><tr><td>Humedad relativa</td><td>${nf(H)} %</td></tr>${lluv == null ? "" : `<tr><td>Lluvia del día</td><td>${nf(lluv, 1)} mm</td></tr>`}
+    ${b ? `<tr><td>${b.a <= t ? "Se quemó" : "Se quemará"}</td><td>${cuando(b.a)} (estimado)</td></tr><tr><td>Severidad</td><td>${S}</td></tr><tr><td>Incendio</td><td>${esc(b.f.cfg.n)}, ${nf(b.f.ha)} ha</td></tr>` : ""}</table><p class="hint">${cuando(t)} Viento WindNinja; temperatura y humedad ${C.dir ? "ERA5-Land (9 km)" : "ERA5 (28 km)"}${lluv == null ? "" : "; lluvia CHIRPS (5,5 km)"}.</p>`;
   new maplibregl.Popup({maxWidth:"290px"}).setLngLat(g ? [g[2], g[1]] : e.lngLat).setHTML(h).addTo(m);
 }
 
 // ---------- time ----------
 let ult = 0, hud = 0, ref = 0, bucleV = false;
+// a device that cannot keep up draws the map with fewer pixels and fewer wind lines, instead of moving in jumps
+let rit = 0, nr = 0, lentas = 0, dtS = 0;
+function ritmo(d){ if (d > 400) return; rit += d; if (++nr < 75) return; const p = rit / nr; rit = nr = 0; if (p < (MOVIL() || !play ? 46 : 27)) { lentas = 0; return; } if (++lentas < 2) return; lentas = 0; const r = m.getPixelRatio(); if (r > 1) m.setPixelRatio(Math.max(1, r * .75)); else if (NV > 500) NV = Math.round(NV * .65); }
 function pintar(todo){
   cielo(); cursor(); bitacora(); const a = performance.now(); if (capas.viento || todo) vientoListo();
-  if (todo || a - hud > 180) { hud = a; tablero(); cursorC(); $("#rango").value = t; $("#rango").setAttribute("aria-valuetext", cuando(t));
+  if (todo || a - hud > (MOVIL() ? 320 : 220)) { hud = a; tablero(); cursorC(); $("#rango").value = t; $("#rango").setAttribute("aria-valuetext", cuando(t));
     if (J.sismo) { const s = min(SISMO.t), v = t >= s - 1 && t < s + 300; $("#inset").hidden = !v; $("#inset").classList.toggle("vivo", v && t < s + 90); } }
   m.triggerRepaint();
 }
@@ -504,13 +510,20 @@ function andar(){ if (!bucleV && (play || (capas.viento && !CALMA))) { bucleV = 
 function paso(a){
   if (document.hidden || !(play || (capas.viento && !CALMA))) { bucleV = false; return; } requestAnimationFrame(paso);
   if (ult && a - ult < (MOVIL() || !play ? 30 : 14)) return;   // phones, or only wind: about 30 frames per second
-  const dt = Math.min(.1, ult ? (a - ult) / 1000 : .016); ult = a;
+  if (ult) ritmo(a - ult); const dr = Math.min(.1, ult ? (a - ult) / 1000 : .016), dt = dtS = ult ? mez(dtS || dr, dr, .25) : dr; ult = a;   // evens out short and long frames
   if (!play) { viento(dt); m.triggerRepaint(); return; }
   // the minutes around the earthquake go slower, so it can be read
   const s = J.sismo ? min(SISMO.t) : -1e9, lento = t > s - 20 && t < s + 26 ? 18 / vel : 1; ref = mez(ref || 1, Math.min(1, lento), 1 - Math.exp(-dt * 6));
   t = Math.min(J.fin, t + dt * vel * ref); if (subT > 0 && (subT -= dt) <= 0) $("#sub").classList.remove("on");
   camara(dt); if (!CALMA) viento(dt); pintar(false); if (t >= J.fin) reproducir(false);
 }
+
+// Sentinel-2 pictures, downloaded only when asked for, and what each one shows
+const S2 = {"":["Está viendo la foto normal del mapa, en los colores que ve el ojo."], antes:["Está viendo el terreno antes de los incendios.", "Antes del fuego"], despues:["Está viendo el terreno después de los incendios. Compare con «Antes»: lo que pasó de verde a rojizo o café oscuro es lo que se quemó.", "Después del fuego"]};
+function ponS2(k){ capas.s2 = k; if (k && SimClima.capa) SimClima.poner(""); document.querySelectorAll("#s2 button").forEach(x => { x.classList.toggle("on", x.dataset.s === k); x.setAttribute("aria-pressed", x.dataset.s === k); });
+  $("#s2x").textContent = S2[k][0]; $("#s2k").hidden = !k; $("#s2m").hidden = !k; if (k) $("#s2m").textContent = `🛰️ ${S2[k][1]} · satélite Sentinel-2`; $("#s2h").textContent = "Fechas de las fotos. " + C.s2h; if (!m) return;
+  for (const q of ["antes", "despues"]) { if (k === q && !m.getSource(q)) { m.addSource(q, {type:"image", url:DIR + q + ".webp?v=3", coordinates:J.q}); m.addLayer({id:q, type:"raster", source:q, paint:{"raster-fade-duration":400}}, "som"); }
+    if (m.getLayer(q)) m.setLayoutProperty(q, "visibility", k === q ? "visible" : "none"); } m.triggerRepaint(); }
 
 function controles(){
   $("#vel").innerHTML = [[20, "20 min / s"], [60, "1 hora / s"], [120, "2 horas / s"], [180, "3 horas / s"], [360, "6 horas / s"], [720, "12 horas / s"]].map(([v, n]) => `<option value="${v}"${v === vel ? " selected" : ""}>${n}</option>`).join("");
@@ -524,9 +537,7 @@ function controles(){
   $("#vistas").onclick = e => { const b = e.target.closest("button"); if (b) vuela(V.find(v => v[0] === b.dataset.v)[2], b.dataset.v); };
   $("#side").addEventListener("click", e => { const b = e.target.closest("[data-f]"); if (b) vuela(F.find(f => f.id === b.dataset.f).cfg, b.dataset.f); });
   for (const [id, k] of [["cFuego", "fuego"], ["cViento", "viento"], ["cDatos", "datos"], ["cViirs", "viirs"], ["cGoes", "goes"], ["cEst", "est"]]) { const c = $("#" + id); capas[k] = c.checked; c.onchange = () => { capas[k] = c.checked; tocaGoes = -1; $("#leyv").hidden = !capas.viento; pintar(true); andar(); }; }
-  $("#s2").onclick = e => { const b = e.target.closest("button"); if (!b) return; capas.s2 = b.dataset.s; $("#s2").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); 
-    for (const k of ["antes", "despues"]) { if (capas.s2 === k && !m.getSource(k)) { m.addSource(k, {type:"image", url:DIR + k + ".webp?v=3", coordinates:J.q}); m.addLayer({id:k, type:"raster", source:k, paint:{"raster-fade-duration":0}}, "som"); }   // downloaded only when asked for
-      if (m.getLayer(k)) m.setLayoutProperty(k, "visibility", capas.s2 === k ? "visible" : "none"); } m.triggerRepaint(); };
+  $("#s2").onclick = e => { const b = e.target.closest("button"); if (!b) return; ponS2(b.dataset.s); if (MOVIL() && capas.s2) $(".mapwrap").scrollIntoView({behavior:"smooth"}); };
   let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { dibT(); dibC(); }, 150); });
   document.addEventListener("visibilitychange", () => { ult = 0; andar(); });
 }
@@ -535,13 +546,14 @@ function controles(){
   SimMapa.carga($("#carga")); SimMapa.relieve(DIR); const [laminas, corte] = [SimMapa.foto(LAMINAS()), fetch(DIR + "corte.json").then(r => r.json())];
   J = await fetch(DIR + "evento.json?v=3").then(r => { if (!r.ok) throw new Error("evento.json " + r.status); return r.json(); });
   T0 = Date.parse(J.t0 + ":00Z");   // local time of Colombia handled as if it were UTC
-  J.lluvia = await fetch(DIR + "lluvia.json").then(r => r.ok ? r.json() : null).catch(() => null); J.sismo = EVID === "san-luis-2026"; F = J.fuegos.sort((a, b) => a.primera - b.primera);
+  J.lluvia = await fetch(DIR + "lluvia.json").then(r => r.ok ? r.json() : null).catch(() => null); J.sismo = EVID === "tolima-2026"; F = J.fuegos.sort((a, b) => a.primera - b.primera);
   const o = maplibregl.MercatorCoordinate.fromLngLat(C.todo.c); O = [o.x, o.y]; UZ = o.meterInMercatorCoordinateUnits();
-  await cargarFuegos(); mascara(ANI());
+  await Promise.all([cargarFuegos(), SimClima.cargar({dir:DIR, completo:!!C.dir, png, fecha, dia, cuando, t:() => t, alPoner:k => { if (k && capas.s2) ponS2(""); }, dia0:Date.parse(J.t0.slice(0, 10) + "T00:00Z"), desfase:+J.t0.slice(11, 13), ver:([w, s, e, n]) => { ponCine(false); marcarVista(null); m.fitBounds([[w, s], [e, n]], {padding:60, maxZoom:11.5, pitch:MOVIL() ? 30 : 42, bearing:0, duration:CALMA ? 0 : 1600}); if (MOVIL()) $(".mapwrap").scrollIntoView({behavior:"smooth"}); }})]); mascara(ANI());
+  $("#centro").hidden = !!C.dir;
   const S = new Map(); for (const f of F) for (const [x, v] of f.frp) S.set(x, (S.get(x) || 0) + v); J.frpT = [...S].sort((a, b) => a[0] - b[0]);
   J.pasos = J.viirs.map(r => Math.round(r[0] / 15) * 15);   // VIIRS passes with fire, for the dots of the time bar
   $("#amb").textContent = F.length > 4 ? " en el Tolima" : ""; textos(); antes(); controles(); if (J.sismo) insetSismo();
-  await mapa(await laminas, SimMapa.corte(await corte)); dibT(); dibC(); ir(clamp(+params.get("t") || 0, 0, J.fin)); 
+  await mapa(await laminas, SimMapa.corte(await corte)); SimClima.iniciar(m); dibT(); dibC(); ir(clamp(+params.get("t") || 0, 0, J.fin));
   SimMapa.botones({ev:EVID, titulo:C.titulo, en:$("#tl .row"), estado:() => ({t}), alQuitar:() => { ponCine(false); marcarVista(null); }});
   await SimMapa.quieto(); $("#carga").classList.add("fin"); andar(); SimMapa.adelantar(VISTAS().slice(0, 6).map(v => cuadro(v[2])));
   if (!params.has("t") && !CALMA && !play && t === 0) reproducir(true);

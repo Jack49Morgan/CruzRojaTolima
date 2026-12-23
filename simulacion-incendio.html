@@ -4,12 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>🔥 Simulación de incendios · Tolima</title>
-<meta name="description" content="Repetición en 3D de incendios forestales reales del Tolima con datos oficiales: focos VIIRS y GOES, viento WindNinja sobre el relieve, clima ERA5 e IDEAM y Sentinel-2.">
+<meta name="description" content="Repetición en 3D de incendios forestales reales del Tolima con datos oficiales: focos VIIRS y GOES, viento sobre el relieve, lluvia, temperatura y fotos de satélite.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="🔥 Incendios del Tolima, agosto y septiembre de 2026">
+<meta property="og:description" content="Repetición en 3D de los incendios forestales del Tolima con datos oficiales: avance del fuego, viento, lluvia, temperatura y área quemada, por municipio.">
+<meta property="og:image" content="https://jack49morgan.github.io/CruzRojaTolima/mapas/tolima-2026/portada.jpg">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="vendor/maplibre-gl-5.24.1/maplibre-gl.css">
 <!--
-  🔥 Simulación de incendios forestales: simulacion-incendio.html?ev=natagaima-2024 | san-luis-2026
+  🔥 Simulación de incendios forestales: simulacion-incendio.html?ev=natagaima-2024 | tolima-2026
   Code and texts: simulacion-incendio.js. Data: data/simulacion/<evento>/, built by tools/simulacion_incendio.py (its header
   explains the sources and how the advance of the fire is reconstructed). Static page: no login, no Supabase.
 -->
@@ -43,7 +49,8 @@ button,select,input{font:inherit}
 .btn{border:1px solid #c9ced6;background:#fff;color:var(--ink);border-radius:8px;padding:6px 11px;font-weight:600;cursor:pointer}
 :focus-visible{outline:3px solid #4c9be8;outline-offset:2px}
 /* on the map */
-.reloj{position:absolute;z-index:3;left:12px;top:12px;color:#fff;background:#10151fd9;border-radius:12px;padding:9px 13px 10px;pointer-events:none;min-width:212px}
+.emb{position:absolute;z-index:3;left:12px;top:12px;width:96px;height:96px;border-radius:12px;background:#fff;pointer-events:none}
+.reloj{position:absolute;z-index:3;left:116px;top:12px;color:#fff;background:#10151fd9;border-radius:12px;padding:9px 13px 10px;pointer-events:none;min-width:212px}
 .reloj .d{font-size:13px;color:#c5ccd8}
 .reloj .h{font-size:30px;line-height:1.1;font-weight:700;font-variant-numeric:tabular-nums}
 .reloj .m{display:grid;grid-template-columns:auto auto;gap:1px 14px;margin-top:6px;font-size:13px}
@@ -70,6 +77,11 @@ button,select,input{font:inherit}
 .dato b{display:block;font-weight:650}
 .dato span{font-variant-numeric:tabular-nums;color:#dbe3ee}
 .dato svg,.maplibregl-popup td svg{vertical-align:-1px;color:#7fd8ff}.maplibregl-popup td svg{color:#1971c2}
+.leyc{position:absolute;z-index:3;left:232px;bottom:12px;width:212px;color:#fff;background:#10151fd9;border-radius:10px;padding:8px 11px;font-size:12px;line-height:1.35;pointer-events:none}
+.leyc .bc{display:block;height:9px;border-radius:4px;margin:5px 0 2px}.leyc .nu{display:flex;justify-content:space-between;font-size:11px;color:#c5ccd8}
+.leyc ul,.cl2{list-style:none;margin:4px 0 0;padding:0}.leyc li,.cl2 li{display:flex;align-items:center;gap:7px;margin:1px 0}.leyc li i,.cl2 i{width:13px;height:13px;border-radius:3px;flex:none}.leyc em{margin-left:auto;font-style:normal;color:#c5ccd8}.cl2 li{font-size:13px;margin:3px 0}
+.s2m{position:absolute;z-index:3;left:50%;bottom:12px;transform:translateX(-50%);color:#fff;background:#10151fe6;border-radius:9px;padding:6px 12px;font-size:13px;font-weight:600;white-space:nowrap;pointer-events:none}
+#cmT th button{border:0;background:none;padding:0;font:600 12px/1.25 var(--sans);color:var(--ink);cursor:pointer;text-align:inherit}#cmT tr.sel td{background:#fff3e6}#cmD{margin:4px 0 12px;padding:2px 0 8px;border-bottom:1px solid var(--line)}#cmD h3{margin-top:6px;font-size:15px}
 .cruz{position:absolute;z-index:2;left:50%;top:50%;width:18px;height:18px;margin:-9px;pointer-events:none;opacity:.8;background:linear-gradient(#fff,#fff) 50%/2px 100% no-repeat,linear-gradient(#fff,#fff) 50%/100% 2px no-repeat;filter:drop-shadow(0 0 1px #000)}
 .leyv{position:absolute;z-index:3;left:12px;bottom:12px;color:#fff;background:#10151fd9;border-radius:10px;padding:7px 11px;font-size:12px;pointer-events:none;line-height:1.35}
 .leyv i{display:block;height:7px;width:190px;border-radius:4px;margin:3px 0 1px;background:linear-gradient(90deg,#cce3ff,#73ebff 28%,#faff8c 58%,#ff8cdb)}
@@ -146,7 +158,9 @@ details ul,details ol{padding-left:18px;margin:6px 0;font-size:13px}
   .mapcol{flex:none}
   .mapwrap{flex:none;height:58svh}
   #side{width:auto;border-left:0;overflow:visible}
-  .reloj{left:8px;top:8px;padding:7px 10px;min-width:0}.reloj .h{font-size:23px}.reloj .m{font-size:12px;gap:0 10px}
+  .emb{left:8px;top:8px;width:66px;height:66px;border-radius:9px}
+  .leyc{left:auto;right:8px;bottom:auto;top:136px;width:150px;padding:6px 8px;font-size:11px}.leyc em{display:none}.s2m{bottom:54px;font-size:12px}
+  .reloj{left:80px;top:8px;padding:7px 10px;min-width:0}.reloj .h{font-size:23px}.reloj .m{font-size:12px;gap:0 10px}
   .leyv{display:none}.dato{font-size:11px;padding:2px 6px}
   .rosa{left:8px;top:136px;width:78px;padding:6px;font-size:11px}.rosa svg{width:46px;height:46px}
   .vistas{left:8px;right:44px;top:auto;bottom:10px;max-width:none;flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;scrollbar-width:none}.vistas button{padding:7px 10px;font-size:12.5px;white-space:nowrap;flex:none}
@@ -166,7 +180,7 @@ details ul,details ol{padding-left:18px;margin:6px 0;font-size:13px}
     <a href="simulacion.html">🌊 Combeima 2021</a>
     <a href="simulacion-quetame.html">🌊 Quetame 2023</a>
     <a href="simulacion-incendio.html?ev=natagaima-2024">🔥 Natagaima 2024</a>
-    <a href="simulacion-incendio.html?ev=san-luis-2026">🔥 San Luis 2026</a>
+    <a href="simulacion-incendio.html?ev=tolima-2026">🔥 Tolima 2026</a>
   </nav>
   <a href="index.html">← Tablero</a>
 </header>
@@ -174,10 +188,13 @@ details ul,details ol{padding-left:18px;margin:6px 0;font-size:13px}
   <div class="mapcol">
     <div class="mapwrap">
       <div id="map"></div>
+      <img class="emb" src="emblema-cr-tolima.jpg" alt="Cruz Roja Colombiana, Seccional Tolima" width="220" height="220">
       <div class="reloj" aria-live="off"><div class="d" id="rd"></div><div class="h" id="rh"></div>
         <div class="m"><span>Área quemada<span class="md" id="amb"></span></span><b class="ha" id="rha"></b><span>Energía del fuego</span><b id="rmw"></b></div></div>
       <div class="cruz" aria-hidden="true"></div>
       <div class="leyv" id="leyv">Viento en el terreno (km/h)<i></i><span><b>0</b><b>10</b><b>20</b><b>30+</b></span><div style="margin-top:5px">Desde que llegó el fuego</div><i class="q"></i><span><b>ahora</b><b>12 h</b><b>1 día</b><b>3 días o más</b></span></div>
+      <div class="leyc" id="leyc" hidden></div>
+      <div class="s2m" id="s2m" hidden></div>
       <div class="rosa" title="Viento en el centro del mapa"><svg viewBox="-32 -32 64 64" aria-hidden="true"><g id="brujula"><circle r="29" fill="none" stroke="#5a6577"/><text y="-19" text-anchor="middle" font-size="9" fill="#c5ccd8">N</text>
         <g id="flecha"><path d="M0,17 L-6,-4 L0,0 L6,-4Z" transform="rotate(180)" fill="#8fd3ff"/><path d="M0,1V17" stroke="#8fd3ff" stroke-width="2.4" stroke-linecap="round"/></g></g></svg><b id="rv"></b><br><span id="rvd"></span></div>
       <div class="vistas" id="vistas"></div>
@@ -198,10 +215,16 @@ details ul,details ol{padding-left:18px;margin:6px 0;font-size:13px}
   <aside id="side">
     <section><h2 id="tit"></h2><div id="intro"></div></section>
     <section><h2>En este momento</h2><div id="fuegos"></div></section>
-    <section><h2>Tiempo atmosférico en el centro del mapa</h2><div class="met" id="met"></div>
+    <section id="centro"><h2>Tiempo atmosférico en el centro del mapa</h2><div class="met" id="met"></div>
       <canvas id="cl"></canvas><div class="ley"><span><i style="background:#d9480f"></i>Temperatura (°C)</span><span><i style="background:#1971c2"></i>Humedad relativa (%)</span><span><i style="background:#2b8a3e"></i>Viento general (km/h)</span></div>
       <p class="hint" id="clh"></p></section>
-    <section><h2>Peligro de incendio del día</h2><div class="met" id="fwi"></div><p class="hint" id="fwih"></p></section>
+    <section id="climaS" hidden><h2>Clima</h2>
+      <p style="margin-bottom:6px"><b>Capa sobre el mapa.</b> Cambia con la fecha de la barra de tiempo.</p>
+      <span class="seg" id="climaB"></span>
+      <span class="seg" id="climaF" hidden style="margin-top:6px"><button type="button" class="on" data-forma="mapa" aria-pressed="true">Mapa continuo</button><button type="button" data-forma="mun" aria-pressed="false">Por municipio</button></span>
+      <p class="hint" id="climaH"></p>
+      <div id="climaM" hidden><h3>Por municipio</h3><p class="hint" style="margin:0 0 4px">Toque un municipio para ver su detalle, o un título para ordenar.</p>
+        <div id="cmD" hidden></div><table id="cmT"></table><button type="button" class="btn" id="cmV" style="margin-top:8px"></button></div></section>
     <section id="seca" hidden><h2>Lluvia antes del incendio</h2><div id="llu"></div></section>
     <section id="sismo" hidden></section>
     <section><h2>Cronología</h2><ol class="bit" id="bit"></ol></section>
@@ -212,7 +235,17 @@ details ul,details ol{padding-left:18px;margin:6px 0;font-size:13px}
       <label><input type="checkbox" id="cViirs" checked><span>🔴 Focos VIIRS de NASA FIRMS (375 m)<small>cada punto es un píxel con fuego visto por el satélite; tóquelo para ver sus datos</small></span></label>
       <label><input type="checkbox" id="cGoes"><span>🟧 Píxeles GOES con fuego (2 km, cada 10 min)</span></label>
       <label><input type="checkbox" id="cEst"><span>🌡️ Estaciones IDEAM</span></label>
-      <div style="margin-top:8px">Imagen Sentinel-2 (infrarrojo; lo quemado se ve rojizo)<br><span class="seg" id="s2" style="margin-top:5px"><button type="button" data-s="" class="on">No</button><button type="button" data-s="antes">Antes</button><button type="button" data-s="despues">Después</button></span><p class="hint" id="s2h"></p></div>
+    </section>
+    <section><h2>Fotos de antes y después del fuego</h2>
+      <p>El satélite europeo <b>Sentinel-2</b> fotografía el Tolima cada pocos días. Elija qué foto quiere ver sobre el terreno:</p>
+      <span class="seg" id="s2"><button type="button" data-s="" class="on">Foto normal</button><button type="button" data-s="antes">Antes</button><button type="button" data-s="despues">Después</button></span>
+      <p id="s2x" style="margin:8px 0 6px" role="status"></p>
+      <div id="s2k" hidden><p class="hint" style="margin:0 0 4px">Estas fotos usan luz infrarroja, que el ojo no ve pero separa mejor lo quemado. Por eso los colores son distintos:</p>
+        <ul class="cl2"><li><i style="background:#5d9a3c"></i>Verde: plantas vivas</li><li><i style="background:#7a3326"></i>Rojizo o café oscuro: terreno quemado</li><li><i style="background:#d9a99b"></i>Rosado: suelo sin plantas o construcciones</li><li><i style="background:#16243f"></i>Azul oscuro o negro: agua</li></ul>
+        <p class="hint">Mientras ve estas fotos se oculta el color del avance del fuego.</p></div>
+      <p class="hint" id="s2h"></p>
+    </section>
+    <section>
       <p class="hint">Toque el terreno para ver la altura, el viento, la temperatura y cuándo se quemó ese punto.</p>
     </section>
     <section><h2>Resultado medido por satélite</h2><div id="res"></div></section>
@@ -223,7 +256,8 @@ details ul,details ol{padding-left:18px;margin:6px 0;font-size:13px}
 <script src="vendor/maplibre-gl-5.24.1/maplibre-gl.js"></script>
 <script src="limites-tolima.js"></script>
 <script src="relieve.js?v=1"></script>
-<script src="simulacion-mapa.js?v=1"></script>
-<script src="simulacion-incendio.js?v=6"></script>
+<script src="simulacion-mapa.js?v=2"></script>
+<script src="simulacion-clima.js?v=1"></script>
+<script src="simulacion-incendio.js?v=7"></script>
 </body>
 </html>

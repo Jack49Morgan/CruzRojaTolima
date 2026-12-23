@@ -253,7 +253,7 @@ function toca(z, x, y){
 let VACIA;
 async function protocolo(){
   const c = document.createElement("canvas"); c.width = c.height = 1; VACIA = await (await new Promise(ok => c.toBlob(ok))).arrayBuffer();
-  maplibregl.addProtocol("esri", async q => { const [z, y, x] = q.url.slice(7).split("/").map(Number); return {data:(toca(z, x, y) ? await SimMapa.tesela(`${z}/${y}/${x}`) : VACIA).slice(0)}; });
+  maplibregl.addProtocol("esri", async q => { const [z, y, x] = q.url.slice(7).split("/").map(Number); return {data:toca(z, x, y) ? await SimMapa.paraMapa(`${z}/${y}/${x}`) : VACIA.slice(0)}; });
 }
 async function precargar(){
   const L = [], caj = {12:[-73.92, 4.22, -73.76, 4.36], 13:[-73.88, 4.25, -73.79, 4.33], 14:[-73.86, 4.265, -73.805, 4.315], 15:[-73.845, 4.272, -73.815, 4.308], 16:[-73.8395, 4.274, -73.8265, 4.286]};
