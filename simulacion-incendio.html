@@ -147,7 +147,7 @@ ol.bit .src{display:block;margin:-3px 0 8px 100px;font-size:12px}
 .seg{display:inline-flex;border:1px solid #c9ced6;border-radius:8px;overflow:hidden}
 .seg button{border:0;background:#fff;padding:5px 11px;cursor:pointer;font-weight:600;font-size:13px}
 .seg button+button{border-left:1px solid #c9ced6}
-.seg button.on{background:var(--ink);color:#fff}
+#climaB{flex-wrap:wrap}.seg button.on{background:var(--ink);color:#fff}
 details summary{cursor:pointer;font-weight:600;padding:4px 0}
 details li{margin:4px 0}
 details ul,details ol{padding-left:18px;margin:6px 0;font-size:13px}
@@ -225,7 +225,7 @@ details ul,details ol{padding-left:18px;margin:6px 0;font-size:13px}
       <p class="hint" id="climaH"></p>
       <div id="climaM" hidden><h3>Por municipio</h3><p class="hint" style="margin:0 0 4px">Toque un municipio para ver su detalle, o un título para ordenar.</p>
         <div id="cmD" hidden></div><table id="cmT"></table><button type="button" class="btn" id="cmV" style="margin-top:8px"></button></div></section>
-    <section id="seca" hidden><h2>Lluvia antes del incendio</h2><div id="llu"></div></section>
+    <section id="seca" hidden><h2>Lluvia en los 90 días antes de los incendios</h2><div id="llu"></div></section>
     <section id="sismo" hidden></section>
     <section><h2>Cronología</h2><ol class="bit" id="bit"></ol></section>
     <section class="capas"><h2>Capas</h2>
@@ -257,7 +257,7 @@ details ul,details ol{padding-left:18px;margin:6px 0;font-size:13px}
 <script src="limites-tolima.js"></script>
 <script src="relieve.js?v=1"></script>
 <script src="simulacion-mapa.js?v=2"></script>
-<script src="simulacion-clima.js?v=1"></script>
-<script src="simulacion-incendio.js?v=7"></script>
+<script src="simulacion-clima.js?v=2"></script>
+<script src="simulacion-incendio.js?v=8"></script>
 </body>
 </html>
