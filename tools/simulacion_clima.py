@@ -5,6 +5,7 @@
           copia abierta de Open-Meteo en AWS (bucket openmeteo). -> temp.webp
   chirps  lluvia diaria, 0,05° (5,5 km): CHIRPS v2.0 (Climate Hazards Center, UCSB), de la biblioteca de datos de IRI.
           Año del evento y 1991-2020 para comparar. -> lluvia-dias.webp, lluvia-mun.json, lluvia.json
+  antes   la misma lluvia sumada de los 90 días antes del primer incendio, celda por celda. -> lluvia-antes.webp
   fwi     índice FWI de cada día (ECMWF, 8 km) con los colores de GWIS (Copernicus): imagen WMS tal como la publica GWIS.
           -> fwi.webp (un cuadro por día). También para Natagaima 2024.
   municipios  límites municipales del tablero (TOLIMA_GEO de index.html) -> municipios.json
@@ -93,6 +94,18 @@ def chirps():
             "total": round(sum(mm), 1), "normal_total": round(float(R.sum(axis=1).mean()), 1), "anios": sorted(round(float(x), 1) for x in R.sum(axis=1))})
 
 
+def antes():
+    """Lluvia sumada de los 90 días antes del primer incendio, celda por celda: lluvia-antes.webp (mm*10 = R*256+G, misma caja de lluvia-mun.json)."""
+    c0, c1 = round((CAJA[0] + 180) / G), round((CAJA[2] + 180) / G) - 1; r0, r1 = round((50 - CAJA[3]) / G), round((50 - CAJA[1]) / G) - 1; w, h = c1 - c0 + 1, r1 - r0 + 1
+    X = sl.recorte(INI - dt.timedelta(ANTES), INI - dt.timedelta(1), c0, c1, r0, r1); M = np.full((ANTES, h, w), -1.)
+    for k in range(ANTES):
+        for (c, r), v in X.get(INI + dt.timedelta(k - ANTES), {}).items():
+            if c0 <= c <= c1 and r0 <= r <= r1: M[k, r - r0, c - c0] = v
+    if (M < 0).any(): sys.exit("faltan días")
+    im = np.rint(M.sum(axis=0) * 10).astype(int); print("mm por celda", im.min() / 10, im.max() / 10)
+    Image.fromarray(np.dstack([im >> 8, im & 255, im * 0]).astype(np.uint8)).save(RAIZ / EV / "lluvia-antes.webp", lossless=True, quality=100, method=6)
+
+
 def fwi():
     for ev, (caja, a, b) in FWI.items():
         X = lambda lo: lo * sl.R / 180; Y = lambda la: np.log(np.tan(np.pi / 4 + la * np.pi / 360)) * sl.R / np.pi; bb = [X(caja[0]), Y(caja[1]), X(caja[2]), Y(caja[3])]; w = 256; h = round(w * (bb[3] - bb[1]) / (bb[2] - bb[0])); C = []
@@ -112,4 +125,4 @@ def pasos_municipios():
 
 
 if __name__ == "__main__":
-    for p in sys.argv[1:]: {"tierra": tierra, "chirps": chirps, "fwi": fwi, "municipios": pasos_municipios}[p]()
+    for p in sys.argv[1:]: {"tierra": tierra, "chirps": chirps, "antes": antes, "fwi": fwi, "municipios": pasos_municipios}[p]()
