@@ -22,11 +22,12 @@ let o, m, D = {}, capa = "", forma = "mapa", mun = null, orden = "temp", todos =
 const existe = f => fetch(o.dir + f + "?v=2").then(r => r.ok ? r.json() : null).catch(() => null);
 // ---------- datos ----------
 async function cargar(op){ o = op;
-  const [t, r, f, M] = await Promise.all(["temp.json", "lluvia-mun.json", "fwi.json", "municipios.json"].map(f => o.completo || f === "fwi.json" ? existe(f) : null));
+  const [t, r, f, M, H] = await Promise.all(["temp.json", "lluvia-mun.json", "fwi.json", "municipios.json", "humo.json"].map(f => o.completo || f === "fwi.json" ? existe(f) : null));
   if (t) { const q = await o.png(o.dir + "temp.webp"); D.temp = {...t, h:t.la.length, w:t.lo.length, d:q.d, W:q.w}; }
   if (r) { const q = await o.png(o.dir + "lluvia-dias.webp"); D.lluvia = {...r, d:q.d}; const a = await o.png(o.dir + "lluvia-antes.webp").catch(() => null); if (a) D.antes = {...r, n:1, d:a.d}; }
   if (f) { D.fwi = f; D.fwi.im = new Image(); D.fwi.im.src = o.dir + "fwi.webp"; D.fwi.im.decode().catch(() => { delete D.fwi; }); }
   if (M && D.temp) D.mun = Object.entries(M).map(([n, p]) => { const u = p.flat(2), xs = u.map(q => q[0]), ys = u.map(q => q[1]); return {n, p, b:[Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]}; }).sort((a, b) => a.n.localeCompare(b.n, "es"));
+  if (H && D.mun) D.humo = H;
   if (D.mun) for (const q of D.mun) { q.w = pesos(q); q.r = D.lluvia?.mun[q.n]; }
 }
 const enPoli = (x, y, p) => p.some(q => { let d = false; for (const r of q) for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > y) !== (r[j][1] > y) && x < (r[j][0] - r[i][0]) * (y - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) d = !d; return d; });
@@ -48,6 +49,23 @@ function mmEn(lo, la, t){ const L = D.lluvia; if (!L) return null; const i = Mat
 function serie(q){ return q.s ||= Array.from({length:D.temp.n}, (_, h) => media(q, h)); }
 function maxDia(q, t){ const s = serie(q), a = indDia(t) * 24 - o.desfase, v = s.slice(Math.max(0, a), a + 24); return v.length ? Math.max(...v) : null; }
 
+// ---------- humo: fotos de GOES-19 ----------
+// Un archivo por día con sus fotos en cuadrícula; se baja solo con la capa puesta, y se guardan dos días. Entre una foto y la siguiente se funden.
+const DIAS = new Map();
+function hojaDe(f){ if (!D.humo.dias[f]?.length) return null; let q = DIAS.get(f);
+  if (!q) { q = {im:null}; DIAS.set(f, q); fetch(`${o.dir}humo/${f}.webp?v=1`).then(r => { if (!r.ok) throw r.status; return r.blob(); }).then(createImageBitmap).then(im => { q.im = im; if (capa === "humo") pintar(o.t()); }).catch(() => DIAS.delete(f)); }
+  return q; }
+function fotoDe(t){   // la foto de esa hora: {f, i, j, a, min}; null de noche o sin foto cercana
+  const u = o.fecha(t), f = u.toISOString().slice(0, 10), M = D.humo.dias[f], x = u.getUTCHours() * 60 + u.getUTCMinutes(); if (!M?.length || x < M[0] - 10 || x > M.at(-1) + 20) return null;
+  let i = M.findLastIndex(v => v <= x); if (i < 0) i = 0; const j = Math.min(M.length - 1, i + 1), d = M[j] - M[i]; if (d > 45 && x - M[i] > 25) return null; return {f, i, j, a:d && d <= 45 ? clamp((x - M[i]) / d, 0, 1) : 0, min:M[i]}; }
+const reloj = v => `${(Math.floor(v / 60) + 11) % 12 + 1}:${String(v % 60).padStart(2, "0")} ${v < 720 ? "a" : "p"}. m.`;
+function humo(t, W, H){
+  const h = D.humo, u = o.fecha(t), hoy = u.toISOString().slice(0, 10), man = o.fecha(t + 1440).toISOString().slice(0, 10); hojaDe(hoy); if (u.getUTCHours() >= 14) hojaDe(man); for (const k of DIAS.keys()) if (k !== hoy && k !== man) { DIAS.get(k).im?.close(); DIAS.delete(k); }
+  const q = fotoDe(t), im = q && DIAS.get(q.f)?.im; if (!im) return;
+  const pon = (i, a) => { g.globalAlpha = a; g.drawImage(im, (i % h.cols) * h.w, Math.floor(i / h.cols) * h.h, h.w, h.h, 0, 0, W, H); }; g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high"; pon(q.i, 1); if (q.a > .02) pon(q.j, q.a); g.globalAlpha = 1;
+  if (!humo.m) { humo.m = Object.assign(document.createElement("canvas"), {width:W, height:H}); const c = humo.m.getContext("2d"), [w, s, e, n] = CAJA; c.lineWidth = 2; for (const q of D.mun) { c.beginPath(); for (const p of q.p) for (const r of p) { r.forEach(([x, y], i) => c[i ? "lineTo" : "moveTo"]((x - w) / (e - w) * W, (n - y) / (n - s) * H)); c.closePath(); } c.fill("evenodd"); c.stroke(); } }
+  g.globalCompositeOperation = "destination-in"; g.drawImage(humo.m, 0, 0); g.globalCompositeOperation = "source-over"; }
+
 // ---------- capa ----------
 const CAJA = [-76.15, 2.8, -74.4, 5.4];
 function cajaDe(){ return capa === "fwi" ? D.fwi.caja : CAJA; }
@@ -55,6 +73,7 @@ function campo(W, H, f){ const im = g.createImageData(W, H), d = im.data, [w, s,
 function dibujar(t){
   const k = indDia(t), W = lienzo.width, H = lienzo.height; g.clearRect(0, 0, W, H);
   if (capa === "fwi") { const F = D.fwi, i = clamp(k, 0, F.n - 1); if (F.im.complete && F.im.naturalWidth) { g.globalAlpha = .62; g.imageSmoothingEnabled = false; g.drawImage(F.im, (i % F.cols) * F.w, Math.floor(i / F.cols) * F.h, F.w, F.h, 0, 0, W, H); g.globalAlpha = 1; } return; }
+  if (capa === "humo") return humo(t, W, H);
   if (forma === "mun") { const [w, s, e, n] = CAJA; g.lineJoin = "round"; for (const q of D.mun) { g.beginPath(); for (const p of q.p) for (const r of p) { r.forEach(([x, y], i) => g[i ? "lineTo" : "moveTo"]((x - w) / (e - w) * W, (n - y) / (n - s) * H)); g.closePath(); }
       const c = color(capa, capa === "temp" ? tempMun(q, t) : capa === "antes" ? q.r.antes : q.r?.dias[k] ?? 0); g.fillStyle = `rgba(${c[0]},${c[1]},${c[2]},${(c[3] / 255).toFixed(3)})`; g.fill("evenodd"); g.strokeStyle = q === mun ? "#fff" : "rgba(255,255,255,.55)"; g.lineWidth = (q === mun ? 4 : 1.5) * W / 700; g.stroke(); } 
     return; }
@@ -67,20 +86,22 @@ function dibujar(t){
 }
 const esquinas = ([w, s, e, n]) => [[w, n], [e, n], [e, s], [w, s]];
 function poner(k){
-  capa = k; ultK = ""; o.alPoner?.(k); for (const b of document.querySelectorAll("[data-clima]")) { b.classList.toggle("on", b.dataset.clima === k); b.setAttribute("aria-pressed", b.dataset.clima === k); }
+  capa = k; ultK = ""; for (const b of document.querySelectorAll("[data-clima]")) { b.classList.toggle("on", b.dataset.clima === k); b.setAttribute("aria-pressed", b.dataset.clima === k); }
   const con = !!k; if (con && !m.getSource("clima")) { m.addSource("clima", {type:"canvas", canvas:lienzo, coordinates:esquinas(cajaDe()), animate:false}); m.addLayer({id:"clima", type:"raster", source:"clima", paint:{"raster-fade-duration":0, "raster-resampling":"linear"}}, "borde"); src = m.getSource("clima"); }
   if (src) { if (con) src.setCoordinates(esquinas(cajaDe())); m.setLayoutProperty("clima", "visibility", con ? "visible" : "none"); }
-  $("#climaF").hidden = !con || k === "fwi" || !D.mun; leyenda(); pintar(o.t()); m.triggerRepaint(); }
+  $("#climaF").hidden = !con || k === "fwi" || k === "humo" || !D.mun; leyenda(); pintar(o.t()); o.alPoner?.(k); m.triggerRepaint(); }
 function leyenda(){
   const L = $("#leyc"); L.hidden = !capa; if (!capa) return;
   const barra = k => { const {T} = TAB[k], c = []; for (let i = 0; i <= 10; i++) { const q = Math.round(i * 25.5) * 4; c.push(`rgb(${T[q]},${T[q + 1]},${T[q + 2]})`); } return `linear-gradient(90deg,${c})`; };
+  if (capa === "humo") { L.innerHTML = `<b>Foto de GOES-19</b>, <span id="leyd"></span><ul><li><i style="background:#8d9499"></i>Gris, alargado: humo</li><li><i style="background:#fff"></i>Blanco: nubes</li></ul>`; return; }
   L.innerHTML = capa === "fwi" ? `<b>Índice FWI del día</b>, <span id="leyd"></span><ul>${FWI.map(([c, n, r]) => `<li><i style="background:${c}"></i>${n}<em>${r}</em></li>`).join("")}</ul>`
     : `<b>${{temp:"Temperatura del aire (°C)", lluvia:"Lluvia del día (mm)", antes:"Lluvia de los 90 días antes (mm)"}[capa]}</b>, <span id="leyd"></span><i class="bc" style="background:${barra(capa)}"></i><span class="nu">${{temp:[2, 14, 25, 37], lluvia:[0, 10, 20, "30+"], antes:["50", 130, 215, "300+"]}[capa].map(v => `<b>${v}</b>`).join("")}</span>`; }
+const fotoTxt = t => { const q = fotoDe(t); return !q ? "no hay foto de noche" : DIAS.get(q.f)?.im ? `${o.dia(o.fecha(t))}, ${reloj(q.min)}` : "cargando…"; };
 const ventana = () => `${o.dia(new Date(o.dia0 - 90 * 864e5))} a ${o.dia(new Date(o.dia0 - 864e5))}`;
 function pintar(t){   // se llama en cada refresco del reloj: redibuja solo si el dato cambió
-  if (!capa) { tabla(t); return; } const d = $("#leyd"), f = o.fecha(t), x = capa === "antes" ? ventana() : capa === "temp" ? o.cuando(t) : o.dia(f); if (d && d.textContent !== x) d.textContent = x;
+  if (!capa) { tabla(t); return; } const d = $("#leyd"), f = o.fecha(t), x = capa === "humo" ? fotoTxt(t) : capa === "antes" ? ventana() : capa === "temp" ? o.cuando(t) : o.dia(f); if (d && d.textContent !== x) d.textContent = x;
   // con relieve, el suelo ya pintado se guarda: sin freeRtt la capa no cambiaría hasta mover el mapa
-  const k = capa + forma + (mun?.n || "") + (capa === "antes" ? "" : capa === "temp" ? Math.floor(t / 15) : indDia(t)) + (D.fwi?.im.complete || "");
+  const k = capa + forma + (mun?.n || "") + (capa === "humo" ? Math.floor(t / 4) + "|" + !!DIAS.get(f.toISOString().slice(0, 10))?.im : capa === "antes" ? "" : capa === "temp" ? Math.floor(t / 15) : indDia(t)) + (D.fwi?.im.complete || "");
   if (k !== ultK) { ultK = k; dibujar(t); m.terrain?.tileManager.freeRtt(); src.play(); m.once("render", () => src.pause()); m.triggerRepaint(); }
   tabla(t); }
 
@@ -107,12 +128,12 @@ const munEn = (x, y) => D.mun?.find(q => x >= q.b[0] && x <= q.b[2] && y >= q.b[
 function formar(k){ forma = k; for (const x of $("#climaF").querySelectorAll("button")) { x.classList.toggle("on", x.dataset.forma === k); x.setAttribute("aria-pressed", x.dataset.forma === k); } pintar(o.t()); }
 
 function iniciar(mapa){
-  m = mapa; const S = $("#climaS"), ops = [["", "Ninguna"], D.temp && ["temp", "Temperatura"], D.lluvia && ["lluvia", "Lluvia"], D.fwi && ["fwi", "FWI"], D.antes && ["antes", "Lluvia 90 días antes"]].filter(Boolean); if (ops.length < 2) { S.hidden = true; return; } S.hidden = false;
+  m = mapa; const S = $("#climaS"), ops = [["", "Ninguna"], D.temp && ["temp", "Temperatura"], D.lluvia && ["lluvia", "Lluvia"], D.fwi && ["fwi", "FWI"], D.antes && ["antes", "Lluvia 90 días antes"], D.humo && ["humo", "Humo"]].filter(Boolean); if (ops.length < 2) { S.hidden = true; return; } S.hidden = false;
   lienzo = document.createElement("canvas"); const L = matchMedia("(max-width:900px)").matches ? 700 : 1190; lienzo.width = L; lienzo.height = Math.round(L * 1.486); g = lienzo.getContext("2d");
   const seg = ops.map(([k, n]) => `<button type="button" data-clima="${k}" aria-pressed="${!k}"${k ? "" : ' class="on"'}>${n}</button>`).join(""); $("#climaB").innerHTML = seg;
-  $("#climaH").innerHTML = [D.temp && "<b>Temperatura</b>: ERA5-Land, cada hora y cada 9 km.", D.lluvia && "<b>Lluvia</b>: CHIRPS, total de cada día, cada 5,5 km.", D.fwi && "<b>FWI</b>: índice meteorológico de peligro de incendio. Suma calor, sequedad, viento y falta de lluvia; dice qué tan fácil prende y se extiende un fuego ese día, no dónde hay uno. Lo calcula el ECMWF cada 8 km y lo publica GWIS (Copernicus)."].filter(Boolean).join(" ");
+  $("#climaH").innerHTML = [D.temp && "<b>Temperatura</b>: ERA5-Land, cada hora y cada 9 km.", D.lluvia && "<b>Lluvia</b>: CHIRPS, total de cada día, cada 5,5 km.", D.fwi && "<b>FWI</b>: índice meteorológico de peligro de incendio. Suma calor, sequedad, viento y falta de lluvia; dice qué tan fácil prende y se extiende un fuego ese día, no dónde hay uno. Lo calcula el ECMWF cada 8 km y lo publica GWIS (Copernicus).", D.humo && "<b>Humo</b>: fotos reales del satélite GOES-19 (NOAA), cada 10 o 20 minutos, solo de día. Cada punto mide cerca de 1 km. Lo despejado es transparente. Mientras se ve el humo se ocultan el viento y las etiquetas de los incendios."].filter(Boolean).join(" ");
   S.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; const q = b.dataset; if (q.clima != null) poner(q.clima); else if (q.forma) formar(q.forma); });
   if (D.mun) { $("#climaM").hidden = false; $("#climaM").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; if (b.dataset.ord) orden = b.dataset.ord; else if (b.dataset.mun) return elegir(b.dataset.mun, true); else if (b.id === "cmV") todos = !todos; tabla(o.t()); }); }
   tabla(o.t()); }
-return {cargar, iniciar, pintar, poner, formar, ventana, elegir, en, mmEn, munEn, get capa(){ return capa; }, get porMun(){ return forma === "mun" && capa && capa !== "fwi"; }, get tiene(){ return D; }};
+return {cargar, iniciar, pintar, poner, formar, ventana, elegir, en, mmEn, munEn, get capa(){ return capa; }, get porMun(){ return forma === "mun" && capa && capa !== "fwi" && capa !== "humo"; }, get tiene(){ return D; }};
 })();

@@ -159,7 +159,7 @@ details ul,details ol{padding-left:18px;margin:6px 0;font-size:13px}
   .mapwrap{flex:none;height:58svh}
   #side{width:auto;border-left:0;overflow:visible}
   .emb{left:8px;top:8px;width:66px;height:66px;border-radius:9px}
-  .leyc{left:auto;right:8px;bottom:auto;top:136px;width:150px;padding:6px 8px;font-size:11px}.leyc em{display:none}.s2m{bottom:54px;font-size:12px}
+  .leyc{left:auto;right:8px;bottom:54px;width:150px;padding:6px 8px;font-size:11px}.leyc em{display:none}.s2m{bottom:54px;font-size:12px}
   .reloj{left:80px;top:8px;padding:7px 10px;min-width:0}.reloj .h{font-size:23px}.reloj .m{font-size:12px;gap:0 10px}
   .leyv{display:none}.dato{font-size:11px;padding:2px 6px}
   .rosa{left:8px;top:136px;width:78px;padding:6px;font-size:11px}.rosa svg{width:46px;height:46px}
@@ -218,10 +218,11 @@ details ul,details ol{padding-left:18px;margin:6px 0;font-size:13px}
     <section id="centro"><h2>Tiempo atmosférico en el centro del mapa</h2><div class="met" id="met"></div>
       <canvas id="cl"></canvas><div class="ley"><span><i style="background:#d9480f"></i>Temperatura (°C)</span><span><i style="background:#1971c2"></i>Humedad relativa (%)</span><span><i style="background:#2b8a3e"></i>Viento general (km/h)</span></div>
       <p class="hint" id="clh"></p></section>
-    <section id="climaS" hidden><h2>Clima</h2>
+    <section id="climaS" hidden><h2>Clima y humo</h2>
       <p style="margin-bottom:6px"><b>Capa sobre el mapa.</b> Cambia con la fecha de la barra de tiempo.</p>
       <span class="seg" id="climaB"></span>
       <span class="seg" id="climaF" hidden style="margin-top:6px"><button type="button" class="on" data-forma="mapa" aria-pressed="true">Mapa continuo</button><button type="button" data-forma="mun" aria-pressed="false">Por municipio</button></span>
+      <p id="humoP" hidden style="margin:10px 0 6px">El día con más fuego fue el 10 de agosto y el humo se ve salir hacia el norte. <button type="button" class="btn" id="verHumo" style="margin-top:6px">▶ Ver el humo del 10 de agosto</button></p>
       <p class="hint" id="climaH"></p>
       <div id="climaM" hidden><h3>Por municipio</h3><p class="hint" style="margin:0 0 4px">Toque un municipio para ver su detalle, o un título para ordenar.</p>
         <div id="cmD" hidden></div><table id="cmT"></table><button type="button" class="btn" id="cmV" style="margin-top:8px"></button></div></section>
@@ -257,7 +258,7 @@ details ul,details ol{padding-left:18px;margin:6px 0;font-size:13px}
 <script src="limites-tolima.js"></script>
 <script src="relieve.js?v=1"></script>
 <script src="simulacion-mapa.js?v=2"></script>
-<script src="simulacion-clima.js?v=2"></script>
-<script src="simulacion-incendio.js?v=8"></script>
+<script src="simulacion-clima.js?v=3"></script>
+<script src="simulacion-incendio.js?v=9"></script>
 </body>
 </html>
