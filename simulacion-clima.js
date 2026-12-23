@@ -10,7 +10,7 @@ const $ = s => document.querySelector(s), nf = (v, d = 0) => v == null || !isFin
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), clamp = (x, a, b) => Math.min(b, Math.max(a, x)), mez = (a, b, k) => a + (b - a) * k;
 // escalas: [valor, color, opacidad]. Lluvia: por debajo de 1 mm no se pinta
 const ESC = {temp:[[2, "#3b4f9c", .72], [10, "#5f9bd0", .7], [16, "#a9d3dc", .66], [22, "#f7ecb0", .66], [27, "#f6b75f", .7], [32, "#e0672f", .74], [37, "#a01c1f", .8]],
-  lluvia:[[0, "#cfe6fb", 0], [1, "#bcdcf7", .35], [5, "#7db8ea", .62], [15, "#3a83cf", .74], [30, "#2351a3", .8], [60, "#3b1f78", .86]]};
+  lluvia:[[0, "#cfe6fb", 0], [0.5, "#bcdcf7", .35], [2.5, "#7db8ea", .62], [7.5, "#3a83cf", .74], [15, "#2351a3", .8], [30, "#3b1f78", .86]]};
 const FWI = [["#9cffc0", "Bajo", "menos de 11"], ["#cde24e", "Moderado", "11 a 21"], ["#e6ac00", "Alto", "21 a 38"], ["#d97010", "Muy alto", "38 a 50"], ["#ad060e", "Extremo", "50 a 70"], ["#3a0015", "Muy extremo", "más de 70"]];
 const rgb = h => [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16)), TAB = {};
 for (const k in ESC) { const E = ESC[k], a = E[0][0], b = E.at(-1)[0], T = new Uint8ClampedArray(256 * 4); for (let i = 0; i < 256; i++) { const v = a + (b - a) * i / 255, j = clamp(E.findIndex(q => q[0] >= v), 1, E.length - 1), [p, q] = [E[j - 1], E[j]], f = clamp((v - p[0]) / (q[0] - p[0]), 0, 1), c = rgb(p[1]).map((x, n) => mez(x, rgb(q[1])[n], f)); T.set([...c, 255 * mez(p[2], q[2], f)], i * 4); } TAB[k] = {T, a, b}; }
@@ -73,11 +73,12 @@ function leyenda(){
   const L = $("#leyc"); L.hidden = !capa; if (!capa) return;
   const barra = k => { const {T} = TAB[k], c = []; for (let i = 0; i <= 10; i++) { const q = Math.round(i * 25.5) * 4; c.push(`rgb(${T[q]},${T[q + 1]},${T[q + 2]})`); } return `linear-gradient(90deg,${c})`; };
   L.innerHTML = capa === "fwi" ? `<b>Índice FWI del día</b>, <span id="leyd"></span><ul>${FWI.map(([c, n, r]) => `<li><i style="background:${c}"></i>${n}<em>${r}</em></li>`).join("")}</ul>`
-    : `<b>${capa === "temp" ? "Temperatura del aire (°C)" : "Lluvia del día (mm)"}</b>, <span id="leyd"></span><i class="bc" style="background:${barra(capa)}"></i><span class="nu">${(capa === "temp" ? [2, 14, 25, 37] : [0, 20, 40, "60+"]).map(v => `<b>${v}</b>`).join("")}</span>`; }
+    : `<b>${capa === "temp" ? "Temperatura del aire (°C)" : "Lluvia del día (mm)"}</b>, <span id="leyd"></span><i class="bc" style="background:${barra(capa)}"></i><span class="nu">${(capa === "temp" ? [2, 14, 25, 37] : [0, 10, 20, "30+"]).map(v => `<b>${v}</b>`).join("")}</span>`; }
 function pintar(t){   // se llama en cada refresco del reloj: redibuja solo si el dato cambió
   if (!capa) { tabla(t); return; } const d = $("#leyd"), f = o.fecha(t), x = capa === "temp" ? o.cuando(t) : o.dia(f); if (d && d.textContent !== x) d.textContent = x;
+  // con relieve, el suelo ya pintado se guarda: sin freeRtt la capa no cambiaría hasta mover el mapa
   const k = capa + forma + (mun?.n || "") + (capa === "temp" ? Math.floor(t / 15) : indDia(t)) + (D.fwi?.im.complete || "");
-  if (k !== ultK) { ultK = k; dibujar(t); src.play(); m.once("render", () => src.pause()); m.triggerRepaint(); }
+  if (k !== ultK) { ultK = k; dibujar(t); m.terrain?.tileManager.freeRtt(); src.play(); m.once("render", () => src.pause()); m.triggerRepaint(); }
   tabla(t); }
 
 // ---------- tabla y detalle ----------
