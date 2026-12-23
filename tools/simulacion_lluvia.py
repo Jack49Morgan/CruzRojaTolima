@@ -37,11 +37,11 @@ def pesos(ev, mun):
 
 
 def baja(u):
-    for i in range(3):
+    for i in range(6):
         try:
-            with urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "Mozilla/5.0 (compatible; open-data-script)"}), timeout=120) as r: return r.read()
+            with urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "Mozilla/5.0 (compatible; open-data-script)"}), timeout=300) as r: return r.read()
         except Exception as e:  # noqa: BLE001
-            if i == 2: print("sin dato", u, e, file=sys.stderr, flush=True); return None
+            if i == 5: print("sin dato", u, e, file=sys.stderr, flush=True); return None
             time.sleep(8 * (i + 1))
 
 
@@ -61,27 +61,31 @@ def recorte(d0, d1, c0, c1, r0, r1):
     return {d: {cel[j][i]: a[k, j, i] for j in range(a.shape[1]) for i in range(a.shape[2])} for k, d in enumerate(dias)}
 
 
-def periodo(d0, d1, P):
-    """{día: lluvia} entre dos fechas; None si al día le falta alguna celda"""
-    X = recorte(d0, d1, min(c for c, _ in P), max(c for c, _ in P), min(r for _, r in P), max(r for _, r in P)); o = {}
-    for n in range((d1 - d0).days + 1):
-        d = d0 + dt.timedelta(n); v = [X.get(d, {}).get(k, -1) for k in P]
-        o[d] = None if min(v) < 0 else sum(x * w for x, w in zip(v, P.values()))
+def leer(PP, a, evs):
+    """{evento: lluvia de los 9 bloques de 10 días} de un año, con una sola petición (IRI tarda más de un minuto en cada una)"""
+    K = [k for e in evs for k in PP[e]]; dia = {e: dt.date(a, EVENTOS[e][0].month, EVENTOS[e][0].day) for e in evs}
+    X = recorte(min(dia.values()) - dt.timedelta(90), max(dia.values()) - dt.timedelta(1), min(c for c, _ in K), max(c for c, _ in K), min(r for _, r in K), max(r for _, r in K)); o = {}
+    for e in evs:
+        v = []
+        for k in range(90):  # None si al día le falta alguna celda
+            q = [X.get(dia[e] - dt.timedelta(90 - k), {}).get(c, -1) for c in PP[e]]; v.append(None if min(q) < 0 else float(sum(x * w for x, w in zip(q, PP[e].values()))))
+        o[e] = [None if None in v[i:i + 10] else sum(v[i:i + 10]) for i in range(0, 90, 10)]
+        print(e, a, o[e] if None in o[e] else [round(x, 1) for x in o[e]], flush=True)
     return o
 
 
 def main():
-    for ev, (ini, mun) in EVENTOS.items():
-        P = pesos(ev, mun); B = {}
-        for a in [ini.year, *range(1991, 2021)]:
-            d0 = dt.date(a, ini.month, ini.day); V = periodo(d0 - dt.timedelta(90), d0 - dt.timedelta(1), P)
-            v = [V[d0 - dt.timedelta(90 - k)] for k in range(90)]
-            B[a] = [None if None in v[i:i + 10] else sum(v[i:i + 10]) for i in range(0, 90, 10)]; print(ev, a, B[a], flush=True)
-            if a == ini.year and None in B[a]: break
-        if None in B[ini.year]: print("faltan días del año del incendio: no se escribe", file=sys.stderr); continue
+    PP = {ev: pesos(ev, mun) for ev, (_, mun) in EVENTOS.items()}; T = {ev: {} for ev in EVENTOS}
+    for ev, (ini, _) in EVENTOS.items(): T[ev][ini.year] = leer(PP, ini.year, [ev])[ev]
+    evs = [e for e in EVENTOS if None not in T[e][EVENTOS[e][0].year]]
+    if not evs: sys.exit("faltan días en los años de los incendios")
+    for a in range(1991, 2021):
+        for e, b in leer(PP, a, evs).items(): T[e][a] = b
+    for ev in evs:
+        ini, mun = EVENTOS[ev]; P, B = PP[ev], T[ev]
         ref = [[B[a][i] for a in range(1991, 2021) if B[a][i] is not None] for i in range(9)]
         print(ev, len(P), "celdas", B[ini.year], [len(x) for x in ref])
-        if min(map(len, ref)) < 28: print("incompleto: no se escribe", file=sys.stderr); continue
+        if min(map(len, ref)) < 30: print("incompleto: no se escribe", file=sys.stderr); continue
         o = {"fuente": "CHIRPS v2.0 diario, 0,05° (Climate Hazards Center, UCSB)", "ini": ini.isoformat(), "zona": mun, "celdas": len(P), "mm": [round(x, 1) for x in B[ini.year]],
              "normal": [round(sum(x) / len(x), 1) for x in ref], "total": round(sum(B[ini.year]), 1), "normal_total": round(sum(sum(x) / len(x) for x in ref), 1),
              "anios": sorted(round(sum(B[a]), 1) for a in range(1991, 2021) if None not in B[a])}
