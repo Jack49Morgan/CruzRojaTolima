@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="copyright" content="© 2026 Cruz Roja Colombiana, Seccional Tolima. Todos los derechos reservados.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Pronósticos · SAT Tolima</title>
+<meta name="theme-color" content="#c8102e">
+<meta name="robots" content="noindex">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="vendor/supabase-2.118.0.min.js"></script>
+<script src="incstore.js?v=44"></script>
+<style>
+:root{
+  --bg:#f4f6f5; --panel:#fff; --fg:#17221f; --muted:#5c6b66; --line:#d6dcda;
+  --red:#c8102e; --navy:#0b2a5b; --ok:#2f8f6b; --bad:#b83a3a; --warn:#e2b100; --hl:#fff1b8;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root{--bg:#101615; --panel:#18201e; --fg:#e6ece9; --muted:#9aaaa4; --line:#2f3b38; --navy:#8fb0e8; --ok:#4fbf92; --bad:#ef7b7b; --hl:#4a4113; color-scheme:dark}
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.4 var(--sans)}
+header{background:var(--red);color:#fff;padding:max(8px,env(safe-area-inset-top)) 12px 8px;border-bottom:4px solid #0b2a5b;display:flex;gap:10px;align-items:center;position:sticky;top:0;z-index:5}
+header .t{flex:1;min-width:0}
+header h1{margin:0;font-size:17px;font-weight:600}
+header .sub{font-size:12.5px;opacity:.92}
+header .btn{background:rgba(255,255,255,.15);border-color:rgba(255,255,255,.5);color:#fff}
+.btn{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--panel);color:var(--fg);border-radius:8px;padding:7px 11px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+.btn.pri{background:var(--navy);border-color:var(--navy);color:#fff}
+@media (prefers-color-scheme: dark){ .btn.pri{color:#0b1a33} }
+.btn:disabled{opacity:.5;cursor:default}
+main{max-width:1000px;margin:0 auto;padding:12px}
+.note{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--warn);border-radius:8px;padding:9px 12px;font-size:13.5px;margin:0 0 12px}
+.muted{color:var(--muted)} .small{font-size:13px}
+input,select{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:7px 9px;max-width:100%}
+label.ck{display:inline-flex;gap:6px;align-items:center;font-size:14px;white-space:nowrap}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:12px}
+.tabs button{font:inherit;font-size:14.5px;font-weight:600;padding:10px 14px;border:0;background:none;color:var(--muted);cursor:pointer;border-bottom:3px solid transparent}
+.tabs button.on{color:var(--fg);border-bottom-color:var(--red)}
+.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.tools input[type=search]{flex:1;min-width:200px}
+.count{font-size:13px;color:var(--muted)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.chip{font:inherit;font-size:13px;padding:5px 10px;border-radius:99px;border:1px solid var(--line);background:var(--panel);color:var(--fg);cursor:pointer}
+.chip.on{background:var(--navy);border-color:var(--navy);color:#fff}
+@media (prefers-color-scheme: dark){ .chip.on{color:#0b1a33} }
+.chip .n{opacity:.7;margin-left:4px}
+/* pronósticos: one blue, light to dark = more probability */
+:root{--p0:#eef3f8;--p1:#c5daf0;--p2:#8cb8e2;--p3:#4a8cc9;--p4:#1c5c9c;--pi:#17221f;--pw:#fff;--sin:#d9dddb}
+@media (prefers-color-scheme: dark){ :root{--p0:#1d2a36;--p1:#254766;--p2:#2f6a9c;--p3:#5a9bd3;--p4:#a9d0f2;--pi:#e6ece9;--pw:#0b1a28;--sin:#39433f} }
+.box{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:14px}
+.box h2{margin:0 0 4px;font-size:16px} .box p{margin:6px 0}
+.tools label{display:grid;gap:2px;font-size:12.5px;color:var(--muted)}
+.dos{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}
+#mapa{height:470px;border-radius:8px;background:var(--bg);z-index:0}
+.ley{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12.5px;margin-top:8px}
+.ley i{display:inline-block;width:14px;height:14px;border-radius:3px;border:1px solid var(--line);vertical-align:-2px;margin-right:4px}
+.rol{overflow:auto;max-height:510px} .rol.libre{max-height:none}
+table{border-collapse:separate;border-spacing:2px;width:100%;font-size:13.5px;font-variant-numeric:tabular-nums}
+th{font-size:12.5px;font-weight:600;color:var(--muted);text-align:right;padding:4px 6px;position:sticky;top:0;background:var(--panel);z-index:1;vertical-align:bottom}
+th:first-child,td:first-child{text-align:left}
+td{text-align:right;padding:5px 6px}
+td.c{border-radius:4px;text-align:center}
+.c0{background:var(--p0)} .c1{background:var(--p1)} .c2{background:var(--p2);color:#0b1a28} .c3{background:var(--p3);color:#fff} .c4{background:var(--p4);color:var(--pw)} .cx{background:var(--sin);color:var(--muted)}
+@media (prefers-color-scheme: dark){ .c2{color:#fff} .c3{color:#0b1a28} }
+tr[data-m]{cursor:pointer} tr[data-m]:hover td:first-child{text-decoration:underline} tr.sel td:first-child{font-weight:700}
+button.mu{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}
+.mejor{font-weight:700} .mejor::before{content:"★ ";color:var(--red)}
+.rg{position:relative;height:14px;min-width:96px;background:var(--bg);border-radius:4px}
+.rg b{position:absolute;top:4px;height:6px;border-radius:3px;background:var(--p3)}
+.rg i{position:absolute;top:0;width:3px;height:14px;background:var(--fg);border-radius:1px}
+.leaflet-tooltip{font:12.5px/1.35 var(--sans);background:var(--panel);color:var(--fg);border-color:var(--line)}
+@media (max-width:760px){ .dos{grid-template-columns:minmax(0,1fr)} #mapa{height:380px} header .sub{display:none} .tabs button{flex:1;padding:10px 4px} }
+</style>
+</head>
+<body>
+<header>
+  <div class="t"><h1>🔮 Pronósticos</h1><div class="sub">Modelos de lluvia con inteligencia artificial, comparados con lo que miden las estaciones · en prueba</div></div>
+  <a class="btn" href="index.html">← Tablero</a>
+</header>
+<main>
+  <div id="authbox" hidden></div>
+  <div id="app" hidden>
+    <div id="aviso" class="note" hidden></div>
+    <div class="tabs" role="tablist">
+      <button class="on" data-tab="prob" role="tab">Lluvia por municipio</button>
+      <button data-tab="marc" role="tab">🏁 Marcador</button>
+      <button data-tab="info" role="tab">Los modelos</button>
+    </div>
+
+    <section id="p-prob">
+      <div class="tools">
+        <label>Modelo<select id="mod"></select></label>
+        <label>Día<select id="dia"></select></label>
+        <label>Probabilidad de<select id="umb"></select></label>
+      </div>
+      <div class="dos">
+        <div class="box"><h2 id="tmapa"></h2><div id="mapa"></div><div class="ley" id="ley"></div><p class="small muted" id="cuando"></p></div>
+        <div class="box"><h2 id="ttabla"></h2><p class="small muted">Toque un municipio para ver sus 7 días.</p><div class="rol"><table id="tabla"></table></div></div>
+      </div>
+      <div class="box" id="det" hidden></div>
+    </section>
+
+    <section id="p-marc" hidden>
+      <div class="tools">
+        <label>Pronóstico hecho<select id="pla"><option value="1">la misma mañana</option><option value="2">1 día antes</option><option value="3">2 días antes</option></select></label>
+        <label>Días<select id="per"><option value="30">Últimos 30</option><option value="90">Últimos 90</option><option value="">Todos</option></select></label>
+        <label>Lluvia que cuenta como evento<select id="ume"></select></label>
+      </div>
+      <div class="box"><h2>¿Cuál acierta más en el Tolima?</h2><p id="res"></p><div class="rol libre"><table id="marc"></table></div><div id="notam" class="small muted"></div></div>
+      <div class="box"><h2>Día por día</h2><p class="small muted">Promedio de las estaciones, en mm: lo que dijo cada uno y lo que se midió.</p><div class="rol"><table id="diario"></table></div></div>
+    </section>
+
+    <section id="p-info" hidden>
+      <div class="box"><h2>Qué se compara</h2><div class="rol libre"><table id="tmod"></table></div></div>
+      <div class="box"><h2>Cómo leerlo</h2>
+        <p><b>El día de lluvia</b> va de 7:00 a.m. a 7:00 a.m. del día siguiente, como el pronóstico del IDEAM, y lleva la fecha en que empieza.</p>
+        <p><b>La probabilidad</b> es cuántas versiones del modelo llegan a esa lluvia. Si 13 de 51 versiones pasan de 30 mm, es 25 %. No está corregida para el Tolima: el marcador muestra si se puede creer.</p>
+        <p><b>Cada cuadro de estos modelos mide unos 25 km.</b> Municipios vecinos pueden salir iguales, y un aguacero sobre una sola quebrada no se ve. Se toma el cuadro donde queda el centro del municipio, o la estación.</p>
+        <p><b>Lo medido</b> son las estaciones del IDEAM en datos.gov.co. Un día solo cuenta si la estación mandó al menos 130 de sus 144 lecturas.</p>
+        <p><b>El IDEAM tiene ventaja:</b> publica hacia las 12:30, cuando el día de lluvia ya lleva más de 5 horas. Los demás se guardan en la mañana. Por eso solo entra en «la misma mañana».</p>
+        <p>Esta página no reemplaza los avisos ni las alertas del IDEAM.</p>
+        <p class="small muted">Fuentes: modelos por <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0) · <a href="https://www.ideam.gov.co/nuestra-entidad/servicio-de-pronosticos-y-alertas" target="_blank" rel="noopener">IDEAM · OSPA</a> · <a href="https://www.datos.gov.co/d/s54a-sgyg" target="_blank" rel="noopener">datos.gov.co</a>.</p>
+      </div>
+    </section>
+  </div>
+</main>
+<script>
+"use strict";
+const $ = s => document.querySelector(s), esc = IncUtil.esc;
+// written by tools/pronosticos.py (.github/workflows/pronosticos.yml); the numbers are public, only the page is restricted
+const DATOS = "https://raw.githubusercontent.com/jack49morgan/cruzrojatolima/datos-pronosticos/";
+const MOD = {
+  aifs:{n:"ECMWF AIFS", q:"Centro Europeo", t:"Inteligencia artificial"},
+  wn2:{n:"WeatherNext 2", q:"Google", t:"Inteligencia artificial"},
+  aigefs:{n:"AIGFS", q:"NOAA (Estados Unidos)", t:"Inteligencia artificial"},
+  ifs:{n:"ECMWF IFS", q:"Centro Europeo", t:"Modelo físico, como referencia"},
+  tablero:{n:"Tablero actual", q:"Open-Meteo", t:"El pronóstico que ya usa el tablero"},
+  ideam:{n:"IDEAM", q:"IDEAM · OSPA", t:"Mapa que edita el meteorólogo de turno"}};
+const MINDIAS = 15, MINEV = 10;     // below this the scoreboard names no winner
+let PRO = null, HIS = null, GEO = null, MAPA = null, CAPA = null, MUN = "Ibagué", UM = [1, 10, 30, 50];
+
+const num = (v, d = 1) => v == null || !isFinite(v) ? "–" : v.toLocaleString("es-CO", {minimumFractionDigits:d, maximumFractionDigits:d});
+const SEM = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
+const mas = (iso, n) => new Date(Date.parse(iso + "T00:00Z") + n * 864e5).toISOString().slice(0, 10);
+const dm = iso => `${SEM[new Date(iso + "T00:00Z").getUTCDay()]} ${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+const cuando = iso => iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)} ${iso.slice(11, 16)}` : "–";
+const cls = p => p == null ? "cx" : p < 10 ? "c0" : p < 30 ? "c1" : p < 50 ? "c2" : p < 70 ? "c3" : "c4";
+const CLN = [["c0", "menos de 10 %"], ["c1", "10 a 29 %"], ["c2", "30 a 49 %"], ["c3", "50 a 69 %"], ["c4", "70 % o más"], ["cx", "sin dato"]];
+const opc = (sel, xs) => { const v = $(sel).value; $(sel).innerHTML = xs.map(([k, t]) => `<option value="${esc(k)}">${esc(t)}</option>`).join(""); if (xs.some(x => String(x[0]) === v)) $(sel).value = v; };
+// rain-day date the page starts at: the one running now in Colombia
+const hoyLluvia = () => new Date(Date.now() - 12 * 3600e3).toISOString().slice(0, 10);
+
+// ---- 1. rain per municipio. A summary is [mean, p10, p90, % at each threshold…]; the day is looked up by date, so an old file never passes for today
+const de = (m, mun, dia) => { const x = PRO.modelos[m]; if (!x) return null; const i = Math.round((Date.parse(dia) - Date.parse(x.desde)) / 864e5); return x.mun[mun]?.[i] ?? null; };
+const conProb = () => Object.keys(MOD).filter(m => PRO.modelos[m]?.miembros > 1);
+function pintarProb(){
+  const m = $("#mod").value, dia = $("#dia").value, k = +$("#umb").value, u = UM[k], p = (mo, mu) => de(mo, mu, dia)?.[3 + k] ?? null;
+  $("#tmapa").textContent = `${MOD[m].n}: ${u} mm o más, ${dm(dia)}`;
+  $("#ttabla").textContent = `Todos los modelos: ${u} mm o más`;
+  const x = PRO.modelos[m];
+  $("#cuando").textContent = `${x.miembros} versiones de este modelo. Descargado el ${cuando(x.en)}. Día de lluvia: 7:00 a.m. a 7:00 a.m.`;
+  const st = getComputedStyle(document.documentElement), col = c => st.getPropertyValue(c === "cx" ? "--sin" : "--p" + c[1]).trim();
+  CAPA.eachLayer(l => { const n = l.feature.properties.n, v = p(m, n), d = de(m, n, dia);
+    l.setStyle({fillColor:col(cls(v)), fillOpacity:1, color:n === MUN ? st.getPropertyValue("--red") : st.getPropertyValue("--muted"), weight:n === MUN ? 3 : .7});
+    if (n === MUN) l.bringToFront();
+    l.setTooltipContent(`<b>${esc(n)}</b><br>${v == null ? "sin dato" : `${v} % de llegar a ${u} mm<br>promedio ${num(d[0])} mm`}`); });
+  const ms = conProb(), filas = Object.keys(GEO.puntos).map(n => ({n, v:ms.map(mo => p(mo, n))}));
+  filas.sort((a, b) => Math.max(...b.v.map(v => v ?? -1)) - Math.max(...a.v.map(v => v ?? -1)) || a.n.localeCompare(b.n, "es"));
+  $("#tabla").innerHTML = `<thead><tr><th>Municipio</th>${ms.map(mo => `<th>${esc(MOD[mo].n)}</th>`).join("")}</tr></thead><tbody>`
+    + filas.map(f => `<tr data-m="${esc(f.n)}" class="${f.n === MUN ? "sel" : ""}"><td><button class="mu">${esc(f.n)}</button></td>${f.v.map(v => `<td class="c ${cls(v)}">${v == null ? "–" : v + " %"}</td>`).join("")}</tr>`).join("") + "</tbody>";
+  pintarDet();
+}
+function pintarDet(){
+  const ds = [...$("#dia").options].map(o => o.value), ms = Object.keys(MOD).filter(m => PRO.modelos[m]);
+  const max = Math.max(10, ...ms.flatMap(m => ds.map(d => de(m, MUN, d)?.[2] ?? 0)));
+  $("#det").hidden = false;
+  $("#det").innerHTML = `<h2>${esc(MUN)}, próximos días</h2><p class="small muted">Lluvia del día en mm. La raya es el promedio; la barra va de lo que casi todas las versiones superan a lo que casi ninguna pasa (del 10 % al 90 %). Todas usan la misma escala, de 0 a ${num(max, 0)} mm.</p>
+    <div class="rol libre"><table><thead><tr><th>Modelo</th>${ds.map(d => `<th>${dm(d)}</th>`).join("")}</tr></thead><tbody>`
+    + ms.map(m => `<tr><td>${esc(MOD[m].n)}</td>${ds.map(d => { const x = de(m, MUN, d); if (!x) return "<td>–</td>";
+      const w = v => (100 * v / max).toFixed(1), uno = PRO.modelos[m].miembros < 2;
+      return `<td title="${uno ? "" : `del 10 % al 90 %: ${num(x[1])} a ${num(x[2])} mm`}">${num(x[0])}${uno ? "" : ` <span class="small muted">(${num(x[1], 0)}–${num(x[2], 0)})</span>`}<div class="rg">${uno ? "" : `<b style="left:${w(x[1])}%;width:${Math.max(1, w(x[2]) - w(x[1]))}%"></b>`}<i style="left:min(${w(x[0])}%,calc(100% - 3px))"></i></div></td>`; }).join("")}</tr>`).join("") + "</tbody></table></div>";
+}
+
+// ---- 2. scoreboard. A station-day only counts when every compared forecast and the measurement exist, so all are judged on the same rain
+function pares(plazo, desde){
+  const nombres = Object.keys(MOD).filter(m => m !== "ideam" || plazo === "1"), dias = Object.entries(HIS.dias).filter(([d]) => !desde || d >= desde);
+  const val = (x, m, e) => m === "ideam" ? (x.ideam?.v[e] == null ? null : [x.ideam.v[e]]) : x.pron?.[plazo]?.[m]?.[e] ?? null;
+  // a forecast enters once it has any scored day; before that it is listed as waiting and does not hold back the others
+  const entra = nombres.filter(m => dias.some(([, x]) => x.obs && Object.keys(x.obs).some(e => val(x, m, e))));
+  const out = [];
+  for (const [d, x] of dias) for (const e in x.obs || {}) {
+    const f = entra.map(m => val(x, m, e)); if (f.length && f.every(Boolean)) out.push({d, e, o:x.obs[e], f}); }
+  return {entra, faltan:nombres.filter(m => !entra.includes(m)), ps:out};
+}
+function pintarMarc(){
+  const plazo = $("#pla").value, per = +$("#per").value, k = +$("#ume").value, u = UM[k];
+  const {entra, faltan, ps} = pares(plazo, per ? mas(hoyLluvia(), -per) : "");
+  const nd = new Set(ps.map(p => p.d)).size, ev = ps.filter(p => p.o >= u).length;
+  if (!ps.length) { $("#res").textContent = "Todavía no hay días completos para comparar. El primer resultado sale unos dos días después de guardar el primer pronóstico, cuando el IDEAM termina de publicar las lecturas."; $("#marc").innerHTML = $("#notam").innerHTML = $("#diario").innerHTML = ""; return; }
+  const F = entra.map((m, i) => { let ea = 0, se = 0, br = 0, av = 0, ac = 0; const prob = ps.every(p => p.f[i].length > 1) && m !== "tablero";
+    for (const p of ps) { const f = p.f[i][0], si = p.o >= u; ea += Math.abs(f - p.o); se += f - p.o;
+      if (f >= u) { av++; if (si) ac++; } if (prob) br += (p.f[i][1 + k] / 100 - si) ** 2; }
+    const n = ps.length; return {m, ea:ea / n, se:se / n, br:prob ? br / n : null, av, ac}; }).sort((a, b) => a.ea - b.ea);
+  const listo = nd >= MINDIAS && ev >= MINEV, mb = Math.min(...F.map(f => f.br ?? Infinity));
+  $("#res").innerHTML = listo ? `Con ${nd} días y ${ps.length} mediciones, el de menor error es <b>${esc(MOD[F[0].m].n)}</b> (${num(F[0].ea)} mm en promedio). Mire también si avisó las lluvias fuertes.`
+    : `<b>Aún no hay ganador.</b> Van ${nd} días comparados y ${ev} lluvias de ${u} mm o más; se necesitan al menos ${MINDIAS} días y ${MINEV} lluvias.`;
+  $("#marc").innerHTML = `<thead><tr><th>Pronóstico</th><th>Error promedio (mm)</th><th>Se pasa o se queda corto (mm)</th><th>Lluvias de ${u} mm avisadas</th><th>Avisos falsos</th><th>Error de la probabilidad</th></tr></thead><tbody>`
+    + F.map(f => `<tr><td>${esc(MOD[f.m].n)}</td><td class="${listo && f === F[0] ? "mejor" : ""}">${num(f.ea)}</td><td>${f.se > 0 ? "+" : ""}${num(f.se)}</td><td>${ev ? `${f.ac} de ${ev}` : "–"}</td><td>${f.av ? `${f.av - f.ac} de ${f.av}` : "0"}</td><td class="${listo && f.br != null && f.br === mb ? "mejor" : ""}">${num(f.br, 3)}</td></tr>`).join("") + "</tbody>";
+  $("#notam").innerHTML = `<p>Un aviso cuenta cuando el promedio del modelo llega a ${u} mm en la estación. Los promedios de muchas versiones casi nunca llegan a lluvias muy fuertes; para esas mire el error de la probabilidad (puntaje de Brier: 0 es perfecto, menos es mejor).</p>`
+    + `<p>Todos se miden con las mismas estaciones y días (${ps.length} mediciones). Las estaciones miden un punto y los modelos un cuadro de 25 km, así que ninguno llega a error cero.</p>`
+    + (faltan.length ? `<p>Todavía sin días para comparar: ${faltan.map(m => esc(MOD[m].n)).join(", ")}.</p>` : "") + (plazo !== "1" ? "<p>El mapa del IDEAM solo cubre 24 horas, por eso no aparece aquí.</p>" : "");
+  const ds = [...new Set(ps.map(p => p.d))].sort().reverse();
+  $("#diario").innerHTML = `<thead><tr><th>Día</th><th>Medido</th>${entra.map(m => `<th>${esc(MOD[m].n)}</th>`).join("")}<th>Estación con más lluvia</th></tr></thead><tbody>` + ds.map(d => { const q = ps.filter(p => p.d === d), pr = g => num(q.reduce((a, p) => a + g(p), 0) / q.length), mx = q.reduce((a, p) => p.o > a.o ? p : a);
+    return `<tr><td>${dm(d)}</td><td><b>${pr(p => p.o)}</b></td>${entra.map((m, i) => `<td>${pr(p => p.f[i][0])}</td>`).join("")}<td>${esc(HIS.estaciones[mx.e]?.n || mx.e)}: ${num(mx.o)}</td></tr>`; }).join("") + "</tbody>";
+}
+function pintarInfo(){
+  $("#tmod").innerHTML = `<thead><tr><th>Pronóstico</th><th>De quién</th><th>Tipo</th><th>Versiones</th><th>Última descarga</th></tr></thead><tbody>` + Object.entries(MOD).map(([m, x]) => { const p = PRO?.modelos[m];
+    const id = Object.values(HIS?.dias || {}).map(d => d.ideam?.en).filter(Boolean).sort().pop();
+    return `<tr><td><b>${esc(x.n)}</b></td><td>${esc(x.q)}</td><td>${esc(x.t)}</td><td>${m === "ideam" ? 1 : p?.miembros ?? "–"}</td><td>${cuando(m === "ideam" ? id : p?.en)}</td></tr>`; }).join("") + "</tbody>";
+}
+
+async function iniciar(){
+  // only the main administrator (Jack) for now: IncStore.esJack() = rpc puede_permisos
+  await IncStore.ready().catch(() => {});
+  const box = $("#authbox"), no = t => { box.hidden = false; box.innerHTML = `<div class="note">${t}</div>`; };
+  if (!IncStore.remote) return no("No hay conexión con el servidor. Esta página necesita internet.");
+  if (!IncStore.user()) { box.hidden = false; return incLoginBox(box, () => location.reload(), "Pronósticos: por ahora solo para el administrador principal. Inicie sesión."); }
+  if (!(await IncStore.esJack().catch(() => false))) return no("Esta página está en prueba y por ahora solo la puede abrir el administrador principal.");
+  const leer = u => fetch(u + "?t=" + Math.floor(Date.now() / 3e5)).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+  try { [PRO, HIS, GEO] = await Promise.all([leer(DATOS + "pronosticos.json"), leer(DATOS + "historia.json"), leer("data/municipios-tolima.json")]); }
+  catch (e) { return no(e.message === "404" ? "Todavía no hay pronósticos guardados. La primera descarga corre sola al publicar la página; vuelva en unos minutos." : "No se pudieron cargar los pronósticos. Revise la conexión y vuelva a intentar."); }
+  $("#app").hidden = false;
+  UM = PRO.umbrales;
+  const av = [], h = (Date.now() - Date.parse(PRO.actualizado)) / 36e5;
+  if (h > 24) av.push(`La última descarga es del ${cuando(PRO.actualizado)}: la tarea diaria no está corriendo.`);
+  if (PRO.fallas?.length) av.push("En la última descarga falló: " + PRO.fallas.map(f => esc(MOD[f.split(":")[0]]?.n || f.split(":")[0])).join(", ") + ". Se muestra lo último que se guardó.");
+  if (av.length) { $("#aviso").hidden = false; $("#aviso").innerHTML = "⚠️ " + av.join(" "); }
+  pintarInfo();
+  opc("#ume", UM.map((u, i) => [i, `${u} mm o más`])); $("#ume").value = "1"; pintarMarc();
+  const ms = conProb(), h0 = hoyLluvia(), dias = [0, 1, 2, 3, 4, 5, 6].map(i => mas(h0, i)).filter(d => ms.some(m => de(m, "Ibagué", d)));
+  if (!ms.length || !dias.length) { $("#p-prob").innerHTML = `<div class="note">No hay pronósticos vigentes para mostrar.</div>`; return; }
+  opc("#mod", ms.map(m => [m, MOD[m].n])); opc("#dia", dias.map((d, i) => [d, d === h0 ? `hoy (${dm(d)})` : dm(d)]));
+  if (dias[1] && new Date(Date.now() - 5 * 3600e3).getUTCHours() >= 12) $("#dia").value = dias[1];      // after midday tomorrow is the useful one
+  opc("#umb", UM.map((u, i) => [i, `${u} mm o más`])); $("#umb").value = "2";
+  $("#ley").innerHTML = CLN.map(([c, t]) => `<span><i class="${c}"></i>${t}</span>`).join("");
+  MAPA = L.map("mapa", {attributionControl:false, zoomSnap:.25, scrollWheelZoom:false});
+  CAPA = L.geoJSON(GEO.geo, {onEachFeature:(f, l) => l.bindTooltip("", {sticky:true}).on("click", () => elegir(f.properties.n))}).addTo(MAPA);
+  MAPA.fitBounds(CAPA.getBounds(), {padding:[6, 6]});
+  pintarProb();
+}
+function elegir(n){ MUN = n; pintarProb(); }
+$("#tabla").onclick = e => { const tr = e.target.closest("tr[data-m]"); if (tr) { elegir(tr.dataset.m); $("#det").scrollIntoView({behavior:"smooth", block:"nearest"}); } };
+["#mod", "#dia", "#umb"].forEach(s => $(s).onchange = pintarProb);
+["#pla", "#per", "#ume"].forEach(s => $(s).onchange = pintarMarc);
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { if (CAPA) pintarProb(); });
+document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
+  document.querySelectorAll(".tabs button").forEach(x => x.classList.toggle("on", x === b));
+  for (const t of ["prob", "marc", "info"]) $("#p-" + t).hidden = b.dataset.tab !== t;
+  if (b.dataset.tab === "prob") MAPA?.invalidateSize();
+});
+iniciar();
+</script>
+</body>
+</html>
