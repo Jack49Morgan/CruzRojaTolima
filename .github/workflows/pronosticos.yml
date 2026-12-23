@@ -1,6 +1,6 @@
 name: Guardar pronósticos y lluvia medida
 # For 🔮 Pronósticos (pronosticos.html). tools/pronosticos.py saves the forecast of every model before the rain day starts
-# (07:00 Colombia), IDEAM's forecast after it is published (about 12:30) and the rain the stations measured.
+# (07:00 Colombia), IDEAM's forecast after it is published (12:30 to 13:30) and the rain the stations measured.
 # The two files live on the branch datos-pronosticos, with normal commits: historia.json cannot be downloaded again
 # (nobody serves yesterday's forecasts), so it is never force-pushed.
 on:

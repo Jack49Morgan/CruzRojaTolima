@@ -21,14 +21,15 @@ ENS = "https://ensemble-api.open-meteo.com/v1/ensemble"
 OM = "https://api.open-meteo.com/v1/forecast"
 SODA = "https://www.datos.gov.co/resource/"
 IDF = "https://visualizador.ideam.gov.co/gisserver/rest/services/StoryMaps_IDA/Pronostico_24_horas/MapServer"
-IDF_ITEM = "https://visualizador.ideam.gov.co/portal/sharing/rest/content/items/8278fc9f49264fd09e314d6396c759f9?f=json"
+# the portal item gives the publication time; IDEAM republishes it under new ids, so it is found by the service it points to
+IDF_BUSCAR = "https://visualizador.ideam.gov.co/portal/sharing/rest/search?f=json&num=20&q=Pronostico_24_horas"
 # id in our files -> (address, models= parameter, members expected)
 MODELOS = {
+    "tablero": (OM, None, 1),                     # the forecast the tablero shows today (Open-Meteo best match)
     "aifs": (ENS, "ecmwf_aifs025_ensemble", 51),
     "wn2": (ENS, "google_weathernext2_ensemble", 64),
     "aigefs": (ENS, "ncep_aigefs025", 31),
     "ifs": (ENS, "ecmwf_ifs025_ensemble", 51),
-    "tablero": (OM, None, 1),                     # the forecast the tablero shows today (Open-Meteo best match)
 }
 UMBRALES = [1, 10, 30, 50]                        # mm in a rain day
 DIAS, PLAZOS = 7, [1, 2, 3]
@@ -46,7 +47,8 @@ def get_json(url, intentos=4, espera=65, timeout=120):
                 return json.load(r)
         except urllib.error.HTTPError as e:
             msg = e.read()[:300].decode("utf8", "replace")
-            if e.code not in (429, 500, 502, 503, 504) or i == intentos - 1:
+            # a daily or hourly limit does not clear by waiting here: the next scheduled run tries again
+            if e.code not in (429, 500, 502, 503, 504) or i == intentos - 1 or "Daily" in msg or "Hourly" in msg:
                 raise RuntimeError(f"HTTP {e.code}: {msg}") from None
             time.sleep(espera if e.code == 429 else 10 * (i + 1))      # Open-Meteo limits per minute
         except (urllib.error.URLError, TimeoutError, ValueError, ConnectionError) as e:
@@ -82,16 +84,25 @@ def dias_de(h, d0):
 
 
 def pronostico(modelo, puntos, d0):
+    """per point: its DIAS summaries. Points in the same 0.25° cell are asked once, because Open-Meteo counts every place"""
     base, mid, esperado = MODELOS[modelo]
+    if mid:
+        celda = [(round(la * 4) / 4, round(lo * 4) / 4) for la, lo in puntos]
+        unicas = sorted(set(celda))
+        r, n = pedir(base, mid, unicas, d0)
+        r = dict(zip(unicas, r))
+        return [r[c] for c in celda], n
+    return pedir(base, mid, puntos, d0)
+
+
+def pedir(base, mid, puntos, d0):
     out, n = [], 0
     for i in range(0, len(puntos), 45):
-        if i:
-            time.sleep(40 if esperado > 1 else 1)
         g = puntos[i:i + 45]
         q = {"latitude": ",".join(f"{p[0]:.4f}" for p in g), "longitude": ",".join(f"{p[1]:.4f}" for p in g),
-             "hourly": "precipitation", "forecast_days": DIAS + 2, "timezone": "GMT", "timeformat": "unixtime", "cell_selection": "nearest"}
-        if mid:
-            q["models"] = mid
+             "hourly": "precipitation", "forecast_days": DIAS + 2, "timezone": "GMT", "timeformat": "unixtime"}
+        if mid:                                    # the tablero's forecast keeps Open-Meteo's own choice of cell, as the tablero does
+            q.update(models=mid, cell_selection="nearest")
         r = get_json(base + "?" + urllib.parse.urlencode(q, safe=","))
         r = r if isinstance(r, list) else [r]
         if len(r) != len(g):
@@ -131,7 +142,10 @@ def lluvia_medida(dia):
 
 def ideam(puntos, dia):
     """IDEAM's own 24 h forecast (mm) at each point, only when the published one is for `dia`"""
-    mod = dt.datetime.fromtimestamp(get_json(IDF_ITEM, espera=15)["modified"] / 1000, CO)
+    item = [x for x in get_json(IDF_BUSCAR, espera=15).get("results", []) if (x.get("url") or "").lower() == IDF.lower()]
+    if not item:
+        raise RuntimeError("no se encontró la fecha de publicación")
+    mod = dt.datetime.fromtimestamp(max(x["modified"] for x in item) / 1000, CO)
     if mod.date() != dia or mod.hour < 7:
         return None, mod
     def uno(p):
@@ -209,9 +223,9 @@ def main(carpeta, forzar=False, ahora=None):
                 d.setdefault("pron", {}).setdefault(str(p), {})[m] = {c: [x[p - 1][0]] + x[p - 1][3:] for c, x in zip(ids, r[len(muns):]) if x[p - 1]}
                 d.setdefault("en", {}).setdefault(str(p), {})[m] = iso
         if MODELOS[m][2] > 1:
-            time.sleep(40)
+            time.sleep(25)
 
-    # 3. IDEAM's forecast of the day (published about 12:30, valid from 07:00)
+    # 3. IDEAM's forecast of the day (published between 12:30 and 13:30, valid from 07:00)
     if ids and (forzar or "ideam" not in dias.get(hoy.isoformat(), {})) and ahora.hour >= 11:
         try:
             v, mod = ideam([(est[c]["lat"], est[c]["lon"]) for c in ids], hoy)
