@@ -3,6 +3,7 @@ name: Lluvia antes de los incendios (Simulación, CHIRPS)
 on:
   workflow_dispatch:
   push:
+    branches: [main]
     paths:
       - .github/workflows/simulacion-lluvia.yml
       - tools/simulacion_lluvia.py
