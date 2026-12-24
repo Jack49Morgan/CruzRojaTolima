@@ -7,6 +7,8 @@ Usage: sgc_volcanes.py [out.json] [--from saved_volcanos.json]"""
 import json, sys, urllib.request, datetime as dt, pathlib
 SRC = "https://archive.sgc.gov.co/volcanos/volcanos.json"
 IDS = [10, 12, 13]  # Cerro Machín, Nevado del Ruiz, Nevado del Tolima
+# the "msnm" of the SGC feed is wrong for these two (it repeats the latitude: 4487 and 4895); heights from the SGC fact sheets
+ALTURA = {10: "2750 m s. n. m.", 12: "5321 m s. n. m."}
 def compact(src):
     out = []
     for f in src["features"]:
@@ -16,7 +18,7 @@ def compact(src):
         for kind in ("Semanales", "Mensuales"):
             x = next((x for x in b if x.get("type") == kind), None)
             if x: pick.append({"n": x["name"], "d": x.get("publication_date"), "f": x["file"], "k": kind})
-        out.append({"id": f["id"], "n": p["VolcanoName"], "ll": [p["latitude"], p["longitude"]], "m": p.get("msnm"),
+        out.append({"id": f["id"], "n": p["VolcanoName"], "ll": [p["latitude"], p["longitude"]], "m": ALTURA.get(f["id"]) or p.get("msnm"),
                     "lvl": p["activityLevel"], "t": p["activityLevelTitle"], "s": p["activityLevelShortDescription"],
                     "link": p.get("link"), "b": pick})
     return sorted(out, key=lambda v: IDS.index(v["id"]))

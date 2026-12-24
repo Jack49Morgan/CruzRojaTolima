@@ -6,7 +6,7 @@
 // Secrets: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY (already set for enviar-alerta). SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY come from Supabase.
 import webpush from "npm:web-push@3.6.7";
 
-const SITE = "https://jack49morgan.github.io/cruzrojatolima/";
+const SITE = "https://jack49morgan.github.io/CruzRojaTolima/";
 const RAW = "https://raw.githubusercontent.com/Jack49Morgan/CruzRojaTolima/";
 const API = "https://www.datos.gov.co/resource/";
 const HIST = "s54a-sgyg", TODAY = "57sv-p2fu", RAIN = "0240";

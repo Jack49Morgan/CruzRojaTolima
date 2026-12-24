@@ -648,7 +648,7 @@ document.querySelectorAll('input[name="s2"]').forEach(r => r.onchange = () => {
   const im = S2.imagenes.find(i => i.k === r.value);
   if (r.checked && im) { s2Layer = L.imageOverlay(D + im.img, S2.bounds, {pane:"s2", interactive:false}).addTo(map); if (map.getZoom() < 11) map.fitBounds(S2.bounds); }
 });
-addEventListener("resize", () => { chart(); suelo(); });
+addEventListener("resize", () => { if (IDEAM && ERA) { chart(); suelo(); } });
 
 // 🏔️ 3D view of the basin (simulacro3d.js), driven by the same timeline
 const ctx3d = () => ({el:$("#map3d"), D, CU, RAYOS, IDEAM, GOES, IBG, UMB, esc, fmt, nombre, popup, lluvia, nivelAt, nivelAlerta, colLluvia, goesFrame,

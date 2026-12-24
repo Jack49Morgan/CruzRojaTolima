@@ -819,10 +819,6 @@ function v3caja(){ const ls = v3 ? v3lineas() : (lines.length ? [lines[0]] : [])
 const v3satSrc = bb => ({type:"raster", tiles:[ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}"], tileSize:256, maxzoom:17, attribution:"Imágenes © Esri, Vantor (Maxar), Airbus"});
 const v3demSrc = bb => Relieve.fuente(13);
 // (no box any more: relief and imagery load only where the camera looks, e.g. along the line up to 400 km from the eye)
-function v3relieve(){ return; const M = v3.map, bb = v3caja(); if (String(bb) === String(v3.caja)) return; v3.caja = bb;
-  M.setTerrain(null); M.removeLayer("sat"); M.removeSource("sat"); M.removeSource("dem");
-  M.addSource("dem", v3demSrc(bb)); M.addSource("sat", v3satSrc(bb)); M.addLayer({id:"sat", type:"raster", source:"sat"}, M.getStyle().layers[1]?.id);
-  M.setTerrain({source:"dem", exaggeration:1}); }
 async function abrir3D(focoId){
   const box = $("#v3d"); box.hidden = false; $("#v3st").textContent = "Cargando la vista 3D…";
   try { await v3cargar(); } catch (err) { $("#v3st").textContent = err.message; return; }
@@ -867,7 +863,7 @@ async function abrir3D(focoId){
       alzando = true; map3.jumpTo({center:c.center, zoom:c.zoom, bearing:c.bearing, pitch:c.pitch, elevation:c.elevation}); } catch (err) { console.warn(err); } finally { alzando = false; } });
     v3 = {map:map3, ov, mks:[], perf:new Map()};
   }
-  v3.foco = focoId; v3relieve(); v3pintar(); v3camara(focoId ? "ojo" : "gen");
+  v3.foco = focoId; v3pintar(); v3camara(focoId ? "ojo" : "gen");
   v3edificios();
   v3veredas(); setTimeout(() => v3.map.resize(), 50); }
 function v3lineas(){ const todas = $("#v3todas").checked, fl = lines.find(l => l.id === v3.foco);
@@ -934,7 +930,7 @@ async function v3camara(modo){ const ls = v3lineas(), l = lines.find(x => x.id =
 $("#v3x").onclick = () => { $("#v3d").hidden = true; };
 $("#v3ojo").onclick = () => v3camara("ojo");
 $("#v3gen").onclick = () => v3camara("gen");
-$("#v3todas").onchange = () => { v3relieve(); v3pintar(); v3edificios(); v3veredas(); };
+$("#v3todas").onchange = () => { v3pintar(); v3edificios(); v3veredas(); };
 $("#v3edif").onchange = () => v3edificios();
 $("#v3vers").onchange = () => v3veredas();
 // veredas + municipios (DANE 2024, data/analisis/limites.json, same file as Análisis): borders draped on the terrain,

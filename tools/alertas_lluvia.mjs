@@ -7,7 +7,7 @@
 import webpush from "web-push";
 import fs from "node:fs/promises";
 
-const SITE = "https://jack49morgan.github.io/cruzrojatolima/";
+const SITE = "https://jack49morgan.github.io/CruzRojaTolima/";
 const API = "https://www.datos.gov.co/resource/";
 const HIST = "s54a-sgyg", TODAY = "57sv-p2fu", RAIN = "0240";
 const DEP = "departamento in('Tolima','TOLIMA')";

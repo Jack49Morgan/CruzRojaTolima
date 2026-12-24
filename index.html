@@ -1259,6 +1259,7 @@ const ALERTS = {roja:"Alerta roja", naranja:"Alerta naranja", amarilla:"Alerta a
 const alertOf = (lvl, u) => lvl == null ? "na" : lvl >= u.r ? "roja" : lvl >= u.n ? "naranja" : lvl >= u.a ? "amarilla" : "verde";
 const sid = id => String(id).replace(/^0+/, "");
 let levelNow = {};
+const NIVEL_MAX = 24*3600e3;
 // Today's rolling dataset (all variables, since local midnight, updated about hourly)
 const TODAY = "57sv-p2fu";
 const SENS = {rain:"0240", temp:"0068", hum:"0027", wind:"0103", level:"0230"};
@@ -1295,7 +1296,18 @@ function applyFews(list){
       if (s.vec && (!s.last || f.t > s.last)) s.last = f.t;
     }
     s.has && (s.has.level = s.level != null);
-    s.umb && (s.alert = alertOf(s.level, s.umb));
+    if (s.umb) {
+      // a reading older than a day says nothing about the river now: no alert colour from it
+      const viejo = s.levelFews && Date.now() - s.levelT > NIVEL_MAX;
+      if (viejo) delete levelNow[sid(s.id)];
+      s.alert = alertOf(viejo ? null : s.level, s.umb);
+    }
+  }
+  // stations with thresholds that are not in the IDEAM list (Purificación, "en mantenimiento" in its catalog) but do report to FEWS
+  for (const id in UMB) if (!list.some(s => sid(s.id) === id)) {
+    const f = fewsLast(id);
+    if (f && Date.now() - f.t <= NIVEL_MAX) levelNow[id] = {v:f.v, t:soqlTime(f.t)};
+    else if (f) delete levelNow[id];
   }
 }
 // between the full reloads (every REFRESH_MIN), re-read only the FEWS copy every 5 minutes (it is refreshed every 5 minutes)
@@ -2859,7 +2871,7 @@ function buildCamLayer(){
 // SGC volcano alert levels (Machín, Ruiz, Tolima). SGC's volcanos.json only lets sgc.gov.co read it from a browser and
 // returns 403 to GitHub Actions, so it is copied by hand: run tools/sgc_volcanes.py from a Colombian connection (or with
 // --from a saved volcanos.json) to refresh data/volcanes-sgc.json. VOLC_SNAP is the copy made when this was built.
-const VOLC_SNAP = {"updated":"2026-11-24T01:18Z","source":"https://archive.sgc.gov.co/volcanos/volcanos.json","volc":[{"id":10,"n":"Volcán Cerro Machín","ll":[4.487,-75.386],"m":"4487 m s. n. m.","lvl":3,"t":"Alerta amarilla","s":"Volcán activo con cambios en el comportamiento del nivel base de los parámetros monitoreados y otras manifestaciones.","link":"https://www2.sgc.gov.co/sgc/volcanes/VolcanCerroMachin/Paginas/generalidades-volcan-cerro-machin.aspx","b":[{"n":"Boletín semanal de actividad del volcán Cerro Machín del 10 al 16 de noviembre del 2026","d":"2026-11-17","f":"https://archive.sgc.gov.co/volcanos/bulletins/Boletin_volcan_Cerro_Machin_del_10_al_16_de_nov_de_2026.pdf","k":"Semanales"},{"n":"Boletín mensual septiembre 2026","d":"2026-10-30","f":"https://archive.sgc.gov.co/volcanos/bulletins/9052a20c-ccef-4787-863b-e67cceb1e017.pdf","k":"Mensuales"}]},{"id":12,"n":"Volcán Nevado del Ruiz","ll":[4.895,-75.321],"m":"4895 m s. n. m.","lvl":3,"t":"Alerta amarilla","s":"Volcán activo con cambios en el comportamiento del nivel base de los parámetros monitoreados y otras manifestaciones.","link":"https://www2.sgc.gov.co/sgc/volcanes/VolcanNevadoRuiz/Paginas/generalidades-volcan-nevado-ruiz.aspx","b":[{"n":"Boletín semanal de actividad del volcán Nevado del Ruiz del 10 al 16 de noviembre del 2026","d":"2026-11-17","f":"https://archive.sgc.gov.co/volcanos/bulletins/Boletin_volcan_Nevado_del_Ruiz_del_10_al_16_de_nov_de_2026.pdf","k":"Semanales"},{"n":"Boletín mensual septiembre 2026","d":"2026-10-30","f":"https://archive.sgc.gov.co/volcanos/bulletins/a9d78536-3740-40eb-b4b9-218095e2f43a.pdf","k":"Mensuales"}]},{"id":13,"n":"Volcán Nevado del Tolima","ll":[4.659,-75.329],"m":"5215 m s. n. m.","lvl":4,"t":"Alerta verde","s":"Volcán activo en reposo","link":"https://www2.sgc.gov.co/sgc/volcanes/VolcanNevadoTolima/Paginas/generalidades-volcan-nevado-tolima.aspx","b":[{"n":"Boletín mensual septiembre 2026","d":"2026-10-30","f":"https://archive.sgc.gov.co/volcanos/bulletins/8d18b445-8c48-4381-a9bf-384b0ba857f6.pdf","k":"Mensuales"}]}]};
+const VOLC_SNAP = {"updated":"2026-11-24T01:18Z","source":"https://archive.sgc.gov.co/volcanos/volcanos.json","volc":[{"id":10,"n":"Volcán Cerro Machín","ll":[4.487,-75.386],"m":"2750 m s. n. m.","lvl":3,"t":"Alerta amarilla","s":"Volcán activo con cambios en el comportamiento del nivel base de los parámetros monitoreados y otras manifestaciones.","link":"https://www2.sgc.gov.co/sgc/volcanes/VolcanCerroMachin/Paginas/generalidades-volcan-cerro-machin.aspx","b":[{"n":"Boletín semanal de actividad del volcán Cerro Machín del 10 al 16 de noviembre del 2026","d":"2026-11-17","f":"https://archive.sgc.gov.co/volcanos/bulletins/Boletin_volcan_Cerro_Machin_del_10_al_16_de_nov_de_2026.pdf","k":"Semanales"},{"n":"Boletín mensual septiembre 2026","d":"2026-10-30","f":"https://archive.sgc.gov.co/volcanos/bulletins/9052a20c-ccef-4787-863b-e67cceb1e017.pdf","k":"Mensuales"}]},{"id":12,"n":"Volcán Nevado del Ruiz","ll":[4.895,-75.321],"m":"5321 m s. n. m.","lvl":3,"t":"Alerta amarilla","s":"Volcán activo con cambios en el comportamiento del nivel base de los parámetros monitoreados y otras manifestaciones.","link":"https://www2.sgc.gov.co/sgc/volcanes/VolcanNevadoRuiz/Paginas/generalidades-volcan-nevado-ruiz.aspx","b":[{"n":"Boletín semanal de actividad del volcán Nevado del Ruiz del 10 al 16 de noviembre del 2026","d":"2026-11-17","f":"https://archive.sgc.gov.co/volcanos/bulletins/Boletin_volcan_Nevado_del_Ruiz_del_10_al_16_de_nov_de_2026.pdf","k":"Semanales"},{"n":"Boletín mensual septiembre 2026","d":"2026-10-30","f":"https://archive.sgc.gov.co/volcanos/bulletins/a9d78536-3740-40eb-b4b9-218095e2f43a.pdf","k":"Mensuales"}]},{"id":13,"n":"Volcán Nevado del Tolima","ll":[4.659,-75.329],"m":"5215 m s. n. m.","lvl":4,"t":"Alerta verde","s":"Volcán activo en reposo","link":"https://www2.sgc.gov.co/sgc/volcanes/VolcanNevadoTolima/Paginas/generalidades-volcan-nevado-tolima.aspx","b":[{"n":"Boletín mensual septiembre 2026","d":"2026-10-30","f":"https://archive.sgc.gov.co/volcanos/bulletins/8d18b445-8c48-4381-a9bf-384b0ba857f6.pdf","k":"Mensuales"}]}]};
 const VOLC_LVL = {1:["I","#d32f2f","#fff"], 2:["II","#f57c00","#fff"], 3:["III","#fdd835","#222"], 4:["IV","#43a047","#fff"]};
 const fmtFecha = d => { const m = /^(\d{4})-(\d\d)-(\d\d)/.exec(d || ""); return m ? `${+m[3]} ${["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"][m[2] - 1]} ${m[1]}` : (d || ""); };
 function buildVolcLayer(){
@@ -2868,15 +2880,16 @@ function buildVolcLayer(){
     let D = VOLC_SNAP;
     try { const r = await fetch("data/volcanes-sgc.json?t=" + Math.floor(Date.now() / 36e5)); if (r.ok) { const j = await r.json(); if (j.updated > D.updated && j.volc?.length) D = j; } } catch (e) {}
     g.clearLayers();
+    const dias = Math.floor((Date.now() - Date.parse(D.updated)) / 864e5), viejo = dias > 8;   // SGC publishes a bulletin every week
     for (const v of D.volc) {
       const [rom, bg, fg] = VOLC_LVL[v.lvl] || ["?", "#757575", "#fff"], name = v.n.replace(/^Volcán /, "");
       const html = `<svg viewBox="0 0 34 30" width="34" height="30" aria-hidden="true"><path d="M17 2 32 28H2z" fill="${bg}" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/><path d="M17 2 32 28H2z" fill="none" stroke="#0006" stroke-width=".8" stroke-linejoin="round"/><text x="17" y="24" text-anchor="middle" font-size="${rom.length > 2 ? 8.5 : 10}" font-weight="700" font-family="system-ui,sans-serif" fill="${fg}">${rom}</text></svg>`;
       const bl = (v.b || []).map(b => `<div>📄 <a href="${esc(b.f)}" target="_blank" rel="noopener">${b.k === "Semanales" ? "Boletín semanal" : "Boletín mensual"}</a> <span class="sub">(${esc(fmtFecha(b.d))})</span></div>`).join("");
       L.marker(v.ll, {icon:L.divIcon({className:"", html, iconSize:[34,30], iconAnchor:[17,22]}), title:`${name}: ${v.t}`, keyboard:true, zIndexOffset:500})
-        .bindTooltip(`🌋 ${esc(name)} · ${esc(v.t)} (${rom})`, {direction:"top", offset:[0,-14]})
+        .bindTooltip(`🌋 ${esc(name)} · ${esc(v.t)} (${rom})${viejo ? ` · copia de hace ${dias} días` : ""}`, {direction:"top", offset:[0,-14]})
         .bindPopup(`<div class="flpop"><b>${esc(v.n)}</b> <span class="sub">${esc(v.m || "")}</span><br>
           <span class="vlvl" style="background:${bg};color:${fg}">${esc(v.t)} · nivel ${rom}</span><br>
-          <span class="sub">${esc(v.s)}</span>${bl ? `<div style="margin-top:6px">${bl}</div>` : ""}
+          <span class="sub">${esc(v.s)}</span>${viejo ? `<div style="margin-top:6px"><b>⚠ Copia de hace ${dias} días:</b> el nivel pudo cambiar. Confírmelo en <a href="https://www.sgc.gov.co/volcanes" target="_blank" rel="noopener">sgc.gov.co/volcanes</a>.</div>` : ""}${bl ? `<div style="margin-top:6px">${bl}</div>` : ""}
           <div class="sub" style="margin-top:6px">Fuente: <a href="${esc(v.link || "https://www.sgc.gov.co/volcanes")}" target="_blank" rel="noopener">Servicio Geológico Colombiano</a> · copia del ${esc(fmtFecha(D.updated))}. Ante cualquier cambio, el SGC publica boletines extraordinarios en <a href="https://www.sgc.gov.co/volcanes" target="_blank" rel="noopener">sgc.gov.co/volcanes</a>.</div></div>`,
           {maxWidth:Math.min(290, innerWidth - 80)})
         .addTo(g);
