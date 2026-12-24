@@ -2318,7 +2318,6 @@ function buildTabLayer(id){
       + (c.subs ? Object.entries(c.subs).map(([k, v]) => `<label style="display:block;cursor:pointer">${fila(v[2], `${v[0]} ${v[1]}`.trim(), k)}</label>`).join("") : c.ley.map(([q, t]) => fila(q, t)).join(""))
       + `<div class="ft"><span class="est"></span>${esc(c.f)}. ${c.nota ? esc(c.nota) : "Escala regional: no sirve para decidir sobre una casa o una ladera."}</div>`;
     d.querySelector(".irx").onclick = () => d.classList.add("min"); d.querySelector(".iropen").onclick = () => d.classList.remove("min");
-    if (innerWidth < 600) d.classList.add("min");
     d.style.maxHeight = "60vh"; d.style.overflow = "auto";
     d.onchange = e => { const k = e.target.dataset.k; if (k) { l.subs[k] = e.target.checked; l.pintar(); } };
     L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d); return d; };
