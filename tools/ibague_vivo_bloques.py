@@ -13,7 +13,7 @@
 # IVT3 (little endian; the whole file gzip-compressed, since GitHub Pages does not compress .bin). Only what the browser cannot
 # work out itself is stored; ivciudad.js rebuilds walls, roofs and the facade coordinates from it in a few milliseconds.
 #   header 72 bytes = "IVT3", u32 blocks, u32 corners, u32 roof indices, u32 trees, f64 lon0, f64 lat0, f32 h0,
-#     u32 trees per shape ×7, 4 bytes 0
+#     u32 trees per shape ×7, u32 units per metre (32 in z15 tiles, 16 in z14: positions below are in 1/32 or 1/16 m)
 #   per block: u16 corners (counter-clockwise), i16 ground, i16 top (1/32 m above h0), u8 rgb wall, u8 rgb roof; pad to 4
 #   per corner: i16 x, y (1/32 m from lon0/lat0, each the difference from the previous corner), i16 wall foot (1/32 m
 #     from its block's ground); then u16 roof triangles (corner numbers within the block, n-2 triangles per block); pad to 4
@@ -26,7 +26,8 @@ import json, math, os, struct, sys, shutil, gzip
 from io import BytesIO
 import numpy as np
 from PIL import Image
-from shapely.geometry import Polygon
+import shapely
+from shapely.geometry import Polygon, LineString
 
 DAT = "data/ibague-vivo/"
 OUT = DAT + "b/"
@@ -101,29 +102,72 @@ class Tesela:
         s.lon0, s.lat0 = lon_of(x + .5, z), lat_of(y + .5, z)
         s.KX = 111320 * math.cos(math.radians(s.lat0))
         s.h0 = round(alt(s.lon0, s.lat0))
+        s.esc = 32 if z >= 15 else 16   # units per metre: int16 at 1/32 m reaches only ±1024 m, a z14 tile is 2.4 km wide
         s.N, s.G, s.ZT, s.CW, s.CR = [], [], [], [], []
         s.X, s.Y, s.ZB, s.R = [], [], [], []
         s.T = []
     def loc(s, lon, lat): return (lon - s.lon0) * s.KX, (lat - s.lat0) * KY
-    def edificio(s, ring, b, t, cr, cw, lod):
-        P = Polygon([s.loc(lon, lat) for lon, lat in ring])
+    def edificio(s, rings, b, t, cr, cw, lod):
+        # rings[0] outside, the rest courtyards: the stadium stands round the pitch, cloisters, patios (Jack 2026-12-24: the
+        # stadium was missing; before, only the outside ring was kept and the whole stadium became one low slab)
+        R = [[s.loc(lon, lat) for lon, lat in r] for r in rings if len(r) >= 3]
+        P = Polygon(R[0], R[1:])
         if not P.is_valid: P = P.buffer(0)
         if P.geom_type == "MultiPolygon": P = max(P.geoms, key=lambda g: g.area)
         if P.is_empty or P.geom_type != "Polygon": return
         P = P.simplify(2.0 if lod else .2, preserve_topology=True)
         if P.is_empty or P.geom_type != "Polygon" or P.area < (45 if lod else .5): return
-        q = lambda a: max(-32768, min(32767, jround(a * 32)))
-        pts = [(q(x) / 32, q(y) / 32) for x, y in list(P.exterior.coords)[:-1]]   # quantised first, so the roof matches
-        pts = [p for k, p in enumerate(pts) if p != pts[k - 1]]
-        if len(pts) < 3 or len(pts) > 65535: return
-        A = sum(p[0] * r[1] - r[0] * p[1] for p, r in zip(pts, pts[1:] + pts[:1]))
-        if A < 0: pts.reverse()
+        q = lambda a: max(-32768, min(32767, jround(a * s.esc)))
+        def anillo(c, ccw):
+            pts = [(q(x) / s.esc, q(y) / s.esc) for x, y in list(c)[:-1]]   # quantised first, so the roof matches
+            pts = [p for k, p in enumerate(pts) if p != pts[k - 1]]
+            if len(pts) < 3: return None
+            A = sum(p[0] * r[1] - r[0] * p[1] for p, r in zip(pts, pts[1:] + pts[:1]))
+            if (A < 0) == ccw: pts.reverse()
+            return pts
+        pts = anillo(P.exterior.coords, True)
+        if not pts: return
+        huecos = [h for h in (anillo(i.coords, False) for i in P.interiors if Polygon(i).area >= (45 if lod else 4)) if h]
+        if huecos:
+            # one ring for the walls: each courtyard joined to the outside by a slit of zero width (its two walls have no area)
+            Pq = Polygon(pts, huecos)
+            if not Pq.is_valid: huecos = []
+        if huecos:
+            # the slit must run inside the solid part (its walls are hidden under the roof): try the nearest corners first
+            Pin = Pq.buffer(.05)
+            quedan = []
+            for h in sorted(huecos, key=lambda h: -max(p[0] for p in h)):
+                hecho = False
+                for j in sorted(range(len(h)), key=lambda k: -h[k][0])[:6]:
+                    hv = h[j]
+                    for k in sorted(range(len(pts)), key=lambda k: (pts[k][0] - hv[0]) ** 2 + (pts[k][1] - hv[1]) ** 2)[:12]:
+                        if pts[k] == hv or not Pin.covers(LineString([pts[k], hv])): continue
+                        pts = pts[:k + 1] + h[j:] + h[:j + 1] + pts[k:]; hecho = True; break
+                    if hecho: break
+                if hecho: quedan.append(h)
+            if len(quedan) < len(huecos):   # a courtyard with no clean way in stays filled
+                Pq = Polygon(anillo(P.exterior.coords, True), quedan)
+            pos = {}
+            for k, p in enumerate(pts): pos.setdefault(p, k)
+            tri = []
+            for T in shapely.constrained_delaunay_triangles(Pq).geoms:
+                c = list(T.exterior.coords)[:3]
+                if any(p not in pos for p in c): tri = None; break
+                a_, b_, c_ = (pos[p] for p in c)
+                if (c[1][0] - c[0][0]) * (c[2][1] - c[0][1]) - (c[1][1] - c[0][1]) * (c[2][0] - c[0][0]) < 0: b_, c_ = c_, b_
+                tri += [a_, b_, c_]
+            if tri is None or len(tri) != (len(pts) - 2) * 3:
+                # the format stores n-2 roof triangles per block; pad with empty ones or fall back to the outside ring
+                if tri is not None and len(tri) < (len(pts) - 2) * 3: tri += [0, 0, 0] * ((len(pts) - 2) - len(tri) // 3)
+                else: pts = anillo(P.exterior.coords, True); tri = ear(pts)
+        else: tri = ear(pts)
+        if len(pts) > 65535: return
         gs = [alt(s.lon0 + p[0] / s.KX, s.lat0 + p[1] / KY) for p in pts]; g = sum(gs) / len(gs); z1 = g + t * 3
         s.N.append(len(pts)); s.G.append(q(g - s.h0)); s.ZT.append(q(z1 - s.h0)); s.CW += cw; s.CR += cr
         for k, p in enumerate(pts):
             zb = g + b * 3 if b else min(gs[k], g) - 2.5
             s.X.append(q(p[0])); s.Y.append(q(p[1])); s.ZB.append(q(zb - g))
-        s.R += ear(pts)
+        s.R += tri
     def guardar(s):
         if not s.N and not s.T: return 0
         s.T.sort(key=lambda e: e[0])
@@ -135,7 +179,7 @@ class Tesela:
         B = al(pk("H", s.N) + pk("h", s.G) + pk("h", s.ZT) + bytes(s.CW) + bytes(s.CR))
         B += al(pk("h", dl(s.X)) + pk("h", dl(s.Y)) + pk("h", s.ZB) + pk("H", s.R))
         B += b"".join(e[1] for e in s.T)
-        head = b"IVT3" + struct.pack("<IIIIddf7Ixxxx", len(s.N), len(s.X), len(s.R), len(s.T), s.lon0, s.lat0, s.h0, *por)
+        head = b"IVT3" + struct.pack("<IIIIddf7II", len(s.N), len(s.X), len(s.R), len(s.T), s.lon0, s.lat0, s.h0, *por, s.esc)
         assert len(head) == 72, len(head)
         d = f"{OUT}{s.z}/{s.x}/"; os.makedirs(d, exist_ok=True)
         data = gzip.compress(head + B, 9, mtime=0)
@@ -152,17 +196,44 @@ def main():
         k = (z, int(tx(lon, z)), int(ty(lat, z)))
         if k not in TS: TS[k] = Tesela(*k)
         return TS[k]
-    ne = na = 0
+    ne = na = 0; nplano, nalto, ngrande, nbajo = [0], [0], [0], [0]
     for c in C:
         n = c["n"]; d = json.load(open(f"{DAT}comuna{n}.json")); cols = d.get("c") or []
+        med = d.get("m") or []; partes = d.get("x") or {}
+        def anillos(rings):
+            R = []
+            for e in rings:
+                ring = []; x = y = 0
+                for k in range(0, len(e), 2): x += e[k]; y += e[k + 1]; ring.append((x / 1e6, y / 1e6))
+                R.append(ring)
+            return R
         for i, (b, t, rings) in enumerate(d["p"]):
-            e = rings[0]; ring = []; x = y = 0
-            for k in range(0, len(e), 2): x += e[k]; y += e[k + 1]; ring.append((x / 1e6, y / 1e6))
+            R = anillos(rings); ring = R[0]
             if len(ring) < 3: continue
-            cr, cw = juguete(cols[i] if i < len(cols) else None, jround(e[0] / 40) * 7919 + jround(e[1] / 40))
+            cr, cw = juguete(cols[i] if i < len(cols) else None, jround(rings[0][0] / 40) * 7919 + jround(rings[0][1] / 40))
+            # heights: the catastro floors, unless the Alcaldía 3D model shows the block clearly taller (tools/ibague_vivo_alturas.py)
+            hm = med[i] / 10 if i < len(med) and med[i] >= 0 else None
+            if not b and hm is not None:
+                area = Polygon([((lo - ring[0][0]) * 111000, (la - ring[0][1]) * 110574) for lo, la in ring]).area
+                if area > 2500:
+                    # big block: draw what the model shows standing (stadium stands, halls), not a slab over pitch and yards
+                    ps = partes.get(str(i))
+                    if not ps: nplano[0] += 1; continue
+                    crg = juguete("b8b2a6", i)[0]   # its sampled colour is often the pitch or the yard: plain concrete roofs
+                    for hq, rq in ps:
+                        Rq = anillos(rq)
+                        if len(Rq[0]) < 3: continue
+                        tq = max(1, round(hq / 10 / 3)); c0 = Rq[0]
+                        clon = sum(p[0] for p in c0) / len(c0); clat = sum(p[1] for p in c0) / len(c0)
+                        tes(Z, clon, clat).edificio(Rq, 0, tq, crg, cw, False); tes(ZL, clon, clat).edificio(Rq, 0, tq, crg, cw, True)
+                    ngrande[0] += 1; ne += 1; continue
+                if hm < .7: nplano[0] += 1; continue          # catastro error: the model shows nothing standing there (Jack 2026-12-24)
+                if hm / 3 > t + 1.5: t = max(t + 1, round(hm / 3)); nalto[0] += 1
+                elif t >= 4 and hm / 3 < t * .35: t = max(1, round(hm / 3)); nbajo[0] += 1   # a "tower" that is a low house
+            elif b and hm is not None and hm < 1.2: nplano[0] += 1; continue   # an upper floor over nothing: the model shows the ground
             clon = sum(p[0] for p in ring) / len(ring); clat = sum(p[1] for p in ring) / len(ring)
-            tes(Z, clon, clat).edificio(ring, b, t, cr, cw, False)
-            tes(ZL, clon, clat).edificio(ring, b, t, cr, cw, True)
+            tes(Z, clon, clat).edificio(R, b, t, cr, cw, False)
+            tes(ZL, clon, clat).edificio(R, b, t, cr, cw, True)
             ne += 1
         # trees: arbolesN.bin (IVA2) in metres from the comuna origin; their cards in arboles-infoN.json, same order
         raw = open(f"{DAT}arboles{n}.bin", "rb").read(); cnt = struct.unpack_from("<I", raw, 28)[0]
@@ -174,12 +245,13 @@ def main():
             cod = int(cod); forma = cod % 10; grupo = cod // 100
             hs = abs(math.sin(x * 12.9898 + y * 78.233) * 43758.5453) % 1
             base = TONOS[(cod // 10) % 10] if (cod // 10) % 10 < 4 else TONOS[1]; sh = .9 + .2 * hs
-            col = [min(255, int(cc * sh)) for cc in base]
-            q = lambda a: max(-32768, min(32767, jround(a * 32)))
+            h2 = abs(math.sin(x * 4.1414 + y * 9.731) * 23421.631) % 1 - .5   # a little hue of its own: yellower or bluer green
+            col = [min(255, max(0, int(cc * sh + d * h2))) for cc, d in zip(base, (16, 6, -12))]
+            qq = lambda a, e: max(-32768, min(32767, jround(a * e)))
             u8 = lambda a: max(0, min(255, jround(a)))
             for zz in (Z, ZL):   # the far view carries the trees too (drawn as little pictures, Jack 2026-12-24)
                 T = tes(zz, lon, lat); X, Y = T.loc(lon, lat)
-                rec = struct.pack("<hhhBBBBBBBBBx", q(X), q(Y), q(g - T.h0), forma, grupo, u8(al * 5), u8(fus * 10), u8(r * 10), *col, u8(hs * 255))
+                rec = struct.pack("<hhhBBBBBBBBBx", qq(X, T.esc), qq(Y, T.esc), qq(g - T.h0, T.esc), forma, grupo, u8(al * 5), u8(fus * 10), u8(r * 10), *col, u8(hs * 255))
                 T.T.append((forma, rec, info[j] if j < len(info) and zz == Z else None))
             na += 1
         print(f"comuna {n}: {len(d['p'])} bloques, {cnt} árboles", flush=True)
@@ -188,6 +260,7 @@ def main():
         sz = T.guardar()
         if sz: idx.setdefault(str(z), []).append([x, y, sz]); tot += sz
     json.dump({"z": idx, "edificios": ne, "arboles": na}, open(OUT + "indice.json", "w"), separators=(",", ":"))
+    print(f"modelo 3D: {nalto[0]} bloques más altos, {nbajo[0]} más bajos, {ngrande[0]} grandes redibujados, {nplano[0]} quitados")
     print(f"{ne} bloques, {na} árboles, {sum(len(v) for v in idx.values())} teselas, {tot / 1e6:.1f} MB", {z: len(v) for z, v in idx.items()})
 
 if __name__ == "__main__": main()

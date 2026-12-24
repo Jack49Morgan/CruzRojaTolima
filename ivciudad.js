@@ -34,8 +34,36 @@ const IVCiudad = (() => {
   const FLORC = (() => { const f = new Float32Array(36); for (const k in FLORES) FLORES[k].c.forEach((c, i) => f[k * 3 + i] = c / 255); return f; })();
 
   // ---------- reading a tile (IVT3, see tools/ibague_vivo_bloques.py) ----------
+  // Download, unzip and decode happen in background workers (Jack 2026-12-24: "the buildings are still way too slow"): the
+  // 20-50 ms of decoding per tile no longer freezes the map, and several tiles decode at once on the other CPU cores.
+  let OBR = null, obrSig = 0; const PEND = new Map();
+  function obreros(){
+    if (OBR !== null) return OBR;
+    OBR = [];
+    try {
+      const code = `"use strict";const CTL=new Map();${leer.toString()}
+        onmessage=async e=>{const m=e.data;if(m.cancel){CTL.get(m.id)?.abort();return;}
+          const ac=new AbortController();CTL.set(m.id,ac);
+          try{const r=await fetch(m.url,{signal:ac.signal});if(!r.ok)throw new Error("tesela "+r.status);
+            let b=await r.arrayBuffer();const u=new Uint8Array(b,0,2);
+            if(u[0]===0x1f&&u[1]===0x8b)b=await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+            const d=leer(b);postMessage({id:m.id,d},[d.V,d.I.buffer,d.T.buffer]);}
+          catch(err){postMessage({id:m.id,err:err.name==="AbortError"?"AbortError":String(err.message||err)});}
+          finally{CTL.delete(m.id);}};`;
+      const url = URL.createObjectURL(new Blob([code], {type:"text/javascript"}));
+      const n = Math.max(2, Math.min(4, (navigator.hardwareConcurrency || 4) - 1));
+      for (let i = 0; i < n; i++) { const w = new Worker(url); w.onmessage = e => { const m = e.data, p = PEND.get(m.id); if (!p) return; PEND.delete(m.id);
+        if (m.err) { const er = new Error(m.err); if (m.err === "AbortError") er.name = "AbortError"; p.no(er); } else p.si(m.d); }; OBR.push(w); }
+    } catch (e) { console.warn("sin workers", e); OBR = []; }
+    return OBR;
+  }
   async function bajar(z, x, y, signal){
-    const r = await fetch(`${BASE}${z}/${x}/${y}.bin?v=${VER}`, {signal}); if (!r.ok) throw new Error("tesela " + r.status);
+    const url = new URL(`${BASE}${z}/${x}/${y}.bin?v=${VER}`, location.href).href, W = obreros();
+    if (W.length) return new Promise((si, no) => {
+      const id = ++obrSig, w = W[id % W.length]; PEND.set(id, {si, no}); w.postMessage({id, url});
+      signal.addEventListener("abort", () => w.postMessage({cancel:true, id}), {once:true});
+    });
+    const r = await fetch(url, {signal}); if (!r.ok) throw new Error("tesela " + r.status);
     let b = await r.arrayBuffer(); const u = new Uint8Array(b, 0, 2);
     if (u[0] === 0x1f && u[1] === 0x8b) b = await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
     return leer(b);
@@ -46,6 +74,7 @@ const IVCiudad = (() => {
     const nb = dv.getUint32(4, true), nc = dv.getUint32(8, true), nr = dv.getUint32(12, true), nt = dv.getUint32(16, true);
     const lon0 = dv.getFloat64(20, true), lat0 = dv.getFloat64(28, true), h0 = dv.getFloat32(36, true), por = [];
     for (let k = 0; k < 7; k++) por.push(dv.getUint32(40 + k * 4, true));
+    const esc = dv.getUint32(68, true) || 32;   // units per metre: 32 in z15 tiles, 16 in the 2.4 km far-view tiles (int16 reaches ±1024 m at 32)
     let o = 72; const al = () => { o += (4 - o % 4) % 4; };
     const N = new Uint16Array(b, o, nb); o += nb * 2; const G = new Int16Array(b, o, nb); o += nb * 2; const ZT = new Int16Array(b, o, nb); o += nb * 2;
     const CW = new Uint8Array(b, o, nb * 3); o += nb * 3; const CR = new Uint8Array(b, o, nb * 3); o += nb * 3; al();
@@ -62,11 +91,11 @@ const IVCiudad = (() => {
       const n = N[k], g = G[k], zt = ZT[k], base = vi; let u = 0;
       for (let j = 0; j <= n; j++) {
         const c = c0 + (j % n);
-        if (j) { const p = c0 + j - 1; u += Math.hypot(X[c] - X[p], Y[c] - Y[p]) / 32; }
+        if (j) { const p = c0 + j - 1; u += Math.hypot(X[c] - X[p], Y[c] - Y[p]) / esc; }
         const uu = Math.min(65535, Math.round(u * 10));
         for (let t = 0; t < 2; t++) {
           const z = t ? zt : g + ZB[c], w = vi * 8;
-          V16[w] = X[c]; V16[w + 1] = Y[c]; V16[w + 2] = z; VU[w + 3] = uu; V16[w + 4] = Math.max(-32768, Math.min(32767, Math.round((z - g) * 100 / 32)));
+          V16[w] = X[c]; V16[w + 1] = Y[c]; V16[w + 2] = z; VU[w + 3] = uu; V16[w + 4] = Math.max(-32768, Math.min(32767, Math.round((z - g) * 100 / esc)));
           const q = vi * 16 + 10; V8[q] = CW[k * 3]; V8[q + 1] = CW[k * 3 + 1]; V8[q + 2] = CW[k * 3 + 2]; V8[q + 3] = CR[k * 3]; V8[q + 4] = CR[k * 3 + 1]; V8[q + 5] = CR[k * 3 + 2];
           vi++;
         }
@@ -75,41 +104,44 @@ const IVCiudad = (() => {
       for (let q = 0, e = (n - 2) * 3; q < e; q++) I[ii++] = base + 2 * R[r++] + 1;
       c0 += n;
     }
-    return {lon0, lat0, h0, V, I: I.subarray(0, ii), big, T, por, nt, nb};
+    return {lon0, lat0, h0, V, I: I.subarray(0, ii), big, T, por, nt, nb, esc};
   }
 
   // ---------- shaders ----------
   const VS_E = `#version 300 es
-  uniform mat4 u_m; in vec3 a_p; in float a_uu; in float a_vv; in vec3 a_cw; in vec3 a_cr;
+  uniform mat4 u_m; uniform float u_esc; in vec3 a_p; in float a_uu; in float a_vv; in vec3 a_cw; in vec3 a_cr;
   out vec3 v_p; out vec2 v_uv; out vec3 v_cw; out vec3 v_cr; out vec3 v_n; out vec3 v_c; out vec3 v_f; out float v_b; flat out int v_k;
-  void main(){ v_p = a_p / 32.; v_uv = vec2(a_uu / 10., a_vv / 100.); v_cw = a_cw; v_cr = a_cr; v_n = vec3(0., 0., 1.); v_c = a_cw; v_f = vec3(0.); v_b = 0.; v_k = 0; gl_Position = u_m * vec4(v_p, 1.); }`;
+  void main(){ v_p = a_p / u_esc; v_uv = vec2(a_uu / 10., a_vv / 100.); v_cw = a_cw; v_cr = a_cr; v_n = vec3(0., 0., 1.); v_c = a_cw; v_f = vec3(0.); v_b = 0.; v_k = 0; gl_Position = u_m * vec4(v_p, 1.); }`;
   // 🌳 trees as little pictures (Jack 2026-12-24, like the Bogotá tree map josefmolano.com/arboles-bogota): one quad per tree that
   // always faces the camera, with the shape of its species drawn and lit by the sun in the fragment shader, sized to the
   // census height and crown. 4 vertices per tree instead of 50-90 triangles of a 3D model; one draw per tile.
   const VS_A = `#version 300 es
-  uniform mat4 u_m; uniform vec3 u_R; uniform vec3 u_U; uniform float u_flor[12]; uniform vec3 u_florc[12];
+  uniform mat4 u_m; uniform float u_esc; uniform vec3 u_R; uniform vec3 u_U; uniform float u_flor[12]; uniform vec3 u_florc[12];
   in vec2 a_q; in vec3 i_p; in vec4 i_a; in vec4 i_b; in float i_h;
   out vec2 v_q; out vec3 v_p; flat out vec4 v_s0; flat out vec4 v_s1; flat out vec4 v_s2; flat out int v_fo; flat out vec3 v_c; flat out vec3 v_f; flat out float v_b; flat out float v_hs;
   void main(){
     float alt = max(i_a.z / 5., .8), fus = i_a.w / 10., r = i_b.x / 10.; int fo = int(i_a.x + .5), gr = int(i_a.y + .5);
     float z1 = 0., tw = 0., cz = 0., rx = 0., rz = 0., apl = 1., cr0 = 0., cr1 = 0., cra = 0., fz = 0., rf = 0., rise = 0., droop = 0.;
-    if (fo == 0) { float ch = max(1.2, alt - fus); z1 = fus + .3; tw = clamp(r * .08, .12, .35); cz = fus + ch / 2.; rx = max(.9, r); rz = ch / 2.; }
-    else if (fo == 1) { float ch = max(1.6, (alt - fus) * .75); z1 = alt - ch * .7; tw = clamp(r * .07, .14, .38); cz = alt - ch * .5; rx = max(1.2, r); rz = ch * .55; apl = .6; }   // a fuller umbrella than the 3D model: a flat picture reads thinner
-    else if (fo == 2) { z1 = max(fus, .6); tw = .15; cr0 = z1; cr1 = alt; cra = clamp(r, .8, 4.); }
-    else if (fo == 3) { z1 = alt * .2; tw = .18; cr0 = alt * .12; cr1 = alt; cra = clamp(r * .45, .9, 2.2); }
-    else if (fo == 4) { z1 = alt - .4; tw = .16; fz = alt - .4; rf = clamp(r, 1.4, 4.); rise = .5; droop = -rf * .55; }
+    // crown depth: the census trunk height ("altura de fuste") is often half the tree, which drew flat discs on sticks;
+    // a crown is at least about as deep as it is wide (up to 3/4 of the tree), the trunk carries the rest
+    float tk = clamp(alt * .03 + r * .05, .2, .55);
+    if (fo == 0) { float ch = clamp(max(alt - fus, r * 1.5), 1.2, alt * .78); z1 = alt - ch * .6; tw = tk; cz = alt - ch / 2.; rx = max(.9, r); rz = ch / 2.; }
+    else if (fo == 1) { float ch = clamp(max(alt - fus, r * 1.05), 1.6, alt * .7); z1 = alt - ch * .55; tw = tk; cz = alt - ch * .5; rx = max(1.2, r); rz = ch * .5; apl = .75; }
+    else if (fo == 2) { z1 = min(max(fus, .6), alt * .25); tw = tk * .8; cr0 = z1; cr1 = alt; cra = clamp(r, .8, alt * .32); }
+    else if (fo == 3) { z1 = alt * .2; tw = tk * .8; cr0 = alt * .12; cr1 = alt; cra = clamp(r * .45, .9, 2.2); }
+    else if (fo == 4) { z1 = alt - .4; tw = clamp(tk, .22, .4); fz = alt - .4; rf = clamp(r, 1.4, 4.); rise = .5; droop = -rf * .55; }
     else if (fo == 5) { fz = .1; rf = clamp(r, .8, 3.); rise = alt * .95; droop = alt * .55; }
     else { float h = clamp(alt, .6, 4.); cz = h * .45; rx = clamp(r, .6, 3.); rz = h * .55; apl = .8; }
     float wh = max(max(rx, cra), max(rf * 1.05, tw)) * 1.06 + .1, z0 = -.3;
     float top = max(max(cz + rz, cr1), max(fz + max(rise, 0.) + .35, z1)) + .2;
     float Z = mix(z0, top, a_q.y * .5 + .5), X = a_q.x * wh;
-    vec3 base = i_p / 32., c = base + vec3(0., 0., (z0 + top) * .5);
+    vec3 base = i_p / u_esc, c = base + vec3(0., 0., (z0 + top) * .5);
     vec4 cc = u_m * vec4(c, 1.), pp = u_m * vec4(base + u_R * X + u_U * Z, 1.);
     gl_Position = vec4(pp.xy, cc.z / cc.w * pp.w, pp.w);   // one depth for the whole picture: it never cuts into the ground
     v_q = vec2(X, Z); v_p = c; v_fo = fo; v_hs = i_h / 255.;
     v_s0 = vec4(rx, rz, cz, apl); v_s1 = vec4(z1, tw, cr0, cr1); v_s2 = vec4(cra, rf, rise, droop);
     v_c = i_b.yzw / 255.; v_f = vec3(0.); v_b = 0.;
-    if (gr > 0 && gr < 12) { v_f = u_florc[gr]; v_b = u_flor[gr]; }
+    if (gr > 0 && gr < 12) { v_f = u_florc[gr]; float ph = fract(v_hs * 7.31); v_b = clamp((u_flor[gr] - ph * .7) / .45, 0., 1.) * u_flor[gr]; }   // each tree has its own moment: in a weak month only some bloom
   }`;
   const FS_A = `#version 300 es
   precision highp float; uniform vec3 u_sun; uniform float u_noche; uniform vec3 u_cam; uniform vec3 u_R; uniform vec3 u_U; uniform vec3 u_F;
@@ -142,7 +174,7 @@ const IVCiudad = (() => {
     vec3 c = parte == 2 ? vec3(.44, .36, .28) : v_c;
     if (parte == 1) {
       c *= .9 + .2 * hash(floor(vec2(X, Z) * 2.2) + v_hs * 17.);                 // leafy speckle
-      if (v_b > .01) { float sp = hash(floor(vec2(X, Z) * 3.3) + v_hs * 31.); c = mix(c, v_f * (.9 + .2 * sp), step(1. - v_b * .85, sp)); }
+      if (v_b > .01) { float sp = .55 * hash(floor(vec2(X, Z) * 1.6) + v_hs * 31.) + .45 * hash(floor(vec2(X, Z) * 3.6) + v_hs * 13.); c = mix(c, v_f * (.92 + .16 * sp), step(1. - v_b * .8, sp)); }   // blossom in clusters, leaves still showing
       if (v_fo != 4 && v_fo != 5) c *= mix(.72, 1., smoothstep(-1., .6, nl.y));    // shade under the crown
     }
     float dif = max(dot(n, s), 0.), bajo = 1. - smoothstep(.15, .7, s.z);
@@ -212,7 +244,7 @@ const IVCiudad = (() => {
   const centro = (z, x, y) => { const n = 2 ** z; return [(x + .5) / n * 360 - 180, Math.atan(Math.sinh(Math.PI * (1 - 2 * (y + .5) / n))) * 180 / Math.PI]; };
   const hay = (z, x, y) => IDX?.has(`${z}/${x}/${y}`);
   function subirGPU(t){
-    const d = t.d, g = {vao:gl.createVertexArray(), bufs:[], arb:[]};
+    const d = t.d, g = {vao:gl.createVertexArray(), bufs:[], arb:[], esc:d.esc};
     const buf = (tipo, datos) => { const b = gl.createBuffer(); g.bufs.push(b); gl.bindBuffer(tipo, b); gl.bufferData(tipo, datos, gl.STATIC_DRAW); return b; };
     gl.bindVertexArray(g.vao); buf(gl.ARRAY_BUFFER, d.V);
     const at = (p, nm, n, tipo, norm, off) => { const l = gl.getAttribLocation(p, nm); if (l < 0) return; gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, tipo, norm, 16, off); };
@@ -233,8 +265,8 @@ const IVCiudad = (() => {
     // trees for clicks: x, y, crown centre z, crown radius (metres from the tile origin)
     if (d.nt && t.z === 15) { const P = new Float32Array(d.nt * 4), dv = new DataView(d.T.buffer, d.T.byteOffset, d.T.byteLength);
       for (let i = 0; i < d.nt; i++) { const o = i * 16, f = d.T[o + 6], alt = d.T[o + 8] / 5, r = d.T[o + 10] / 10;
-        P[i * 4] = dv.getInt16(o, true) / 32; P[i * 4 + 1] = dv.getInt16(o + 2, true) / 32;
-        P[i * 4 + 2] = dv.getInt16(o + 4, true) / 32 + (f === 6 || f === 5 ? alt * .5 : Math.max(alt * .7, 1)); P[i * 4 + 3] = Math.max(.8, r); }
+        P[i * 4] = dv.getInt16(o, true) / d.esc; P[i * 4 + 1] = dv.getInt16(o + 2, true) / d.esc;
+        P[i * 4 + 2] = dv.getInt16(o + 4, true) / d.esc + (f === 6 || f === 5 ? alt * .5 : Math.max(alt * .7, 1)); P[i * 4 + 3] = Math.max(.8, r); }
       t.P = P; }
     t.g = g;
   }
@@ -247,7 +279,7 @@ const IVCiudad = (() => {
   const COLA = []; let activos = 0;
   function bombear(){
     COLA.sort((a, b) => a.prio - b.prio);
-    while (activos < 4 && COLA.length) {
+    while (activos < 6 && COLA.length) {
       const t = COLA.shift(); if (t.estado !== "cola") continue;
       t.estado = "bajando"; activos++; const ac = new AbortController(); ABORT.set(t.k, ac);
       bajar(t.z, t.x, t.y, ac.signal).then(d => { t.d = d; if (gl) subirGPU(t); t.estado = "lista"; alCambiar(); mapa?.triggerRepaint(); })
@@ -326,8 +358,8 @@ const IVCiudad = (() => {
       const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); return x; };
       const prog = (vs, U, us, fs = FS) => { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p);
         if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); for (const u of us) U[u] = gl.getUniformLocation(p, u); return p; };
-      PE = prog(VS_E, UE, ["u_m", "u_sun", "u_noche", "u_tipo", "u_cam"]);
-      PA = prog(VS_A, UA, ["u_m", "u_sun", "u_noche", "u_cam", "u_R", "u_U", "u_F", "u_flor", "u_florc"], FS_A);
+      PE = prog(VS_E, UE, ["u_m", "u_sun", "u_noche", "u_tipo", "u_cam", "u_esc"]);
+      PA = prog(VS_A, UA, ["u_m", "u_sun", "u_noche", "u_cam", "u_R", "u_U", "u_F", "u_flor", "u_florc", "u_esc"], FS_A);
       QUAD = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, QUAD); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
       for (const t of TES.values()) if (t.estado === "lista" && !t.g) subirGPU(t);
     },
@@ -341,7 +373,7 @@ const IVCiudad = (() => {
       gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND);
       gl.useProgram(PE); gl.uniform3fv(UE.u_sun, sun); gl.uniform1f(UE.u_noche, noche); gl.uniform1i(UE.u_tipo, 0);
       for (const t of DIBUJAR) { if (!t.g) continue; t.M = mult(P, t.g.model);
-        gl.uniformMatrix4fv(UE.u_m, false, new Float32Array(t.M)); gl.uniform3fv(UE.u_cam, camLocal(t.g.model));
+        gl.uniformMatrix4fv(UE.u_m, false, new Float32Array(t.M)); gl.uniform3fv(UE.u_cam, camLocal(t.g.model)); gl.uniform1f(UE.u_esc, t.g.esc);
         gl.bindVertexArray(t.g.vao); gl.drawElements(gl.TRIANGLES, t.g.n, t.g.tipoI, 0); }
       gl.useProgram(PA); gl.uniform3fv(UA.u_sun, sun); gl.uniform1f(UA.u_noche, noche);
       gl.uniform1fv(UA.u_flor, floresMes(mesAct)); gl.uniform3fv(UA.u_florc, FLORC);
@@ -349,7 +381,7 @@ const IVCiudad = (() => {
         const M = t.M || mult(P, t.g.model), iv = invertir(M), pt = (x, y) => { const q = [0, 1, 2, 3].map(r => iv[r] * x + iv[4 + r] * y + iv[8 + r] * .5 + iv[12 + r]); return [q[0] / q[3], q[1] / q[3], q[2] / q[3]]; };
         const o0 = pt(0, 0), nrm = v => { const l = Math.hypot(...v) || 1; return v.map(x => x / l); };
         const R = nrm(pt(.01, 0).map((v, i) => v - o0[i])), U = nrm(pt(0, .01).map((v, i) => v - o0[i])), F = [R[1] * U[2] - R[2] * U[1], R[2] * U[0] - R[0] * U[2], R[0] * U[1] - R[1] * U[0]];
-        gl.uniformMatrix4fv(UA.u_m, false, new Float32Array(M)); gl.uniform3fv(UA.u_cam, camLocal(t.g.model));
+        gl.uniformMatrix4fv(UA.u_m, false, new Float32Array(M)); gl.uniform3fv(UA.u_cam, camLocal(t.g.model)); gl.uniform1f(UA.u_esc, t.g.esc);
         gl.uniform3fv(UA.u_R, R); gl.uniform3fv(UA.u_U, U); gl.uniform3fv(UA.u_F, F);
         for (const A of t.g.arb) { gl.bindVertexArray(A.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, A.cnt); } }
       gl.bindVertexArray(null);
@@ -379,7 +411,7 @@ const IVCiudad = (() => {
         if (Math.atan2(dz, Math.hypot(dx, dy)) < lim) return k / 60; }
       return 1; },
     // tiles ready / still downloading / drawn now
-    estado(){ const v = [...TES.values()]; return {listas:v.filter(t => t.estado === "lista").length, bajando:v.filter(t => t.estado === "bajando" || t.estado === "cola").length, dibujadas:DIBUJAR.length}; },
+    estado(){ const v = [...TES.values()]; return {listas:v.filter(t => t.estado === "lista").length, bajando:v.filter(t => t.estado === "bajando" || t.estado === "cola").length, dibujadas:DIBUJAR.length, teselas:DIBUJAR.map(t => t.k)}; },
     sol(dir, n){ sun = dir; noche = n; mapa?.triggerRepaint(); },
     mes(m){ mesAct = m; mapa?.triggerRepaint(); },
     floracion(grupo, m = mesAct){ return FLORES[grupo] ? {nombre:FLORES[grupo].n, nivel:FLORES[grupo].m[m], c:FLORES[grupo].c} : null; },
