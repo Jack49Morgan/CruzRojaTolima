@@ -194,5 +194,5 @@ const MapAdd = (() => {
   // groups: [{n, s:{c, w, o}, lb, f:[features]}] → compact arrays; tol in degrees (imports are simplified, drawn shapes are not)
   const pack = (groups, tol = 0) => groups.map(gr => [gr.n, [gr.s.c, gr.s.w, gr.s.o], gr.lb ? 1 : 0, gr.f.map(f => packFeature(f, gr.drawn ? 0 : tol)), gr.drawn ? 1 : 0]);
   const unpack = arr => (arr || []).map(([n, s, lb, f, drawn]) => ({n, s:{c:s[0], w:+s[1], o:+s[2]}, lb:!!lb, drawn:!!drawn, f:f.map(unpackFeature).filter(x => x.t === "p" || x.g.length)}));
-  return {readFiles, setNames, pack, unpack, tmInverse, parsePrj};
+  return {readFiles, unzip, setNames, pack, unpack, tmInverse, parsePrj};
 })();
