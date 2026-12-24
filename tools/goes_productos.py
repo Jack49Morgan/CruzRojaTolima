@@ -10,7 +10,9 @@ decodes back to physical values with the scale in index.json:  value = b + (byte
         into rain: only official products are shown (Jack 2026-12-20).
   w8 w9 w10  Water vapour bands 8 (6.2 µm, upper), 9 (6.9 µm, mid) and 10 (7.3 µm, low-mid levels), CMIPF, 2 km (K)
   rr    Rain rate RRQPE, ABI-L2-RRQPEF, 2 km (mm/h): only where the bucket still has it (GOES-16 in 2021). NOAA stopped
-        publishing the open RRQPE on 2 Nov 2026 (the "Enterprise" version is only on NOAA PDA), so live frames have none.
+        publishing this one on 2 Nov 2026, so live frames have none.
+  rr2   Rain rate of its official replacement, the NOAA Enterprise Rainfall Rate for GOES-19 (ABI-L2-FLDK-RRQPE-AWIPS), 2 km,
+        every 10 min (mm/h), in its own open bucket noaa-enterprise-rainrate-pds: the rain under the 3D clouds (gotas3d.js)
   ht    Cloud-top height, ABI-L2-ACHAF, 10 km (km)
   ht2   The same cloud-top height at full detail, ABI-L2-ACHA2KMF, 2 km (km): the 3D clouds of the tablero (nubes3d.js)
   ph    Cloud-top phase, ABI-L2-ACTPF, 2 km (0 clear, 1 liquid, 2 supercooled liquid, 3 mixed, 4 ice, 5 unknown)
@@ -43,6 +45,7 @@ ENC = {   # value = b + (byte - 1) * a
     "w9": {"a": 1, "b": 164, "u": "K"},
     "w10": {"a": 1, "b": 164, "u": "K"},
     "rr": {"a": 0.25, "b": 0, "u": "mm/h"},
+    "rr2": {"a": 0.4, "b": 0, "u": "mm/h"},   # the product goes up to 100 mm/h
     "ht": {"a": 0.1, "b": 0, "u": "km"},
     "ht2": {"a": 0.1, "b": 0, "u": "km"},
     "ph": {"a": 1, "b": 0, "u": ""},
@@ -58,6 +61,7 @@ SRC = {
     "w9": ("ABI-L2-CMIPF", "CMI", "M6C09_"),
     "w10": ("ABI-L2-CMIPF", "CMI", "M6C10_"),
     "rr": ("ABI-L2-RRQPEF", "RRQPE", ""),
+    "rr2": ("G19/ABI-L2-FLDK-RRQPE-AWIPS", "RRQPE", ""),
     "ht": ("ABI-L2-ACHAF", "HT", ""),
     "ht2": ("ABI-L2-ACHA2KMF", "HT", ""),
     "ph": ("ABI-L2-ACTPF", "Phase", ""),
@@ -66,8 +70,9 @@ SRC = {
     "li": ("ABI-L2-DSIF", "LI", ""),
     "lst": ("ABI-L2-LSTF", "LST", ""),
 }
-LIVE_PRODUCTS = ["tb", "w8", "w9", "w10", "ht", "ht2", "ph", "tpw", "cape", "li"]   # no "rr": RRQPE retired on AWS (Nov 2026)
-BACKFILL = ["ht2"]   # products added later: also read for the frames already kept, once each, so the 24 h replay is complete soon
+OTRO_BUCKET = {"rr2": "https://noaa-enterprise-rainrate-pds.s3.amazonaws.com"}   # products outside the satellite's own bucket
+LIVE_PRODUCTS = ["tb", "w8", "w9", "w10", "ht", "ht2", "rr2", "ph", "tpw", "cape", "li"]   # no "rr": RRQPE retired on AWS (Nov 2026)
+BACKFILL = ["ht2", "rr2"]   # products added later: also read for the frames already kept, once each, so the 24 h replay is complete soon
 KEEP_H = float(os.environ.get("GOES_KEEP_H", "24"))   # Jack 2026-12-20: GOES over a 24 h period
 NEW_MAX = int(os.environ.get("GOES_NEW_MAX", "18"))
 LST_KEEP_H = 24
@@ -90,7 +95,8 @@ _LIST = {}
 
 def listar(bucket, folder, h):
     """Keys in one hour folder (cached for the run; the current hour is re-read each run)."""
-    pre = f"{folder}/{h:%Y}/{h.timetuple().tm_yday:03d}/{h:%H}/"
+    dia = f"{h:%m/%d}" if bucket in OTRO_BUCKET.values() else f"{h.timetuple().tm_yday:03d}"   # month and day, or day of the year
+    pre = f"{folder}/{h:%Y}/{dia}/{h:%H}/"
     ck = (bucket, pre)
     if ck in _LIST:
         return _LIST[ck]
@@ -112,6 +118,9 @@ import urllib.parse  # noqa: E402
 
 
 def key_time(key):
+    m = re.search(r"_s(\d{12})\d{3}_", key)      # Enterprise products: year, month, day, hour, minute
+    if m:
+        return datetime.strptime(m.group(1), "%Y%m%d%H%M").replace(tzinfo=timezone.utc)
     m = re.search(r"_s(\d{4})(\d{3})(\d{2})(\d{2})", key)
     y, doy, hh, mm = map(int, m.groups())
     return datetime(y, 1, 1, hh, mm, tzinfo=timezone.utc) + timedelta(days=doy - 1)
@@ -200,6 +209,7 @@ def write_png(path, arr):
 
 
 def product_png(bucket, prod, t, path):
+    bucket = OTRO_BUCKET.get(prod, bucket)
     k = find_key(bucket, prod, t)
     if not k:
         return False
