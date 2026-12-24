@@ -5203,7 +5203,7 @@ function leyendasTablero(capas, ctrl, titulo, escala){
   const F = Leyendas.fila, I = Leyendas.icono, linea = (c, w) => `<svg viewBox="0 0 22 8" width="22" height="8"><path d="M1 4H21" stroke="${c}" stroke-width="${w}"/></svg>`;
   const punto = (c, t, extra = "") => I(`<span style="width:12px;height:12px;border-radius:50%;background:${c};border:1px solid #0005;${extra}"></span>`, t);
   // colour keys that already exist in a box under the map: copied from there, so both always say the same
-  const copia = (box, sel) => () => [...document.querySelectorAll(`#${box} ${sel}`)].map(e => `<div class="r">${e.innerHTML}</div>`).join("");
+  const copia = (box, sel) => () => [...document.querySelectorAll(`#${box} ${sel}`)].map(e => `<div class="r">${e.matches(".gpk") ? e.outerHTML : e.innerHTML}</div>`).join("");   // .gpk draws the colour swatch
   const defs = {
     ver:{t:"Veredas", html:() => I(linea(BSTY().ver.color, 1.5), "Límite de vereda (DANE 2024)") + I(linea(BSTY().munLine.color, 2.5), "Límite municipal")},
     "sat-imerg":{t:"Lluvia satelital IMERG", info:infoBtn("imerg", "IMERG"), html:`<img src="${GL}GPM_Precipitation_Rate_H.svg" alt="Escala de lluvia en mm por hora"><span class="sub">Lluvia en mm por hora (escala de la NASA)</span>`},
