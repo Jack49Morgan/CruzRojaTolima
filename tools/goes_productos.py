@@ -12,6 +12,7 @@ decodes back to physical values with the scale in index.json:  value = b + (byte
   rr    Rain rate RRQPE, ABI-L2-RRQPEF, 2 km (mm/h): only where the bucket still has it (GOES-16 in 2021). NOAA stopped
         publishing the open RRQPE on 2 Nov 2026 (the "Enterprise" version is only on NOAA PDA), so live frames have none.
   ht    Cloud-top height, ABI-L2-ACHAF, 10 km (km)
+  ht2   The same cloud-top height at full detail, ABI-L2-ACHA2KMF, 2 km (km): the 3D clouds of the tablero (nubes3d.js)
   ph    Cloud-top phase, ABI-L2-ACTPF, 2 km (0 clear, 1 liquid, 2 supercooled liquid, 3 mixed, 4 ice, 5 unknown)
   tpw   Total precipitable water, ABI-L2-TPWF, 10 km, clear sky only (mm)
   cape  CAPE, ABI-L2-DSIF, 10 km, clear sky only (J/kg)
@@ -43,6 +44,7 @@ ENC = {   # value = b + (byte - 1) * a
     "w10": {"a": 1, "b": 164, "u": "K"},
     "rr": {"a": 0.25, "b": 0, "u": "mm/h"},
     "ht": {"a": 0.1, "b": 0, "u": "km"},
+    "ht2": {"a": 0.1, "b": 0, "u": "km"},
     "ph": {"a": 1, "b": 0, "u": ""},
     "tpw": {"a": 1 / 3, "b": 0, "u": "mm"},
     "cape": {"a": 20, "b": 0, "u": "J/kg"},
@@ -57,13 +59,15 @@ SRC = {
     "w10": ("ABI-L2-CMIPF", "CMI", "M6C10_"),
     "rr": ("ABI-L2-RRQPEF", "RRQPE", ""),
     "ht": ("ABI-L2-ACHAF", "HT", ""),
+    "ht2": ("ABI-L2-ACHA2KMF", "HT", ""),
     "ph": ("ABI-L2-ACTPF", "Phase", ""),
     "tpw": ("ABI-L2-TPWF", "TPW", ""),
     "cape": ("ABI-L2-DSIF", "CAPE", ""),
     "li": ("ABI-L2-DSIF", "LI", ""),
     "lst": ("ABI-L2-LSTF", "LST", ""),
 }
-LIVE_PRODUCTS = ["tb", "w8", "w9", "w10", "ht", "ph", "tpw", "cape", "li"]   # no "rr": RRQPE retired on AWS (Nov 2026)
+LIVE_PRODUCTS = ["tb", "w8", "w9", "w10", "ht", "ht2", "ph", "tpw", "cape", "li"]   # no "rr": RRQPE retired on AWS (Nov 2026)
+BACKFILL = ["ht2"]   # products added later: also read for the frames already kept, once each, so the 24 h replay is complete soon
 KEEP_H = float(os.environ.get("GOES_KEEP_H", "24"))   # Jack 2026-12-20: GOES over a 24 h period
 NEW_MAX = int(os.environ.get("GOES_NEW_MAX", "18"))
 LST_KEEP_H = 24
@@ -202,7 +206,7 @@ def product_png(bucket, prod, t, path):
     f = read_field(get(f"{bucket}/{k}"), SRC[prod][1])
     if prod == "ph":
         f[(f < 0) | (f > 5)] = np.nan
-    if prod == "ht":
+    if prod in ("ht", "ht2"):
         f = f / 1000          # m -> km
         f[f <= 0] = np.nan
     write_png(path, encode(prod, f))
@@ -270,6 +274,16 @@ def live(out):
             nuevos += 1
         fr = frames.get(key, {"t": key, "p": [], "r": None})
         old = now - t > timedelta(minutes=40)
+        relleno = [p for p in BACKFILL if old and key in frames and p not in fr["p"] and p not in fr.get("rev", [])]
+        if relleno and nuevos < NEW_MAX:
+            nuevos += 1
+            for p in relleno:
+                try:
+                    if product_png(bucket, p, t, os.path.join(out, "f", key, p + ".png")):
+                        fr["p"].append(p); read += 1
+                    fr.setdefault("rev", []).append(p)   # looked for once: not in the bucket = not asked again
+                except Exception as e:  # noqa: BLE001
+                    print(f"{p} {key}: {e}", file=sys.stderr)
         todo = [p for p in LIVE_PRODUCTS if p not in fr["p"] and not (p == "rr" and fr.get("sinrr"))]
         if (not todo or old and fr["p"]) and fr["r"] is not None:
             continue

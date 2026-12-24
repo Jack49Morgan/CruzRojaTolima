@@ -995,10 +995,11 @@ const fmtPeople = n => n == null ? "sin dato" : n < 10 ? "menos de 10" : "~" + (
 <script src="ubicaciones.js?v=28"></script>
 <script src="mivehiculo.js?v=7"></script>
 <script src="firms.js?v=11"></script>
-<script src="goes-productos.js?v=8"></script>
+<script src="goes-productos.js?v=9"></script>
 <script src="calor.js?v=2"></script>
 <script src="cuencas.js?v=6"></script>
-<script src="lluvia3d.js?v=9"></script>
+<script src="nubes3d.js?v=1"></script>
+<script src="lluvia3d.js?v=10"></script>
 <script src="mivuc.js?v=5"></script>
 <script src="igac-orto.js?v=5"></script>
 <script src="calaviso.js?v=1"></script>
@@ -4866,6 +4867,7 @@ const INFO = {
     `<p>Productos del satélite geoestacionario <b>GOES-19</b> (GOES Este) de NOAA, que mira a Colombia todo el tiempo. Cada 10 minutos se leen del archivo abierto de NOAA en AWS, se recortan al Tolima y se guardan las <b>últimas 24 horas</b>. Cada producto es una capa que se prende o se apaga sola; todas siguen la misma barra de hora (periodo de 3, 6, 12 o 24 h y ▶ para ver el movimiento). Llegan con unos 15 a 25 minutos de retraso.</p>
      <p><b>Se muestran tal como los publica NOAA</b>: la página solo los pasa a una cuadrícula de 0,02° (unos 2 km) y les pone una escala de colores. No calcula ni estima nada por su cuenta.</p>
      <ul><li><b>☁️ Altura de la cima de las nubes</b> (producto ACHA, píxel de 10 km). NOAA la da en metros; se muestra en km.</li>
+     <li><b>☁️ Nubes en 3D</b> (botón «3D» del mapa): la misma altura con más detalle (ACHA2KM, píxel de 2 km), como una superficie sobre el relieve, con la temperatura de la banda 13 encima. Solo es la cima: el satélite no mide la base ni el interior, y las nubes altas tapan las bajas.</li>
      <li><b>❄️ Fase de la cima</b> (producto ACTP, 2 km): agua líquida, agua superenfriada, mixta o hielo.</li>
      <li><b>💨 Vapor de agua</b> alto, medio y bajo: bandas 8 (6,2 µm), 9 (6,9 µm) y 10 (7,3 µm) del ABI (producto CMIP, 2 km). Blanco y azul = aire húmedo o nubes altas; naranja y café = aire seco.</li>
      <li><b>💧 Agua precipitable total</b> (producto TPW, 10 km), <b>⚡ CAPE</b> e <b>índice de elevación (LI)</b> (producto de estabilidad DSI, 10 km). NOAA solo los calcula donde no hay nubes.</li>
@@ -5152,10 +5154,11 @@ function initLluvia3D(map, capa){
     {k:"geo", tipo:"tiles", goes:true, layer:SAT.geo?.layer, n:"GOES-19 · GeoColor (NASA)", urlAt:ms => SAT.geo.url(gibsKey(Math.min(ms, SAT.geo.time ? +SAT.geo.time : Infinity))), incl:() => TIEMPO.incl.geo},
     {k:"ir", tipo:"tiles", goes:true, layer:SAT.ir?.layer, n:"GOES-19 · infrarrojo, banda 13 (NASA)", urlAt:ms => SAT.ir.url(gibsKey(Math.min(ms, SAT.ir.time ? +SAT.ir.time : Infinity))), incl:() => TIEMPO.incl.ir,
       ley:leyBins("Temperatura del tope de las nubes", IRLEG.map(([g, t, a]) => [g, `${t} · ${a}`])) + `<div class="r" style="flex-basis:100%"><span><b>¿Puede llover?</b> ${IRLLUVIA}</span></div>`},
+    ...(GOESCTL ? [{k:"nube3d", tipo:"nube", goes:true, n:"☁️ Nubes en 3D: cima de las nubes a su altura (NOAA)"}] : []),
     {k:"glm", tipo:"glm", layer:SAT.glm?.layer, n:"GOES-19 · rayos GLM en vivo (últimos 10 min)"},
     ...(GOESCTL ? GoesProd.ORDER.map(k => ({k:"g-" + k, tipo:GoesProd.P[k].glm ? "glm" : "img", goes:true, layer:GOESCTL.capas[k],
       n:`${GoesProd.P[k].n} (NOAA)`, ley:GoesProd.ley3d(k)})) : []),
-    {k:"cuencas", tipo:"cuencas", layer:capa("cuencas"), n:"Cuencas POMCA, ríos y quebradas (Cortolima)"}].filter(c => c.layer);
+    {k:"cuencas", tipo:"cuencas", layer:capa("cuencas"), n:"Cuencas POMCA, ríos y quebradas (Cortolima)"}].filter(c => c.layer || c.tipo === "nube");
   const ctl = L.control({position:"topleft"});
   ctl.onAdd = () => {
     const d = L.DomUtil.create("div", "leaflet-bar l3d"), a = L.DomUtil.create("a", "", d);

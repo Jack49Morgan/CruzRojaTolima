@@ -4,6 +4,7 @@
 // (Jack 2026-12-20: "we have to always show official info, we can't make things up or improvise models").
 // Data: grayscale PNGs on a 0.02° lat/lon grid + index.json, made by tools/goes_productos.py:
 //   live (GOES-19): .github/workflows/goes-productos.yml every 5 min on the branch goes-datos (last 24 h, every 10 min)
+//   "ht2" = the same height at 2 km (ACHA2KMF), only for the 3D clouds (nubes3d.js)
 //   Simulación Combeima 2021 (GOES-16, also NOAA's RRQPE rain rate): data/simulacro/combeima-2021/goes-productos/
 // Pixel byte -> value = b + (byte - 1) * a (index.json "enc"), byte 0 = no data.
 // Used by index.html (Capas > GOES, one layer per product, one shared time bar over 24 h; lluvia3d.js follows the same
@@ -179,6 +180,10 @@
     if (!map.getPane("goespimg")) { const pn = map.createPane("goespimg"); pn.style.zIndex = 395; pn.style.pointerEvents = "none"; pn.style.opacity = .65; }
     const box = opt.box, rend = L.canvas({pane:"goesp", padding:.3});
     const st = {t:null, live:true, horas:PERIODOS.includes(+LS("satTolima.goes.horas")) ? +LS("satTolima.goes.horas") : 24};
+    // fields another view needs without a layer here (3D clouds, lluvia3d.js): groups of alternatives, e.g. [["ht2", "ht"], ["tb"]]
+    let pide = null;
+    const falta = f => (pide || []).some(g => !g.some(p => f.p.includes(p)));
+    const pideDe = f => (pide || []).map(g => g.find(p => f.p.includes(p))).filter(Boolean);
     const act = new Set(), capas = {}, img = {}, subs = new Set();
     const pintadas = new Map(), MAXP = LIGERO ? 48 : 160;   // painted images (blob: addresses) by product and time, so a replay does not paint them again
     let idx = null, loadP = null, loadAt = 0, timer = null, play = null, run = 0, cur = null;
@@ -201,11 +206,11 @@
       const fs = frames(); if (!fs.length) return null;
       if (!st.live) { const f = fs.find(x => x.t === st.t); if (f) return f; }
       const need = [...act].map(k => P[k].src[0]).filter(p => p && p !== "lst");
-      return [...fs].reverse().find(f => need.every(p => f.p.includes(p))) || fs.at(-1);
+      return [...fs].reverse().find(f => need.every(p => f.p.includes(p)) && !falta(f)) || fs.at(-1);
     }
     const pickLive = () => { const fs = frames(); if (!fs.length) return null;
       const need = [...act].map(k => P[k].src[0]).filter(p => p && p !== "lst");
-      return [...fs].reverse().find(f => need.every(p => f.p.includes(p))) || fs.at(-1); };
+      return [...fs].reverse().find(f => need.every(p => f.p.includes(p)) && !falta(f)) || fs.at(-1); };
     // replay like the Simulación: speed (how many seconds one hour of images takes), −10 / +10 min, hour marks under the bar,
     // and every image of the period is loaded before the replay starts, so it runs smoothly
     // at most 3 images a second, each one blended into the next (Jack 2026-12-20: the replay must not flash)
@@ -265,11 +270,11 @@
         const fs = frames(), ks = st.incl === false ? [] : [...act].filter(k => !P[k].glm);
         // what the other layers following the bar need (NASA tiles, station records): opt.precarga lists it as jobs
         const extra = opt.precarga ? await opt.precarga(fs) : [];
-        let n = 0; const tot = fs.length * ks.length + extra.length;
+        let n = 0; const tot = fs.length * ks.length + fs.reduce((a, f) => a + pideDe(f).length, 0) + extra.length;
         const avance = () => { const pc = tot ? Math.round(n / tot * 100) : 100; pon(`⏳ ${pc} %`); subs.forEach(f => f("cargando", pc)); };
         pon("⏳ 0 %"); subs.forEach(f => f("cargando", 0));
         for (let i = 0; i < fs.length; i += 6) {   // 6 images at a time
-          await Promise.all(fs.slice(i, i + 6).flatMap(f => ks.map(k => productField(idx, f.t, k).then(() => n++))));
+          await Promise.all(fs.slice(i, i + 6).flatMap(f => [...ks.map(k => productField(idx, f.t, k)), ...pideDe(f).map(p => field(idx, f.t, p))].map(j => j.then(() => n++))));
           if (my !== cargando) return; avance();
         }
         for (let i = 0; i < extra.length; i += 8) {   // then the rest, 8 at a time
@@ -297,7 +302,7 @@
       const w = q(".gpwhen"); if (w) w.innerHTML = `<span class="gpbig">${dia(fr.ms)} · ${hora(fr.ms)}</span> hora Colombia <span class="sub">(${ago(fr.ms)})${st.live ? " · la más reciente" : ""} · imagen ${i + 1} de ${fs.length}</span>`;
       const cb = q(".gpcob"); if (cb) { const t = cobertura(); cb.textContent = t; cb.hidden = !t; }
       if (q(".gpmarcas") && q(".gpmarcas").dataset.k !== fs[0].t + st.horas) { q(".gpmarcas").dataset.k = fs[0].t + st.horas; marcas(); }
-      { const nx = fs[(i + 1) % fs.length]; if (nx && st.incl !== false) for (const k of act) productField(idx, nx.t, k); }
+      { const nx = fs[(i + 1) % fs.length]; if (nx && st.incl !== false) for (const k of act) productField(idx, nx.t, k); if (nx) for (const p of pideDe(nx)) field(idx, nx.t, p); }
       const frP = st.incl === false ? pickLive() || fr : fr;   // products left out of the replay stay on the newest image
       const falta = [];
       await Promise.all([...act].map(async k => {
@@ -321,7 +326,8 @@
         else if (img[k]._url !== url) {
           // the previous image fades out over the new one (cross-fade), shorter than the time between images
           if (g.hasLayer(img[k]) && img[k]._url) { const old = L.imageOverlay(img[k]._url, bounds(idx), {pane:"goespimg", opacity:1, interactive:false, className:"gpfade"}).addTo(map);
-            const dur = play || st.cargando ? Math.max(200, st.vel * 1000 / 6 * .9) : 300;   // while playing, one image melts into the next old.getElement().style.transition = `opacity ${dur}ms linear`;
+            const dur = play || st.cargando ? Math.max(200, st.vel * 1000 / 6 * .9) : 300;   // while playing, one image melts into the next
+            old.getElement().style.transition = `opacity ${dur}ms linear`;
             requestAnimationFrame(() => requestAnimationFrame(() => old.setOpacity(0))); setTimeout(() => old.remove(), dur + 80); }
           img[k].setUrl(url); }
         img[k]._ms = frP.ms;
@@ -358,13 +364,14 @@
       refresh(); timer = setInterval(() => { if (!document.hidden) refresh(); }, 5 * 6e4);
       map.on("click", click); map.on("contextmenu", click);
     }
-    function parar(){ if (reloj) { if (box) box.hidden = true; ui(true); draw(); return; }
+    function parar(){ if (reloj || pide) { if (box) box.hidden = true; ui(true); draw(); return; }
       if (barra) barra.hidden = true; clearInterval(timer); timer = null; if (play || st.cargando) setPlay(false); map.off("click", click); map.off("contextmenu", click); if (box) box.hidden = true; subs.forEach(f => f("parar")); }
     return {capas, ensure, frames, draw,
       cur:() => cur, live:() => st.live, horas:() => st.horas, playing:() => !!play || !!st.cargando, play:setPlay,
       set(t){ if (play || st.cargando) setPlay(false); if (t == null) st.live = true; else { st.t = t; st.live = false; } return ensure().then(draw); },
       setHoras:h => ensure().then(() => setHoras(h)), paso, cobertura:() => idx ? cobertura() : "", vel:() => st.vel, VEL,
       setVel(v){ st.vel = v; LS("satTolima.goes.vel", String(v)); const s2 = q("[data-a=vel]"); if (s2) s2.value = v; if (play) { setPlay(false); setPlay(true); } },
+      indice:() => idx, pedir(g){ pide = g; if (g) arrancar(); else if (!act.size && !reloj) parar(); },
       on:f => subs.add(f), off:f => subs.delete(f), activos:() => [...act], reloj:setReloj,
       incluir(on){ st.incl = on; draw(); }, incluido:() => st.incl !== false};
   }
