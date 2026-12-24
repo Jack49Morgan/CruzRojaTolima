@@ -20,7 +20,8 @@ const VISTAS = {
   canon:{n:"Cañón", c:[-73.838, 4.287], z:12.9, b:18, p:62},
   quebrada:{n:"Quebrada Naranjal", c:[-73.829, 4.292], z:14.1, b:22, p:62},
   peaje:{n:"Peaje Naranjal", c:[-73.8335, 4.2805], z:15.1, b:30, p:60},
-  danos:{n:"Daños", c:[-73.8326, 4.2794], z:15.8, b:14, p:50}};
+  danos:{n:"Daños", c:[-73.8326, 4.2794], z:15.8, b:14, p:50},
+  nubes:{n:"☁️ Nubes", c:[-73.86, 4.25], z:8.9, b:-20, p:64}};
 // damage classes of the Cruz Roja map: colour, label
 const DAN = {total:["#e31a1c", "Viviendas dentro de la zona inundada"], parcial:["#ffe83b", "Viviendas con una parte dentro"], edificio:["#ff7f00", "Otros edificios dentro (peaje)"], no:["#4daf4a", "Edificios fuera de la zona"]}, SIN = "#e9e4da";
 const FOTOS = [["mapa-cruz-roja.webp", "Mapa de daños, Cruz Roja Colombiana. Base: Google; edificios: OpenStreetMap; inundación: Sentinel-2.", "Mapa de la Cruz Roja Colombiana con los edificios afectados por la creciente súbita de Quetame"],
@@ -43,11 +44,11 @@ const BIT = [
   [1080, "El 28 de julio encuentran a la última persona desaparecida. El balance final es de 29 fallecidos.", "El Tiempo", "https://www.eltiempo.com/bogota/tragedia-en-quetame-encuentran-el-ultimo-cuerpo-sin-vida-murieron-29-personas-790905", "28 jul"]]
   .map(([t, x, f, u, q, g]) => ({t, x, f, u, q, g}));
 
-let I, G, Y, S2, K, A, DN, RG, m, t = 0, play = false, cine = true, vel = 20, seg = 0;
-const capas = {agua:true, nubes:true, rayos:true, est:true, danos:true, s2:""};
+let NB = null, I, G, Y, S2, K, A, DN, RG, m, t = 0, play = false, cine = true, vel = 20, seg = 0;
+const capas = {agua:true, nub:true, nubes:false, rayos:true, est:true, danos:true, s2:""};
 const DIA = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
 const fecha = x => new Date(T0 + x * 6e4), hh = d => { const h = d.getUTCHours(); return `${h % 12 || 12}:${String(d.getUTCMinutes()).padStart(2, "0")} ${h < 12 ? "a. m." : "p. m."}`; };
-const cuando = x => { const d = fecha(x); return `${d.getUTCDate()} jul, ${hh(d)}`; };
+const utc = x => T0 + 5 * 36e5 + x * 6e4, cuando = x => { const d = fecha(x); return `${d.getUTCDate()} jul, ${hh(d)}`; };
 
 // ---------- data access ----------
 const lluvia = (c, x, w) => I.est[c].s.reduce((s, [a, v]) => a > x - w && a <= x ? s + v : s, 0);
@@ -171,6 +172,7 @@ function tablero(){
   $("#met").innerHTML = [["Río Negro, última lectura", nf(n?.[1], 2) + " m"], ["Cambio en 3 horas", (dif > 0 ? "+" : "") + nf(dif, 2) + " m", dif > .5], ["Lluvia en Gutiérrez, 3 h", nf(lluvia("35020300", t, 180), 1) + " mm"],
     ["Lluvia en Cáqueza, 3 h", nf(lluvia("35027001", t, 180), 1) + " mm"], ["Rayos en el mapa, 30 min", nf(ray)], ["Terreno que cubre el flujo", nf(q) + " ha", q > 0]].map(([a, b, r]) => `<div${r ? ' class="al"' : ""}><b>${b}</b>${a}</div>`).join("");
   $("#meth").textContent = `El nivel se lee una vez por hora en Guayabetal, 7 km aguas abajo del peaje (lectura de las ${hh(fecha(n[0]))}). La quebrada Naranjal no tenía sensor.`;
+  const nc = NB?.cuadro(utc(t)); $("#nubH").innerHTML = !NB ? "No se pudieron cargar las nubes en 3D." : capas.s2 ? "Se ocultan mientras se ve la imagen Sentinel-2." : nc ? `Hora de la imagen de NOAA: ${cuando((nc.ms - utc(0)) / 6e4)} ${!capas.nub ? "" : NB.cerca ? "<b>Aleje el mapa para ver las nubes en 3D.</b>" : "Toque una nube para ver su altura."}` : "NOAA no tiene imagen de esta hora.";
   for (const [c, mk] of Object.entries(marcas)) { const e = I.est[c], el = mk.getElement(); el.style.display = capas.est ? "" : "none";
     el.textContent = c === RIO ? `🌊 ${nf(n?.[1], 2)} m` : c === MUDA ? "🌧️ 0 mm" : `🌧️ ${nf(lluvia(c, t, 180), 1)} mm`; }
 }
@@ -220,7 +222,8 @@ function textos(){
   dg.onclick = e => { if (e.target === dg || e.target.closest(".btn")) dg.close(); };
   $("#fte").innerHTML = `<p><b>Qué es medido</b></p><ul>
     <li><b>Lluvia y nivel</b>: estaciones del IDEAM (<a href="https://www.datos.gov.co" target="_blank" rel="noopener">datos.gov.co</a>). Las de lluvia que funcionaban están a 18 y 19 km. La de Pollo Olímpico, a 6 km, marcó 0 toda la noche y no se tiene en cuenta.</li>
-    <li><b>Nubes y rayos</b>: GOES-16 de <a href="https://registry.opendata.aws/noaa-goes/" target="_blank" rel="noopener">NOAA</a>. Su cálculo de lluvia (producto RRQPE) da apenas ${nf(acum, 1)} mm sobre la cuenca en las 18 horas, muy por debajo de lo que midieron las estaciones de la zona, así que no se usa.</li>
+    <li><b>Nubes y rayos</b>: GOES-16 de <a href="https://registry.opendata.aws/noaa-goes/" target="_blank" rel="noopener">NOAA</a>. En 3D, la altura de la cima (producto ACHA2KM, 2 km); la textura, los bordes y el grosor son dibujo, y al acercar el mapa se borran. En el suelo, la temperatura de la banda 13, el infrarrojo.</li>
+    <li><b>Lluvia por satélite</b>: son dos estimaciones de NOAA. GOES-16 (producto RRQPE, 2 km, cada 10 minutos) da apenas ${nf(acum, 1)} mm sobre la cuenca en las 18 horas. <a href="https://www.ncei.noaa.gov/products/climate-data-records/precipitation-cmorph" target="_blank" rel="noopener">CMORPH</a> (celdas de 8 km, promedio de cada media hora) suma 27 mm en Gutiérrez, donde la estación del IDEAM midió 51. Sirven para ver por dónde pasó la tormenta, no para saber cuánta agua cayó.</li>
     <li><b>Imágenes de antes y después</b>: Sentinel-2 (Copernicus). <b>Relieve</b>: Copernicus DEM GLO-30, a altura real. <b>Fondo</b>: Esri World Imagery.</li></ul>
     <p><b>Zona inundada</b></p><ul>
     <li>Es el polígono «Flood extent» entregado al proyecto, sin cambios en su forma. Coincide con el del mapa de daños de la Cruz Roja Colombiana, que lo obtuvo de una imagen Sentinel-2.</li></ul>
@@ -294,7 +297,7 @@ function mapa(laminas, corte){
     layers:[{id:"fondo", type:"background", paint:{"background-color":SimMapa.TIERRA}}, {id:"sat", type:"raster", source:"sat", paint:{"raster-fade-duration":200, "raster-saturation":-.12}},
       {id:"som", type:"hillshade", source:"som", paint:{"hillshade-exaggeration":.24, "hillshade-shadow-color":"#1c2430"}},
       ...["antes", "despues"].map(id => ({id, type:"raster", source:id, layout:{visibility:"none"}, paint:{"raster-fade-duration":0}})),
-      {id:"nubes", type:"raster", source:"nubes", paint:{"raster-fade-duration":0, "raster-resampling":"linear", "raster-opacity":["interpolate", ["linear"], ["zoom"], 9, .55, 11, .52, 13, .5]}},
+      {id:"nubes", type:"raster", source:"nubes", layout:{visibility:"none"}, paint:{"raster-fade-duration":0, "raster-resampling":"linear", "raster-opacity":["interpolate", ["linear"], ["zoom"], 9, .55, 11, .52, 13, .5]}},
       {id:"fuera", type:"fill", source:"fuera", paint:{"fill-color":"#26303f", "fill-antialias":false}}, {id:"borde", type:"line", source:"fuera", paint:{"line-color":"#fff", "line-opacity":.55, "line-width":1.2}},
       {id:"rayos-g", type:"circle", source:"rayos", paint:{"circle-radius":11, "circle-color":"#fff59d", "circle-blur":1, "circle-opacity":["get", "op"]}},
       {id:"rayos", type:"circle", source:"rayos", paint:{"circle-radius":3, "circle-color":"#ffeb3b", "circle-stroke-color":"#5d4037", "circle-stroke-width":.8, "circle-opacity":["get", "op"], "circle-stroke-opacity":["get", "op"]}}], terrain:{source:"dem", exaggeration:1}},
@@ -308,15 +311,24 @@ function mapa(laminas, corte){
   for (const [c, e] of Object.entries(I.est)) { const el = document.createElement("div"); el.className = "est" + (c === RIO ? " gr" : c === MUDA ? " no" : "");
     marcas[c] = new maplibregl.Marker({element:el, anchor:c === MUDA ? "right" : "top", offset:c === MUDA ? [-34, -8] : [0, 2], opacityWhenCovered:.9}).setLngLat([e.lon, e.lat]).addTo(m); SimMapa.marca(marcas[c]);
     el.onclick = ev => { ev.stopPropagation(); new maplibregl.Popup({maxWidth:"250px"}).setLngLat([e.lon, e.lat]).setHTML(`<b>${esc(e.n)}</b><br>IDEAM ${esc(c)} · ${cuando(t)}<br>` + (c === RIO ? `Nivel: ${nf(nivel(t)?.[1], 2)} m, una lectura por hora` : c === MUDA ? "Marcó 0 toda la noche mientras el río crecía: sensor sin datos confiables" : `Lluvia: ${nf(lluvia(c, t, 60), 1)} mm en 1 hora, ${nf(lluvia(c, t, 180), 1)} en 3 horas, ${nf(lluvia(c, t, 1440), 1)} en 24 horas`)).addTo(m); }; }
+  m.on("zoomend", () => { if (!play) tablero(); });
   for (const ev of ["dragstart", "zoomstart", "rotatestart", "pitchstart"]) m.on(ev, e => { if (e.originalEvent) { ponCine(false); marcarVista(null); } });
-  return vestido.then(() => { m.addLayer(capaAgua); capasDanos(); SimMapa.poner(SimMapa.pedido(false)); SimMapa.quieto(6000).then(() => { const a = $(".maplibregl-ctrl-attrib"); a?.classList.remove("maplibregl-compact-show"); a?.removeAttribute("open"); }); });
+  return vestido.then(() => { m.addLayer(capaAgua); capasDanos(); nubes3(); SimMapa.poner(SimMapa.pedido(false)); SimMapa.quieto(6000).then(() => { const a = $(".maplibregl-ctrl-attrib"); a?.classList.remove("maplibregl-compact-show"); a?.removeAttribute("open"); }); });
 }
 let nubeT = "", rayoK = "";
-const verNubes = () => m.setLayoutProperty("nubes", "visibility", capas.nubes && !capas.s2 ? "visible" : "none");   // not over the before/after images
+const verNubes = () => { m.setLayoutProperty("nubes", "visibility", capas.nubes && !capas.s2 ? "visible" : "none"); NB?.ver({nubes:capas.nub && !capas.s2, oculta:!!capas.s2}); };   // not over the before/after images
+// ☁️🌧️ clouds in 3D, GOES rain and CMORPH (simulacion-nubes.js)
+function nubes3(){
+  if (!NB) { for (const id of ["cNub", "cGot", "cCmo"]) { $("#" + id).checked = false; $("#" + id).disabled = true; } return; }
+  NB.poner(m, {antes:"fuera", lejos:9.8, cerca:12, falla:() => { capas.nub = $("#cNub").checked = false; $("#cNub").disabled = true; }}); verNubes(); $("#nubD").oninput = e => NB.opacidad(+e.target.value); NB.opacidad(+$("#nubD").value);
+  m.on("click", e => { if (m.queryRenderedFeatures(e.point, {layers:["danos"]}).length) return; const q = NB.toca(e.point), p = q ? [q.lon, q.lat] : e.lngLat.toArray(), l = NB.texto(p[1], p[0]), f = NB.cuadro(utc(t));
+    if (q || l) new maplibregl.Popup({maxWidth:"260px"}).setLngLat(p).setHTML((q ? `<b>☁️ Cima de la nube: ${nf(q.km, 1)} km</b><br>sobre el nivel del mar` : "<b>Satélites de NOAA</b>") + l + (f ? `<br>GOES-16, ${cuando((f.ms - utc(0)) / 6e4)}` : "")).addTo(m); });
+}
 const pre = new Map();
 function capasMapa(){
   const g = cuadro(t); for (const f of G.f) if (f.m > t && f.m < t + 90 && !pre.has(f.t)) { const im = new Image(); im.src = DIR + "goes/" + f.t + ".png"; pre.set(f.t, im); }
   if (capas.nubes && g.t !== nubeT) { nubeT = g.t; m.getSource("nubes").updateImage({url:DIR + "goes/" + g.t + ".png"}); }
+  NB?.hora(utc(t), play);
   const k = capas.rayos ? String(Math.floor(t / 2)) : "no"; if (k === rayoK) return; rayoK = k;
   m.getSource("rayos").setData({type:"FeatureCollection", features:capas.rayos ? Y.f.filter(r => r[0] <= t && r[0] > t - 30 && SimMapa.visible(r[2], r[1])).map(r => ({type:"Feature", properties:{op:1 - (t - r[0]) / 36}, geometry:{type:"Point", coordinates:[r[2], r[1]]}})) : []});
 }
@@ -347,8 +359,9 @@ function controles(){
   g.addEventListener("pointerdown", e => { g.setPointerCapture(e.pointerId); mv(e); g.onpointermove = mv; }); for (const k of ["pointerup", "pointercancel"]) g.addEventListener(k, () => g.onpointermove = null);
   addEventListener("keydown", e => { if (e.code === "Space" && !/INPUT|SELECT|BUTTON|SUMMARY|A/.test(e.target.tagName)) { e.preventDefault(); reproducir(!play); } });
   $("#vistas").innerHTML = Object.entries(VISTAS).map(([k, v]) => `<button type="button" data-v="${k}">${esc(v.n)}</button>`).join("");
-  $("#vistas").onclick = e => { const b = e.target.closest("button"); if (!b) return; ponCine(false); marcarVista(b.dataset.v); m.flyTo({...pose(VISTAS[b.dataset.v]), duration:CALMA ? 0 : 1800}); };
-  for (const [id, k] of [["cAgua", "agua"], ["cNubes", "nubes"], ["cRayos", "rayos"], ["cEst", "est"], ["cDanos", "danos"]]) { const c = $("#" + id); capas[k] = c.checked; c.onchange = () => { capas[k] = c.checked; verNubes(); pintar(true); }; }
+  $("#vistas").onclick = e => { const b = e.target.closest("button"); if (!b) return; ponCine(false); marcarVista(b.dataset.v); SimNubes.vista(b.dataset.v === "nubes"); m.flyTo({...pose(VISTAS[b.dataset.v]), duration:CALMA ? 0 : 1800}); };
+  SimNubes.controles($("#lluvias"), {sat:"GOES-16"});
+  for (const [id, k] of [["cAgua", "agua"], ["cNub", "nub"], ["cNubes", "nubes"], ["cRayos", "rayos"], ["cEst", "est"], ["cDanos", "danos"]]) { const c = $("#" + id); capas[k] = c.checked; c.onchange = () => { capas[k] = c.checked; verNubes(); pintar(true); }; }
   $("#s2").onclick = e => { const b = e.target.closest("button"); if (!b) return; capas.s2 = b.dataset.s; $("#s2").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); for (const k of ["antes", "despues"]) m.setLayoutProperty(k, "visibility", capas.s2 === k ? "visible" : "none"); verNubes(); danosMapa();
     if (capas.s2 && (m.getZoom() < 12 || m.getZoom() > 14.3)) { ponCine(false); m.flyTo({...pose(VISTAS.canon), duration:CALMA ? 0 : 1500}); } m.triggerRepaint(); };
   $("#verDan").onclick = () => { reproducir(false); ponCine(false); capas.danos = $("#cDanos").checked = true; if (capas.s2) $('#s2 [data-s=""]').click(); if (t < K.fin) ir(720); marcarVista("danos"); pintar(true); m.flyTo({...pose(VISTAS.danos), duration:CALMA ? 0 : 1800}); if (MOVIL()) $(".mapwrap").scrollIntoView({behavior:"smooth"}); };
@@ -359,8 +372,9 @@ function controles(){
 (async () => {
   const js = n => fetch(DIR + n + ".json").then(r => { if (!r.ok) throw new Error(n + " " + r.status); return r.json(); });
   SimMapa.carga($("#carga")); SimMapa.relieve(DIR); const [laminas, corte] = [SimMapa.foto(LAMINAS()), js("corte")];
+  const nub = SimNubes.cargar(DIR).then(n => NB = n).catch(e => console.warn("Nubes", e));
   let Z; [I, G, Y, S2, K, DN, RG, A, Z] = await Promise.all([js("ideam"), js("goes"), js("rayos"), js("s2"), js("crecida"), js("danos"), js("region"), png(DIR + "crecida.png"), png(DIR + "relieve.png")]);
-  Y.f = Y.f.filter(r => dentro(r[2], r[1]));   // only what the map shows
+  await nub; Y.f = Y.f.filter(r => dentro(r[2], r[1]));   // only what the map shows
   maxNiv = Math.max(...I.est[RIO].s.filter(p => p[0] >= 0 && p[0] <= FIN).map(p => p[1]));
   const o = maplibregl.MercatorCoordinate.fromLngLat(PEAJE); O = [o.x, o.y]; UZ = o.meterInMercatorCoordinateUnits(); armarMalla(Z);
   const l = []; for (let i = 0; i < A.length; i += 4) { const v = A[i] * 256 + A[i + 1]; if (v) l.push(v); } LLEG = Uint16Array.from(l).sort();
