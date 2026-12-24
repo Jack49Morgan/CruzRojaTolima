@@ -100,14 +100,17 @@ const MES = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","
 const E = ENino, mesL = i => `${MESL[i % 12]} de ${E.anio(i)}`, mesC = i => `${MES[i % 12]} ${E.anio(i)}`;
 const trae = f => fetch(f, {cache:"no-cache"}).then(r => { if (!r.ok) throw new Error(f + " " + r.status); return r.json(); });
 
-let ung;
+let ung, par;
 try {
-  const [l, c, a, g, u] = await Promise.all([trae("data/historico-lluvia.json"), trae("data/el-nino/clima.json"), trae("data/analisis/abiertos.json"), trae("data/municipios-tolima.json"), trae("data/historico-eventos.json").catch(() => null)]);
-  E.preparar(l, c, a, g.geo); ung = u; var geo = g.geo, puntos = g.puntos;
+  const [l, c, a, g, u, d] = await Promise.all([trae("data/historico-lluvia.json"), trae("data/el-nino/clima.json"), trae("data/analisis/abiertos.json"), trae("data/municipios-tolima.json"), trae("data/historico-eventos.json").catch(() => null), trae("data/el-nino/parcial.json").catch(() => null)]);
+  E.preparar(l, c, a, g.geo); ung = u; par = d; var geo = g.geo, puntos = g.puntos;
 } catch (e) { console.error(e); $("#carga").textContent = "No se pudieron cargar los datos. Revise la conexión y vuelva a abrir la página."; return; }
 const M = E.M, ACT = E.EV.find(e => e.abierto) || null, PAS = E.EV.filter(e => !e.abierto);
 const ultimo = v => { for (let i = E.n - 1; i >= 0; i--) if (E.num(v[i])) return i; return -1; };
 const ULT = {lluvia:ultimo(M.Tolima.v), tx:ultimo(M.Tolima.med.tx), hs:ultimo(M.Tolima.med.hs), ndvi:ultimo(M.Tolima.med.ndvi), oni:ultimo(E.oni)};
+// lluvia preliminar de los primeros días del mes que sigue al último completo; cuando llega el mes final deja de mostrarse
+if (par && (+par.mes.slice(0, 4) - E.INI) * 12 + +par.mes.slice(5) - 1 !== ULT.lluvia + 1) par = null;
+const parT = par && `del ${par.del} al ${par.al} de ${MESL[+par.mes.slice(5) - 1]}`, parD = q => { const [a, b] = par.mm[q]; return `${nf(a)} mm; lo normal en esos días son ${nf(b)} mm`; };
 const FN = ACT ? "este El Niño" : "el último El Niño", ACTL = ACT || PAS.at(-1);
 
 // En 2026 ERA5 no recibió la sequía: su propia lluvia de abril a septiembre salió casi normal (2.110 mm; 2.130 en promedio de 2010 a 2025),
@@ -220,7 +223,7 @@ function intro(){
   $("#intro").innerHTML = `<h2>Qué municipios se secan más con El Niño</h2>
     <p>En los ${PAS.length} El Niño entre ${E.anio(PAS[0].i)} y ${E.anio(PAS.at(-1).j)}, al Tolima le llegó en promedio <b>${nf(-T.lluvia)} % menos lluvia</b> de lo normal. Donde más faltó fue en ${a.map(mun).join(", ")} (entre ${nf(-M[a[3]].efe.todo.lluvia)} y ${nf(-M[a[0]].efe.todo.lluvia)} % menos). Donde menos, en ${z.map(mun).join(", ")} (entre ${nf(-M[z[0]].efe.todo.lluvia)} y ${nf(-M[z[3]].efe.todo.lluvia)} % menos).</p>
     <p>Sin El Niño, un mes de cada ${nf(100 / T.secoNo)} está en sequía. Con El Niño, uno de cada ${nf(100 / T.seco)}.</p>
-    ${ACT ? `<div class="av"><p><b>Hay un El Niño en curso</b> desde ${mesL(ACT.i)}, con el ONI en ${sg(E.oni[ULT.oni], 1)} en ${mesL(ULT.oni)}. De ${MESL[ACT.i % 12]} a ${mesL(ULT.lluvia)} al Tolima le llegó ${nf(-x.lluvia)} % menos lluvia de lo normal.</p>
+    ${ACT ? `<div class="av"><p><b>Hay un El Niño en curso</b> desde ${mesL(ACT.i)}, con el ONI en ${sg(E.oni[ULT.oni], 1)} en ${mesL(ULT.oni)}. De ${MESL[ACT.i % 12]} a ${mesL(ULT.lluvia)} al Tolima le llegó ${nf(-x.lluvia)} % menos lluvia de lo normal. Los últimos meses: ${[2, 1, 0].map(k => ULT.lluvia - k).filter(i => i >= ACT.i).map(i => `${MESL[i % 12]} ${sg(M.Tolima.x.lluvia[i])} %`).join(", ")}.</p>${par ? `<p><b>Dato preliminar, ${parT}:</b> en el Tolima cayeron ${parD("Tolima")}. Puede cambiar cuando salga el dato final.</p>` : ""}
       <p>NOAA, 10 de diciembre de 2026: lo más probable es que llegue a su máximo entre diciembre y enero y que haya terminado entre abril y junio de 2027 (58 %). <a href="https://watchers.news/2026/12/10/noaa-lowers-chance-of-historic-strength-el-nino-to-25-but-very-strong-event-remains-likely/" target="_blank" rel="noopener">Resumen del boletín</a></p></div>` : ""}
     <p class="hint">Toque un municipio en el mapa para ver su detalle.</p>`; }
 function rank(){
@@ -234,11 +237,11 @@ function rank(){
     <p class="hint">Para comparar: ${n10} de los 15 primeros están entre los 29 municipios que <a href="${URLC}" target="_blank" rel="noopener">Cortolima priorizó en junio de 2026</a> por sus registros de incendios, sequías y falta de lluvia.</p>`; }
 const linea = q => { const m = M[q], e = m.efe.todo; return `Con El Niño: ${sg(e.lluvia)} % de lluvia, ${sg(e.hs, 1)} % de humedad del suelo, ${sg(e.tx, 1)} °C. ${nf(m.ha)} ha sembradas, ${nf(m.res)} reses`; };
 function ahora(){
-  const COL = {n:"Municipio", lluvia:"Lluvia", spi:"SPI-3 más bajo", ndvi:"NDVI"}, F = E.nombres.map(q => ({n:q, ...E.evento(M[q], ACTL)})), s = 1;
+  const COL = {n:"Municipio", lluvia:"Lluvia", ult:"Lluvia " + mesC(ULT.lluvia), spi:"SPI-3 más bajo", ndvi:"NDVI"}, F = E.nombres.map(q => ({n:q, ...E.evento(M[q], ACTL), ult:M[q].x.lluvia[ULT.lluvia]})), s = 1;
   F.sort((a, b) => ordA === "n" ? a.n.localeCompare(b.n, "es") : s * ((a[ordA] ?? 99) - (b[ordA] ?? 99)));
   $("#ahora").innerHTML = `<h2>Cómo va cada municipio en ${FN}</h2><p>Diferencia con lo normal desde ${mesL(ACTL.i)}. Lluvia y SPI llegan hasta ${mesL(Math.min(ULT.lluvia, ACTL.j))}; el NDVI, hasta ${mesL(Math.min(ULT.ndvi, ACTL.j))}. Toque un título para ordenar.</p>
     <div class="ancha"><table><tr>${Object.entries(COL).map(([k, n]) => `<th${k === ordA ? ` aria-sort="ascending"` : ""}><button type="button" data-ord="${k}">${n}${k === ordA ? " ▾" : ""}</button></th>`).join("")}</tr>
-    ${(todosA ? F : F.slice(0, 10)).map(f => `<tr class="${f.n === sel ? "sel" : ""}"><td>${mun(f.n)}</td><td>${sg(f.lluvia)} %</td><td>${sg(f.spi, 1)}</td><td>${f.ndvi == null ? "nubes" : sg(f.ndvi) + " %"}</td></tr>`).join("")}</table></div>
+    ${(todosA ? F : F.slice(0, 10)).map(f => `<tr class="${f.n === sel ? "sel" : ""}"><td>${mun(f.n)}</td><td>${sg(f.lluvia)} %</td><td>${sg(f.ult)} %</td><td>${sg(f.spi, 1)}</td><td>${f.ndvi == null ? "nubes" : sg(f.ndvi) + " %"}</td></tr>`).join("")}</table></div>
     <p style="margin-top:8px"><button type="button" class="btn" data-ver="a">${todosA ? "Ver solo 10" : "Ver los 47 municipios"}</button></p>${DUDA(ACTL.j) ? `<p class="hint"><b>Por qué no están aquí la temperatura ni la humedad del suelo:</b> ${AVISO}</p>` : ""}`; }
 const tablaEv = m => `<div class="ancha"><table><tr><th>El Niño</th><th>ONI máx.</th><th>Lluvia</th><th>Máxima</th><th>Suelo</th><th>NDVI</th></tr>${[...E.EV].reverse().map(e => { const z = E.evento(m, e); return `<tr${e.abierto ? ' class="sel"' : ""}><td><button type="button" class="enl" data-t="${e.i}">${rangoEv(e)}</button></td><td>${sg(e.max, 1)}</td><td>${sg(z.lluvia)} %</td><td>${sg(z.tx, 1)} °C${DUDA(e.j) ? "*" : ""}</td><td>${sg(z.hs)} %${DUDA(e.j) ? "*" : ""}</td><td>${z.ndvi == null ? "—" : sg(z.ndvi) + " %"}</td></tr>`; }).join("")}</table></div>${E.EV.some(e => DUDA(e.j)) ? '<p class="hint">* Dato dudoso: en 2026 el modelo ERA5 no vio la sequía.</p>' : ""}`;
 function eventos(){ $("#evs").innerHTML = `<h2>Todos los El Niño desde ${E.INI}, promedio del Tolima</h2>${tablaEv(M.Tolima)}<p class="hint">Diferencia con el promedio de 1991 a 2020 en los meses de cada evento; el NDVI existe desde 2014 y se compara con 2014 a 2025. La temperatura sube también por el calentamiento de fondo: por eso los eventos recientes salen más calientes. Toque uno para verlo en el mapa.</p>`; }
@@ -274,7 +277,7 @@ function detalle(){
     <div class="met"><div><b>${sg(e.lluvia)} %</b>lluvia; lo más seco es de ${peor[0].toLowerCase()} (${sg(peor[1])} %)</div><div><b>${nf(e.seco)} %</b>de los meses en sequía; sin El Niño, ${nf(e.secoNo)} %</div><div><b>${sg(e.tx, 1)} °C</b>temperatura máxima</div>
       <div><b>${sg(e.hs, 1)} %</b>humedad del suelo</div><div><b>${e.ndvi == null ? "—" : sg(e.ndvi, 1) + " %"}</b>${e.ndvi == null ? "NDVI: sin dato por nubes" : "NDVI (desde 2014)"}</div><div><b>${nf(m.clim.reduce((a, b) => a + b, 0))} mm</b>lluvia normal de un año</div></div>
     <h3>En ${FN}, desde ${mesL(ACTL.i)}</h3>
-    <div class="met"><div><b>${sg(x.lluvia)} %</b>lluvia</div><div><b>${sg(m.spi[3][ULT.lluvia], 1)}</b>SPI-3 en ${mesC(ULT.lluvia)}</div><div><b>${m.x.ndvi[ULT.ndvi] == null ? "—" : sg(m.x.ndvi[ULT.ndvi]) + " %"}</b>NDVI en ${mesC(ULT.ndvi)}${E.verdes.includes(sel) ? "" : ": sin dato por nubes"}</div></div>
+    <div class="met"><div><b>${sg(x.lluvia)} %</b>lluvia</div><div><b>${sg(m.spi[3][ULT.lluvia], 1)}</b>SPI-3 en ${mesC(ULT.lluvia)}</div><div><b>${m.x.ndvi[ULT.ndvi] == null ? "—" : sg(m.x.ndvi[ULT.ndvi]) + " %"}</b>NDVI en ${mesC(ULT.ndvi)}${E.verdes.includes(sel) ? "" : ": sin dato por nubes"}</div></div>${par ? `<p class="hint">Preliminar, ${parT}: ${parD(sel)}.</p>` : ""}
     <h3>Lluvia de cada mes (mm)</h3>${ciclo(m)}
     <h3>Campo</h3><p>${nf(m.ha)} ha sembradas y ${nf(m.res)} reses en ${nf(m.km2)} km².</p>
     ${CULT(m).map(c => `<div class="bar"><span>${esc(c[0])}</span><span>${nf(c[2])} ha</span><span class="tr"><i style="width:${100 * c[2] / mx}%"></i></span></div>`).join("")}
@@ -293,7 +296,7 @@ $("#side").addEventListener("click", e => { const b = e.target.closest("button")
 $("#side").addEventListener("change", e => { const k = e.target.dataset.c; if (!k) return; const s = Object.keys(E.CRIT).filter(c => c === k ? e.target.checked : activos.includes(c)); if (!s.length) { e.target.checked = true; return; } activos = s; R = E.puestos(activos); rank(); detalle(); pintarMapa(); $(`[data-c="${k}"]`).focus(); });
 $("#fte").innerHTML = `<summary>Cómo se calcula, fuentes y límites</summary><ul>
   <li><b>El Niño</b>: índice ONI de NOAA, con su regla: 0,5 °C o más durante al menos cinco trimestres móviles seguidos. El evento en curso no entra en los promedios.</li>
-  <li><b>Lluvia</b>: CHIRPS v2.0 (Universidad de California, Santa Bárbara), satélite y estaciones, 5,5 km, cada mes desde 1981. Lo normal es el promedio de 1991 a 2020. En la única estación del IDEAM que se pudo comparar en 2026 (Nataima, Espinal), de abril a septiembre cayeron 437 mm; CHIRPS da 337. Las dos cifras están muy por debajo de los 680 normales.</li>
+  <li><b>Lluvia</b>: CHIRPS v2.0 (Universidad de California, Santa Bárbara), satélite y estaciones, 5,5 km, cada mes desde 1981. Lo normal es el promedio de 1991 a 2020. En la única estación del IDEAM que se pudo comparar en 2026 (Nataima, Espinal), de abril a noviembre cayeron 705 mm; CHIRPS da 636 y lo normal son unos 1.010. Las dos muestran la sequía, pero mes a mes pueden diferir bastante: en octubre la estación midió 76 mm y CHIRPS da 182; en noviembre, 192 (con el 87 % de los datos) y 117.${par ? ` Lo preliminar de CHIRPS usa menos estaciones: entre enero de 2024 y noviembre de 2026 se apartó en promedio 22 puntos del dato final en cada municipio, así que no entra en el mapa ni en el SPI. ${esc(par.fuente)}.` : ""}</li>
   <li><b>SPI</b>: qué tan rara es la lluvia de 1, 3, 6 o 12 meses para esa época. −1 o menos es sequía moderada; −2 o menos, extrema. Un «mes en sequía» es uno con SPI-3 de −1 o menos.</li>
   <li><b>Temperatura y humedad del suelo</b>: ERA5-Land (ECMWF, Copernicus), un modelo con observaciones, de 9 km. En municipios de montaña promedia zonas altas y bajas. La humedad es la del primer metro de suelo; no es una medida en el terreno. Desde 1981 el suelo del modelo sigue a la lluvia de CHIRPS de forma parcial (correlación de 0,6 en el Tolima), así que sirve más para el promedio de muchos El Niño que para un mes suelto. ${AVISO}</li>
   <li><b>NDVI</b>: verdor de las plantas, NOAA VIIRS, 5,5 km, desde 2014, el valor más alto de cada mes en días sin nube. Solo se muestra en los ${E.verdes.length} municipios donde el satélite ve el suelo 4,5 días o más al mes; en la montaña las nubes dañan el dato. Por eso <b>no entra en el puntaje</b>. El NDVI del Tolima es el promedio de esos municipios.</li>
