@@ -760,6 +760,7 @@ body.sprint #shbar{display:flex} #shbar b{margin-right:auto} #shbar .btn[aria-pr
       <div class="mg"><button type="button" class="mgt" aria-expanded="false">Amenazas y análisis</button><div class="mgp">
         <a data-d="Población y edificaciones por área" class="btn" id="anbtn" href="analisis.html?v=7" hidden title="En prueba: solo cuentas autorizadas">📊 Análisis</a>
         <a data-d="Modelos de lluvia comparados" class="btn" id="pronbtn" href="pronosticos.html" hidden title="En prueba: solo el administrador principal">🔮 Pronósticos</a>
+        <a data-d="Qué barrios se calientan más y por qué" class="btn" id="calurbtn" href="calor-urbano.html" hidden title="En prueba: solo el administrador principal">🌆 Islas de calor</a>
         <a data-d="Municipios más expuestos a la sequía" class="btn" id="ninobtn" href="el-nino.html" hidden title="Qué municipios se secan más con El Niño: lluvia, SPI, temperatura, humedad del suelo, NDVI y agricultura desde 1981 (en prueba: solo administradores)">🌡️ El Niño</a>
         <a data-d="Mapa oficial del SGC, 2026" class="btn" id="machbtn" href="mapa-machin.html" hidden title="Mapa de amenaza volcánica del volcán Cerro Machín, segunda versión (SGC, 2026), con su memoria (en prueba: solo administradores)">🌋 Amenaza Machín</a>
         <a data-d="A la profundidad donde empezaron" class="btn" id="sis3dbtn" href="sismos3d.html" hidden title="Los sismos del Tolima en 3D, a la profundidad donde empezaron: datos del SGC y del USGS (en prueba: solo administradores)">🌎 Sismos en 3D</a>
@@ -3647,6 +3648,10 @@ function shareBuilder(){
   const prb = document.getElementById("pronbtn"), showPron = () => !IncStore.user() || !IncStore.esJack ? (prb.hidden = true)
     : IncStore.esJack().then(j => { prb.hidden = !j; }, () => { prb.hidden = true; });
   if (prb) { IncStore.ready().then(showPron, () => {}); IncStore.onAuth(showPron); }
+  // 🌆 Islas de calor de Ibagué: in trial, only the main administrator (IncStore.esJack(); calor-urbano.js checks again)
+  const cub = document.getElementById("calurbtn"), showCalur = () => !IncStore.user() || !IncStore.esJack ? (cub.hidden = true)
+    : IncStore.esJack().then(j => { cub.hidden = !j; }, () => { cub.hidden = true; });
+  if (cub) { IncStore.ready().then(showCalur, () => {}); IncStore.onAuth(showCalur); }
   // 🏙️ Ibagué Vivo: in trial, only the main administrator (IncStore.esJack(); ibague-vivo.html checks again)
   const ivb = document.getElementById("vivobtn"), showVivo = () => !IncStore.user() || !IncStore.esJack ? (ivb.hidden = true)
     : IncStore.esJack().then(j => { ivb.hidden = !j; }, () => { ivb.hidden = true; });
