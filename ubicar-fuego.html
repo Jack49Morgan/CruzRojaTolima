@@ -14,6 +14,8 @@
 <script src="relieve.js?v=1"></script>
 <script src="mivuc.js?v=6"></script>
 <script src="wa.js?v=1"></script>
+<script src="mapas-igac.js?v=1"></script>
+<script src="capas-tablero.js?v=1"></script>
 <!--
   🔭 Ubicar fuego (line of sight / ray casting, like a fire lookout tower).
   The phone gives the direction (compass) and the tilt the back camera points at; from a fixed observation point (tapped on the
@@ -343,9 +345,11 @@ const bases = {
   "Ortofoto Ibagué + satélite": L.layerGroup([typeof MIVUC !== "undefined" ? MIVUC.ortoLeaflet(L, esriSat()) : esriSat(), labels()]),
   "Imagen satelital (Esri)": L.layerGroup([esriSat(), labels()]),
   "OpenStreetMap": L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {maxZoom:19, attribution:"© OpenStreetMap"}),
-  "OpenTopoMap (relieve)": L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", {subdomains:"abc", maxZoom:17, attribution:"© OpenTopoMap (CC-BY-SA) · © OpenStreetMap"})};
+  "OpenTopoMap (relieve)": L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", {subdomains:"abc", maxZoom:17, attribution:"© OpenTopoMap (CC-BY-SA) · © OpenStreetMap"}),
+  ...MapasIGAC.paraControl({max:22})};
 bases["Ortofoto Ibagué + satélite"].addTo(map);
 L.control.layers(bases, null, {position:"topright"}).addTo(map);
+CapasTablero.control(map, {clave:"ubicar", tocar:() => !pick});
 L.control.scale({imperial:false}).addTo(map);
 const gObs = L.layerGroup().addTo(map), gRay = L.layerGroup().addTo(map), gLines = L.layerGroup().addTo(map), gFoc = L.layerGroup().addTo(map);
 const dot = (c, r = 7) => L.divIcon({className:"", iconSize:[r * 2, r * 2], html:`<div style="width:${r * 2}px;height:${r * 2}px;border-radius:50%;background:${c};border:2px solid #fff;box-shadow:0 0 3px #000"></div>`});
@@ -820,10 +824,6 @@ function v3caja(){ const ls = v3 ? v3lineas() : (lines.length ? [lines[0]] : [])
 const v3satSrc = bb => ({type:"raster", tiles:[ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}"], tileSize:256, maxzoom:17, attribution:"Imágenes © Esri, Vantor (Maxar), Airbus"});
 const v3demSrc = bb => Relieve.fuente(13);
 // (no box any more: relief and imagery load only where the camera looks, e.g. along the line up to 400 km from the eye)
-function v3relieve(){ return; const M = v3.map, bb = v3caja(); if (String(bb) === String(v3.caja)) return; v3.caja = bb;
-  M.setTerrain(null); M.removeLayer("sat"); M.removeSource("sat"); M.removeSource("dem");
-  M.addSource("dem", v3demSrc(bb)); M.addSource("sat", v3satSrc(bb)); M.addLayer({id:"sat", type:"raster", source:"sat"}, M.getStyle().layers[1]?.id);
-  M.setTerrain({source:"dem", exaggeration:1}); }
 async function abrir3D(focoId){
   const box = $("#v3d"); box.hidden = false; $("#v3st").textContent = "Cargando la vista 3D…";
   try { await v3cargar(); } catch (err) { $("#v3st").textContent = err.message; return; }
@@ -868,7 +868,7 @@ async function abrir3D(focoId){
       alzando = true; map3.jumpTo({center:c.center, zoom:c.zoom, bearing:c.bearing, pitch:c.pitch, elevation:c.elevation}); } catch (err) { console.warn(err); } finally { alzando = false; } });
     v3 = {map:map3, ov, mks:[], perf:new Map()};
   }
-  v3.foco = focoId; v3relieve(); v3pintar(); v3camara(focoId ? "ojo" : "gen");
+  v3.foco = focoId; v3pintar(); v3camara(focoId ? "ojo" : "gen");
   v3edificios();
   v3veredas(); setTimeout(() => v3.map.resize(), 50); }
 function v3lineas(){ const todas = $("#v3todas").checked, fl = lines.find(l => l.id === v3.foco);
@@ -935,7 +935,7 @@ async function v3camara(modo){ const ls = v3lineas(), l = lines.find(x => x.id =
 $("#v3x").onclick = () => { $("#v3d").hidden = true; };
 $("#v3ojo").onclick = () => v3camara("ojo");
 $("#v3gen").onclick = () => v3camara("gen");
-$("#v3todas").onchange = () => { v3relieve(); v3pintar(); v3edificios(); v3veredas(); };
+$("#v3todas").onchange = () => { v3pintar(); v3edificios(); v3veredas(); };
 $("#v3edif").onchange = () => v3edificios();
 $("#v3vers").onchange = () => v3veredas();
 // veredas + municipios (DANE 2024, data/analisis/limites.json, same file as Análisis): borders draped on the terrain,

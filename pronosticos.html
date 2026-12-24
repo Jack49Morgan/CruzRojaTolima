@@ -14,7 +14,9 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="vendor/supabase-2.118.0.min.js"></script>
 <script src="incstore.js?v=44"></script>
-<script src="pronosticos-3d.js?v=1"></script>
+<script src="pronosticos-3d.js?v=2"></script>
+<script src="mapas-igac.js?v=1"></script>
+<script src="capas-tablero.js?v=1"></script>
 <style>
 :root{
   --bg:#f4f6f5; --panel:#fff; --fg:#17221f; --muted:#5c6b66; --line:#d6dcda;
@@ -311,6 +313,7 @@ const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/";
 const BASES = {
   osm:{n:"OSM", t:"https://tile.openstreetmap.org/{z}/{x}/{y}.png", z:19, a:'© colaboradores de <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'},
   sat:{n:"Satélite", t:ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}", r:ESRI + "Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", z:18, a:"Imágenes © Esri, Vantor, Earthstar Geographics"},
+  ...Object.fromEntries(["igach", "igacf"].map(k => { const q = MapasIGAC.de(k); return [k, {n:q.corto, t:q.t, z:q.z, a:MapasIGAC.ATTR, dark:q.dark}]; })),
   no:{n:"Sin fondo"}};
 let BASE = localStorage.getItem("pron-base"), OPA = +localStorage.getItem("pron-opa") || 65, FONDO = null, M3 = null, EN3 = false;
 if (!BASES[BASE]) BASE = "osm";
@@ -318,7 +321,7 @@ const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
 const opaca = () => BASES[BASE].t ? OPA / 100 : 1;      // with nothing under it, transparency would only wash out the colours
 function ponerBase(){
   const b = BASES[BASE]; FONDO && FONDO.remove(); FONDO = null;
-  if (b.t) FONDO = L.layerGroup([L.tileLayer(b.t, {maxZoom:b.z, attribution:b.a}), ...(b.r ? [L.tileLayer(b.r, {maxZoom:b.z, pane:"nombres"})] : [])]).addTo(MAPA);
+  if (b.t) FONDO = L.layerGroup([L.tileLayer(b.t, {maxNativeZoom:b.z, maxZoom:19, attribution:b.a}), ...(b.r ? [L.tileLayer(b.r, {maxZoom:b.z, pane:"nombres"})] : [])]).addTo(MAPA);
   $("#base").innerHTML = Object.entries(BASES).map(([k, x]) => `<button data-b="${k}" class="${k === BASE ? "on" : ""}" aria-pressed="${k === BASE}">${x.n}</button>`).join("");
   $("#opa").value = OPA; $("#opa").disabled = !b.t; M3?.base(BASE);
 }
@@ -391,7 +394,7 @@ function pintarProb(){
     $("#cuando").textContent = `${x.miembros} versiones de este modelo. ${pie}`;
     $("#ley").innerHTML = CLN.map(([c, t]) => `<span><i class="${c}"></i>${t}</span>`).join("");
   }
-  const linea = BASE === "sat" ? "#f2f5f3" : "#33424d"; ESTILO = {};
+  const linea = BASE === "sat" || BASES[BASE].dark ? "#f2f5f3" : "#33424d"; ESTILO = {};
   CAPA.eachLayer(l => { const n = l.feature.properties.n, v = cel ? null : p(m, n), d = de(m, n, dia), c = cls(v);
     const e = ESTILO[n] = {fill:css(c === "cx" ? "--sin" : "--p" + c[1]), line:n === MUN ? css("--red") : linea, w:n === MUN ? 3 : .8, a:BASES[BASE].t && c === "c0" ? .3 : 1};      // a: the lowest step lets the base map through
     l.setStyle({fillColor:e.fill, fillOpacity:cel ? 0 : opaca() * e.a, color:e.line, weight:e.w});
@@ -487,6 +490,7 @@ async function iniciar(){
   CAPA = L.geoJSON(GEO.geo, {onEachFeature:(f, l) => l.bindTooltip("", {sticky:true}).on("click", e => { elegir(f.properties.n); tocarMapa(e.latlng, f.properties.n); })}).addTo(MAPA);
   L.control.scale({imperial:false}).addTo(MAPA);
   MAPA.fitBounds(CAPA.getBounds(), {padding:[6, 6]}); ponerBase(); ponerDim(false);
+  CapasTablero.control(MAPA, {clave:"pronosticos", sin:["mun"], tocar:false});
   pintarProb();
 }
 function elegir(n){ MUN = n; $("#mun").value = n; try { localStorage.setItem("pron-mun", n); } catch {} pintarProb(); }

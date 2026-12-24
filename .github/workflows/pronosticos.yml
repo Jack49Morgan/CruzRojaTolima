@@ -5,6 +5,7 @@ name: Guardar pronósticos y lluvia medida
 # (nobody serves yesterday's forecasts), so it is never force-pushed.
 on:
   schedule:
+    # GitHub often starts these hours late, so pronosticos-reloj.yml starts this job on time; these are the backup.
     # Colombia time: 05:20, 06:20 and 07:20 (the later ones only do what is missing), 13:20 and 15:50 (IDEAM, map and WRF model), 18:50 (evening forecast)
     - cron: "20 10 * * *"
     - cron: "20 11 * * *"

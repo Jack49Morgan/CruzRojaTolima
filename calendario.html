@@ -15,7 +15,9 @@
 <script src="wa.js?v=1"></script>
 <script src="reporte-salida.js?v=8"></script>
 <script src="calpersonas.js?v=8"></script>
-<script src="lugar-osm.js?v=3"></script>
+<script src="lugar-osm.js?v=4"></script>
+<script src="mapas-igac.js?v=1"></script>
+<script src="capas-tablero.js?v=1"></script>
 <script src="calaviso.js?v=1"></script>
 <style>
 :root{
@@ -767,7 +769,9 @@ async function ubicarEnMapa(){
   $("mapdlg").showModal();
   if (!pmapa) {
     pmapa = L.map("pmapa", {zoomSnap:0.5});
-    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {maxZoom:19, attribution:"© OpenStreetMap"}).addTo(pmapa);
+    const osm = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {maxZoom:19, attribution:"© OpenStreetMap"}).addTo(pmapa);
+    L.control.layers({"OpenStreetMap":osm, ...MapasIGAC.paraControl({max:19})}, null, {position:"topright"}).addTo(pmapa);
+    CapasTablero.control(pmapa, {clave:"calendario", tocar:false});
     pmapa.on("click", e => marcar([+e.latlng.lat.toFixed(6), +e.latlng.lng.toFixed(6)]));
   }
   setTimeout(() => { pmapa.invalidateSize(); if (pnuevo) pmapa.setView(pnuevo, 16); else pmapa.setView([4.44, -75.23], 9); marcar(pnuevo, false); }, 50);

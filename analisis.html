@@ -99,7 +99,7 @@ select,input[type=number],input[type=text]{font:inherit;font-size:14px;padding:8
 .chip .d{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12px;color:#fff}
 .chip b{font-weight:700}
 .chip.on{background:var(--soft2)}
-.list{display:grid;gap:2px;max-height:260px;overflow:auto;margin-top:6px}
+.list{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;max-height:260px;overflow:auto;margin-top:6px}
 .li{display:flex;gap:8px;align-items:center;padding:6px 7px;border-radius:8px;cursor:pointer;font-size:13px}
 .li:hover{background:var(--soft)}
 .li .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -248,18 +248,25 @@ select,input[type=number],input[type=text]{font:inherit;font-size:14px;padding:8
     </div>
 </div>
 <script src="analisis-abiertos.js?v=4"></script>
+<script src="el-nino-calculo.js?v=1"></script>
+<script src="era-agua.js?v=1"></script>
+<script src="analisis-agua.js?v=2"></script>
 <script src="mivuc.js?v=5"></script>
 <script src="modelo3d.js?v=1"></script>
 <script src="analisis-mivuc.js?v=3"></script>
+<script src="mapas-igac.js?v=1"></script>
+<script src="igac-catastro.js?v=1"></script>
+<script src="capas-tablero.js?v=1"></script>
+<script src="analisis-cem.js?v=1"></script>
 <script src="relieve.js?v=1"></script>
 <script src="sol3d.js?v=4"></script>
 <script src="humo3d.js?v=2"></script>
-<script src="cuencas.js?v=6"></script>
-<script src="edif3d.js?v=21"></script>
+<script src="cuencas.js?v=7"></script>
+<script src="edif3d.js?v=22"></script>
 <script src="geoexport.js?v=1"></script>
 <script src="analisis-ia.js?v=4"></script>
 <script src="quema.js?v=6"></script>
 <script src="analisis-quema.js?v=6"></script>
-<script src="analisis.js?v=20"></script>
+<script src="analisis.js?v=22"></script>
 </body>
 </html>

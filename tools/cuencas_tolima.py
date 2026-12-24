@@ -13,6 +13,8 @@ Salida (GeoJSON en WGS84, 5 decimales):
 Uso: python3 tools/cuencas_tolima.py      (unos minutos; el servidor de Cortolima a veces responde 500 por un rato)
      python3 tools/cuencas_tolima.py --limites   solo los límites de los 24 POMCA desde la copia de Cortolima en ArcGIS Online
        («Áreas Objeto de POMCA», adoptados y sin adoptar); conserva las microcuencas y quebradas que ya estén en data/cuencas.
+     python3 tools/cuencas_tolima.py --aligerar  solo el paso final (se hace solo al terminar la descarga): sin microcuencas,
+       drenajes simplificados con el POMCA de cada uno, y en el índice solo los ríos.
 """
 import json, os, sys, time, urllib.parse, urllib.request
 from collections import defaultdict
@@ -97,8 +99,54 @@ def orden(f):
 def limpio(t):
     return (t or "").strip() or None
 
+def aligerar():
+    """Microcuencas fuera (no se dibujan: Jack 2026-12-20), cada drenaje con el código de su POMCA (pcod), drenajes simplificados
+    (~11 m); en el índice solo los ríos («Río …», ORDEN 1) más simplificados, para la vista general de todo el Tolima."""
+    import re, shapely
+    ind = json.load(open(os.path.join(RAIZ, "indice.json")))
+    pom = [(f["properties"]["cod"], shapely.geometry.shape(f["geometry"]).buffer(0)) for f in ind["pomca"]["features"]]
+    arbol = shapely.STRtree([g for _, g in pom])
+    def pcod(g):
+        c = g.interpolate(0.5, normalized=True) if g.geom_type == "LineString" else max(g.geoms, key=lambda x: x.length).interpolate(0.5, normalized=True)
+        for i in arbol.query(c, predicate="within"): return pom[i][0]
+        i = arbol.nearest(c); return pom[i][0]
+    def geo(g, tol):
+        g = shapely.set_precision(g.simplify(tol), 0.00001)
+        return json.loads(shapely.to_geojson(g)) if not g.is_empty else None
+    for s in ind["szh"]:
+        p = os.path.join(RAIZ, "szh", s["cod"] + ".json"); d = json.load(open(p))
+        dr = []
+        for f in d["dr"]["features"]:
+            g = shapely.geometry.shape(f["geometry"]); gj = geo(g, 0.0001)
+            if not gj: continue
+            pr = {k: v for k, v in f["properties"].items() if v not in (None, "")}; pr["pcod"] = pcod(g)
+            if pr.get("n"):
+                n = re.sub(r"\s+", " ", pr["n"]).strip()
+                n = re.sub(r"^(Quebada|Querbrada|Quebrado|Quebrad|Qda\.?|Q\.)\s", "Quebrada ", n)
+                n = re.sub(r"^Rio\b", "Río", n); n = re.sub(r"^Zanjon\b", "Zanjón", n)
+                if n: pr["n"] = n
+                else: del pr["n"]
+            dr.append({"type": "Feature", "properties": pr, "geometry": gj})
+        d["mc"] = {"type": "FeatureCollection", "features": []}; d["dr"]["features"] = dr
+        json.dump(d, open(p, "w"), ensure_ascii=False, separators=(",", ":"))
+        s["mc"] = 0; s["kb"] = os.path.getsize(p) // 1024
+        print(" ", s["cod"], len(dr), "drenajes,", s["kb"], "KB")
+    rios = []
+    for f in ind["rios"]["features"]:
+        n = re.sub(r"^Rio\b", "Río", re.sub(r"\s+", " ", f["properties"].get("n") or "").strip())
+        if not re.match(r"(?i)r[ií]o ", n): continue
+        g = shapely.geometry.shape(f["geometry"]); gj = geo(g, 0.0004)
+        if gj: rios.append({"type": "Feature", "properties": {"n": n, "o": 1, "cod": f["properties"].get("cod"), "pcod": pcod(g)}, "geometry": gj})
+    ind["rios"]["features"] = rios
+    ind["fuente"] = ("CORTOLIMA: límites de los 24 POMCA del Tolima (Áreas Objeto de POMCA, ArcGIS Online de Cortolima); "
+                     "drenajes 1:25.000 de sia.cortolima.gov.co")
+    json.dump(ind, open(os.path.join(RAIZ, "indice.json"), "w"), ensure_ascii=False, separators=(",", ":"))
+    print("indice.json", os.path.getsize(os.path.join(RAIZ, "indice.json")) // 1024, "KB,", len(rios), "ríos")
+
 if __name__ == "__main__":
     os.makedirs(os.path.join(RAIZ, "szh"), exist_ok=True)
+    if "--aligerar" in sys.argv:
+        aligerar(); sys.exit()
     if "--limites" in sys.argv:
         ind = json.load(open(os.path.join(RAIZ, "indice.json")))
         pom = pomca_agol()
@@ -145,3 +193,4 @@ if __name__ == "__main__":
            "szh": szh}
     json.dump(ind, open(os.path.join(RAIZ, "indice.json"), "w"), ensure_ascii=False, separators=(",", ":"))
     print("indice.json", os.path.getsize(os.path.join(RAIZ, "indice.json")) // 1024, "KB")
+    aligerar()

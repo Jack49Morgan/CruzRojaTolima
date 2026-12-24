@@ -63,27 +63,35 @@ let zlP = null; const zonP = new Map(), ZONLEY = new Map();   // cod → {nom, l
 const zonLista = () => zlP ||= getJSON(D + "zonif/indice.json").catch(() => []);
 const zonif = cod => { if (!zonP.has(cod)) zonP.set(cod, Promise.all([getJSON(D + "zonif/" + cod + ".json"), pomcas()]).then(([z, I]) => {
     const nom = pomPorCod(I, cod) || cod;
-    for (const f of z.fc.features) { const l = z.leyenda[f.properties.l]; Object.assign(f.properties, {c:l.c, n:l.n, zona:l.zona, cat:l.cat, pom:nom}); f._b = bbox(f.geometry); }
+    for (const f of z.fc.features) { const l = z.leyenda[f.properties.l]; Object.assign(f.properties, {c:l.c, n:l.n, zona:l.zona, cat:l.cat, pom:nom, plan:z.plan || ""}); f._b = bbox(f.geometry); }
     ZONLEY.set(cod, {nom, ley:z.leyenda}); oyentes.forEach(f => f()); return z; }).catch(e => { zonP.delete(cod); throw e; }));
   return zonP.get(cod); };
 // POMCA with a zonificación file that are switched on and touch the view box B
+// POMCA whose zoning is drawn now, per view (tablero, each 3D view), for the legend: the union of all views
+const zonPorVista = new Map(), zonVistas = new Set();
+const verZonVistas = (vista, cods) => { zonPorVista.set(vista, [...cods]);
+  const u = new Set([...zonPorVista.values()].flat()), a = [...zonVistas].sort().join(), b = [...u].sort().join();
+  if (a === b) return; zonVistas.clear(); u.forEach(c => zonVistas.add(c)); oyentes.forEach(f => f()); };
 const zonEn = async (I, B) => (await zonLista()).filter(cod => { const f = I.pomca.features.find(x => x.properties.cod === cod); return f && !apagada(f.properties.nom) && cruza(f._b, B); });
-function htmlZon(p){ return `<b>${esc(p.n)}</b><br>${esc(p.zona)}${p.cat ? ` · ${esc(p.cat)}` : ""}<br>Este polígono: ${fmt(p.ha, p.ha < 10 ? 1 : 0)} ha<br>Zonificación ambiental del POMCA ${esc(p.pom)}`; }
+function htmlZon(p){ return `<b>${esc(p.n)}</b>${p.det ? `<br>${esc(p.det)}` : ""}<br>${esc(p.zona)}${p.cat ? ` · ${esc(p.cat)}` : ""}<br>Este polígono: ${fmt(p.ha, p.ha < 10 ? 1 : 0)} ha<br>Zonificación ambiental del POMCA ${esc(p.pom)}${p.plan ? ` (plan ${esc(p.plan)})` : ""}`; }
 function leyendaZon(){
-  if (!ZONLEY.size) return `<div class="cuz"><i>Acérquese a un POMCA con zonificación para verla.</i></div>`;
-  const vistos = new Map(); for (const [, {ley}] of ZONLEY) for (const l of ley) if (!vistos.has(l.n)) vistos.set(l.n, l);
+  if (![...ZONLEY.keys()].some(c => zonVistas.has(c))) return `<div class="cuz"><i>Acérquese a un POMCA con zonificación para verla.</i></div>`;
+  // one row per category name (case aside), grouped by zone of use, only the POMCA loaded around the view
+  const vistos = new Map(); for (const [cod, {ley}] of ZONLEY) { if (!zonVistas.has(cod)) continue; for (const l of ley) { const k = l.n.toLowerCase(); if (!vistos.has(k)) vistos.set(k, l); } }
+  const ORD = ["Áreas protegidas", "Áreas de protección", "Áreas de restauración", "Áreas para la producción agrícola, ganadera y de uso sostenible", "Áreas urbanas"];
+  const filas = [...vistos.values()].sort((a, b) => (ORD.indexOf(a.zona) + 9) % 9 - (ORD.indexOf(b.zona) + 9) % 9);
   let h = "", zona = null;
-  for (const l of vistos.values()) { if (l.zona !== zona) { zona = l.zona; h += `<div class="cuz-z">${esc(zona)}</div>`; }
+  for (const l of filas) { if (l.zona !== zona) { zona = l.zona; h += `<div class="cuz-z">${esc(zona)}</div>`; }
     h += `<div class="cuz-r"><i style="background:${l.c}"></i>${esc(l.n)}</div>`; }
   return `<div class="cuz">${h}</div>`;
 }
 const lineaVisible = p => !apagada(p.pom) && (p.o === 1 ? VER.rios : VER.afl);
 // river label point: middle vertex of the longest part
 const mitad = g => { const ps = g.type === "LineString" ? [g.coordinates] : g.coordinates; let b = ps[0]; for (const q of ps) if (q.length > b.length) b = q; return b[Math.floor(b.length / 2)]; };
-const esQda = n => /^(quebrada|ca[ñn]o|zanj[oó]n|arroyo|chorro)\b/i.test(n || "");
+const esQda = n => /^(quebrada|ca[ñn]o|ca[ñn]ada|zanjas?|zanj[oó]n|arroyo|chorro|brazo|canal|drenaje)\b/i.test(n || "");
 const etqRio = n => /^r[ií]o\b/i.test(n) || esQda(n) ? n : "Río " + n;
 // map labels only for rivers (names "Río …"), never closer than ~140 px to another label
-const esRio = p => p.o === 1 && p.n && !esQda(p.n);
+const esRio = p => p.o === 1 && /^r[ií]o\s+\S/i.test(p.n || "");
 const lejos = (pts, x, y) => pts.every(([a, b]) => (a - x) ** 2 + (b - y) ** 2 > 140 * 140);
 // ---- POMCA on/off, shared by the tablero and the 3D views and remembered on this device (names of the ones switched off)
 const OFF = new Set(); try { for (const n of JSON.parse(localStorage.getItem("satTolima.cuencas.off") || "[]")) OFF.add(n); } catch (e) {}
@@ -95,7 +103,7 @@ function todas(on, I){ OFF.clear(); if (!on) for (const f of I.pomca.features) O
 async function panelPomcas(el){
   const I = await pomcas();
   const fs = [...I.pomca.features].sort((a, b) => a.properties.nom.localeCompare(b.properties.nom, "es"));
-  const zonNom = (await zonLista()).map(c => pomPorCod(I, c)).filter(Boolean).map(n => n.replace(/^Río /, "")).join(", ");
+  const zl = await zonLista(), zonNom = zl.length ? zl.length + " POMCA" : "";
   const pintar = () => { el.innerHTML = `<div class="cup-v"><label><input type="checkbox" data-v="rios"${VER.rios ? " checked" : ""}> Ríos principales</label><label><input type="checkbox" data-v="afl"${VER.afl ? " checked" : ""}> Quebradas (afluentes)</label>${zonNom ? `<label><input type="checkbox" data-v="zon"${VER.zon ? " checked" : ""}> Zonificación ambiental (${esc(zonNom)})</label>${VER.zon ? leyendaZon() : ""}` : ""}</div><div class="cup-h"><b>POMCA</b><span><button type="button" data-t="1">Todas</button><button type="button" data-t="0">Ninguna</button></span></div>`
     + fs.map(f => `<label><input type="checkbox" data-n="${esc(f.properties.nom)}"${apagada(f.properties.nom) ? "" : " checked"}> ${esc(f.properties.nom)}</label>`).join(""); };
   pintar();
@@ -120,8 +128,8 @@ function htmlMc(f, pom){ const p = f.properties;
     + (p.n1 ? `<br>Subcuenca: ${esc(p.n1)}` : "") + (p.n2 && p.n2 !== p.n ? `<br>Cuenca de: ${esc(p.n2)}` : "")
     + `<br>Código: ${esc(p.cod)} · ${fmt(p.km2, p.km2 < 10 ? 1 : 0)} km²` + (pom ? `<br>POMCA ${esc(pom.properties.nom)}` : ""); }
 function htmlRio(f){ const p = f.properties;
-  const tipo = p.o === 1 && !esQda(p.n) ? "Río" : p.o === 1 ? "Quebrada, corriente principal de su microcuenca" : "Quebrada (afluente)";
-  return `<b>${esc(p.n ? etqRio(p.n) : (p.o === 1 ? "Río" : "Quebrada") + " sin nombre")}</b><br>${tipo}${p.cod ? ` · código ${esc(p.cod)}` : ""}${p.pom ? `<br>Cuenca (POMCA): ${esc(p.pom)}` : ""}`; }
+  const tipo = p.o === 1 && p.n && !esQda(p.n) ? "Río" : p.o === 1 ? "Corriente principal de su microcuenca" : "Quebrada (afluente)";
+  return `<b>${esc(p.n ? etqRio(p.n) : "Corriente sin nombre")}</b><br>${tipo}${p.cod ? ` · código ${esc(p.cod)}` : ""}${p.pom ? `<br>Cuenca (POMCA): ${esc(p.pom)}` : ""}`; }
 const nota = `<br><span style="color:#26323a;font-size:12px">${FUENTE}</span>`;
 
 // ================= Leaflet (tablero) =================
@@ -151,7 +159,8 @@ function leaflet(){
     for (const f of I.pomca.features) { const e = mkP.get(f)?.getElement(); if (e) e.style.display = z >= 9 && z < 12 && !apagada(f.properties.nom) ? "" : "none"; }
     const quiero = z >= zDet ? new Set(subzonasEn(I, B)) : new Set();
     // zonificación ambiental (when switched on), below the streams and outlines
-    const zq = VER.zon ? new Set(await zonEn(I, B)) : new Set();
+    const zq = VER.zon && z >= 9 ? new Set(await zonEn(I, B)) : new Set();
+    verZonVistas(g, zq);
     for (const [cod, l] of zonL) { const v = zq.has(cod); if (v !== g.hasLayer(l)) v ? g.addLayer(l) : g.removeLayer(l); }
     for (const cod of zq) if (!zonL.has(cod) && !carg.has("z" + cod)) { carg.add("z" + cod);
       zonif(cod).then(zd => { carg.delete("z" + cod); zonL.set(cod, L.geoJSON(zd.fc, {renderer:rend, interactive:false, style:sty.zon})); actualizar(); }).catch(() => carg.delete("z" + cod)); }
@@ -185,8 +194,9 @@ function leaflet(){
   }
   // ☰ POMCA list (switch each one on or off) while the layer is on
   const ctl = L.control({position:"topright"});
-  ctl.onAdd = () => { const d = L.DomUtil.create("div", "irleg cu-ctl min");
-    d.innerHTML = `<button type="button" class="iropen" title="Prender o apagar cada POMCA">🏞️ POMCA</button><button type="button" class="irx" aria-label="Cerrar" title="Cerrar">✕</button><div class="cup"></div>`;
+  ctl.onAdd = () => { const d = L.DomUtil.create("div", "irleg cu-ctl" + (map.getSize().x < 600 || document.body.classList.contains("smode") ? " min" : ""));
+    const ln = (c, w, t) => `<div class="r"><svg viewBox="0 0 22 8" width="22" height="8"><path d="M1 4H21" stroke="${c}" stroke-width="${w}"/></svg><span>${t}</span></div>`;
+    d.innerHTML = `<button type="button" class="iropen" title="Mostrar la leyenda y prender o apagar cada POMCA">🏞️ Cuencas POMCA</button><button type="button" class="irx" aria-label="Cerrar" title="Cerrar">✕</button><div class="hd">Cuencas POMCA</div>${ln("#0d3b8c", 3.2, "Límite de la cuenca (POMCA)")}${ln("#1565c0", 2.2, "Río principal")}${ln("#4f8fd6", 1, "Quebrada (al acercar)")}<div class="cup"></div>`;
     d.querySelector(".iropen").onclick = () => d.classList.remove("min"); d.querySelector(".irx").onclick = () => d.classList.add("min");
     L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d); panelPomcas(d.querySelector(".cup")); return d; };
   const alCambio = () => { restyle(); if (map) { etiquetasMc(map.getZoom(), (b => [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()])(map.getBounds())); actualizar(); } };
@@ -280,9 +290,10 @@ function ml(m, host, opts = {}){
   }
   const setData = () => { m.getSource("cu-mc")?.setData(MC); m.getSource("cu-dr")?.setData(DR); m.getSource("cu-zon")?.setData(ZON); };
   async function cargarZon(){
-    if (!I || !VER.zon) return;
-    const b = m.getBounds();
-    for (const cod of await zonEn(I, [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()])) { if (zcarg.has(cod)) continue; zcarg.add(cod);
+    if (!I || !VER.zon || m.getZoom() < 8.5) { verZonVistas(m, []); return; }
+    const b = m.getBounds(), cods = await zonEn(I, [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]);
+    verZonVistas(m, cods);
+    for (const cod of cods) { if (zcarg.has(cod)) continue; zcarg.add(cod);
       try { const z = await zonif(cod); ZON.features.push(...z.fc.features); setData(); } catch (e) { zcarg.delete(cod); } }
   }
   async function cargar(){

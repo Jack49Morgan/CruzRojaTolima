@@ -12,7 +12,8 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="vendor/maplibre-gl-5.24.1/maplibre-gl.css">
 <!--
-  🌡️ El Niño por municipio. Code and texts: el-nino.js. Data (all static files, no login, no Supabase):
+  🌡️ El Niño por municipio. Code and texts: el-nino.js (map, panel), el-nino-calculo.js (maths), era-agua.js (Cortolima water evaluation,
+  data/era-cortolima.json, tools/era_cortolima.py). Data (all static files, no login, no Supabase):
   data/historico-lluvia.json (CHIRPS + ONI, tools/chirps_historico.py), data/el-nino/clima.json (temperature, soil moisture, NDVI,
   tools/el_nino.py), data/analisis/abiertos.json (crops and cattle, tools/analisis_abiertos.py), data/historico-eventos.json (UNGRD),
   data/municipios-tolima.json (shapes). Layout and styles follow simulacion-incendio.html.
@@ -142,7 +143,7 @@ details ul{padding-left:18px;margin:6px 0;font-size:13px}
   <div class="mapcol">
     <div class="barra">
       <span class="seg" id="vista" role="group" aria-label="Qué muestra el mapa">
-        <button type="button" data-v="rank">Vulnerabilidad</button><button type="button" data-v="efecto">Efecto de El Niño</button><button type="button" data-v="mes">Mes a mes</button></span>
+        <button type="button" data-v="rank">Vulnerabilidad</button><button type="button" data-v="efecto">Efecto de El Niño</button><button type="button" data-v="mes">Mes a mes</button><button type="button" data-v="agua">Agua</button></span>
       <span class="seg" id="vari" role="group" aria-label="Dato"></span>
       <span class="seg" id="epoca" role="group" aria-label="Época del año"></span>
       <span class="seg" id="escala" role="group" aria-label="Meses del SPI"></span>
@@ -168,6 +169,7 @@ details ul{padding-left:18px;margin:6px 0;font-size:13px}
     <section id="det" hidden></section>
     <section id="intro"></section>
     <section id="rank"></section>
+    <section id="agua"></section>
     <section id="ahora"></section>
     <section id="evs"></section>
     <section id="agro"></section>
@@ -178,6 +180,9 @@ details ul{padding-left:18px;margin:6px 0;font-size:13px}
 <script src="vendor/maplibre-gl-5.24.1/maplibre-gl.js"></script>
 <script src="limites-tolima.js"></script>
 <script src="relieve.js?v=1"></script>
-<script src="el-nino.js?v=1"></script>
+<script src="el-nino-calculo.js?v=1"></script>
+<script src="era-agua.js?v=1"></script>
+<script src="capas-tablero.js?v=1"></script>
+<script src="el-nino.js?v=5"></script>
 </body>
 </html>
