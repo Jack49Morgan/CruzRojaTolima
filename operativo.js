@@ -436,6 +436,8 @@ const OpStore = (() => {
       return IncStore.esAdmin();   // the SQL has not been run yet
     },
     list: async () => (await S.modo()) === "nube" ? ok(await sb().from("operativos").select("id,titulo,incidente_id,creado,actualizado,datos->info,datos->capas,datos->monitoreo,datos->simulacro").order("actualizado", {ascending:false})) : local.list(),
+    // drone flights of every plan (to bring one into another plan): [{id, titulo, vuelos}]
+    vuelos: async () => (await S.modo()) === "nube" ? ok(await sb().from("operativos").select("id,titulo,datos->vuelos").not("datos->vuelos", "is", null).order("actualizado", {ascending:false})) : (await local.list()).map(p => ({id:p.id, titulo:p.titulo, vuelos:p.datos?.vuelos})),
     // when the saved copy last changed (to notice changes made in another tab or device before saving over them)
     actualizado: async id => (await S.modo()) === "nube" ? ok(await sb().from("operativos").select("actualizado").eq("id", id).maybeSingle())?.actualizado || null : null,
     get: async id => (await S.modo()) === "nube" ? ok(await sb().from("operativos").select("*").eq("id", id).maybeSingle()) : local.get(id),

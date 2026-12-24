@@ -1,0 +1,50 @@
+name: Guardar pronósticos y lluvia medida
+# For 🔮 Pronósticos (pronosticos.html). tools/pronosticos.py saves the forecast of every model before the rain day starts
+# (07:00 Colombia), IDEAM's forecast after it is published (12:30 to 13:30) and the rain the stations measured.
+# The two files live on the branch datos-pronosticos, with normal commits: historia.json cannot be downloaded again
+# (nobody serves yesterday's forecasts), so it is never force-pushed.
+on:
+  schedule:
+    # Colombia time: 05:20, 06:20 and 07:20 (the later ones only do what is missing), 13:20 and 15:50 (IDEAM, map and WRF model), 18:50 (evening forecast)
+    - cron: "20 10 * * *"
+    - cron: "20 11 * * *"
+    - cron: "20 12 * * *"
+    - cron: "20 18 * * *"
+    - cron: "50 20 * * *"
+    - cron: "50 23 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/pronosticos.yml
+      - tools/pronosticos.py
+      - data/pronosticos-rejillas.json
+permissions:
+  contents: write
+concurrency:
+  group: pronosticos
+  cancel-in-progress: false
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Traer la historia
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # only "the branch does not exist" may start from zero; a network error stops the run
+          EXISTE=$(git ls-remote --heads origin datos-pronosticos)
+          if [ -n "$EXISTE" ]; then
+            git fetch --depth 1 origin datos-pronosticos
+            git worktree add -B datos-pronosticos /tmp/pub FETCH_HEAD
+          else
+            git worktree add --detach /tmp/pub
+            cd /tmp/pub && git checkout --orphan datos-pronosticos && git rm -rfq .
+          fi
+      - run: python3 tools/pronosticos.py /tmp/pub
+      - run: |
+          cd /tmp/pub
+          git add pronosticos.json historia.json
+          git diff --cached --quiet || (git commit -qm "Pronósticos $(date -u +%FT%RZ)" && git push origin HEAD:datos-pronosticos)
