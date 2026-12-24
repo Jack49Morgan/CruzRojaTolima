@@ -1,0 +1,45 @@
+name: Reloj de los pronósticos
+# Starts pronosticos.yml on time. GitHub's own schedule is not reliable here (on 2026-12-24 the 05:20 and 06:20 runs had not started
+# by 07:45), and a morning without its forecast is lost for the scoreboard: nobody serves it again.
+# Same chaining as fews-niveles.yml: each run lives ~5 h 40 min and starts the next one; the hourly cron restarts a broken chain.
+# Every run also starts pronosticos.yml once at the beginning, in case a time was missed; it only downloads what is missing.
+on:
+  schedule:
+    - cron: "33 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/pronosticos-reloj.yml
+permissions:
+  actions: write
+concurrency:
+  group: pronosticos-reloj
+  cancel-in-progress: false
+jobs:
+  reloj:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - name: Lanzar los pronósticos a su hora
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TZ: America/Bogota
+          HORAS: "05:20 06:20 07:20 10:20 13:20 15:50 18:50"
+        run: |
+          lanzar() { gh workflow run pronosticos.yml --repo "${{ github.repository }}" --ref main && echo "lanzado $(date +%F\ %T)" || echo "::warning::no se pudo lanzar $(date +%T)"; }
+          lanzar
+          END=$(( $(date +%s) + 340*60 )); ANTES=$(date +%H:%M)
+          while [ "$(date +%s)" -lt "$END" ]; do
+            sleep 60
+            AHORA=$(date +%H:%M)
+            for h in $HORAS; do
+              if [[ "$h" > "$ANTES" && ! "$h" > "$AHORA" ]]; then lanzar; fi
+            done
+            ANTES=$AHORA
+          done
+      - name: Encadenar la siguiente ejecución
+        if: success() || failure()   # not when someone cancels it by hand
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pronosticos-reloj.yml --repo "${{ github.repository }}" --ref main
