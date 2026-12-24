@@ -12,7 +12,7 @@ const MapaCaptura = (() => {
   const NO_LEG = ".fechaimg, .snorth, .glogo";
   function leyendas(map){
     return [...map.getContainer().querySelectorAll(".leaflet-control-container " + LEG.split(", ").join(", .leaflet-control-container "))]
-      .filter(el => !el.matches(NO_LEG) && el.getClientRects().length && getComputedStyle(el).display !== "none" && !el.parentElement.closest(LEG));
+      .filter(el => !el.matches(NO_LEG) && !el.matches(".min") && el.getClientRects().length && getComputedStyle(el).display !== "none" && !el.parentElement.closest(LEG));
   }
   function css(){
     if (document.getElementById("mcap-css")) return;
