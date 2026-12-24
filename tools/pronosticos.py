@@ -21,7 +21,7 @@ RAIZ = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 ENS = "https://ensemble-api.open-meteo.com/v1/ensemble"
 OM = "https://api.open-meteo.com/v1/forecast"
 SODA = "https://www.datos.gov.co/resource/"
-# hourly rain of IDEAM's WRF, 00 UTC run (19:00 of the day before), uploaded about 09:30: one GeoTIFF per hour, 7 days from 00:00
+# hourly rain of IDEAM's WRF, 00 UTC run (19:00 of the day before), uploaded in the morning: one GeoTIFF per hour, 7 days from 00:00
 WRF = "https://bart.ideam.gov.co/wrfideam/new_modelo/WRF00COLOMBIA/tif/geoTIFFprechorario%s00Z.zip"
 IDF = "https://visualizador.ideam.gov.co/gisserver/rest/services/StoryMaps_IDA/Pronostico_24_horas/MapServer"
 # the portal item gives the publication time; IDEAM republishes it under new ids, so it is found by the service it points to
@@ -164,6 +164,15 @@ def leer_tif(b):
     return t[256][0], t[257][0], t[33922][3], t[33922][4], t[33550][0], t[33550][1], val
 
 
+def celda_wrf(la, lo, x0, y0, dx):
+    """(row, column) of IDEAM's WRF grid that covers a point. The GeoTIFFs say the rows are 0.0894° apart, but they are the rows of a
+    Mercator grid as wide as they are high, which is what WRF runs on: 249 rows fit exactly between the two edges that way. Read as
+    written, the Tolima is one row (10 km) out of place. Checked in December 2026: the correlation between WRF's temperature and the
+    height of the ground goes from -0.94 to -0.98, and the error against 19 stations goes down"""
+    m = lambda g: math.degrees(math.asinh(math.tan(math.radians(g))))
+    return int((m(y0) - m(la)) / dx), int((lo - x0) / dx)
+
+
 def pedir_wrf(lugares, d0):
     """IDEAM's WRF as if it were an hourly answer per place. In file DIA<d><hh> the value is the rain of the hour that ends at hh
     (checked: adding hours 08 to 06 gives exactly IDEAM's own 24-hour files)"""
@@ -180,10 +189,11 @@ def pedir_wrf(lugares, d0):
             b = z.read(f"PREC1H_{d0:%d%m%Y}_fcst_DIA{h // 24 + 1}{h % 24:02d}HLC.tif")
         except KeyError:
             continue                                                   # a missing hour leaves its rain day without data
-        w, _, x0, y0, dx, dy, v = leer_tif(b)
+        w, _, x0, y0, dx, _, v = leer_tif(b)
         for (la, lo), o in zip(lugares, out):
+            i, j = celda_wrf(la, lo, x0, y0, dx)
             o["time"].append(t0 + h * 3600)
-            o["precipitation"].append(max(0.0, v[int((y0 - la) / dy) * w + int((lo - x0) / dx)]))
+            o["precipitation"].append(max(0.0, v[i * w + j]))
     return out
 
 
@@ -298,21 +308,45 @@ def main(carpeta, forzar=False, ahora=None):
 
     # 2. the models. In the morning the forecast also goes to the history, once per model and day
     man = MANANA[0] <= ahora.hour < MANANA[1]
+    malla = rejillas["wrf"][0]                     # tells which version of the WRF grid the saved numbers were read with
+
+    def al_historial(m, d0, en, n, r):
+        for p in PLAZOS:
+            d = dias.setdefault((d0 + dt.timedelta(days=p - 1)).isoformat(), {})
+            # [mean, % at each threshold] per station ([mm] for a single forecast); lead 1 = the rain day that starts this morning
+            d.setdefault("pron", {}).setdefault(str(p), {})[m] = {c: [x[p - 1][0]] + (x[p - 1][3:] if n > 1 else []) for c, x in zip(ids, r[len(muns):]) if x[p - 1]}
+            d.setdefault("en", {}).setdefault(str(p), {})[m] = en
+
+    # the WRF runs of earlier days that were read with another grid are read again: IDEAM keeps the files
+    if his.get("malla_wrf") != malla:
+        try:
+            for d in [d for d in sorted(dias) if d < hoy.isoformat() and "wrf" in dias[d].get("pron", {}).get("1", {})]:
+                r, n, *_ = pronostico("wrf", puntos, dt.date.fromisoformat(d), rejillas["wrf"])
+                al_historial("wrf", dt.date.fromisoformat(d), dias[d]["en"]["1"]["wrf"], n, r)
+                print(f"wrf: leído otra vez el {d}", flush=True)
+            his["malla_wrf"] = malla
+        except RuntimeError as e:
+            fallas.append(f"wrf: {e}")
     guardado = lambda m: m in dias.get(hoy.isoformat(), {}).get("pron", {}).get("1", {})
     for m in MODELOS:
         x = pro["modelos"].get(m, {})
         # data saved by an older version of this script, without the grid or the thunderstorms, is asked again
         prev = x.get("en") if (MODELOS[m][3] is None or "cel" in x) and (MODELOS[m][2] > 1 or "tor" in x) else None
         reciente = prev and ahora - dt.datetime.fromisoformat(prev) < dt.timedelta(hours=12)
-        if m == "wrf":                             # one file a day, there from about 09:30; it is tried again only after that
-            if pro["modelos"].get(m, {}).get("desde") == hoy.isoformat() or (ahora.hour < 10 and not forzar):
+        corregir = m == "wrf" and x.get("malla") != malla
+        if m == "wrf":                             # one file a day
+            if x.get("desde") == hoy.isoformat() and not corregir:
                 continue
         elif not forzar and reciente and (not man or guardado(m)):
             continue
         try:
             r, n, nub, tor, cel = pronostico(m, puntos, hoy, rejillas.get(MODELOS[m][3]))
         except RuntimeError as e:
-            fallas.append(f"{m}: {e}"); continue
+            if m == "wrf" and ahora.hour < 10:     # not uploaded yet is normal this early; a later run gets it
+                print(f"{m}: todavía no ({e})", flush=True)
+            else:
+                fallas.append(f"{m}: {e}")
+            continue
         print(f"{m}: {n} versiones, {len(r)} lugares", flush=True)
         pro["modelos"][m] = {"en": iso, "miembros": n, "desde": hoy.isoformat(), "mun": dict(zip(muns, r))}
         if cel:
@@ -320,12 +354,10 @@ def main(carpeta, forzar=False, ahora=None):
         if n == 1:
             pro["modelos"][m]["nub"] = dict(zip(muns, nub))
             pro["modelos"][m]["tor"] = dict(zip(muns, tor))
-        if (man or m == "wrf") and not guardado(m):
-            for p in PLAZOS:
-                d = dias.setdefault((hoy + dt.timedelta(days=p - 1)).isoformat(), {})
-                # [mean, % at each threshold] per station ([mm] for a single forecast); lead 1 = the rain day that starts this morning
-                d.setdefault("pron", {}).setdefault(str(p), {})[m] = {c: [x[p - 1][0]] + (x[p - 1][3:] if n > 1 else []) for c, x in zip(ids, r[len(muns):]) if x[p - 1]}
-                d.setdefault("en", {}).setdefault(str(p), {})[m] = iso
+        if m == "wrf":
+            pro["modelos"][m]["malla"] = malla
+        if (man or m == "wrf") and (corregir or not guardado(m)):
+            al_historial(m, hoy, iso, n, r)
 
     # 3. IDEAM's forecast of the day (published between 12:30 and 13:30, valid from 07:00)
     if ids and (forzar or "ideam" not in dias.get(hoy.isoformat(), {})) and ahora.hour >= 11:

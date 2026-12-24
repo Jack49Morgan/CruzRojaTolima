@@ -5,7 +5,7 @@ Only needs to run again when a model changes its grid.   python3 tools/pronostic
 
 - ecmwf: O1280 octahedral grid (row r from the pole has 16 + 4r points), rows 0.0702983° apart
 - ukmo: 0.140625° x 0.09375°        - gfs: 0.1171875° x 0.117149°        - r025: 0.25° (all the ensembles)
-- wrf: IDEAM's 249 x 249 grid, 0.0903° x 0.0894°, corner at 15.7489, -85.38615 (from its GeoTIFFs)
+- wrf: IDEAM's 249 x 249 Mercator grid, 0.0903° wide, corner at 15.7489, -85.38615 (see celda_wrf in tools/pronosticos.py)
 - icon: icosahedral, no formula: Open-Meteo is asked on a dense mesh and the cells it answers with are kept
 """
 import json, math, os, urllib.parse, urllib.request
@@ -49,6 +49,14 @@ def octaedrica(n=1280):
     return out
 
 
+def mercator(la0, lo0, d):
+    """cells of a Mercator grid with its north-west corner there"""
+    m, inv = lambda g: math.degrees(math.asinh(math.tan(math.radians(g)))), lambda y: math.degrees(math.atan(math.sinh(math.radians(y))))
+    s, n, w, e = CAJA
+    las = [inv(m(la0) - (i + .5) * d) for i in range(int((m(la0) - m(n)) / d), int((m(la0) - m(s)) / d) + 1)]
+    return [(la, lo0 + (j + .5) * d) for la in las for j in range(int((w - lo0) / d), int((e - lo0) / d) + 1) if toca(la, lo0 + (j + .5) * d, d / 2, d / 2)]
+
+
 def preguntada(modelo, paso=0.07):
     pts = [p for p in regular(paso, paso)]
     out = set()
@@ -62,6 +70,6 @@ def preguntada(modelo, paso=0.07):
 
 if __name__ == "__main__":
     d = {"ecmwf9": octaedrica(), "ukmo": regular(.09375, .140625), "gfs": regular(.117149, .1171875, 4.0416565 - 34 * .117149), "icon": preguntada("icon_global"), "r025": regular(.25, .25),
-         "wrf": regular(.0894, .0903, 15.7489 - .0447, -85.38615 + .04515)}
+         "wrf": mercator(15.7489, -85.38615, .0903)}
     json.dump({k: [[round(a, 4), round(b, 4)] for a, b in v] for k, v in d.items()}, open(os.path.join(RAIZ, "data/pronosticos-rejillas.json"), "w"), separators=(",", ":"))
     print({k: len(v) for k, v in d.items()})
