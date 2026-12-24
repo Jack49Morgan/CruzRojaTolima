@@ -4965,11 +4965,12 @@ const INFO = {
      <p>El IDEAM suele publicarlo hacia el mediodía, así que en la mañana puede seguir viéndose el del día anterior; la página lo avisa. Se revisa cada 30 minutos. Para el pronóstico por municipio con 72 horas y 7 días, use la capa de Open-Meteo.</p>
      <p>Fuente: <a href="https://visualizador.ideam.gov.co/portal/apps/storymaps/stories/45607ec722e54f2a8988bbb77e4dbe5d" target="_blank" rel="noopener">IDEAM, Informe Diario de Condiciones, Pronósticos y Alertas</a>.</p>`],
   horas: ["Pronóstico hora por hora",
-    `<p>Muestra los próximos 7 días en la cabecera del municipio elegido: estado del tiempo, temperatura, lluvia y viento de cada hora.</p>
-     <p><b>De dónde sale.</b> De cuatro modelos mundiales: ECMWF (Centro Europeo), Met Office (Reino Unido), ICON (Alemania) y GFS (Estados Unidos). Los entrega <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0), que ajusta la temperatura a la altura del lugar. Cada número es el valor del medio de los modelos que responden.</p>
-     <p><b>Lluvia.</b> El dibujo y la barra de lluvia aparecen cuando el valor del medio llega a 0,1 mm en esa hora. La tormenta, cuando al menos dos modelos la anuncian. Al tocar la hora se ve cuántos modelos dan lluvia.</p>
+    `<p>Muestra las próximas horas, hasta 7 días, en la cabecera del municipio elegido: estado del tiempo, temperatura, lluvia y viento.</p>
+     <p><b>De dónde sale.</b> Solo del <b>IDEAM</b>: es su modelo del tiempo <b>WRF</b>, con cuadros de 10 km sobre Colombia, que el instituto publica una vez al día en su <a href="https://bart.ideam.gov.co/wrfideam/new_modelo/WRF00COLOMBIA/tif/" target="_blank" rel="noopener">carpeta de datos</a>. Bajo la tabla se lee la fecha de la corrida, que arranca a las 00 UTC (7 p. m. del día anterior en Colombia). Mientras llega la nueva se muestra la de ayer. Cada cabecera toma el cuadro en el que está.</p>
+     <p><b>Qué cambia el SAT.</b> Solo la temperatura: un cuadro promedia unos 100 km², que en la montaña pueden estar cientos de metros más arriba o más abajo que el pueblo. Se suman o restan 0,65 °C por cada 100 m de diferencia. Comparada con 19 estaciones del IDEAM en el Tolima (16 al 22 de diciembre de 2026), se equivoca en promedio 2 °C, casi siempre por marcar menos.</p>
+     <p><b>Lluvia.</b> El valor es el de la hora que empieza. El dibujo y la barra aparecen desde 0,1 mm. El modelo no dice si habrá tormenta eléctrica, así que aquí no se anuncia. El estado del cielo sale de las nubes que da el modelo.</p>
      <p><b>Viento.</b> La flecha muestra hacia dónde va. El número es la velocidad en km/h (la tabla de estaciones usa m/s).</p>
-     <p><b>Límites.</b> Los cuadros de los modelos tienen de 9 a 16 km: no ven un aguacero sobre una sola quebrada, y la hora exacta de la lluvia es lo menos seguro. Es una orientación; mandan los pronósticos, avisos y alertas del IDEAM.</p>
+     <p><b>Límites.</b> Es la salida directa de un modelo, no un pronóstico del IDEAM para cada municipio. No ve un aguacero sobre una sola quebrada, y la hora exacta de la lluvia es lo menos seguro. Mandan los pronósticos, avisos y alertas del IDEAM.</p>
      <p>Ubicación de las cabeceras: DANE, Divipola.</p>`],
   pronostico: ["Pronóstico de lluvia (Open-Meteo)",
     `<p>Pronóstico hora a hora de <b>Open-Meteo</b>, que combina los modelos meteorológicos globales y regionales disponibles para Colombia (por ejemplo ECMWF, GFS e ICON) y se actualiza varias veces al día. Es gratuito y no requiere clave.</p>
@@ -6219,7 +6220,7 @@ addEventListener("hashchange", () => { if (/mapa=/.test(location.hash)) location
   <button type="button" data-ir="estaciones"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.500s6 6.400 6 10.800a6 6 0 0 1-12 0C6 9.900 12 3.500 12 3.500z"/></svg>Estaciones</button>
   <button type="button" id="bmenu" aria-expanded="false" aria-controls="menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Menú</button>
 </nav>
-<script src="hora-a-hora.js?v=1"></script>
+<script src="hora-a-hora.js?v=2"></script>
 <script>HoraAHora.crear(document.getElementById("horas"));</script>
 <script src="tablero.js?v=1"></script>
 </body>
