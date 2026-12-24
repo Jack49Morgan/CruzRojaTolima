@@ -1,6 +1,6 @@
 // Modelos de elevación (DSM / DTM / DEM en GeoTIFF) para la Planificación de operativo, y volumen de corte y relleno
 // dentro de un polígono. Escrito para este tablero a partir del método usual (diferencia de superficies por celda).
-// Necesita proj4, geotiff.js y OpUtil.tiffInfo (operativo.js). Página: operativo.html.
+// Necesita volumen-base.js, proj4, geotiff.js y OpUtil.tiffInfo (operativo.js). Página: operativo.html.
 //
 // El modelo se remuestrea en el navegador a la malla del mapa (Web Mercator) y se guarda como:
 //  · mosaicos de color con sombreado (para verlo), igual que un ortomosaico;
@@ -153,7 +153,8 @@ const OpDem = (() => {
   const at = (g, lat, lon) => { const [x, y] = toPx(g, lat, lon); return bilinear(g.z, g.w, g.h, x - .5, y - .5); };
 
   // ---------- volume ----------
-  // Base surfaces (what the heights are compared with):
+  // The six WebODM bases (VolBase.METODOS, volumen-base.js) use only the points the person marked. Two more are ours:
+  // suelo and capa. The rest are from measurements saved before December 2026; they are only kept to draw those again:
   //  plano      plane fitted (least squares) to the heights along the whole border
   //  triangulo  surface made of triangles between the corners that were clicked
   //  suelo      flat, at the ground just outside the border (low percentile of a ring around it)
@@ -162,6 +163,7 @@ const OpDem = (() => {
   //  cota       flat, at an altitude written by hand (m.s.n.m.)
   //  capa       another elevation model (before/after flights, or DSM over DTM)
   const BASES = {
+    ...VolBase.METODOS,
     plano:{n:"Plano ajustado al borde", d:"Recomendado para montones y derrumbes sobre una ladera: sigue la inclinación del terreno del borde."},
     triangulo:{n:"Triangulado entre las esquinas", d:"Une con triángulos las alturas de las esquinas que marcó. Útil si el terreno del borde es irregular."},
     suelo:{n:"Suelo de afuera (automático)", d:"Horizontal, a la altura del suelo justo fuera del borde. Como en el visor 3D; bueno para edificios en terreno plano."},
@@ -172,7 +174,7 @@ const OpDem = (() => {
     capa:{n:"Otro modelo de elevación", d:"Compara con otro vuelo (antes y después) o con el terreno (DTM) para medir lo que se movió."},
   };
   // g: grid, pts: [[lat, lon], …], opt: {base, cota, otra (another grid)}
-  function volume(g, pts, {base = "plano", cota = null, otra = null} = {}){
+  function volume(g, pts, {base = "triangulate", cota = null, otra = null} = {}){
     if (pts.length < 3) throw new Error("El polígono necesita al menos 3 puntos.");
     const P = pts.map(([la, lo]) => toPx(g, la, lo));   // pixel coords (pixel i covers [i, i+1))
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -188,11 +190,12 @@ const OpDem = (() => {
     const B = [];
     for (let i = 0; i < P.length; i++) { const [ax, ay] = P[i], [cx, cy] = P[(i + 1) % P.length], n = Math.max(1, Math.ceil(Math.hypot(cx - ax, cy - ay) * 2));
       for (let k = 0; k < n; k++) { const t = k / n, x = ax + (cx - ax) * t, y = ay + (cy - ay) * t, z = zAt(x, y); if (z === z) B.push([x, y, z]); } }
-    if (base !== "capa" && base !== "cota" && B.length < 3) throw new Error("El borde del polígono queda fuera del modelo (sin alturas). Dibújelo sobre el modelo.");
+    if (!VolBase.METODOS[base] && base !== "capa" && base !== "cota" && B.length < 3) throw new Error("El borde del polígono queda fuera del modelo (sin alturas). Dibújelo sobre el modelo.");
     let baseFn, nivel = null, usada = base;
     const flat = v => { nivel = v; return () => v; };
     const zs = () => B.map(b => b[2]);
-    if (base === "plano") baseFn = planeFit(B) || flat(mean(zs()));
+    if (VolBase.METODOS[base]) { const s = VolBase.superficie(base, P.map(([x, y]) => [x, y, zAt(x, y)]), cota); baseFn = s.fn; nivel = s.nivel; }
+    else if (base === "plano") baseFn = planeFit(B) || flat(mean(zs()));
     else if (base === "triangulo") { baseFn = tin(P, zAt, B); if (!baseFn) { usada = "plano"; baseFn = planeFit(B) || flat(mean(zs())); } }
     else if (base === "suelo") { const v = groundRing(g, P, inside, bx0, by0, BW, BH, ring); baseFn = flat(v ?? Math.min(...zs())); if (v == null) usada = "bajo"; }
     else if (base === "promedio") baseFn = flat(mean(zs()));
@@ -203,25 +206,33 @@ const OpDem = (() => {
       baseFn = (x, y) => { const X = g.X0 + x * g.mpp, Y = g.Y1 - y * g.mpp, ox = (X - otra.X0) / otra.mpp, oy = (otra.Y1 - Y) / otra.mpp; return bilinear(otra.z, otra.w, otra.h, ox - .5, oy - .5); }; }
     else throw new Error("Base desconocida: " + base);
     // cell by cell: height minus base, times the cell's ground area (cells shrink with latitude in the map grid)
-    let corte = 0, relleno = 0, area = 0, areaOk = 0, alto = 0, hondo = 0, n = 0, ok = 0;
+    let corte = 0, relleno = 0, alto = 0, hondo = 0, n = 0, ok = 0;
     const D = new Float32Array(BW * BH).fill(NaN);
     for (let j = 0; j < BH; j++) {
       const gy = by0 + j, la = latOf(g.Y1 - (gy + .5) * g.mpp), ca = (g.mpp * Math.cos(la * rad)) ** 2 * ellK(la);
       for (let i = 0; i < BW; i++) { if (!inside[j * BW + i]) continue;
-        const gx = bx0 + i; n++; area += ca;
+        const gx = bx0 + i; n++;
         const z = g.z[gy * g.w + gx], b = baseFn(gx + .5, gy + .5);
         if (z !== z || b !== b) continue;
-        const d = z - b; ok++; areaOk += ca; D[j * BW + i] = d;
+        const d = z - b; ok++; D[j * BW + i] = d;
         if (d > 0) { corte += d * ca; if (d > alto) alto = d; } else { relleno -= d * ca; if (-d > hondo) hondo = -d; } }
     }
     if (!n) throw new Error("El polígono es más pequeño que un píxel del modelo.");
     if (!ok) throw new Error("No hay alturas dentro del polígono.");
-    // what is missing (holes in the model) is filled with the average of what was measured
-    const k = area / areaOk;
+    // holes in the model are not counted (cob says how much of the area has heights)
+    const {area, perimetro} = medidas(pts);
     const r3 = v => Math.round(v * 1000) / 1000;
-    return {base:usada, nivel:nivel == null ? null : r3(nivel), corte:r3(corte * k), relleno:r3(relleno * k), neto:r3((corte - relleno) * k), area:r3(area), cob:+(ok / n).toFixed(3),
+    return {base:usada, nivel:nivel == null ? null : r3(nivel), corte:r3(corte), relleno:r3(relleno), neto:r3(corte - relleno), area:r3(area), perimetro:r3(perimetro), v:2, cob:+(ok / n).toFixed(3),
       alto:r3(alto), hondo:r3(hondo), celda:+(g.mpp * Math.cos(latOf(g.Y1 - (by0 + BH / 2) * g.mpp) * rad)).toFixed(3),
-      _d:{D, bx0, by0, BW, BH}};
+      _d:{D, bx0, by0, BW, BH, baseFn}};
+  }
+  // area and perimeter of the outline itself, in metres on the ground (WGS84 ellipsoid)
+  function medidas(pts){
+    const la = pts.reduce((s, p) => s + p[0], 0) / pts.length, e2 = .00669437999014, w2 = 1 - e2 * Math.sin(la * rad) ** 2;
+    const kE = R * Math.cos(la * rad) / Math.sqrt(w2) * rad, kN = R * (1 - e2) / w2 ** 1.5 * rad, P = pts.map(([a, o]) => [(o - pts[0][1]) * kE, (a - pts[0][0]) * kN]);
+    let area = 0, perimetro = 0;
+    P.forEach((a, i) => { const b = P[(i + 1) % P.length]; area += a[0] * b[1] - b[0] * a[1]; perimetro += Math.hypot(b[0] - a[0], b[1] - a[1]); });
+    return {area:Math.abs(area) / 2, perimetro};
   }
   const mean = a => a.reduce((s, v) => s + v, 0) / a.length;
   // the map grid treats the Earth as a sphere; on the real (WGS84) ellipsoid a cell is ~0.7 % smaller north–south in Colombia
@@ -294,7 +305,6 @@ const OpDem = (() => {
     return {url:cv.toDataURL("image/png"), bounds:[[latOf(g.Y1 - (by0 + BH) * g.mpp), lonOf(g.X0 + bx0 * g.mpp)], [latOf(g.Y1 - by0 * g.mpp), lonOf(g.X0 + (bx0 + BW) * g.mpp)]]};
   }
   // numbers the way people read them here: 1.234,5 m³
-  const fmtV = v => { const a = Math.abs(v); return (a >= 100 ? Math.round(v).toLocaleString("es-CO") : v.toLocaleString("es-CO", {maximumFractionDigits:a >= 10 ? 1 : 2})) + " m³"; };
   const fmtZ = v => v.toLocaleString("es-CO", {maximumFractionDigits:1, minimumFractionDigits:1}) + " m";
-  return {prepare, encode, decode, at, volume, picture, BASES, rampCss, fmtV, fmtZ};
+  return {prepare, encode, decode, at, volume, medidas, picture, BASES, rampCss, fmtZ};
 })();
