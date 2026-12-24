@@ -33,14 +33,23 @@ const MapasIGAC = (() => {
   function vector(q, max){
     const g = L.layerGroup([], {attribution:ATTR, maxZoom:max}); let gl = null, espera = null;
     g.getAttribution = () => ATTR;
-    // while it loads, or if this device cannot draw it (no WebGL, IGAC down), OpenStreetMap shows instead
+    // OpenStreetMap shows on top until the first IGAC tile arrives (after 2.5 s of waiting), and stays if IGAC does not answer or
+    // this device cannot draw vector maps (no WebGL)
     const osm = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {maxNativeZoom:19, maxZoom:23, attribution:"© OpenStreetMap"});
+    // the pane asked for by the map comparison (swipe.js), else the one of the base maps
+    const pane = () => g.options.pane === "overlayPane" ? "tilePane" : g.options.pane || "tilePane";
+    let aviso = 0; const ponOsm = () => { clearTimeout(aviso); if (!g._map) return; osm.options.pane = pane(); g.addLayer(osm); };
+    const llego = () => { clearTimeout(aviso); g.removeLayer(osm); };
     // a layer group does not limit the zoom by itself, as tile layers do
-    g.on("add", () => g._map._addZoomLimit(g)); g.on("remove", e => (g._map || g._mapToAdd)?._removeZoomLimit(g));
-    g.on("add", () => { if (gl || espera) return; const aviso = setTimeout(() => { if (!gl) osm.addTo(g); }, 2500);
-      espera = Promise.all([libs(), estilo(q.vector)]).then(([, st]) => { gl = L.maplibreGL({style:st, pane:"tilePane", attributionControl:false, canvasContextAttributes:{preserveDrawingBuffer:true}, fadeDuration:0});
-          clearTimeout(aviso); g.addLayer(gl); g.removeLayer(osm); })
-        .catch(e => { console.warn("Topográfico IGAC:", e); clearTimeout(aviso); osm.addTo(g); }).finally(() => { espera = null; }); });
+    g.on("add", () => g._map._addZoomLimit(g)); g.on("remove", e => { clearTimeout(aviso); g.removeLayer(osm); (g._map || g._mapToAdd)?._removeZoomLimit(g); });
+    g.on("add", () => { clearTimeout(aviso); aviso = setTimeout(ponOsm, 2500); if (gl || espera) return;
+      espera = Promise.all([libs(), estilo(q.vector)]).then(([, st]) => {
+          const c = document.createElement("canvas"); if (!c.getContext("webgl2") && !c.getContext("webgl")) throw new Error("sin WebGL");
+          gl = L.maplibreGL({style:st, pane:pane(), attributionControl:false, canvasContextAttributes:{preserveDrawingBuffer:true}, fadeDuration:0});
+          // each time it goes on the map it is a new MapLibre map
+          gl.on("add", () => { const m = gl.getMaplibreMap(), ve = e => { if (e.tile?.hasData?.()) { m.off("sourcedata", ve); llego(); } }; m.on("sourcedata", ve); });
+          g.addLayer(gl); })
+        .catch(e => { console.warn("Topográfico IGAC:", e); ponOsm(); }).finally(() => { espera = null; }); });
     return g; }
   const de = id => MAPAS.find(m => m.id === id);
   function leaflet(id, {max = 19} = {}){ const q = de(id);
