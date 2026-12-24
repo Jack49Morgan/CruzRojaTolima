@@ -113,6 +113,17 @@ def nubes(h, d0):
     return out
 
 
+def tormentas(h, d0):
+    """hours with thunderstorm (WMO weather code 95 to 99) in each rain day; None where the model does not say. ICON gives the code
+    itself; for the other fine models Open-Meteo derives it from CAPE and rain"""
+    por = dict(zip(h["time"], h.get("weather_code") or []))
+    out = []
+    for i in range(DIAS):
+        v = [por.get(inicio(d0 + dt.timedelta(days=i)) + k * 3600) for k in range(24)]
+        out.append(None if v.count(None) > 2 else sum(x is not None and x >= 95 for x in v))
+    return out
+
+
 def cercana(p, celdas):
     """index of the cell centre nearest to a point"""
     c = math.cos(math.radians(p[0]))
@@ -120,7 +131,7 @@ def cercana(p, celdas):
 
 
 def pronostico(modelo, puntos, d0, celdas=None):
-    """(DIAS summaries per point, members, per-point clouds, values per grid cell). With a grid, only its cells are asked:
+    """(DIAS summaries per point, members, per-point clouds, per-point thunderstorm hours, values per grid cell). With a grid, only its cells are asked:
     a point takes the cell it falls in"""
     base, mid, esperado, _ = MODELOS[modelo]
     lugares = celdas or puntos
@@ -129,10 +140,10 @@ def pronostico(modelo, puntos, d0, celdas=None):
     if not any(d for ds, _ in res for d in ds):
         raise RuntimeError("la respuesta no trae lluvia")
     n = res[0][1]
-    nub = [nubes(h, d0) for h in r]
+    nub, tor = [nubes(h, d0) for h in r], [tormentas(h, d0) for h in r]
     de = [cercana(p, celdas) for p in puntos] if celdas else range(len(puntos))
     cel = [bloques(h, d0) if esperado == 1 else ds for h, (ds, _) in zip(r, res)] if celdas else None
-    return [res[i][0] for i in de], n, [nub[i] for i in de], cel
+    return [res[i][0] for i in de], n, [nub[i] for i in de], [tor[i] for i in de], cel
 
 
 def leer_tif(b):
@@ -183,7 +194,7 @@ def pedir(base, mid, lugares, peso):
     for i in range(0, len(lugares), paso):
         g = lugares[i:i + paso]
         q = {"latitude": ",".join(f"{p[0]:.4f}" for p in g), "longitude": ",".join(f"{p[1]:.4f}" for p in g),
-             "hourly": "precipitation" + (",cloud_cover" if peso == 1 else ""), "past_days": 1, "forecast_days": DIAS + 1, "timezone": "GMT", "timeformat": "unixtime"}
+             "hourly": "precipitation" + (",cloud_cover,weather_code" if peso == 1 else ""), "past_days": 1, "forecast_days": DIAS + 1, "timezone": "GMT", "timeformat": "unixtime"}
         if mid:                                    # the tablero's forecast keeps Open-Meteo's own choice of cell, as the tablero does
             q.update(models=mid, cell_selection="nearest")
         t0 = time.time()
@@ -289,7 +300,9 @@ def main(carpeta, forzar=False, ahora=None):
     man = MANANA[0] <= ahora.hour < MANANA[1]
     guardado = lambda m: m in dias.get(hoy.isoformat(), {}).get("pron", {}).get("1", {})
     for m in MODELOS:
-        prev = pro["modelos"].get(m, {}).get("en")
+        x = pro["modelos"].get(m, {})
+        # data saved by an older version of this script, without the grid or the thunderstorms, is asked again
+        prev = x.get("en") if (MODELOS[m][3] is None or "cel" in x) and (MODELOS[m][2] > 1 or "tor" in x) else None
         reciente = prev and ahora - dt.datetime.fromisoformat(prev) < dt.timedelta(hours=12)
         if m == "wrf":                             # one file a day, there from about 09:30; it is tried again only after that
             if pro["modelos"].get(m, {}).get("desde") == hoy.isoformat() or (ahora.hour < 10 and not forzar):
@@ -297,7 +310,7 @@ def main(carpeta, forzar=False, ahora=None):
         elif not forzar and reciente and (not man or guardado(m)):
             continue
         try:
-            r, n, nub, cel = pronostico(m, puntos, hoy, rejillas.get(MODELOS[m][3]))
+            r, n, nub, tor, cel = pronostico(m, puntos, hoy, rejillas.get(MODELOS[m][3]))
         except RuntimeError as e:
             fallas.append(f"{m}: {e}"); continue
         print(f"{m}: {n} versiones, {len(r)} lugares", flush=True)
@@ -306,6 +319,7 @@ def main(carpeta, forzar=False, ahora=None):
             pro["modelos"][m].update(rej=MODELOS[m][3], cel=cel)
         if n == 1:
             pro["modelos"][m]["nub"] = dict(zip(muns, nub))
+            pro["modelos"][m]["tor"] = dict(zip(muns, tor))
         if (man or m == "wrf") and not guardado(m):
             for p in PLAZOS:
                 d = dias.setdefault((hoy + dt.timedelta(days=p - 1)).isoformat(), {})
