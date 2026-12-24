@@ -5,6 +5,7 @@
      · img   a picture the tablero paints (lluvia acumulada IMERG, pronóstico IDEAM 24 h) → draped image
      · tiles a tile layer (GOES infrarrojo, GeoColor, IMERG 30 min) → draped raster
      · glm   GOES GLM lightning markers → yellow points
+     · nube  top of the clouds as a 3D surface (nubes3d.js), NOAA height; only exists here, so its on/off is kept here (nubeOn)
      · cuencas  Cuencas.ml (cuencas.js): POMCA outlines, microcuencas and streams, each POMCA on/off
    GOES layers (capas with goes:true) follow one time bar over the last 3 to 24 h: it drives the tablero's GOES controller
    (goes-productos.js GoesProd.grupo, passed as opts.goes), so 2D and 3D show the same GOES time; NASA GIBS tiles (GeoColor,
@@ -50,7 +51,8 @@ function estilo(){
 
 // ---------- reading the tablero's Leaflet layers ----------
 const hojas = (l, out = []) => { if (!l) return out; if (l.eachLayer && !(l instanceof L.TileLayer) && !(l instanceof L.ImageOverlay)) l.eachLayer(x => hojas(x, out)); else out.push(l); return out; };
-const encendida = c => !!c.layer && O.map.hasLayer(c.layer);
+let nube = null, nubeOn = false, nubeTxt = "";
+const encendida = c => c.tipo === "nube" ? nubeOn : !!c.layer && O.map.hasLayer(c.layer);
 const SAT_OP = {};   // tile opacity before the tablero's own loop (opacity 0 while it plays) took over
 function contenido(c){
   if (c.tipo === "tiles") { const t = c.layer instanceof L.TileLayer ? c.layer : hojas(c.layer).find(x => x instanceof L.TileLayer);
@@ -115,6 +117,7 @@ function sync(){
   if (!m || el.hidden || !m.style?._loaded) return;
   for (const c of O.capas) {
     if (c.tipo === "cuencas") continue;
+    if (c.tipo === "nube") { nubes(); continue; }
     const on = encendida(c), id = "c-" + c.k, x = on ? contenido(c) : null;
     if (!x) { if (sigs[c.k]) { quitar(id); delete sigs[c.k]; } continue; }
     if (sigs[c.k] !== x.sig || !m.getSource(id)) { try { poner(c, x); sigs[c.k] = x.sig; } catch (e) { console.warn("Lluvia 3D", c.k, e); } }
@@ -123,6 +126,38 @@ function sync(){
     m.addLayer({id:"mun-f", type:"fill", source:"mun", paint:{"fill-color":"#ffffff", "fill-opacity":0}}, "marca");   // to tap a municipio
     m.addLayer({id:"mun", type:"line", source:"mun", paint:{"line-color":base === "sat" || base === "osc" ? "#ffffff" : "#17221f", "line-width":1, "line-opacity":.55}}); }
   info(); panel(true); goesBar();
+}
+// ---------- ☁️ clouds in 3D (nubes3d.js): NOAA's cloud-top height at the time of the bar ----------
+const PIDE = [["ht2", "ht"], ["tb"]];
+function ponNubes(on){
+  nubeOn = on; if (!on) { nube?.quitar(); nube = null; nubeTxt = ""; }
+  O.goes?.pedir(on ? PIDE : null); sync(); if (!m) return;
+  // seen from the side the heights show; only if the view was nearly from above
+  if (on && m.getPitch() < 55) m.easeTo({pitch:62, duration:900});
+}
+async function nubes(){
+  const cx = el.querySelector(".l3nu"), av = el.querySelector(".l3nx"), bt = el.querySelector(".l3nb"); bt.setAttribute("aria-pressed", nubeOn); cx.hidden = !nubeOn;
+  av.hidden = !nubeOn || !nube || nube.exag() === 1; if (!nubeOn) return;
+  if (!nube) { try { nube = Nubes3D.crear(m); nube.exag(+cx.querySelector(".l3ne").value); nube.opacidad(+cx.querySelector(".l3no2").value / 100); nube.color(cx.querySelector(".l3nc").value); }
+    catch (e) { console.warn("Nubes 3D", e); nubeOn = false; av.hidden = false; av.textContent = "No se pudieron dibujar las nubes en 3D en este equipo."; return; } }
+  const G = O.goes, fr = G?.cur(), idx = G?.indice();
+  let t = "Cargando las nubes…";
+  if (fr && idx) { const r = await nube.ver(idx, fr, G.playing() ? Math.min(300, G.vel() * 1000 / 6 * .8) : 300); if (!r) return;
+    t = r.error || (r.nada ? "NOAA no tiene altura de nubes en esta imagen." : `Nubes de las <b>${esc(GoesProd.bog(r.ms))}</b>, píxel de ${r.det} km.`
+      + (r.igual ? " La imagen elegida aún no tiene altura de NOAA: se deja la anterior." : "")); }
+  if (t !== nubeTxt) { nubeTxt = t; cx.querySelector(".l3nt").innerHTML = t; }
+}
+const LEYIR = `<div class="hd">Temperatura que mide la banda 13</div><div class="r l3nir"><span class="sw"></span><span>de −73 °C o menos (blanco) a 22 °C</span></div><div class="r" style="flex-basis:100%"><span>Una nube alta pero gris suele ser un velo delgado: el satélite mide también el calor de abajo.</span></div>`;
+function panelNubes(){
+  const cx = el.querySelector(".l3nu"), q = s => cx.querySelector(s);
+  const ver = () => { const v = +q(".l3ne").value, r = v === 1, n = fmt(v), av = el.querySelector(".l3nx");
+    q(".l3nev").textContent = r ? "real (1×)" : `${n}× exagerada`; q(".l3nev").classList.toggle("mal", !r);
+    av.textContent = `⚠ Nubes dibujadas ${n} veces más altas de lo real. El relieve está a escala real.`; av.hidden = r || !nubeOn;
+    q(".l3nl").innerHTML = q(".l3nc").value === "ht" ? GoesProd.ley3d("ht") : LEYIR; };
+  q(".l3ne").oninput = e => { nube?.exag(+e.target.value); ver(); };
+  q(".l3no2").oninput = e => nube?.opacidad(+e.target.value / 100);
+  q(".l3nc").onchange = e => { nube?.color(e.target.value); ver(); };
+  ver();
 }
 // ---------- GOES time bar (last 3 to 24 h), shared with the tablero ----------
 let gReload = 0;
@@ -146,10 +181,16 @@ function info(){
 function panel(soloEstado){
   const box = el.querySelector(".l3c");
   if (!soloEstado) {
-    box.innerHTML = `<b class="l3h">Capas de lluvia <span>▾</span></b><div class="l3b">` + O.capas.map(c => `<label><input type="checkbox" data-k="${c.k}"> ${c.n}</label>`).join("")
+    box.innerHTML = `<b class="l3h">Capas de lluvia y nubes <span>▾</span></b><div class="l3nu" hidden><b>☁️ Nubes en 3D</b><div class="l3nt"></div>
+<label>Altura<input type="range" class="l3ne" min="1" max="5" step="0.5" value="${nube?.exag() || 1}" aria-label="Altura de las nubes"><span class="l3nev"></span></label>
+<label>Color<select class="l3nc"><option value="ir">Imagen infrarroja</option><option value="ht"${nube?.color() === "ht" ? " selected" : ""}>Por altura</option></select></label>
+<label>Opacidad<input type="range" class="l3no2" min="30" max="100" step="5" value="${Math.round((nube?.opacidad() ?? .9) * 100)}"></label>
+<div class="l3lg l3nl"></div><div class="l3nn">Solo se dibuja la cima que mide el satélite. No se ve la base ni el interior, y las nubes altas tapan las bajas. Toque una nube para ver su altura.</div></div><div class="l3b">` + O.capas.map(c => `<label><input type="checkbox" data-k="${c.k}"> ${c.n}</label>`).join("")
       + `</div><div class="l3ley"></div>`;
+    panelNubes(); nubeTxt = "";
     box.querySelector(".l3h").onclick = () => { box.classList.toggle("min"); box.querySelector(".l3h span").textContent = box.classList.contains("min") ? "▸" : "▾"; };
     box.onchange = e => { const i = e.target.closest("input[data-k]"); if (!i) return; const c = O.capas.find(x => x.k === i.dataset.k);
+      if (c.tipo === "nube") return ponNubes(i.checked);
       i.checked ? O.map.addLayer(c.layer) : O.map.removeLayer(c.layer);
       if (c.tipo === "cuencas") cuencas()?.toggle(i.checked);
       setTimeout(sync, 300); };
@@ -164,6 +205,12 @@ function cuencas(){ if (!m || !window.Cuencas) return null;
     onEstado:t => { const b = el.querySelector(".l3i"); b.textContent = t; b.hidden = false; },
     ocupado:e => m.getLayer("c-est") && m.queryRenderedFeatures(e.point, {layers:["c-est"]}).length > 0}); }
 function clic(e){
+  const nu = nubeOn && nube?.toca(e.point);
+  if (nu) { pop?.remove(); const G = O.goes; pop = new maplibregl.Popup({maxWidth:"260px"}).setLngLat(e.lngLat);
+    const pinta = o => pop.setHTML(`<b>☁️ Cima de la nube: ${fmt(nu.km)} km</b> sobre el nivel del mar${o ? `<br>Temperatura que mide la banda 13: <b>${o} °C</b>` : ""}<br><small>${esc(GoesProd.bog(nu.ms))} · NOAA GOES-19, altura (ACHA) con píxel de ${nu.det} km. Lat ${fmt(nu.lat, 2)}, lon ${fmt(nu.lon, 2)}.</small>`);
+    pinta(""); pop.addTo(m); const idx = G.indice(), pp = pop;
+    GoesProd.field(idx, nu.t, "tb").then(f => { const v = f?.[GoesProd.cellOf(idx, nu.lat, nu.lon)]; if (v > 0 && pop === pp) pinta(fmt(v - 273.15, 0)); });
+    return; }
   const f = m.getLayer("c-est") && m.queryRenderedFeatures(e.point, {layers:["c-est"]})[0];
   if (f) { const p = f.properties; pop?.remove();
     pop = new maplibregl.Popup({maxWidth:"260px"}).setLngLat(e.lngLat).setHTML(`<b>${esc(p.n)}</b><br>${esc(p.mun)}<br>Lluvia en ${esc(p.v || "la ventana del tablero")}: <b>${fmt(p.mm)} mm</b>`).addTo(m); return; }
@@ -317,6 +364,13 @@ function build(){
 #lluvia3d button{font:600 13px inherit;border-radius:8px;border:1px solid #ffffff55;background:#ffffff18;color:#fff;padding:6px 10px;cursor:pointer}
 #lluvia3d .l3x{background:#fff;color:#0b2a5b;border-color:#fff}
 #lluvia3d .l3bs{display:flex;gap:4px;flex-wrap:wrap}#lluvia3d .l3bs button.on{background:#fff;color:#0b2a5b}
+#lluvia3d .l3nb[aria-pressed=true]{background:#fff;color:#0b2a5b}
+#lluvia3d .l3nu{border-bottom:1px solid #0002;margin:6px 0;padding-bottom:7px;line-height:1.35}#lluvia3d .l3c.min .l3nu{display:none}
+#lluvia3d .l3nu label{display:grid;grid-template-columns:78px 1fr;gap:3px 8px;align-items:center;margin-top:5px}#lluvia3d .l3nu input{width:100%;margin:0;accent-color:#0b2a5b}#lluvia3d .l3nu select{font:inherit;min-width:0}
+#lluvia3d .l3nev{grid-column:2;font-weight:600;color:#0b2a5b}#lluvia3d .l3nev.mal{color:#a13c00}#lluvia3d .l3nn{color:#4a5560;font-size:11.5px;margin-top:5px}#lluvia3d .l3nir{flex-basis:100%!important}
+#lluvia3d .l3nir .sw{width:70px!important;background:linear-gradient(90deg,#fff,#8c99ad)!important}
+#lluvia3d .l3nx{position:absolute;left:50%;transform:translateX(-50%);top:10px;z-index:2;background:#fff4e5;color:#7a2e00;border:1px solid #e0a060;border-radius:8px;padding:5px 10px;font-size:12.5px;font-weight:600;max-width:calc(100% - 420px);text-align:center}
+@media (max-width:900px){#lluvia3d .l3nx{top:52px;box-sizing:border-box;max-width:none;width:min(290px,calc(100% - 70px));left:10px;transform:none;font-size:11.5px;text-align:left}}
 #lluvia3d .l3m{flex:1;min-height:0;position:relative}
 #lluvia3dmap{background:#e8eef5}  /* = sky horizon colour: at a steep tilt MapLibre leaves a thin unpainted strip between sky and fog, which showed the dark page behind as a black line */
 #lluvia3d .l3g{position:absolute;left:50%;transform:translateX(-50%);bottom:58px;z-index:3;display:flex;gap:6px;align-items:center;flex-wrap:wrap;background:#fffffff2;color:#17221f;border-radius:10px;padding:5px 10px;box-shadow:0 2px 10px #0004;font-size:12.5px;width:min(560px,calc(100% - 20px))}
@@ -336,15 +390,16 @@ function build(){
 @media (max-width:900px){#lluvia3d .l3i{left:10px;max-width:calc(100% - 20px);bottom:28px}}
 @media (max-width:600px){#lluvia3d .l3bs{flex-wrap:nowrap;overflow-x:auto;width:100%;scrollbar-width:none}#lluvia3d .l3bs button{white-space:nowrap}#lluvia3d .l3i{bottom:28px;font-size:11px}}
 </style>
-<div class="l3t"><button type="button" class="l3x">← Volver al tablero</button><b>🧊 Lluvia en 3D</b><button type="button" class="l3no" title="Girar el mapa para que el norte quede arriba">⬆ Norte</button><span class="l3bs">${BASES.map(b => `<button type="button" data-b="${b.id}">${b.n}</button>`).join("")}</span></div>
+<div class="l3t"><button type="button" class="l3x">← Volver al tablero</button><b>🧊 Lluvia y nubes en 3D</b><button type="button" class="l3nb" aria-pressed="false" title="La cima de las nubes a su altura, medida por el satélite GOES-19 (NOAA)">☁️ Nubes en 3D</button><button type="button" class="l3no" title="Girar el mapa para que el norte quede arriba">⬆ Norte</button><span class="l3bs">${BASES.map(b => `<button type="button" data-b="${b.id}">${b.n}</button>`).join("")}</span></div>
 <div class="l3m"><div id="lluvia3dmap" style="position:absolute;inset:0"></div><div class="l3c"></div>
 <div class="l3g" hidden><b>🛰️ GOES</b><button type="button" class="l3gp" title="Reproducir las imágenes del periodo">▶ Reproducir</button><button type="button" class="l3gm">−10 min</button><button type="button" class="l3gn">+10 min</button>
 <select class="l3gv" aria-label="Velocidad">${(window.GoesProd ? [[2, "1 h en 2 s"], [4, "1 h en 4 s"], [8, "1 h en 8 s"]] : []).map(([v, t]) => `<option value="${v}">${t}</option>`).join("")}</select>
 <select class="l3gh" aria-label="Periodo GOES">${(window.GoesProd?.PERIODOS || [3, 6, 12, 24]).map(h => `<option value="${h}">últimas ${h} h</option>`).join("")}</select><button type="button" class="l3ga">Ahora</button>
 <input type="range" min="0" max="0" step="1" aria-label="Hora de las imágenes GOES"><span class="l3gt"></span><span class="l3gc" hidden></span></div>
-<div class="l3i" hidden></div></div>`;
+<div class="l3nx" role="status" hidden></div><div class="l3i" hidden></div></div>`;
   document.body.appendChild(el);
   el.querySelector(".l3x").onclick = cerrar;
+  el.querySelector(".l3nb").onclick = () => ponNubes(!nubeOn);
   el.querySelector(".l3no").onclick = () => m?.easeTo({bearing:0, duration:800});
   el.querySelectorAll(".l3bs button").forEach(b => b.onclick = () => setBase(b.dataset.b));
   const gb = el.querySelector(".l3g"), gfs = () => O.goes?.frames() || [];
@@ -363,7 +418,7 @@ const gSub = (k, pc) => { const b = el?.querySelector(".l3gp");
   if (k === "cargando" && b) { b.dataset.pc = pc; b.textContent = `⏳ ${pc} %`; return; }
   if (k === "play" && b) delete b.dataset.pc;
   sync(); };
-function cerrar(){ if (!el) return; el.hidden = true; clearInterval(timer); O?.goes?.off(gSub); document.documentElement.style.overflow = overflow || ""; overflow = null; }
+function cerrar(){ if (!el) return; el.hidden = true; O?.goes?.pedir(null); clearInterval(timer); O?.goes?.off(gSub); document.documentElement.style.overflow = overflow || ""; overflow = null; }
 
 async function open(opts){
   O = opts; if (!el) build();
@@ -387,7 +442,7 @@ async function open(opts){
   } else { m.resize(); m.jumpTo(view); const cu = O.capas.find(x => x.tipo === "cuencas"); if (cu && cuen && cuen.on !== encendida(cu)) cuen.toggle(encendida(cu)); }
   sigs = {}; for (const k of O.capas.map(x => "c-" + x.k)) quitar(k);
   for (const c of O.capas) if (c.tipo === "tiles" && c.layer?.options) SAT_OP[c.k] = c.layer.options.opacity || .7;
-  O.goes?.on(gSub);
+  O.goes?.on(gSub); el.querySelector(".l3nb").hidden = !O.capas.some(c => c.tipo === "nube"); if (nubeOn) O.goes?.pedir(PIDE);
   sync(); clearInterval(timer); timer = setInterval(sync, 1500);
 }
 window.Lluvia3D = {open, cerrar, mapa:() => m};
