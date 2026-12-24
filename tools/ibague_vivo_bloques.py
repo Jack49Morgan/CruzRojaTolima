@@ -190,15 +190,10 @@ class Tesela:
 # landmarks the catastro draws as plain boxes, modelled from photos (Jack 2026-12-24): (comuna, block) -> pieces.
 # Gobernación del Tolima, on the Plaza de Bolívar by the cathedral: a 20 x 43 m slab, open ground floor set back behind
 # orange columns, 11 floors of window rows over terracotta bands in a white frame, a white box on the roof.
-HITOS = {
-    (1, 1721): [
-        {"b": 0, "t": 1, "dentro": 2.5, "cw": [206, 104, 62], "cr": [196, 192, 184]},     # ground floor, behind the columns
-        {"b": 1, "t": 12, "cw": [226, 132, 92], "cr": [222, 220, 214]},                  # the slab (this paint = banded facade in the shader)
-        {"b": 12, "t": 13, "dentro": 6, "cw": [238, 236, 230], "cr": [230, 228, 222]},   # white box on the roof
-    ],
-}
+HITOS = {}
 # "YO ♥ MI TOLIMA" letters on the plaza in front of the Gobernación (Jack 2026-12-24): one block per letter, 1.6 m tall,
 # yellow with red tops, the heart red. Saturated colours tell the shader to paint no windows on them.
+LETRERO = False
 def letrero():
     import math as m_
     A, B = (-75.244308, 4.444352), (-75.24411, 4.444635)           # the plaza side of the Gobernación
@@ -225,6 +220,27 @@ def main():
         if k not in TS: TS[k] = Tesela(*k)
         return TS[k]
     ne = na = 0; nplano, nalto, ngrande, nbajo = [0], [0], [0], [0]
+    CENTRO = json.load(open(DAT + "centro.json")) if os.path.exists(DAT + "centro.json") else None
+    def en_centro(lon, lat):
+        return CENTRO and math.hypot((lon - CENTRO["centro"][0]) * 111000, (lat - CENTRO["centro"][1]) * KY) < CENTRO["radio"]
+    if CENTRO:   # the Plaza de Bolívar and two blocks round it, rebuilt from the 3D model (tools/ibague_vivo_centro.py)
+        for k, pa in enumerate(CENTRO["partes"]):
+            hq, rq, roof, wall = pa[:4]; ex = pa[4] if len(pa) > 4 else {}
+            R = []
+            for e in rq:
+                ring = []; x = y = 0
+                for q_ in range(0, len(e), 2): x += e[q_]; y += e[q_ + 1]; ring.append((x / 1e6, y / 1e6))
+                R.append(ring)
+            if len(R[0]) < 3: continue
+            cr, cw = juguete(roof, k)
+            # the facade colour seen in the model, lightened a little like the rest of the toy city
+            wr = [int(wall[i:i + 2], 16) for i in (0, 2, 4)]; cw = [min(255, int(v * .35 + b_ * .65)) for v, b_ in zip(wr, (240, 232, 218))]   # model walls are dark and dirty: mostly the pale stucco of the centre
+            if ex.get("pint"): cw = wr                       # painted on purpose (the cathedral's white)
+            b0 = 0; t = max(.6, hq / 10 / 3)
+            if "t" in ex: b0, t, cw, cr = ex["b"] / 3, ex["t"] / 3, ex["cw"], ex["cr"]   # hand-made from photos
+            c0 = R[0]; clon = sum(p[0] for p in c0) / len(c0); clat = sum(p[1] for p in c0) / len(c0)
+            for zz in (Z, ZL): tes(zz, clon, clat).edificio(R, b0, t, cr, cw, zz == ZL)
+            ne += 1
     for c in C:
         n = c["n"]; d = json.load(open(f"{DAT}comuna{n}.json")); cols = d.get("c") or []
         med = d.get("m") or []; partes = d.get("x") or {}
@@ -238,6 +254,7 @@ def main():
         for i, (b, t, rings) in enumerate(d["p"]):
             R = anillos(rings); ring = R[0]
             if len(ring) < 3: continue
+            if en_centro(sum(p[0] for p in ring) / len(ring), sum(p[1] for p in ring) / len(ring)): continue
             hito = HITOS.get((n, i))
             if hito:   # a landmark modelled by hand from photos
                 for h in hito:
@@ -273,7 +290,7 @@ def main():
             tes(Z, clon, clat).edificio(R, b, t, cr, cw, False)
             tes(ZL, clon, clat).edificio(R, b, t, cr, cw, True)
             ne += 1
-        if n == 1:
+        if n == 1 and LETRERO:
             for ring, t_, cw_, cr_ in letrero():
                 clon = sum(p[0] for p in ring) / 4; clat = sum(p[1] for p in ring) / 4
                 tes(Z, clon, clat).edificio([ring], 0, t_, cr_, cw_, False)
