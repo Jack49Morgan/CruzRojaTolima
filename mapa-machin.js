@@ -67,7 +67,8 @@ const BASES = {
   osm:["OpenStreetMap", () => L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {maxZoom:19, attribution:'© colaboradores de <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'})],
   topo:["Topográfico (Esri)", () => L.tileLayer(ESRI + "World_Topo_Map/MapServer/tile/{z}/{y}/{x}", {maxZoom:18, attribution:"Mapa © Esri y colaboradores"})],
   sat:["Imagen satelital (Esri)", () => L.layerGroup([L.tileLayer(ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}", {maxZoom:19, attribution:"Imágenes © Esri, Vantor, Earthstar Geographics"}),
-    L.tileLayer(ESRI + "Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", {maxZoom:19})])]};
+    L.tileLayer(ESRI + "Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", {maxZoom:19})])],
+  ...(typeof MapasIGAC === "undefined" ? {} : Object.fromEntries(MapasIGAC.MAPAS.map(q => [q.id, [q.n, () => MapasIGAC.leaflet(q.id, {max:19})]])))};
 let base = null, T3 = null; const BASE = {2:"osm", 3:"sat"};   // T3: el mapa 3D cuando está abierto; el 3D recuerda su propio mapa base
 const ponerBase = k => { base?.remove(); base = BASES[k][1]().addTo(map); };
 [["zCeniza", 410], ["zLahar", 415], ["zCdp", 420], ["pob", 425], ["rios", 430], ["lim", 435], ["circ", 440]].forEach(([n, z]) => { map.createPane(n).style.zIndex = z; map.getPane(n).style.pointerEvents = "none"; });
@@ -179,6 +180,7 @@ const ficha = (lat, lng) => { const v = VER.find(v => dentro(lat, lng, v.polis))
     ${zs.map(i => `<div class="z">${sw(i)}<div><b>${esc(zona[i].ame)}</b><br>${esc(nombre(i))}<br><small>${cita(M.zonas[i].t)} ${pg(M.zonas[i].p)}</small></div></div>`).join("") || "<p>Este punto queda fuera de las zonas del mapa del SGC.</p>"}
     ${ci ? `<div class="z"><svg class="sw" width="26" height="17" aria-hidden="true"><circle cx="13" cy="8.5" r="7" fill="none" stroke="${COLOR_AME[ci.ame]}" stroke-width="1.8" stroke-dasharray="4 2.4"/></svg><div>Círculo de ${esc(ci.ame.toLowerCase())} por ceniza y lapilli, para todas las direcciones del viento</div></div>` : ""}
     <hr><small>${esc(M.limites.t)} ${pg(M.limites.p)}</small></div>`; };
+if (typeof CapasTablero !== "undefined") CapasTablero.control(map, {clave:"machin", sin:["mun", "ver"], tocar:false});
 map.on("click", e => map.openPopup(L.popup({maxWidth:300, minWidth:230}).setLatLng(e.latlng).setContent(ficha(e.latlng.lat, e.latlng.lng))));
 
 // ---------- 3D (mapa-machin-3d.js): el mismo mapa y la misma historia sobre el relieve ----------
@@ -193,7 +195,7 @@ async function tresD(q){
     catch (e) { console.error(e); el.hidden = true; el.innerHTML = ""; alertar("No se pudo abrir el mapa en 3D en este equipo."); }
     abriendo = false; b.disabled = false; }
   else { const v = T3.vista(); T3.cerrar(); T3 = null; el.hidden = true; el.classList.remove("listo"); map.setView(v.c, v.zoom, {animate:false}); }
-  $("#map").inert = !!T3; map.closePopup(); b.textContent = T3 ? "Ver en 2D" : "Ver en 3D"; $("#base").value = BASE[T3 ? 3 : 2]; $("#n3d").hidden = $("#fsolo").hidden = !T3;
+  $("#map").inert = !!T3; map.closePopup(); b.textContent = T3 ? "Ver en 2D" : "Ver en 3D"; $("#base").value = BASE[T3 ? 3 : 2]; for (const o of $("#base").options) o.disabled = !!T3 && !Machin3D.bases.includes(o.value); $("#n3d").hidden = $("#fsolo").hidden = !T3;
   const u = new URL(location); T3 ? u.searchParams.set("3d", "1") : u.searchParams.delete("3d"); history.replaceState(null, "", u);
   pintar(); if (!T3 && !document.body.classList.contains("solo")) encuadrar(); }
 function alertar(t){ const a = $("#aviso"); a.textContent = t; a.hidden = false; setTimeout(() => { a.hidden = true; }, 6000); }

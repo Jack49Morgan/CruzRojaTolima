@@ -1002,6 +1002,8 @@ const fmtPeople = n => n == null ? "sin dato" : n < 10 ? "menos de 10" : "~" + (
 <script src="lluvia3d.js?v=11"></script>
 <script src="mivuc.js?v=5"></script>
 <script src="igac-orto.js?v=5"></script>
+<script src="mapas-igac.js?v=1"></script>
+<script src="capas-tablero.js?v=1"></script>
 <script src="calaviso.js?v=1"></script>
 <script src="swipe.js?v=1"></script>
 <script src="mapacaptura.js?v=1"></script>
@@ -2302,6 +2304,28 @@ async function altProfile(pts){
 const profHtml = r => !r ? "" : `<p class="altprof">⛰️ ${r.h0 != null ? `Sale a <b>${fmtAlt(r.h0)}</b>` : "Salida sin dato de altitud"}${r.h1 != null ? `, llega a <b>${fmtAlt(r.h1)}</b>` : ""}`
   + `<br><span class="sub">Sube unos ${Math.round(r.up).toLocaleString("es-CO")} m y baja unos ${Math.round(r.down).toLocaleString("es-CO")} m en el camino; punto más alto: ${fmtAlt(r.max)}</span> ${infoBtn("altitud", "altitud")}</p>`;
 // "Relieve" layer: hill shading drawn in the browser from the same tiles (light from the northwest)
+// Layers of capas-tablero.js on the tablero (Colombia en Mapas data, Jack 2026-12-24): SGC landslide hazard, areas flooded in
+// past La Niña events and DANE public buildings, each with its legend; the parts of a layer (years, kinds) are ticked in the legend
+const TAB_ON = new Set();
+function buildTabLayer(id){
+  const c = CapasTablero.CAPAS[id], l = CapasTablero.capa(id, map), leg = L.control({position:"topright"});
+  leg.onAdd = () => { const d = L.DomUtil.create("div", "irleg");
+    const fila = (q, t, k) => `<div class="r">${k ? `<input type="checkbox" data-k="${k}"${l.subs[k] ? " checked" : ""} style="margin:0">` : ""}<span class="sw" style="background:${q};width:14px"></span><span>${esc(t)}</span></div>`;
+    d.innerHTML = `<button type="button" class="irx" aria-label="Cerrar leyenda" title="Cerrar leyenda">✕</button><button type="button" class="iropen" title="Mostrar leyenda">${c.e} ${esc(c.n)}</button><div class="hd">${c.e} ${esc(c.n)}</div>`
+      + (c.subs ? Object.entries(c.subs).map(([k, v]) => `<label style="display:block;cursor:pointer">${fila(v[2], `${v[0]} ${v[1]}`.trim(), k)}</label>`).join("") : c.ley.map(([q, t]) => fila(q, t)).join(""))
+      + `<div class="ft"><span class="est"></span>${esc(c.f)}. ${c.nota ? esc(c.nota) : "Escala regional: no sirve para decidir sobre una casa o una ladera."}</div>`;
+    d.querySelector(".irx").onclick = () => d.classList.add("min"); d.querySelector(".iropen").onclick = () => d.classList.remove("min");
+    if (innerWidth < 600) d.classList.add("min");
+    d.style.maxHeight = "60vh"; d.style.overflow = "auto";
+    d.onchange = e => { const k = e.target.dataset.k; if (k) { l.subs[k] = e.target.checked; l.pintar(); } };
+    L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d); return d; };
+  const est = t => { const x = leg.getContainer()?.querySelector(".est"); if (x) x.textContent = t; };
+  l.on("tabcarga", () => est("Cargando… ")).on("tabok", () => est("")).on("taberror", () => est("No se pudo cargar; apague y prenda la capa. "));
+  l.on("add", () => { TAB_ON.add(id); leg.addTo(map); }); l.on("remove", () => { TAB_ON.delete(id); leg.remove(); });
+  if (!buildTabLayer.tap) { buildTabLayer.tap = true; CapasTablero.tocarAreas(map, () => ({sgc:TAB_ON.has("sgc"), inu:TAB_ON.has("inu") && buildTabLayer.inu})); }
+  if (id === "inu") buildTabLayer.inu = l.subs;
+  return l;
+}
 function buildReliefLayer(){
   const Relief = L.GridLayer.extend({
     createTile(c, done){
@@ -3307,7 +3331,7 @@ const SH_SRC = {dep:"Límites: shapefile del Tolima (MAGNA-SIRGAS), simplificado
   ver:"Veredas: DANE 2024", eq:"Sismos: SGC (M4+; antiguos vía Boletín del ISC), completado con USGS", movmasa:"Movimientos en masa: SGC (SIMMA)",
   volc:"Alerta volcánica: SGC", ...Object.fromEntries(SEG_AT.map(a => [a.lid, `Seguridad: Defensoría del Pueblo, ${a.id}`])), est:"Estaciones: IDEAM (datos.gov.co)", alert:"Umbrales de nivel: IDEAM (FEWS)",
   davis:"Estaciones Davis: WeatherLink", emb:"Embalses: XM", focos:"Focos de calor: NASA FIRMS / NOAA GOES-19", ...Object.fromEntries(GoesProd.ORDER.map(k => ["goes-" + k, `GOES-19: NOAA ${GoesProd.P[k].prod}`])), calor:"Calor: Open-Meteo (fórmula de índice de calor de NOAA)", fwi:"Peligro de incendio: GWIS (Copernicus)",
-  relieve:Relieve.corto(), spi:"SPI-3: lluvia CHIRPS (UCSB), cálculo propio", fc:"Pronóstico: Open-Meteo", suelo:"Humedad del suelo: Open-Meteo", slide:"Riesgo orientativo: Open-Meteo (cálculo propio)", glofas:"Caudales: GloFAS (Copernicus)",
+  relieve:Relieve.corto(), sgc:"Amenaza por movimientos en masa: SGC, 1:100.000", inu:"Zonas inundadas en La Niña: IDEAM e IGAC, 1:100.000", equi:"Edificios públicos: DANE, equipamientos 2025", spi:"SPI-3: lluvia CHIRPS (UCSB), cálculo propio", fc:"Pronóstico: Open-Meteo", suelo:"Humedad del suelo: Open-Meteo", slide:"Riesgo orientativo: Open-Meteo (cálculo propio)", glofas:"Caudales: GloFAS (Copernicus)",
   salud:"Prestadores de salud: REPS (MinSalud)", vias:"Vías: © colaboradores de OpenStreetMap (ODbL); rutas nacionales: INVÍAS", cierres:"Cierres viales: INVÍAS / Policía Nacional (Estado de las vías)", imgsat:"Imágenes satelitales: Vantor Open Data / Planet Disaster Data (CC BY-NC 4.0)", inc:"Eventos: registros de Cruz Roja Tolima", cam:"Cámaras: SGC"};
 const shDate = d => d.toLocaleString("es-CO", {timeZone:"America/Bogota", day:"numeric", month:"long", year:"numeric", hour:"numeric", minute:"2-digit"});
 const shDay = s => fmtFecha(s);
@@ -4476,6 +4500,8 @@ const BASEMAPS = [
      L.tileLayer(ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}", {maxZoom:19,
        attribution:"Imágenes © Esri — Esri, Vantor (Maxar), Earthstar Geographics, Airbus DS, USDA, USGS, IGN y la comunidad de usuarios SIG"}),
      L.tileLayer(ESRI + "Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", {maxZoom:19})])},
+  // 🇨🇴 IGAC's own base maps (Jack 2026-12-24; mapas-igac.js), for everyone
+  ...MapasIGAC.MAPAS.map(m => ({id:m.id, name:m.n, short:m.corto, src:"IGAC (Instituto Geográfico Agustín Codazzi)", dark:!!m.dark, make:() => MapasIGAC.leaflet(m.id, {max:19})})),
   // 📷 Ortofotos de la Alcaldía de Ibagué (visores MIVUC, Falcon Precision): urbana 2025 hasta zoom 21 y rural de todo el municipio;
   // fuera de Ibagué se ve la imagen de Esri (mivuc.js: MIVUC.ORTO)
   {id:"ibg", jack:true, name:"Ortofoto Ibagué (Alcaldía)", short:"Ortofoto Ibagué", src:"Ortofotos de la Alcaldía de Ibagué (MIVUC, Falcon Precision) + Esri World Imagery", dark:true,
@@ -5000,6 +5026,18 @@ const INFO = {
      <p>Aparece en <b>Ubicar coordenadas</b>, en <b>Medir → Coordenadas</b>, al mantener presionado el mapa y en las fichas de municipios y veredas. En <b>Medir</b> muestra también cuánto sube y baja el recorrido. Es orientativa: el error crece en laderas empinadas y cañones, y no sirve para obras ni deslindes.</p>
      <p>La capa <b>Relieve (sombreado)</b> dibuja las montañas con luz desde el noroeste, a partir de los mismos datos.</p>
      <p class="sub">${Relieve.creditoLargo()}.</p>`],
+  sgcmm: ["Amenaza por movimientos en masa",
+    `<p>Mapa nacional de amenaza por movimientos en masa del <b>Servicio Geológico Colombiano</b> (SGC), escala <b>1:100.000</b>, con sus categorías y colores oficiales. Toque el mapa para ver la categoría de ese punto y qué parte del municipio está en amenaza alta o muy alta.</p>
+     <p>Casi todo el Tolima aparece en amenaza media, alta o muy alta. Es una vista regional: sirve para comparar zonas, <b>no para decidir sobre una casa, una ladera o una obra</b>, y no cambia con la lluvia. El riesgo del día está en la capa «Riesgo de deslizamiento, orientativo».</p>
+     <p class="sub">Fuente: SGC, por <a href="https://www.colombiaenmapas.gov.co" target="_blank" rel="noopener">Colombia en Mapas</a>.</p>`],
+  inunda: ["Se ha inundado antes",
+    `<p>Zonas que quedaron inundadas en el Tolima en los fenómenos de <b>La Niña de 1988, 2000, 2011 y 2012</b>, según el IDEAM y el IGAC (escala 1:100.000, a partir de imágenes de satélite). Cada año tiene su color y se prende o apaga en la leyenda; toque una zona para ver en qué años aparece.</p>
+     <p>Muestra lo que ya pasó, no un pronóstico. Que un lugar no aparezca <b>no quiere decir que no se inunde</b>: las crecientes súbitas de quebradas de montaña no se ven a esta escala.</p>
+     <p class="sub">Fuente: IDEAM e IGAC, por Colombia en Mapas.</p>`],
+  equipa: ["Edificios públicos y equipamientos",
+    `<p>Colegios, puestos de salud, estaciones de bomberos y policía, sedes de bienestar, coliseos, iglesias, alcaldías, plazas y otros <b>equipamientos</b> del Tolima, del conjunto del <b>DANE 2025</b>. Elija los tipos en la leyenda y toque un punto para ver su nombre.</p>
+     <p>Cubre cabeceras municipales y centros poblados, no lo rural disperso. <b>Estar en la lista no convierte un edificio en albergue aprobado</b>: eso lo define el Consejo Municipal de Gestión del Riesgo.</p>
+     <p class="sub">Fuente: DANE, por Colombia en Mapas. No se incluyen hoteles, bancos ni instalaciones militares.</p>`],
   cuencas: ["Cuencas POMCA y quebradas",
     `<p>Las <b>cuencas oficiales</b> del Tolima según <a href="https://sia.cortolima.gov.co" target="_blank" rel="noopener">CORTOLIMA</a>, la misma fuente de la vista 3D de la simulación del Combeima:</p>
      <ul><li><b>Límite de los 24 POMCA del Tolima</b>, adoptados y sin adoptar (Plan de Ordenamiento y Manejo de Cuenca Hidrográfica), línea azul oscura con el nombre de la cuenca.</li>
@@ -5268,9 +5306,12 @@ function renderMap(){
         ...SEG_AT.map(a => [`Defensoría ${esc(a.id)} · ${esc(a.lugares)} ${infoBtn("seguridad", "alertas tempranas")}`, buildSegLayer(a), a.lid])]],
       ["Infraestructura", [
         [`Vías (OpenStreetMap) ${infoBtn("vias", "vías")}`, buildViasLayer(), "vias"],
-        [`Cierres viales (INVÍAS) ${infoBtn("cierres", "cierres viales")}`, buildCierresLayer(), "cierres"]]],
+        [`Cierres viales (INVÍAS) ${infoBtn("cierres", "cierres viales")}`, buildCierresLayer(), "cierres"],
+        [`Edificios públicos y equipamientos (DANE 2025) ${infoBtn("equipa", "edificios públicos")}`, buildTabLayer("equi"), "equi"]]],
       ["Terreno", [
         [`Relieve (sombreado) ${infoBtn("altitud", "relieve y altitud")}`, buildReliefLayer(), "relieve"],
+        [`Amenaza por movimientos en masa (SGC) ${infoBtn("sgcmm", "amenaza por movimientos en masa")}`, buildTabLayer("sgc"), "sgc"],
+        [`Se ha inundado antes: La Niña (IDEAM, IGAC) ${infoBtn("inunda", "inundaciones pasadas")}`, buildTabLayer("inu"), "inu"],
         ...(window.Cuencas ? [[`Cuencas POMCA, ríos y quebradas (Cortolima) ${infoBtn("cuencas", "cuencas")}`, Cuencas.leaflet(), "cuencas"]] : [])]],
       ["Investigación", [
         [`Sismos M4+ (elija las fechas) ${infoBtn("sismos", "sismos")}`, buildEqLayer(), "eq"],

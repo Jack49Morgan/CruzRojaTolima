@@ -9,7 +9,8 @@ if (!/^\d{1,10}$/.test(q.get("s") || "")) { $("#carga").textContent = "Este enla
 const sim = {volcan:"machin", semilla:+q.get("s"), tam, viento};
 const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/", estrecho = matchMedia("(max-width:900px) and (orientation:portrait),(max-width:560px)");
 const map = L.map("map", {minZoom:6, maxZoom:17, zoomSnap:.25}); map.attributionControl.setPrefix("");
-const BASES = {sat:() => L.tileLayer(ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}", {attribution:"Imágenes © Esri, Vantor, Earthstar Geographics"}), topo:() => L.tileLayer(ESRI + "World_Topo_Map/MapServer/tile/{z}/{y}/{x}", {attribution:"Mapa © Esri y colaboradores"})};
+const BASES = {sat:() => L.tileLayer(ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}", {attribution:"Imágenes © Esri, Vantor, Earthstar Geographics"}), topo:() => L.tileLayer(ESRI + "World_Topo_Map/MapServer/tile/{z}/{y}/{x}", {attribution:"Mapa © Esri y colaboradores"}), igach:() => MapasIGAC.leaflet("igach"), igacs:() => MapasIGAC.leaflet("igacs")};
+CapasTablero.control(map, {clave:"simmachin", sin:["mun", "ver", ...CapasTablero.DE_AHORA], tocar:false});
 let base = null, T3 = null, S = null, estado = null, abriendo = false;
 const ponerBase = k => { base?.remove(); base = BASES[k]().addTo(map); };
 map.setView([4.4866, -75.3863], 9); ponerBase("sat");
