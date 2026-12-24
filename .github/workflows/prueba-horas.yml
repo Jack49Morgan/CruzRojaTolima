@@ -1,0 +1,15 @@
+name: Prueba temporal hora por hora
+on:
+  push:
+    branches: [claude/project-thread-yn663q]
+    paths: [.github/workflows/prueba-horas.yml]
+permissions:
+  contents: read
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          curl -s -D h.txt -H "Origin: https://jack49morgan.github.io" "https://api.open-meteo.com/v1/forecast?latitude=4.4322&longitude=-75.1942&hourly=temperature_2m,precipitation,cloud_cover,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,relative_humidity_2m&models=ecmwf_ifs,ukmo_global_deterministic_10km,icon_global,gfs_global&forecast_days=8&timezone=GMT&timeformat=unixtime&cell_selection=nearest" > r.json
+          grep -i access-control h.txt || true
+          echo "DATOS $(gzip -9c r.json | base64 -w0)"
