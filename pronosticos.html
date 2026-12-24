@@ -14,6 +14,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="vendor/supabase-2.118.0.min.js"></script>
 <script src="incstore.js?v=44"></script>
+<script src="pronosticos-3d.js?v=1"></script>
 <style>
 :root{
   --bg:#f4f6f5; --panel:#fff; --fg:#17221f; --muted:#5c6b66; --line:#d6dcda;
@@ -58,7 +59,12 @@ label.ck{display:inline-flex;gap:6px;align-items:center;font-size:14px;white-spa
 .box h2{margin:0 0 4px;font-size:16px} .box p{margin:6px 0}
 .tools label{display:grid;gap:2px;font-size:12.5px;color:var(--muted)}
 .dos{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}
-#mapa{height:470px;border-radius:8px;background:var(--bg);z-index:0}
+#mapa,#mapa3{height:520px;border-radius:8px;background:var(--bg);z-index:0}
+#mapa3{position:absolute;inset:0;z-index:1;overflow:hidden} .pix{image-rendering:pixelated}
+.capas{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:8px 0}
+.capas .seg{align-self:auto} .capas label{display:flex;gap:6px;align-items:center;font-size:12.5px;color:var(--muted)} .capas input{padding:0;width:110px;accent-color:#0b2a5b}
+.maplibregl-popup-content{background:var(--panel)!important;color:var(--fg);font:13px/1.4 var(--sans);padding:12px 14px!important;border-radius:10px!important} .maplibregl-popup-content td{padding:1px 6px 1px 0}
+.maplibregl-popup-close-button{color:var(--fg);font-size:18px;padding:0 7px}
 .ley{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12.5px;margin-top:8px}
 .ley i{display:inline-block;width:14px;height:14px;border-radius:3px;border:1px solid var(--line);vertical-align:-2px;margin-right:4px}
 .rol{overflow:auto;max-height:510px} .rol.libre{max-height:none}
@@ -84,8 +90,11 @@ button.mu{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:p
 #esc .moj{--m:linear-gradient(90deg,#000 calc(var(--llu,0)*1% - 6%),transparent calc(var(--llu,0)*1% + 6%));-webkit-mask-image:var(--m);mask-image:var(--m)}
 #esc .moj.todo{-webkit-mask-image:none;mask-image:none} #esc .moj.nada{display:none}
 #esc .moj>*{position:absolute;inset:0;width:100%;height:100%}
-#esc .moj .foto{filter:grayscale(.75) brightness(var(--osc,.62)) contrast(.95)}
-#esc .moj .velo{background:linear-gradient(rgba(70,84,100,.75),rgba(110,124,138,.35) 60%,rgba(60,72,84,.4))}
+#esc .moj .foto{filter:var(--foll,grayscale(.7) brightness(.66))}
+#esc .moj .velo{background:linear-gradient(rgba(70,84,100,.75),rgba(110,124,138,.35) 60%,rgba(60,72,84,.4));opacity:var(--velo,1)}
+#esc .moj.tor .velo{background:linear-gradient(rgba(16,20,34,.85),rgba(34,40,58,.5) 60%,rgba(16,20,30,.55))}
+#esc .nub.osc{filter:brightness(.42)}
+#esc .gris{background:linear-gradient(rgba(150,160,170,.9),rgba(150,160,170,.35) 70%);opacity:var(--gris,0);transition:opacity 1.2s}
 @keyframes deriva{to{transform:translateX(-50%)}}
 @media (max-width:700px){#esc .foto{background-image:url(paisaje-tolima-movil.jpg)}}
 @media (prefers-color-scheme:dark){#esc{filter:brightness(.6)}}
@@ -116,11 +125,12 @@ body{background:none}
 .cuadro{position:absolute;right:8px;top:8px;z-index:500;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:4px 9px;font-size:12.5px;font-weight:600}
 .leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--panel);color:var(--fg)} .leaflet-popup-content{margin:10px 12px;font:13px/1.4 var(--sans)} .leaflet-popup-content td{padding:1px 6px 1px 0}
 .leaflet-tooltip{font:12.5px/1.35 var(--sans);background:var(--panel);color:var(--fg);border-color:var(--line)}
-@media (max-width:760px){ .dos{grid-template-columns:minmax(0,1fr)} #mapa{height:380px} header .sub{display:none} .tabs button{flex:1;padding:10px 4px} .semana{gap:4px} .hero{padding:13px} }
+@media (max-width:760px){ .dos{grid-template-columns:minmax(0,1fr)} #mapa,#mapa3{height:440px} .capas .seg button{padding:8px 9px} header .sub{display:none} .tabs button{flex:1;padding:10px 4px} .semana{gap:4px} .hero{padding:13px} }
 </style>
+<link rel="stylesheet" href="barra.css?v=1">
 </head>
 <body>
-<div id="esc" aria-hidden="true"><div class="foto" id="e_seca"></div><div class="sol"></div><div class="nub" id="e_nub"></div><div class="moj nada" id="e_moj"><div class="foto"></div><div class="velo"></div><canvas id="e_llu"></canvas></div></div>
+<div id="esc" aria-hidden="true"><div class="foto" id="e_seca"></div><div class="gris"></div><div class="sol"></div><div class="nub" id="e_nub"></div><div class="moj nada" id="e_moj"><div class="foto"></div><div class="velo"></div><canvas id="e_llu"></canvas></div></div>
 <header>
   <div class="t"><h1>🔮 Pronósticos</h1><div class="sub">Modelos de lluvia con inteligencia artificial, comparados con lo que miden las estaciones · en prueba</div></div>
   <a class="btn" href="index.html">← Tablero</a>
@@ -149,7 +159,8 @@ body{background:none}
         <label id="l_umb">Probabilidad de<select id="umb"></select></label>
       </div>
       <div class="dos">
-        <div class="box"><h2 id="tmapa"></h2><div style="position:relative"><div id="mapa"></div><div class="cuadro" id="cuadro"></div></div><div class="ley" id="ley"></div><p class="small muted" id="cuando"></p></div>
+        <div class="box"><h2 id="tmapa"></h2><div class="capas"><span class="seg" id="base"></span><span class="seg" id="dim"><button data-d="2">2D</button><button data-d="3">3D</button></span><label>Color de la lluvia <input type="range" id="opa" min="20" max="100" step="5"></label></div>
+          <div style="position:relative"><div id="mapa"></div><div id="mapa3" hidden></div><div class="cuadro" id="cuadro"></div></div><div class="ley" id="ley"></div><p class="small muted" id="cuando"></p></div>
         <div class="box"><h2 id="ttabla"></h2><p class="small muted" id="ptabla"></p><div class="minis" id="minis"></div><div class="rol" id="rtabla"><table id="tabla"></table></div></div>
       </div>
       <div class="box" id="det" hidden></div>
@@ -171,11 +182,13 @@ body{background:none}
         <p><b>El día de lluvia</b> va de 7:00 a.m. a 7:00 a.m. del día siguiente, como el pronóstico del IDEAM, y lleva la fecha en que empieza.</p>
         <p><b>La probabilidad</b> es cuántas versiones del modelo llegan a esa lluvia. Si 13 de 51 versiones pasan de 30 mm, es 25 %. No está corregida para el Tolima: el marcador muestra si se puede creer.</p>
         <p><b>El fondo</b> muestra lo que dicen los modelos para el municipio y el día elegidos. Si al menos 3 de cada 4 coinciden, se ve ese clima. Si no, la foto se divide: la parte con lluvia ocupa lo mismo que los modelos que la anuncian. Un modelo «dice lluvia» cuando da 1 mm o más en el día; los de varias versiones, cuando al menos la mitad llega a 1 mm. El tablero actual no vota, porque repite a uno de los otros.</p>
+        <p><b>Los tipos de fondo</b> son sol, nubes, lluvia ligera (menos de 10 mm en el día), lluvia, lluvia fuerte (30 mm o más) y tormenta. El sol y las nubes salen de la nubosidad entre 7 a.m. y 6 p.m. La tormenta aparece cuando al menos 2 de los 4 modelos que la calculan (ECMWF 9 km, Reino Unido, ICON y GFS) dan alguna hora con tormenta eléctrica. En ICON el dato es del propio modelo; en los otros tres lo calcula Open-Meteo con la energía de la atmósfera y la lluvia. Los modelos de inteligencia artificial y el WRF del IDEAM no dan tormentas.</p>
         <p><b>Cada modelo se dibuja con sus propios cuadros,</b> sin suavizar (los de ICON son triángulos). Los finos tienen cuadros de 9 a 16 km y dan un solo pronóstico. Los de 25 km dan muchas versiones, y por eso tienen probabilidad. Más fino no quiere decir más acertado: eso lo dice el marcador. Ninguno alcanza a ver un aguacero sobre una sola quebrada.</p>
         <p><b>Lo medido</b> son las estaciones del IDEAM en datos.gov.co. Un día solo cuenta si la estación mandó al menos 130 de sus 144 lecturas.</p>
         <p><b>El IDEAM tiene ventaja:</b> publica después del mediodía, cuando el día de lluvia ya lleva más de 5 horas. El modelo WRF del IDEAM sale hacia las 9:30, pero arranca con datos de las 7 de la noche anterior. Los demás se guardan en la mañana. Por eso solo entra en «la misma mañana».</p>
+        <p><b>El mapa base</b> puede ser OpenStreetMap, satélite o ninguno. En 3D la lluvia va pegada al terreno, que está a su altura real: el color dice cuánta lluvia, no a qué altura cae. Sobre OpenStreetMap y satélite, lo que tiene menos de 1 mm o menos de 10 % se dibuja casi transparente.</p>
         <p>Esta página no reemplaza los avisos ni las alertas del IDEAM.</p>
-        <p class="small muted">Fuentes: modelos por <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0) · <a href="https://www.ideam.gov.co/nuestra-entidad/servicio-de-pronosticos-y-alertas" target="_blank" rel="noopener">IDEAM · OSPA</a> · <a href="https://bart.ideam.gov.co/wrfideam/" target="_blank" rel="noopener">IDEAM · modelo WRF</a> · <a href="https://www.datos.gov.co/d/s54a-sgyg" target="_blank" rel="noopener">datos.gov.co</a>.</p>
+        <p class="small muted">Fuentes: modelos por <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0) · <a href="https://www.ideam.gov.co/nuestra-entidad/servicio-de-pronosticos-y-alertas" target="_blank" rel="noopener">IDEAM · OSPA</a> · <a href="https://bart.ideam.gov.co/wrfideam/" target="_blank" rel="noopener">IDEAM · modelo WRF</a> · <a href="https://www.datos.gov.co/d/s54a-sgyg" target="_blank" rel="noopener">datos.gov.co</a>. El relieve del 3D: IGAC, Copernicus GLO-30 y Mapzen.</p>
       </div>
     </section>
   </div>
@@ -216,46 +229,66 @@ const hoyLluvia = () => new Date(Date.now() - 12 * 3600e3).toISOString().slice(0
 const de = (m, mun, dia) => { const x = PRO.modelos[m]; if (!x) return null; const i = Math.round((Date.parse(dia) - Date.parse(x.desde)) / 864e5); return x.mun[mun]?.[i] ?? null; };
 const conProb = () => Object.keys(MOD).filter(m => PRO.modelos[m]?.miembros > 1), conCel = () => Object.keys(MOD).filter(m => PRO.modelos[m]?.cel);
 // ---- consensus: every model but the tablero's (it repeats one of them) says rain or dry for a municipio and day
-const LLUEVE = 1, ACUERDO = .75, MINVOTOS = 4;       // mm in the rain day (WMO's wet day); share of models that must agree; fewer models than that say nothing
+const LLUEVE = 1, ACUERDO = .75, MINVOTOS = 4, LIGERA = 10, FUERTE = 30, MINTOR = 2;       // mm in the rain day (WMO's wet day); share of models that must agree; fewer models than that say nothing. Light and heavy rain in mm of the day; models that must announce a thunderstorm
 const mediana = v => { v = v.filter(x => x != null).sort((a, b) => a - b); return v.length ? (v[(v.length - 1) >> 1] + v[v.length >> 1]) / 2 : null; };
 function consenso(mun, dia){
   const vs = Object.keys(MOD).filter(m => m !== "tablero" && PRO.modelos[m]).map(m => { const x = de(m, mun, dia); return x && {m, mm:x[0], ll:MOD[m].uno ? x[0] >= LLUEVE : x[3] >= 50}; }).filter(Boolean);
   if (!vs.length) return null;
   const n = vs.length, k = vs.filter(v => v.ll).length, f = k / n, mm = mediana(vs.map(v => v.mm));
   const nb = mediana(Object.values(PRO.modelos).map(x => { const i = Math.round((Date.parse(dia) - Date.parse(x.desde)) / 864e5); return x.nub?.[mun]?.[i]; }));
+  // thunderstorm hours (weather code 95 to 99) come only with the fine models of Open-Meteo; the AI models and IDEAM's WRF do not say
+  const tor = Object.keys(MOD).filter(m => m !== "tablero").map(m => { const x = PRO.modelos[m]; return x?.tor?.[mun]?.[Math.round((Date.parse(dia) - Date.parse(x.desde)) / 864e5)]; }).filter(v => v != null), nt = tor.filter(v => v > 0).length;
+  const mll = mediana(vs.filter(v => v.ll).map(v => v.mm)), llu = nt >= MINTOR ? "tormenta" : mll < LIGERA ? "ligera" : mll < FUERTE ? "lluvia" : "fuerte";      // what the rainy part looks like
   const cielo = nb == null ? "sd" : nb < 35 ? "sol" : nb < 70 ? "parcial" : "nublado", est = n < MINVOTOS ? "pocos" : f >= ACUERDO ? "lluvia" : f <= 1 - ACUERDO ? "seco" : "dividido";
-  return {vs, n, k, f, mm, nb, cielo, est, e:est === "pocos" ? "–" : est === "dividido" ? "🌦️" : est === "lluvia" ? (mm >= 30 ? "⛈️" : "🌧️") : {sol:"☀️", parcial:"⛅", nublado:"☁️", sd:"⛅"}[cielo]};
+  return {vs, n, k, f, mm, nb, cielo, est, llu, nt, dt:tor.length, e:est === "pocos" ? "–" : est === "dividido" ? "❔" : est === "lluvia" ? {tormenta:"⛈️", ligera:"🌦️"}[llu] || "🌧️" : {sol:"☀️", parcial:"⛅", nublado:"☁️", sd:"⛅"}[cielo]};
 }
 function pintarHero(){
   const c = consenso(MUN, DIA); $("#hero").hidden = false;
   $("#h_dia").textContent = (DIA === hoyLluvia() ? "Hoy, " : "") + dm(DIA) + " desde las 7 a.m.";
   const cl = {sol:"cielo mayormente despejado", parcial:"cielo parcialmente nublado", nublado:"cielo nublado", sd:""}[c?.cielo];
-  $("#h_t").textContent = !c ? "Sin pronóstico para este día" : c.est === "pocos" ? "Muy pocos modelos para este día" : c.est === "lluvia" ? `${c.k} de ${c.n} modelos coinciden: lluvia` : c.est === "seco" ? `${c.n - c.k} de ${c.n} modelos coinciden: sin lluvia` : `Los modelos no coinciden: ${c.k} dicen lluvia y ${c.n - c.k} no`;
-  $("#h_p").textContent = !c ? "" : (c.est === "seco" ? `Se espera ${cl || "un día seco"}${c.nb == null ? "" : ` (${num(c.nb, 0)} % de nubes)`}.` : `${c.est === "lluvia" ? "En la cantidad varían: " : ""}el valor del medio es ${num(c.mm)} mm en el día, y van de ${num(Math.min(...c.vs.map(v => v.mm)))} a ${num(Math.max(...c.vs.map(v => v.mm)))} mm.`).replace(/^./, x => x.toUpperCase());
+  $("#h_t").textContent = !c ? "Sin pronóstico para este día" : c.est === "pocos" ? "Muy pocos modelos para este día" : c.est === "lluvia" ? `${c.k} de ${c.n} modelos coinciden: ${{tormenta:"lluvia con tormenta", ligera:"lluvia ligera", lluvia:"lluvia", fuerte:"lluvia fuerte"}[c.llu]}` : c.est === "seco" ? `${c.n - c.k} de ${c.n} modelos coinciden: sin lluvia` : `Los modelos no coinciden: ${c.k} dicen lluvia y ${c.n - c.k} no`;
+  $("#h_p").textContent = !c ? "" : (c.est === "seco" ? `Se espera ${cl || "un día seco"}${c.nb == null ? "" : ` (${num(c.nb, 0)} % de nubes)`}.` : `${c.est === "lluvia" ? "En la cantidad varían: " : ""}el valor del medio es ${num(c.mm)} mm en el día, y van de ${num(Math.min(...c.vs.map(v => v.mm)))} a ${num(Math.max(...c.vs.map(v => v.mm)))} mm.`).replace(/^./, x => x.toUpperCase()) + (c?.nt ? ` ${c.nt} de los ${c.dt} modelos que lo calculan ${c.nt > 1 ? "anuncian" : "anuncia"} tormenta eléctrica.` : "");
   $("#votos").innerHTML = c ? c.vs.map(v => `<span class="${v.ll ? "ll" : ""}">${v.ll ? "💧" : "○"} ${esc(MOD[v.m].n)} ${num(v.mm)} mm</span>`).join("") : "";
-  $("#semana").innerHTML = DIAS.map(d => { const q = consenso(MUN, d); return `<button data-d="${d}" class="${d === DIA ? "on" : ""}" title="${q ? `${q.k} de ${q.n} modelos dicen lluvia` : ""}"><span>${dm(d)}</span><span class="e">${q ? q.e : "–"}</span><small>${q ? `${q.k}/${q.n} 💧` : ""}</small></button>`; }).join("");
+  $("#semana").innerHTML = DIAS.map(d => { const q = consenso(MUN, d); return `<button data-d="${d}" class="${d === DIA ? "on" : ""}" title="${q ? `${q.k} de ${q.n} modelos dicen lluvia${q.est === "dividido" ? ": no coinciden" : ""}` : ""}"><span>${dm(d)}</span><span class="e">${q ? q.e : "–"}</span><small>${q ? `${q.k}/${q.n} 💧` : ""}</small></button>`; }).join("");
   escena(c);
 }
 // ---- the scene: the sky of the dry part, and the rainy part covering as much width as models announce rain (all of it when they agree)
-let gotas = {n:0, v:1}, cuadroAnim = 0;
+// gotas: n drops, v speed and length, g width, r lightning
+let gotas = {n:0}, cuadroAnim = 0;
+const SECO = {      // photo, clouds, sun, grey veil
+  sol:["saturate(1.25) brightness(1.1)", 0, 1, 0], parcial:["none", .5, .5, 0], nublado:["saturate(.45) brightness(.86)", 1, 0, .55], sd:["none", .3, .2, 0]};
+const LLUVIA = {    // photo of the rainy part, veil, clouds, drops
+  ligera:["grayscale(.4) brightness(.9)", .45, .8, {n:170, v:.7, g:.9}], lluvia:["grayscale(.7) brightness(.66)", .85, 1, {n:260, v:1, g:1.1}],
+  fuerte:["grayscale(.8) brightness(.5)", 1, 1, {n:420, v:1.4, g:1.3}], tormenta:["grayscale(.8) brightness(.36) contrast(1.1)", 1, .9, {n:480, v:1.6, g:1.3, r:1}]};
 function escena(c){
-  const E = $("#esc"), seco = {sol:["saturate(1.15) brightness(1.06)", 0, .9], parcial:["none", .45, .45], nublado:["saturate(.55) brightness(.9)", .95, 0], sd:["none", .3, .2]}[c?.cielo || "sd"];
-  const llu = !c || c.est === "seco" || c.est === "pocos" ? 0 : c.est === "lluvia" ? 100 : Math.round(c.f * 100);
-  $("#e_seca").style.filter = seco[0]; E.style.setProperty("--nub", seco[1]); E.style.setProperty("--sol", llu ? Math.min(seco[2], .4) : seco[2]);
-  E.style.setProperty("--llu", llu); E.style.setProperty("--osc", c?.mm >= 30 ? .42 : c?.mm >= 10 ? .55 : .7);
-  $("#e_moj").className = "moj" + (llu === 100 ? " todo" : llu ? "" : " nada");
-  gotas = {n:!llu ? 0 : c.mm >= 30 ? 420 : c.mm >= 10 ? 240 : 110, v:c?.mm >= 30 ? 1.5 : 1};
-  cancelAnimationFrame(cuadroAnim); if (gotas.n) llover();
+  const E = $("#esc"), seco = SECO[c?.cielo || "sd"], llu = !c || c.est === "seco" || c.est === "pocos" ? 0 : c.est === "lluvia" ? 100 : Math.round(c.f * 100), x = LLUVIA[c?.llu];
+  $("#e_seca").style.filter = seco[0]; E.style.setProperty("--nub", llu ? Math.max(seco[1], x[2] * llu / 100) : seco[1]); E.style.setProperty("--sol", llu ? Math.min(seco[2], .45) : seco[2]); E.style.setProperty("--gris", seco[3]);
+  E.style.setProperty("--llu", llu); if (llu) { E.style.setProperty("--foll", x[0]); E.style.setProperty("--velo", x[1]); }
+  $("#e_moj").className = "moj" + (llu === 100 ? " todo" : llu ? "" : " nada") + (llu && x[3].r ? " tor" : ""); $("#e_nub").classList.toggle("osc", llu === 100 && !!x[3].r);
+  gotas = llu ? x[3] : {n:0}; cancelAnimationFrame(cuadroAnim); if (gotas.n) llover(llu / 100);
 }
-function llover(){
-  const cv = $("#e_llu"), W = cv.width = innerWidth, H = cv.height = innerHeight, g = cv.getContext("2d"), quieto = matchMedia("(prefers-reduced-motion:reduce)").matches;
-  const n = Math.round(gotas.n * Math.min(1.6, W * H / 9e5)), D = Array.from({length:n}, () => [Math.random() * (W + 80), Math.random() * H, .5 + Math.random()]);
-  g.strokeStyle = "rgba(225,236,248,.5)"; g.lineWidth = 1.1; let t0 = 0;
+// a lightning bolt from the clouds: midpoint displacement, with a branch or two
+function rayo(W, H, ancho){
+  const x0 = W * ancho * (.12 + .7 * Math.random()), quiebra = (a, b, d) => { if (d < 5) return [a, b]; const m = [(a[0] + b[0]) / 2 + (Math.random() - .5) * d, (a[1] + b[1]) / 2 + (Math.random() - .5) * d * .4]; return [...quiebra(a, m, d * .55), ...quiebra(m, b, d * .55).slice(1)]; };
+  const t = quiebra([x0, -10], [x0 + (Math.random() - .5) * 140, H * (.42 + .15 * Math.random())], 110), out = [[t, 2.4]];
+  for (let i = 0; i < 2; i++) { const a = t[Math.floor(t.length * (.25 + .4 * Math.random()))]; out.push([quiebra(a, [a[0] + (Math.random() < .5 ? -1 : 1) * (50 + 60 * Math.random()), a[1] + 70 + 60 * Math.random()], 45), 1.1]); }
+  return out;
+}
+function llover(ancho){
+  const cv = $("#e_llu"), W = cv.width = innerWidth, H = cv.height = innerHeight, g = cv.getContext("2d"), quieto = matchMedia("(prefers-reduced-motion:reduce)").matches, G = gotas;
+  const n = Math.round(G.n * Math.min(1.6, W * H / 9e5)), D = Array.from({length:n}, () => [Math.random() * (W + 80), Math.random() * H, .5 + Math.random()]);
+  let t0 = 0, R = null, tr = 0, prox = 1200;      // current bolt, when it struck, when the next one does
   const paso = t => { cuadroAnim = quieto ? 0 : requestAnimationFrame(paso); if (t - t0 < 32 && t0) return; const dt = Math.min(60, t - t0 || 32); t0 = t;
-    g.clearRect(0, 0, W, H); g.beginPath();
-    for (const d of D) { const l = 16 * d[2] * gotas.v; g.moveTo(d[0], d[1]); g.lineTo(d[0] - l * .18, d[1] + l); d[1] += dt * .85 * d[2] * gotas.v; d[0] -= dt * .15 * d[2] * gotas.v; if (d[1] > H) { d[1] = -20; d[0] = Math.random() * (W + 80); } }
+    g.clearRect(0, 0, W, H);
+    // one soft flash every 6 to 14 s, never a flicker; a still bolt for whoever asked for less motion
+    if (G.r) { if (!prox0) prox0 = t; if (quieto || t - prox0 > prox) { R = rayo(W, H, ancho); tr = t; prox0 = t; prox = 6000 + 8000 * Math.random(); }
+      const q = R ? (quieto ? .8 : Math.max(0, 1 - (t - tr) / 700)) : 0;
+      if (q) { g.fillStyle = `rgba(205,220,255,${.2 * q})`; g.fillRect(0, 0, W, H); g.lineJoin = "round"; g.shadowColor = "#b9ccff"; g.shadowBlur = 18; g.strokeStyle = `rgba(244,247,255,${q})`;
+        for (const [ps, w] of R) { g.lineWidth = w; g.beginPath(); ps.forEach(([x, y], i) => g[i ? "lineTo" : "moveTo"](x, y)); g.stroke(); } g.shadowBlur = 0; } }
+    g.strokeStyle = "rgba(225,236,248,.5)"; g.lineWidth = G.g; g.beginPath();
+    for (const d of D) { const l = 16 * d[2] * G.v; g.moveTo(d[0], d[1]); g.lineTo(d[0] - l * .18, d[1] + l); d[1] += dt * .85 * d[2] * G.v; d[0] -= dt * .15 * d[2] * G.v; if (d[1] > H) { d[1] = -20; d[0] = Math.random() * (W + 80); } }
     g.stroke(); };
-  paso(0);
+  let prox0 = 0; paso(0);
 }
 // cloud texture: smooth value noise, repeated sideways
 function hacerNubes(){
@@ -266,24 +299,54 @@ function hacerNubes(){
   for (let i = 0; i < S.length; i++) { const d = Math.max(0, Math.min(1, (S[i] - .4) * 3.6)), l = 250 - 50 * Math.max(0, S[i] - .55) * 2.2; im.data.set([l, l + 1, l + 4, d * 235], i * 4); }
   g.putImageData(im, 0, 0); $("#e_nub").style.backgroundImage = `url(${c.toDataURL()})`;
 }
-addEventListener("resize", () => { if (gotas.n) { cancelAnimationFrame(cuadroAnim); llover(); } });
+addEventListener("resize", () => { if (gotas.n) { cancelAnimationFrame(cuadroAnim); llover($("#e_moj").classList.contains("todo") ? 1 : +$("#esc").style.getPropertyValue("--llu") / 100); } });
 
 // ---- rain on each model's own cells, not smoothed. The tablero's rain colours, with two more steps under 10 mm
 const RB = [[1, "#f3f6f9"], [5, "#d9e8f6"], [10, "#bcd7f0"], [30, "#6fa8dc"], [50, "#2a63b0"], [Infinity, "#0b2a5b"]];
 const colorMm = v => v == null ? null : RB.find(b => v < b[0]);
 const CJ = {s:2.8, n:5.4, w:-76.2, e:-74.4}, IDX = {};
-let TAPA = null, DIAS = [];
+let TAPA = null, DIAS = [], IMG = null;
+// ---- base map under the rain, and the 3D view (pronosticos-3d.js). t: tiles, r: names drawn over the rain
+const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/";
+const BASES = {
+  osm:{n:"OSM", t:"https://tile.openstreetmap.org/{z}/{x}/{y}.png", z:19, a:'© colaboradores de <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'},
+  sat:{n:"Satélite", t:ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}", r:ESRI + "Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", z:18, a:"Imágenes © Esri, Vantor, Earthstar Geographics"},
+  no:{n:"Sin fondo"}};
+let BASE = localStorage.getItem("pron-base"), OPA = +localStorage.getItem("pron-opa") || 65, FONDO = null, M3 = null, EN3 = false;
+if (!BASES[BASE]) BASE = "osm";
+const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
+const opaca = () => BASES[BASE].t ? OPA / 100 : 1;      // with nothing under it, transparency would only wash out the colours
+function ponerBase(){
+  const b = BASES[BASE]; FONDO && FONDO.remove(); FONDO = null;
+  if (b.t) FONDO = L.layerGroup([L.tileLayer(b.t, {maxZoom:b.z, attribution:b.a}), ...(b.r ? [L.tileLayer(b.r, {maxZoom:b.z, pane:"nombres"})] : [])]).addTo(MAPA);
+  $("#base").innerHTML = Object.entries(BASES).map(([k, x]) => `<button data-b="${k}" class="${k === BASE ? "on" : ""}" aria-pressed="${k === BASE}">${x.n}</button>`).join("");
+  $("#opa").value = OPA; $("#opa").disabled = !b.t; M3?.base(BASE);
+}
+async function ponerDim(tres){
+  const bs = document.querySelectorAll("#dim button"), marca = () => bs.forEach(b => b.classList.toggle("on", (b.dataset.d === "3") === EN3));
+  if (!tres) { EN3 = false; $("#mapa3").hidden = true; marca(); return MAPA.invalidateSize(); }
+  if (EN3) return;
+  EN3 = true; $("#mapa3").hidden = false; marca(); MAPA.closePopup();
+  try {
+    if (!M3) { bs[1].textContent = "Cargando…"; bs[1].disabled = true; M3 = await Pron3D.abrir({el:$("#mapa3"), geo:GEO.geo, bases:BASES, caja:[CJ.s, CJ.w, CJ.n, CJ.e], al:(ll, n) => { elegir(n); return dichos(ll, n); }}); M3.base(BASE); }
+    pintar3(); if (EN3) M3.mostrar();
+  } catch (e) { console.warn(e); $("#mapa3").replaceChildren(); M3 = null; ponerDim(false); $("#cuando").textContent = "No se pudo abrir el 3D en este equipo. El mapa en 2D sigue funcionando."; }
+  finally { bs[1].textContent = "3D"; bs[1].disabled = false; }
+}
+let ESTILO = {};
+const pintar3 = () => { if (M3 && EN3) M3.pintar({img:VISTA === "cel" ? IMG : null, op:opaca(), est:ESTILO}); };
 const valCel = (m, i, dia, h) => { const x = PRO.modelos[m], d = Math.round((Date.parse(dia) - Date.parse(x.desde)) / 864e5), c = x.cel[i]; if (d < 0) return null;
   if (!MOD[m].uno) return c[d]?.[0] ?? null;
   if (h !== "") return c[d * 4 + +h] ?? null;
   const v = c.slice(d * 4, d * 4 + 4); return v.length < 4 || v.includes(null) ? null : v.reduce((a, b) => a + b, 0); };
 const cercana = (la, lo, C) => { let b = 0, bd = 1e9; const k = Math.cos(la * Math.PI / 180); for (let i = 0; i < C.length; i++) { const d = (C[i][0] - la) ** 2 + ((C[i][1] - lo) * k) ** 2; if (d < bd) { bd = d; b = i; } } return b; };
-function dibujar(cv, m, dia, h, res, lineas){
+// seca: how opaque the cells under 1 mm are, so the base map shows where no rain is forecast
+function dibujar(cv, m, dia, h, res, lineas, seca = 1){
   const C = REJ[PRO.modelos[m].rej], W = Math.round((CJ.e - CJ.w) / res), H = Math.round((CJ.n - CJ.s) / res), key = PRO.modelos[m].rej + res; cv.width = W; cv.height = H;
   const ix = IDX[key] ||= (() => { const a = new Uint16Array(W * H); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) a[y * W + x] = cercana(CJ.n - (y + .5) * res, CJ.w + (x + .5) * res, C); return a; })();
-  const col = C.map((_, i) => { const b = colorMm(valCel(m, i, dia, h)); return b ? [1, 3, 5].map(j => parseInt(b[1].slice(j, j + 2), 16)) : [190, 196, 194]; });
+  const col = C.map((_, i) => { const b = colorMm(valCel(m, i, dia, h)); return b ? [...[1, 3, 5].map(j => parseInt(b[1].slice(j, j + 2), 16)), b === RB[0] ? 255 * seca : 255] : [190, 196, 194, 255]; });
   const g = cv.getContext("2d"), im = g.createImageData(W, H);
-  for (let i = 0; i < ix.length; i++) { const c = col[ix[i]], bd = lineas && (i % W && ix[i] !== ix[i - 1] || i >= W && ix[i] !== ix[i - W]) ? .86 : 1; im.data.set([c[0] * bd, c[1] * bd, c[2] * bd, 255], i * 4); }
+  for (let i = 0; i < ix.length; i++) { const c = col[ix[i]], bd = lineas && (i % W && ix[i] !== ix[i - 1] || i >= W && ix[i] !== ix[i - W]) ; const q = bd ? (c[3] < 255 ? .45 : .86) : 1; im.data.set([c[0] * q, c[1] * q, c[2] * q, c[3]], i * 4); }
   g.putImageData(im, 0, 0);
   // keep only the Tolima
   const mk = document.createElement("canvas"); mk.width = W; mk.height = H; const q0 = mk.getContext("2d"); q0.beginPath();
@@ -292,8 +355,8 @@ function dibujar(cv, m, dia, h, res, lineas){
   g.globalCompositeOperation = "destination-in"; g.drawImage(mk, 0, 0); g.globalCompositeOperation = "source-over";
 }
 function pintarCel(m, pie){
-  const h = MOD[m].uno ? $("#hor").value : "", cv = document.createElement("canvas"); dibujar(cv, m, DIA, h, .006, true);
-  TAPA && TAPA.remove(); TAPA = L.imageOverlay(cv.toDataURL(), [[CJ.s, CJ.w], [CJ.n, CJ.e]], {className:"pix"}).addTo(MAPA);
+  const h = MOD[m].uno ? $("#hor").value : "", cv = document.createElement("canvas"); dibujar(cv, m, DIA, h, .006, true, BASES[BASE].t ? .25 : 1); IMG = cv;
+  TAPA && TAPA.remove(); TAPA = L.imageOverlay(cv.toDataURL(), [[CJ.s, CJ.w], [CJ.n, CJ.e]], {className:"pix", opacity:opaca()}).addTo(MAPA);
   const horas = h === "" ? "" : ", " + $("#hor").selectedOptions[0].textContent;
   $("#tmapa").textContent = `${MOD[m].n}: mm de lluvia, ${dm(DIA)}${horas}`;
   $("#cuando").textContent = `${MOD[m].uno ? "Un solo pronóstico" : `Promedio de ${PRO.modelos[m].miembros} versiones`}. Toque el mapa para ver lo que dice cada modelo en ese punto. ${pie}`;
@@ -302,12 +365,14 @@ function pintarCel(m, pie){
   $("#minis").innerHTML = conCel().map(k => `<button data-m="${k}" class="${k === m ? "on" : ""}"><canvas></canvas>${esc(MOD[k].n)}<small>cuadros de ${MOD[k].km}</small></button>`).join("");
   document.querySelectorAll("#minis button").forEach(b => dibujar(b.querySelector("canvas"), b.dataset.m, DIA, "", .02, false));
 }
-function tocarMapa(ll, n){
-  if (VISTA !== "cel") return;
+// what the popup says for a point (rain) or for its municipio (probability)
+function dichos(ll, n){
+  if (VISTA !== "cel") { const k = +$("#umb").value; return `<b>${esc(n)}</b>, ${dm(DIA)}<br>${UM[k]} mm o más<table>${conProb().map(m => { const v = de(m, n, DIA)?.[3 + k]; return `<tr><td>${esc(MOD[m].n)}</td><td style="text-align:right"><b>${v == null ? "–" : v + " %"}</b></td></tr>`; }).join("")}</table>`; }
   const h = MOD[$("#mod").value].uno ? $("#hor").value : "";
   const f = conCel().filter(m => h === "" || MOD[m].uno).map(m => [m, valCel(m, cercana(ll.lat, ll.lng, REJ[PRO.modelos[m].rej]), DIA, h)]);
-  L.popup({maxWidth:260}).setLatLng(ll).setContent(`<b>${esc(n)}</b>, ${dm(DIA)}${h === "" ? "" : "<br>" + $("#hor").selectedOptions[0].textContent}<table>${f.map(([m, v]) => `<tr><td>${esc(MOD[m].n)}</td><td style="text-align:right"><b>${num(v)}</b> mm</td></tr>`).join("")}</table>`).openOn(MAPA);
+  return `<b>${esc(n)}</b>, ${dm(DIA)}${h === "" ? "" : "<br>" + $("#hor").selectedOptions[0].textContent}<table>${f.map(([m, v]) => `<tr><td>${esc(MOD[m].n)}</td><td style="text-align:right"><b>${num(v)}</b> mm</td></tr>`).join("")}</table>`;
 }
+const tocarMapa = (ll, n) => { if (VISTA === "cel") L.popup({maxWidth:260}).setLatLng(ll).setContent(dichos(ll, n)).openOn(MAPA); };
 
 const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 function pintarProb(){
@@ -326,15 +391,17 @@ function pintarProb(){
     $("#cuando").textContent = `${x.miembros} versiones de este modelo. ${pie}`;
     $("#ley").innerHTML = CLN.map(([c, t]) => `<span><i class="${c}"></i>${t}</span>`).join("");
   }
+  const linea = BASE === "sat" ? "#f2f5f3" : "#33424d"; ESTILO = {};
   CAPA.eachLayer(l => { const n = l.feature.properties.n, v = cel ? null : p(m, n), d = de(m, n, dia), c = cls(v);
-    l.setStyle({fillColor:css(c === "cx" ? "--sin" : "--p" + c[1]), fillOpacity:cel ? 0 : 1, color:n === MUN ? css("--red") : cel ? "#33424d" : css("--muted"), weight:n === MUN ? 3 : .7});
+    const e = ESTILO[n] = {fill:css(c === "cx" ? "--sin" : "--p" + c[1]), line:n === MUN ? css("--red") : linea, w:n === MUN ? 3 : .8, a:BASES[BASE].t && c === "c0" ? .3 : 1};      // a: the lowest step lets the base map through
+    l.setStyle({fillColor:e.fill, fillOpacity:cel ? 0 : opaca() * e.a, color:e.line, weight:e.w});
     if (n === MUN) l.bringToFront();
     l.setTooltipContent(cel ? `<b>${esc(n)}</b>` : `<b>${esc(n)}</b><br>${v == null ? "sin dato" : `${v} % de llegar a ${u} mm<br>promedio ${num(d[0])} mm`}`); });
   const ms = conProb(), filas = Object.keys(GEO.puntos).map(n => ({n, v:ms.map(mo => p(mo, n))}));
   filas.sort((a, b) => Math.max(...b.v.map(v => v ?? -1)) - Math.max(...a.v.map(v => v ?? -1)) || a.n.localeCompare(b.n, "es"));
   $("#tabla").innerHTML = `<thead><tr><th>Municipio</th>${ms.map(mo => `<th>${esc(MOD[mo].n)}</th>`).join("")}</tr></thead><tbody>`
     + filas.map(f => `<tr data-m="${esc(f.n)}" class="${f.n === MUN ? "sel" : ""}"><td><button class="mu">${esc(f.n)}</button></td>${f.v.map(v => `<td class="c ${cls(v)}">${v == null ? "–" : v + " %"}</td>`).join("")}</tr>`).join("") + "</tbody>";
-  pintarDet();
+  pintar3(); pintarDet();
 }
 function pintarDet(){
   const ds = DIAS, ms = Object.keys(MOD).filter(m => PRO.modelos[m]);
@@ -412,25 +479,33 @@ async function iniciar(){
   opc("#umb", UM.map((u, i) => [i, `${u} mm o más`])); $("#umb").value = "2";
   if (!conCel().length) { VISTA = "mun"; $("#vista").hidden = true; }      // data saved before the grids existed
   hacerNubes();
-  MAPA = L.map("mapa", {attributionControl:false, zoomSnap:.25, scrollWheelZoom:false});
+  MAPA = L.map("mapa", {attributionControl:false, zoomSnap:.25, scrollWheelZoom:false, maxZoom:16});
+  L.control.attribution({prefix:false}).addTo(MAPA);
+  MAPA.createPane("nombres", MAPA.getPane("mapPane")).style.zIndex = 450; MAPA.getPane("nombres").style.pointerEvents = "none";
+  // the wheel zooms only after a click on the map, so the page can still be scrolled over it
+  MAPA.on("click", () => MAPA.scrollWheelZoom.enable()); $("#mapa").addEventListener("mouseleave", () => MAPA.scrollWheelZoom.disable());
   CAPA = L.geoJSON(GEO.geo, {onEachFeature:(f, l) => l.bindTooltip("", {sticky:true}).on("click", e => { elegir(f.properties.n); tocarMapa(e.latlng, f.properties.n); })}).addTo(MAPA);
   L.control.scale({imperial:false}).addTo(MAPA);
-  MAPA.fitBounds(CAPA.getBounds(), {padding:[6, 6]});
+  MAPA.fitBounds(CAPA.getBounds(), {padding:[6, 6]}); ponerBase(); ponerDim(false);
   pintarProb();
 }
 function elegir(n){ MUN = n; $("#mun").value = n; try { localStorage.setItem("pron-mun", n); } catch {} pintarProb(); }
+const cerrarGlobos = () => { MAPA.closePopup(); M3?.cerrarGlobo(); };
 $("#mun").onchange = e => elegir(e.target.value);
-$("#semana").onclick = e => { const b = e.target.closest("[data-d]"); if (b) { DIA = b.dataset.d; MAPA.closePopup(); pintarProb(); } };
-$("#vista").onclick = e => { const b = e.target.closest("[data-v]"); if (b) { VISTA = b.dataset.v; pintarProb(); } };
+$("#semana").onclick = e => { const b = e.target.closest("[data-d]"); if (b) { DIA = b.dataset.d; cerrarGlobos(); pintarProb(); } };
+$("#vista").onclick = e => { const b = e.target.closest("[data-v]"); if (b) { VISTA = b.dataset.v; cerrarGlobos(); pintarProb(); } };
+$("#base").onclick = e => { const b = e.target.closest("[data-b]"); if (b) { BASE = b.dataset.b; guardar("pron-base", BASE); ponerBase(); pintarProb(); } };
+$("#dim").onclick = e => { const b = e.target.closest("[data-d]"); if (b) ponerDim(b.dataset.d === "3"); };
+$("#opa").oninput = e => { OPA = +e.target.value; guardar("pron-opa", OPA); const cel = VISTA === "cel"; if (cel) TAPA?.setOpacity(opaca()); else CAPA.eachLayer(l => l.setStyle({fillOpacity:opaca() * ESTILO[l.feature.properties.n].a})); if (EN3) M3?.opacidad(opaca(), cel); };
 $("#minis").onclick = e => { const b = e.target.closest("[data-m]"); if (b) { $("#mod").value = b.dataset.m; pintarProb(); } };
 $("#tabla").onclick = e => { const tr = e.target.closest("tr[data-m]"); if (tr) { elegir(tr.dataset.m); $("#det").scrollIntoView({behavior:"smooth", block:"nearest"}); } };
-["#mod", "#hor", "#umb"].forEach(s => $(s).onchange = () => { MAPA.closePopup(); pintarProb(); });
+["#mod", "#hor", "#umb"].forEach(s => $(s).onchange = () => { cerrarGlobos(); pintarProb(); });
 ["#pla", "#per", "#ume"].forEach(s => $(s).onchange = pintarMarc);
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { if (CAPA) pintarProb(); });
 document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
   document.querySelectorAll(".tabs button").forEach(x => x.classList.toggle("on", x === b));
   for (const t of ["prob", "marc", "info"]) $("#p-" + t).hidden = b.dataset.tab !== t;
-  if (b.dataset.tab === "prob") MAPA?.invalidateSize();
+  if (b.dataset.tab === "prob") { MAPA?.invalidateSize(); M3?.mapa.resize(); }
 });
 iniciar();
 </script>
