@@ -117,9 +117,13 @@ def profundidad(f):
     g = shapely.transform(shapely.from_wkb(g), lambda c: np.c_[c[:, 0] * K, MY(c[:, 1])]); q = 5
     a = rasterize(((x, CLASE[c]) for x, c in zip(g, v)), (H * q, W * q), transform=from_origin(X0, Y1, RES / q, RES / q), dtype="float32").reshape(H, q, W, q)
     n = (a > 0).sum((1, 3)); return np.where(n, a.sum((1, 3)) / np.maximum(n, 1), .25)
+def malla_agua():
+    """relieve.png: la altura del terreno bajo la lámina de agua, del mismo Copernicus GLO-30 que usa el 3D."""
+    from simulacion_relieve import copernicus
+    mw, mh, p = W // PASO + 1, H // PASO + 1, PASO * RES; z = np.maximum(copernicus((X0 - p / 2, Y1 - (mh - .5) * p, X0 + (mw - .5) * p, Y1 + p / 2), mw, mh, p), 0); zi = np.clip(np.round(z * 8), 0, 65535).astype(int)
+    Image.fromarray(np.dstack([zi >> 8, zi & 255, zi * 0]).astype("u1")).save(os.path.join(OUT, "relieve.png"), optimize=True); print("malla", mw, mh, "máximo", round(float(z.max())), "m")
 def agua(fu):
     from scipy import ndimage as nd
-    from simulacion_incendio import relieve
     esc2 = np.cos(np.radians(LAT(Y1 - (np.arange(H) + .5) * RES)))[:, None] ** 2 * RES * RES / 1e4    # ha reales por píxel
     ha = lambda M: round(float((M * esc2).sum()))
     uno = lambda p: glob.glob(os.path.join(fu, p))[0]; U = lambda n: capa(uno(f"unosat/{n}.shp"))
@@ -142,8 +146,8 @@ def agua(fu):
     dep = rasterize([Polygon([(a * K, MY(b)) for a, b in json.load(open(os.path.join(OUT, "region.json")))["p"]])], (H, W), transform=malla(), dtype="uint8") > 0
     ix = nd.distance_transform_edt(R == 0, return_distances=False, return_indices=True); R = np.where(dep, R[ix[0], ix[1]], R)
     tab = sorted(({"n": mun[c]["n"], "ha": [ha(M & (R == i + 1)) for M, _ in prof]} for i, c in enumerate(cs)), key=lambda q: -max(q["ha"])); fuera = [ha(M & (R == 0)) for M, _ in prof]
-    mw, mh = W // PASO + 1, H // PASO + 1; z = np.maximum(relieve(X0, Y1, mw, mh, PASO * RES, 11), 0); zi = np.clip(np.round(z * 8), 0, 65535).astype(int)
-    Image.fromarray(np.dstack([zi >> 8, zi & 255, zi * 0]).astype("u1")).save(os.path.join(OUT, "relieve.png"), optimize=True)
+    malla_agua()
+    mw, mh = W // PASO + 1, H // PASO + 1
     o = {"w": W, "h": H, "res": RES, "esq": [X0, Y1], "malla": [mw, mh, PASO * RES], "estados": est, "municipios": [q for q in tab if max(q["ha"]) > 0], "fuera": fuera,
          "unosat": {"referencia": ha(ref), "monteria": ha(mt), "acumulado_en_el_mapa": ha(ac), "tierralta": ha(ti), "santa_cruz": ha(sc)}, "maximo": ha(prof[0][0] | prof[1][0] | prof[2][0])}
     guardar("agua.json", o); print(W, H, o["unosat"], "máx de los tres", o["maximo"], tab[:8], fuera)

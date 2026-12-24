@@ -7,7 +7,7 @@
    Uso: SimMapa.relieve(carpeta) · .fuente(z) · .foto([...]) → SimMapa.vestir(mapa, {...}) · .botones({...}). Va después de relieve.js. */
 "use strict";
 const SimMapa = (() => {
-const VER = "1", ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile", TIERRA = "#56604a";
+const VER = "2", ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile", TIERRA = "#56604a";
 const params = new URLSearchParams(location.search), solo = params.has("solo"), CALMA = matchMedia("(prefers-reduced-motion:reduce)").matches;
 const movil = () => innerWidth <= 820, espera = ms => new Promise(ok => setTimeout(ok, ms));
 const xT = (lo, z) => (lo + 180) / 360 * 2 ** z, yT = (la, z) => { const s = Math.sin(la * Math.PI / 180); return (.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * 2 ** z; };
@@ -34,7 +34,14 @@ function relieve(dir){
 }
 async function cuadro(k, signal){ await relP; const q = R?.idx[k];
   if (q) { const hasta = q[0] + q[1]; if (R.n < hasta) await new Promise(ok => { const f = () => { if (!R || R.n >= hasta) { oyen.delete(f); ok(); } }; oyen.add(f); }); if (R) return R.b.slice(q[0], hasta).buffer; }
-  return Relieve.cuadro(...k.split("/").map(Number), signal); }
+  // no picture of its own: it is interpolated from the finest one available, the page's file or data/relieve. Mapzen, which has false
+  // peaks in Córdoba and Cundinamarca, is only left for places that neither of them has
+  const [z, x, y] = k.split("/").map(Number), sitio = await Relieve.propio(z, x, y); let d = 1; while (z - d > 6 && !R?.idx[`${z - d}/${x >> d}/${y >> d}`]) d++;
+  if (z - d <= 6 || sitio >= z - d) return Relieve.cuadro(z, x, y, signal);
+  const h = await Relieve.deriva(z, x, y, z - d, altos); return Relieve.codifica(h); }
+const ALT = new Map();
+function altos(z, x, y){ const k = `${z}/${x}/${y}`; if (!R?.idx[k]) return null; let p = ALT.get(k);
+  if (!p) { p = cuadro(k).then(b => Relieve.decodifica(new Blob([b]))).catch(() => { ALT.delete(k); return null; }); ALT.set(k, p); if (ALT.size > 60) ALT.delete(ALT.keys().next().value); } return p; }
 
 // ---------- foto satelital: los cuadros se guardan en memoria, así los que se piden antes ya están al llegar ----------
 const TES = new Map();
