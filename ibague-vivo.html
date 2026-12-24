@@ -14,13 +14,13 @@
      Lo "vivo": el sol y las sombras a la hora real (o la que elija), la noche con luces, y la lluvia y el viento actuales
      de Open-Meteo. -->
 <link rel="preload" href="vendor/maplibre-gl-5.24.1/maplibre-gl.js" as="script">
-<link rel="preload" href="data/ibague-vivo/ciudad.json?v=2026-12-24c" as="fetch" crossorigin>
-<link rel="preload" href="data/ibague-vivo/b/indice.json?v=2026-12-24c" as="fetch" crossorigin>
+<link rel="preload" href="data/ibague-vivo/ciudad.json?v=2026-12-24d" as="fetch" crossorigin>
+<link rel="preload" href="data/ibague-vivo/b/indice.json?v=2026-12-24d" as="fetch" crossorigin>
 <link rel="stylesheet" href="vendor/maplibre-gl-5.24.1/maplibre-gl.css">
 <script src="vendor/supabase-2.118.0.min.js"></script>
 <script src="incstore.js?v=44"></script>
 <script src="relieve.js?v=1"></script>
-<script src="ivciudad.js?v=2026-12-24c"></script>
+<script src="ivciudad.js?v=2026-12-24d"></script>
 <style>
 :root{--red:#c8102e; --navy:#0b2a5b; --sans:system-ui,-apple-system,"Segoe UI",sans-serif}
 *{box-sizing:border-box} [hidden]{display:none!important}
@@ -80,7 +80,7 @@ body.noche .btn{background:#2a3350;color:#e8ecf4;border-color:#46507a}
 const T0 = performance.now();
 // the browser may keep an old copy of this page (GitHub Pages lets it cache 10 min): compare with the server's copy and,
 // if this one is older, reload once (Jack 2026-12-17: "no recarga"). Change VER on every change of the page or its data.
-const VER = "2026-12-24c";
+const VER = "2026-12-24d";
 if (location.protocol === "https:") fetch(location.pathname, {cache:"no-store"}).then(r => r.text()).then(t => {
   const v = (t.match(/const VER = "([^"]+)"/) || [])[1];
   if (v && v !== VER && sessionStorage.getItem("ivRecarga") !== v) { sessionStorage.setItem("ivRecarga", v); location.reload(); }
@@ -140,6 +140,20 @@ let suelo = "pint";
 const SUELO_C = {dia:{calle:"#8f8b84", lote:["#cdc5b3", "#c9c1ae", "#d2cab8", "#c6bfae"], parque:"#a3b57c", verde:"#adbb85", bosque:"#869b68", agua:"#5f8e99", acera:"#bdb5a6"},
   noche:{calle:"#2a2118", lote:["#2c2824", "#2a2622", "#2e2a26", "#28241f"], parque:"#1c261b", verde:"#1e281c", bosque:"#141e14", agua:"#14202c", acera:"#3a3229"}};
 // the lots come in from zoom 14 (lighter far view): below it the urban area is plain light ground, above it asphalt between the lots
+// Plaza de Bolívar paving as in Jack's aerial photo: round centre with the statue, a ring path, paths to the corners and
+// the middle of each side; the beds between them stay green. Streets run 56° off east here.
+function plazaBolivar() {
+  const C = [-75.24303, 4.44467], KX = 111000 * Math.cos(C[1] * Math.PI / 180), KY = 110600, R0 = 56.1 * Math.PI / 180;
+  const ll = (u, v) => { const x = u * Math.cos(R0) - v * Math.sin(R0), y = u * Math.sin(R0) + v * Math.cos(R0); return [C[0] + x / KX, C[1] + y / KY]; };
+  const anillo = (r1, r2) => { const a = [], b = []; for (let i = 0; i <= 48; i++) { const t = i / 48 * 2 * Math.PI; a.push(ll(r2 * Math.cos(t), r2 * Math.sin(t))); b.push(ll(r1 * Math.cos(t), r1 * Math.sin(t))); } return r1 ? [a, b.reverse()] : [a]; };
+  const senda = (ang, r1, r2, w) => { const c = Math.cos(ang), s = Math.sin(ang), n = [-s * w / 2, c * w / 2];
+    return [[ll(c * r1 + n[0], s * r1 + n[1]), ll(c * r2 + n[0], s * r2 + n[1]), ll(c * r2 - n[0], s * r2 - n[1]), ll(c * r1 - n[0], s * r1 - n[1]), ll(c * r1 + n[0], s * r1 + n[1])]]; };
+  const f = [anillo(0, 10), anillo(19, 23)];
+  for (let k = 0; k < 8; k++) f.push(senda(k * Math.PI / 4, 9, k % 2 ? 62 : 44, k % 2 ? 4 : 3.4));
+  const fc = {type:"FeatureCollection", features:f.map(c => ({type:"Feature", properties:{}, geometry:{type:"Polygon", coordinates:c}}))};
+  m.addSource("plaza", {type:"geojson", data:fc});
+  m.addLayer({id:"plaza", type:"fill", source:"plaza", minzoom:15, paint:{"fill-color":"#ddd5c6", "fill-antialias":true}});
+}
 function urbanoColor(P){ return ["step", ["zoom"], P.lote[0], 14, P.calle]; }
 function sueloColor(P){ return ["match", ["get", "k"], "lote", ["match", ["get", "v"], 0, P.lote[0], 1, P.lote[1], 2, P.lote[2], P.lote[3]],
   "parque", P.parque, "verde", P.verde, "bosque", P.bosque, "agua", P.agua, P.lote[0]]; }
@@ -268,6 +282,7 @@ async function abrir(){
   m.addLayer({id:"aceras", type:"line", source:"suelo", "source-layer":"suelo", minzoom:14, filter:["==", ["get", "k"], "lote"], paint:{"line-color":SUELO_C.dia.acera, "line-width":["interpolate", ["linear"], ["zoom"], 15, .3, 18, 1.6]}});
   // 🌸 fallen petals, draped on the terrain like the ground paint (so they lie exactly on it)
   const pc = ["match", ["get", "g"]]; for (let g = 1; g <= 11; g++) pc.push(g, `rgb(${IVCiudad.floracion(g).c.join(",")})`); pc.push("#e576b8");
+  plazaBolivar();
   m.addLayer({id:"petalos", type:"circle", source:"suelo", "source-layer":"petalos", minzoom:16, paint:{"circle-color":pc, "circle-pitch-alignment":"map", "circle-pitch-scale":"map",
     "circle-radius":["interpolate", ["exponential", 2], ["zoom"], 16, .35, 20, 5.5], "circle-opacity":0, "circle-blur":.3}});
   m.addLayer({id:"borde", type:"line", source:"urbano", paint:{"line-color":"#c8102e", "line-width":1.2, "line-opacity":.35, "line-dasharray":[3, 2]}});

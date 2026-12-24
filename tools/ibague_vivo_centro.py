@@ -163,7 +163,14 @@ if sel:
     EXTRA.append((caja_uv(cu, cv, largo - 3, ancho - 4, ang), 0, 4.2, naranja, [200, 196, 188]))           # open ground floor
     for k_ in range(5):                                                                                 # orange columns
         a = (k_ - 2) * (largo - 6) / 4; EXTRA.append((caja_uv(cu + math.cos(ang) * a + fx * (ancho / 2 - .6), cv + math.sin(ang) * a + fy * (ancho / 2 - .6), .9, .9, ang), 0, 4.2, naranja, naranja))
-    EXTRA.append((caja_uv(cu, cv, largo, ancho, ang), 4.2, alto, terracota, [224, 222, 216]))            # the slab (banded paint)
+    # the slab (banded paint), gently bowed towards the plaza like the real facade (Jack's photos)
+    sag = 2.6; ca_, sa_ = math.cos(ang), math.sin(ang)
+    def punto(a, b):   # a along the slab, b across (positive = plaza side)
+        b += sag * (1 - (2 * a / largo) ** 2)
+        return (cu + ca_ * a + fx * b, cv + sa_ * a + fy * b)
+    As = np.linspace(-largo / 2, largo / 2, 13)
+    curva = Polygon([punto(a, ancho / 2) for a in As] + [punto(a, -ancho / 2) for a in As[::-1]])
+    EXTRA.append((curva, 4.2, alto, terracota, [224, 222, 216]))
     for sgn in (-1, 1):                                                                                 # white end frames
         a = sgn * (largo / 2 + .4); EXTRA.append((caja_uv(cu + math.cos(ang) * a, cv + math.sin(ang) * a, .8, ancho + .6, ang), 4.2, alto + .6, blanco, blanco))
     EXTRA.append((caja_uv(cu - math.cos(ang) * largo * .28, cv - math.sin(ang) * largo * .28, largo * .22, ancho * .6, ang), alto, alto + 4.5, blanco, blanco))   # white box
@@ -173,6 +180,11 @@ if sel:
     au, av = cu + fx * (ancho / 2 + 6) + math.cos(ang) * largo * .18, cv + fy * (ancho / 2 + 6) + math.sin(ang) * largo * .18
     for p in [p for p in partes if p["Q"].intersects(caja_uv(au, av, largo * .5, 10, ang))]: partes.remove(p)
     EXTRA.append((caja_uv(au, av, largo * .5, 9, ang), 0, 7.5, [222, 118, 70], [210, 206, 198]))
+    # the mural on the annex's plaza face: upright panels in the mural's colours, 0.25 m proud of the wall
+    mural = [[38, 92, 168], [244, 196, 40], [52, 150, 86], [214, 58, 52], [96, 60, 140], [242, 140, 40], [40, 160, 190], [230, 220, 200]]
+    for k_ in range(8):
+        a = (k_ - 3.5) * largo * .5 / 8
+        EXTRA.append((caja_uv(au + fx * 4.6 + ca_ * a, av + fy * 4.6 + sa_ * a, largo * .5 / 8, .3, ang), 1.2, 6.6, mural[k_], mural[k_]))
     # YO ♥ MI TOLIMA letters on the plaza, in front of the annex
     lu, lv = au + fx * 9, av + fy * 9
     for k_, ch in enumerate("YO*MI TOLIMA"):
@@ -183,6 +195,29 @@ if sel:
         else: EXTRA.append((Q, 0, 1.7, [212, 40, 40] if ch in "MI" else [248, 196, 26], [236, 92, 30]))
     print("gobernación", round(largo), "x", round(ancho), "m", file=sys.stderr)
 
+# --- Alcaldía de Ibagué (Palacio Municipal, Calle 9 #2-59, across Calle 9 from the plaza): the big 4-floor white block
+# with patios in Jack's aerial photo. White stucco, pale roof, a portico of columns facing the plaza, three flagpoles.
+eu, ev = uv(-75.24347, 4.44427)
+cand = [p for p in partes if 8 <= p["h"] <= 20 and p["Q"].area > 800 and math.hypot(p["Q"].centroid.x - eu, p["Q"].centroid.y - ev) < 45]
+if cand:
+    al = max(cand, key=lambda p: p["Q"].area); al["wall"] = np.array([246, 244, 238.]); al["roof"] = np.array([206, 202, 194.]); al["pint"] = True
+    ext = list(al["Q"].exterior.coords)
+    lados = [(ext[i], ext[i + 1]) for i in range(len(ext) - 1) if math.dist(ext[i], ext[i + 1]) > 15]
+    (x0, y0), (x1, y1) = min(lados, key=lambda e: math.hypot((e[0][0] + e[1][0]) / 2, (e[0][1] + e[1][1]) / 2))   # side facing the plaza
+    Ls = math.dist((x0, y0), (x1, y1)); ux, uy = (x1 - x0) / Ls, (y1 - y0) / Ls; ox, oy = -uy, ux
+    if (ox * (0 - x0) + oy * (0 - y0)) < 0: ox, oy = -ox, -oy        # outward = towards the plaza
+    ang_a = math.atan2(uy, ux); n_ = int(Ls // 3.6)
+    for k_ in range(1, n_):
+        t_ = k_ * Ls / n_; EXTRA.append((caja_uv(x0 + ux * t_ + ox * 2.4, y0 + uy * t_ + oy * 2.4, .7, .7, ang_a), 0, 4.4, [250, 248, 242], [250, 248, 242]))
+    mx, my = (x0 + x1) / 2, (y0 + y1) / 2
+    EXTRA.append((caja_uv(mx + ox * 1.4, my + oy * 1.4, Ls - 1, 2.8, ang_a), 4.4, 5.0, [240, 238, 232], [228, 226, 220]))   # portico roof
+    for k_, fl in enumerate(([250, 214, 30], [200, 30, 40], [30, 120, 60])):   # Colombia, Tolima, Ibagué
+        a = (k_ - 1) * 4; px_, py_ = mx + ox * 7 + ux * a, my + oy * 7 + uy * a
+        EXTRA.append((caja_uv(px_, py_, .18, .18, ang_a), 0, 9, [230, 230, 228], [230, 230, 228]))
+        EXTRA.append((caja_uv(px_ + ux * .8, py_ + uy * .8, 1.5, .08, ang_a), 7.6, 8.6, fl, fl))
+    print("alcaldía", round(al["Q"].area), "m²", round(al["h"], 1), "m", file=sys.stderr)
+
+ROT_CALLE = 0.   # the grid is already rotated to the streets
 # --- Catedral Primada (plus code 67P6CQV5+V2, east side of the plaza): white with grey bases, a gold dome on the tower
 cu_, cv_ = uv(-75.24244, 4.44469)
 cat = [p for p in partes if math.hypot(p["Q"].centroid.x - cu_, p["Q"].centroid.y - cv_) < 28]
@@ -190,8 +225,9 @@ for p in cat: p["wall"] = np.array([242, 240, 234.]); p["pint"] = True
 if cat:
     torre = max(cat, key=lambda p: p["h"])
     tc = torre["Q"].centroid; r_ = min(3.2, math.sqrt(torre["Q"].area) / 2)
-    EXTRA.append((caja_uv(tc.x, tc.y, r_ * 1.4, r_ * 1.4), torre["h"], torre["h"] + 2.2, [222, 182, 72], [232, 190, 70]))   # gold dome
-    EXTRA.append((caja_uv(tc.x, tc.y, .7, .7), torre["h"] + 2.2, torre["h"] + 4.2, [240, 238, 232], [220, 190, 90]))     # lantern and cross
+    h_ = torre["h"]; oro = [222, 182, 72]   # a stepped gold dome reads as round at toy scale: drum, cap, lantern, cross
+    for w_, z0, z1, c_ in ((3.4, 0, 1.0, [244, 242, 236]), (3.0, 1.0, 2.0, oro), (2.2, 2.0, 2.8, oro), (1.3, 2.8, 3.4, oro), (.7, 3.4, 4.2, [244, 242, 236]), (.25, 4.2, 5.6, [200, 170, 70])):
+        EXTRA.append((caja_uv(tc.x, tc.y, w_, w_, ROT_CALLE), h_ + z0, h_ + z1, c_, c_))
 
 # --- Simón Bolívar on his pedestal in the middle of the plaza
 EXTRA.append((caja_uv(0, 0, 2.6, 2.6), 0, 4.2, [226, 220, 206], [220, 214, 200]))
