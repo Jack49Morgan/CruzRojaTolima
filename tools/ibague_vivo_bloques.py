@@ -116,7 +116,7 @@ class Tesela:
         if P.geom_type == "MultiPolygon": P = max(P.geoms, key=lambda g: g.area)
         if P.is_empty or P.geom_type != "Polygon": return
         P = P.simplify(2.0 if lod else .2, preserve_topology=True)
-        if P.is_empty or P.geom_type != "Polygon" or P.area < (45 if lod else .5): return
+        if P.is_empty or P.geom_type != "Polygon" or P.area < (45 if lod else .2): return
         q = lambda a: max(-32768, min(32767, jround(a * s.esc)))
         def anillo(c, ccw):
             pts = [(q(x) / s.esc, q(y) / s.esc) for x, y in list(c)[:-1]]   # quantised first, so the roof matches
@@ -187,6 +187,34 @@ class Tesela:
         if s.T and s.z == Z: json.dump([e[2] for e in s.T], open(f"{d}{s.y}-i.json", "w"), ensure_ascii=False, separators=(",", ":"))
         return len(data)
 
+# landmarks the catastro draws as plain boxes, modelled from photos (Jack 2026-12-24): (comuna, block) -> pieces.
+# Gobernación del Tolima, on the Plaza de Bolívar by the cathedral: a 20 x 43 m slab, open ground floor set back behind
+# orange columns, 11 floors of window rows over terracotta bands in a white frame, a white box on the roof.
+HITOS = {
+    (1, 1721): [
+        {"b": 0, "t": 1, "dentro": 2.5, "cw": [206, 104, 62], "cr": [196, 192, 184]},     # ground floor, behind the columns
+        {"b": 1, "t": 12, "cw": [226, 132, 92], "cr": [222, 220, 214]},                  # the slab (this paint = banded facade in the shader)
+        {"b": 12, "t": 13, "dentro": 6, "cw": [238, 236, 230], "cr": [230, 228, 222]},   # white box on the roof
+    ],
+}
+# "YO ♥ MI TOLIMA" letters on the plaza in front of the Gobernación (Jack 2026-12-24): one block per letter, 1.6 m tall,
+# yellow with red tops, the heart red. Saturated colours tell the shader to paint no windows on them.
+def letrero():
+    import math as m_
+    A, B = (-75.244308, 4.444352), (-75.24411, 4.444635)           # the plaza side of the Gobernación
+    KXg = 111320 * m_.cos(m_.radians(4.4445)); ux, uy = (B[0] - A[0]) * KXg, (B[1] - A[1]) * KY
+    L = m_.hypot(ux, uy); ux, uy = ux / L, uy / L; nx, ny = uy, -ux   # along the facade, and out towards the plaza
+    c0 = (B[0] * KXg + ux * 3 + nx * 9, B[1] * KY + uy * 3 + ny * 9)
+    out = []
+    for k, ch in enumerate("YO*MI TOLIMA"):
+        if ch == " ": continue
+        w = 1.0 if ch != "I" else .45; s0 = k * 1.15 - 6.3
+        cx, cy = c0[0] + ux * s0, c0[1] + uy * s0
+        pts = [(cx + ux * a + nx * b, cy + uy * a + ny * b) for a, b in ((-w / 2, -.3), (w / 2, -.3), (w / 2, .3), (-w / 2, .3))]
+        ring = [(x / KXg, y / KY) for x, y in pts]
+        if ch == "*": out.append((ring, .5, [214, 30, 46], [214, 30, 46]))
+        else: out.append((ring, .53, [212, 40, 40] if ch in "MI" else [248, 196, 26], [236, 92, 30]))
+    return out
 TONOS = [[64, 96, 50], [84, 116, 58], [112, 138, 70], [56, 88, 66]]
 def main():
     if os.path.isdir(OUT): shutil.rmtree(OUT)
@@ -210,6 +238,16 @@ def main():
         for i, (b, t, rings) in enumerate(d["p"]):
             R = anillos(rings); ring = R[0]
             if len(ring) < 3: continue
+            hito = HITOS.get((n, i))
+            if hito:   # a landmark modelled by hand from photos
+                for h in hito:
+                    Pp = Polygon(ring).buffer(-h.get("dentro", 0) / 111000, join_style=2)
+                    if Pp.is_empty: continue
+                    if Pp.geom_type == "MultiPolygon": Pp = max(Pp.geoms, key=lambda g: g.area)
+                    Rh = [list(Pp.exterior.coords)[:-1]]; c0 = Rh[0]
+                    clon = sum(p[0] for p in c0) / len(c0); clat = sum(p[1] for p in c0) / len(c0)
+                    for zz in (Z, ZL): tes(zz, clon, clat).edificio(Rh, h["b"], h["t"], h["cr"], h["cw"], zz == ZL)
+                ne += 1; continue
             cr, cw = juguete(cols[i] if i < len(cols) else None, jround(rings[0][0] / 40) * 7919 + jround(rings[0][1] / 40))
             # heights: the catastro floors, unless the Alcaldía 3D model shows the block clearly taller (tools/ibague_vivo_alturas.py)
             hm = med[i] / 10 if i < len(med) and med[i] >= 0 else None
@@ -235,6 +273,10 @@ def main():
             tes(Z, clon, clat).edificio(R, b, t, cr, cw, False)
             tes(ZL, clon, clat).edificio(R, b, t, cr, cw, True)
             ne += 1
+        if n == 1:
+            for ring, t_, cw_, cr_ in letrero():
+                clon = sum(p[0] for p in ring) / 4; clat = sum(p[1] for p in ring) / 4
+                tes(Z, clon, clat).edificio([ring], 0, t_, cr_, cw_, False)
         # trees: arbolesN.bin (IVA2) in metres from the comuna origin; their cards in arboles-infoN.json, same order
         raw = open(f"{DAT}arboles{n}.bin", "rb").read(); cnt = struct.unpack_from("<I", raw, 28)[0]
         A = np.frombuffer(raw, np.float32, cnt * 7, 32).reshape(-1, 7)

@@ -197,7 +197,10 @@ const IVCiudad = (() => {
     else { n = normalize(v_n); k = 2; c = v_c; }
     vec3 s = normalize(u_sun);
     float dif = max(dot(n, s), 0.), amb = .52 + .18 * n.z;
-    if (k == 1) {                                     // wall: facade details
+    float sat = max(v_cw.r, max(v_cw.g, v_cw.b)) - min(v_cw.r, min(v_cw.g, v_cw.b));
+    bool bandas = k == 1 && sat > .45 && sat < .55;  // Gobernación: white frame, a terracotta band under each row of windows
+    if (bandas) { float fv = fract(v_uv.y / 3.); c = fv < .34 && v_uv.y > 3. ? v_cw : vec3(.93, .92, .89); }
+    if (k == 1 && sat < .55) {                        // wall: facade details (not on saturated paint: signs, letters)
       float h = v_uv.y, fl = floor(h / 3.), fv = fract(h / 3.), cu = floor(v_uv.x / 3.2), fu = fract(v_uv.x / 3.2);
       float r = hash(vec2(cu, fl) + floor(v_p.xy / 40.));
       c *= mix(.72, 1., smoothstep(0., 2.5, h));       // darker at the foot
