@@ -42,8 +42,9 @@ const normal = (v, b) => Array.from({length:12}, (_, m) => prom(v.filter((x, i) 
 function sinTendencia(v, hasta){ let k = 0, sx = 0, sy = 0, xx = 0, xy = 0; v.forEach((y, x) => { if (num(y) && x <= hasta) { k++; sx += x; sy += y; xx += x * x; xy += x * y; } });
   const b = (k * xy - sx * sy) / (k * xx - sx * sx), a = (sy - b * sx) / k; return v.map((y, x) => num(y) ? y - a - b * x : null); }
 
-function preparar(lluvia, clima, agro, geo){
-  L = lluvia; C = clima; A = agro; nombres = geo.features.map(f => f.properties.n);
+// fldas: data/el-nino/fldas.json (suelo y temperatura media, desde fldas.inicio); clima: data/el-nino/clima.json (temperatura máxima y NDVI)
+function preparar(lluvia, clima, agro, geo, fldas){
+  const antes = Array((+fldas.inicio.slice(0, 4) - INI) * 12).fill(null); L = lluvia; A = agro; C = {mun:Object.fromEntries(Object.entries(clima.mun).map(([q, c]) => [q, {tx:c.tx, ndvi:c.ndvi, dias:c.dias, ...Object.fromEntries(["t", "hs"].map(k => [k, [...antes, ...fldas.mun[q][k]]]))}]))}; nombres = geo.features.map(f => f.properties.n);
   n = Math.max(L.mun.Tolima.length, C.mun.Tolima.t.length); const lleno = v => Array.from({length:n}, (_, i) => num(v?.[i]) ? v[i] : null);
   oni = lleno(L.oni); fase = fases(oni); EV = []; M = {};
   for (let i = 0; i < n;) { let j = i; while (j < n && fase[j] === fase[i]) j++; if (fase[i] === "N") EV.push({i, j:j - 1, max:Math.max(...oni.slice(i, j).filter(num)), abierto:j === n}); i = j; }
@@ -72,7 +73,7 @@ function efecto(m, e){ const I = meses(e), fin = finPasados(), dentro = new Set(
   const sec = J => { const z = J.map(i => m.spi[3][i]).filter(num); return z.length ? 100 * z.filter(x => x <= -1).length / z.length : null; };
   return {lluvia:deficit(m, I), spi:prom(I.map(i => m.spi[3][i])), seco:sec(I), secoNo:sec(fuera), t:prom(I.map(i => m.sin.t[i])), tx:prom(I.map(i => m.sin.tx[i])), hs:prom(I.map(i => m.sin.hs[i])), ndvi:prom(I.map(i => m.sin.ndvi[i])), meses:I.length}; }
 function evento(m, e){ const I = []; for (let i = e.i; i <= e.j; i++) I.push(i); const p = v => prom(I.map(i => v[i])), z = I.map(i => m.spi[3][i]).filter(num);
-  return {lluvia:deficit(m, I), spi:z.length ? Math.min(...z) : null, tx:p(m.x.tx), t:p(m.x.t), hs:p(m.x.hs), ndvi:p(m.x.ndvi)}; }
+  return {lluvia:deficit(m, I), spi:z.length ? Math.min(...z) : null, t:p(m.x.t), hs:p(m.x.hs), ndvi:p(m.x.ndvi)}; }
 
 // --- puesto: cada dato se cambia por su posición entre los 47 municipios (0 = el menos expuesto, 100 = el más) y se promedia
 const CRIT = {

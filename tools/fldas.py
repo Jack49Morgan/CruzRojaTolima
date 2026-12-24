@@ -9,7 +9,7 @@ día 20 del mes siguiente. NASA anunció que deja de producir esta versión el 1
 
 Se leen las anomalías de cada mes y el promedio de 1982 a 2011 (sumados dan el valor del mes). Cada archivo pesa 577 MB sin comprimir, así
 que solo se piden los pedazos que cubren el Tolima, varios en una petición. El servidor responde 429 si se le pide seguido:
-por eso el paso lento. La primera lectura tarda unas 3 horas; se guarda cada 20 meses y otra corrida sigue donde quedó. Después
+por eso el paso lento. La primera lectura tarda unas 3 horas; se guarda cada 5 meses y otra corrida sigue donde quedó. Después
 solo se leen los meses que falten. Un mes que no está publicado queda vacío (null).
 
 Uso: python3 tools/fldas.py [minutos máximos]      Necesita numpy, h5py, requests y rasterio (por chirps_historico)."""
@@ -27,7 +27,7 @@ VARS = ["SoilMoi00_10cm_tavg", "SoilMoi10_40cm_tavg", "SoilMoi40_100cm_tavg", "T
 INI = 1982
 F0, F1, C0, C1, FILA = 627, 655, 1035, 1070, 3600 * 4        # filas y columnas de la caja del Tolima; bytes de una fila del mundo
 LAT, LON = -59.95 + .1 * np.arange(F0, F1), -179.95 + .1 * np.arange(C0, C1)
-PASO, MARGEN = 13, 600                                       # segundos entre peticiones; bytes de más a cada lado (ver «leer»)
+PASO, MARGEN = 20, 600                                       # segundos entre peticiones; bytes de más a cada lado (ver «leer»)
 ses, ultima, mar = requests.Session(), [0.], None
 
 
@@ -39,6 +39,7 @@ def pedir(url, rango=None):
             r = ses.get(BASE + url, headers={"Range": "bytes=" + rango} if rango else {}, timeout=120)
             if r.status_code == 404: return None
             if r.status_code == (206 if rango else 200): return r
+            print("respuesta", r.status_code, url[-28:], flush=True)
         except requests.RequestException as e: print("otra vez", url[-28:], repr(e)[:90], flush=True)
         espera = min(120, 20 + 10 * i)
     raise SystemExit(f"el servidor no respondió: {url}")
@@ -48,13 +49,14 @@ class Remoto(io.RawIOBase):
     """Archivo remoto por bloques, para que h5py lea solo el índice."""
     B = 2 ** 18
     def __init__(s, url):
-        s.url, s.p = url, 0; r = pedir(url, f"0-{s.B - 1}"); s.n = int(r.headers["Content-Range"].split("/")[1]); s.c = {0: r.content}
+        s.url, s.p, s.filas = url, 0, []; r = pedir(url, f"0-{s.B - 1}"); s.n = int(r.headers["Content-Range"].split("/")[1]); s.c = {0: r.content}
     def seekable(s): return True
     def readable(s): return True
     def tell(s): return s.p
     def seek(s, o, w=0): s.p = o + (0, s.p, s.n)[w]; return s.p
     def readinto(s, b):
         n, o = max(0, min(len(b), s.n - s.p)), b""
+        if n == FILA: s.filas.append(s.p)
         while len(o) < n:
             q = s.p + len(o); k = q // s.B
             if k not in s.c: s.c[k] = pedir(s.url, f"{k * s.B}-{min((k + 1) * s.B, s.n) - 1}").content
@@ -93,7 +95,11 @@ def plantilla(url):
         for v in VARS:
             d = h[v]
             if d.compression or d.shape[-2:] != (1500, 3600): raise SystemExit(f"{url}: {v} cambió de forma")
-            if d.chunks and d.chunks[-2] == 1: pos[v] = [d.id.get_chunk_info_by_coord((0,) * (d.ndim - 2) + (r, 0)).byte_offset for r in range(F0, F1)]
+            if d.chunks and d.chunks[-2] == 1:           # una fila por pedazo: se leen y se anota de dónde salió cada una; pedir su posición recorre todo el índice
+                f.filas = []
+                for r in range(F0, F1): d[(0,) * (d.ndim - 2) + (r,)]
+                pos[v] = f.filas
+                if len(pos[v]) != F1 - F0: raise SystemExit(f"{url}: {v}, no se ubicaron las filas")
             else: i = d.id.get_chunk_info(0).byte_offset if d.chunks else d.id.get_offset(); pos[v] = [i + r * FILA for r in range(F0, F1)]
         print("plantilla", url[-28:], f.n, len(f.c), "peticiones", flush=True); return f.n, pos, h[VARS[0]].dtype.str
 
@@ -189,7 +195,7 @@ def main():
         X = mes(u.format(k), P)
         if X is None: continue
         poner(i, X, u is MES); hechos += 1; print(time.strftime("%T"), k, J["mun"]["Tolima"]["hs"][i], J["mun"]["Tolima"]["t"][i], flush=True)
-        if hechos % 20 == 0: guardar()
+        if hechos % 5 == 0: guardar()
     if hechos: guardar()
     print(SAL, hechos, "meses nuevos;", sum(x is None for x in J["mun"]["Tolima"]["hs"]), "sin dato")
 
