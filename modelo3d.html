@@ -14,6 +14,7 @@
 <script src="incstore.js?v=44"></script>
 <script src="wa.js?v=1"></script>
 <script src="modelos3d.js?v=3"></script>
+<script src="volumen-base.js?v=1"></script>
 <script type="importmap">{"imports":{"three":"./vendor/three-0.170.0/three.module.min.js","three/addons/":"./vendor/three-0.170.0/addons/"}}</script>
 <style>
 :root{
@@ -74,6 +75,13 @@ header .btn{background:rgba(255,255,255,.15);border-color:rgba(255,255,255,.5);c
 .empty{color:var(--muted);font-size:13.5px;padding:10px 12px}
 .info{padding:10px 12px;border-top:1px solid var(--line);font-size:12.5px;color:var(--muted);display:grid;gap:6px}
 .info b{color:var(--fg);font-weight:500}
+/* 📦 volume: a panel beside the model, which stays in view with its cut, fill and base */
+#volp{position:absolute;right:62px;top:10px;z-index:4;width:280px;max-height:calc(100% - 20px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:8px;box-shadow:0 4px 18px rgba(0,0,0,.25);font-size:14px;-webkit-user-select:text;user-select:text}
+#volp .h{display:flex;gap:8px;align-items:center}#volp .h input{flex:1;min-width:0}
+#volp input,#volp select{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);width:100%}
+#volp label{display:grid;gap:3px;font-size:13px}
+#volp .n{display:grid;grid-template-columns:auto 1fr;gap:2px 10px}#volp .n b{white-space:nowrap;font-variant-numeric:tabular-nums;text-align:right}
+#volp .n .t{border-top:1px solid var(--line);padding-top:3px;font-weight:600}
 /* dialogs, loading */
 #over{position:absolute;inset:0;display:grid;place-items:center;z-index:5;background:color-mix(in srgb,var(--bg) 70%,transparent)}
 .box{max-height:92%;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;width:min(92vw,400px);display:grid;gap:10px;box-shadow:0 6px 24px rgba(0,0,0,.25)}
@@ -101,6 +109,9 @@ header .btn{background:rgba(255,255,255,.15);border-color:rgba(255,255,255,.5);c
   #clip input{width:auto;flex:1;min-width:60px}
   #clip span:first-child{display:none}
   header .sub{display:none}
+  #volp{left:6px;right:56px;top:6px;width:auto;max-height:58%;padding:9px;gap:6px}
+  #volp input,#volp select{font-size:16px}
+  #volp .n{grid-template-columns:auto 1fr auto 1fr}#volp .n .t{border:0;padding:0}#volp [data-d]{display:none}
 }
 @media print{#tools,#viewbtns,#hint{display:none!important}}
 /* iOS/iPadOS 26+ pinta una franja difuminada bajo la barra de estado en apps de pantalla de inicio: bajar los controles */
@@ -167,7 +178,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"}[c]));
 const nf = (v, d = 2) => (+v).toLocaleString("es-CO", {minimumFractionDigits:d, maximumFractionDigits:d});
 const fmtM = v => v >= 1000 ? nf(v / 1000, 2) + " km" : nf(v, v < 10 ? 2 : 1) + " m";
-const fmtM3 = v => nf(v, v < 10 ? 2 : v < 1000 ? 1 : 0) + " m³";
+const fmtM3 = v => nf(v, Math.abs(v) < 10 ? 2 : Math.abs(v) < 1000 ? 1 : 0) + " m³";
 const fmtM2 = v => v >= 10000 ? nf(v / 10000, 2) + " ha" : nf(v, v < 100 ? 1 : 0) + " m²";
 // iPads say "Macintosh" in their user agent; a touch screen gives them away
 const TOUCH = navigator.maxTouchPoints > 1 || /iPhone|iPad|Android/i.test(navigator.userAgent);
@@ -183,7 +194,7 @@ const TIPS = {
   nav:"", corte:"Mueva la barra de arriba para cortar el modelo por altura.", nota:"Toque el punto del modelo donde va la nota.",
   distancia:"Toque el primer punto y luego el segundo.", altura:"Toque el punto de abajo y luego el de arriba (o al revés).",
   area:"Toque las esquinas del área. Pulse Terminar cuando acabe.", ruta:"Toque los puntos del recorrido en orden (acceso, evacuación). Pulse Terminar cuando acabe.",
-  volumen:"Toque alrededor del edificio, montón de escombro o hueco, sobre el suelo o el techo. Pulse Terminar y escoja la base: suelo de afuera, plano del borde, otro vuelo (antes y después)…", escala:"Toque los dos extremos de algo cuya medida real conoce (una puerta, un carro, una cancha).",
+  volumen:"Toque alrededor del edificio, montón de escombro o hueco, sobre el suelo. La base sale de los puntos que marque. Pulse Terminar o haga clic derecho para calcular.", escala:"Toque los dos extremos de algo cuya medida real conoce (una puerta, un carro, una cancha).",
 };
 
 let modelo = null, ajustes = {}, notas = [], canEdit = false, selId = null, showMarks = true;
@@ -606,6 +617,7 @@ view.addEventListener("pointerdown", e => { if (e.target === renderer?.domElemen
 view.addEventListener("pointerup", e => {
   if (!down || e.target !== renderer.domElement) return; const d = down; down = null;
   if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 8 || performance.now() - d.t > 700) return;
+  if (e.button === 2) { if (MULTI[tool]) finishArea(); return; }   // right click finishes, as in WebODM
   if (tool === "nav") {   // double-tap (or double-click): orbit around that spot
     const now = performance.now(), dbl = lastTap && now - lastTap.t < 350 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 30;
     lastTap = dbl ? null : {t:now, x:e.clientX, y:e.clientY};
@@ -651,7 +663,8 @@ function measure(n){
     for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; A += a.x * b.z - b.x * a.z; per += a.distanceTo(b); }
     return {v:Math.abs(A) / 2 * s * s, per:per * s}; }
   if (n.tipo === "volumen") { const d = n.datos || {}, s3 = s * s * s;
-    return {v:(d.rel || 0) * s3, cor:(d.cor || 0) * s3, area:(d.area || 0) * s * s, cob:d.cob ?? 1, base:d.base || "bordes", baseY:d.baseY, otro:d.otro,
+    // since December 2026 the figure of a volume is cut + fill, as in WebODM (d.odm); before, it was the cut alone
+    return {v:((d.rel || 0) - (d.odm ? d.cor || 0 : 0)) * s3, rel:(d.rel || 0) * s3, per:(d.per || 0) * s, cor:(d.cor || 0) * s3, area:(d.area || 0) * s * s, cob:d.cob ?? 1, base:d.base || "bordes", baseY:d.baseY, otro:d.otro,
       alto:d.alto == null ? null : d.alto * s, hondo:d.hondo == null ? null : d.hondo * s}; }
   return {v:null};
 }
@@ -667,8 +680,8 @@ const detailText = n => { const m = measure(n);
   if (n.tipo === "altura") return `separación horizontal ${fmtM(m.h)}`;
   if (n.tipo === "area") return `área en planta · perímetro ${fmtM(m.per)}`;
   if (n.tipo === "ruta") return `largo sobre el terreno · sube ${fmtM(m.up)} · baja ${fmtM(m.dn)}`;
-  if (n.tipo === "volumen") return `corte (sobre la base) ${fmtM3(m.v)}` + (m.alto != null ? ` · altura máx. ${fmtM(m.alto)}` : "") + ` · relleno (bajo la base) ${fmtM3(m.cor)}` + (m.hondo ? ` · profundidad máx. ${fmtM(m.hondo)}` : "")
-    + ` · neto ${fmtM3(m.v - m.cor)} · área ${fmtM2(m.area)} · base: ${BASES[m.base] || m.base}${m.base === "manual" ? " (" + fmtM(+m.baseY || 0) + " sobre el punto más bajo)" : ""}${m.base === "modelo" ? ` (${otroNombre(m.otro)})` : ""}`
+  if (n.tipo === "volumen") return (n.datos?.odm ? `corte ${fmtM3(m.rel)}` : `corte (sobre la base) ${fmtM3(m.rel)}`) + (m.alto != null ? ` · altura máx. ${fmtM(m.alto)}` : "") + ` · relleno ${fmtM3(-m.cor || 0)}` + (m.hondo ? ` · profundidad máx. ${fmtM(m.hondo)}` : "")
+    + ` · volumen ${fmtM3(m.rel - m.cor)} · área ${fmtM2(m.area)}${m.per ? ` · perímetro ${fmtM(m.per)}` : ""} · base: ${BASES[m.base] || m.base}${m.base === "custom" ? ` (${fmtCota(n.datos.cota)})` : ""}${m.base === "manual" ? " (" + fmtM(+m.baseY || 0) + " sobre el punto más bajo)" : ""}${m.base === "modelo" ? ` (${otroNombre(m.otro)})` : ""}`
     + (m.cob < 0.9 ? ` · ⚠ el modelo cubre solo el ${nf(m.cob * 100, 0)} % del área (huecos)` : "");
   return ""; };
 async function saveMark(n){
@@ -682,24 +695,26 @@ async function saveMark(n){
 function finishArea(){
   if (!MULTI[tool] || picks.length < MULTI[tool]) return; const pts = picks; picks = [];
   if (tool === "volumen") { $("#hint").innerHTML = "<span>Calculando el volumen…</span>";
-    setTimeout(async () => { try { await saveMark({tipo:"volumen", puntos:pts, datos:volumeOf(pts, "suelo")}); const n = notas.find(x => x.id === selId); if (n?.tipo === "volumen") askVolume(n); }
+    setTimeout(async () => { try { await saveMark({tipo:"volumen", puntos:pts, datos:volumeOf(pts)}); const n = notas.find(x => x.id === selId); if (n?.tipo === "volumen") panelVolumen(n); }
       catch (e) { alert("No se pudo calcular: " + e.message); } drawTemp(); hint(); }, 30); return; }
   saveMark({tipo:tool, puntos:pts}); drawTemp(); hint(); }
 
 // ---------- 📦 volume: the model seen from straight above as a height map (drawn on the GPU), compared with a base ----------
 // Same idea as the volume tool of OpenDroneMap / WebODM and of the operations planner (opdem.js): cell by cell, height minus
 // base, times the cell's area; what is above the base is cut (rubble, a pile), what is below is fill (a hole, what slid away).
-const BASES = {suelo:"suelo alrededor (automático)", plano:"plano ajustado al borde", bordes:"plano por los puntos marcados", triangulo:"triangulado entre los puntos marcados",
-  promedio:"horizontal, promedio del borde", bajo:"horizontal en el punto marcado más bajo", alto:"horizontal en el punto marcado más alto", manual:"altura escrita a mano", modelo:"otro modelo 3D del evento"};
-const BASE_HELP = {suelo:"<span><b>Suelo alrededor</b> (recomendado para edificios y montones): toma el terreno justo afuera del borde</span>",
-  plano:"<span><b>Plano ajustado al borde</b>: sigue la inclinación del terreno a lo largo de todo el borde (bueno para derrumbes en ladera)</span>",
-  bordes:"<span><b>Plano por los puntos marcados</b>: sigue la pendiente; sirve si marcó sobre el suelo</span>",
-  triangulo:"<span><b>Triangulado</b>: une con triángulos los puntos que marcó (terreno irregular)</span>",
-  promedio:"<span><b>Horizontal</b>, a la altura media del borde</span>",
-  bajo:"<span><b>Horizontal</b>, en el punto marcado más bajo</span>",
-  alto:"<span><b>Horizontal</b>, en el punto marcado más alto (huecos y excavaciones)</span>",
-  manual:"<span><b>Altura a mano</b>: escriba abajo cuántos metros sobre el punto más bajo</span>",
-  modelo:"<span><b>Otro modelo 3D del evento</b>: compara dos vuelos (antes y después) para medir lo que se cayó, se depositó o se retiró</span>"};
+const BASES = {...Object.fromEntries(Object.entries(VolBase.METODOS).map(([k, m]) => [k, m.n])),   // the six of WebODM (volumen-base.js)
+  suelo:"Suelo de afuera (automático)", modelo:"Otro modelo 3D del evento",   // two more of this board
+  // only in measurements saved before December 2026:
+  plano:"Plano ajustado al borde", bordes:"Plano por los puntos marcados", triangulo:"Triangulado entre los puntos marcados", promedio:"Horizontal, promedio del borde",
+  bajo:"Horizontal en el punto marcado más bajo", alto:"Horizontal en el punto marcado más alto", manual:"Altura escrita a mano"};
+const BASE_HELP = {...Object.fromEntries(Object.entries(VolBase.METODOS).map(([k, m]) => [k, m.d])),
+  suelo:"Horizontal, a la altura del terreno justo afuera del borde. Para edificios, aunque haya marcado sobre el techo.",
+  modelo:"Compara dos vuelos (antes y después) para medir lo que se cayó, se depositó o se retiró."};
+// altitude of a height of the scene: metres above sea level when the model has coordinates (ODM), else above the model's own zero
+const conAlt = () => !!georef && ajustes.arriba === "z";
+const cotaDe = y => { const p = content.worldToLocal(new THREE.Vector3(0, y, 0)); return (ajustes.arriba === "z" ? p.z : p.y) * scale() + (conAlt() ? georef.z : 0); };
+const yDeCota = c => { const h = (c - (conAlt() ? georef.z : 0)) / scale(); return content.localToWorld(ajustes.arriba === "z" ? new THREE.Vector3(0, 0, h) : new THREE.Vector3(0, h, 0)).y; };
+const fmtCota = c => nf(c, 2) + (conAlt() ? " m s. n. m." : " m");
 let hmat = null;
 // height map of the model (or of `only`) over a window of the world, seen from above: Float32Array (NaN = nothing there)
 function heights(cam, nx, nz, y0, y1, only){
@@ -723,9 +738,9 @@ function heights(cam, nx, nz, y0, y1, only){
   for (let i = 0, k = 0; i < Y.length; i++, k += 4) Y[i] = px[k + 3] ? y0 + (px[k] / 255 + px[k + 1] / 65025 + px[k + 2] / 16581375) * (y1 - y0) : NaN;
   return Y;
 }
-// pts: border clicked by the person (file coordinates). base: one of BASES (manual: baseY = metres above the lowest clicked point;
+// pts: border clicked by the person (file coordinates). base: one of BASES (custom: baseY = altitude; manual: baseY = metres above the lowest clicked point;
 // modelo: otro = {id, obj} another model of the same event, already loaded and placed by its coordinates)
-function volumeOf(pts, base = "suelo", baseY = 0, otro = null){
+function volumeOf(pts, base = "triangulate", baseY = 0, otro = null){
   const P = pts.map(W);
   let xmin = Infinity, xmax = -Infinity, zmin = Infinity, zmax = -Infinity;
   for (const p of P) { xmin = Math.min(xmin, p.x); xmax = Math.max(xmax, p.x); zmin = Math.min(zmin, p.z); zmax = Math.max(zmax, p.z); }
@@ -769,8 +784,9 @@ function volumeOf(pts, base = "suelo", baseY = 0, otro = null){
   const flat = v => () => v, mean = a => a.reduce((s, v) => s + v, 0) / a.length;
   const edgeY = []; for (let k = 2; k < edge.length; k += 3) edgeY.push(edge[k]);
   const clicked = P.flatMap(p => [p.x, p.z, p.y]);
-  let used = base, fn;
-  if (base === "suelo") { if (ring.length < 20) { used = "bajo"; fn = flat(lowY); } else { ring.sort((a, b) => a - b); fn = flat(ring[Math.floor(ring.length * 0.1)]); } }
+  let used = base, fn, nivel = null;
+  if (VolBase.METODOS[base]) { const b = VolBase.superficie(base, P.map(p => [p.x, p.z, p.y]), base === "custom" ? (baseY == null || !isFinite(baseY) ? null : yDeCota(+baseY)) : null); fn = b.fn; nivel = b.nivel; }
+  else if (base === "suelo") { if (ring.length < 20) { used = "bajo"; fn = flat(lowY); } else { ring.sort((a, b) => a - b); fn = flat(ring[Math.floor(ring.length * 0.1)]); } }
   else if (base === "plano") { fn = plane(edge); if (!fn) { used = "bordes"; fn = plane(clicked); } }
   else if (base === "bordes") fn = plane(clicked);
   else if (base === "triangulo") { fn = tin3(P) || plane(clicked); if (P.length === 3) used = "bordes"; }
@@ -790,13 +806,15 @@ function volumeOf(pts, base = "suelo", baseY = 0, otro = null){
   }
   if (!n) throw new Error("El polígono es muy pequeño.");
   if (!hit) throw new Error(base === "modelo" ? "El otro modelo no cubre esta zona (¿son del mismo lugar?)." : "No hay modelo dentro del polígono.");
-  const r = v => +v.toFixed(4), k = n / hit;   // holes in the model: filled with the average of what was measured
+  const r = v => +v.toFixed(4);   // holes in the model are not counted (cob: how much of the area has a surface)
+  let pol = 0, per = 0; P.forEach((a, i) => { const b = P[(i + 1) % P.length]; pol += (a.x - P[0].x) * (b.z - P[0].z) - (b.x - P[0].x) * (a.z - P[0].z); per += Math.hypot(b.x - a.x, b.z - a.z); });
   // the base under each clicked corner (file coordinates), to draw it
   const baseAt = p => { if (fn) return fn(p.x, p.z);
     const i = Math.round((p.x - o.x) / (di.x || 1e-9)), j = Math.round((p.z - o.z) / (dj.z || 1e-9)), v = i >= 0 && j >= 0 && i < nx && j < nz ? YO[j * nx + i] : NaN; return v === v ? v : p.y; };
   const basePts = P.map(p => content.worldToLocal(new THREE.Vector3(p.x, baseAt(p), p.z)).toArray().map(v => +v.toFixed(3)));
-  const out = {base:used, baseY:used === "manual" ? +baseY : undefined, otro:used === "modelo" ? otro.id : undefined,
-    rel:r(rel * k), cor:r(cor * k), area:r(n * cell), cob:+(hit / n).toFixed(3), alto:r(top), hondo:r(deep), basePts};
+  if (used === "suelo") nivel = fn(0, 0);
+  const out = {odm:1, base:used, cota:nivel == null ? undefined : +cotaDe(nivel).toFixed(3), baseY:used === "manual" ? +baseY : undefined, otro:used === "modelo" ? otro.id : undefined,
+    rel:r(rel), cor:r(cor), area:r(Math.abs(pol) / 2), per:r(per), cob:+(hit / n).toFixed(3), alto:r(top), hondo:r(deep), basePts};
   Object.defineProperty(out, "_ov", {value:{pts:ov, nx, side}, enumerable:false});   // not saved
   return out;
 }
@@ -850,13 +868,13 @@ function cargarOtro(m, onStep){
 let volOv = null;   // {key, mesh}
 function volOverlay(){
   const n = notas.find(x => x.id === selId && x.tipo === "volumen");
-  const key = n && showMarks ? n.id + JSON.stringify([n.puntos, n.datos?.base, n.datos?.baseY, n.datos?.otro, ajustes.arriba, ajustes.escala]) : null;
+  const key = n && showMarks ? n.id + JSON.stringify([n.puntos, n.datos?.base, n.datos?.baseY, n.datos?.base === "custom" && n.datos.cota, n.datos?.otro, ajustes.arriba, ajustes.escala]) : null;
   if (volOv?.key === key) return;
-  if (volOv) { scene.remove(volOv.mesh); volOv.mesh.geometry.dispose(); volOv.mesh.material.dispose(); volOv = null; dirty = true; }
+  if (volOv) { scene.remove(volOv.mesh); volOv.mesh.traverse(o => { o.geometry.dispose(); o.material.dispose(); }); volOv = null; dirty = true; }
   if (!key) return;
   const d = n.datos || {}, otro = d.base === "modelo" ? otrosCargados[d.otro] : null;
   if (d.base === "modelo" && !otro) return;   // the other model is not open on this screen
-  let res; try { res = volumeOf(n.puntos, d.base || "suelo", d.baseY || 0, otro ? {id:d.otro, obj:otro} : null); } catch { return; }
+  let res; try { res = volumeOf(n.puntos, d.base || "suelo", d.base === "custom" ? d.cota : d.baseY || 0, otro ? {id:d.otro, obj:otro} : null); } catch { return; }
   const {pts, nx} = res._ov, top = Math.max(0.05, res.alto, res.hondo), lift = diag / 1500, at = new Map();
   const pos = [], col = [];
   for (let k = 0; k < pts.length; k += 5) { const dd = pts[k + 3]; at.set(pts[k + 4], pos.length / 3); pos.push(pts[k], pts[k + 1] + lift, pts[k + 2]);
@@ -867,7 +885,12 @@ function volOverlay(){
     if (q % nx === nx - 1) continue; if (b != null && c != null) idx.push(a, c, b); if (b != null && c != null && e != null) idx.push(b, c, e); }
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 4)); g.setIndex(idx);
   const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({vertexColors:true, transparent:true, side:THREE.DoubleSide, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-2}));
-  mesh.renderOrder = 5; scene.add(mesh); volOv = {key, mesh}; dirty = true;
+  mesh.renderOrder = 5; scene.add(mesh);
+  // the base itself, see-through, as in WebODM's 3D view
+  const bp = []; for (let k = 0; k < pts.length; k += 5) bp.push(pts[k], pts[k + 1] - pts[k + 3], pts[k + 2]);
+  const bg = new THREE.BufferGeometry(); bg.setAttribute("position", new THREE.Float32BufferAttribute(bp, 3)); bg.setIndex(idx);
+  const bm = new THREE.Mesh(bg, new THREE.MeshBasicMaterial({color:0x5b6b7d, transparent:true, opacity:.4, side:THREE.DoubleSide, depthWrite:false})); bm.renderOrder = 4; mesh.add(bm);
+  volOv = {key, mesh}; dirty = true;
 }
 
 // small in-page dialog
@@ -895,40 +918,55 @@ function askLabel(n){
     fm => { n.texto = fm.t.value.trim(); drawMarks(); !n.local && M3D.updateNote(n.id, {texto:n.texto}).catch(e => alert("No se guardó: " + e.message)); });
 }
 const otroNombre = oid => (otrosLista || []).find(m => m.id === oid)?.nombre || "otro modelo";
-function askVolume(n){
-  const d0 = n.datos || {}, b = d0.base || "bordes", by = d0.baseY ?? 0;
-  let last = null, seq = 0;
-  const f = dialog(`<b>📦 Volumen</b><input type="text" name="t" maxlength="120" value="${esc(n.texto || "")}" placeholder="Nombre, ej.: Escombro del bloque B">
-    <div class="muted">¿Desde qué base se mide?</div>
-    ${Object.entries(BASES).map(([k]) => `<label data-b="${k}" style="display:flex;gap:8px;align-items:flex-start;margin:4px 0;line-height:1.35"${k === "modelo" ? " hidden" : ""}><input type="radio" name="b" value="${k}" ${k === b ? "checked" : ""} style="margin-top:3px"> ${BASE_HELP[k]}</label>`).join("")}
-    <label data-y style="display:flex;gap:6px;align-items:center;margin:0 0 8px 26px;flex-wrap:wrap">Altura de la base <input type="number" name="y" step="0.1" inputmode="decimal" value="${by}" style="width:80px"> m</label>
-    <label data-o style="display:flex;gap:6px;align-items:center;margin:0 0 8px 26px;flex-wrap:wrap" hidden>Comparar con <select name="o"></select></label>
-    <div data-r class="muted" style="min-height:3em"></div>
-    <div class="muted">Corte: lo que está por encima de la base (escombro, montón, material depositado). Relleno: lo que falta por debajo (hueco, hundimiento, material que se fue).</div>`,
-    fm => { if (!last) return false;
-      n.texto = fm.t.value.trim(); n.datos = last; n.valor = measure(n).v;
-      drawMarks(); if (!n.local) M3D.updateNote(n.id, {texto:n.texto, datos:n.datos, valor:n.valor}).catch(e => alert("No se guardó: " + e.message)); });
-  const out = f.querySelector("[data-r]"), sel = f.querySelector("select[name=o]");
+// like the popup of WebODM: area, perimeter, cut, fill, volume and the base, which changes everything at once and is saved
+let volPan = null;   // {id, cerrar}
+function panelVolumen(n){
+  volPan?.cerrar(); setTool("nav");
+  const d0 = n.datos || {}, b0 = d0.base || "bordes", puede = canEdit || n.local, o = document.createElement("div"); o.id = "volp";
+  const op = k => `<option value="${k}" ${k === b0 ? "selected" : ""}>${esc(BASES[k])}</option>`, vieja = !VolBase.METODOS[b0] && !["suelo", "modelo"].includes(b0);
+  o.innerHTML = `<div class="h"><span>📦</span><input name="t" maxlength="120" value="${esc(n.texto || "")}" placeholder="Nombre, ej.: Escombro del bloque B" ${puede ? "" : "disabled"}><button class="btn sm" type="button" data-x title="Cerrar">✕</button></div>
+    <div class="n" data-r></div><div class="muted" data-m></div>
+    <label>Superficie base<select name="b">${Object.keys(VolBase.METODOS).map(op).join("")}<optgroup label="Además, en este tablero">${op("suelo")}<option value="modelo" hidden disabled>${esc(BASES.modelo)}</option></optgroup>${vieja ? `<optgroup label="Medida anterior">${op(b0)}</optgroup>` : ""}</select></label>
+    <label data-y>Altitud de la base (${conAlt() ? "m s. n. m." : "m desde el cero del modelo"})<input type="number" name="y" step="0.1" inputmode="decimal" value="${b0 === "custom" ? d0.cota : ""}"></label>
+    <label data-o hidden>Comparar con<select name="o"></select></label>
+    <div class="muted" data-d></div>
+    <div class="muted"><span style="color:#d62929">■</span> corte · <span style="color:#1f70d1">■</span> relleno · <span style="color:#5b6b7d">■</span> base</div>
+    <div class="row"><button class="btn sm" type="button" data-g ${conAlt() ? "" : "hidden"}>⬇ GeoJSON</button>${puede ? `<button class="btn sm" type="button" data-rm2>🗑️ Borrar</button>` : ""}</div>`;
+  for (const ev of ["pointerdown", "pointerup", "wheel"]) o.addEventListener(ev, e => e.stopPropagation());
+  view.append(o);
+  const q = x => o.querySelector(x), sel = q("[name=b]"), otro = q("[name=o]"), y = q("[name=y]"); let seq = 0, t, tn;
+  const cerrar = () => { seq++; clearTimeout(t); if (tn) { clearTimeout(tn); nombre(); } o.remove(); if (volPan?.id === n.id) volPan = null; };
+  volPan = {id:n.id, cerrar}; q("[data-x]").onclick = cerrar;
+  const vivo = () => notas.find(x => x.id === n.id) || n;   // the list is read again when a teammate changes something
+  const nombre = () => { tn = null; const v = vivo(), tx = q("[name=t]").value.trim(); if (tx === (v.texto || "")) return; v.texto = tx; drawMarks(); if (!v.local) M3D.updateNote(v.id, {texto:tx}).catch(e => alert("No se guardó: " + e.message)); };
+  q("[name=t]").oninput = () => { clearTimeout(tn); tn = setTimeout(nombre, 800); };
+  const pinta = () => { const v = vivo(), m = measure(v), d = v.datos || {};
+    q("[data-r]").innerHTML = `<span>Área</span><b>${fmtM2(m.area)}</b>${m.per ? `<span>Perímetro</span><b>${fmtM(m.per)}</b>` : ""}<span>Corte</span><b style="color:#d62929">${fmtM3(m.rel)}</b><span>Relleno</span><b style="color:#1f70d1">${fmtM3(-m.cor || 0)}</b><span class="t">Volumen</span><b class="t">${fmtM3(m.rel - m.cor)}</b>`;
+    q("[data-m]").innerHTML = [d.cota != null && `Base a ${fmtCota(d.cota)}`, m.cob < .97 && `<span class="bad">${Math.max(1, Math.round((1 - m.cob) * 100))} % del área sin modelo (${d.odm ? "no se cuenta" : "se completó con el promedio"})</span>`].filter(Boolean).join(" · "); };
+  const campos = () => { q("[data-y]").hidden = sel.value !== "custom"; q("[data-o]").hidden = sel.value !== "modelo"; q("[data-d]").textContent = BASE_HELP[sel.value] || ""; };
   const run = async () => {
-    const my = ++seq, nb = f.b.value, ny = +String(f.y.value || 0).replace(",", ".") || 0;
-    f.querySelector("[data-y]").hidden = nb !== "manual"; f.querySelector("[data-o]").hidden = nb !== "modelo";
-    last = null; out.innerHTML = "Calculando…";
+    const my = ++seq, b = sel.value; campos(); q("[data-m]").textContent = "Calculando…";
     try {
-      let otro = null;
-      if (nb === "modelo") { const m = (otrosLista || []).find(x => x.id === sel.value); if (!m) throw new Error("Escoja el otro modelo.");
-        otro = {id:m.id, obj:await cargarOtro(m, t => { if (my === seq) out.textContent = t; })}; }
+      let om = null, cota = null;
+      if (b === "custom") { if (y.value === "") y.value = volumeOf(n.puntos, "lowest").cota.toFixed(2); cota = +y.value; }   // start from the lowest point
+      if (b === "manual") cota = d0.baseY || 0;
+      if (b === "modelo") { const m = (otrosLista || []).find(x => x.id === otro.value); if (!m) throw new Error("Escoja el otro modelo.");
+        om = {id:m.id, obj:await cargarOtro(m, x => { if (my === seq) q("[data-m]").textContent = x; })}; }
       await new Promise(r => setTimeout(r, 20)); if (my !== seq) return;
-      const v = volumeOf(n.puntos, nb, ny, otro), tmp = {...n, datos:v}, m = measure(tmp);
-      last = v;
-      out.innerHTML = `<b style="color:#c0392b">Corte ${fmtM3(m.v)}</b> · <b style="color:#1f6fb2">Relleno ${fmtM3(m.cor)}</b> · neto ${fmtM3(m.v - m.cor)}<br>área ${fmtM2(m.area)}${m.alto ? ` · altura máx. ${fmtM(m.alto)}` : ""}${m.hondo ? ` · prof. máx. ${fmtM(m.hondo)}` : ""}${v.base !== nb ? `<br>⚠ Se usó: ${BASES[v.base]}` : ""}${m.cob < 0.9 ? `<br>⚠ el modelo cubre el ${nf(m.cob * 100, 0)} % del área` : ""}`;
-    } catch (e) { if (my === seq) out.innerHTML = `<span class="bad">${esc(e.message)}</span>`; }
+      const v = vivo(), d = volumeOf(v.puntos, b, cota, om); v.datos = d; v.valor = measure(v).v; selId = v.id; drawMarks(); pinta();
+      if (d.base !== b) q("[data-m]").innerHTML += ` <span class="bad">Se usó: ${esc(BASES[d.base])}</span>`;
+      if (canEdit && !v.local) M3D.updateNote(v.id, {datos:d, valor:v.valor}).catch(e => alert("No se guardó: " + e.message));
+    } catch (e) { if (my === seq) q("[data-m]").innerHTML = `<span class="bad">⚠️ ${esc(e.message)}</span>`; }
   };
-  f.querySelectorAll("[name=b]").forEach(r => r.onchange = run); sel.onchange = run;
-  let yt; f.y.oninput = () => { clearTimeout(yt); yt = setTimeout(run, 400); };
-  otrosModelos().then(ls => { if (!ls.length || !f.isConnected) return;
-    sel.innerHTML = ls.map(m => `<option value="${esc(m.id)}">${esc(m.nombre)}</option>`).join(""); if (d0.otro) sel.value = d0.otro;
-    f.querySelector("[data-b=modelo]").hidden = false; if (b === "modelo") run(); });
-  if (b !== "modelo") run();
+  sel.onchange = otro.onchange = run; y.oninput = () => { clearTimeout(t); t = setTimeout(run, 500); };
+  q("[data-g]").onclick = () => { const v = vivo(), m = measure(v);
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(VolBase.geojson(v.puntos.map(p => { const g = geoOf(p); return [+g.lon.toFixed(8), +g.lat.toFixed(8)]; }),
+      {area:m.area, perimetro:m.per, corte:m.rel, relleno:m.cor, base:BASES[m.base] || m.base, nivel:v.datos?.cota}, v.texto), null, 1)], {type:"application/geo+json"}));
+    a.download = "volumen.geojson"; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 6e4); };
+  if (q("[data-rm2]")) q("[data-rm2]").onclick = () => $(`#list [data-rm="${CSS.escape(n.id)}"]`)?.click();
+  otrosModelos().then(ls => { if (!ls.length || !o.isConnected) return; const p = sel.querySelector("[value=modelo]"); p.hidden = p.disabled = false;
+    otro.innerHTML = ls.map(m => `<option value="${esc(m.id)}">${esc(m.nombre)}</option>`).join(""); if (d0.otro) otro.value = d0.otro; if (b0 === "modelo") { sel.value = "modelo"; campos(); } });
+  campos(); pinta();
 }
 function askScale(a, b){
   const d = W(a).distanceTo(W(b));
@@ -986,6 +1024,7 @@ function drawMarks(){
     $("#labels").append(el); labels.push({el, p:at});
   }
   drawTemp(); renderList(); volOverlay(); dirty = true;
+  if (volPan && !notas.some(n => n.id === volPan.id)) volPan.cerrar();
 }
 let temp = null;
 function drawTemp(){
@@ -1029,7 +1068,7 @@ function renderList(){
     if (!confirm("¿Borrar esta marca para todo el equipo?")) return;
     notas = notas.filter(x => x !== n); drawMarks();
     try { await M3D.removeNote(n.id); } catch (e) { notas.push(n); drawMarks(); alert("No se pudo borrar: " + e.message); } });
-  ul.querySelectorAll("[data-ed]").forEach(b => b.onclick = () => { const n = notas.find(x => x.id === b.dataset.ed); if (n) n.tipo === "nota" ? askNote(null, n) : n.tipo === "volumen" ? askVolume(n) : askLabel(n); });
+  ul.querySelectorAll("[data-ed]").forEach(b => b.onclick = () => { const n = notas.find(x => x.id === b.dataset.ed); if (n) n.tipo === "nota" ? askNote(null, n) : n.tipo === "volumen" ? (selId = n.id, drawMarks(), panelVolumen(n)) : askLabel(n); });
 }
 $("#showmarks").onclick = () => { showMarks = !showMarks; $("#showmarks").style.opacity = showMarks ? 1 : .5; drawMarks(); };
 $("#sidemin").onclick = () => { $("#side").classList.toggle("min"); setTimeout(resize, 50); };
@@ -1122,7 +1161,7 @@ $("#vshot").onclick = async () => {
   finally { b.disabled = false; dirty = true; }
 };
 
-window.addEventListener("keydown", e => { if (e.key === "Escape") setTool("nav"); if (e.key === "Enter" && MULTI[tool]) finishArea(); });
+window.addEventListener("keydown", e => { if (e.key === "Escape") setTool("nav"); if (e.key === "Enter" && MULTI[tool] && picks.length) finishArea(); });
 start();
 </script>
 </body>
