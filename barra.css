@@ -1,0 +1,15 @@
+/* The same top bar on the inner pages: "← Tablero" always first on the left, red with the navy edge, finger-sized buttons
+   on touch. Loaded after each page's own <style>. The tablero has its own (tablero.css). */
+header{background:var(--red,#c8102e)!important;color:#fff;border-bottom:4px solid #0b2a5b;gap:8px 10px}
+header h1,header h1 small{color:#fff!important}
+header h1 small,header .sub{color:#ffe3e6!important;opacity:1}
+header a[href^="index.html"]{order:-1;display:inline-flex;align-items:center;flex:none;padding:6px 12px;border:1px solid #ffffff8c;border-radius:8px;background:#ffffff26;color:#fff;font-weight:600;text-decoration:none;white-space:nowrap}
+header a[href^="index.html"]:hover,header .btn:not(.solid):hover{background:#ffffff40}
+/* Simulación: the list of events */
+header .evs a{color:#fff}header .evs a:hover{background:#ffffff26}
+header .evs a[aria-current]{background:#fff;color:#9e0b23}
+:is(button,a,input,select,summary,textarea):focus-visible{outline:3px solid #2f7de1;outline-offset:2px}
+header :is(button,a):focus-visible{outline-color:#fff}
+@media (min-width:901px){header:has(.evs){flex-wrap:nowrap!important}header:has(.evs) h1{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}header .evs{flex:none!important}}
+@media (pointer:coarse){header a[href^="index.html"],header .btn{min-height:40px}header .evs a{padding:9px 11px}}
+@media (max-width:600px){header .t{flex:1 1 36%!important;min-width:0!important}header .sub{display:none}header:has(>h1)>h1{flex:1 1 55%;min-width:0}}

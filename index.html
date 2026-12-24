@@ -17,7 +17,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Cruz Roja Tolima">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
@@ -704,6 +704,7 @@ body.sprint #shbar{display:flex} #shbar b{margin-right:auto} #shbar .btn[aria-pr
   #archdlg input[type=search]{min-width:0}
 }
 </style>
+<link rel="stylesheet" href="tablero.css?v=1">
 </head>
 <body>
 <div class="wrap">
@@ -722,51 +723,72 @@ body.sprint #shbar{display:flex} #shbar b{margin-right:auto} #shbar .btn[aria-pr
       <div>
         <h1>Sistema de Monitoreo Cruz Roja Seccional Tolima</h1>
         <div class="sub">Estaciones del IDEAM, sismos, movimientos en masa, satélite y pronósticos para el Tolima</div>
-        <div class="avail" id="avail"></div>
       </div>
     </div>
     <div class="controls">
+      <button class="btn" id="refresh"><span aria-hidden="true">↻</span> <span class="tx">Actualizar</span></button>
       <button class="btn loginbtn" id="loginbtn" type="button" hidden>🔐 Ingresar</button>
-      <button class="btn" id="refresh">Actualizar</button>
-      <button class="btn" id="alertbtn" type="button" aria-haspopup="dialog">🔔 Recibir alertas</button>
-      <button class="btn new" id="sendalertbtn" type="button" aria-haspopup="dialog" hidden>📣 Enviar alerta</button>
-      <button class="btn" id="histalertbtn" type="button" aria-haspopup="dialog" hidden title="Cuentas con permiso de Historial de alertas">🕘 Historial de alertas</button>
-      <button class="btn" id="vehbtn" type="button" aria-haspopup="dialog" hidden>🚑 Vehículos</button>
-      <button class="btn" id="mivehbtn" type="button" hidden>🚑 Mi vehículo</button>
       <button class="btn new" type="button" data-newinc hidden>＋ Emergencia</button>
-      <button class="btn" id="sharebtn" type="button" aria-haspopup="dialog" hidden>🗺️ Mapa para compartir</button>
-      <button class="btn" id="archbtn" type="button" aria-haspopup="dialog" hidden>📁 Mapas guardados</button>
-      <a class="btn" href="calendario.html">📅 Calendario</a>
-      <a class="btn" id="planbtn" href="operativo.html" hidden title="En prueba: solo administradores">🧭 Planificación</a>
-      <a class="btn" id="incmonbtn" href="incendios.html" hidden title="Monitoreo de incendios con focos NASA FIRMS (en prueba: solo administradores)">🔥 Incendios</a>
-      <a class="btn" id="fuegobtn" href="ubicar-fuego.html?v=11" hidden title="Ubicar un incendio, deslizamiento u otra emergencia vista a lo lejos con la línea de visión (en prueba: solo administradores)">🔭 Ubicar a distancia</a>
-      <a class="btn" id="sis3dbtn" href="sismos3d.html" hidden title="Los sismos del Tolima en 3D, a la profundidad donde empezaron: datos del SGC y del USGS (en prueba: solo administradores)">🌎 Sismos en 3D</a>
-      <a class="btn" id="machbtn" href="mapa-machin.html" hidden title="Mapa de amenaza volcánica del volcán Cerro Machín, segunda versión (SGC, 2026), con su memoria (en prueba: solo administradores)">🌋 Amenaza Machín</a>
-      <a class="btn" id="simbtn" href="simulacion.html" hidden title="Repetición con datos reales: avenida torrencial del Combeima (2021), inundación de Montería (2026) e incendios forestales de Natagaima (2024) y San Luis (2026). En prueba: solo administradores">🎬 Simulación</a>
-      <a class="btn" id="ninobtn" href="el-nino.html" hidden title="Qué municipios se secan más con El Niño: lluvia, SPI, temperatura, humedad del suelo, NDVI y agricultura desde 1981 (en prueba: solo administradores)">🌡️ El Niño</a>
-      <a class="btn" id="aguasbtn" href="aguas-rapidas.html" hidden title="Río animado para enseñar rescate en aguas vivas: remansos, olas, V, coladeras y técnicas, con caudal y velocidad que se cambian (en prueba: solo administradores)">🛟 Aguas vivas</a>
-      <a class="btn" id="permbtn" href="permisos.html" hidden title="Solo el administrador principal">🔑 Permisos</a>
-      <a class="btn" id="convbtn" href="convocatorias.html" hidden title="En prueba: solo el administrador principal">📰 Convocatorias</a>
-      <a class="btn" id="pronbtn" href="pronosticos.html" hidden title="En prueba: solo el administrador principal">🔮 Pronósticos</a>
-      <a class="btn" id="vivobtn" href="ibague-vivo.html?v=2026-12-22d" hidden title="En prueba: solo el administrador principal">🏙️ Ibagué Vivo</a>
-      <a class="btn" id="anbtn" href="analisis.html?v=7" hidden title="En prueba: solo cuentas autorizadas">📊 Análisis</a>
-      <a class="btn" id="vigbtn" href="vigias.html" hidden title="En prueba: acceso restringido"><svg class="wt" viewBox="0 0 24 24" width="1.1em" height="1.1em" aria-hidden="true" style="vertical-align:-.18em;flex:none"><rect x="7" y="0.8" width="2.4" height="7.5" rx="1.2" fill="currentColor"/><rect x="12.6" y="4.2" width="2.6" height="3.4" rx=".6" fill="currentColor"/><rect x="3.4" y="11" width="2" height="5.5" rx=".7" fill="currentColor"/><path fill="currentColor" fill-rule="evenodd" d="M7.5 7h7A2.5 2.5 0 0 1 17 9.5v11a2.5 2.5 0 0 1-2.5 2.5h-7A2.5 2.5 0 0 1 5 20.5v-11A2.5 2.5 0 0 1 7.5 7zM7.6 9.6h6.8v4H7.6zM7.6 15.4h6.8v1.1H7.6zM7.6 17.6h6.8v1.1H7.6zM7.6 19.8h6.8v1.1H7.6z"/></svg> Vigías</a>
     </div>
+    <!-- the menu: a strip of drop-down groups on a computer, a full sheet opened from the bottom bar on a phone (tablero.js) -->
+    <nav class="menu" id="menu" aria-label="Menú principal">
+      <div class="mg solo"><div class="mgp"><a data-d="Actividades y turnos" class="btn" href="calendario.html">📅 Calendario</a></div></div>
+      <div class="mg"><button type="button" class="mgt" aria-expanded="false">Operación</button><div class="mgp">
+        <a data-d="Mapa y plan de un operativo" class="btn" id="planbtn" href="operativo.html" hidden title="En prueba: solo administradores">🧭 Planificación</a>
+        <a data-d="Focos de calor y perímetros" class="btn" id="incmonbtn" href="incendios.html" hidden title="Monitoreo de incendios con focos NASA FIRMS (en prueba: solo administradores)">🔥 Incendios</a>
+        <a data-d="Hallar una emergencia vista a lo lejos" class="btn" id="fuegobtn" href="ubicar-fuego.html?v=11" hidden title="Ubicar un incendio, deslizamiento u otra emergencia vista a lo lejos con la línea de visión (en prueba: solo administradores)">🔭 Ubicar a distancia</a>
+        <button data-d="Ubicación, predeberes e informes" class="btn" id="vehbtn" type="button" aria-haspopup="dialog" hidden>🚑 Vehículos</button>
+        <button data-d="Panel del conductor" class="btn" id="mivehbtn" type="button" hidden>🚑 Mi vehículo</button>
+        <a data-d="Reportes por radio" class="btn" id="vigbtn" href="vigias.html" hidden title="En prueba: acceso restringido"><svg class="wt" viewBox="0 0 24 24" width="1.1em" height="1.1em" aria-hidden="true" style="vertical-align:-.18em;flex:none"><rect x="7" y="0.8" width="2.4" height="7.5" rx="1.2" fill="currentColor"/><rect x="12.6" y="4.2" width="2.6" height="3.4" rx=".6" fill="currentColor"/><rect x="3.4" y="11" width="2" height="5.5" rx=".7" fill="currentColor"/><path fill="currentColor" fill-rule="evenodd" d="M7.5 7h7A2.5 2.5 0 0 1 17 9.5v11a2.5 2.5 0 0 1-2.5 2.5h-7A2.5 2.5 0 0 1 5 20.5v-11A2.5 2.5 0 0 1 7.5 7zM7.6 9.6h6.8v4H7.6zM7.6 15.4h6.8v1.1H7.6zM7.6 17.6h6.8v1.1H7.6zM7.6 19.8h6.8v1.1H7.6z"/></svg> Vigías</a>
+      </div></div>
+      <div class="mg"><button type="button" class="mgt" aria-expanded="false">Alertas</button><div class="mgp">
+        <button data-d="Avisos en este celular o computador" class="btn" id="alertbtn" type="button" aria-haspopup="dialog">🔔 Recibir alertas</button>
+        <button data-d="Avisar a todos los suscritos" class="btn new" id="sendalertbtn" type="button" aria-haspopup="dialog" hidden>📣 Enviar alerta</button>
+        <button data-d="Qué se envió y cuándo" class="btn" id="histalertbtn" type="button" aria-haspopup="dialog" hidden title="Cuentas con permiso de Historial de alertas">🕘 Historial de alertas</button>
+      </div></div>
+      <div class="mg"><button type="button" class="mgt" aria-expanded="false">Mapas</button><div class="mgp">
+        <button data-d="Crear un mapa y enviarlo por enlace" class="btn" id="sharebtn" type="button" aria-haspopup="dialog" hidden>🗺️ Mapa para compartir</button>
+        <button data-d="Mapas que ya creó el equipo" class="btn" id="archbtn" type="button" aria-haspopup="dialog" hidden>📁 Mapas guardados</button>
+        <a data-d="La ciudad en 3D" class="btn" id="vivobtn" href="ibague-vivo.html?v=2026-12-22d" hidden title="En prueba: solo el administrador principal">🏙️ Ibagué Vivo</a>
+      </div></div>
+      <div class="mg"><button type="button" class="mgt" aria-expanded="false">Amenazas y análisis</button><div class="mgp">
+        <a data-d="Población y edificaciones por área" class="btn" id="anbtn" href="analisis.html?v=7" hidden title="En prueba: solo cuentas autorizadas">📊 Análisis</a>
+        <a data-d="Modelos de lluvia comparados" class="btn" id="pronbtn" href="pronosticos.html" hidden title="En prueba: solo el administrador principal">🔮 Pronósticos</a>
+        <a data-d="Municipios más expuestos a la sequía" class="btn" id="ninobtn" href="el-nino.html" hidden title="Qué municipios se secan más con El Niño: lluvia, SPI, temperatura, humedad del suelo, NDVI y agricultura desde 1981 (en prueba: solo administradores)">🌡️ El Niño</a>
+        <a data-d="Mapa oficial del SGC, 2026" class="btn" id="machbtn" href="mapa-machin.html" hidden title="Mapa de amenaza volcánica del volcán Cerro Machín, segunda versión (SGC, 2026), con su memoria (en prueba: solo administradores)">🌋 Amenaza Machín</a>
+        <a data-d="A la profundidad donde empezaron" class="btn" id="sis3dbtn" href="sismos3d.html" hidden title="Los sismos del Tolima en 3D, a la profundidad donde empezaron: datos del SGC y del USGS (en prueba: solo administradores)">🌎 Sismos en 3D</a>
+      </div></div>
+      <div class="mg"><button type="button" class="mgt" aria-expanded="false">Simulación</button><div class="mgp">
+        <a data-d="Emergencias reales, paso a paso" class="btn" id="simbtn" href="simulacion.html" hidden title="Repetición con datos reales: avenida torrencial del Combeima (2021), inundación de Montería (2026) e incendios forestales de Natagaima (2024) y San Luis (2026). En prueba: solo administradores">🎬 Simulación</a>
+        <a data-d="Río animado para enseñar rescate" class="btn" id="aguasbtn" href="aguas-rapidas.html" hidden title="Río animado para enseñar rescate en aguas vivas: remansos, olas, V, coladeras y técnicas, con caudal y velocidad que se cambian (en prueba: solo administradores)">🛟 Aguas vivas</a>
+      </div></div>
+      <div class="mg"><button type="button" class="mgt" aria-expanded="false">Administración</button><div class="mgp">
+        <a data-d="Quién puede hacer qué" class="btn" id="permbtn" href="permisos.html" hidden title="Solo el administrador principal">🔑 Permisos</a>
+        <a data-d="Recursos y proyectos abiertos" class="btn" id="convbtn" href="convocatorias.html" hidden title="En prueba: solo el administrador principal">📰 Convocatorias</a>
+      </div></div>
+      <div class="saltos"><button type="button" data-ir="incidents">Emergencias</button><button type="button" data-ir="map">Mapa</button><button type="button" data-ir="estaciones">Estaciones</button></div>
+    </nav>
   </header>
 
   <div class="status" id="status">Cargando datos…</div>
 
-  <section class="kpis" id="kpis"></section>
+  <section class="panel estado" id="estado" aria-label="Estado del Tolima en este momento">
+    <div class="kpis" id="kpis"></div>
+    <details class="rios" id="rios" open>
+      <summary><span id="riostit">Ríos con umbral de alerta del IDEAM</span></summary>
+      <div class="miras" id="miras"></div>
+    </details>
+  </section>
 
   <section class="panel" id="incidents">
     <div class="detail-head">
       <h2>Emergencias <span class="sub" id="inccount"></span> <button type="button" class="info" data-info="incidentes" aria-label="Cómo funcionan las emergencias">i</button></h2>
       <div class="hist-controls">
+        <div class="incexport legend" id="incexport" hidden></div>
         <select id="incfilt" aria-label="Qué emergencias mostrar"><option value="abiertos">Abiertas</option><option value="todos">Todas</option></select>
         <button class="btn redbtn" type="button" data-newinc hidden>＋ Registrar emergencia</button>
       </div>
     </div>
-    <div class="incexport legend" id="incexport" hidden></div>
     <div class="inclist" id="inclist"><p class="sub">Cargando emergencias…</p></div>
   </section>
 
@@ -799,18 +821,25 @@ body.sprint #shbar{display:flex} #shbar b{margin-right:auto} #shbar .btn[aria-pr
       <div class="legend" id="climainfo" hidden></div>
       <div class="legend" id="bosqueinfo" hidden></div>
     </div>
-    <div class="panel">
-      <h2>Estaciones</h2>
-      <div class="tablewrap">
+    <div class="panel" id="estaciones">
+      <h2>Estaciones <span class="sub" id="stcount"></span></h2>
+      <div class="stfil"><input type="search" id="stq" placeholder="Buscar estación o municipio" aria-label="Buscar estación o municipio" autocomplete="off">
+        <div class="chips" id="stchips" role="group" aria-label="Qué estaciones mostrar"></div></div>
+      <div class="tablewrap" tabindex="0" role="region" aria-label="Tabla de estaciones">
         <table id="tbl">
           <thead><tr>
-            <th data-k="name">Estación</th><th data-k="mun">Municipio</th><th data-k="last">Último dato</th><th data-k="nvars">Datos</th>
-            <th data-k="rain"><svg class="ic rain"><use href="#i-rain"/></svg>Lluvia (mm)</th><th data-k="temp"><svg class="ic temp"><use href="#i-temp"/></svg>Temp (°C)</th>
-            <th data-k="hum"><svg class="ic hum"><use href="#i-hum"/></svg>HR (%)</th><th data-k="wind"><svg class="ic wind"><use href="#i-wind"/></svg>Viento (m/s)</th><th data-k="level"><svg class="ic level"><use href="#i-level"/></svg>Nivel río (m)</th><th data-k="src">Proveedor</th>
+            <th><button type="button" data-k="name">Estación</button> <button type="button" data-k="mun">Municipio</button></th>
+            <th><button type="button" data-k="rain"><svg class="ic rain"><use href="#i-rain"/></svg>Lluvia<small>mm</small></button></th>
+            <th><button type="button" data-k="temp"><svg class="ic temp"><use href="#i-temp"/></svg>Temp.<small>°C</small></button></th>
+            <th><button type="button" data-k="hum"><svg class="ic hum"><use href="#i-hum"/></svg>Humedad<small>%</small></button></th>
+            <th><button type="button" data-k="wind"><svg class="ic wind"><use href="#i-wind"/></svg>Viento<small>m/s</small></button></th>
+            <th><button type="button" data-k="level"><svg class="ic level"><use href="#i-level"/></svg>Río<small>m</small></button></th>
+            <th><button type="button" data-k="last">Último dato</button></th><th><button type="button" data-k="nvars">Datos</button></th><th><button type="button" data-k="src">Proveedor</button></th>
           </tr></thead>
           <tbody></tbody>
         </table>
       </div>
+      <div class="avail" id="avail"></div>
     </div>
   </section>
 
@@ -891,6 +920,7 @@ body.sprint #shbar{display:flex} #shbar b{margin-right:auto} #shbar .btn[aria-pr
     <div class="sub" id="csrc" style="margin-top:6px"></div>
   </section>
 
+  <details class="panel fuentes" id="fuentes"><summary>Fuentes, métodos y límites de los datos</summary>
   <p class="note">
     Fuente: IDEAM, “Datos Hidrometeorológicos Crudos – Red de Estaciones IDEAM” en
     <a href="https://www.datos.gov.co/Ambiente-y-Desarrollo-Sostenible/Precipitaci-n/s54a-sgyg" target="_blank" rel="noopener">datos.gov.co</a>
@@ -929,6 +959,7 @@ body.sprint #shbar{display:flex} #shbar b{margin-right:auto} #shbar .btn[aria-pr
     Los radares del IDEAM no se pueden mostrar directamente: el IDEAM publica sus datos de radar como archivos crudos en
     <a href="https://registry.opendata.aws/ideam-radares/" target="_blank" rel="noopener">AWS Open Data</a>, no como imágenes para un mapa web.
   </p>
+  </details>
 </div>
 
 <script>
@@ -1031,7 +1062,8 @@ function initIncidents(map, ctrl){
     html:pinSvg(color, mark)});
   // legend of the estados, in the Eventos panel and under the map while the layer is on
   const legHtml = `<span class="inclegend"><b>Emergencias:</b> ${Object.entries(PIN).map(([k, c]) => `<span>${pinSvg(c, "#fff", 18, 22)} ${INC_ESTADOS[k]}</span>`).join("")}<span class="pracleg" hidden>${pinSvg(PRAC, "P", 18, 22)} Práctica (solo equipo)</span></span><span class="inclegend"><b>Afectaciones:</b> ${INC_AFECT_ICONOS.map(x => `<span>${x.e} ${x.t}</span>`).join("")}</span>`;
-  const leg1 = document.createElement("div"); leg1.className = "legend"; leg1.innerHTML = legHtml; list.before(leg1);
+  const leg1 = document.createElement("div"); leg1.className = "legend"; leg1.innerHTML = legHtml;
+  const legBox = document.createElement("details"); legBox.className = "incley"; legBox.innerHTML = "<summary>Qué significan los íconos</summary>"; legBox.append(leg1); list.after(legBox);
   const leg2 = document.getElementById("incinfo"); leg2.innerHTML = legHtml;
   layer.on("add", () => leg2.hidden = false); layer.on("remove", () => leg2.hidden = true); leg2.hidden = !map.hasLayer(layer);
   const afect = a => IncUtil.afect(Object.fromEntries(Object.entries(a || {}).filter(([, v]) => v)));
@@ -1086,6 +1118,8 @@ function initIncidents(map, ctrl){
     byId = {}; layer.clearLayers();
     const upsBy = {}; for (const u of ups) (upsBy[u.incId] ??= []).push(u);   // newest first
     const show = filt.value === "todos" ? incs : incs.filter(i => i.estado !== "cerrado");
+    // open emergencias (not the practice ones) for the "Estado" panel
+    const ab = incs.filter(i => i.estado !== "cerrado" && !i.practica); window.INC_ABIERTAS = ab.length; window.INC_ACTIVAS = ab.filter(i => i.estado !== "controlado").length; dispatchEvent(new Event("sat:emergencias"));
     cnt.textContent = incs.length ? `${show.length} de ${incs.length}` : "";
     if (!show.length) { list.innerHTML = `<p class="sub">${incs.length ? "No hay emergencias abiertas. Elija “Todas” para ver las cerradas." : `Aún no hay emergencias registradas${IncStore.remote ? "" : " en este dispositivo"}. Use “Registrar emergencia” para agregar la primera.`}</p>`; return; }
     const cards = [];
@@ -1520,13 +1554,13 @@ function setStatus(html){ document.getElementById("status").innerHTML = html; }
 function renderStatus(){
   const ageH = (Date.now() - latest.getTime())/3600e3;
   const cls = ageH < 3 ? "ok" : ageH < 30 ? "warn" : "bad";
-  const age = ageH < 48 ? `hace ${Math.round(ageH)} h` : `hace ${Math.round(ageH/24)} días`;
+  const age = ageH < 1 ? `hace ${Math.max(0, Math.round(ageH*60))} min` : ageH < 48 ? `hace ${Math.round(ageH)} h` : `hace ${Math.round(ageH/24)} días`;
   const now = fmtDMY(new Date());
   const off = tolSt().filter(s => s.status === "off").length;
   const al = alertSummary();
   const worst = ["roja","naranja","amarilla"].find(k => al[k].length);
   const alPill = worst ? `<span class="pill alert al-${worst}">${ALERTS[worst]} de nivel: ${al[worst].map(u => esc(u.name)).join(", ")}</span>`
-    : `<span class="pill ok">Ningún río sobre umbral de alerta IDEAM</span>`;
+    : "";
   setStatus(`${DG_ERR ? `<span class="pill bad">⚠️ ${DG_ERR}</span> ` : ""}<span class="pill ${cls}">Último dato publicado: ${fmtDMY(latest)} (${age})</span> ${alPill}
     <span>${tolSt().length - off} estaciones transmitiendo · <b class="offtxt">${off} sin transmisión</b></span>
     ${fewsPill()}
@@ -1576,31 +1610,53 @@ async function loadDry(){
     DRY.n = ev.length; DRY.ok = true; DRY.at = Date.now(); DRY.err = "";
   } catch (e) { DRY.err = "no se pudo calcular"; }
 }
+const CON_LLUVIA = s => s.rain != null && s.rain >= 1;
 function renderKpis(){
   const lbl = hours === 168 ? "7 días" : hours + " h";
   const tr = topRain(), rep = reporting();
   const withT = stations.filter(s => s.temp != null && s.status !== "odd");
   const tmax = withT.reduce((a,b) => !a || b.temp > a.temp ? b : a, null);
   const tmin = withT.reduce((a,b) => !a || b.temp < a.temp ? b : a, null);
-  const rainy = rep.filter(s => s.rain >= 1).length;
+  const rainy = rep.filter(CON_LLUVIA).length;
   const off = tolSt().filter(s => s.status === "off").length;
+  const inc = window.INC_ABIERTAS, drop = hours === 24 && tr ? triSvg(rbin(tr.rain).color, 20, tr.rain ? "#0b2a5b" : "#8a97a8", 1.2) : "";
+  // [label, value, detail, where a tap leads: "id:<station>" or "f:<table filter>", class]
   const k = [
-    ["Lluvia máxima " + lbl, fmt(tr?.rain) + " mm", tr ? `${tr.name}, ${tr.mun}` : ""],
-    ["Estaciones con lluvia", `${rainy} / ${rep.length}`, "≥ 1 mm en la ventana"],
-    ["Sin transmisión", `${off} / ${tolSt().length}`, `sin datos en las últimas ${OFF_H} h`],
-    ["Sin lluvia 15 días o más " + infoBtn("secas", "días sin lluvia"), DRY.ok ? `${DRY.d15.length} / ${DRY.n}` : "…",
-      DRY.ok ? dryNames(DRY.d15) : DRY.err || "calculando…"],
-    ["Sin lluvia 30 días o más " + infoBtn("secas", "días sin lluvia"), DRY.ok ? `${DRY.d30.length} / ${DRY.n}` : "…",
-      DRY.ok ? dryNames(DRY.d30) : DRY.err || "calculando…"],
-    (() => { const a = alertSummary(), n = a.roja.length + a.naranja.length + a.amarilla.length;
-      return ["Ríos en alerta (IDEAM)", `${n} / ${Object.keys(UMB).length}`,
-        `${a.roja.length} roja · ${a.naranja.length} naranja · ${a.amarilla.length} amarilla · ${a.na.length} sin dato`]; })(),
-    ["Temp. más alta (último dato)", tmax ? fmt(tmax.temp) + " °C" : "—", tmax ? `${tmax.name}, ${tmax.mun}` : ""],
-    ["Temp. más baja (último dato)", tmin ? fmt(tmin.temp) + " °C" : "—", tmin ? `${tmin.name}, ${tmin.mun}` : ""],
+    ["Emergencias abiertas", inc == null ? "…" : inc, inc ? (window.INC_ACTIVAS ? `${window.INC_ACTIVAS} ${window.INC_ACTIVAS === 1 ? "activa" : "activas"}${inc > window.INC_ACTIVAS ? `, ${inc - window.INC_ACTIVAS} ${inc - window.INC_ACTIVAS === 1 ? "controlada" : "controladas"}` : ""}` : "todas controladas") : inc === 0 ? "ninguna en este momento" : "cargando…", "ir:incidents", window.INC_ACTIVAS ? "urge" : ""],
+    ["Lluvia máxima " + lbl, `${drop}${fmt(tr?.rain)} <small>mm</small>`, tr ? `${stName(tr.name)}, ${stName(tr.mun)}` : "", tr ? "id:" + tr.id : ""],
+    ["Estaciones con lluvia", `${rainy} <small>de ${rep.length}</small>`, "1 mm o más en la ventana", "f:lluvia"],
+    ["Sin transmisión", `${off} <small>de ${tolSt().length}</small>`, `sin datos en las últimas ${OFF_H} h`, "f:off"],
+    ["Sin lluvia 15 días o más " + infoBtn("secas", "días sin lluvia"), DRY.ok ? `${DRY.d15.length} <small>de ${DRY.n}</small>` : DRY.err ? "—" : "…",
+      DRY.ok ? dryNames(DRY.d15) : DRY.err || "calculando…", DRY.ok && DRY.d15.length ? "f:d15" : ""],
+    ["Sin lluvia 30 días o más " + infoBtn("secas", "días sin lluvia"), DRY.ok ? `${DRY.d30.length} <small>de ${DRY.n}</small>` : DRY.err ? "—" : "…",
+      DRY.ok ? dryNames(DRY.d30) : DRY.err || "calculando…", DRY.ok && DRY.d30.length ? "f:d30" : ""],
+    ["Temp. más alta, último dato", tmax ? `${fmt(tmax.temp)} <small>°C</small>` : "—", tmax ? `${stName(tmax.name)}, ${stName(tmax.mun)}` : "", tmax ? "id:" + tmax.id : ""],
+    ["Temp. más baja, último dato", tmin ? `${fmt(tmin.temp)} <small>°C</small>` : "—", tmin ? `${stName(tmin.name)}, ${stName(tmin.mun)}` : "", tmin ? "id:" + tmin.id : ""],
   ];
-  document.getElementById("kpis").innerHTML = k.map(([l,v,d]) =>
-    `<div class="kpi"><div class="l">${l}</div><div class="v">${v}</div><div class="d">${esc(d)}</div></div>`).join("");
+  document.getElementById("kpis").innerHTML = k.map(([l,v,d,go,c]) =>
+    `<div class="kpi ${c || ""}"><div class="l">${l}</div><div class="v">${v}</div><div class="d" title="${esc(d)}">${esc(d)}</div>${go ? `<button type="button" class="kgo" data-go="${esc(go)}" aria-label="Ver: ${esc(l.replace(/<.*/, "").trim())}"></button>` : ""}</div>`).join("");
+  renderMiras();
 }
+// The rivers with official IDEAM thresholds, each drawn as the staff gauge ("mira") read at the station:
+// drawn to scale from 0 m, with the three thresholds marked, so it shows how close the water is to each one.
+function renderMiras(){
+  const a = alertSummary(), all = Object.values(a).flat(), n = a.roja.length + a.naranja.length + a.amarilla.length, na = a.na.length;
+  const parts = ["roja","naranja","amarilla"].filter(k => a[k].length).map(k => `${a[k].length} en ${k}`);
+  document.getElementById("riostit").innerHTML = (n ? `<b class="al">Ríos en alerta: ${parts.join(", ")}</b>` : na === all.length ? "<b>Ríos: sin dato de nivel</b>" : "<b>Ningún río sobre el umbral de alerta</b>")
+    + ` <span>${all.length} estaciones con umbral del IDEAM${na ? `, ${na} sin dato en las últimas ${OFF_H} h` : ""}</span>`;
+  const box = document.getElementById("rios"); if (n && !box.open) box.open = true;
+  const ord = {roja:0, naranja:1, amarilla:2, verde:3, na:4};
+  document.getElementById("miras").innerHTML = all.sort((x, y) => ord[x.alert] - ord[y.alert] || (y.level ?? 0)/y.a - (x.level ?? 0)/x.a).map(u => {
+    const top = u.r * 1.08, pc = v => Math.max(0, Math.min(100, v / top * 100)).toFixed(1);
+    const st = stations.find(s => sid(s.id) === u.id), t = u.t ? toDate(u.t) : null;
+    const next = u.alert === "verde" ? `faltan ${fmt(u.a - u.level, 1)} m para amarilla` : u.alert === "na" ? "sin dato" : ALERTS[u.alert].toLowerCase();
+    return `<button type="button" class="mira ${u.alert}"${st ? ` data-go="id:${esc(st.id)}"` : " disabled"} title="${esc(`${u.name} (${u.mun}), río ${u.rio}. Umbrales del IDEAM: amarilla ${fmt(u.a,2)} m, naranja ${fmt(u.n,2)} m, roja ${fmt(u.r,2)} m${t ? `. Lectura: ${fmtDMY(t)}` : ""}`)}">
+      <span class="regla" aria-hidden="true" style="--a:${pc(u.a)}%;--n:${pc(u.n)}%;--r:${pc(u.r)}%"><i style="height:${u.level == null ? 0 : pc(u.level)}%"></i></span>
+      <span class="mt"><b>${esc(u.rio)}</b><span class="lu">${esc(u.name)}</span><span class="nv">${u.level == null ? "—" : fmt(u.level, 2) + " m"}</span><span class="fa">${esc(next)}</span></span></button>`; }).join("");
+}
+// station and municipio names as IDEAM writes them, without the block capitals (display only)
+const stName = s => { const t = String(s ?? ""); return t.toLowerCase().replace(/(^|[\s(\-./])(\p{L})/gu, (m, a, b) => a + b.toUpperCase())
+  .replace(/ (De|Del|La|Las|Los|El|Y|En)(?= )/g, m => m.toLowerCase()).replace(/\bAut\b/g, "AUT"); };
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 
 // Rain accumulated over the last 24 h (mm), same five classes, drawn as raindrops on a white-to-navy ramp
@@ -5090,7 +5146,7 @@ function initLluvia3D(map, capa){
   const ctl = L.control({position:"topleft"});
   ctl.onAdd = () => {
     const d = L.DomUtil.create("div", "leaflet-bar l3d"), a = L.DomUtil.create("a", "", d);
-    a.href = "#"; a.setAttribute("role", "button"); a.textContent = "3D"; a.style.cssText = "font:700 13px var(--sans);width:auto;padding:0 7px";
+    a.href = "#"; a.setAttribute("role", "button"); a.textContent = "3D"; a.style.cssText = "font-weight:700;font-size:13px;width:auto;padding:0 7px";
     a.title = "Lluvia en 3D: estaciones, lluvia por satélite, pronóstico, nubes GOES, rayos y cuencas sobre el relieve"; a.setAttribute("aria-label", a.title);
     L.DomEvent.disableClickPropagation(d);
     L.DomEvent.on(a, "click", e => { L.DomEvent.preventDefault(e);
@@ -5356,14 +5412,34 @@ function renderMap(){
 }
 
 const sortVal = (s, k) => k === "src" ? (s.src || "IDEAM") : s[k];
+// what the station table shows: a filter (chips, or a tap on a figure of the "Estado" panel) plus the search box
+let stF = "todas", stQ = "";
+const ST_FIL = {todas:["Todas", () => true], lluvia:["Con lluvia", CON_LLUVIA], rio:["Nivel de río", s => s.level != null], off:["Sin transmisión", s => s.status === "off" && !s.vec && !s.davis],
+  d15:["15 días sin lluvia", s => DRY.d15.some(x => x.id === s.id)], d30:["30 días sin lluvia", s => DRY.d30.some(x => x.id === s.id)]};
+const sinTilde = s => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+function setStFilter(k){ stF = k; stQ = ""; document.getElementById("stq").value = ""; renderTable(); }
+document.getElementById("stq").addEventListener("input", e => { stQ = sinTilde(e.target.value.trim()); renderTable(); });
+document.getElementById("stchips").addEventListener("click", e => { const b = e.target.closest("[data-f]"); if (b) { stF = b.dataset.f; renderTable(); document.querySelector(`#stchips [data-f="${stF}"]`)?.focus(); } });
+// taps on the "Estado" panel: a figure leads to its station, its stations in the table, or its panel
+document.getElementById("estado").addEventListener("click", e => { const b = e.target.closest("[data-go]"); if (!b) return;
+  const [t, v] = b.dataset.go.split(/:(.*)/s), a = id => window.TableroUI?.ir(id);
+  if (t === "id") { loadDetail(v); a("detail"); } else if (t === "f") { setStFilter(v); a("estaciones"); } else a(v); });
+addEventListener("sat:emergencias", () => renderKpis());
 function renderTable(){
-  const rows = [...stations, ...davisRows()].sort((a,b) => {
+  const all = [...stations, ...davisRows()], ver = ST_FIL[stF][1];
+  document.getElementById("stchips").innerHTML = Object.entries(ST_FIL).filter(([k]) => !/^d\d/.test(k) || k === stF)
+    .map(([k, [n]]) => `<button type="button" data-f="${k}" aria-pressed="${k === stF}">${n}</button>`).join("");
+  document.querySelectorAll("#tbl [data-k]").forEach(b => { const on = b.dataset.k === sortK; b.classList.toggle("ord", on); b.dataset.dir = on ? (sortDir > 0 ? "▲" : "▼") : ""; });
+  const rows = all.filter(s => ver(s) && (!stQ || sinTilde(s.name + " " + s.mun).includes(stQ))).sort((a,b) => {
     const x = sortVal(a, sortK), y = sortVal(b, sortK);
     if (x == null) return 1; if (y == null) return -1;
     return (x > y ? 1 : x < y ? -1 : 0) * sortDir;
   });
   const tb = document.querySelector("#tbl tbody");
   tb.innerHTML = "";
+  document.getElementById("tbl").dataset.f = stF;
+  document.getElementById("stcount").textContent = all.length ? (rows.length === all.length ? `${all.length}` : `${rows.length} de ${all.length}`) : "";
+  if (!rows.length) { tb.innerHTML = `<tr class="vacio"><td colspan="9">${all.length ? "Ninguna estación coincide. Cambie la búsqueda o elija “Todas”." : "Cargando estaciones…"}</td></tr>`; return; }
   for (const s of rows) {
     const tr = document.createElement("tr");
     if (s.id === sel) tr.className = "sel";
@@ -5372,10 +5448,10 @@ function renderTable(){
     // name cell: status badge + name
     const tdN = document.createElement("td");
     if (s.status !== "ok") { const b = document.createElement("span"); b.className = "badge " + STATUS[s.status][0]; b.textContent = STATUS[s.status][1]; b.title = STATUS[s.status][1]; b.dataset.s = STATUS[s.status][2]; tdN.appendChild(b); }
-    tdN.appendChild(document.createTextNode(s.name)); tr.appendChild(tdN);
-    const tdM = document.createElement("td"); tdM.textContent = s.mun; tdM.title = s.mun; tr.appendChild(tdM);
-    const tdL = document.createElement("td"); tdL.textContent = s.last ? fmtDMY(s.last).slice(0, 5) + fmtDMY(s.last).slice(10) : "sin datos"; tdL.className = "num" + (stale ? " stale" : ""); tr.appendChild(tdL);
-    const tdI = document.createElement("td"); tdI.innerHTML = `<span class="icons">${VARS.map(([v,l]) => icon(v, s.has[v], l + (s.has[v] ? "" : ": sin datos"))).join("")}</span>`; tr.appendChild(tdI);
+    tdN.appendChild(document.createTextNode(stName(s.name)));
+    const mu = document.createElement("small"); mu.textContent = stName(s.mun); tdN.appendChild(mu); tdN.title = `${s.name}, ${s.mun}`; tr.appendChild(tdN);
+    const tdL = document.createElement("td"); tdL.textContent = s.last ? fmtDMY(s.last).slice(0, 5) + fmtDMY(s.last).slice(10) : "sin datos"; tdL.className = "num" + (stale ? " stale" : "");
+    const tdI = document.createElement("td"); tdI.innerHTML = `<span class="icons">${VARS.map(([v,l]) => icon(v, s.has[v], l + (s.has[v] ? "" : ": sin datos"))).join("")}</span>`;
     const cells = [fmt(s.rain), fmt(s.temp), fmt(s.hum,0), fmt(s.wind), fmt(s.level,2)];
     cells.forEach((c,i) => {
       const td = document.createElement("td"); td.textContent = c; td.className = "num";
@@ -5383,12 +5459,13 @@ function renderTable(){
       if (i===4 && s.levelFews) { const b = document.createElement("sup"); b.className = "rt"; b.textContent = "⚡"; td.title = `Tiempo real IDEAM FEWS: ${fmtDMY(s.levelT)}`; td.appendChild(b); }
       tr.appendChild(td);
     });
+    tr.append(tdL, tdI);
     const tdP = document.createElement("td"); tdP.innerHTML = srcTag(s.src || "IDEAM"); tr.appendChild(tdP);
     tr.addEventListener("click", () => s.davis ? openDavisPop(s.davis) : loadDetail(s.id));
     tb.appendChild(tr);
   }
 }
-document.querySelectorAll("#tbl th").forEach(th => th.addEventListener("click", () => {
+document.querySelectorAll("#tbl th [data-k]").forEach(th => th.addEventListener("click", () => {
   const k = th.dataset.k; if (sortK === k) sortDir *= -1; else { sortK = k; sortDir = (k==="name"||k==="mun"||k==="src") ? 1 : -1; }
   renderTable();
 }));
@@ -5396,7 +5473,8 @@ document.querySelectorAll("#tbl th").forEach(th => th.addEventListener("click", 
 async function loadDetail(id){
   sel = id; renderTable(); if (layer) renderMap();
   const s = stations.find(x => x.id === id); if (!s) return;
-  document.getElementById("dtitle").textContent = `${s.name} · ${s.mun}`;
+  document.documentElement.classList.add("conest");   // the charts have a station to show
+  document.getElementById("dtitle").textContent = `${stName(s.name)}, ${stName(s.mun)}`;
   document.getElementById("dsub").textContent = `Código ${id.replace(/^0+/,"")} · cargando series…`;
   loadHist(id);
   loadStationForecast(s);
@@ -5499,7 +5577,7 @@ async function loadHist(id){
   const s = stations.find(x => x.id === id);
   const days = Math.round((Date.parse(to) - Date.parse(from))/86400e3) + 1;
   const monthly = days > 400, period = monthly ? "month" : "day";
-  document.getElementById("htitle").textContent = `Histórico · ${s ? s.name : sid(id)}`;
+  document.getElementById("htitle").textContent = `Histórico · ${s ? stName(s.name) : sid(id)}`;
   document.getElementById("hRainT").textContent = monthly ? "Precipitación mensual (mm)" : "Precipitación diaria (mm)";
   document.getElementById("hsub").textContent = `Cargando ${days} días de datos…`;
   // The API is slow on long ranges, so the period is split into chunks of at most 92 days, queried a few at a time.
@@ -5997,5 +6075,14 @@ addEventListener("hashchange", () => { if (/mapa=/.test(location.hash)) location
 <footer class="copyright" style="max-width:1400px;margin:8px auto 24px;padding:0 16px;font-size:12px;color:var(--muted);text-align:center">
   <img src="icon-192.png" alt="" width="20" height="20" style="vertical-align:middle;border-radius:4px;margin-right:6px">© 2026 Cruz Roja Colombiana, Seccional Tolima. Todos los derechos reservados. Prohibida su copia, reproducción o distribución sin autorización escrita.
 </footer>
+<!-- phone only: the four places people go to, within reach of the thumb -->
+<nav class="bnav" id="bnav" aria-label="Ir a">
+  <button type="button" data-ir="map"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3.5 6.5v13L9 17l6 3 5.500-2.500v-13L15 7 9 4zM9 4v13M15 7v13"/></svg>Mapa</button>
+  <button type="button" data-ir="incidents"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 2.800 19.500h18.400L12 4zM12 10v4.500M12 17v.2"/></svg>Emergencias</button>
+  <button type="button" class="nueva" data-newinc hidden aria-label="Registrar emergencia"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+  <button type="button" data-ir="estaciones"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.500s6 6.400 6 10.800a6 6 0 0 1-12 0C6 9.900 12 3.500 12 3.500z"/></svg>Estaciones</button>
+  <button type="button" id="bmenu" aria-expanded="false" aria-controls="menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Menú</button>
+</nav>
+<script src="tablero.js?v=1"></script>
 </body>
 </html>
