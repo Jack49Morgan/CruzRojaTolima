@@ -1,9 +1,10 @@
 name: Actualizar histórico climático (CHIRPS, ONI, UNGRD)
 # Forest loss (Hansen GFC) changes once a year; tools/bosque_tolima.py exits at once when the file already has the newest version.
-# CHIRPS publishes the final monthly rain around the third week of the next month, so this runs on the 24th.
+# CHIRPS publishes the final monthly rain around the third week of the next month, but the IRI library copies it
+# later and ONI comes out in the first days of the month, so this runs four times a month.
 on:
   schedule:
-    - cron: "41 9 24 * *"
+    - cron: "41 9 3,10,18,24 * *"
   workflow_dispatch:
   push:
     paths:
