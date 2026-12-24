@@ -152,7 +152,8 @@ def main():
     fin = time.time() + 60 * float(sys.argv[1]) if len(sys.argv) > 1 else float("inf")
     J = json.loads(SAL.read_text(encoding="utf8")) if SAL.exists() else {"normal": {}, "mun": {}}
     W = {q: weights(LON, LAT, p) for q, p in municipios(RAIZ / "index.html").items()}; W["Tolima"] = np.minimum(sum(W.values()), 1)
-    hay = {u: set(re.findall(r'href="[^"]*?(\d{6})\.001\.nc"', pedir(u.split("/")[0] + "/").text)) for u in (ANOM, MES)}
+    # solo los archivos completos: la anomalía de julio de 2023, por ejemplo, está publicada vacía (628 bytes) y se usa el valor del mes
+    hay = {u: set(re.findall(r'(\d{6})\.001\.nc</a></td><td class="size">[\d.]+ MiB', pedir(u.split("/")[0] + "/").text)) for u in (ANOM, MES)}
     todos = sorted(hay[ANOM] | hay[MES]); n = (int(todos[-1][:4]) - INI) * 12 + int(todos[-1][4:])
     clave = lambda i: f"{INI + i // 12}{i % 12 + 1:02d}"
     if n < 539: raise SystemExit(f"la lista de archivos cambió: {n} meses")
