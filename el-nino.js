@@ -49,17 +49,31 @@ const texto = v => v == null ? (vari === "ndvi" && vista !== "rank" ? "sin dato 
 const caja = () => { const b = [180, 90, -180, -90]; for (const f of geo.features) for (const p of f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates) for (const [x, y] of p[0]) { b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], y); } return b; };
 const movil = () => innerWidth <= 820, encuadre = () => ({padding:movil() ? {top:70, bottom:16, left:16, right:16} : {top:16, bottom:16, left:200, right:30}});
 const marcas = [];
+// Fuera del Tolima no se dibuja nada: esta capa borra el relieve que quedó afuera y deja ver el fondo de la página (.mapwrap, el sol y el
+// calor). Las capas del tablero van encima y se siguen viendo completas. Con el estarcido se marca lo de adentro (cada triángulo de abanico
+// invierte el bit) y se borra lo demás.
+const DEP = window.TOLIMA_DEP.map(p => p[0].map(([la, lo]) => [lo, la]));
+function recorte(){ let p, um, a, b, n = 0; return {id:"fuera", type:"custom", renderingMode:"2d",
+  onAdd(m, gl){ const sh = (t, x) => { const s = gl.createShader(t); gl.shaderSource(s, x); gl.compileShader(s); return s; }, v = [];
+    p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, "attribute vec2 a;uniform mat4 m;void main(){gl_Position=m*vec4(a,0.,1.);gl_Position.z=0.;}")); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, "void main(){gl_FragColor=vec4(0.);}")); gl.linkProgram(p); um = gl.getUniformLocation(p, "m"); a = gl.getAttribLocation(p, "a");
+    for (const r of DEP) { const q = r.map(c => { const z = maplibregl.MercatorCoordinate.fromLngLat(c); return [z.x, z.y]; }); for (let i = 1; i < q.length - 1; i++) v.push(...q[0], ...q[i], ...q[i + 1]); }
+    n = v.length / 2; b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([...v, -1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW); },
+  render(gl, {defaultProjectionData:{mainMatrix}}){
+    gl.useProgram(p); gl.uniformMatrix4fv(um, false, mainMatrix); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
+    gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.disable(gl.DEPTH_TEST); gl.enable(gl.STENCIL_TEST); gl.stencilMask(255); gl.clearStencil(0); gl.clear(gl.STENCIL_BUFFER_BIT);
+    gl.colorMask(false, false, false, false); gl.stencilFunc(gl.ALWAYS, 0, 255); gl.stencilOp(gl.KEEP, gl.KEEP, gl.INVERT); gl.drawArrays(gl.TRIANGLES, 0, n);
+    gl.colorMask(true, true, true, true); gl.stencilFunc(gl.EQUAL, 0, 255); gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP); gl.uniformMatrix4fv(um, false, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]); gl.drawArrays(gl.TRIANGLE_STRIP, n, 4);
+    gl.clear(gl.STENCIL_BUFFER_BIT); gl.disable(gl.STENCIL_TEST); gl.enable(gl.BLEND); }}; }
 function etiquetas(){   // los nombres que se chocan se ocultan: primero caben los de mayor puesto
   const oc = []; for (const k of marcas) { const p = map.project(k.getLngLat()), el = k.getElement(), w = el.dataset.w * 1, r = [p.x - w / 2 - 2, p.y - 15, p.x + w / 2 + 2, p.y + 15], ch = k.n !== sel && oc.some(o => r[0] < o[2] && r[2] > o[0] && r[1] < o[3] && r[3] > o[1]); el.style.visibility = ch ? "hidden" : ""; if (!ch) oc.push(r); } }
 function iniciarMapa(){
   try { map = new maplibregl.Map({container:"map", attributionControl:{compact:true}, bounds:caja(), fitBoundsOptions:encuadre(), minZoom:6.5, maxZoom:12, dragRotate:false, pitchWithRotate:false, touchPitch:false,
-    style:{version:8, sources:{dem:Relieve.fuente(11), mun:{type:"geojson", data:geo, promoteId:"n"}, ...(W ? {era:{type:"geojson", data:W.geojson()}} : {}),
-        fuera:{type:"geojson", data:{type:"Feature", properties:{}, geometry:{type:"Polygon", coordinates:[[[-85, -5], [-65, -5], [-65, 14], [-85, 14], [-85, -5]], ...window.TOLIMA_DEP.map(p => p[0].map(([la, lo]) => [lo, la]))]}}}}, layers:[{id:"fondo", type:"background", paint:{"background-color":"#e9edf1"}},
+    style:{version:8, sources:{dem:Relieve.fuente(11), dep:{type:"geojson", data:{type:"Feature", properties:{}, geometry:{type:"MultiLineString", coordinates:DEP}}}, mun:{type:"geojson", data:geo, promoteId:"n"}, ...(W ? {era:{type:"geojson", data:W.geojson()}} : {}),}, layers:[{id:"fondo", type:"background", paint:{"background-color":"#ffffff"}},
       {id:"mun", type:"fill", source:"mun", paint:{"fill-color":["coalesce", ["feature-state", "c"], "#fff"], "fill-opacity":1}},
       ...(W ? [{id:"era", type:"fill", source:"era", layout:{visibility:"none"}, paint:{"fill-color":["coalesce", ["feature-state", "c"], "#fff"]}}, {id:"eral", type:"line", source:"era", layout:{visibility:"none"}, paint:{"line-color":"#7d6a58", "line-width":.7, "line-opacity":.7}}] : []),
       {id:"rel", type:"hillshade", source:"dem", paint:{"hillshade-exaggeration":.32, "hillshade-shadow-color":"#2b3340", "hillshade-highlight-color":"#ffffff", "hillshade-accent-color":"#5b6574"}},
-      {id:"fuera", type:"fill", source:"fuera", paint:{"fill-color":"#eef1f4", "fill-opacity":.72, "fill-antialias":false}},
       {id:"bor", type:"line", source:"mun", paint:{"line-color":"#ffffff", "line-width":1.1}},
+      {id:"dep", type:"line", source:"dep", layout:{"line-join":"round"}, paint:{"line-color":"#8a5a34", "line-width":1.8}},
       {id:"sel", type:"line", source:"mun", filter:["==", ["get", "n"], ""], paint:{"line-color":"#10151f", "line-width":3}}]}}); }
   catch (e) { console.warn(e); $("#carga").textContent = "Este navegador no puede dibujar el mapa. Las listas y tablas sí funcionan."; $("#carga").style.position = "relative"; return; }
   window.elNinoMapa = map;   // pruebas
@@ -72,9 +86,9 @@ function iniciarMapa(){
   let movido = false; map.on("movestart", e => { if (e.originalEvent) movido = true; }); $(".maplibregl-ctrl-top-right").addEventListener("click", () => { movido = true; });
   new ResizeObserver(() => { map.resize(); if (!movido) map.fitBounds(caja(), {...encuadre(), duration:0}); }).observe($(".mapwrap"));
   for (const r of R) { const el = document.createElement("div"); el.className = "lug"; const [la, lo] = puntos[r.n], k = new maplibregl.Marker({element:el}).setLngLat([lo, la]).addTo(map); k.n = r.n; marcas.push(k); }
-  const fin = () => $("#carga").classList.add("fin"); map.once("load", () => { $(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show"); pintarMapa(); fin();
-    CapasTablero.ml(map, $(".mapwrap"), {clave:"elnino", sin:["mun"], estilo:movil() ? "left:10px;top:64px" : "right:50px;top:10px", tocar:false}); }); }
-// en «Agua» el dato es de la cuenca que se toca, no del municipio
+  const fin = () => $("#carga").classList.add("fin"); map.once("load", () => { map.addLayer(recorte(), "bor"); $(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show"); pintarMapa(); fin();
+    if (!SOLO) CapasTablero.ml(map, $(".mapwrap"), {clave:"elnino", sin:["mun"], estilo:movil() ? "left:10px;top:64px" : "right:50px;top:10px", tocar:false}); }); }
+// en «ERA (Cortolima)» el dato es de la cuenca que se toca, no del municipio
 function globoAgua(q, ll){ const u = W.en(ll.lat, ll.lng); if (!u) return `<b>${esc(q)}</b><br>Esta parte no está en las fases I y II.`; const d = W.VAR[agv];
   return `<b>${esc(u.n)}</b><br>${esc(W.cuenca(u))} · ${esc(q)}<br>${d.t}${d.anio ? `, año ${seco ? "seco" : "medio"}` : ""}: <b>${W.nivel(agv, u, seco)}</b>${agv === "ivh" ? `<br>Uso del agua: ${W.nivel("iua", u, seco).toLowerCase()}. Regulación: ${W.nivel("irh", u).toLowerCase()}` : ""}<br>Demanda: ${W.txDemanda(u)}`; }
 const globo = q => { const v = valor(q), r = delPuesto(q); return vista === "rank" ? `Puesto ${r.i} de 47 (${nf(v)} puntos)` : `${V[vari].t}${vari === "spi" ? "-" + (vista === "efecto" ? 3 : spiK) : ""}: <b>${texto(v)}</b>${vista === "mes" ? `<br>${mesL(t)}${vari === "lluvia" && E.num(M[q].v[t]) ? `: ${nf(M[q].v[t])} mm; normal ${nf(M[q].clim[t % 12])} mm` : ""}` : ""}`; };
@@ -83,7 +97,7 @@ function pintarMapa(){
   for (const q of E.nombres) map.setFeatureState({source:"mun", id:q}, {c:color(valor(q))});
   if (W) { for (const l of ["era", "eral"]) map.setLayoutProperty(l, "visibility", vista === "agua" ? "visible" : "none"); if (vista === "agua") for (const u of W.D.u) map.setFeatureState({source:"era", id:u.i}, {c:W.color(agv, u, seco)}); map.setPaintProperty("bor", "line-color", vista === "agua" ? "#10151f" : "#ffffff"); }
   map.setFilter("sel", ["==", ["get", "n"], sel || ""]);
-  for (const k of marcas) { const el = k.getElement(), v = valor(k.n), c = color(v), l = [1, 3, 5].reduce((s, i, j) => s + parseInt(c.slice(i, i + 2), 16) * [.3, .59, .11][j], 0); el.innerHTML = `${esc(k.n)}<b>${v == null ? "" : vista === "rank" ? delPuesto(k.n).i + ".º" : texto(v)}</b>`; el.classList.toggle("osc", l < 135); el.dataset.w = el.offsetWidth; }
+  for (const k of marcas) { const el = k.getElement(), v = valor(k.n), c = color(v), l = [1, 3, 5].reduce((s, i, j) => s + parseInt(c.slice(i, i + 2), 16) * [.3, .59, .11][j], 0); el.innerHTML = `${esc(k.n)}<b>${v == null ? "" : vista === "rank" ? delPuesto(k.n).i : texto(v)}</b>`; el.classList.toggle("osc", l < 135); el.dataset.w = el.offsetWidth; }
   etiquetas(); }
 function leyenda(){
   const d = V[vari], c = vista === "efecto" ? d.efe : d.mes, z = x => (x < 0 ? "−" : x > 0 && vari !== "spi" ? "+" : "") + nf(Math.abs(x), Number.isInteger(x) ? 0 : Number.isInteger(+(x * 10).toFixed(6)) ? 1 : 2) + d.u;
@@ -119,7 +133,7 @@ addEventListener("resize", barra);
 function reloj(){
   const o = E.oni[t], fa = {N:"El Niño", L:"La Niña", ".":"neutral"}[E.fase[t]];
   if (vista === "agua") { const a = W.VAR[agv]; $("#rh").textContent = a.b; $("#rd").textContent = `${a.anio ? `Año ${seco ? "seco" : "medio"}. ` : ""}Evaluación Regional del Agua, Cortolima, fases I y II, por cuenca`; }
-  else if (vista === "rank") { $("#rh").textContent = "Municipios más vulnerables"; $("#rd").textContent = "a condiciones secas durante El Niño"; }
+  else if (vista === "rank") { $("#rh").textContent = "Municipios más vulnerables"; $("#rd").textContent = "a condiciones secas durante El Niño. El número es el puesto: 1 es el más vulnerable"; }
   else if (vista === "efecto") { $("#rh").textContent = `${V[vari].b}: efecto de El Niño`; $("#rd").textContent = `Promedio de ${E.meses(epoca).length} meses con El Niño, ${E.anio(PAS[0].i)} a ${E.anio(PAS.at(-1).j)}${epoca === "todo" ? "" : `, solo ${EPT[epoca].toLowerCase()}`}`; }
   else { $("#rh").textContent = mesL(t).replace(/^./, c => c.toUpperCase()); const v = V[vari].s(M.Tolima, t); $("#rd").textContent = `${fa}${E.num(o) ? `, ONI ${sg(o, 1)}` : ", ONI aún sin publicar"} · Tolima: ${v == null ? "sin dato" : sg(v, V[vari].d) + V[vari].u}`; if (DUDA(t) && (vari === "hs" || vari === "tx")) $("#rd").innerHTML += `<br><b style="color:#ffd08a">Ojo: en 2026 este modelo no vio la sequía. Use lluvia, SPI o NDVI.</b>`; } }
 function botones(){
@@ -216,7 +230,7 @@ function detalle(){
     ${ung ? `<h3>Emergencias reportadas a la UNGRD, ${ung.desde.slice(0, 4)} a ${ung.hasta.slice(0, 4)}</h3><p>${nf(inc)} por incendio forestal y ${nf(seq)} por sequía o desabastecimiento de agua.</p>` : ""}
     <h3>Cada El Niño en ${esc(sel)}</h3>${tablaEv(m)}`; }
 function elegir(q, quieto){ sel = q === sel ? null : q; panel(); pintarMapa(); barra(); if (sel) { const s = $("#side"); if (quieto) ; else if (movil()) $("#det").scrollIntoView({behavior:CALMA ? "auto" : "smooth"}); else s.scrollTo({top:0, behavior:CALMA ? "auto" : "smooth"}); }
-  history.replaceState(null, "", sel ? "?m=" + encodeURIComponent(sel) : location.pathname); }
+  if (!SOLO) history.replaceState(null, "", sel ? "?m=" + encodeURIComponent(sel) : location.pathname); }
 function panel(){ detalle(); intro(); rank(); agua(); ahora(); eventos(); agro(); reportes(); }
 function csv(){
   const H = ["Puesto", "Municipio", "Puntaje", "Se seca con El Niño (0-100)", "Época seca (0-100)", "Campo (0-100)", "Lluvia con El Niño (%)", "Meses en sequía con El Niño (%)", "Meses en sequía sin El Niño (%)", "Humedad del suelo con El Niño (%)", "Temperatura máxima con El Niño (°C)", "NDVI con El Niño (%)", `Lluvia desde ${mesC(ACTL.i)} (%)`, `SPI-3 ${mesC(ULT.lluvia)}`, "Lluvia normal del año (mm)", "Lluvia normal jun-ago (mm)", "Área (km²)", "Sembrado (ha)", "Bovinos y búfalos", "Priorizado por Cortolima 2026", "Área evaluada en la ERA, fases I y II (%)", "Del área evaluada, en riesgo alto o muy alto de desabastecimiento, año medio (%)", "Año seco (%)", "Con uso del agua alto a crítico, año seco (%)"];
@@ -239,7 +253,22 @@ $("#fte").innerHTML = `<summary>Cómo se calcula, fuentes y límites</summary><u
   <li><b>Todas las cifras son el promedio de todo el municipio</b>: dentro de uno grande, como Chaparral, Rioblanco o Ibagué, una vereda puede estar muy distinta.</li>
   <li>Datos hasta: lluvia ${mesC(ULT.lluvia)}, ONI ${mesC(ULT.oni)}, temperatura y suelo ${mesC(ULT.hs)}, NDVI ${mesC(ULT.ndvi)}. Se actualizan cada mes.</li></ul>`;
 
-const q0 = new URLSearchParams(location.search).get("m"); if (E.nombres.includes(q0)) sel = q0;
+const QS = new URLSearchParams(location.search), SOLO = QS.has("solo"), q0 = QS.get("m"); if (E.nombres.includes(q0)) sel = q0;
+// lo que se está viendo viaja en el enlace de «Compartir» (mapas/el-nino/); un valor que no existe se ignora
+{ const p = k => QS.get(k), i = p("mes")?.match(/^(\d{4})-(\d\d)$/), n = i ? (+i[1] - E.INI) * 12 + +i[2] - 1 : -1;
+  if (["rank", "efecto", "mes"].includes(p("vista")) || (p("vista") === "agua" && W)) vista = p("vista"); if (Object.hasOwn(V, p("dato") || "")) vari = p("dato"); if (Object.hasOwn(EPT, p("epoca") || "")) epoca = p("epoca"); if ([1, 3, 6, 12].includes(+p("spi"))) spiK = +p("spi");
+  if (W && Object.hasOwn(W.VAR, p("era") || "")) agv = p("era"); if (p("seco") === "0") seco = 0; if (n >= 0 && n < E.n) t = n; }
+document.documentElement.classList.toggle("solo", SOLO);
+function compartir(){
+  const d = $("#comp"), url = d.querySelector("input[type=text]"), mismo = d.querySelector("[type=checkbox]"), T = "El Niño en el Tolima, municipio por municipio";
+  const arma = () => { const u = new URL("mapas/el-nino/", location.href); u.search = u.hash = ""; const s = (k, v) => u.searchParams.set(k, v);
+    if (mismo.checked) { if (sel) s("m", sel); if (vista !== "rank") s("vista", vista); if (vista === "agua") { s("era", agv); s("seco", seco); } else if (vista !== "rank") s("dato", vari); if (vista === "efecto") s("epoca", epoca); if (vista === "mes") { s("mes", `${E.anio(t)}-${String(t % 12 + 1).padStart(2, "0")}`); if (vari === "spi") s("spi", spiK); } }
+    url.value = u.href; d.querySelector("a").href = u.href; };
+  mismo.onchange = arma; d.querySelector("[data-a=enviar]").hidden = !navigator.share;
+  d.onclick = async e => { const b = e.target.closest("[data-a]"), a = b?.dataset.a; if (e.target === d || a === "cerrar") d.close(); else if (a === "enviar") navigator.share({title:T, url:url.value}).catch(() => {});
+    else if (a === "copiar") { try { await navigator.clipboard.writeText(url.value); } catch { url.select(); document.execCommand("copy"); } b.textContent = "Copiado"; setTimeout(() => { b.textContent = "Copiar enlace"; }, 1500); } };
+  $("#bcomp").onclick = () => { parar(); arma(); d.showModal(); }; }
+if (!SOLO) compartir();
 if (movil()) $(".mapwrap").after($("#leyc"));   // en el celular la leyenda va debajo del mapa para no taparlo
 panel(); iniciarMapa(); todo();
 })();
