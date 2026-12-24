@@ -194,8 +194,9 @@ function leaflet(){
   }
   // ☰ POMCA list (switch each one on or off) while the layer is on
   const ctl = L.control({position:"topright"});
-  ctl.onAdd = () => { const d = L.DomUtil.create("div", "irleg cu-ctl min");
-    d.innerHTML = `<button type="button" class="iropen" title="Prender o apagar cada POMCA">🏞️ POMCA</button><button type="button" class="irx" aria-label="Cerrar" title="Cerrar">✕</button><div class="cup"></div>`;
+  ctl.onAdd = () => { const d = L.DomUtil.create("div", "irleg cu-ctl" + (map.getSize().x < 600 || document.body.classList.contains("smode") ? " min" : ""));
+    const ln = (c, w, t) => `<div class="r"><svg viewBox="0 0 22 8" width="22" height="8"><path d="M1 4H21" stroke="${c}" stroke-width="${w}"/></svg><span>${t}</span></div>`;
+    d.innerHTML = `<button type="button" class="iropen" title="Mostrar la leyenda y prender o apagar cada POMCA">🏞️ Cuencas POMCA</button><button type="button" class="irx" aria-label="Cerrar" title="Cerrar">✕</button><div class="hd">Cuencas POMCA</div>${ln("#0d3b8c", 3.2, "Límite de la cuenca (POMCA)")}${ln("#1565c0", 2.2, "Río principal")}${ln("#4f8fd6", 1, "Quebrada (al acercar)")}<div class="cup"></div>`;
     d.querySelector(".iropen").onclick = () => d.classList.remove("min"); d.querySelector(".irx").onclick = () => d.classList.add("min");
     L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d); panelPomcas(d.querySelector(".cup")); return d; };
   const alCambio = () => { restyle(); if (map) { etiquetasMc(map.getZoom(), (b => [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()])(map.getBounds())); actualizar(); } };

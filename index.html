@@ -999,14 +999,15 @@ const fmtPeople = n => n == null ? "sin dato" : n < 10 ? "menos de 10" : "~" + (
 <script src="firms.js?v=11"></script>
 <script src="goes-productos.js?v=9"></script>
 <script src="calor.js?v=2"></script>
-<script src="cuencas.js?v=7"></script>
+<script src="cuencas.js?v=8"></script>
 <script src="nubes3d.js?v=2"></script>
 <script src="lluvia3d.js?v=11"></script>
 <script src="mivuc.js?v=5"></script>
 <script src="igac-orto.js?v=5"></script>
 <script src="calaviso.js?v=1"></script>
 <script src="swipe.js?v=1"></script>
-<script src="mapacaptura.js?v=1"></script>
+<script src="leyendas.js?v=1"></script>
+<script src="mapacaptura.js?v=2"></script>
 <script>window.CalAviso?.iniciar();
 // ▾ every panel of the tablero folds to its title (phone and tablet: less scrolling); remembered on this device (Jack 2026-12-17)
 (() => {
@@ -4099,6 +4100,7 @@ function buildCapLayer(){
       ${["roja", "naranja", "amarilla"].map(k => `<div><span class="sw" style="background:${CAP_LV[k].c}88;border-color:${CAP_LV[k].c}"></span>${CAP_LV[k].n} · ${CAP_LV[k].q.toLowerCase()}${n[k] ? ` (${n[k]})` : ""}</div>`).join("")}
       <div><span class="sw" style="border-style:dashed;border-color:#555"></span>Zona (cuenca o región)</div>
       <div class="sub">${!D ? "No se pudo leer el archivo de alertas." : al.length ? `${al.length === 1 ? "1 alerta vigente que toca" : al.length + " alertas vigentes que tocan"} el Tolima · revisado ${esc(capHora(D.updated.replace("Z", ":00Z")))}` : `Sin alertas vigentes para el Tolima · revisado ${esc(capHora(D.updated.replace("Z", ":00Z")))}`}</div>`;
+    if (!SHARE) Leyendas.vestir(legend._container, "Alertas IDEAM");
   }
   g.on("add", () => {
     legend = L.control({position:"bottomright"});
@@ -5180,6 +5182,55 @@ function initLluvia3D(map, capa){
     return d; };
   ctl.addTo(map);
 }
+// Legends over the map (leyendas.js, Jack 2026-12-24): every layer has one, it can be closed and opened again.
+// Here: the layers without a legend control of their own, and the symbols of the layers that come turned on.
+function leyendasTablero(capas, ctrl, titulo, escala){
+  const F = Leyendas.fila, I = Leyendas.icono, linea = (c, w) => `<svg viewBox="0 0 22 8" width="22" height="8"><path d="M1 4H21" stroke="${c}" stroke-width="${w}"/></svg>`;
+  const punto = (c, t, extra = "") => I(`<span style="width:12px;height:12px;border-radius:50%;background:${c};border:1px solid #0005;${extra}"></span>`, t);
+  // colour keys that already exist in a box under the map: copied from there, so both always say the same
+  const copia = (box, sel) => () => [...document.querySelectorAll(`#${box} ${sel}`)].map(e => `<div class="r">${e.innerHTML}</div>`).join("");
+  const defs = {
+    ver:{t:"Veredas", html:() => I(linea(BSTY().ver.color, 1.5), "Límite de vereda (DANE 2024)") + I(linea(BSTY().munLine.color, 2.5), "Límite municipal")},
+    "sat-imerg":{t:"Lluvia satelital IMERG", info:infoBtn("imerg", "IMERG"), html:`<img src="${GL}GPM_Precipitation_Rate_H.svg" alt="Escala de lluvia en mm por hora"><span class="sub">Lluvia en mm por hora (escala de la NASA)</span>`},
+    "sat-geo":{t:"GOES-19 GeoColor", corto:"GeoColor", info:infoBtn("geo", "GeoColor"), html:`<div class="r">De día: las nubes como se ven a simple vista.</div><div class="r">De noche (infrarrojo): nubes altas en blanco y luces de las ciudades.</div>`},
+    "sat-glm":{t:"Rayos GLM", info:infoBtn("glm", "rayos GLM"), html:I(BOLT, "Rayo detectado en los últimos 10 min; más tenue = más antiguo")},
+    emb:{t:"Embalses (XM)", info:infoBtn("embalses", "embalses"), html:F(embCol(0), "Volumen útil: menos de 85 %") + F(embCol(85), "85 a 95 %") + F(embCol(95), "95 % o más") + F("#1d7a46", "⚡ Generación de la central (MW)")},
+    calor:{t:"Índice de calor", info:infoBtn("calor", "calor"), box:"calorinfo", html:copia("calorinfo", ".gpk")},
+    bulbo:{t:"Bulbo húmedo", info:infoBtn("bulbo", "bulbo húmedo"), box:"bulboinfo", html:copia("bulboinfo", ".gpk")},
+    focos:{t:"Focos de calor", info:infoBtn("focos", "focos de calor"), box:"hsinfo", html:() => { const k = document.querySelector("#hsinfo .fkey"); return k ? `<div class="firms"><div class="fkey">${k.innerHTML}</div></div>` : ""; }},
+    cam:{t:"Cámaras de volcanes", info:infoBtn("camaras", "cámaras web"), html:I(CAM_SVG, "Cámara del SGC (ubicación aproximada)")},
+    fc:{t:"Lluvia pronosticada 24 h", info:infoBtn("pronostico", "pronóstico"), html:RBINS.map(b => F(b.color, `${b.short} mm · ${b.label}`)).join("")},
+    suelo:{t:"Humedad del suelo", info:infoBtn("suelo", "humedad del suelo"), html:SOILCL.map(c => F(c.c, c.n)).join("")},
+    slide:{t:"Riesgo de deslizamiento", info:infoBtn("suelo", "riesgo de deslizamiento"), html:SLIDECL.map(c => F(c.c, c.n)).join("") + `<div class="ft">Próximas 72 h. Orientativo, no oficial.</div>`},
+    glofas:{t:"Caudal del Magdalena", info:infoBtn("glofas", "caudales"), html:[["verde", "Por debajo del caudal de 2 años"], ["amarilla", "Supera el de 2 años"], ["naranja", "Supera el de 5 años"], ["roja", "Supera el de 20 años"]]
+      .map(([k, t]) => I(`<span class="flm al-${k}">≈</span>`, t)).join("")},
+    salud:{t:"Prestadores de salud", info:infoBtn("salud", "prestadores de salud"), html:Object.values(SALUD_CLS).map(([n, c]) => punto(c, n)).join("") + I(`<span class="saludgrp" style="width:20px;height:20px;line-height:16px">n</span>`, "Varios sin ubicación exacta, junto a la cabecera")},
+    relieve:{t:"Relieve", info:infoBtn("altitud", "relieve y altitud"), html:F("linear-gradient(90deg,#fff,#dfe5ea)", "Ladera iluminada (luz desde el noroeste)") + F("linear-gradient(90deg,#5a6470,#141c28)", "Ladera en sombra")},
+    eq:{t:"Sismos M4+", info:infoBtn("sismos", "sismos"), html:[0, 2, 10, 60].map(d => eqAge(Date.now() - d * 864e5)).map(([c, t], i) => punto(c, i === 3 ? "más antiguos" : t)).join("")
+      + `<div class="r">El número y el tamaño son la magnitud.</div>` + punto("#fff", "Borde punteado: dato del USGS", "border:1.5px dashed #1b1b1b")},
+    movmasa:{t:"Movimientos en masa", info:infoBtn("movmasa", "movimientos en masa"), html:() => [...new Set(MOVMASA.map(m => m[2]))].map(t => punto(mmColor(t), esc(MM_NAME[t] || t))).join("")},
+    volc:{t:"Alerta volcánica (SGC)", info:infoBtn("volcanes", "alerta volcánica"), html:[[4, "Verde"], [3, "Amarilla"], [2, "Naranja"], [1, "Roja"]]
+      .map(([k, t]) => I(`<svg viewBox="0 0 34 30" width="22" height="20"><path d="M17 2 32 28H2z" fill="${VOLC_LVL[k][1]}" stroke="#0006"/></svg>`, `${t} (nivel ${VOLC_LVL[k][0]})`)).join("")},
+    clima:{t:"Clima histórico", info:infoBtn("clima", "clima histórico"), html:`<div class="r">Esta capa no pinta colores: toque un municipio para ver su histórico.</div>`},
+    spi:{t:"Sequía o exceso (SPI-3)", info:infoBtn("spi", "SPI"), html:SPICL.map(c => F(c.c, c.n)).join("")},
+    bosque:{t:"Bosque por municipio", info:infoBtn("bosque", "pérdida de bosque"), box:"bosqueinfo", html:() => { const m = document.querySelector("#bosqueinfo [data-bmodo][aria-pressed=true]"); return m
+      ? `<div class="r"><b>${esc(BOSQUE_MODOS[m.dataset.bmodo].n)}</b></div>` + copia("bosqueinfo", "> span:has(> .csw)")() : ""; }},
+  };
+  for (const k of GoesProd.ORDER) defs["goes-" + k] = {t:`${esc(GoesProd.P[k].n)}${GoesProd.P[k].u ? ` (${GoesProd.P[k].u})` : ""}`, corto:GoesProd.P[k].n, info:infoBtn("goesprod", "productos GOES"),
+    html:GoesProd.ley3d(k).replace(/^<div class="hd">.*?<\/div>/, "")};
+  const capa = id => capas.find(([i]) => i === id)?.[1], deCtrl = n => () => ctrl._layers.find(o => o.name === n)?.layer;
+  Leyendas.iniciar(map);
+  Leyendas.base({principal:capa("est"), titulo, escala, partes:[
+    {titulo:"Estaciones", capa:() => capa("est"), html:I(triSvg("#fff", 16, "#9e9e9e", 1.5, "2 2"), "Sin dato de lluvia en 24 h") + I(`<span class="xmark">✕</span>`, "Sin transmisión") + I(triSvg("#fff", 16, css("--warn"), 3), "Datos dudosos o incompletos")},
+    {titulo:"Estaciones Davis", capa:() => capa("davis"), html:I(`<span class="dvdrop">${triSvg("#6fa8dc", 16, "#fff", 1.4)}<i>D</i></span>`, "Estación Davis (WeatherLink)")},
+    {titulo:"Nivel del río (umbral IDEAM)", capa:() => capa("alert"), html:["verde", "amarilla", "naranja", "roja", "na"].map(k => I(`<span class="dia al-${k}"></span>`, ALERTS[k])).join("")},
+    {titulo:"Emergencias", capa:deCtrl("Emergencias registradas"), html:[["#c8102e", "activo"], ["#f39c12", "controlado"], ["#8a8f8d", "cerrado"]].map(([c, k]) => I(`<svg viewBox="0 0 26 32" width="15" height="19"><path d="M13 31C13 31 2 19 2 12a11 11 0 0 1 22 0c0 7-11 19-11 19z" fill="${c}"/></svg>`, INC_ESTADOS[k])).join("")},
+    {titulo:"Equipo y vehículos en vivo", capa:deCtrl("Equipo y vehículos en vivo"), html:I("🚑", "Vehículo, con su número") + I("🧍", "Persona del equipo")},
+    {titulo:"Límite departamental", capa:() => capa("dep"), html:I(linea("#17221f", 3), "Tolima")},
+    {titulo:"Límites municipales", capa:() => capa("mun"), html:I(linea("#3d4a46", 1.5), "Municipio")},
+  ]});
+  Leyendas.capas(capas, defs);
+}
 function renderMap(){
   if (!map) {
     map = L.map("map", {scrollWheelZoom:!!SHARE}).setView([4.1,-75.1], 8);
@@ -5367,14 +5418,15 @@ function renderMap(){
         ctrl._update(); };
       IncStore.ready().then(jkSync, () => {}); IncStore.onAuth(jkSync);
     }
-    const lg = L.control({position:"bottomleft"});
-    lg.onAdd = () => { const d = L.DomUtil.create("div", "maplegend");
-      d.innerHTML = `<div class="hd"><button type="button" class="lgx" title="Cerrar" aria-label="Cerrar la leyenda de lluvia">✕</button>Lluvia últimas 24 h <span>mm</span></div><div class="scale">`
-        + RBINS.map(b => `<div class="st"><span class="dr">${triSvg(b.color, b.size, b.max === 0 ? "#8a97a8" : "#0b2a5b", 1.2)}</span><b>${b.short}</b><span class="lg-l">${b.label}</span></div>`).join("") + `</div>`;
-      // ✕ closes the box until the page is opened again (Jack 2026-12-13)
-      d.querySelector(".lgx").onclick = e => { L.DomEvent.stop(e); lg.remove(); };
-      L.DomEvent.disableClickPropagation(d); return d; };
-    if (!SHARE || SHARE.L.includes("est")) lg.addTo(map);
+    const lgTit = `Lluvia últimas 24 h <span>mm</span>`, lgEsc = `<div class="scale">`
+      + RBINS.map(b => `<div class="st"><span class="dr">${triSvg(b.color, b.size, b.max === 0 ? "#8a97a8" : "#0b2a5b", 1.2)}</span><b>${b.short}</b><span class="lg-l">${b.label}</span></div>`).join("") + `</div>`;
+    if (!SHARE) leyendasTablero(LAYER_GROUPS.flatMap(([, ls]) => ls.map(([, l, id]) => [id, l])), ctrl, lgTit, lgEsc);
+    else if (SHARE.L.includes("est")) { const lg = L.control({position:"bottomleft"});   // a shared map has its own legend beside it
+      lg.onAdd = () => { const d = L.DomUtil.create("div", "maplegend");
+        d.innerHTML = `<div class="hd"><button type="button" class="lgx" title="Cerrar" aria-label="Cerrar la leyenda de lluvia">✕</button>${lgTit}</div>${lgEsc}`;
+        d.querySelector(".lgx").onclick = e => { L.DomEvent.stop(e); lg.remove(); };
+        L.DomEvent.disableClickPropagation(d); return d; };
+      lg.addTo(map); }
     if (SHARE) shareAfterMap({ctrl, hl:shHl, adds:shAdd});
     document.getElementById("legend").innerHTML = `<span>${triSvg("#fff", 14, "#9e9e9e", 1.5, "2 2")}Sin dato de lluvia en 24 h</span>`
       + `<span><span class="xmark">✕</span>Sin transmisión${infoBtn("offline")}</span><span>${triSvg("#fff", 14, css("--warn"), 3)}Datos dudosos o incompletos (borde naranja)${infoBtn("dudosos")}</span>`
