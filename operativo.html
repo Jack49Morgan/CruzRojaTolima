@@ -40,9 +40,8 @@
 <script src="sol3d.js?v=4" data-export="drop" defer></script>
 <script src="mivuc.js?v=5" data-export="drop" defer></script>
 <script src="modelo3d.js?v=1" data-export="drop" defer></script>
-<script src="humo3d.js?v=2" data-export="drop" defer></script>
 <script src="cuencas.js?v=7" data-export="drop" defer></script>
-<script src="edif3d.js?v=22" data-export="drop" defer></script>
+<script src="edif3d.js?v=23" data-export="drop" defer></script>
 <script src="vuelo-calculo.js?v=1" data-export="inline"></script>
 <script src="vuelo-dron.js?v=1" data-export="inline"></script>
 <script src="vuelo-3d.js?v=1" data-export="drop" defer></script>
@@ -1589,10 +1588,7 @@ function capas3D(){
       n:`Clima de incendio (FWI, Copernicus GWIS), ${fwiDiaTxt(fwiDia)}: ` + FWI_CL.map(c => `${c.n} ${c.r}`).join(", ")}] : [])];
   if (EVS.length) EVS.forEach((v, n) => ley.unshift({sym:`<div class="evpin" style="--c:${esc(v.color || "#616161")}">🚨${EVS.length > 1 ? `<i>${n + 1}</i>` : ""}</div>`,
     n:`Evento${EVS.length > 1 ? " " + (n + 1) : ""}: ${v.titulo || ""}`}));
-  // 💨 humo: los eventos de incendio forestal vinculados con punto (humo3d.js)
-  const fuegos = EVS.filter(v => /incendio forestal/i.test(v.tipoN || "") && Array.isArray(v.punto)).map(v => ({lat:+v.punto[0], lon:+v.punto[1], n:v.titulo || "Incendio forestal",
-    ha:v.ha || null}));
-  return {titulo:plan.titulo || "Plan", feats:{type:"FeatureCollection", features:feats}, marks, imgs, tiles, ley, fuegos, ubic:INC ? incUbic : null};
+  return {titulo:plan.titulo || "Plan", feats:{type:"FeatureCollection", features:feats}, marks, imgs, tiles, ley, ubic:INC ? incUbic : null};
 }
 function abrirIncendio(){
   if (!window.VientoTerreno) return;
@@ -2681,7 +2677,7 @@ $("#xlsbtn").onclick = async () => {
 // ---------- downloads for the field: GeoPDF, GeoTIFF, KML ----------
 // ---------- 🔥 Monitoreo de incendios (incendios.html → operativo.html?modo=incendios) ----------
 // The same planner, for many fires in a period of hot weather: NASA FIRMS + GOES-19 hotspots on from the start, the fire tools
-// (🔥 viento/riesgo, 3D, humo) without landslides, and the named fires at the right (#evbox, like the linked eventos): perimeter
+// (🔥 viento/riesgo, 3D) without landslides, and the named fires at the right (#evbox, like the linked eventos): perimeter
 // (elemento "perincendio", drawn by hand or the contour of the VIIRS pixels), hotspots per sensor, last detection and updates.
 // Everything is saved in plan.datos.monitoreo.incendios (no SQL).
 var incPend = null, incT = null, incSucio = false;
