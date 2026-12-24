@@ -7,7 +7,7 @@
 # Output, in data/ibague-vivo/b/ :
 #   15/X/Y.bin       buildings + trees of one web-mercator z15 tile (~1.2 km), "IVT3" below
 #   15/X/Y-i.json    tree cards (species, state…) in the same order as the trees of the tile, read only when a tree is clicked
-#   14/X/Y.bin       far view: simplified buildings of a z14 tile, no trees
+#   14/X/Y.bin       far view: simplified buildings of a z14 tile (no blocks under 45 m²) and its trees (cards only in z15)
 #   indice.json      which tiles exist, with their size
 #
 # IVT3 (little endian; the whole file gzip-compressed, since GitHub Pages does not compress .bin). Only what the browser cannot
@@ -110,8 +110,8 @@ class Tesela:
         if not P.is_valid: P = P.buffer(0)
         if P.geom_type == "MultiPolygon": P = max(P.geoms, key=lambda g: g.area)
         if P.is_empty or P.geom_type != "Polygon": return
-        P = P.simplify(1.2 if lod else .2, preserve_topology=True)
-        if P.is_empty or P.geom_type != "Polygon" or P.area < (30 if lod else .5): return
+        P = P.simplify(2.0 if lod else .2, preserve_topology=True)
+        if P.is_empty or P.geom_type != "Polygon" or P.area < (45 if lod else .5): return
         q = lambda a: max(-32768, min(32767, jround(a * 32)))
         pts = [(q(x) / 32, q(y) / 32) for x, y in list(P.exterior.coords)[:-1]]   # quantised first, so the roof matches
         pts = [p for k, p in enumerate(pts) if p != pts[k - 1]]
@@ -140,7 +140,7 @@ class Tesela:
         d = f"{OUT}{s.z}/{s.x}/"; os.makedirs(d, exist_ok=True)
         data = gzip.compress(head + B, 9, mtime=0)
         open(f"{d}{s.y}.bin", "wb").write(data)
-        if s.T: json.dump([e[2] for e in s.T], open(f"{d}{s.y}-i.json", "w"), ensure_ascii=False, separators=(",", ":"))
+        if s.T and s.z == Z: json.dump([e[2] for e in s.T], open(f"{d}{s.y}-i.json", "w"), ensure_ascii=False, separators=(",", ":"))
         return len(data)
 
 TONOS = [[64, 96, 50], [84, 116, 58], [112, 138, 70], [56, 88, 66]]
@@ -170,15 +170,18 @@ def main():
         info = json.load(open(f"{DAT}arboles-info{n}.json"))
         o0, o1 = d["o"]; KXc = 111320 * math.cos(math.radians(o1))
         for j, (x, y, _, al, fus, r, cod) in enumerate(A.tolist()):
-            lon, lat = o0 + x / KXc, o1 + y / KY; T = tes(Z, lon, lat); X, Y = T.loc(lon, lat); g = alt(lon, lat)
+            lon, lat = o0 + x / KXc, o1 + y / KY; g = alt(lon, lat)
             cod = int(cod); forma = cod % 10; grupo = cod // 100
             hs = abs(math.sin(x * 12.9898 + y * 78.233) * 43758.5453) % 1
             base = TONOS[(cod // 10) % 10] if (cod // 10) % 10 < 4 else TONOS[1]; sh = .9 + .2 * hs
             col = [min(255, int(cc * sh)) for cc in base]
             q = lambda a: max(-32768, min(32767, jround(a * 32)))
             u8 = lambda a: max(0, min(255, jround(a)))
-            rec = struct.pack("<hhhBBBBBBBBBx", q(X), q(Y), q(g - T.h0), forma, grupo, u8(al * 5), u8(fus * 10), u8(r * 10), *col, u8(hs * 255))
-            T.T.append((forma, rec, info[j] if j < len(info) else None)); na += 1
+            for zz in (Z, ZL):   # the far view carries the trees too (drawn as little pictures, Jack 2026-12-24)
+                T = tes(zz, lon, lat); X, Y = T.loc(lon, lat)
+                rec = struct.pack("<hhhBBBBBBBBBx", q(X), q(Y), q(g - T.h0), forma, grupo, u8(al * 5), u8(fus * 10), u8(r * 10), *col, u8(hs * 255))
+                T.T.append((forma, rec, info[j] if j < len(info) and zz == Z else None))
+            na += 1
         print(f"comuna {n}: {len(d['p'])} bloques, {cnt} árboles", flush=True)
     idx = {}; tot = 0
     for (z, x, y), T in sorted(TS.items()):
