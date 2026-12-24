@@ -2,21 +2,25 @@
 """Monthly CHIRPS rain (1981 to the latest month) averaged over each Tolima municipio, plus the NOAA ONI index
 (El Niño / La Niña), into data/historico-lluvia.json for the "Histórico climático" panel.
 
-CHIRPS v2.0 monthly (UCSB Climate Hazards Center) is read for the Tolima box only, as netCDF, from the IRI/LDEO
-Data Library, which cuts the subset on its side (a few MB instead of the global files). Municipio shapes are the
-ones the dashboard draws (TOLIMA_GEO in index.html). Each 0.05° CHIRPS cell counts with the share of its area that
-falls in the municipio (5x5 sample points per cell), so small municipios are measured fairly.
+CHIRPS v3.0 monthly, final (UCSB Climate Hazards Center): one GeoTIFF per month for Latin America, of 4 MB, of
+which only the Tolima box is kept. The first run, or --todo, reads every month since 1981 (one at a time: the server answers
+429 to parallel requests). Later runs read only the months the server has
+published again since the last run; it also corrects past months. Until 24 Dec 2026 this file was CHIRPS v2.0, which ends with
+December 2026. The two versions must not be mixed in one series: v3 corrects the rain that gauges miss with wind, so it is wetter.
+Municipio shapes are the ones the dashboard draws (TOLIMA_GEO in index.html). Each 0.05° CHIRPS cell counts with the share of
+its area that falls in the municipio (5x5 sample points per cell), so small municipios are measured fairly.
 
-Neither source lets browsers on other sites read it, so this runs monthly on GitHub Actions (historico.yml).
-Usage: python3 tools/chirps_historico.py [index.html] [data/historico-lluvia.json]
-Needs numpy and scipy (scipy only to read the netCDF file)."""
-import datetime as dt, io, json, pathlib, re, sys, time, urllib.request
+Neither source lets browsers on other sites read it, so this runs on GitHub Actions (historico.yml).
+Usage: python3 tools/chirps_historico.py [index.html] [data/historico-lluvia.json] [--todo]
+Needs numpy and rasterio."""
+import datetime as dt, json, pathlib, re, sys, time, urllib.request
 import numpy as np
-from scipy.io import netcdf_file
+import rasterio
+from rasterio.windows import from_bounds
 
 BOX = (-76.15, -74.35, 2.80, 5.40)          # W, E, S, N: Tolima plus a margin
-IRI = ("https://iridl.ldeo.columbia.edu/SOURCES/.UCSB/.CHIRPS/.v2p0/.monthly/.global/.precipitation/"
-       "X/{w}/{e}/RANGEEDGES/Y/{s}/{n}/RANGEEDGES/data.nc")
+URL = "https://data.chc.ucsb.edu/products/CHIRPS/v3.0/monthly/latam/tifs/"
+FUENTE = "CHIRPS v3.0 mensual (Climate Hazards Center, UCSB); índice ONI de NOAA CPC"
 ONI_URLS = ["https://www.cpc.ncep.noaa.gov/data/indices/oni.ascii.txt",
             "https://origin.cpc.ncep.noaa.gov/data/indices/oni.ascii.txt"]
 START = 1981
@@ -69,37 +73,25 @@ def weights(lons, lats, polys, sub=5):
     return hit.reshape(len(lats), len(lons), sub * sub).mean(axis=2)
 
 
-def chirps():
+def listing():
+    """{absolute month index: day the server published that month's file}, from the folder listing."""
+    txt = re.sub(r"<[^>]*>", " ", fetch(URL, timeout=60).decode("utf8", "replace"))
+    out = {}
+    for y, m, day in re.findall(r"chirps-v3\.0\.(\d{4})\.(\d{2})\.tif\s.*?(\d{4}-[A-Z][a-z]{2}-\d{2})", txt):
+        out[int(y) * 12 + int(m) - 1] = dt.datetime.strptime(day, "%Y-%b-%d").date()
+    if len(out) < 500: raise SystemExit(f"unexpected CHIRPS listing: {len(out)} months")
+    return out
+
+
+def read_month(mi):
+    """(lats, lons, mm) of the Tolima box for one month. The whole file is one request; reading only the rows needed takes several
+    small ones, and the server counts requests (429), not megabytes."""
     w, e, s, n = BOX
-    raw = fetch(IRI.format(w=w, e=e, s=s, n=n))
-    nc = netcdf_file(io.BytesIO(raw), mmap=False)
-    v = nc.variables
-    name = next(k for k in v if k.lower().startswith("prec"))
-    p = v[name]
-    data = np.array(p.data, float)
-    for att in ("missing_value", "_FillValue"):
-        mv = getattr(p, att, None)
-        if mv is not None: data[np.isclose(data, float(np.ravel(mv)[0]))] = np.nan
-    data[data < 0] = np.nan
-    units = (getattr(p, "units", b"") or b"").decode() if isinstance(getattr(p, "units", b""), bytes) else str(getattr(p, "units", ""))
-    dims = p.dimensions                                     # e.g. ('T', 'Y', 'X')
-    tname = next(d for d in dims if d.upper().startswith("T"))
-    yname = next(d for d in dims if d.upper().startswith(("Y", "LAT")))
-    xname = next(d for d in dims if d.upper().startswith(("X", "LON")))
-    data = np.transpose(data, (dims.index(tname), dims.index(yname), dims.index(xname)))
-    t = np.array(v[tname].data, float); lats = np.array(v[yname].data, float); lons = np.array(v[xname].data, float)
-    tu = v[tname].units.decode() if isinstance(v[tname].units, bytes) else v[tname].units
-    m0 = re.match(r"months since (\d{4})-(\d{2})", tu)
-    if not m0: raise SystemExit(f"unexpected time units: {tu}")
-    base = int(m0.group(1)) * 12 + int(m0.group(2)) - 1
-    months = [(base + int(np.floor(x))) for x in t]          # absolute month index (year*12 + month0)
-    if "day" in units.lower():                              # mm/day -> mm in the month
-        for i, mi in enumerate(months):
-            y, m = divmod(mi, 12)
-            nd = (dt.date(y + (m == 11), (m + 1) % 12 + 1, 1) - dt.date(y, m + 1, 1)).days
-            data[i] *= nd
-    nc.close()
-    return months, lats, lons, data, units
+    with rasterio.MemoryFile(fetch(f"{URL}chirps-v3.0.{mi // 12}.{mi % 12 + 1:02d}.tif", timeout=90, tries=7)) as f, f.open() as d:
+        win = from_bounds(w, s, e, n, d.transform).round_offsets().round_lengths()
+        a = d.read(1, window=win).astype(float); t = d.window_transform(win)
+    a[a < 0] = np.nan
+    return t.f + t.e * (np.arange(a.shape[0]) + .5), t.c + t.a * (np.arange(a.shape[1]) + .5), a
 
 
 def oni():
@@ -134,35 +126,38 @@ def phases(vals):
 
 
 def main():
-    src = sys.argv[1] if len(sys.argv) > 1 else "index.html"
-    dst = pathlib.Path(sys.argv[2] if len(sys.argv) > 2 else "data/historico-lluvia.json")
-    muns = municipios(src)
-    months, lats, lons, data, units = chirps()
-    keep = [i for i, m in enumerate(months) if m >= START * 12]
-    months = [months[i] for i in keep]; data = data[keep]
-    # drop trailing months that are all missing (the data library sometimes lists a month before it is filled)
-    while months and np.isnan(data[-1]).all(): months.pop(); data = data[:-1]
-    m0, m1 = months[0], months[-1]
-    n = m1 - m0 + 1
-    full = np.full((n,) + data.shape[1:], np.nan); full[[m - m0 for m in months]] = data
-    out, wall = {}, np.zeros(data.shape[1:])
-    for name, polys in muns.items():
-        wt = weights(lons, lats, polys)
-        if wt.sum() == 0: raise SystemExit(f"no CHIRPS cells for {name}")
-        wall += wt
-        out[name] = wt
-    series = {}
-    for name, wt in list(out.items()) + [("Tolima", np.minimum(wall, 1))]:
-        ok = ~np.isnan(full)
-        num = np.nansum(full * wt, axis=(1, 2)); den = (ok * wt).sum(axis=(1, 2))
-        vals = np.where(den > 0.5 * wt.sum(), num / np.maximum(den, 1e-9), np.nan)
-        series[name] = [None if np.isnan(x) else int(round(x)) for x in vals]
+    args = [a for a in sys.argv[1:] if a != "--todo"]
+    src = args[0] if args else "index.html"
+    dst = pathlib.Path(args[1] if len(args) > 1 else "data/historico-lluvia.json")
+    muns = municipios(src); pub = listing()
+    m0, m1 = START * 12, max(pub); n = m1 - m0 + 1
+    old = json.loads(dst.read_text(encoding="utf8")) if dst.exists() else {}
+    series = {name: [None] * n for name in [*muns, "Tolima"]}
+    if "--todo" in sys.argv or old.get("fuente") != FUENTE or set(old["mun"]) != set(series):
+        todo = [m for m in range(m0, m1 + 1) if m in pub]
+    else:
+        for name, v in old["mun"].items(): series[name][:len(v)] = v[:n]
+        seen = dt.date.fromisoformat(old["actualizado"][:10]) - dt.timedelta(days=1)   # one day of margin for the server's time zone
+        todo = [m for m in range(m0, m1 + 1) if m in pub and (pub[m] >= seen or series["Tolima"][m - m0] is None)]
+    print(f"{len(todo)} months to read")
+    wts = None
+    for m in todo:
+        lats, lons, a = read_month(m); time.sleep(2)      # more than one file every 3 s or so gives 429
+        if wts is None:
+            wts = {name: weights(lons, lats, polys) for name, polys in muns.items()}
+            for name, wt in wts.items():
+                if wt.sum() == 0: raise SystemExit(f"no CHIRPS cells for {name}")
+            wts["Tolima"] = np.minimum(sum(wts.values()), 1)
+        ok = ~np.isnan(a)
+        for name, wt in wts.items():
+            den = (ok * wt).sum()
+            series[name][m - m0] = int(round(float(np.nansum(a * wt) / den))) if den > 0.5 * wt.sum() else None
     tol = [x for x in series["Tolima"] if x is not None]
     if np.mean(tol) * 12 < 500 or np.mean(tol) * 12 > 6000:
-        raise SystemExit(f"implausible Tolima annual rain {np.mean(tol) * 12:.0f} mm (units {units!r})")
+        raise SystemExit(f"implausible Tolima annual rain {np.mean(tol) * 12:.0f} mm")
     o = oni(); ov = [o.get(m) for m in range(m0, m1 + 1)]
     res = {
-        "fuente": "CHIRPS v2.0 mensual (Climate Hazards Center, UCSB), vía IRI/LDEO Data Library; índice ONI de NOAA CPC",
+        "fuente": FUENTE,
         "actualizado": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%MZ"),
         "inicio": f"{m0 // 12}-{m0 % 12 + 1:02d}",
         "fin": f"{m1 // 12}-{m1 % 12 + 1:02d}",

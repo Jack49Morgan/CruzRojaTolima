@@ -32,14 +32,17 @@
 <script src="deslizatrigrs.js?v=2" data-export="drop"></script>
 <script src="firms.js?v=11" data-export="drop"></script>
 <script src="quema.js?v=6" data-export="drop" defer></script>
-<script src="lugar-osm.js?v=3" data-export="drop"></script>
+<script src="lugar-osm.js?v=4" data-export="drop"></script>
+<script src="mapas-igac.js?v=1" data-export="drop"></script>
+<script src="igac-catastro.js?v=1" data-export="drop"></script>
+<script src="capas-tablero.js?v=1" data-export="drop"></script>
 <script src="relieve.js?v=3" data-export="drop" defer></script>
 <script src="sol3d.js?v=4" data-export="drop" defer></script>
 <script src="mivuc.js?v=5" data-export="drop" defer></script>
 <script src="modelo3d.js?v=1" data-export="drop" defer></script>
 <script src="humo3d.js?v=2" data-export="drop" defer></script>
 <script src="cuencas.js?v=7" data-export="drop" defer></script>
-<script src="edif3d.js?v=21" data-export="drop" defer></script>
+<script src="edif3d.js?v=22" data-export="drop" defer></script>
 <script src="vuelo-calculo.js?v=1" data-export="inline"></script>
 <script src="vuelo-dron.js?v=1" data-export="inline"></script>
 <script src="vuelo-3d.js?v=1" data-export="drop" defer></script>
@@ -609,12 +612,17 @@ const BASES = [
   {id:"topo", n:"Topográfico (Esri)", tpl:ESRI + "World_Topo_Map/MapServer/tile/{z}/{y}/{x}", max:17, attr:"Esri World Topo Map", make:() => L.tileLayer(ESRI + "World_Topo_Map/MapServer/tile/{z}/{y}/{x}", {maxNativeZoom:17, maxZoom:23, attribution:"Tiles © Esri — Esri, HERE, Garmin, USGS, NGA, OpenStreetMap contributors"})},
   {id:"osm", n:"OpenStreetMap", tpl:"https://tile.openstreetmap.org/{z}/{x}/{y}.png", max:19, attr:"© colaboradores de OpenStreetMap", make:() => L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {maxNativeZoom:19, maxZoom:23, attribution:OSM_ATTR})},
   {id:"otm", n:"Relieve (OpenTopoMap)", tpl:"https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", max:17, attr:"OpenTopoMap (CC-BY-SA), © OpenStreetMap", make:() => L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", {subdomains:"abc", maxNativeZoom:17, maxZoom:23, attribution:'Mapa © OpenTopoMap (CC-BY-SA) · datos ' + OSM_ATTR})},
+  // the IGAC's own maps (mapas-igac.js); not in the exported .html, which shows the Esri image instead
+  ...(typeof MapasIGAC === "undefined" ? [] : MapasIGAC.MAPAS.map(q => ({id:q.id, n:q.n, tpl:q.t, max:q.z, vector:!!q.vector, attr:"IGAC", make:() => MapasIGAC.leaflet(q.id, {max:23})}))),
   {id:"none", n:"Sin mapa base", make:() => L.layerGroup()},
 ];
 // bases marked jack (orthophotos) are still in trial: only Jack sees them (IncStore.esJack(), Jack 2026-12-13); for anyone else
 // a plan saved with one shows the Esri satellite image (the plan keeps its choice)
 let JACK = false;
 const baseVis = id => BASES.find(x => x.id === id && (!x.jack || JACK)) || (BASES.some(x => x.id === id && x.jack) ? BASES[0] : null);
+
+// for pictures and prints: the IGAC topographic map is drawn by the browser (vector), so Esri's topographic goes in its place
+const baseImg = id => { const b = baseVis(id); return b?.vector ? BASES.find(x => x.id === "topo") : b; };
 
 // ---------- start: embedded file, shared link, or the team's editor ----------
 let OFFLINE = false;
@@ -1635,8 +1643,8 @@ function paneCapas(){
       <div class="muted small">${vecResumen(v)}${v.origen ? " · " + esc(v.origen) : ""}</div></div>`).join("") || `<div class="muted small">Sin capas importadas.</div>`}
     ${canEdit ? `<label class="btn ed mfile" style="margin-top:6px">📂 Importar KML, KMZ, SHP o GeoJSON<input type="file" id="vecfile" multiple hidden accept=".kml,.kmz,.zip,.shp,.dbf,.prj,.cpg,.shx,.geojson,.json"></label>
       <div class="muted small ed">Shapefile: el .zip completo, o el .shp junto con el .dbf y el .prj.</div>
-      <button class="btn ed" type="button" id="tabcapas" style="margin-top:6px">🗺️ Traer capas del tablero (Vías, salud, cierres, focos)</button>` : ""}
-    <h3>Análisis del terreno</h3><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm" type="button" id="an3d">🏙️ Edificaciones en 3D</button><button class="btn sm" type="button" id="anfocos" aria-pressed="false">🛰️ Focos de calor en vivo (NASA FIRMS + GOES)</button><button class="btn sm" type="button" id="anfire">🔥 Incendio: viento, pendiente, sol, combustible, riesgo</button><button class="btn sm" type="button" id="antrigrs">⛰️ Deslizamientos por lluvia (TRIGRS)</button></div>
+      <button class="btn ed" type="button" id="tabcapas" style="margin-top:6px">🗺️ Traer capas del tablero (vías, salud, edificios públicos, inundaciones, alertas…)</button>` : ""}
+    <h3>Análisis del terreno</h3><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm" type="button" id="an3d">🏙️ Edificaciones en 3D</button><button class="btn sm" type="button" id="anfocos" aria-pressed="false">🛰️ Focos de calor en vivo (NASA FIRMS + GOES)</button><button class="btn sm" type="button" id="ansgc" aria-pressed="false">⛰️ Amenaza por movimientos en masa (SGC)</button><button class="btn sm" type="button" id="anfire">🔥 Incendio: viento, pendiente, sol, combustible, riesgo</button><button class="btn sm" type="button" id="antrigrs">⛰️ Deslizamientos por lluvia (TRIGRS)</button></div>
     <div class="muted small">El análisis de incendio (WindNinja, hasta 16×16 km) y el de deslizamientos (TRIGRS, hasta 10×10 km) se calculan para el centro del mapa; cada capa se prende por separado.</div>
     <h3>Mostrar</h3><label class="small" style="display:block"><input type="checkbox" id="vz" ${map.hasLayer(elemGroup) ? "checked" : ""}> Zonas, puntos y rutas</label>
     <label class="small" style="display:block"><input type="checkbox" id="vf" ${map.hasLayer(fotoGroup) ? "checked" : ""}> Fotos</label>
@@ -1669,6 +1677,11 @@ function paneCapas(){
   fb.onclick = () => { if (!window.FocosFirms) return aviso("No se pudo cargar la capa de focos de calor.");
     focosL ||= FocosFirms.layer(map, {position:"bottomleft", onlyIn:(lat, lon) => map.getBounds().contains([lat, lon])});
     map.hasLayer(focosL) ? map.removeLayer(focosL) : focosL.addTo(map); fb.setAttribute("aria-pressed", String(map.hasLayer(focosL))); };
+  { const sb = $("#ansgc"); sb.hidden = typeof CapasTablero === "undefined"; sb.setAttribute("aria-pressed", String(!!sgcL && map.hasLayer(sgcL)));
+    sb.onclick = () => { if (!sgcL) { sgcL = CapasTablero.capa("sgc", map); CapasTablero.tocarAreas(map, () => ({sgc:map.hasLayer(sgcL) && !drawing}));
+        sgcLey = L.control({position:"bottomright"}); sgcLey.onAdd = () => { const d = L.DomUtil.create("div", "sgcley"); d.style.cssText = "background:#fff;color:#17221f;border-radius:8px;box-shadow:0 1px 6px #0004;padding:6px 9px;font:11.5px/1.5 system-ui,sans-serif;max-width:190px";
+          d.innerHTML = `<b>Amenaza por movimientos en masa</b><br>${CapasTablero.SGC_COL.slice(0, 4).map(c => `<span style="white-space:nowrap;margin-right:7px"><i style="display:inline-block;width:11px;height:11px;border-radius:3px;background:${c[1]};border:1px solid #0003;vertical-align:-1px"></i> ${c[0]}</span>`).join(" ")}<br><span style="opacity:.75">SGC, 1:100.000. Toque el mapa.</span>`; return d; }; }
+      if (map.hasLayer(sgcL)) { map.removeLayer(sgcL); sgcLey.remove(); } else { sgcL.addTo(map); sgcLey.addTo(map); } sb.setAttribute("aria-pressed", String(map.hasLayer(sgcL))); }; }
   $("#vecfile")?.addEventListener("change", ev => { const fs = [...ev.target.files]; ev.target.value = ""; if (fs.length) importVec(fs); });
   $("#vz").onchange = ev => ev.target.checked ? elemGroup.addTo(map) : map.removeLayer(elemGroup);
   $("#vf").onchange = ev => ev.target.checked ? fotoGroup.addTo(map) : map.removeLayer(fotoGroup);
@@ -1742,7 +1755,7 @@ function limToggle(k, v){ const d = D(); d.limites = {...(d.limites || {}), [k]:
 function buscarControl(){
   const c = L.control({position:"topleft"});
   c.onAdd = () => { const d = L.DomUtil.create("div", "leaflet-bar"), a = L.DomUtil.create("a", "", d);
-    a.href = "#"; a.setAttribute("role", "button"); a.textContent = "🔎"; a.title = "Buscar un lugar (OpenStreetMap)"; a.style.fontSize = "15px";
+    a.href = "#"; a.setAttribute("role", "button"); a.textContent = "🔎"; a.title = "Buscar un lugar (IGAC y OpenStreetMap)"; a.style.fontSize = "15px";
     L.DomEvent.on(a, "click", e => { L.DomEvent.stop(e); buscarAbrir(); }); L.DomEvent.disableClickPropagation(d); return d; };
   c.addTo(map);
 }
@@ -1856,7 +1869,7 @@ function buscarIr(r){
   buscaMk = L.marker([r.lat, r.lon], {zIndexOffset:2000, icon:L.divIcon({className:"", iconSize:[30, 30], iconAnchor:[15, 28], html:`<div class="buscapin">📍</div>`})}).addTo(map);
   const html = `<div class="pt">${esc(r.nombre)}</div><div class="muted small">${esc(r.detalle || r.texto)}</div>
     <div class="muted small" style="font-family:var(--mono)">${r.lat.toFixed(6)}, ${r.lon.toFixed(6)}</div>
-    <div class="pb">${canEdit ? `<button class="btn sm" data-a="pt">🏷️ Poner el nombre en el mapa</button>` : ""}<button class="btn sm" data-a="q">Quitar</button></div><div class="muted small">Datos © OpenStreetMap</div>`;
+    <div class="pb">${canEdit ? `<button class="btn sm" data-a="pt">🏷️ Poner el nombre en el mapa</button>` : ""}<button class="btn sm" data-a="q">Quitar</button></div><div class="muted small">${r.fuente === "IGAC" ? "Nombre oficial: IGAC" : "Datos © OpenStreetMap"}</div>`;
   buscaMk.bindPopup(html, {maxWidth:280}).on("popupopen", ev => { const el = ev.popup.getElement();
     el.querySelector("[data-a=q]").onclick = () => { map.removeLayer(buscaMk); buscaMk = null; };
     el.querySelector("[data-a=pt]")?.addEventListener("click", () => { map.removeLayer(buscaMk); buscaMk = null;
@@ -1886,6 +1899,7 @@ function drawVectors(){
       l.addTo(g); }
     lyrVec[v.id] = g; g.addTo(vecGroup); }
 }
+let sgcL = null, sgcLey = null;   // ⛰️ SGC landslide hazard over the plan (capas-tablero.js): an image, seen live, not saved in the plan
 let focosL = null;   // focos de calor en vivo (firms.js): no se guardan en el plan; "Traer capas del tablero" copia una foto
 // ---------- capas del tablero principal: se copian al plan solo en la zona que se ve en el mapa (así el plan no pesa de más) ----------
 const TAB_VIA = [["Vías primarias", "#d50000", 4], ["Vías secundarias", "#ff8f00", 3], ["Vías terciarias o veredales", "#7b4a2a", 2], ["Caminos o trochas", "#a1887f", 1.5]];
@@ -1920,15 +1934,22 @@ const TAB_CAPAS = {
       Pasada:p.dn === "D" ? "de día" : p.dn === "N" ? "de noche" : ""}).filter(([, x]) => x))}));
     return f.length ? [{n:"Focos de calor (FIRMS + GOES), copia " + FocosFirms.fmt(Date.now()), c:"#e3001b", w:2, o:.2, lb:false, f, origen:"Tablero · NASA FIRMS / NOAA GOES-19"}] : []; }},
 };
+// more layers of the tablero (capas-tablero.js), copied the same way; those with parts (kinds, years) let each one be chosen
+if (typeof CapasTablero !== "undefined") for (const [id, d] of [["equi", "Colegios, salud, bomberos, coliseos, alcaldías… del DANE 2025. " + CapasTablero.EQ_NOTA], ["inu", "Zonas inundadas en La Niña de 1988, 2000, 2011 y 2012 (IDEAM e IGAC, 1:100.000)"],
+  ["mm", "Inventario SIMMA del SGC"], ["pomca", "Límites de los POMCA y ríos principales (CORTOLIMA)"], ["est", "Copia de este momento, con la lluvia de las últimas 24 h (IDEAM)"], ["cap", "Municipios con alerta vigente ahora (IDEAM)"]]) {
+  const c = CapasTablero.CAPAS[id];
+  TAB_CAPAS[id] = {n:`${c.e} ${c.n}`, d, subs:c.subs, async make(bb, subs){ const vs = await CapasTablero.copiar(id, q => bb.contains(q), subs);
+    return c.vivo ? vs.map(v => ({...v, n:`${v.n}, copia ${new Date().toLocaleString("es-CO", {timeZone:"America/Bogota", day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit", hour12:false})}`})) : vs; }}; }
 function tableroDialog(){
   dialog("🗺️ Traer capas del tablero", `<p class="small" style="margin-top:0">Se copian al plan solo los elementos de la <b>zona que se ve ahora en el mapa</b> (acerque o aleje el mapa antes si hace falta). Después se pueden ocultar, cambiar de color o quitar como cualquier capa importada.</p>
-    ${Object.entries(TAB_CAPAS).map(([k, c]) => `<label style="display:flex;gap:8px;align-items:flex-start;margin:6px 0"><input type="checkbox" value="${k}" ${k === "vias" ? "checked" : ""}><span><b>${c.n}</b><br><span class="small muted">${esc(c.d)}</span></span></label>`).join("")}
+    ${Object.entries(TAB_CAPAS).map(([k, c]) => `<label style="display:flex;gap:8px;align-items:flex-start;margin:6px 0"><input type="checkbox" value="${k}" ${k === "vias" ? "checked" : ""}><span><b>${c.n}</b><br><span class="small muted">${esc(c.d)}</span></span></label>${c.subs ? `<div class="tabsub" data-de="${k}" hidden style="margin:0 0 8px 26px">${Object.entries(c.subs).map(([q, v]) => `<label class="small" style="display:flex;gap:7px;align-items:center;margin:4px 0"><input type="checkbox" data-sub="${q}" ${v[3] ? "checked" : ""}><span class="sw" style="background:${v[2]}"></span>${v[0]} ${esc(v[1])}</label>`).join("")}</div>` : ""}`).join("")}
     <div class="small" id="tabmsg"></div>`, [["Cancelar"], ["Traer", "red", "ok"]]);
+  $$("#dlgb .tabsub").forEach(x => { const i = $(`#dlgb input[value="${x.dataset.de}"]`); i.addEventListener("change", () => { x.hidden = !i.checked; }); });
   $("#dlgf [data-v=ok]").onclick = async ev => { ev.preventDefault();
-    const ks = $$("#dlgb input:checked").map(x => x.value); if (!ks.length) return;
+    const ks = $$("#dlgb input:checked:not([data-sub])").map(x => x.value), subs = k => TAB_CAPAS[k].subs && $$(`#dlgb [data-de="${k}"] input:checked`).map(x => x.dataset.sub); if (!ks.length) return;
     const bb = map.getBounds().pad(.1), btn = ev.currentTarget; btn.disabled = true; $("#tabmsg").textContent = "Copiando…";
     let n = 0;
-    try { for (const k of ks) for (const v of await TAB_CAPAS[k].make(bb)) {
+    try { for (const k of ks) for (const v of await TAB_CAPAS[k].make(bb, subs(k))) {
         D().vectores = D().vectores.filter(x => !(x.tablero && x.n === v.n));   // traerla otra vez reemplaza la copia anterior
         D().vectores.push({id:OpUtil.uid(), visible:true, campos:null, nameField:null, tablero:true, ...v}); n += v.f.length; }
     } catch (e) { $("#tabmsg").textContent = "No se pudo traer: " + e.message; btn.disabled = false; return; }
@@ -4092,8 +4113,8 @@ async function incGifHacer(T, st){
   const base = document.createElement("canvas"); base.width = W; base.height = H; const bx = base.getContext("2d");
   bx.fillStyle = "#fff"; bx.fillRect(0, 0, W, H);
   const limOn = D().limites || {}, limD = (limOn.dep || limOn.mun || limOn.ver) ? await limCargar().catch(() => null) : null;
-  await OpExport.drawMap(bx, {x:0, y:HEAD, w:MW, h:MH, cx, cy, mpp, k:.8, plan:{datos:{capas:[], fotos:[], vectores:[], elementos:D().elementos.filter(e => e.cat === "perincendio")}}, urls, base:baseVis(D().base),
-    lim:limD && {data:limD, on:limOn, sat:["sat", "ibg"].includes(D().base)}});
+  await OpExport.drawMap(bx, {x:0, y:HEAD, w:MW, h:MH, cx, cy, mpp, k:.8, plan:{datos:{capas:[], fotos:[], vectores:[], elementos:D().elementos.filter(e => e.cat === "perincendio")}}, urls, base:baseImg(D().base),
+    lim:limD && {data:limD, on:limOn, sat:["sat", "ibg", "igach", "igacs"].includes(D().base)}});
   // header
   bx.fillStyle = "#c8102e"; bx.fillRect(0, 0, W, HEAD); bx.fillStyle = "#0b2a5b"; bx.fillRect(0, HEAD - 3, W, 3);
   bx.fillStyle = "#fff"; bx.textBaseline = "alphabetic"; bx.textAlign = "left"; bx.font = "700 17px Arial"; bx.fillText(T.titulo, 10, 20, W - 230);
@@ -4178,7 +4199,7 @@ async function incImagenHacer(insetKm, T = {}, previa){
   // Tolima borders drawn by us (soft lines, readable names) when they are on in the map; the location map always has them
   let lim = null; try { lim = await limCargar(); } catch {}
   if (sci.inset) sci.inset.lim = lim;
-  const on = D().limites || {}, bs = baseVis(D().base), limImg = lim && (on.dep || on.mun || on.ver) ? {data:lim, on, sat:["sat", "ibg"].includes(bs?.id)} : null;
+  const on = D().limites || {}, bs = baseImg(D().base), limImg = lim && (on.dep || on.mun || on.ver) ? {data:lim, on, sat:["sat", "ibg", "igach", "igacs"].includes(bs?.id)} : null;
   try { const r = await OpExport.geopdf({map, plan, urls, base:bs, size:"A4", legend:T.ley || [...incLeyenda(), ...legendItems()], sci, soloImagen:true, onStep:st, textoBase:T.texto, lim:limImg});
     if (T.frp) { st("Agregando el gráfico de FRP…"); r.blob = await incConFrp(r.blob, visibles); }
     if (previa) { st("Vista previa lista (abajo)."); return r.blob; }
@@ -4216,7 +4237,7 @@ $("#dlbtn").onclick = () => {
     ${!EMBED && !canEdit ? `<h4 style="margin:14px 0 4px">Este enlace sin señal</h4><div class="small muted">Guarda en este celular el ortomosaico, las fotos y el plan, para abrir este mismo enlace en el terreno sin datos (el mapa base solo donde ya lo haya visto).</div>
       <div style="margin-top:8px"><button class="btn" type="button" id="xoff">💾 Guardar para usar sin señal</button></div>` : ""}
     <div id="xst" class="small" style="margin-top:10px"></div>`, [["Cerrar"]]);
-  const st = m => $("#xst").textContent = m, base = baseVis(D().base);
+  const st = m => $("#xst").textContent = m, base = baseImg(D().base);
   const run = async (btn, fn) => { btn.disabled = true; try { await fn(); } catch (e) { st("⚠️ " + e.message); console.error(e); } btn.disabled = false; };
   $("#xpdf").onclick = ev => run(ev.target, async () => {
     const r = await OpExport.geopdf({map, plan, urls, base, size:$("#xsize").value, legend:legendItems(), sci:sciForPdf(), onStep:st});
@@ -4546,7 +4567,7 @@ async function linkRefrescar(aMano){
 // 📥 guardar el mapa base de la zona del plan en este celular (los mosaicos quedan en la copia del service worker)
 async function guardarMapa(callado){
   const b = baseVis(D().base) || BASES[0];
-  if (!b.tpl) return aviso("Este mapa base no se puede guardar. Elija otro en Capas.");
+  if (!b.tpl) return aviso("Este mapa base no se puede guardar para usarlo sin señal. Elija otro en Capas.");
   const bb = L.latLngBounds([]); try { bb.extend(map.getBounds()); } catch {}
   const z0 = Math.max(10, Math.floor(map.getZoom()) - (callado ? 1 : 2)), z1 = Math.min(b.max || 18, callado ? Math.floor(map.getZoom()) + 2 : 18), tope = callado ? 400 : 2500;
   const t2 = (lat, lon, z) => { const n = 2 ** z, r = lat * Math.PI / 180; return [Math.floor((lon + 180) / 360 * n), Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n)]; };

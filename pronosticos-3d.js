@@ -40,6 +40,7 @@ async function abrir({el, geo, bases, caja:[s, w, n, e], al}){
   // the wheel zooms only after a click on the map, so the page can still be scrolled over it
   m.on("click", x => { m.scrollZoom.enable(); const f = m.queryRenderedFeatures(x.point, {layers:["mun"]})[0]; if (!f) return;
     const html = al(x.lngLat, f.properties.n); globo?.remove(); if (html) globo = new maplibregl.Popup({maxWidth:"270px"}).setLngLat(x.lngLat).setHTML(html).addTo(m); });
+  if (typeof CapasTablero !== "undefined") CapasTablero.ml(m, el, {clave:"pronosticos3d", sin:["mun"], estilo:"left:50px;top:10px", tocar:false});
   m.on("mouseenter", "mun", () => m.getCanvas().style.cursor = "pointer"); m.on("mouseleave", "mun", () => m.getCanvas().style.cursor = "");
   el.addEventListener("mouseleave", () => m.scrollZoom.disable());
   let globo = null, visto = false;

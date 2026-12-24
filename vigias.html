@@ -14,6 +14,9 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="vendor/supabase-2.118.0.min.js"></script>
 <script src="incstore.js?v=44"></script>
+<script src="lugar-osm.js?v=4"></script>
+<script src="mapas-igac.js?v=1"></script>
+<script src="capas-tablero.js?v=1"></script>
 <style>
 :root{
   --bg:#f4f6f5; --panel:#fff; --fg:#17221f; --muted:#5c6b66; --line:#d6dcda;
@@ -471,7 +474,12 @@ function drawCards(){
 function drawMap(){
   if (!map) {
     map = L.map("map", {zoomControl:true}).setView([4.0, -75.25], 8);
-    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {maxZoom:19, attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'}).addTo(map);
+    const osm = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {maxZoom:19, attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'}).addTo(map);
+    L.control.layers({"OpenStreetMap":osm, ...MapasIGAC.paraControl({max:19})}, null, {position:"topright"}).addTo(map);
+    LugarOSM.control(map, {extra:r => ({html:`<button type="button" class="btn sm" data-vigia>📻 Ubicar un vigía aquí</button>`,
+      listo:(el, quitar) => { el.querySelector("[data-vigia]").onclick = () => { addVigia.pos = L.latLng(r.lat, r.lon); pick = null; quitar(); addVigia();
+        const f = $("#vform"); f.municipio.value = r.municipio || ""; if (/^vereda/i.test(r.detalle || "")) f.vereda.value = r.nombre; }; }})});
+    CapasTablero.control(map, {clave:"vigias", tocar:() => !pick});
     layer = L.layerGroup().addTo(map);
     const leg = L.control({position:"bottomleft"});
     leg.onAdd = () => { const d = L.DomUtil.create("div", "leg");

@@ -1,7 +1,8 @@
 /* 🧊 Lluvia en 3D (tablero, index.html): every rain layer of the tablero over the 3D relief, with the cuencas (Jack 2026-12-20).
    A MapLibre view (vendor, loaded on first use, same build as edif3d.js) opens over the page on the area the 2D map shows.
    Layers come from the tablero itself, so the 3D view always shows what the 2D map has computed:
-     · est   rain per IDEAM/Davis station in the tablero's window → 3D columns (height and colour by mm)
+     · est   rain per IDEAM/Davis station in the tablero's window → glass rain gauges (pluviometro3d.js; water height and
+             colour by mm), or plain columns (columnas) if they cannot be drawn
      · img   a picture the tablero paints (lluvia acumulada IMERG, pronóstico IDEAM 24 h) → draped image
      · tiles a tile layer (GOES infrarrojo, GeoColor, IMERG 30 min) → draped raster
      · glm   GOES GLM lightning markers → yellow points
@@ -26,7 +27,7 @@ const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;", "<":"&lt
 const fmt = (n, d = 1) => Number(n).toLocaleString("es-CO", {maximumFractionDigits:d});
 const LS = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
 
-let mlP = null, m = null, el = null, O = null, cuen = null, timer = 0, sigs = {}, base = LS("satTolima.lluvia3d.base") || "sat", pop = null, mks = [];
+let mlP = null, m = null, el = null, O = null, cuen = null, timer = 0, sigs = {}, base = LS("satTolima.lluvia3d.base") || "sat", pop = null, mks = [], pluv = null;
 // tablets and phones (touch, no mouse) have far less memory: smaller pictures and fewer kept (Jack 2026-12-22: the iPad page restarted)
 const LIGERO = navigator.maxTouchPoints > 0 && matchMedia("(hover: none)").matches;
 const DEM_Z = 11;   // relief detail up to zoom 11 (~75 m): enough for this view, and the terrain stops reshaping once loaded
@@ -68,11 +69,14 @@ function contenido(c){
     return {sig:st.map(s => s.id + ":" + s.rain).join("|"), st}; }
   return null;
 }
-// a station column: square of ~1 km, height 80 m per mm up to 150 mm (at least 150 m so dry stations still show as a stub)
+const propEst = s => ({n:s.name, mun:s.mun, v:s.ventana || "", mm:s.rain});
+// the station under a point of the screen → its propEst
+const estEn = pt => pluv ? pluv.toca(pt) : m.getLayer("c-est") ? m.queryRenderedFeatures(pt, {layers:["c-est"]})[0]?.properties : null;
+// without WebGL 2, a station column: square of ~1 km, height 80 m per mm up to 150 mm (at least 150 m so dry stations still show as a stub)
 function columnas(st){
   const h = 0.0045;
   return {type:"FeatureCollection", features:st.map(s => { const k = h / Math.cos(s.lat * Math.PI / 180);
-    return {type:"Feature", properties:{n:s.name, mun:s.mun, v:s.ventana || "", mm:s.rain, c:O.colorMm(s.rain), h:Math.max(150, Math.min(s.rain, 150) * 80)},
+    return {type:"Feature", properties:{...propEst(s), c:O.colorMm(s.rain), h:Math.max(150, Math.min(s.rain, 150) * 80)},
       geometry:{type:"Polygon", coordinates:[[[s.lon - k, s.lat - h], [s.lon + k, s.lat - h], [s.lon + k, s.lat + h], [s.lon - k, s.lat + h], [s.lon - k, s.lat - h]]]}}; })};
 }
 // tile layers (GeoColor, infrared, IMERG): one MapLibre layer per picture (GOES time), kept loaded and switched by opacity,
@@ -89,7 +93,7 @@ function tileCapa(id, url, max, op, bajo, show){
 }
 tileCapa.n = 0;
 function quitar(k){ quitarTiles(k); for (const id of [k, k + "-h", k + "-l", k + "-v"]) if (m.getLayer(id)) m.removeLayer(id); if (m.getSource(k + "-v")) m.removeSource(k + "-v"); if (m.getSource(k)) m.removeSource(k);
-  if (k === "c-est") { mks.forEach(x => x.remove()); mks = []; } }
+  if (k === "c-est") { pluv?.quitar(); pluv = null; mks.forEach(x => x.remove()); mks = []; } }
 function poner(c, x){
   const id = "c-" + c.k, bajo = m.getLayer("cu-dr2") ? "cu-dr2" : "marca";   // draped rain goes under the cuencas
   if (c.tipo === "tiles") { const op = Math.min(.85, x.op + .1);
@@ -105,13 +109,16 @@ function poner(c, x){
     if (m.getSource(id)) m.getSource(id).setData(fc); else { m.addSource(id, {type:"geojson", data:fc});
       m.addLayer({id:id + "-h", type:"circle", source:id, paint:{"circle-radius":11, "circle-color":"#ffd21f", "circle-opacity":["*", .25, ["get", "o"]], "circle-blur":.6}});
       m.addLayer({id, type:"circle", source:id, paint:{"circle-radius":4.5, "circle-color":"#ffd21f", "circle-opacity":["get", "o"], "circle-stroke-color":"#3a2a00", "circle-stroke-width":1}}); } }
-  else if (c.tipo === "est") { const fc = columnas(x.st);
-    if (m.getSource(id)) m.getSource(id).setData(fc); else { m.addSource(id, {type:"geojson", data:fc});
+  else if (c.tipo === "est") {
+    if (!pluv && !m.getSource(id) && window.Pluvio3D) { try { pluv = Pluvio3D.crear(m, id); } catch (e) { console.warn("Pluviómetros 3D", e); if (m.getLayer(id)) m.removeLayer(id); } }
+    const fc = pluv ? null : columnas(x.st);
+    if (pluv) pluv.datos(x.st.map(s => ({id:s.id, lat:s.lat, lon:s.lon, mm:s.rain, c:O.colorMm(s.rain), p:propEst(s)})));
+    else if (m.getSource(id)) m.getSource(id).setData(fc); else { m.addSource(id, {type:"geojson", data:fc});
       m.addLayer({id, type:"fill-extrusion", source:id, paint:{"fill-extrusion-color":["get", "c"], "fill-extrusion-height":["get", "h"], "fill-extrusion-base":0, "fill-extrusion-opacity":.92, "fill-extrusion-vertical-gradient":true}}); }
-    // mm label at the foot of the columns with rain
+    // mm label at the foot of the gauges with rain; where they overlap, the one with more rain is on top
     mks.forEach(k => k.remove()); mks = [];
-    for (const s of x.st) if (s.rain >= 1) { const d = document.createElement("div"); d.className = "l3-mm"; d.textContent = fmt(s.rain, s.rain < 10 ? 1 : 0);
-      mks.push(new maplibregl.Marker({element:d, anchor:"top"}).setLngLat([s.lon, s.lat]).addTo(m)); } }
+    for (const s of [...x.st].sort((a, b) => a.rain - b.rain)) if (s.rain >= 1) { const d = document.createElement("div"); d.className = "l3-mm"; d.style.setProperty("--c", O.colorMm(s.rain)); d.textContent = fmt(s.rain, s.rain < 10 ? 1 : 0);
+      mks.push(new maplibregl.Marker({element:d, anchor:"top", opacityWhenCovered:"1"}).setLngLat([s.lon, s.lat]).addTo(m)); } }
 }
 function sync(){
   if (!m || el.hidden || !m.style?._loaded) return;
@@ -120,7 +127,7 @@ function sync(){
     if (c.tipo === "nube") { nubes(); continue; }
     const on = encendida(c), id = "c-" + c.k, x = on ? contenido(c) : null;
     if (!x) { if (sigs[c.k]) { quitar(id); delete sigs[c.k]; } continue; }
-    if (sigs[c.k] !== x.sig || !m.getSource(id)) { try { poner(c, x); sigs[c.k] = x.sig; } catch (e) { console.warn("Lluvia 3D", c.k, e); } }
+    if (sigs[c.k] !== x.sig || !(m.getSource(id) || c.tipo === "est" && pluv)) { try { poner(c, x); sigs[c.k] = x.sig; } catch (e) { console.warn("Lluvia 3D", c.k, e); } }
   }
   if (O.mun && !m.getSource("mun")) { m.addSource("mun", {type:"geojson", data:O.mun});
     m.addLayer({id:"mun-f", type:"fill", source:"mun", paint:{"fill-color":"#ffffff", "fill-opacity":0}}, "marca");   // to tap a municipio
@@ -203,7 +210,7 @@ function panel(soloEstado){
 function cuencas(){ if (!m || !window.Cuencas) return null;
   return cuen ||= Cuencas.ml(m, el.querySelector(".l3m"), {antes:() => m.getLayer("marca") ? "marca" : undefined,
     onEstado:t => { const b = el.querySelector(".l3i"); b.textContent = t; b.hidden = false; },
-    ocupado:e => m.getLayer("c-est") && m.queryRenderedFeatures(e.point, {layers:["c-est"]}).length > 0}); }
+    ocupado:e => !!estEn(e.point)}); }
 function clic(e){
   const nu = nubeOn && nube?.toca(e.point);
   if (nu) { pop?.remove(); const G = O.goes; pop = new maplibregl.Popup({maxWidth:"260px"}).setLngLat(e.lngLat);
@@ -211,8 +218,8 @@ function clic(e){
     pinta(""); pop.addTo(m); const idx = G.indice(), pp = pop;
     GoesProd.field(idx, nu.t, "tb").then(f => { const v = f?.[GoesProd.cellOf(idx, nu.lat, nu.lon)]; if (v > 0 && pop === pp) pinta(fmt(v - 273.15, 0)); });
     return; }
-  const f = m.getLayer("c-est") && m.queryRenderedFeatures(e.point, {layers:["c-est"]})[0];
-  if (f) { const p = f.properties; pop?.remove();
+  const p = estEn(e.point);
+  if (p) { pop?.remove();
     pop = new maplibregl.Popup({maxWidth:"260px"}).setLngLat(e.lngLat).setHTML(`<b>${esc(p.n)}</b><br>${esc(p.mun)}<br>Lluvia en ${esc(p.v || "la ventana del tablero")}: <b>${fmt(p.mm)} mm</b>`).addTo(m); return; }
   // a quebrada or POMCA has its own popup (cuencas.js); otherwise the municipio that was tapped
   if (m.queryRenderedFeatures(e.point).some(x => x.layer.id.startsWith("cu-"))) return;
@@ -386,7 +393,7 @@ function build(){
 #lluvia3d .l3lg .sw{flex:none;width:22px;height:11px;border-radius:3px;border:1px solid #0003}#lluvia3d .l3lg .hd{font-weight:700;color:#0b2a5b}
 #lluvia3d .l3i{position:absolute;left:310px;bottom:30px;z-index:2;background:#0b2a5bdd;color:#fff;border-radius:8px;padding:5px 9px;font-size:12px;line-height:1.35;max-width:calc(100% - 420px);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;cursor:help}
 #lluvia3d .maplibregl-popup-content{color:#17221f}
-#lluvia3d .l3-mm{font:700 11px system-ui,sans-serif;color:#fff;background:#0b2a5bcc;border-radius:6px;padding:0 4px;margin-top:3px;pointer-events:none}
+#lluvia3d .l3-mm{font:700 11px/15px "IBM Plex Sans Condensed",system-ui,sans-serif;color:#0b2a5b;background:#fffffff0;border-bottom:3px solid var(--c);border-radius:5px;padding:0 5px;margin-top:2px;box-shadow:0 1px 4px #0006;pointer-events:none}
 @media (max-width:900px){#lluvia3d .l3i{left:10px;max-width:calc(100% - 20px);bottom:28px}}
 @media (max-width:600px){#lluvia3d .l3bs{flex-wrap:nowrap;overflow-x:auto;width:100%;scrollbar-width:none}#lluvia3d .l3bs button{white-space:nowrap}#lluvia3d .l3i{bottom:28px;font-size:11px}}
 </style>
@@ -428,13 +435,13 @@ async function open(opts){
   const c = O.map.getCenter(), z = O.map.getZoom();
   const view = z < 8.6 ? {center:[-75.15, 3.95], zoom:7.7, pitch:50, bearing:-10} : {center:[c.lng, c.lat], zoom:z - .3, pitch:58, bearing:-15};
   try { await loadML(); } catch (e) { const b = el.querySelector(".l3i"); b.textContent = e.message; b.hidden = false; return; }
-  if (!m) { m = new maplibregl.Map({container:"lluvia3dmap", style:estilo(), ...view, maxPitch:80, maxZoom:15, attributionControl:{compact:true}, fadeDuration:0,
+  if (!m) { m = new maplibregl.Map({container:"lluvia3dmap", style:estilo(), ...view, maxPitch:80, maxZoom:15, attributionControl:{compact:true}, fadeDuration:0, canvasContextAttributes:{antialias:!LIGERO && (devicePixelRatio || 1) < 2},   // smooth edges for the gauges where pixels are big
       pixelRatio:Math.min(devicePixelRatio || 1, LIGERO ? 1.5 : 2), refreshExpiredTiles:false, maxTileCacheSize:LIGERO ? 600 : 3000, cancelPendingTileRequestsWhileZooming:false});
     precarga();
     m.addControl(new maplibregl.NavigationControl({visualizePitch:true}), "top-right");
     m.addControl(new maplibregl.ScaleControl({unit:"metric"}), "bottom-right");
     m.on("click", clic);
-    m.on("mousemove", e => { const on = (m.getLayer("c-est") && m.queryRenderedFeatures(e.point, {layers:["c-est"]}).length) || munEn(e.lngLat); m.getCanvas().style.cursor = on ? "pointer" : ""; });
+    m.on("mousemove", e => { const on = estEn(e.point) || munEn(e.lngLat); m.getCanvas().style.cursor = on ? "pointer" : ""; });
     await new Promise(ok => m.style?._loaded ? ok() : m.once("style.load", ok));
     fino(); mosaico(); m.on("moveend", detalle);
     // cuencas follow the tablero layer: on there → on here

@@ -242,6 +242,7 @@ window.Sim3D = {
     m.addControl(new maplibregl.NavigationControl({visualizePitch:true}), "top-right");
     m.addControl(new maplibregl.ScaleControl({unit:"metric"}), "bottom-right");
     panel(C.el);
+    if (typeof CapasTablero !== "undefined") CapasTablero.ml(m, C.el, {clave:"combeima3d", sin:CapasTablero.DE_AHORA, estilo:"right:54px;top:10px", tocar:false});
     await SimMapa.vestir(m, {c:corte, laminas, sobre:"sat", pintura:FOTO});
     capas(); for (const id of ["corte-l", "corte"]) m.moveLayer(id, "rayos-g");   // the cut goes over everything draped on the relief
     if (nub) { NB = nub; NB.poner(m, {lejos:9.8, cerca:11.4, falla:C.sinNubes}); NB.opacidad(C.densidad()); } else C.sinNubes();
