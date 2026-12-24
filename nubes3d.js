@@ -3,85 +3,113 @@
    Only NOAA's own data, on the 0.02° grid of tools/goes_productos.py:
      · height  ABI-L2-ACHA2KMF, 2 km pixel ("ht2"); images copied before it was added fall back to ABI-L2-ACHAF, 10 km ("ht")
      · colour  temperature of the top, band 13 (ABI-L2-CMIPF, "tb"), or the height classes of the 2D layer
-   What is drawn is only the measured top: no base, no inside, no walls. Each NOAA cell is a small sheet whose centre is exactly the
-   measured height; it is joined to the cells next to it when their heights differ by less than SALTO, and otherwise the two stay
-   apart, because the satellite does not see what is between a high cloud and the low one beside it. Shading only shows the shape.
+   What is drawn is only the measured top, as soft puffs (Jack 2026-12-24: "smooth them and make them look more like clouds"):
+   the top of each puff is the NOAA height averaged with the cells around it of a similar height (closer than SALTO), so a high cloud
+   and the low one beside it stay apart. A cell with few similar cells around is drawn fainter. The fluffy texture, the soft edges
+   and the thickness of the puffs are only drawing: the panel says so, and tapping a cloud gives the NOAA value of that cell as is.
    No parallax correction is needed: GOES-19 stands almost overhead (75.2° W, 0°), so a 15 km top is displaced about 1 km.
-   Between two images of a replay the surface blends for a moment (no flashing); once it stops it is exactly one NOAA image.
+   Between two images of a replay the surface blends for a moment (no flashing); once it stops it is one NOAA image.
    Usage: const n = Nubes3D.crear(map); n.ver(idx, frame, ms); n.exag(1..5); n.color("ir"|"ht"); n.opacidad(0..1); n.toca(point); n.quitar() */
 const Nubes3D = (() => {
 "use strict";
-const SALTO = 2;        // km: neighbouring cells farther apart than this are not joined
-const CAPAS = 4, GUARDA = 8;   // texture layers per image; images kept on the graphics card
+const SALTO = 2;        // km: cells farther apart than this in height are different clouds
+const CAPAS = 2, GUARDA = 8;   // texture layers per image; images kept on the graphics card
+const LIGERO = navigator.maxTouchPoints > 0 && matchMedia("(hover: none)").matches;
+const K = LIGERO ? 1 : 2;      // puffs per cell side
 const CIRC = 40075016.68;
 const VS = `#version 300 es
 precision highp float; precision highp sampler2DArray;
 uniform sampler2DArray u_a, u_b; uniform mat4 u_m; uniform float u_t, u_ex, u_ox; uniform ivec2 u_n; uniform vec4 u_g;  // u_g: west, north, step
-out vec3 v_n; out float v_tb; flat out float v_h; flat out float v_al;
-const ivec2 ESQ[4] = ivec2[4](ivec2(0,0), ivec2(1,0), ivec2(1,1), ivec2(0,1));   // NW NE SE SW
+uniform vec4 u_v;   // sin and cos of the bearing, sin and cos of the pitch
+out vec2 v_q; out vec2 v_r; out float v_tb, v_al, v_luz; flat out float v_h;
+float az(vec2 p){ p = fract(p * vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
 void main(){
-  ivec2 c = ivec2(gl_InstanceID % u_n.x, gl_InstanceID / u_n.x);
-  vec4 a = texelFetch(u_a, ivec3(c, 0), 0), b = texelFetch(u_b, ivec3(c, 0), 0);   // centre height, valid, temperature
-  if (a.y + b.y < .5) { gl_Position = vec4(2., 2., 2., 1.); return; }
-  float t = a.y < .5 ? 1. : b.y < .5 ? 0. : u_t;       // a cell with cloud in only one of the two images keeps that height and fades
-  v_al = a.y < .5 ? u_t : b.y < .5 ? 1. - u_t : 1.;
-  int k = gl_VertexID % 3, s = gl_VertexID / 3; float h; vec2 g = vec2(0.), p;
-  if (k == 0) { h = mix(a.x, b.x, t); v_tb = mix(a.z, b.z, t); p = vec2(c) + .5;
-    for (int i = 0; i < 4; i++) g += .25 * mix(texelFetch(u_a, ivec3(c + ESQ[i], 3), 0).xy, texelFetch(u_b, ivec3(c + ESQ[i], 3), 0).xy, t); }
-  else { int e = (s + k - 1) % 4; ivec2 q = c + ESQ[e]; p = vec2(q);
-    h = mix(texelFetch(u_a, ivec3(c, 1), 0)[e], texelFetch(u_b, ivec3(c, 1), 0)[e], t);
-    v_tb = mix(texelFetch(u_a, ivec3(c, 2), 0)[e], texelFetch(u_b, ivec3(c, 2), 0)[e], t);
-    g = mix(texelFetch(u_a, ivec3(q, 3), 0).xy, texelFetch(u_b, ivec3(q, 3), 0).xy, t); }
-  v_h = t < .5 ? a.x : b.x;
-  v_n = vec3(-g * u_ex, 1.);
-  float lon = u_g.x + p.x * u_g.z, lat = radians(u_g.y - p.y * u_g.z);
-  gl_Position = u_m * vec4((lon - u_ox) / 360., -asinh(tan(lat)) / 6.283185307, h * 1000. * u_ex / (${CIRC.toFixed(2)} * cos(lat)), 1.);
+  // the puffs are drawn from the far side of the view to the near one, so the near ones cover the far ones
+  ivec2 n = u_n * ${K}, c; vec2 ade = vec2(u_v.x, -u_v.y);
+  if (abs(ade.x) > abs(ade.y)) c = ivec2(gl_InstanceID / n.y, gl_InstanceID % n.y); else c = ivec2(gl_InstanceID % n.x, gl_InstanceID / n.x);
+  if (ade.x > 0.) c.x = n.x - 1 - c.x; if (ade.y > 0.) c.y = n.y - 1 - c.y;
+  vec2 id = vec2(c), z = vec2(az(id), az(id + 71.)), p = (id + .5 + (z - .5) * .9) / float(${K}), uv = p / vec2(u_n);
+  ivec2 q = clamp(ivec2(p), ivec2(0), u_n - 1);
+  vec4 a = texelFetch(u_a, ivec3(q, 0), 0), b = texelFetch(u_b, ivec3(q, 0), 0);   // height, cover (0 to 1), temperature, height as measured
+  gl_Position = vec4(2., 2., 2., 1.);
+  if (a.y + b.y < .02) return;
+  float t = a.y < .01 ? 1. : b.y < .01 ? 0. : u_t;     // cloud in only one of the two images: it keeps that height and fades
+  float cub = mix(a.y, b.y, u_t), h = mix(a.x, b.x, t), hl = mix(texture(u_a, vec3(uv, 0.)).x, texture(u_b, vec3(uv, 0.)).x, t);
+  if (abs(hl - h) < .6) h = hl;                         // not across the jump between two clouds
+  v_tb = mix(a.z, b.z, t); v_h = t < .5 ? a.w : b.w;
+  vec2 g = mix(texelFetch(u_a, ivec3(q, 1), 0).xy, texelFetch(u_b, ivec3(q, 1), 0).xy, t) * u_ex;
+  v_luz = clamp(dot(normalize(vec3(-g, 1.)), normalize(vec3(-.5, -.5, .8))) / .75, .35, 1.25);   // light from the north-west, as the relief shading
+  // a flattened puff: R wide, V high, its top at the height of the cloud
+  float R = (${K === 1 ? "2.9" : "2.2"} + 1.5 * z.x) * (.6 + .4 * cub), V = (.45 + .45 * z.y) * sqrt(u_ex);
+  float lon = u_g.x + p.x * u_g.z, lat = radians(u_g.y - p.y * u_g.z), e = 1000. / (${CIRC.toFixed(2)} * cos(lat));
+  vec3 top = vec3((lon - u_ox) / 360., -asinh(tan(lat)) / 6.283185307, h * u_ex * e), cen = top - vec3(0., 0., V * e);
+  v_q = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.;
+  float d = sqrt(R * R * u_v.w * u_v.w + V * V * u_v.z * u_v.z);
+  vec3 der = vec3(u_v.y, u_v.x, 0.) * R, arr = vec3(ade * R * R * u_v.w, V * V * u_v.z) / d;     // outline of that puff seen from the camera
+  vec4 P = u_m * vec4(cen + (der * v_q.x + arr * v_q.y) * e, 1.), T = u_m * vec4(top, 1.);
+  P.z = T.z / T.w * P.w; gl_Position = P;               // hidden by the relief only when its top is
+  float an = z.x * 6.2832; v_r = mat2(cos(an), sin(an), -sin(an), cos(an)) * v_q * .21 + z * 7.;
+  v_al = smoothstep(0., .75, cub);
 }`;
 const FS = `#version 300 es
 precision highp float;
-in vec3 v_n; in float v_tb; flat in float v_h; flat in float v_al; out vec4 o;
-uniform float u_op; uniform int u_modo, u_nb; uniform float u_bm[8]; uniform vec3 u_bc[8];
+in vec2 v_q; in vec2 v_r; in float v_tb, v_al, v_luz; flat in float v_h; out vec4 o;
+uniform sampler2D u_ru; uniform float u_op; uniform int u_modo, u_nb; uniform float u_bm[8]; uniform vec3 u_bc[8];
 void main(){
+  float r = dot(v_q, v_q); if (r > 1.) discard;
+  float ru = texture(u_ru, v_r).r, d = smoothstep(.0, .75, (1. - r) * 1.25 - ru * .85);   // ragged, soft edge
+  float al = d * v_al * u_op * .62; if (al < .004) discard;
   vec3 c;
   if (u_modo == 1) { c = u_bc[0]; for (int i = 0; i < u_nb; i++) if (v_h >= u_bm[i]) c = u_bc[i]; }
-  else { float f = clamp((295. - v_tb) / 95., 0., 1.); c = mix(vec3(.55, .60, .68), vec3(1.), pow(f, .8)); }
-  float l = max(0., dot(normalize(v_n), normalize(vec3(-.5, -.5, .8))));   // light from the north-west, as the relief shading
-  c *= .62 + .45 * l;
-  if (gl_FrontFacing) c *= .62;                       // seen from below
-  float al = v_al * u_op; o = vec4(min(c, 1.) * al, al);
+  else { float f = clamp((295. - v_tb) / 95., 0., 1.); c = mix(vec3(.70, .74, .80), vec3(1.), pow(f, .7)); }
+  float l = .62 + .30 * v_luz + .13 * v_q.y - .16 * (ru - .5);         // lit on top, darker below
+  c = min(c * mix(vec3(.80, .87, 1.), vec3(1.), clamp(l, 0., 1.)) * l * 1.06, 1.);
+  o = vec4(c * al, al);
 }`;
+// soft noise that repeats without a seam, for the texture of the puffs
+function ruido(n = 128){
+  const d = new Float32Array(n * n); let s = 7; const az = () => (s = s * 16807 % 2147483647) / 2147483647;
+  for (const [f, a] of [[4, .5], [8, .27], [16, .15], [32, .08]]) { const g = Array.from({length:f * f}, az), k = n / f, su = x => x * x * (3 - 2 * x);
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const X = x / k, Y = y / k, i = X | 0, j = Y | 0, u = su(X - i), v = su(Y - j), i1 = (i + 1) % f, j1 = (j + 1) % f;
+      d[y * n + x] += a * ((g[j * f + i] * (1 - u) + g[j * f + i1] * u) * (1 - v) + (g[j1 * f + i] * (1 - u) + g[j1 * f + i1] * u) * v); } }
+  return Uint8Array.from(d, v => Math.max(0, Math.min(255, (v - .2) / .6 * 255)));
+}
 const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
 
-// one NOAA image → 4 layers of (nx+1)×(ny+1) RGBA: 0 centre (height km, valid, K) · 1 heights of the 4 corners · 2 temperatures of
-// the 4 corners · 3 slope at each corner of the grid (km per km), for the shading only
-function preparar(nx, ny, h, tb, kmCelda){
-  const W = nx + 1, H = ny + 1, N = W * H * 4, d = new Float32Array(N * CAPAS), at = (c, r) => c < 0 || r < 0 || c >= nx || r >= ny ? NaN : h[r * nx + c];
-  const T = (c, r) => { const v = tb?.[r * nx + c]; return v > 0 ? v : 260; };
-  // corner (c, r) of the grid touches the cells (c-1, r-1), (c, r-1), (c, r), (c-1, r)
-  const VEC = [[-1, -1], [0, -1], [0, 0], [-1, 0]], ESQ = [[0, 0], [1, 0], [1, 1], [0, 1]];
-  for (let r = 0; r < ny; r++) for (let c = 0; c < nx; c++) { const v = at(c, r); if (!(v > 0)) continue;
-    const i = (r * W + c) * 4; d[i] = v; d[i + 1] = 1; d[i + 2] = T(c, r);
-    for (let e = 0; e < 4; e++) { let s = 0, st = 0, n = 0;
-      for (const [dc, dr] of VEC) { const cc = c + ESQ[e][0] + dc, rr = r + ESQ[e][1] + dr, w = at(cc, rr);
-        if (w > 0 && Math.abs(w - v) < SALTO) { s += w; st += T(cc, rr); n++; } }
-      d[N + i + e] = s / n; d[2 * N + i + e] = st / n; } }
-  for (let r = 1; r < ny; r++) for (let c = 1; c < nx; c++) { const [a, b, e, f] = VEC.map(([dc, dr]) => at(c + dc, r + dr));
-    if (!(Math.max(a, b, e, f) - Math.min(a, b, e, f) < SALTO)) continue;    // NaN or a jump: lit as flat
-    const i = 3 * N + (r * W + c) * 4; d[i] = (b + e - a - f) / 2 / kmCelda; d[i + 1] = (f + e - a - b) / 2 / kmCelda; }
+// one NOAA image → 2 layers of nx×ny RGBA: 0 smoothed height (km), cover (share of the cells around that belong to the same cloud),
+// temperature (K), height as measured · 1 slope (km per km), for the light only
+function preparar(nx, ny, h, tb, kmCelda, det){
+  const N = nx * ny * 4, d = new Float32Array(N * CAPAS), r0 = det === 10 ? 5 : 2, sg = det === 10 ? 2.6 : 1.3, W = [];
+  for (let y = -r0; y <= r0; y++) for (let x = -r0; x <= r0; x++) W.push([x, y, Math.exp(-(x * x + y * y) / (2 * sg * sg))]);
+  let u = h;
+  for (let paso = 0; paso < 2; paso++) { const s = new Float32Array(nx * ny).fill(NaN);
+    for (let r = 0; r < ny; r++) for (let c = 0; c < nx; c++) { const i = r * nx + c, v = u[i]; if (!(v > 0)) continue;
+      let a = 0, w = 0, t = 0, tot = 0;
+      for (const [x, y, k] of W) { const cc = c + x, rr = r + y; if (cc < 0 || rr < 0 || cc >= nx || rr >= ny) continue; tot += k;
+        const j = rr * nx + cc, q = u[j]; if (!(q > 0) || Math.abs(q - v) >= SALTO) continue; a += q * k; w += k; t += (tb?.[j] > 0 ? tb[j] : 260) * k; }
+      s[i] = a / w; if (!paso) { const bo = Math.min(1, (Math.min(c, r, nx - 1 - c, ny - 1 - r) + .5) / 5);   // fades at the border of the Tolima crop, not a straight cut
+        d[i * 4 + 1] = bo * Math.max(.3, Math.min(1, w / tot * 1.35)); d[i * 4 + 2] = t / w; d[i * 4 + 3] = v; } }
+    u = s; }
+  const at = (c, r, v) => { const q = c < 0 || r < 0 || c >= nx || r >= ny ? NaN : u[r * nx + c]; return Math.abs(q - v) < SALTO ? q : v; };
+  // empty cells take the height of a neighbour, so the interpolation at the edge of a cloud does not fall to the ground
+  for (let r = 0; r < ny; r++) for (let c = 0; c < nx; c++) { const i = r * nx + c, v = u[i], k = i * 4;
+    if (v > 0) { d[k] = v; d[N + k] = (at(c + 1, r, v) - at(c - 1, r, v)) / 2 / kmCelda; d[N + k + 1] = (at(c, r + 1, v) - at(c, r - 1, v)) / 2 / kmCelda; continue; }
+    for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) { const cc = c + x, rr = r + y; if (cc < 0 || rr < 0 || cc >= nx || rr >= ny) continue;
+      const q = u[rr * nx + cc]; if (q > 0) { d[k] = q; break; } } }
   return d;
 }
 
 function crear(m, opt = {}){
   const id = opt.id || "nubes3d", S = {ex:1, op:.9, modo:"ir", t:1, a:null, b:null, sig:null}, tex = new Map();
-  let gl = null, prog, vao, U = {}, raf = 0, pide = 0, M = null, fallo = "";
+  let gl = null, prog, vao, tru, U = {}, raf = 0, pide = 0, M = null, fallo = "";
   const bins = window.GoesProd?.P.ht.bins || [];
-  function textura(idx, k, h, tb){
+  function textura(idx, k, h, tb, det){
     if (tex.has(k)) { const x = tex.get(k); tex.delete(k); tex.set(k, x); return x; }
     const x = {t:gl.createTexture(), h, idx}, kc = idx.step * CIRC / 360 / 1000;
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, x.t);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
-    gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.RGBA32F, idx.nx + 1, idx.ny + 1, CAPAS, 0, gl.RGBA, gl.FLOAT, preparar(idx.nx, idx.ny, h, tb, kc));
-    for (const [p, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, p, v);
+    gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.RGBA16F, idx.nx, idx.ny, CAPAS, 0, gl.RGBA, gl.FLOAT, preparar(idx.nx, idx.ny, h, tb, kc, det));
+    for (const [p, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, p, v);
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, null); m.painter?.context.setDirty();   // MapLibre keeps its own record of the GL state
     tex.set(k, x);
     for (const [k0, x0] of tex) { if (tex.size <= GUARDA) break; if (x0 === S.a || x0 === S.b || x0 === x) continue; gl.deleteTexture(x0.t); tex.delete(k0); }
@@ -93,8 +121,12 @@ function crear(m, opt = {}){
       gl = g; const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
       prog = gl.createProgram(); gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog);
       if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
-      for (const u of ["u_a", "u_b", "u_m", "u_t", "u_ex", "u_ox", "u_n", "u_g", "u_op", "u_modo", "u_nb", "u_bm", "u_bc"]) U[u] = gl.getUniformLocation(prog, u);
+      for (const u of ["u_a", "u_b", "u_m", "u_t", "u_ex", "u_ox", "u_n", "u_g", "u_op", "u_modo", "u_nb", "u_bm", "u_bc", "u_v", "u_ru"]) U[u] = gl.getUniformLocation(prog, u);
       vao = gl.createVertexArray();
+      tru = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tru); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 128, 128, 0, gl.RED, gl.UNSIGNED_BYTE, ruido()); gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.bindTexture(gl.TEXTURE_2D, null); map.painter?.context.setDirty();
     },
     render(g, o){
       if (!gl || !S.b) return;
@@ -108,14 +140,15 @@ function crear(m, opt = {}){
       gl.uniform1i(U.u_a, 0); gl.uniform1i(U.u_b, 1); gl.uniformMatrix4fv(U.u_m, false, R); gl.uniform1f(U.u_t, S.a ? S.t : 1); gl.uniform1f(U.u_ex, S.ex); gl.uniform1f(U.u_ox, ox);
       gl.uniform2i(U.u_n, idx.nx, idx.ny); gl.uniform4f(U.u_g, W, N, idx.step, 0); gl.uniform1f(U.u_op, S.op); gl.uniform1i(U.u_modo, S.modo === "ht" ? 1 : 0);
       gl.uniform1i(U.u_nb, bins.length); gl.uniform1fv(U.u_bm, bins.map(b => b.min)); gl.uniform3fv(U.u_bc, bins.flatMap(b => hex(b.color)));
-      gl.disable(gl.CULL_FACE); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true);
-      // first only the depth, then the colour: where clouds overlap only the nearest one is seen, whatever the drawing order
-      gl.colorMask(false, false, false, false); gl.drawArraysInstanced(gl.TRIANGLES, 0, 12, idx.nx * idx.ny);
-      gl.colorMask(true, true, true, true); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-      gl.drawArraysInstanced(gl.TRIANGLES, 0, 12, idx.nx * idx.ny);
+      const be = m.getBearing() * Math.PI / 180, pi = m.getPitch() * Math.PI / 180; gl.uniform4f(U.u_v, Math.sin(be), Math.cos(be), Math.sin(pi), Math.cos(pi));
+      gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, tru); gl.uniform1i(U.u_ru, 2);
+      gl.disable(gl.CULL_FACE); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(false);
+      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, idx.nx * idx.ny * K * K);
+      gl.depthMask(true); gl.bindTexture(gl.TEXTURE_2D, null);
       gl.bindVertexArray(null); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D_ARRAY, null); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, null);
     },
-    onRemove(){ cancelAnimationFrame(raf); if (gl) { for (const x of tex.values()) gl.deleteTexture(x.t); gl.deleteProgram(prog); gl.deleteVertexArray(vao); } tex.clear(); S.a = S.b = null; gl = null; }};
+    onRemove(){ cancelAnimationFrame(raf); if (gl) { for (const x of tex.values()) gl.deleteTexture(x.t); gl.deleteProgram(prog); gl.deleteTexture(tru); gl.deleteVertexArray(vao); } tex.clear(); S.a = S.b = null; gl = null; }};
   m.addLayer(capa);
 
   // shows the image of a GOES frame; ms = length of the blend from the one before. → {t, det: 2 | 10 (km), igual: true when this
@@ -128,7 +161,7 @@ function crear(m, opt = {}){
     if (!h) return S.sig ? {...S.sig, igual:true} : {nada:true};
     const sig = {t:fr.t, ms:fr.ms, det:p === "ht2" ? 2 : 10, tb:!!tb};
     if (S.sig?.t === fr.t && S.sig.det === sig.det) return S.sig;
-    const x = textura(idx, fr.t + p, h, tb);
+    const x = textura(idx, fr.t + p, h, tb, sig.det);
     S.a = S.b && ms ? S.b : null; S.b = x; S.sig = sig; S.t = 0; cancelAnimationFrame(raf);
     const t0 = performance.now(), paso = () => { S.t = S.a ? Math.min(1, (performance.now() - t0) / ms) : 1; if (S.t >= 1) S.a = null; else raf = requestAnimationFrame(paso); m.triggerRepaint(); };
     paso(); return sig;
