@@ -766,7 +766,7 @@ body.sprint #shbar{display:flex} #shbar b{margin-right:auto} #shbar .btn[aria-pr
         <a data-d="Quién puede hacer qué" class="btn" id="permbtn" href="permisos.html" hidden title="Solo el administrador principal">🔑 Permisos</a>
         <a data-d="Recursos y proyectos abiertos" class="btn" id="convbtn" href="convocatorias.html" hidden title="En prueba: solo el administrador principal">📰 Convocatorias</a>
       </div></div>
-      <div class="saltos"><button type="button" data-ir="incidents">Emergencias</button><button type="button" data-ir="map">Mapa</button><button type="button" data-ir="estaciones">Estaciones</button></div>
+      <div class="saltos"><button type="button" data-ir="incidents">Emergencias</button><button type="button" data-ir="map">Mapa</button><button type="button" data-ir="estaciones">Estaciones</button><button type="button" data-ir="horas">Hora por hora</button></div>
     </nav>
   </header>
 
@@ -842,6 +842,8 @@ body.sprint #shbar{display:flex} #shbar b{margin-right:auto} #shbar .btn[aria-pr
       <div class="avail" id="avail"></div>
     </div>
   </section>
+
+  <section class="panel" id="horas" aria-label="Pronóstico hora por hora"></section>
 
   <section class="panel" id="detail">
     <div class="detail-head">
@@ -4917,6 +4919,13 @@ const INFO = {
      <p>La página pide al servicio público del IDEAM la imagen del Tolima y sus alrededores: dentro del Tolima se ve con color pleno y afuera más tenue. Bajo el mapa se indica cuándo lo publicó el IDEAM, el máximo en el Tolima y los municipios donde alguna parte pasa de 30 mm (calculado por esta página a partir de los colores). Toque el mapa para ver los milímetros exactos en un punto.</p>
      <p>El IDEAM suele publicarlo hacia el mediodía, así que en la mañana puede seguir viéndose el del día anterior; la página lo avisa. Se revisa cada 30 minutos. Para el pronóstico por municipio con 72 horas y 7 días, use la capa de Open-Meteo.</p>
      <p>Fuente: <a href="https://visualizador.ideam.gov.co/portal/apps/storymaps/stories/45607ec722e54f2a8988bbb77e4dbe5d" target="_blank" rel="noopener">IDEAM, Informe Diario de Condiciones, Pronósticos y Alertas</a>.</p>`],
+  horas: ["Pronóstico hora por hora",
+    `<p>Muestra los próximos 7 días en la cabecera del municipio elegido: estado del tiempo, temperatura, lluvia y viento de cada hora.</p>
+     <p><b>De dónde sale.</b> De cuatro modelos mundiales: ECMWF (Centro Europeo), Met Office (Reino Unido), ICON (Alemania) y GFS (Estados Unidos). Los entrega <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0), que ajusta la temperatura a la altura del lugar. Cada número es el valor del medio de los modelos que responden.</p>
+     <p><b>Lluvia.</b> El dibujo de lluvia aparece cuando al menos la mitad de los modelos da 0,1 mm o más en esa hora. La tormenta, cuando al menos dos la anuncian. La barra es la lluvia del valor del medio, en mm.</p>
+     <p><b>Viento.</b> La flecha muestra hacia dónde va. El número es la velocidad en km/h (la tabla de estaciones usa m/s).</p>
+     <p><b>Límites.</b> Los cuadros de los modelos tienen de 9 a 16 km: no ven un aguacero sobre una sola quebrada, y la hora exacta de la lluvia es lo menos seguro. Es una orientación; mandan los pronósticos, avisos y alertas del IDEAM.</p>
+     <p>Ubicación de las cabeceras: DANE, Divipola.</p>`],
   pronostico: ["Pronóstico de lluvia (Open-Meteo)",
     `<p>Pronóstico hora a hora de <b>Open-Meteo</b>, que combina los modelos meteorológicos globales y regionales disponibles para Colombia (por ejemplo ECMWF, GFS e ICON) y se actualiza varias veces al día. Es gratuito y no requiere clave.</p>
      <p><b>En el mapa</b> (capa “Lluvia pronosticada 24 h por municipio”), cada municipio se colorea con la lluvia esperada en las próximas 24 horas, con la misma escala de gotas que las estaciones. Pase el dedo o el ratón por encima para ver 24 h, 72 h, 7 días, la probabilidad máxima de lluvia y la población. Bajo el mapa se resumen los municipios con más de 30 mm y cuántas personas viven en ellos.</p>
@@ -6099,6 +6108,8 @@ addEventListener("hashchange", () => { if (/mapa=/.test(location.hash)) location
   <button type="button" data-ir="estaciones"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.500s6 6.400 6 10.800a6 6 0 0 1-12 0C6 9.900 12 3.500 12 3.500z"/></svg>Estaciones</button>
   <button type="button" id="bmenu" aria-expanded="false" aria-controls="menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Menú</button>
 </nav>
+<script src="hora-a-hora.js?v=1"></script>
+<script>HoraAHora.crear(document.getElementById("horas"));</script>
 <script src="tablero.js?v=1"></script>
 </body>
 </html>
