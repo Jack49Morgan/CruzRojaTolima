@@ -219,7 +219,9 @@ details summary{cursor:pointer;font-weight:600}
 </div>
 <script src="relieve.js?v=1"></script>
 <script src="simulacion-mapa.js?v=2"></script>
-<script src="simulacro3d.js?v=4"></script>
+<script src="simulacro3d.js?v=5"></script>
+<script src="mapas-igac.js?v=1"></script>
+<script src="capas-tablero.js?v=1"></script>
 <script src="goes-productos.js?v=9"></script>
 <script>
 (() => {
@@ -286,14 +288,17 @@ const bases = {
       attribution:"Imágenes © Esri — Esri, Vantor (Maxar), Earthstar Geographics, Airbus DS, USDA, USGS, IGN"}),
     L.tileLayer(ESRI + "Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", {maxZoom:19})]),
   "OpenStreetMap": L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {maxZoom:19, attribution:"© OpenStreetMap"}),
-  "OpenTopoMap (relieve)": L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", {subdomains:"abc", maxZoom:17, attribution:"© OpenTopoMap (CC-BY-SA) · © OpenStreetMap"})};
+  "OpenTopoMap (relieve)": L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", {subdomains:"abc", maxZoom:17, attribution:"© OpenTopoMap (CC-BY-SA) · © OpenStreetMap"}),
+  ...MapasIGAC.paraControl({max:19})};
 bases["OpenStreetMap"].addTo(map);
 // no grey squares: under the chosen base there is always a general version of it (its own tiles from zoom 9), which loads first
 map.createPane("respaldo").style.zIndex = 150; let respaldo = null;
-const ponRespaldo = b => { const q = b.getLayers ? b.getLayers()[0] : b; respaldo?.remove(); respaldo = L.tileLayer(q._url, {...q.options, pane:"respaldo", maxNativeZoom:9, attribution:"", keepBuffer:4}).addTo(map); return respaldo; };
+const ponRespaldo = b => { const q = b.getLayers ? b.getLayers()[0] : b; respaldo?.remove(); if (!q?._url) return respaldo = null;   // (the IGAC vector map has no tiles of this kind)
+  respaldo = L.tileLayer(q._url, {...q.options, pane:"respaldo", maxNativeZoom:9, attribution:"", keepBuffer:4}).addTo(map); return respaldo; };
 const primero = new Promise(ok => { ponRespaldo(bases["OpenStreetMap"]).once("load", ok); setTimeout(ok, 6000); });
 map.on("baselayerchange", e => ponRespaldo(e.layer));
 L.control.layers(bases, null, {position:"topright"}).addTo(map);
+CapasTablero.control(map, {clave:"combeima", sin:CapasTablero.DE_AHORA, tocar:false});
 L.control.scale({imperial:false}).addTo(map);
 window.simMap = map;   // for the console / tests
 map.createPane("s2").style.zIndex = 250;

@@ -19,6 +19,8 @@
     {id:"ibg", n:"Ortofoto Ibagué", t:ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}", a:"Imagen: Esri, Maxar", z:19, orto:true},
     {id:"claro", n:"Claro (póster)", t:ESRI + "Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", a:"Mapa base: Esri", z:16},
     {id:"topo", n:"Topográfico", t:ESRI + "World_Topo_Map/MapServer/tile/{z}/{y}/{x}", a:"Mapa base: Esri", z:19},
+    // the IGAC's own maps that come as images (mapas-igac.js); its vector topographic map is only in 2D
+    ...(typeof MapasIGAC === "undefined" ? [] : ["igach", "igacs"].map(k => { const q = MapasIGAC.de(k); return {id:k, n:q.corto, t:q.t, a:MapasIGAC.ATTR, z:q.z}; })),
   ];
   // relief: relieve.js (best DEM available at each place), up to the finest level it has
   const TERRAIN = () => Relieve.fuente(Relieve.zmax());
@@ -33,7 +35,7 @@
 
   // relief always at true height, 1× (Jack 2026-12-20: no exaggeration slider)
   const EXAG = 1;
-  let mlP = null, dataP = null, m = null, sol3 = null, humo = null, cuen = null, el = null, base = "osm", pending = null, verEdif = true, leyCerrada = false, VB = null, carga = 0;
+  let mlP = null, dataP = null, m = null, sol3 = null, humo = null, cuen = null, tab = null, el = null, base = "osm", pending = null, verEdif = true, leyCerrada = false, VB = null, carga = 0;
   // sources on/off, remembered on this device: 🏛️ pisos reales del Observatorio Catastral (mivuc.js) and 🏠 Google/Microsoft/OSM
   const SRC = {cat:true, huellas:true};
   try { const g = JSON.parse(localStorage.getItem("satTolima.edif3d.src") || "null"); if (g) Object.assign(SRC, g); else if (localStorage.getItem("satTolima.cat3d") === "0") SRC.cat = false; } catch (e) {}
@@ -61,7 +63,7 @@
     if ((r[i][1] > y) !== (r[j][1] > y) && x < (r[j][0] - r[i][0]) * (y - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; return c; };
 
   // base map: while a tile loads, the ground shows a colour close to the map (not white), and tiles appear without the fade
-  const FONDO = {osm:"#eae6dd", sat:"#4b5442", ibg:"#4b5442", claro:"#e8e8e6", topo:"#e9e7dc"};
+  const FONDO = {osm:"#eae6dd", sat:"#4b5442", ibg:"#4b5442", claro:"#e8e8e6", topo:"#e9e7dc", igach:"#4b5442", igacs:"#4b5442"};
   const baseSrc = st => ({type:"raster", tiles:[st.t], tileSize:256, attribution:st.a, maxzoom:st.z});
   const baseLyr = st => ({id:"base", type:"raster", source:"base", paint:{"raster-fade-duration":0, ...(st.id === "claro" ? {"raster-saturation":-.4, "raster-brightness-min":.08} : {})}});
   const hayOrto = st => st.orto && typeof MIVUC !== "undefined" && !!MIVUC.ortoML;
@@ -123,7 +125,7 @@
       "fill-extrusion-color":["interpolate", ["linear"], ["get", "h"], ...RAMP.flat()],
       "fill-extrusion-height":["get", "h"], "fill-extrusion-base":["coalesce", ["get", "base"], 0], "fill-extrusion-opacity":.95, "fill-extrusion-vertical-gradient":true}});
     m.setLayoutProperty("edif", "visibility", verEdif && !modelo() ? "visible" : "none");
-    recorteCapas(); extras(); cuen?.refresh(); }
+    recorteCapas(); extras(); cuen?.refresh(); tab?.refresh(); }
   // 🏠 buildings on/off, their legend box closed/open, ⬆ back to north
   function pintarEdif(){
     verEdif = SRC.cat || SRC.huellas;
@@ -226,7 +228,7 @@
     // ✂️ the area handed over (Análisis: the analysed area) is the starting cut; otherwise everything in view
     REC = OPTS.recorte?.polys?.length ? hacerRec(OPTS.recorte.polys, OPTS.recorte.label, "an") : null;
     el.querySelector(".e3t b").textContent = X ? `🧭 ${X.titulo} en 3D` : "🏙️ Edificaciones en 3D";
-    try { base = localStorage.getItem("satTolima.base3d") || ({sat:"sat", topo:"topo", ibg:"ibg"}[baseId] || "osm"); } catch (e) { base = "osm"; }
+    try { base = localStorage.getItem("satTolima.base3d") || ({sat:"sat", topo:"topo", ibg:"ibg", igact:"topo", igach:"igach", igacs:"igacs"}[baseId] || "osm"); } catch (e) { base = "osm"; }
     // 📷 the Alcaldía orthophoto is still in trial: only Jack sees it (IncStore.esJack(), Jack 2026-12-13); others get the satellite
     const jack = typeof IncStore !== "undefined" && IncStore.esJack ? await IncStore.esJack().catch(() => false) : false;
     el.querySelector('.e3b button[data-b="ibg"]').hidden = !jack;
@@ -253,6 +255,7 @@
     } else { m.resize(); m.jumpTo(view);   // same map again: keep the tiles already loaded, only redraw the plan's layers
       { const st = BASES.find(x => x.id === base) || BASES[0]; if (m.getSource("base")?.tiles?.[0] !== st.t || !!m.getSource("orto") !== hayOrto(st)) setBase(base); }
       if (m.isStyleLoaded()) extras(); else m.once("idle", layers); }
+    if (!tab && window.L && typeof CapasTablero !== "undefined") tab = CapasTablero.ml(m, el.querySelector(".e3m"), {clave:"edif3d", sin:["pomca"]});   // 🗺️ layers of the tablero on the relief
     marcadores(); leyenda();
     el.querySelector(".e3cu").hidden = !window.Cuencas;
     el.querySelector(".e3hum").classList.toggle("hay", !!X?.fuegos?.length); el.querySelector(".e3hum").hidden = !window.Humo3D;
@@ -272,7 +275,10 @@
   const cats = new Map();                 // cell key → {st:"cargando"|"ok"|"err", fs, idx, b}
   const huellas = new Map();              // tile key → array (once loaded)
   const cellKey = (lon, lat) => `${Math.floor(lat * CELL)}_${Math.floor(lon * CELL)}`;
-  const cellBox = k => { const [i, j] = k.split("_").map(Number); return {s:i / CELL, n:(i + 1) / CELL, w:j / CELL, e:(j + 1) / CELL}; };
+  // cells of the IGAC's catastro (igac-catastro.js: every municipio but Ibagué) have their key with a "g" in front
+  const HAY_IGAC = typeof CatIGAC !== "undefined";
+  const cellIJ = k => k.replace("g", "").split("_").map(Number);
+  const cellBox = k => { const [i, j] = cellIJ(k); return {s:i / CELL, n:(i + 1) / CELL, w:j / CELL, e:(j + 1) / CELL}; };
   const cruza = (a, b) => a.w < b.e && a.e > b.w && a.s < b.n && a.n > b.s;
   const inter = (a, b) => ({w:Math.max(a.w, b.w), e:Math.min(a.e, b.e), s:Math.max(a.s, b.s), n:Math.min(a.n, b.n)});
   const ampliar = (b, f) => { const dx = (b.e - b.w) * f, dy = (b.n - b.s) * f; return {w:b.w - dx, e:b.e + dx, s:b.s - dy, n:b.n + dy}; };
@@ -291,6 +297,7 @@
   async function actualizar(primera){
     const id = ++carga, r = region(), note = el.querySelector(".e3n");
     const hayCat = SRC.cat && typeof MIVUC !== "undefined" && MIVUC.cubre(r);
+    const hayIg = SRC.cat && HAY_IGAC && await CatIGAC.indice().then(() => true, () => false); if (id !== carga) return;
     const hay3d = typeof Modelo3D !== "undefined" && Modelo3D.cubre(r), m3 = el.querySelector(".e3m3d"); m3.hidden = !hay3d;
     if (!hay3d && modelo()) { Modelo3D.apagar(m); m3.classList.remove("on"); relModelo(false); }
     let K; try { K = await known(); } catch (e) { K = {tes:null, b:[]}; }
@@ -302,10 +309,10 @@
     tk.sort((p, q) => d2(p.split("_").map(Number), 20) - d2(q.split("_").map(Number), 20));
     // 🏛️ catastro cells that touch the region (inside the cut), nearest first; far ones are dropped when memory fills up
     const ck = [];
-    if (hayCat) for (let i = Math.floor(r.s * CELL); i <= Math.floor(r.n * CELL); i++) for (let j = Math.floor(r.w * CELL); j <= Math.floor(r.e * CELL); j++) {
-      const k = `${i}_${j}`, b = cellBox(k); if (!MIVUC.cubre(b)) continue;
-      if (REC && !celdaEnRec(b)) continue; ck.push(k); }
-    ck.sort((p, q) => d2(p.split("_").map(Number), CELL) - d2(q.split("_").map(Number), CELL));
+    if (hayCat || hayIg) for (let i = Math.floor(r.s * CELL); i <= Math.floor(r.n * CELL); i++) for (let j = Math.floor(r.w * CELL); j <= Math.floor(r.e * CELL); j++) {
+      const k = `${i}_${j}`, b = cellBox(k), ib = hayCat && MIVUC.cubre(b), ig = hayIg && CatIGAC.nCelda(k) > 0; if (!ib && !ig) continue;
+      if (REC && !celdaEnRec(b)) continue; if (ib) ck.push(k); if (ig) ck.push("g" + k); }
+    ck.sort((p, q) => d2(cellIJ(p), CELL) - d2(cellIJ(q), CELL));
     const NCEL = TACTIL ? 30 : 64, muchas = ck.length > NCEL, cks = ck.slice(0, NCEL);
     let pend = 0; const listo = () => { pend--; armarPronto(); };
     for (const k of tk.slice(0, MAX_TILES)) if (!huellas.has(k)) { pend++; tile(k).then(bs => { huellas.set(k, bs); }).finally(listo); }
@@ -313,8 +320,8 @@
     for (const k of falta) cats.set(k, {st:"cargando", b:cellBox(k)});
     // 4 cells at a time (each one or a few requests)
     (async () => { for (let q = 0; q < falta.length; q += 4) await Promise.all(falta.slice(q, q + 4).map(async k => { pend++;
-      try { const res = await MIVUC.pisos(cellBox(k), {max:20000}); cats.set(k, {st:"ok", fs:res.f, idx:MIVUC.indice(res.f), b:cellBox(k)}); }
-      catch (e) { cats.set(k, {st:"err", err:e.message, b:cellBox(k)}); }
+      try { const res = k[0] === "g" ? await CatIGAC.construcciones(cellBox(k)) : await MIVUC.pisos(cellBox(k), {max:20000}); cats.set(k, {st:"ok", fs:res.f, idx:MIVUC.indice(res.f), ig:k[0] === "g", b:cellBox(k)}); }
+      catch (e) { cats.set(k, {st:"err", err:e.message, ig:k[0] === "g", b:cellBox(k)}); }
       listo(); })); purgar(cx, cy); })();
     ESTADO.muchas = muchas; ESTADO.region = r;
     armar(); if (primera && REC) verRec(0);
@@ -337,7 +344,7 @@
     const r = ESTADO.region || VB; if (!r || !m) return;
     const ab = ampliar(r, .35), test = recTest(REC), note = el.querySelector(".e3n");
     let K; try { K = await known(); } catch (e) { K = {tes:null, b:[]}; }
-    const feats = [], seen = new Set(); let nCat = 0, catErr = "", cargando = 0;
+    const feats = [], seen = new Set(); let nCat = 0, nIg = 0, catErr = "", cargando = 0;
     // catastro floors are one polygon each: past a budget the browser (above all iPad / phones) runs out of graphics memory
     // and the whole 3D layer vanishes after loading. Nearest cells first, up to the budget; the rest of the area keeps its
     // Google/Microsoft/OSM blocks (Jack 2026-12-17: "the edificaciones load then disappear")
@@ -350,17 +357,17 @@
       usadas.add(c);
       for (const f of c.fs) { if (seen.has(f.id)) continue; seen.add(f.id);
         if (test && !test(f.ring[0][1], f.ring[0][0])) continue;
-        feats.push({type:"Feature", properties:{h:f.p * MIVUC.PISO, base:(f.p - 1) * MIVUC.PISO, cat:1, piso:f.p}, geometry:{type:"Polygon", coordinates:[f.ring]}}); nCat++; } }
+        // Ibagué has one polygon per floor; the IGAC one per building with its number of floors
+        feats.push({type:"Feature", properties:c.ig ? {h:f.p * CatIGAC.PISO, base:0, cat:1, ig:1, piso:f.p, cod:f.cod, letra:f.letra} : {h:f.p * MIVUC.PISO, base:(f.p - 1) * MIVUC.PISO, cat:1, piso:f.p}, geometry:{type:"Polygon", coordinates:[f.ring]}}); nCat++; if (c.ig) nIg++; } }
     let est = 0, nReal = 0; const reales = new Set();
     if (SRC.huellas) for (const [k, bs] of huellas) { const [i, j] = k.split("_").map(Number); if (!cruza({s:i / 20, n:(i + 1) / 20, w:j / 20, e:(j + 1) / 20}, ab)) continue;
       for (const x of bs) {
         if (feats.length >= MAX_FEATS) break;
         if (x.lat < ab.s || x.lat > ab.n || x.lon < ab.w || x.lon > ab.e) continue;
         if (test && !test(x.lat, x.lon)) continue;
-        if (SRC.cat && typeof MIVUC !== "undefined" && MIVUC.cubre({w:x.lon, e:x.lon, s:x.lat, n:x.lat})) {   // the catastro has its floors
-          const c = cats.get(cellKey(x.lon, x.lat));
-          if (c?.st === "cargando") continue;
-          if (c?.st === "ok" && usadas.has(c) && c.idx(x.lon, x.lat)) continue; }
+        if (SRC.cat) {   // the catastro has its floors
+          const q = cellKey(x.lon, x.lat), cs = [cats.get(q), cats.get("g" + q)];
+          if (cs.some(c => c && (c.st === "cargando" || c.st === "ok" && usadas.has(c) && c.idx(x.lon, x.lat)))) continue; }
         const rr = realEn(K, x.lon, x.lat);
         if (rr) { if (!reales.has(rr)) { reales.add(rr); feats.push({type:"Feature", properties:{h:rr.h, real:true, k:rr.real}, geometry:{type:"Polygon", coordinates:[[...rr.ring, rr.ring[0]]]}}); nReal++; } continue; }   // OSM has its height
         feats.push({type:"Feature", properties:{h:altura(x.a), real:false}, geometry:{type:"Polygon", coordinates:[ringOf(x)]}}); est++; } }
@@ -375,15 +382,15 @@
     const otras = feats.length - nCat, partes = [];
     if (REC) partes.push(`✂️ <b>${esc(REC.label)}</b>: solo sus edificaciones.`);
     else partes.push("Edificaciones de lo que muestra el mapa: al moverlo se cargan las demás.");
-    if (SRC.cat && (nCat || cargando || catErr)) partes.push(nCat ? "🏛️ Pisos reales del catastro de Ibagué (Alcaldía, MIVUC), 3 m cada piso." : "");   // no total of floors (Jack 2026-12-17)
+    if (SRC.cat && (nCat || cargando || catErr)) partes.push(nCat ? `🏛️ Pisos reales del catastro (${[nCat > nIg && "Ibagué: Alcaldía, MIVUC", nIg && "otros municipios: IGAC, octubre de 2026"].filter(Boolean).join("; ")}), 3 m cada piso.` : "");   // no total of floors (Jack 2026-12-17)
     if (cargando) partes.push(`Cargando el catastro… (${cargando} ${cargando === 1 ? "parte" : "partes"})`);
-    if (catErr) partes.push(`🏛️ No se pudo leer parte del catastro de Ibagué (${esc(catErr)}).`);
+    if (catErr) partes.push(`🏛️ No se pudo leer parte del catastro (${esc(catErr)}).`);
     if ((ESTADO.muchas || ESTADO.tope) && SRC.cat) partes.push("🏛️ Catastro: solo cerca del centro (alrededor, los bloques de Google/Microsoft/OSM); acérquese o recorte un área para verlo todo.");
     if (otras) partes.push(`${fmt(otras)} de Google, Microsoft u OpenStreetMap${nReal ? ` (<b>${fmt(nReal)}</b> con altura de OpenStreetMap${corr ? `, <b>${fmt(corr)}</b> corregidas por el equipo` : ""})` : corr ? ` (<b>${fmt(corr)}</b> corregidas por el equipo)` : ""}; altura estimada por el techo (3 a 10 m) en ${fmt(est)}.`);
     if (feats.length >= MAX_FEATS) partes.push("<b>Muchas edificaciones:</b> acérquese o recorte un área.");
     if (!SRC.cat && !SRC.huellas) partes.push("Las dos fuentes están apagadas (menú 🏠 Edificaciones).");
     else if (!feats.length && !cargando) partes.push("No hay edificaciones en esta zona.");
-    note.innerHTML = partes.filter(Boolean).join(" ") + `<br>Fuentes: ${SRC.cat ? "Observatorio Catastral MIVUC (Alcaldía de Ibagué), " : ""}${SRC.huellas ? "Google Open Buildings, Microsoft y OpenStreetMap (Overture Maps) · " : ""}${Relieve.corto()}, a su altura real`;
+    note.innerHTML = partes.filter(Boolean).join(" ") + `<br>Fuentes: ${SRC.cat ? "Observatorio Catastral MIVUC (Alcaldía de Ibagué), " + (HAY_IGAC ? CatIGAC.FUENTE + ", " : "") : ""}${SRC.huellas ? "Google Open Buildings, Microsoft y OpenStreetMap (Overture Maps) · " : ""}${Relieve.corto()}, a su altura real`;
     if (!el.querySelector(".e3ep").hidden) estadoMenu();
   }
 
@@ -425,7 +432,7 @@
     const hayIbg = typeof MIVUC !== "undefined";
     const tipo = REC?.k || "";
     p.innerHTML = `<div class="e3eh"><b>🏠 Edificaciones</b><button type="button" data-x title="Cerrar">✕</button></div>
-      <label${hayIbg ? "" : ' class="off"'}><input type="checkbox" data-s="cat"${SRC.cat ? " checked" : ""}${hayIbg ? "" : " disabled"}> 🏛️ Catastro de Ibagué <small>pisos reales de cada construcción (Alcaldía, MIVUC); solo en Ibagué</small></label>
+      <label${hayIbg ? "" : ' class="off"'}><input type="checkbox" data-s="cat"${SRC.cat ? " checked" : ""}${hayIbg ? "" : " disabled"}> 🏛️ Catastro <small>pisos reales de cada construcción: Ibagué (Alcaldía, MIVUC) y los demás municipios (IGAC). En lo rural falta en varios municipios</small></label>
       <label><input type="checkbox" data-s="huellas"${SRC.huellas ? " checked" : ""}> 🛰️ Google, Microsoft y OpenStreetMap <small>techos vistos desde el satélite; altura de OpenStreetMap o estimada</small></label>
       <b>✂️ Área</b>
       <select data-t><option value="">Todo lo que muestra el mapa</option>${OPTS.recorte ? `<option value="an">${esc(OPTS.recorte.label || "Área analizada")} (área elegida)</option>` : ""}
@@ -477,6 +484,7 @@
   const centro = ring => { const r = ring.slice(0, -1); return [r.reduce((a, p) => a + p[0], 0) / r.length, r.reduce((a, p) => a + p[1], 0) / r.length]; };
   function popupEdif(f, ll){
     if (!f) return; const p = f.properties;
+    if (p.ig) { new maplibregl.Popup({closeButton:true, maxWidth:"280px"}).setLngLat(ll).setHTML(`<b>🏛️ Construcción (catastro)</b><br><b>${p.piso}</b> ${p.piso === 1 ? "piso" : "pisos"} · unos ${fmt(p.h)} m (3 m cada piso)${p.cod ? `<br><span style="font-size:11px;color:#666">Código predial ${esc(p.cod)}${p.letra ? ` · construcción ${esc(p.letra)}` : ""}</span>` : ""}<br><span style="color:#666">${esc(CatIGAC.FUENTE)}</span>`).addTo(m); return; }
     if (p.cat) { const pc = new maplibregl.Popup({closeButton:true, maxWidth:"280px"}).setLngLat(ll).setHTML(`<b>🏛️ Construcción (catastro)</b><div data-tot></div>Piso tocado: <b>${p.piso}</b> (de ${fmt(p.base)} a ${fmt(p.h)} m)<br><span style="color:#666">Observatorio Catastral MIVUC, Alcaldía de Ibagué; aquí cada piso mide 3 m.</span>`).addTo(m);
       // its number of floors and predial code, read when tapped
       MIVUC.enPunto(ll.lng, ll.lat).then(c => { const d = pc.getElement()?.querySelector("[data-tot]"); if (d && c) d.innerHTML = `<b>${c.pisos}</b> ${c.pisos === 1 ? "piso" : "pisos"}${c.ph ? " · propiedad horizontal" : ""}<br><span style="font-size:11px;color:#666">Código predial ${esc(c.codigo || "")} · construcción ${esc(c.letra || "")}</span>`; }).catch(() => {});
