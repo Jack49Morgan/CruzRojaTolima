@@ -146,7 +146,7 @@
         const fc = await forecast(opt.mun), d = dayKeys()[st.day], vs = [];
         munL.eachLayer(l => { const n = l.feature.properties.n, x = fc[n]?.[d], b = x?.wb != null ? banda(x.wb) : null;
           l.setStyle({fillColor:b?.[1] || "#ccc", fillOpacity:b ? .6 : .05, color:"#555", weight:.8});
-          l.bindPopup(() => popup(n, fc[n], d), {maxWidth:Math.min(300, map.getSize().x - 120), autoPanPaddingTopLeft:[56, 10]});
+          l.bindPopup(() => popup(n, fc[n], d), {maxWidth:Math.min(300, map.getSize().x - 120), autoPanPaddingTopLeft:[56, 62]});
           if (b) vs.push([n, x]); });
         if (!vs.length) { sum.textContent = "Open-Meteo no entregó la temperatura de bulbo húmedo para ese día."; return; }
         vs.sort((a, b) => b[1].wb - a[1].wb);
