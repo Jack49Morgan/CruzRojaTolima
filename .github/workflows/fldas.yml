@@ -5,10 +5,6 @@ on:
   schedule:
     - cron: "17 11 22,27 * *"
   workflow_dispatch:
-  push:
-    paths:
-      - .github/workflows/fldas.yml
-      - tools/fldas.py
 permissions:
   contents: write
 concurrency:
