@@ -1001,7 +1001,8 @@ const fmtPeople = n => n == null ? "sin dato" : n < 10 ? "menos de 10" : "~" + (
 <script src="calor.js?v=2"></script>
 <script src="cuencas.js?v=8"></script>
 <script src="nubes3d.js?v=2"></script>
-<script src="lluvia3d.js?v=11"></script>
+<script src="pluviometro3d.js?v=1"></script>
+<script src="lluvia3d.js?v=12"></script>
 <script src="mivuc.js?v=5"></script>
 <script src="igac-orto.js?v=5"></script>
 <script src="calaviso.js?v=1"></script>
@@ -5154,8 +5155,8 @@ function initLluvia3D(map, capa){
   const txt = id => { const e = document.getElementById(id); if (!e || e.hidden) return ""; const c = e.cloneNode(true);
     c.querySelectorAll("button").forEach(b => b.remove()); return c.textContent.replace(/\s+/g, " ").trim(); };
   const capas = () => [
-    {k:"est", tipo:"est", layer:capa("est"), n:`Lluvia en estaciones IDEAM (últimas ${win()}), en columnas`,
-      ley:leyBins("Columnas: lluvia en estaciones (mm)", RBINS.map(b => [b.color, `${b.short} · ${b.label}`]))},
+    {k:"est", tipo:"est", layer:capa("est"), n:`Lluvia en estaciones IDEAM (últimas ${win()}), en pluviómetros`,
+      ley:leyBins("Pluviómetros: lluvia en estaciones (mm)", RBINS.map(b => [b.color, `${b.short} · ${b.label}`])) + `<div class="r" style="flex-basis:100%"><span>El agua sube a la misma escala en todos: una raya cada 25 mm, hasta 150 mm. Vacío = sin lluvia.</span></div>`},
     {k:"acum", tipo:"img", layer:SAT.acum?.layer, n:`Lluvia acumulada por satélite IMERG (${acPeriod(ACUM.h)})`,
       ley:leyBins(`Lluvia acumulada ${acPeriod(ACUM.h)} (mm)`, ACBINS.map(b => [b.color, b.short]))},
     {k:"imerg", tipo:"tiles", layer:SAT.imerg?.layer, n:"Lluvia satelital IMERG (últimos 30 min)"},
