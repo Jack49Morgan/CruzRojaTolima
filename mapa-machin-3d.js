@@ -10,7 +10,10 @@ const FINO = devicePixelRatio >= 1.5;   // pantallas de alta densidad: la foto s
 const BASES = {
   osm:["https://tile.openstreetmap.org/{z}/{x}/{y}.png", 19, '© colaboradores de <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'],
   topo:[ESRI + "World_Topo_Map/MapServer/tile/{z}/{y}/{x}", 18, "Mapa © Esri y colaboradores"],
-  sat:[ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}", 18, "Imágenes © Esri, Vantor, Earthstar Geographics"]};
+  sat:[ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}", 18, "Imágenes © Esri, Vantor, Earthstar Geographics"],
+  // IGAC's own (mapas-igac.js); its other two maps are not images up to this zoom, so they are only in 2D
+  ...(typeof MapasIGAC === "undefined" ? {} : Object.fromEntries(["igach", "igacs"].map(k => [k, [MapasIGAC.de(k).t, MapasIGAC.de(k).z, MapasIGAC.ATTR]])))};
+const FOTOS = ["sat", "igach", "igacs"];
 let mlP = null;
 const cargar = () => mlP ||= new Promise((ok, ko) => {
   if (window.maplibregl) return ok();
@@ -70,7 +73,7 @@ async function altura([x, y], z){ await relieve(); const s = Math.sin(y * Math.P
 // ---------- fondo fijo: el mapa base ya armado en memoria, para que nunca se vea un cuadro vacío ----------
 // Los cuadros de MapLibre llegan de a poco y se descartan al alejarse. Debajo de ellos van estas imágenes completas, de lo general a lo fino hacia
 // el volcán, que están listas antes de mostrar el 3D y no se descartan. Se arman en el navegador con el mismo mapa base y no se guardan en el sitio.
-const COLOR = {sat:"#26351f", topo:"#e6ebe0", osm:"#f2efe9"};
+const COLOR = {sat:"#26351f", topo:"#e6ebe0", osm:"#f2efe9", igach:"#26351f", igacs:"#26351f"};
 const NIVELES = [[4, -105, -30, -45, 35], [6, -82, -3, -69, 12], [8, -78.8, 1.5, -72.3, 7.8], [10, -76, 3.75, -74.55, 5], [12, -75.56, 4.3, -75.2, 4.66], [14, -75.44, 4.44, -75.34, 4.53]];   // zoom, oeste, sur, este, norte
 const enX = (lon, z) => (lon + 180) / 360 * 2 ** z, enY = (lat, z) => { const s = Math.sin(lat * Math.PI / 180); return (.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * 2 ** z; };
 const lonDe = (x, z) => x / 2 ** z * 360 - 180, latDe = (y, z) => Math.atan(Math.sinh(Math.PI * (1 - 2 * y / 2 ** z))) * 180 / Math.PI;
@@ -142,7 +145,7 @@ async function abrir({el, on, base, Z, RIOS, LIM, MUN, VER, POB, SIM, COLOR_AME,
   const TRAMOS = [[0, 8], [9, 10], [11, 12], [13, 19]], lado = k => FINO && k !== "osm" ? 128 : 256, puestas = [];
   // el mapa base anterior se quita cuando el nuevo ya se ve; y si faltaron cuadros por falta de señal, se vuelven a pedir
   let tanda = 0, reintento = 0; function ponerBase(k, fijas, van = 0){ const viejas = puestas.splice(0), n = ++tanda; baseK = k;
-    const antes = m.getLayer("z1") ? "z1" : undefined, sat = k === "sat", paint = {"raster-fade-duration":150, ...(sat && {"raster-brightness-min":.07, "raster-contrast":.12, "raster-saturation":.12})};
+    const antes = m.getLayer("z1") ? "z1" : undefined, sat = FOTOS.includes(k), paint = {"raster-fade-duration":150, ...(sat && {"raster-brightness-min":.07, "raster-contrast":.12, "raster-saturation":.12})};
     const pon = (id, src, l) => { id += "-" + n; m.addSource(id, src); m.addLayer({id, source:id, type:"raster", paint, ...l}, antes); puestas.push(id); };
     if (!aislado) m.setPaintProperty("fondo", "background-color", COLOR[k]);
     // las finas solo se usan de cerca: de lejos se notaría el recuadro
@@ -178,7 +181,7 @@ async function abrir({el, on, base, Z, RIOS, LIM, MUN, VER, POB, SIM, COLOR_AME,
   m.addSource("circ", {type:"geojson", data:fc(Z.circulos.map(c => ft(c.g, {c:COLOR_AME[c.ame]})))});
   capa("circ", {id:"circ", type:"line", source:"circ", paint:{"line-color":["get", "c"], "line-width":3, "line-dasharray":[3.4, 2.2]}});
   // sobre la foto satelital los límites y los ríos oscuros no se ven: ahí van claros
-  const tono = k => { const s = k === "sat"; for (const id of ["nrios", "nmun", "nvol"]) m.setLayoutProperty(id, "icon-image", ["concat", ["get", "i"], s ? "s" : "c"]); m.setPaintProperty("mun", "line-color", s ? "#fff" : "#0b2a5b"); m.setPaintProperty("dep", "line-color", s ? "#fff" : "#0b2a5b");
+  const tono = k => { const s = FOTOS.includes(k); for (const id of ["nrios", "nmun", "nvol"]) m.setLayoutProperty(id, "icon-image", ["concat", ["get", "i"], s ? "s" : "c"]); m.setPaintProperty("mun", "line-color", s ? "#fff" : "#0b2a5b"); m.setPaintProperty("dep", "line-color", s ? "#fff" : "#0b2a5b");
     m.setPaintProperty("ver", "line-color", s ? "#e3d4ff" : "#5b3f8c"); m.setPaintProperty("grandes", "line-color", s ? "#39a7ff" : "#0f64ad"); m.setPaintProperty("cuenca", "line-color", s ? "#8fd0ff" : "#0b4f8a");
     m.setPaintProperty("peq", "line-color", s ? "#6cc0ff" : "#2f86c8"); };
 
@@ -256,10 +259,11 @@ async function abrir({el, on, base, Z, RIOS, LIM, MUN, VER, POB, SIM, COLOR_AME,
         const listo = () => { if (hecho) return; hecho = true; s.off("data", listo); URL.revokeObjectURL(url); if (cerrado) return; sim.op = sim.op === .8 ? .801 : .8; m.setPaintProperty("simr", "raster-opacity", sim.op); sim.n = 0; pon(); };
         s.on("data", listo); s.updateImage({url}); setTimeout(listo, 2000); }; im.src = url; }); };
     pend = e.lienzo; if (!sim.n) pon(); }
+  if (typeof CapasTablero !== "undefined") CapasTablero.ml(m, el, {clave:"machin3d", sin:["mun", "ver", ...(el.closest("#mapa") ? [] : CapasTablero.DE_AHORA)], estilo:"left:50px;top:" + (el.closest("#mapa") ? "10px" : "44px"), tocar:false});
   return {map:m, pintar, ir, adelantar, simulacro, aislar(q){ solo = q; return recortar(); },
     async base(k){ pedida = k; const f = await fondo(k); if (cerrado || pedida !== k) return; ponerBase(k, f); tono(k); },   // el mapa base anterior sigue a la vista hasta que el nuevo está listo
     vista:() => { const c = m.getCenter(); return {c:[c.lat, c.lng], zoom:m.getZoom() + 1}; },
     cerrar(){ cerrado = true; clearTimeout(reintento); turno++; tam.disconnect(); m.remove(); el.innerHTML = ""; }};
 }
-return {abrir, preparar, datos, aPolis};
+return {abrir, preparar, datos, aPolis, bases:Object.keys(BASES)};
 })();

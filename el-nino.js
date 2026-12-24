@@ -72,7 +72,8 @@ function iniciarMapa(){
   let movido = false; map.on("movestart", e => { if (e.originalEvent) movido = true; }); $(".maplibregl-ctrl-top-right").addEventListener("click", () => { movido = true; });
   new ResizeObserver(() => { map.resize(); if (!movido) map.fitBounds(caja(), {...encuadre(), duration:0}); }).observe($(".mapwrap"));
   for (const r of R) { const el = document.createElement("div"); el.className = "lug"; const [la, lo] = puntos[r.n], k = new maplibregl.Marker({element:el}).setLngLat([lo, la]).addTo(map); k.n = r.n; marcas.push(k); }
-  const fin = () => $("#carga").classList.add("fin"); map.once("load", () => { $(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show"); pintarMapa(); fin(); }); }
+  const fin = () => $("#carga").classList.add("fin"); map.once("load", () => { $(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show"); pintarMapa(); fin();
+    CapasTablero.ml(map, $(".mapwrap"), {clave:"elnino", sin:["mun"], estilo:movil() ? "left:10px;top:64px" : "right:50px;top:10px", tocar:false}); }); }
 // en «Agua» el dato es de la cuenca que se toca, no del municipio
 function globoAgua(q, ll){ const u = W.en(ll.lat, ll.lng); if (!u) return `<b>${esc(q)}</b><br>Esta parte no está en las fases I y II.`; const d = W.VAR[agv];
   return `<b>${esc(u.n)}</b><br>${esc(W.cuenca(u))} · ${esc(q)}<br>${d.t}${d.anio ? `, año ${seco ? "seco" : "medio"}` : ""}: <b>${W.nivel(agv, u, seco)}</b>${agv === "ivh" ? `<br>Uso del agua: ${W.nivel("iua", u, seco).toLowerCase()}. Regulación: ${W.nivel("irh", u).toLowerCase()}` : ""}<br>Demanda: ${W.txDemanda(u)}`; }

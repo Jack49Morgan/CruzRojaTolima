@@ -27,7 +27,9 @@
 <script src="voluntario-cr.js?v=2"></script>
 <script src="incexport.js?v=42"></script>
 <script src="calpersonas.js?v=8"></script>
-<script src="lugar-osm.js?v=3"></script>
+<script src="lugar-osm.js?v=4"></script>
+<script src="mapas-igac.js?v=1"></script>
+<script src="capas-tablero.js?v=1"></script>
 <script src="modelos3d.js?v=3"></script>
 <script src="enviar-alerta.js?v=4" defer></script>
 <style>
@@ -366,8 +368,10 @@ $("#note").textContent = IncStore.remote
 
 // ---- map: Tolima municipalities, a point and the uploaded boundary
 const map = L.map("map", {zoomSnap:0.5});
-L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+const osmBase = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
   {maxZoom:19, attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'}).addTo(map);
+L.control.layers({"OpenStreetMap":osmBase, ...MapasIGAC.paraControl({max:19})}, null, {position:"topright"}).addTo(map);
+CapasTablero.control(map, {clave:"evento", sin:["mun"], tocar:false});   // a tap on this map sets the point
 const mun = L.geoJSON(TOLIMA_GEO.mun, {style:{color:"#3d4a46", weight:0.8, opacity:0.7, fill:true, fillOpacity:0},
   onEachFeature:(x, l) => l.bindTooltip(x.properties.n, {sticky:true})}).addTo(map);
 L.geoJSON(TOLIMA_GEO.dep, {interactive:false, style:{color:"#17221f", weight:2.5, fill:false}}).addTo(map);
