@@ -5,7 +5,7 @@ name: Guardar pronósticos y lluvia medida
 # (nobody serves yesterday's forecasts), so it is never force-pushed.
 on:
   schedule:
-    # Colombia time: 05:20, 06:20 and 07:20 (the later ones only do what is missing), 13:20 and 15:50 (IDEAM), 18:50 (evening forecast)
+    # Colombia time: 05:20, 06:20 and 07:20 (the later ones only do what is missing), 13:20 and 15:50 (IDEAM, map and WRF model), 18:50 (evening forecast)
     - cron: "20 10 * * *"
     - cron: "20 11 * * *"
     - cron: "20 12 * * *"
@@ -18,6 +18,7 @@ on:
     paths:
       - .github/workflows/pronosticos.yml
       - tools/pronosticos.py
+      - data/pronosticos-rejillas.json
 permissions:
   contents: write
 concurrency:
@@ -26,7 +27,7 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - name: Traer la historia

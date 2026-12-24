@@ -2,7 +2,8 @@
 """Pronósticos (pronosticos.html): saves what each forecast model says for the Tolima and compares it with the rain the
 IDEAM stations measured. Run by .github/workflows/pronosticos.yml; the results live on the branch datos-pronosticos:
 
-  pronosticos.json  latest forecast per municipio (47 points), 7 rain days, per model
+  pronosticos.json  latest forecast per model for 7 rain days: per municipio, and on the model's own grid cells over the Tolima
+                    (centres in data/pronosticos-rejillas.json, made by tools/pronosticos_rejillas.py)
   historia.json     one entry per rain day: the forecasts saved BEFORE it (1, 2 and 3 days ahead), IDEAM's, and the measured rain
 
 Rain day = 07:00 to 07:00 the next day, Colombia time (12 to 12 UTC): IDEAM's forecast day, and it fits the 6-hour steps
@@ -13,29 +14,37 @@ members at or above a threshold. Sources: Open-Meteo (CC BY 4.0), IDEAM OSPA 24 
 
 Usage: python3 tools/pronosticos.py DIR [--forzar]     (DIR holds the two files; missing = start from zero)
 """
-import datetime as dt, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
+import array, datetime as dt, io, json, math, os, re, struct, sys, time, urllib.error, urllib.parse, urllib.request, zipfile
 from concurrent.futures import ThreadPoolExecutor
 
 RAIZ = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 ENS = "https://ensemble-api.open-meteo.com/v1/ensemble"
 OM = "https://api.open-meteo.com/v1/forecast"
 SODA = "https://www.datos.gov.co/resource/"
+# hourly rain of IDEAM's WRF, 00 UTC run (19:00 of the day before), uploaded about 09:30: one GeoTIFF per hour, 7 days from 00:00
+WRF = "https://bart.ideam.gov.co/wrfideam/new_modelo/WRF00COLOMBIA/tif/geoTIFFprechorario%s00Z.zip"
 IDF = "https://visualizador.ideam.gov.co/gisserver/rest/services/StoryMaps_IDA/Pronostico_24_horas/MapServer"
 # the portal item gives the publication time; IDEAM republishes it under new ids, so it is found by the service it points to
 IDF_BUSCAR = "https://visualizador.ideam.gov.co/portal/sharing/rest/search?f=json&num=20&q=Pronostico_24_horas"
 # id in our files -> (address, models= parameter, members expected)
-MODELOS = {
-    "tablero": (OM, None, 1),                     # the forecast the tablero shows today (Open-Meteo best match)
-    "aifs": (ENS, "ecmwf_aifs025_ensemble", 51),
-    "wn2": (ENS, "google_weathernext2_ensemble", 64),
-    "aigefs": (ENS, "ncep_aigefs025", 31),
-    "ifs": (ENS, "ecmwf_ifs025_ensemble", 51),
+MODELOS = {                                       # ... , grid in data/pronosticos-rejillas.json)
+    "tablero": (OM, None, 1, None),               # the forecast the tablero shows today (Open-Meteo best match)
+    "ecmwf9": (OM, "ecmwf_ifs", 1, "ecmwf9"),     # single forecasts on finer grids, 9 to 13 km
+    "ukmo": (OM, "ukmo_global_deterministic_10km", 1, "ukmo"),
+    "icon": (OM, "icon_global", 1, "icon"),
+    "gfs": (OM, "gfs_global", 1, "gfs"),
+    "wrf": (WRF, None, 1, "wrf"),                 # IDEAM's own model, 10 km, from its public folder
+    "aifs": (ENS, "ecmwf_aifs025_ensemble", 51, "r025"),
+    "wn2": (ENS, "google_weathernext2_ensemble", 64, "r025"),
+    "aigefs": (ENS, "ncep_aigefs025", 31, "r025"),
+    "ifs": (ENS, "ecmwf_ifs025_ensemble", 51, "r025"),
 }
 UMBRALES = [1, 10, 30, 50]                        # mm in a rain day
 DIAS, PLAZOS = 7, [1, 2, 3]
 MANANA = (4, 10)                                  # local hours in which a run counts as "the forecast of the morning"
 MIN_LECTURAS = 130                                # of 144 ten-minute readings; fewer = the station's day is not used
 MAX_10MIN = 60                                    # mm in 10 min; above it is a sensor error
+LUGARES_MIN = 420                                 # Open-Meteo allows 600 places a minute (10 members count as one more)
 CO = dt.timezone(dt.timedelta(hours=-5))
 
 
@@ -50,6 +59,7 @@ def get_json(url, intentos=4, espera=65, timeout=120):
             # a daily or hourly limit does not clear by waiting here: the next scheduled run tries again
             if e.code not in (429, 500, 502, 503, 504) or i == intentos - 1 or "Daily" in msg or "Hourly" in msg:
                 raise RuntimeError(f"HTTP {e.code}: {msg}") from None
+            print(f"  HTTP {e.code}, se reintenta: {msg[:120]}", flush=True)
             time.sleep(espera if e.code == 429 else 10 * (i + 1))      # Open-Meteo limits per minute
         except (urllib.error.URLError, TimeoutError, ValueError, ConnectionError) as e:
             if i == intentos - 1:
@@ -83,36 +93,107 @@ def dias_de(h, d0):
     return out, len(series)
 
 
-def pronostico(modelo, puntos, d0):
-    """per point: its DIAS summaries. Points in the same 0.25° cell are asked once, because Open-Meteo counts every place"""
-    base, mid, esperado = MODELOS[modelo]
-    if mid:
-        celda = [(round(la * 4) / 4, round(lo * 4) / 4) for la, lo in puntos]
-        unicas = sorted(set(celda))
-        r, n = pedir(base, mid, unicas, d0)
-        r = dict(zip(unicas, r))
-        return [r[c] for c in celda], n
-    return pedir(base, mid, puntos, d0)
+def bloques(h, d0):
+    """hourly answer of one place in a single forecast -> rain of each 6-hour block (7-13, 13-19, 19-1, 1-7), 4 per rain day"""
+    por = dict(zip(h["time"], h["precipitation"]))
+    a, out = inicio(d0), []
+    for b in range(DIAS * 4):
+        v = [por.get(a + (b * 6 + k) * 3600) for k in range(1, 7)]
+        out.append(None if None in v else round(sum(v), 1))
+    return out
 
 
-def pedir(base, mid, puntos, d0):
-    out, n = [], 0
-    for i in range(0, len(puntos), 45):
-        g = puntos[i:i + 45]
+def nubes(h, d0):
+    """mean cloud cover (%) between 07:00 and 18:00 of each rain day"""
+    por = dict(zip(h["time"], h.get("cloud_cover") or []))
+    out = []
+    for i in range(DIAS):
+        v = [por.get(inicio(d0 + dt.timedelta(days=i)) + k * 3600) for k in range(12)]
+        out.append(None if None in v else round(sum(v) / 12))
+    return out
+
+
+def cercana(p, celdas):
+    """index of the cell centre nearest to a point"""
+    c = math.cos(math.radians(p[0]))
+    return min(range(len(celdas)), key=lambda i: (celdas[i][0] - p[0]) ** 2 + ((celdas[i][1] - p[1]) * c) ** 2)
+
+
+def pronostico(modelo, puntos, d0, celdas=None):
+    """(DIAS summaries per point, members, per-point clouds, values per grid cell). With a grid, only its cells are asked:
+    a point takes the cell it falls in"""
+    base, mid, esperado, _ = MODELOS[modelo]
+    lugares = celdas or puntos
+    r = pedir_wrf(lugares, d0) if modelo == "wrf" else pedir(base, mid, lugares, max(1.0, esperado / 10))
+    res = [dias_de(h, d0) for h in r]
+    if not any(d for ds, _ in res for d in ds):
+        raise RuntimeError("la respuesta no trae lluvia")
+    n = res[0][1]
+    nub = [nubes(h, d0) for h in r]
+    de = [cercana(p, celdas) for p in puntos] if celdas else range(len(puntos))
+    cel = [bloques(h, d0) if esperado == 1 else ds for h, (ds, _) in zip(r, res)] if celdas else None
+    return [res[i][0] for i in de], n, [nub[i] for i in de], cel
+
+
+def leer_tif(b):
+    """(width, height, corner lon, corner lat, dx, dy, values) of IDEAM's plain float32 GeoTIFF"""
+    e = "<" if b[:2] == b"II" else ">"
+    o = struct.unpack(e + "I", b[4:8])[0]
+    t, tam = {}, {3: (2, "H"), 4: (4, "I"), 12: (8, "d")}
+    for i in range(struct.unpack(e + "H", b[o:o + 2])[0]):
+        tag, tipo, c, v = struct.unpack(e + "HHI4s", b[o + 2 + 12 * i:o + 14 + 12 * i])
+        if tipo in tam:
+            n = tam[tipo][0] * c
+            t[tag] = struct.unpack(e + tam[tipo][1] * c, v[:n] if n <= 4 else b[struct.unpack(e + "I", v)[0]:][:n])
+    if t.get(259, (1,))[0] != 1 or t[258][0] != 32 or t[277][0] != 1:
+        raise RuntimeError("el GeoTIFF del WRF cambió de formato")
+    val = array.array("f", b"".join(b[a:a + n] for a, n in zip(t[273], t[279])))
+    if (e == "<") != (sys.byteorder == "little"):
+        val.byteswap()
+    return t[256][0], t[257][0], t[33922][3], t[33922][4], t[33550][0], t[33550][1], val
+
+
+def pedir_wrf(lugares, d0):
+    """IDEAM's WRF as if it were an hourly answer per place. In file DIA<d><hh> the value is the rain of the hour that ends at hh
+    (checked: adding hours 08 to 06 gives exactly IDEAM's own 24-hour files)"""
+    req = urllib.request.Request(WRF % d0.strftime("%d%m%Y"), headers={"User-Agent": "Mozilla/5.0"})
+    try:
+        with urllib.request.urlopen(req, timeout=300) as r:
+            z = zipfile.ZipFile(io.BytesIO(r.read()))
+    except (OSError, zipfile.BadZipFile) as e:
+        raise RuntimeError(f"no se pudo bajar: {e}") from None
+    t0 = int(dt.datetime.combine(d0, dt.time(0), CO).timestamp())
+    out = [{"time": [], "precipitation": []} for _ in lugares]
+    for h in range(7 * 24):
+        try:
+            b = z.read(f"PREC1H_{d0:%d%m%Y}_fcst_DIA{h // 24 + 1}{h % 24:02d}HLC.tif")
+        except KeyError:
+            continue                                                   # a missing hour leaves its rain day without data
+        w, _, x0, y0, dx, dy, v = leer_tif(b)
+        for (la, lo), o in zip(lugares, out):
+            o["time"].append(t0 + h * 3600)
+            o["precipitation"].append(max(0.0, v[int((y0 - la) / dy) * w + int((lo - x0) / dx)]))
+    return out
+
+
+def pedir(base, mid, lugares, peso):
+    """hourly answers of Open-Meteo for each place, at the pace it allows. past_days: after 19:00 in Colombia it is already
+    tomorrow in UTC, and the rain day under way would be missing"""
+    out, paso = [], min(100, int(300 / peso))
+    for i in range(0, len(lugares), paso):
+        g = lugares[i:i + paso]
         q = {"latitude": ",".join(f"{p[0]:.4f}" for p in g), "longitude": ",".join(f"{p[1]:.4f}" for p in g),
-             "hourly": "precipitation", "forecast_days": DIAS + 2, "timezone": "GMT", "timeformat": "unixtime"}
+             "hourly": "precipitation" + (",cloud_cover" if peso == 1 else ""), "past_days": 1, "forecast_days": DIAS + 1, "timezone": "GMT", "timeformat": "unixtime"}
         if mid:                                    # the tablero's forecast keeps Open-Meteo's own choice of cell, as the tablero does
             q.update(models=mid, cell_selection="nearest")
+        t0 = time.time()
         r = get_json(base + "?" + urllib.parse.urlencode(q, safe=","))
         r = r if isinstance(r, list) else [r]
         if len(r) != len(g):
             raise RuntimeError(f"{len(r)} lugares en la respuesta, se pidieron {len(g)}")
-        for x in r:
-            d, n = dias_de(x["hourly"], d0)
-            out.append(d)
-    if not any(d for p in out for d in p):
-        raise RuntimeError("la respuesta no trae lluvia")
-    return out, n
+        out += [x["hourly"] for x in r]
+        time.sleep(max(0, len(g) * peso * 60 / LUGARES_MIN - (time.time() - t0)))
+    return out
 
 
 def lluvia_medida(dia):
@@ -202,28 +283,35 @@ def main(carpeta, forzar=False, ahora=None):
     muns = json.load(open(os.path.join(RAIZ, "data/municipios-tolima.json"), encoding="utf8"))["puntos"]
     puntos = list(muns.values()) + [(est[c]["lat"], est[c]["lon"]) for c in ids]
 
+    rejillas = json.load(open(os.path.join(RAIZ, "data/pronosticos-rejillas.json"), encoding="utf8"))
+
     # 2. the models. In the morning the forecast also goes to the history, once per model and day
     man = MANANA[0] <= ahora.hour < MANANA[1]
     guardado = lambda m: m in dias.get(hoy.isoformat(), {}).get("pron", {}).get("1", {})
     for m in MODELOS:
         prev = pro["modelos"].get(m, {}).get("en")
         reciente = prev and ahora - dt.datetime.fromisoformat(prev) < dt.timedelta(hours=12)
-        if not forzar and reciente and (not man or guardado(m)):
+        if m == "wrf":                             # one file a day, there from about 09:30; it is tried again only after that
+            if pro["modelos"].get(m, {}).get("desde") == hoy.isoformat() or (ahora.hour < 10 and not forzar):
+                continue
+        elif not forzar and reciente and (not man or guardado(m)):
             continue
         try:
-            r, n = pronostico(m, puntos, hoy)
+            r, n, nub, cel = pronostico(m, puntos, hoy, rejillas.get(MODELOS[m][3]))
         except RuntimeError as e:
             fallas.append(f"{m}: {e}"); continue
-        print(f"{m}: {n} versiones, {len(r)} lugares")
+        print(f"{m}: {n} versiones, {len(r)} lugares", flush=True)
         pro["modelos"][m] = {"en": iso, "miembros": n, "desde": hoy.isoformat(), "mun": dict(zip(muns, r))}
-        if man and not guardado(m):
+        if cel:
+            pro["modelos"][m].update(rej=MODELOS[m][3], cel=cel)
+        if n == 1:
+            pro["modelos"][m]["nub"] = dict(zip(muns, nub))
+        if (man or m == "wrf") and not guardado(m):
             for p in PLAZOS:
                 d = dias.setdefault((hoy + dt.timedelta(days=p - 1)).isoformat(), {})
-                # [mean, % at each threshold] per station; lead 1 = the rain day that starts this morning
-                d.setdefault("pron", {}).setdefault(str(p), {})[m] = {c: [x[p - 1][0]] + x[p - 1][3:] for c, x in zip(ids, r[len(muns):]) if x[p - 1]}
+                # [mean, % at each threshold] per station ([mm] for a single forecast); lead 1 = the rain day that starts this morning
+                d.setdefault("pron", {}).setdefault(str(p), {})[m] = {c: [x[p - 1][0]] + (x[p - 1][3:] if n > 1 else []) for c, x in zip(ids, r[len(muns):]) if x[p - 1]}
                 d.setdefault("en", {}).setdefault(str(p), {})[m] = iso
-        if MODELOS[m][2] > 1:
-            time.sleep(25)
 
     # 3. IDEAM's forecast of the day (published between 12:30 and 13:30, valid from 07:00)
     if ids and (forzar or "ideam" not in dias.get(hoy.isoformat(), {})) and ahora.hour >= 11:
