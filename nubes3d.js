@@ -129,7 +129,7 @@ function crear(m, opt = {}){
       gl.bindTexture(gl.TEXTURE_2D, null); map.painter?.context.setDirty();
     },
     render(g, o){
-      if (!gl || !S.b) return;
+      if (!gl || !S.b || S.op <= 0) return;
       const A = S.a || S.b, B = S.b, idx = B.idx, [W, , , N] = idx.bbox, ox = W + idx.nx * idx.step / 2, O = [(ox + 180) / 360, .5];
       const P = o?.defaultProjectionData?.mainMatrix || o?.modelViewProjectionMatrix || o, R = new Float32Array(16);
       for (let i = 0; i < 12; i++) R[i] = P[i];

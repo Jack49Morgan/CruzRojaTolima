@@ -11,7 +11,7 @@ let libs = null;
 const cargar = () => libs ||= (async () => {
   const l = document.createElement("link"); l.rel = "stylesheet"; l.href = ML + ".css"; document.head.appendChild(l);
   if (!window.maplibregl) await guion(ML + ".js");
-  if (typeof Relieve === "undefined") await guion("relieve.js?v=1"); })().catch(e => { libs = null; throw e; });
+  if (typeof Relieve === "undefined") await guion("relieve.js?v=3"); })().catch(e => { libs = null; throw e; });
 const VACIO = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
 
 async function abrir({el, geo, bases, caja:[s, w, n, e], al}){

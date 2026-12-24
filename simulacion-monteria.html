@@ -176,6 +176,11 @@ details ul,details ol{padding-left:18px;margin:6px 0;font-size:13px}
       <canvas class="gp" id="ce" role="img" aria-label="Volumen útil de Urrá e Hidroituango por día"></canvas><p class="hint">Volumen útil por día, en porcentaje. Fuente: XM. Puede pasar de 100 % cuando el embalse sube por encima de su nivel normal.</p></section>
     <section><h2>Cronología</h2><ol class="bit" id="bit"></ol></section>
     <section class="capas"><h2>Capas</h2>
+      <label><input type="checkbox" id="cNub" checked><span>☁️ Nubes en 3D<small>Altura de la cima de las nubes, NOAA GOES-19</small></span></label>
+      <span style="display:flex;gap:8px;align-items:center;font-size:12px;padding:2px 0 4px 24px">Transparentes<input type="range" id="nubD" min="15" max="100" value="47" style="flex:1;min-width:60px" aria-label="Densidad de las nubes en 3D">Densas</span>
+      <label style="display:flex;gap:8px;align-items:center;font-size:12px;padding:2px 0 4px 24px"><input type="checkbox" id="nubC" style="width:auto;margin:0">Color según la altura</label><div id="nubL" style="padding:0 0 6px 24px" hidden></div>
+      <label><input type="checkbox" id="cIr"><span>🛰️ Infrarrojo GOES-19<small>Temperatura de las nubes: mientras más fría, más alta. No mide la lluvia</small><div id="irL" hidden></div></span></label>
+      <p class="hint" id="nubH" style="margin:0 0 6px"></p>
       <label><input type="checkbox" id="cEst" checked><span>🌊 Urrá y estaciones IDEAM</span></label>
       <label><input type="checkbox" id="cEdif" checked><span>🏚️ Edificios potencialmente afectados<small>UNOSAT: 599 en Tierralta y 932 en Santa Cruz de Lorica. Acerque el mapa para verlos</small></span></label>
       <label><input type="checkbox" id="cMun" checked><span>Límites municipales</span></label>
@@ -186,8 +191,11 @@ details ul,details ol{padding-left:18px;margin:6px 0;font-size:13px}
   </aside>
 </div>
 <script src="vendor/maplibre-gl-5.24.1/maplibre-gl.js"></script>
-<script src="relieve.js?v=1"></script>
-<script src="simulacion-mapa.js?v=2"></script>
-<script src="simulacion-monteria.js?v=1"></script>
+<script src="relieve.js?v=3"></script>
+<script src="simulacion-mapa.js?v=3"></script>
+<script src="goes-productos.js?v=9"></script>
+<script src="nubes3d.js?v=3"></script>
+<script src="simulacion-nubes.js?v=1"></script>
+<script src="simulacion-monteria.js?v=2"></script>
 </body>
 </html>
