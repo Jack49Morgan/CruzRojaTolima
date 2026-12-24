@@ -130,6 +130,7 @@ details summary{cursor:pointer;font-weight:600}
   <h1>🎬 Simulación <small>· Avenida torrencial del río Combeima, Ibagué, 23 sep 2021</small></h1>
   <nav class="evs" aria-label="Eventos">
     <a href="simulacion.html" aria-current="page">🌊 Combeima 2021</a>
+    <a href="simulacion-mocoa.html">🌊 Mocoa 2017</a>
     <a href="simulacion-quetame.html">🌊 Quetame 2023</a>
     <a href="simulacion-monteria.html">🌊 Montería 2026</a>
     <a href="simulacion-incendio.html?ev=natagaima-2024">🔥 Natagaima 2024</a>
@@ -187,6 +188,9 @@ details summary{cursor:pointer;font-weight:600}
     <div class="card capas" id="capas">
       <h2>Capas</h2>
       <label><input type="checkbox" id="cGoes" checked><span>☁️ Nubes GOES-16 (infrarrojo, cada 10 min)<small>NOAA · topes fríos = tormenta</small></span></label>
+      <label><input type="checkbox" id="cNub" checked><span>☁️ Nubes en 3D (solo en la vista 3D)<small>NOAA GOES-16 · altura de la cima, píxel de 10 km. Toque una nube para ver su altura</small></span></label>
+      <span style="display:flex;gap:8px;align-items:center;font-size:12px;padding:2px 0 4px 24px">Transparentes<input type="range" id="nubD" min="15" max="100" value="60" style="flex:1;min-width:60px" aria-label="Densidad de las nubes en 3D">Densas</span>
+      <label style="display:flex;gap:8px;align-items:center;font-size:12px;padding:2px 0 4px 24px"><input type="checkbox" id="nubC" style="width:auto;margin:0">Color según la altura</label><div id="nubL" style="padding:0 0 6px 24px" hidden></div>
       <label><input type="checkbox" id="cImerg"><span>🛰️ Lluvia por satélite NASA IMERG (30 min)<small>NASA GIBS · cuadrícula de ~10 km</small></span></label>
       <div style="padding:3px 0;font-size:13px">🛰️ Productos GOES-16 <select id="gpProd" aria-label="Producto GOES-16">
         <option value="">Ninguno</option><option value="lluvia">🌧️ Tasa de lluvia (RRQPE)</option><option value="ht">☁️ Altura de las nubes</option>
@@ -216,12 +220,14 @@ details summary{cursor:pointer;font-weight:600}
     </div>
   </aside>
 </div>
-<script src="relieve.js?v=1"></script>
-<script src="simulacion-mapa.js?v=2"></script>
-<script src="simulacro3d.js?v=5"></script>
-<script src="mapas-igac.js?v=1"></script>
+<script src="relieve.js?v=3"></script>
+<script src="simulacion-mapa.js?v=3"></script>
+<script src="simulacro3d.js?v=6"></script>
+<script src="mapas-igac.js?v=2"></script>
 <script src="capas-tablero.js?v=1"></script>
 <script src="goes-productos.js?v=9"></script>
+<script src="nubes3d.js?v=3"></script>
+<script src="simulacion-nubes.js?v=1"></script>
 <script>
 (() => {
 "use strict";
@@ -647,7 +653,8 @@ document.addEventListener("keydown", e => { if (e.target.matches("input,select,t
   if (e.code === "Space") { e.preventDefault(); st.play ? pausar() : reproducir(); }
   else if (e.key === "ArrowRight") ir(st.t + 10); else if (e.key === "ArrowLeft") ir(st.t - 10); });
 $("#gpProd").onchange = () => render();
-for (const id of ["cGoes", "cImerg", "cLluvia", "cNivel", "cBarrios", "cAmenaza", "cRayos", "cCuencas"]) $("#" + id).onchange = () => { leyenda(); render(); };
+for (const id of ["cGoes", "cImerg", "cLluvia", "cNivel", "cBarrios", "cAmenaza", "cRayos", "cCuencas", "cNub"]) $("#" + id).onchange = () => { leyenda(); render(); };
+$("#nubD").oninput = e => window.Sim3D?.nubes?.opacidad(+e.target.value);
 $("#ventana").onchange = e => { st.win = +e.target.value; leyenda(); render(); };
 document.querySelectorAll('input[name="s2"]').forEach(r => r.onchange = () => {
   if (s2Layer) { map.removeLayer(s2Layer); s2Layer = null; }
@@ -659,7 +666,8 @@ addEventListener("resize", () => { if (IDEAM && ERA) { chart(); suelo(); } });
 // 🏔️ 3D view of the basin (simulacro3d.js), driven by the same timeline
 const ctx3d = () => ({el:$("#map3d"), D, CU, RAYOS, IDEAM, GOES, IBG, UMB, esc, fmt, nombre, popup, lluvia, nivelAt, nivelAlerta, colLluvia, goesFrame,
   t:() => st.t, win:() => st.win,
-  capas:() => ({goes:$("#cGoes").checked, lluvia:$("#cLluvia").checked, nivel:$("#cNivel").checked, barrios:$("#cBarrios").checked, rayos:$("#cRayos").checked})});
+  ms:t => T0 + t * 60000, andando:() => st.play, horaMs:v => hora((v - T0) / 60000), densidad:() => +$("#nubD").value, sinNubes:() => { const c = $("#cNub"); c.checked = false; c.disabled = true; },
+  capas:() => ({nubes:$("#cNub").checked, goes:$("#cGoes").checked, lluvia:$("#cLluvia").checked, nivel:$("#cNivel").checked, barrios:$("#cBarrios").checked, rayos:$("#cRayos").checked})});
 function vista(tres){
   $("#b3d").classList.toggle("on", tres); $("#b2d").classList.toggle("on", !tres);
   const u = new URL(location.href); if (tres) u.searchParams.set("vista", "3d"); else u.searchParams.delete("vista"); history.replaceState(null, "", u);
@@ -682,6 +690,7 @@ function fuentes(){
     `<b>IDEAM</b> vía datos.gov.co: lluvia cada 10 min (${n} estaciones del Tolima), nivel de ${nn} ríos (cada hora), temperatura, humedad, viento y presión, 20-25 sep 2021. Hora Colombia.`,
     `<b>Umbrales de nivel</b>: IDEAM FEWS. <b>Alertas de lluvia</b>: 24 h ≥ 50 mm o 72 h ≥ 100 mm.`,
     `<b>Nubes</b>: NOAA GOES-16 ABI banda 13 (10,3 µm), disco completo, cada 10 min del 22 sep 18:00 al 23 sep 12:00 y cada hora el resto (${goesFrames.length} imágenes), bucket abierto noaa-goes16 en AWS.`,
+    `<b>Nubes en 3D</b>: altura de la cima (producto ACHA de NOAA, 10 km) y temperatura de la banda 13, en las mismas horas. La textura, los bordes y el grosor de las nubes son dibujo.`,
     `<b>Productos GOES-16</b> (NOAA ABI L2, bucket abierto noaa-goes16 en AWS), cada 10 min del 22 sep 18:00 al 23 sep 12:00: tasa de lluvia RRQPE (2 km), altura (ACHA, 10 km) y fase (ACTP, 2 km) de la cima de las nubes, agua precipitable (TPW) y CAPE / índice de elevación (DSI), estos dos solo donde no hay nubes. Recortados en una grilla de 0,02° (tools/goes_productos.py).`,
     `<b>Lluvia satelital</b>: NASA GPM IMERG temprano, 30 min, servido por NASA GIBS (se pide en vivo).`,
     `<b>Sentinel-2</b> (ESA Copernicus, AWS sentinel-cogs): mosaicos sin nubes de ${S2.imagenes.map(i => `${i.desde}–${i.hasta} (${i.tomas} tomas)`).join(" y ")}. En septiembre el cañón casi siempre está nublado: ninguna toma sola sirve, y las zonas que quedaron nubladas en todas salen transparentes. Un mapa de cambios antes/después se probó y se descartó: los bordes de nube daban más ruido que señal.`,

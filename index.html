@@ -294,7 +294,13 @@ button.info{display:inline-flex;align-items:center;justify-content:center;width:
   border:1px solid currentColor;background:none;color:var(--rain);font:italic 600 11px/1 Georgia,serif;cursor:pointer;vertical-align:1px;flex:none}
 button.info:hover{background:var(--rain);color:#fff;border-color:var(--rain)}
 .leaflet-control-layers button.info{color:#1f6fb2}
-.leaflet-control-layers .lclose{position:sticky;top:0;float:right;z-index:2;width:26px;height:26px;margin:-2px -4px 0 6px;border:1px solid #0002;border-radius:50%;background:#fff;color:#333;font:600 14px/1 var(--sans);cursor:pointer;box-shadow:0 1px 3px #0003}
+.leaflet-control-layers .ltop{position:sticky;top:0;z-index:2;display:flex;gap:6px;justify-content:flex-end;align-items:center;background:#fff;padding:2px 0 6px}
+.leaflet-control-layers .lbus{flex:1;min-width:0;box-sizing:border-box;height:32px;padding:4px 8px;border:1px solid #0b2a5b55;border-radius:8px;background:#fff;color:#1a2233;font:14px var(--sans)}
+.leaflet-control-layers .lbus:focus{outline:2px solid #1f6fb2;outline-offset:-1px}
+.leaflet-control-layers .lnada{margin:8px 0;color:#55606e;max-width:240px}
+.leaflet-control-layers .lcorta{height:auto!important}
+.leaflet-control-layers [hidden]{display:none!important}
+.leaflet-control-layers .lclose{flex:none;width:28px;height:28px;border:1px solid #0002;border-radius:50%;background:#fff;color:#333;font:600 14px/1 var(--sans);cursor:pointer;box-shadow:0 1px 3px #0003}
 .leaflet-control-layers .lclose:hover{background:#c8102e;color:#fff}
 h2 button.info{vertical-align:2px}
 #infodlg,#alertdlg,#locdlg,#vehdlg{max-width:min(520px,calc(100vw - 32px));border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--fg);padding:16px 18px;font:14px/1.5 var(--sans)}
@@ -987,7 +993,7 @@ const fmtPeople = n => n == null ? "sin dato" : n < 10 ? "menos de 10" : "~" + (
 <script src="vendor/supabase-2.118.0.min.js"></script>
 <script src="incstore.js?v=44"></script>
 <script src="sgc-sismos.js?v=1"></script>
-<script src="relieve.js?v=1"></script>
+<script src="relieve.js?v=3"></script>
 <script src="wa.js?v=1"></script>
 <script src="incexport.js?v=42"></script>
 <script src="mapexport.js?v=rot1"></script>
@@ -1001,12 +1007,13 @@ const fmtPeople = n => n == null ? "sin dato" : n < 10 ? "menos de 10" : "~" + (
 <script src="goes-productos.js?v=9"></script>
 <script src="calor.js?v=3"></script>
 <script src="cuencas.js?v=8"></script>
-<script src="nubes3d.js?v=2"></script>
+<script src="nubes3d.js?v=3"></script>
+<script src="gotas3d.js?v=1"></script>
 <script src="pluviometro3d.js?v=1"></script>
-<script src="lluvia3d.js?v=12"></script>
+<script src="mapas-igac.js?v=2"></script>
+<script src="lluvia3d.js?v=14"></script>
 <script src="mivuc.js?v=5"></script>
 <script src="igac-orto.js?v=5"></script>
-<script src="mapas-igac.js?v=1"></script>
 <script src="capas-tablero.js?v=1"></script>
 <script src="calaviso.js?v=1"></script>
 <script src="swipe.js?v=1"></script>
@@ -4488,14 +4495,12 @@ function decPoly(s){ const out = []; let i = 0, x = 0, y = 0;
 // Google base maps use Google's Map Tiles API (2D tiles), the route its terms allow for Leaflet. They stay hidden
 // until a key is pasted here. The key must be restricted in Google Cloud to the site's address and to the Map Tiles API.
 const GOOGLE_TILES_KEY = "";
-const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/";
 const OSM_ATTR = '© colaboradores de <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>';
 // dark: imagery, where borders and roads switch to light lines with a dark casing
 const BASEMAPS = [
-  // OpenStreetMap is the default (Jack, 2026-12-07); Esri World Topo stays as an option
-  {id:"topo", name:"Topográfico (Esri)", short:"Topográfico", src:"Esri World Topo Map",
-   make:() => L.tileLayer(ESRI + "World_Topo_Map/MapServer/tile/{z}/{y}/{x}",
-     {maxZoom:17, attribution:"Tiles © Esri — Esri, HERE, Garmin, USGS, NGA, OpenStreetMap contributors"})},
+  // The tablero always opens on "Topográfico (IGAC)" and has no Esri base maps (Jack 2026-12-24)
+  // 🇨🇴 IGAC's own base maps (Jack 2026-12-24; mapas-igac.js), for everyone
+  ...MapasIGAC.MAPAS.map(m => ({id:m.id, name:m.n, short:m.corto, src:"IGAC (Instituto Geográfico Agustín Codazzi)", dark:!!m.dark, make:() => MapasIGAC.leaflet(m.id, {max:19})})),
   // OpenStreetMap standard tiles: allowed for normal browsing with attribution (operations.osmfoundation.org/policies/tiles);
   // nothing here prefetches or downloads tiles in bulk
   {id:"osm", name:"OpenStreetMap", short:"OpenStreetMap", src:"© colaboradores de OpenStreetMap (ODbL)",
@@ -4503,57 +4508,38 @@ const BASEMAPS = [
   {id:"otm", name:"Relieve (OpenTopoMap)", short:"Relieve (OpenTopoMap)", src:"OpenTopoMap (CC-BY-SA), datos © colaboradores de OpenStreetMap",
    make:() => L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", {subdomains:"abc", maxZoom:17,
      attribution:'Mapa © <a href="https://opentopomap.org" target="_blank" rel="noopener">OpenTopoMap</a> (CC-BY-SA) · datos ' + OSM_ATTR})},
-  // Esri World Imagery (Maxar, Airbus and others) with place-name and boundary labels on top
-  {id:"sat", name:"Imagen satelital (Esri)", short:"Imagen satelital", src:"Esri World Imagery", dark:true,
-   make:() => L.layerGroup([
-     // zoom 19 (0,5 m Vantor over Ibagué, 2025): the same imagery and sharpness as the Alcaldía's MIVUC viewer
-     L.tileLayer(ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}", {maxZoom:19,
-       attribution:"Imágenes © Esri — Esri, Vantor (Maxar), Earthstar Geographics, Airbus DS, USDA, USGS, IGN y la comunidad de usuarios SIG"}),
-     L.tileLayer(ESRI + "Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", {maxZoom:19})])},
-  // 🇨🇴 IGAC's own base maps (Jack 2026-12-24; mapas-igac.js), for everyone
-  ...MapasIGAC.MAPAS.map(m => ({id:m.id, name:m.n, short:m.corto, src:"IGAC (Instituto Geográfico Agustín Codazzi)", dark:!!m.dark, make:() => MapasIGAC.leaflet(m.id, {max:19})})),
   // 📷 Ortofotos de la Alcaldía de Ibagué (visores MIVUC, Falcon Precision): urbana 2025 hasta zoom 21 y rural de todo el municipio;
-  // fuera de Ibagué se ve la imagen de Esri (mivuc.js: MIVUC.ORTO)
-  {id:"ibg", jack:true, name:"Ortofoto Ibagué (Alcaldía)", short:"Ortofoto Ibagué", src:"Ortofotos de la Alcaldía de Ibagué (MIVUC, Falcon Precision) + Esri World Imagery", dark:true,
-   make:() => L.layerGroup([
-     MIVUC.ortoLeaflet(L, L.tileLayer(ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}", {maxNativeZoom:19, maxZoom:22,
-       attribution:"Imágenes © Esri — Esri, Vantor (Maxar), Earthstar Geographics, Airbus DS, USDA, USGS, IGN"})),
-     L.tileLayer(ESRI + "Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", {maxNativeZoom:19, maxZoom:22})])},
+  // fuera de Ibagué se ve la imagen satelital del IGAC (mivuc.js: MIVUC.ORTO)
+  {id:"ibg", jack:true, name:"Ortofoto Ibagué (Alcaldía)", short:"Ortofoto Ibagué", src:"Ortofotos de la Alcaldía de Ibagué (MIVUC, Falcon Precision) + imagen satelital del IGAC", dark:true,
+   make:() => MIVUC.ortoLeaflet(L, MapasIGAC.leaflet("igacs", {max:22}))},
   // 🛰️ Ortoimágenes del IGAC (Colombia en Mapas; igac-orto.js): todo el Tolima a 3 m (PlanetScope, 23 ene 2025) y, desde zoom 12,
   // las ortofotos de 10 a 50 cm de municipios, cabeceras y centros poblados encima. Servidas directo del IGAC (lentas: 3-7 s por tesela).
-  // Fuera del Tolima, la imagen de Esri.
-  {id:"igac", jack:true, name:"Ortoimágenes IGAC (3 m + 10-50 cm)", short:"Ortoimágenes IGAC", src:"IGAC, Colombia en Mapas: Ortoimagen del Tolima 2025 (3 m) y ortofotos municipales de 10-50 cm + Esri World Imagery", dark:true,
-   make:() => L.layerGroup([
-     L.tileLayer(ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}", {maxNativeZoom:19, maxZoom:22,
-       attribution:"Imágenes © Esri — Esri, Vantor (Maxar), Earthstar Geographics, Airbus DS, USDA, USGS, IGN"}),
-     IgacOrto.leaflet(L),
-     L.tileLayer(ESRI + "Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", {maxNativeZoom:19, maxZoom:22})])},
+  // Fuera del Tolima, la imagen satelital del IGAC.
+  {id:"igac", jack:true, name:"Ortoimágenes IGAC (3 m + 10-50 cm)", short:"Ortoimágenes IGAC", src:"IGAC, Colombia en Mapas: Ortoimagen del Tolima 2025 (3 m) y ortofotos municipales de 10-50 cm", dark:true,
+   make:() => L.layerGroup([MapasIGAC.leaflet("igacs", {max:22}), IgacOrto.leaflet(L)])},
   ...(GOOGLE_TILES_KEY ? [
     {id:"groad", name:"Google · Mapa", short:"Google Mapa", src:"Google", make:() => googleBase("roadmap")},
     {id:"gsat", name:"Google · Satélite", short:"Google Satélite", src:"Google", dark:true, make:() => googleBase("satellite")},
     {id:"ghyb", name:"Google · Híbrido", short:"Google Híbrido", src:"Google", dark:true, make:() => googleBase("satellite", ["layerRoadmap"])},
     {id:"gter", name:"Google · Relieve", short:"Google Relieve", src:"Google", make:() => googleBase("terrain", ["layerRoadmap"])}] : [])];
 // Orthophotos (bases marked jack): still in trial, only Jack sees them (IncStore.esJack(), Jack 2026-12-13); for anyone
-// else a saved or shared orthophoto base falls back to the Esri satellite image
+// else a shared orthophoto base falls back to the IGAC hybrid image
 let JACK = false;
-// a base map id from a shared link or a saved choice; Google ones fall back to Esri when no key is set
-const baseOf = id => BASEMAPS.find(b => b.id === id && (!b.jack || JACK)) || (BASEMAPS.some(b => b.id === id && b.jack) ? BASEMAPS.find(b => b.id === "sat") : null) || BASEMAPS.find(b => b.id === (/^g(sat|hyb)$/.test(id || "") ? "sat" : "osm"));
-const BASE_PREF = "satTolima.base";
-let CUR_BASE = "osm", setBase = () => {};
-// 🛰️ Date of the satellite image: while "Imagen satelital" is the base map, a small label (bottom left) says when the
-// image under the centre of the map was taken, with its satellite and resolution (Esri World Imagery metadata, CORS open).
-// Over Ibagué it is Vantor WorldView-2, 0,5 m, 2 Sep 2025 (as of Dec 2026). Tapping the label shows the details.
+// a base map id from a shared link. Links made before the Esri maps were removed say "topo" or "sat": they open on the IGAC's equivalent
+const BASE_INI = "igact", BASE_IMG = "igach", BASE_ANTES = {topo:BASE_INI, sat:BASE_IMG, gsat:BASE_IMG, ghyb:BASE_IMG};
+const baseOf = id => { const b = BASEMAPS.find(b => b.id === id);
+  return b && (!b.jack || JACK) ? b : BASEMAPS.find(x => x.id === (b ? BASE_IMG : BASE_ANTES[id] || BASE_INI)); };
+let CUR_BASE = BASE_INI, setBase = () => {};
+// 🛰️ Date of the orthophoto under the centre of the map (Alcaldía de Ibagué, IGAC): a small label, bottom left. Tapping it shows the details.
 let abrirOrtofotos = () => {};
 function initFechaImagen(map){
-  const box = L.control({position:"bottomleft"}); let el = null, timer = 0, seq = 0, last = null;
+  const box = L.control({position:"bottomleft"}); let el = null, timer = 0, last = null;
   box.onAdd = () => { el = L.DomUtil.create("div", "fechaimg"); el.hidden = true; L.DomEvent.disableClickPropagation(el);
     el.onclick = e => { if (e.target.closest(".verorto")) { verOrtofotos(); return; } if (last) el.classList.toggle("abierta"); }; return el; };
   box.addTo(map);
   const MES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
-  const fecha = a => { const t = String(a["DATE (YYYYMMDD)"] || a.SRC_DATE || ""); if (/^\d{8}$/.test(t)) return `${+t.slice(6)} ${MES[+t.slice(4, 6) - 1]} ${t.slice(0, 4)}`;
-    const m = String(a.SRC_DATE2 || "").match(/^(\d+)\/(\d+)\/(\d{4})/); return m ? `${+m[2]} ${MES[+m[1] - 1]} ${m[3]}` : ""; };
   const VER = "";
-  // 📋 Catalogue of every orthophoto SAT can show: Esri (date at the centre), Alcaldía de Ibagué and IGAC (department 3 m and
+  // 📋 Catalogue of every orthophoto SAT can show: Alcaldía de Ibagué and IGAC (department 3 m and
   // the 66 municipal / cabecera / centro poblado photos of 10-50 cm), with resolution, capture date, sensor and coverage.
   // "Ver en el mapa" draws the coverage boxes (colour = resolution); tapping a box or a row's 🔍 shows/zooms to it.
   let areas = null;
@@ -4572,7 +4558,6 @@ function initFechaImagen(map){
     const o = IgacOrto.DEP, mo = typeof MIVUC !== "undefined" ? MIVUC.ORTO : null;
     document.getElementById("infot").textContent = "📋 Ortofotos e imágenes del mapa";
     document.getElementById("infob").innerHTML = `
-      <p><b>Imagen satelital (Esri)</b>: mosaico mundial de varias fechas y satélites (en Ibagué: WorldView-2, 0,5 m, 2 sep 2025). La fecha del lugar que mira aparece en la etiqueta 🛰️ abajo a la izquierda.</p>
       ${mo ? `<p><b>Ortofoto Ibagué (Alcaldía)</b>: ${esc(mo.u.n)}, hasta unos 7 cm, ${esc(mo.u.fecha)}; ${esc(mo.r.n)}, hasta unos 60 cm, ${esc(mo.r.fecha)}. Alcaldía de Ibagué (MIVUC) · Falcon Precision.</p>` : ""}
       <p><b>Ortoimágenes IGAC</b> (mapa base "Ortoimágenes IGAC"): todo el Tolima a <b>${o.res}</b>, ${o.sensor}, toma del <b>${fechaIso(o.fecha)}</b>; y encima, desde zoom 12, estas ${ts.length} ortofotos de 10 a 50 cm:</p>
       <p><label><input type="checkbox" id="oareas" ${map.hasLayer(areasCapa()) ? "checked" : ""}> Ver sus áreas en el mapa</label>
@@ -4592,9 +4577,7 @@ function initFechaImagen(map){
     if (!d.open) d.showModal();
   }
   const fechaIso = d => { const m = String(d).match(/^(\d{4})-(\d\d)-(\d\d)/); return m ? `${+m[3]} ${MES[+m[2] - 1]} ${m[1]}` : d; };
-  const SAT = {WV02:"WorldView-2", WV03:"WorldView-3", WV04:"WorldView-4", GE01:"GeoEye-1", QB02:"QuickBird", PHR1A:"Pléiades", PHR1B:"Pléiades"};
-  async function pedir(){
-    const id = ++seq;
+  function pedir(){
     if (CUR_BASE === "igac") { const c = map.getCenter(), o = IgacOrto.DEP;
       if (!IgacOrto.dentro(o.b, c.lng, c.lat)) { el.hidden = true; return; }
       const ts = map.getZoom() >= 12 ? IgacOrto.tomasEn(c.lng, c.lat) : [], f = d => fechaIso(d);
@@ -4602,25 +4585,15 @@ function initFechaImagen(map){
       const est = ts.length ? IgacOrto.estado(ts[0]) : "ok";
       el.innerHTML = ts.length
         ? `📷 Ortofoto IGAC ${esc(ts[0].mun)} · ${esc(ts[0].lugar)}: <b>${f(ts[0].fecha)}</b> · ${esc(ts[0].res)}${est === "cargando" ? " · ⏳ cargando del IGAC…" : est === "error" ? " · ⚠️ el servidor del IGAC no responde ahora (se ve la imagen de abajo)" : ""}<span class="fx"><br>${ts.slice(1, 4).map(t => `${esc(t.mun)} · ${esc(t.lugar)}: ${f(t.fecha)} · ${esc(t.res)}`).join("<br>")}${ts.length > 1 ? "<br>" : ""}Donde no hay foto municipal se ve la de 3 m (${f(o.fecha)})${VER}</span>`
-        : `🛰️ ${esc(o.n)}: <b>${f(o.fecha)}</b><span class="fx"><br>IGAC · ${o.sensor} · ${o.res} por píxel${map.getZoom() < 12 ? "<br>Acerque el mapa para ver las ortofotos municipales de 10-50 cm" : ""}<br>Fuera del Tolima se ve la imagen de Esri${VER}</span>`;
+        : `🛰️ ${esc(o.n)}: <b>${f(o.fecha)}</b><span class="fx"><br>IGAC · ${o.sensor} · ${o.res} por píxel${map.getZoom() < 12 ? "<br>Acerque el mapa para ver las ortofotos municipales de 10-50 cm" : ""}<br>Fuera del Tolima se ve la imagen satelital del IGAC${VER}</span>`;
       el.hidden = false; return; }
-    if ((CUR_BASE !== "sat" && CUR_BASE !== "ibg") || map.getZoom() < 10) { el.hidden = true; return; }
-    const c = map.getCenter(), b = map.getBounds(), s = map.getSize(), z = Math.round(map.getZoom());
-    // 📷 over the Alcaldía's orthophotos: their own date instead of Esri's
-    const ok = CUR_BASE === "ibg" && ["u", "r"].find(k => MIVUC.enOrto(k, c.lng, c.lat) && (k === "r" || z >= 12));
+    if (CUR_BASE !== "ibg" || map.getZoom() < 10) { el.hidden = true; return; }
+    const c = map.getCenter(), z = Math.round(map.getZoom());
+    const ok = ["u", "r"].find(k => MIVUC.enOrto(k, c.lng, c.lat) && (k === "r" || z >= 12));
     if (ok) { const o = MIVUC.ORTO[ok]; last = o;
-      el.innerHTML = `📷 ${esc(o.n)}: <b>${esc(o.fecha)}</b><span class="fx"><br>Alcaldía de Ibagué (MIVUC) · Falcon Precision · ${ok === "u" ? "hasta unos 7 cm" : "hasta unos 60 cm"} por píxel<br>Fuera de la ortofoto se ve la imagen de Esri${VER}</span>`;
+      el.innerHTML = `📷 ${esc(o.n)}: <b>${esc(o.fecha)}</b><span class="fx"><br>Alcaldía de Ibagué (MIVUC) · Falcon Precision · ${ok === "u" ? "hasta unos 7 cm" : "hasta unos 60 cm"} por píxel<br>Fuera de la ortofoto se ve la imagen satelital del IGAC${VER}</span>`;
       el.hidden = false; return; }
-    const q = new URLSearchParams({geometry:`${c.lng},${c.lat}`, geometryType:"esriGeometryPoint", sr:"4326", layers:"all", tolerance:"0", returnGeometry:"false",
-      mapExtent:[b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].join(","), imageDisplay:`${s.x},${s.y},96`, f:"json"});
-    try { const r = await fetch(ESRI + "World_Imagery/MapServer/identify?" + q); const d = await r.json(); if (id !== seq) return;
-      const rs = (d.results || []).map(x => x.attributes).filter(a => fecha(a));
-      const a = rs.find(a => +a.MinMapLevel <= z && z <= +a.MaxMapLevel) || rs[0];
-      if (!a) { el.hidden = true; return; } last = a;
-      const res = +a["RESOLUTION (M)"] || +a.SRC_RES, sat = SAT[a.DESCRIPTION] || a.DESCRIPTION || "";
-      el.innerHTML = `🛰️ Imagen del <b>${fecha(a)}</b><span class="fx"><br>${esc([a.SOURCE || a.NICE_NAME, sat].filter(Boolean).join(" · "))}${res ? ` · ${String(res).replace(".", ",")} m por píxel` : ""}<br>Fecha en el centro del mapa (Esri World Imagery)${VER}</span>`;
-      el.hidden = false;
-    } catch (e) { if (id === seq) el.hidden = true; } }
+    el.hidden = true; }
   // 📋 always visible at the end of the label: opens the list of every orthophoto with its resolution and date
   new MutationObserver(() => { if (el && JACK && !el.querySelector(".verorto")) el.insertAdjacentHTML("beforeend", ` <span class="verorto" role="button" title="Todas las ortofotos: resolución, fecha de toma y área">📋 Datos</span>`); })
     .observe(el, {childList:true});
@@ -4652,8 +4625,8 @@ function googleBase(mapType, layerTypes){
   g.on("add", () => { map_ = g._map; logo.addTo(map_); setCredit("Datos del mapa © Google");
     session().then(() => { if (!map_) return; g.addLayer(tl); credits(); map_.on("moveend", credits); })
       .catch(err => { console.warn("Google Map Tiles:", err);
-        const m = map_; if (!m) return; setBase("topo");
-        L.popup({maxWidth:260}).setLatLng(m.getCenter()).setContent("<b>No se pudo cargar el mapa de Google.</b><br>Se volvió al mapa topográfico. Revise la llave de Google (API habilitada, facturación y dominio permitido).").openOn(m); }); });
+        const m = map_; if (!m) return; setBase(BASE_INI);
+        L.popup({maxWidth:260}).setLatLng(m.getCenter()).setContent("<b>No se pudo cargar el mapa de Google.</b><br>Se volvió al mapa topográfico del IGAC. Revise la llave de Google (API habilitada, facturación y dominio permitido).").openOn(m); }); });
   g.on("remove", () => { if (tl) g.removeLayer(tl); logo.remove(); map_?.off("moveend", credits); setCredit(""); map_ = null; });
   return g;
 }
@@ -4904,15 +4877,16 @@ const INFO = {
      <p><b>Se muestran tal como los publica NOAA</b>: la página solo los pasa a una cuadrícula de 0,02° (unos 2 km) y les pone una escala de colores. No calcula ni estima nada por su cuenta.</p>
      <ul><li><b>☁️ Altura de la cima de las nubes</b> (producto ACHA, píxel de 10 km). NOAA la da en metros; se muestra en km.</li>
      <li><b>☁️ Nubes en 3D</b> (botón «3D» del mapa): la misma altura con más detalle (ACHA2KM, píxel de 2 km), como una superficie sobre el relieve, con la temperatura de la banda 13 encima. La altura se suaviza entre píxeles vecinos, y la textura, los bordes y el espesor son solo dibujo: el satélite no mide la base ni el interior, y las nubes altas tapan las bajas. Al tocar una nube sale el dato exacto de NOAA.</li>
+     <li><b>🌧️ Lluvia bajo las nubes en 3D</b> (en la misma vista 3D): tasa de lluvia en mm/h del producto Enterprise Rainfall Rate de NOAA (RRQPE, 2 km, cada 10 min). <b>Real</b>: dónde llueve, qué tan fuerte y a qué hora, según la estimación de NOAA. <b>Dibujo</b>: las gotas, su velocidad, su inclinación y el tramo desde la nube hasta el suelo. Es una estimación desde el satélite, no una medición en el suelo: puede fallar o correrse unos kilómetros, sobre todo en la montaña. Compárela con las estaciones del IDEAM.</li>
      <li><b>❄️ Fase de la cima</b> (producto ACTP, 2 km): agua líquida, agua superenfriada, mixta o hielo.</li>
      <li><b>💨 Vapor de agua</b> alto, medio y bajo: bandas 8 (6,2 µm), 9 (6,9 µm) y 10 (7,3 µm) del ABI (producto CMIP, 2 km). Blanco y azul = aire húmedo o nubes altas; naranja y café = aire seco.</li>
      <li><b>💧 Agua precipitable total</b> (producto TPW, 10 km), <b>⚡ CAPE</b> e <b>índice de elevación (LI)</b> (producto de estabilidad DSI, 10 km). NOAA solo los calcula donde no hay nubes.</li>
      <li><b>🔥 Temperatura de la superficie</b> (producto LST, una imagen por hora, 10 km): suelo, techos y vegetación, no el aire. Solo sin nubes.</li>
      <li><b>⚡ Rayos GLM</b> (producto GLM-L2-LCFA): destellos detectados en los 30 minutos hasta la hora elegida.</li></ul>
      <p>Las capas <b>GeoColor</b> e <b>infrarrojo (banda 13)</b> son las imágenes del mismo satélite que publica NASA GIBS, y <b>rayos GLM en vivo</b> es la del servicio RealEarth (Universidad de Wisconsin), con solo 1 a 3 minutos de retraso.</p>
-     <p>NOAA dejó de publicar en su archivo abierto el producto de tasa de lluvia (RRQPE) el 2 de noviembre de 2026, así que el tablero no tiene capa de lluvia GOES. Para lluvia use las estaciones del IDEAM y la lluvia satelital IMERG de NASA.</p>
+     <p>NOAA retiró el 2 de noviembre de 2026 el producto antiguo de tasa de lluvia (RRQPE) y lo reemplazó por el Enterprise Rainfall Rate, que por ahora el tablero solo muestra en la vista 3D. En el mapa 2D, para lluvia use las estaciones del IDEAM y la lluvia satelital IMERG de NASA.</p>
      <p>Toque el mapa con una capa encendida para ver todos los valores de NOAA en ese punto.</p>
-     <p>Fuente: <a href="https://registry.opendata.aws/noaa-goes/" target="_blank" rel="noopener">NOAA GOES-19 en AWS</a> (ABI-L2 CMIPF, ACHAF, ACTPF, TPWF, DSIF, LSTF; GLM-L2-LCFA). Se actualiza cada 5 minutos.</p>`],
+     <p>Fuente: <a href="https://registry.opendata.aws/noaa-goes/" target="_blank" rel="noopener">NOAA GOES-19 en AWS</a> (ABI-L2 CMIPF, ACHAF, ACTPF, TPWF, DSIF, LSTF; GLM-L2-LCFA) y <a href="https://registry.opendata.aws/noaa-ghe/" target="_blank" rel="noopener">NOAA Enterprise Rain Rate en AWS</a>. Se actualiza cada 5 minutos.</p>`],
   calor: ["Calor: índice de calor",
     `<p><b>Índice de calor</b> por municipio para hoy y los próximos 6 días: combina la temperatura del aire y la humedad relativa en la temperatura que siente el cuerpo (fórmula de la NOAA de Estados Unidos, regresión de Rothfusz). Se calcula hora por hora con el pronóstico de <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> en la cabecera de cada municipio y se muestra el máximo del día.</p>
      <p>Clases del <a href="https://www.weather.gov/ama/heatindex" target="_blank" rel="noopener">cuadro del índice de calor del Servicio Meteorológico Nacional (NWS) de la NOAA</a>: <b>Precaución</b> 80–90 °F (26,7–32,2 °C, fatiga), <b>Precaución extrema</b> 90–103 °F (32,2–39,4 °C, calambres y agotamiento posibles), <b>Peligro</b> 103–124 °F (39,4–51,7 °C, calambres y agotamiento probables, golpe de calor posible con actividad prolongada) y <b>Peligro extremo</b> 125 °F o más (51,7 °C, golpe de calor muy probable). La ventana del municipio muestra además la sensación térmica de Open-Meteo y la temperatura y humedad que marca ahora la estación IDEAM o Davis más cercana, para confirmar el pronóstico.</p>
@@ -4963,11 +4937,12 @@ const INFO = {
      <p>El IDEAM suele publicarlo hacia el mediodía, así que en la mañana puede seguir viéndose el del día anterior; la página lo avisa. Se revisa cada 30 minutos. Para el pronóstico por municipio con 72 horas y 7 días, use la capa de Open-Meteo.</p>
      <p>Fuente: <a href="https://visualizador.ideam.gov.co/portal/apps/storymaps/stories/45607ec722e54f2a8988bbb77e4dbe5d" target="_blank" rel="noopener">IDEAM, Informe Diario de Condiciones, Pronósticos y Alertas</a>.</p>`],
   horas: ["Pronóstico hora por hora",
-    `<p>Muestra los próximos 7 días en la cabecera del municipio elegido: estado del tiempo, temperatura, lluvia y viento de cada hora.</p>
-     <p><b>De dónde sale.</b> De cuatro modelos mundiales: ECMWF (Centro Europeo), Met Office (Reino Unido), ICON (Alemania) y GFS (Estados Unidos). Los entrega <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0), que ajusta la temperatura a la altura del lugar. Cada número es el valor del medio de los modelos que responden.</p>
-     <p><b>Lluvia.</b> El dibujo y la barra de lluvia aparecen cuando el valor del medio llega a 0,1 mm en esa hora. La tormenta, cuando al menos dos modelos la anuncian. Al tocar la hora se ve cuántos modelos dan lluvia.</p>
+    `<p>Muestra las próximas horas, hasta 7 días, en la cabecera del municipio elegido: estado del tiempo, temperatura, lluvia y viento.</p>
+     <p><b>De dónde sale.</b> Solo del <b>IDEAM</b>: es su modelo del tiempo <b>WRF</b>, con cuadros de 10 km sobre Colombia, que el instituto publica una vez al día en su <a href="https://bart.ideam.gov.co/wrfideam/new_modelo/WRF00COLOMBIA/tif/" target="_blank" rel="noopener">carpeta de datos</a>. Bajo la tabla se lee la fecha de la corrida, que arranca a las 00 UTC (7 p. m. del día anterior en Colombia). Mientras llega la nueva se muestra la de ayer. Cada cabecera toma el cuadro en el que está.</p>
+     <p><b>Qué cambia el SAT.</b> Solo la temperatura: un cuadro promedia unos 100 km², que en la montaña pueden estar cientos de metros más arriba o más abajo que el pueblo. Se suman o restan 0,65 °C por cada 100 m de diferencia. Comparada con 19 estaciones del IDEAM en el Tolima (16 al 22 de diciembre de 2026), se equivoca en promedio 2 °C, casi siempre por marcar menos.</p>
+     <p><b>Lluvia.</b> El valor es el de la hora que empieza. El dibujo y la barra aparecen desde 0,1 mm. El modelo no dice si habrá tormenta eléctrica, así que aquí no se anuncia. El estado del cielo sale de las nubes que da el modelo.</p>
      <p><b>Viento.</b> La flecha muestra hacia dónde va. El número es la velocidad en km/h (la tabla de estaciones usa m/s).</p>
-     <p><b>Límites.</b> Los cuadros de los modelos tienen de 9 a 16 km: no ven un aguacero sobre una sola quebrada, y la hora exacta de la lluvia es lo menos seguro. Es una orientación; mandan los pronósticos, avisos y alertas del IDEAM.</p>
+     <p><b>Límites.</b> Es la salida directa de un modelo, no un pronóstico del IDEAM para cada municipio. No ve un aguacero sobre una sola quebrada, y la hora exacta de la lluvia es lo menos seguro. Mandan los pronósticos, avisos y alertas del IDEAM.</p>
      <p>Ubicación de las cabeceras: DANE, Divipola.</p>`],
   pronostico: ["Pronóstico de lluvia (Open-Meteo)",
     `<p>Pronóstico hora a hora de <b>Open-Meteo</b>, que combina los modelos meteorológicos globales y regionales disponibles para Colombia (por ejemplo ECMWF, GFS e ICON) y se actualiza varias veces al día. Es gratuito y no requiere clave.</p>
@@ -5039,10 +5014,10 @@ const INFO = {
      <p>El sitio revisa esa lista cada hora y muestra solo los cierres vigentes (sin fecha de fin, con fecha de fin futura o indefinidos). La lista no trae coordenadas: cada cierre se ubica en la Red Vial Nacional del INVÍAS según su PR, así que el punto es aproximado (unos cientos de metros). Los que no se pueden ubicar aparecen en la leyenda, sin punto en el mapa.</p>
      <p><b>No incluye</b> derrumbes o cierres de última hora que aún no tienen resolución, ni vías departamentales o veredales. Para eso: línea #767 de la Policía de Tránsito y las redes del INVÍAS. Algunas filas de la fuente tienen errores (por ejemplo, una vía de Santander marcada como Tolima).</p>`],
   mapabase: ["Mapa base",
-    `<p>El mapa base es el fondo sobre el que se dibujan las capas. Elíjalo en el panel de capas; el tablero recuerda el último que usó en este equipo, y un mapa compartido lleva el que se eligió al crearlo.</p>
-     <p><b>Topográfico (Esri)</b>: relieve suave, ríos y nombres. Es el predeterminado. <b>OpenStreetMap</b>: el mapa libre de voluntarios, con más detalle de calles, caminos y lugares en pueblos y veredas. <b>Relieve (OpenTopoMap)</b>: curvas de nivel y sombreado, útil para ver pendientes y cañones (máximo acercamiento algo menor). <b>Imagen satelital (Esri)</b>: fotos de satélite y avión de varios años, con nombres encima; la fecha de la imagen cambia según la zona.</p>
+    `<p>El mapa base es el fondo sobre el que se dibujan las capas. El tablero siempre abre en el <b>Topográfico del IGAC</b>; puede cambiarlo en el panel de capas. Un mapa compartido abre en el que se eligió al crearlo.</p>
+     <p><b>Topográfico (IGAC)</b>: el mapa oficial de Colombia, con vías, quebradas, curvas de nivel y nombres. Si el servidor del IGAC no responde, se ve OpenStreetMap mientras tanto. <b>Híbrido (IGAC)</b>: imagen de satélite con vías y ríos. <b>Satelital (IGAC)</b>: solo la imagen. <b>Físico (IGAC)</b>: alturas en colores. <b>OpenStreetMap</b>: el mapa libre de voluntarios, con mucho detalle de calles y caminos. <b>Relieve (OpenTopoMap)</b>: curvas de nivel y sombreado, útil para ver pendientes y cañones.</p>
      <p>${GOOGLE_TILES_KEY ? "<b>Google</b> (mapa, satélite, híbrido y relieve) se carga con la llave de Cruz Roja Tolima en la plataforma de Google Maps." : "Los mapas de <b>Google</b> se activan cuando se configure una llave de Google Maps Platform (Map Tiles API); copiar las imágenes de Google sin llave no está permitido por sus condiciones."}</p>
-     <p>Fuentes: Esri, Maxar, Earthstar Geographics, HERE, Garmin, USGS; © colaboradores de OpenStreetMap (ODbL); OpenTopoMap (CC-BY-SA)${GOOGLE_TILES_KEY ? "; Google" : ""}.</p>`],
+     <p>Fuentes: IGAC; © colaboradores de OpenStreetMap (ODbL); OpenTopoMap (CC-BY-SA)${GOOGLE_TILES_KEY ? "; Google" : ""}.</p>`],
   altitud: ["Altitud y relieve",
     `<p>La altitud sale del mejor <b>modelo digital de elevación</b> (DEM) libre que hay en cada sitio; junto a cada altitud se dice cuál es:</p>
      <p><b>MDT del IGAC</b> (<a href="https://www.colombiaenmapas.gov.co/" target="_blank" rel="noopener">Colombia en Mapas</a>, CC BY 4.0): terreno <i>desnudo</i>, sin árboles ni edificios. Celdas de 5 m (2026) en Armero, Carmen de Apicalá, Cunday, Falan, Flandes, Fresno, Honda, Icononzo, Mariquita, Palocabildo y Suárez; de 10 m en Ataco y Planadas (2019), Chaparral (2020), Coyaima y Ortega (2025). En Villarrica, solo la cabecera y algunos centros poblados. Aquí se usa a unos 10 m. En el occidente de Planadas se dejó por fuera una parte que no concuerda con el terreno: allí se usa Copernicus.</p>
@@ -5284,16 +5259,36 @@ function leyendasTablero(capas, ctrl, titulo, escala){
   ]});
   Leyendas.capas(capas, defs);
 }
+// 🔎 Search in the layers panel (Jack 2026-12-24): every word typed must be in the layer's name, its group or these other words
+// people use for it (by layer id, see LAYER_GROUPS); accents and capitals do not matter. Returns how many layers are left.
+const CAPA_PALABRAS = {eq:"temblor terremoto", focos:"incendio fuego", fwi:"fuego", slide:"derrumbe", movmasa:"deslizamiento derrumbe", sgc:"deslizamiento derrumbe",
+  salud:"clinica ips puesto", equi:"colegio escuela iglesia bomberos policia albergue", vias:"carretera calle", cierres:"carretera", inu:"inundacion creciente", alert:"inundacion creciente",
+  glofas:"inundacion creciente rio", emb:"represa prado", idf:"precipitacion", fc:"precipitacion", est:"lluvia precipitacion temperatura", davis:"lluvia precipitacion", clima:"precipitacion", volc:"ruiz machin", cam:"ruiz machin",
+  dep:"limites", mun:"limites", ver:"limites", cuencas:"microcuenca hidrografia"};
+const sinTildes = t => String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+function filtrarCapas(ctrl, texto){
+  const ps = sinTildes(texto).split(/\s+/).filter(Boolean); let n = 0;
+  for (const lista of [ctrl._baseLayersList, ctrl._overlaysList]) { let tit = null, hay = 0;
+    const cierra = () => { if (tit) tit.hidden = !hay; };
+    for (const el of lista.children) {
+      if (el.classList.contains("lgrp")) { cierra(); tit = el; hay = 0; continue; }
+      const i = el.querySelector("input");
+      if (!i) { el.hidden = ps.length > 0; continue; }   // the compare / orthophoto buttons
+      const id = ctrl._getLayer(i.layerId)?.layer._shId, t = sinTildes(`${tit?.textContent || ""} ${el.textContent} ${CAPA_PALABRAS[id] || ""}`);
+      el.hidden = !ps.every(p => t.includes(p)); if (!el.hidden) { hay++; n++; } }
+    cierra(); }
+  ctrl._separator.hidden = ps.length > 0;
+  return n;
+}
 function renderMap(){
   if (!map) {
     map = L.map("map", {scrollWheelZoom:!!SHARE}).setView([4.1,-75.1], 8);
     initCoordBox(map);
     initMapFull(map);
-    // base maps (see BASEMAPS); the dashboard remembers the last one chosen on this device, a shared map uses the link's
+    // base maps (see BASEMAPS); the tablero always starts on BASE_INI (Jack 2026-12-24), a shared map on the link's
     const BASES = {}, baseLayer = new Map();
     for (const b of BASEMAPS) { b.layer = b.make(); if (!b.jack) BASES[b.name] = b.layer; baseLayer.set(b.layer, b); }
-    { let saved = null; if (!SHARE) try { saved = localStorage.getItem(BASE_PREF); } catch (e) {}
-      const b0 = baseOf(SHARE ? SHARE.b : saved); CUR_BASE = b0.id; SATBASE = !!b0.dark; b0.layer.addTo(map); }
+    { const b0 = baseOf(SHARE ? SHARE.b : BASE_INI); CUR_BASE = b0.id; SATBASE = !!b0.dark; b0.layer.addTo(map); }
     // municipal boundaries (hover shows the name) and the department outline
     const mun = L.geoJSON(TOLIMA_GEO.mun, {
       style: {color:"#3d4a46", weight:0.8, opacity:0.7, fill:true, fillColor:"#3d4a46", fillOpacity:0},
@@ -5338,8 +5333,7 @@ function renderMap(){
       showCase(munCase, mun, map.hasLayer(mun) && !vOn, b.munCase); showCase(depCase, dep, map.hasLayer(dep), b.depCase);
     };
     map.on("baselayerchange", e => { const b = baseLayer.get(e.layer); if (!b) return;
-      CUR_BASE = b.id; SATBASE = !!b.dark; applyBorders();
-      if (!SHARE) try { localStorage.setItem(BASE_PREF, b.id); } catch (err) {} });
+      CUR_BASE = b.id; SATBASE = !!b.dark; applyBorders(); });
     // switch base map from code (shared links, Google fallback); the layer control follows the map's layers
     setBase = id => { const b = baseOf(id), cur = baseOf(CUR_BASE); if (b === cur && map.hasLayer(b.layer)) return;
       map.removeLayer(cur.layer); b.layer.addTo(map); map.fire("baselayerchange", {layer:b.layer, name:b.name}); };
@@ -5433,8 +5427,16 @@ function renderMap(){
         const gname = groupOf.get(inp.layerId) || "Emergencias";
         if (gname !== last) { const h = document.createElement("div"); h.className = "lgrp"; h.textContent = gname; lab.before(h); last = gname; }
       }
+      this._filtra?.();
       return r;
     };
+    // the panel closes when the mouse leaves it, but not in the middle of a search nor on touch screens (a finger does not leave); closing it clears the search
+    const cerrarPanel = ctrl.collapse, abrirPanel = ctrl.expand; ctrl._abrio = 0;
+    ctrl.expand = function(){ if (!this._container.classList.contains("leaflet-control-layers-expanded")) this._abrio = Date.now(); return abrirPanel.call(this); };
+    ctrl.collapse = function(e){ const b = this._busca;
+      if (/mouse(leave|out)/.test(e?.type) && (matchMedia("(hover: none)").matches || b && (b.value || document.activeElement === b))) return this;
+      if (b?.value) { b.value = ""; this._filtra(); }
+      b?.blur(); return cerrarPanel.call(this); };
     ctrl.addTo(map);
     const compararBases = () => {
       if (Swipe.activo(map)) { Swipe.cerrar(map); ctrl._update(); return; }
@@ -5446,30 +5448,35 @@ function renderMap(){
     map.on("baselayerchange", e => { const b = baseLayer.get(e.layer); if (b && typeof Swipe !== "undefined") Swipe.izquierda(map, b.short || b.name); });
     buildMeasureTool(map);
     if (!SHARE && typeof MapaCaptura !== "undefined") MapaCaptura.iniciar(map);   // 📷 image with title, legends, north and scale (signed in)
-    { // close button at the top of the open layers panel
-      const x = L.DomUtil.create("button", "lclose"); x.type = "button"; x.innerHTML = "✕"; x.title = "Cerrar"; x.setAttribute("aria-label", "Cerrar el panel de capas");
-      ctrl._section.prepend(x); L.DomEvent.disableClickPropagation(x);
-      L.DomEvent.on(x, "click", e => { L.DomEvent.stop(e); ctrl.collapse(); }); }
+    { // top of the open layers panel: 🔎 search (tablero only) and the close button; both stay in view while the list scrolls
+      const top = L.DomUtil.create("div", "ltop");
+      top.innerHTML = (SHARE ? "" : `<input type="search" class="lbus" placeholder="🔎 Buscar capa…" aria-label="Buscar capa" autocomplete="off" spellcheck="false">`)
+        + `<button type="button" class="lclose" title="Cerrar" aria-label="Cerrar el panel de capas">✕</button>`;
+      ctrl._section.prepend(top); L.DomEvent.disableClickPropagation(top);
+      L.DomEvent.on(top.querySelector(".lclose"), "click", e => { L.DomEvent.stop(e); if (Date.now() - ctrl._abrio > 400) ctrl.collapse(); });   // on a phone, the tap that opens the panel also lands on ✕
+      const inp = ctrl._busca = top.querySelector(".lbus");
+      if (inp) { const nada = L.DomUtil.create("p", "lnada", ctrl._section); nada.hidden = true; nada.setAttribute("role", "status");
+        ctrl._filtra = () => { const n = filtrarCapas(ctrl, inp.value), st = ctrl._section.style, q = !!inp.value.trim();
+          st.maxHeight = q ? st.height : ""; ctrl._section.classList.toggle("lcorta", q);   // the panel shrinks to the results
+          nada.hidden = n > 0; nada.textContent = n ? "" : `Ninguna capa coincide con «${inp.value.trim()}».`; };
+        inp.oninput = () => { ctrl._filtra(); ctrl._section.scrollTop = 0; };
+        inp.onkeydown = e => { e.stopPropagation(); if (e.key === "Escape" && inp.value) { e.preventDefault(); inp.value = ""; ctrl._filtra(); } }; } }
     if (!SHARE || SHARE.L.includes("inc")) {   // in a shared map only when chosen; vehicle positions never
       initIncidents(map, ctrl); const inc = ctrl._layers.find(o => o.name === "Emergencias registradas"); if (inc) inc.layer._shId = "inc"; }
     if (!SHARE) window.initUbicaciones?.(map, ctrl);
     // "Imágenes satelitales / Ortofotos": the orthophoto bases (Alcaldía de Ibagué, IGAC), their 📋 list and the emergency
     // images (Vantor, Planet) are still in trial, so only Jack sees them (IncStore.esJack(): public.permisos_admin; Jack 2026-12-13).
-    // The Esri satellite image stays for everyone. Never in shared maps.
+    // The IGAC satellite images stay for everyone. Never in shared maps.
     if (!SHARE && typeof IncStore !== "undefined" && IncStore.esJack) {
       const isL = buildImgSatLayer(), isLab = `Imágenes de emergencia (Vantor, Planet) ${infoBtn("imgsat", "imágenes satelitales de emergencia")}`;
       isL._shId = "imgsat"; groupOf.set(L.stamp(isL), "Imágenes satelitales"); let isOn = false;
       const jackBases = BASEMAPS.filter(b => b.jack);
       const jkSync = async () => { const j = !!IncStore.user() && await IncStore.esJack().catch(() => false);
         if (j === isOn) return; JACK = j; isOn = j;
-        if (j) { for (const b of jackBases) ctrl.addBaseLayer(b.layer, b.name); ctrl.addOverlay(isL, isLab);
-          let saved = null; try { saved = localStorage.getItem(BASE_PREF); } catch (e) {}
-          if (jackBases.some(b => b.id === saved) && CUR_BASE === "sat") setBase(saved); }
+        if (j) { for (const b of jackBases) ctrl.addBaseLayer(b.layer, b.name); ctrl.addOverlay(isL, isLab); }
         else { const back = jackBases.some(b => b.id === CUR_BASE);
-          if (back) { const cur = BASEMAPS.find(b => b.id === CUR_BASE), sat = BASEMAPS.find(b => b.id === "sat");
-            let pref = null; try { pref = localStorage.getItem(BASE_PREF); } catch (e) {}
-            map.removeLayer(cur.layer); sat.layer.addTo(map); map.fire("baselayerchange", {layer:sat.layer, name:sat.name});
-            try { if (pref) localStorage.setItem(BASE_PREF, pref); } catch (e) {} }   // Jack gets his orthophoto back when he signs in
+          if (back) { const cur = BASEMAPS.find(b => b.id === CUR_BASE), img = baseOf(BASE_IMG);
+            map.removeLayer(cur.layer); img.layer.addTo(map); map.fire("baselayerchange", {layer:img.layer, name:img.name}); }
           for (const b of jackBases) ctrl.removeLayer(b.layer); ctrl.removeLayer(isL); map.removeLayer(isL);
           document.querySelectorAll(".fechaimg .verorto").forEach(x => x.remove()); }
         ctrl._update(); };
@@ -6217,7 +6224,7 @@ addEventListener("hashchange", () => { if (/mapa=/.test(location.hash)) location
   <button type="button" data-ir="estaciones"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.500s6 6.400 6 10.800a6 6 0 0 1-12 0C6 9.900 12 3.500 12 3.500z"/></svg>Estaciones</button>
   <button type="button" id="bmenu" aria-expanded="false" aria-controls="menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Menú</button>
 </nav>
-<script src="hora-a-hora.js?v=1"></script>
+<script src="hora-a-hora.js?v=2"></script>
 <script>HoraAHora.crear(document.getElementById("horas"));</script>
 <script src="tablero.js?v=1"></script>
 </body>

@@ -10,7 +10,7 @@ const $ = s => document.querySelector(s), esc = s => String(s ?? "").replace(/[&
 const nf = (v, d = 0) => v == null || !isFinite(v) ? "—" : Number(v).toLocaleString("es-CO", {minimumFractionDigits:d, maximumFractionDigits:d});
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), mez = (a, b, k) => a + (b - a) * k;
 const MOVIL = () => innerWidth <= 820, CALMA = matchMedia("(prefers-reduced-motion:reduce)").matches;
-const DIR = "data/simulacion/monteria-2026/", VER = "?v=1", FIN = 720, T0 = Date.UTC(2026, 0, 30), INICIO = 48;   // INICIO: 1 Feb 00:00, when the inflow to Urrá jumps
+const DIR = "data/simulacion/monteria-2026/", VER = "?v=2", FIN = 720, T0 = Date.UTC(2026, 0, 30), INICIO = 48;   // INICIO: 1 Feb 00:00, when the inflow to Urrá jumps
 const MON = "0013067020", PRESA = [-76.2031, 8.0142];
 
 const VISTAS = {
@@ -18,7 +18,8 @@ const VISTAS = {
   presa:{n:"Urrá", c:[-76.17, 8.06], z:11.6, b:20, p:58},
   tierralta:{n:"Tierralta", c:[-76.085, 8.2], z:11.5, b:10, p:52},
   monteria:{n:"Montería", c:[-75.915, 8.735], z:11.3, b:-12, p:52},
-  lorica:{n:"Lorica", c:[-75.78, 9.17], z:10.9, b:0, p:48}};
+  lorica:{n:"Lorica", c:[-75.78, 9.17], z:10.9, b:0, p:48},
+  nubes:{n:"☁️ Nubes", c:[-75.95, 8.5], z:8.5, b:-20, p:66}};
 const LUG = [["Montería", -75.8814, 8.7514, "g"], ["Tierralta", -76.0594, 8.1719, "g"], ["Santa Cruz de Lorica", -75.8136, 9.2364, "g"], ["Valencia", -76.1467, 8.2583], ["Cereté", -75.7933, 8.8853], ["San Pelayo", -75.8367, 8.9597], ["Cotorra", -75.7864, 9.0401], ["Ciénaga Grande", -75.69, 9.13, "r"]];
 // colours by depth: the classes Copernicus publishes
 const PROF = [["#8fd0f0", "Menos de 0,5 m"], ["#4ba3dc", "0,5 a 1 m"], ["#1f6fb8", "1 a 2 m"], ["#0c3a78", "Más de 2 m"]];
@@ -46,8 +47,8 @@ const BIT = [
   [365.83, "Tercera y última imagen de radar: 50.384 hectáreas siguen inundadas.", "Copernicus EMSR865", U_CEMS, "", 1]]
   .map(([t, x, f, u, q, g]) => ({t, x, f, u, q, g}));
 
-let D, K, RG, S2, ED, A1, A2, m, t = 0, play = false, cine = true, vel = 6, seg = 0, URRA, MUE;
-const capas = {agua:"cems", est:true, edif:true, mun:true, s2:""};
+let NB = null, D, K, RG, S2, ED, A1, A2, m, t = 0, play = false, cine = true, vel = 6, seg = 0, URRA, MUE;
+const capas = {agua:"cems", nubes:true, ir:false, est:true, edif:true, mun:true, s2:""};
 const MES = ["ene", "feb"], DIA = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
 const fecha = x => new Date(T0 + Math.round(x * 60) * 6e4), hh = d => { const h = d.getUTCHours(); return `${h % 12 || 12}:${String(d.getUTCMinutes()).padStart(2, "0")} ${h < 12 ? "a. m." : "p. m."}`; };
 const dm = x => { const d = fecha(x); return `${d.getUTCDate()} ${MES[d.getUTCMonth()] || "mar"}`; }, cuando = x => `${dm(x)}, ${hh(fecha(x))}`;
@@ -172,7 +173,8 @@ function tablero(){
   $("#rhq").textContent = me < 0 ? "Inundado" : `Inundado, ${CEMS[me].q.split(",")[0]}`; $("#rha").textContent = me < 0 ? "sin medir" : nf(CEMS[me].ha) + " ha"; $("#rori").textContent = capas.s2 ? "Imagen Sentinel-2" : capas.agua === "unosat" ? "Extensión de UNOSAT" : capas.agua === "radar" ? (estado(t).a < 0 ? "Aún sin imagen de radar" : `Radar del ${CEMS[estado(t).a].q}`) : origen(t);
   $("#met").innerHTML = [["Entra al embalse de Urrá", nf(u[2]) + " m³/s", u[2] > 1000], ["Sale hacia el Sinú", nf(u[3]) + " m³/s", u[3] > 1000], ["Altura del embalse sobre el nivel del mar", nf(u[1], 2) + " m", u[1] > 130.5],
     ["Lluvia en Urrá, 24 h", nf(lluvia("0013015040", t, 24)) + " mm"], ["Lluvia en Chimá, 24 h", nf(lluvia("0013075010", t, 24)) + " mm"], [n ? `Sinú en Montería (${n.f})` : "Sinú en Montería", n ? nf(n.v, 2) + " m" : "sin dato"]].map(([a, b, r]) => `<div${r ? ' class="al"' : ""}><b>${b}</b>${a}</div>`).join("");
-  $("#meth").textContent = n ? `Nivel del Sinú: lectura del ${cuando(n.t)}.` : "No hay una lectura confiable del nivel en Montería en este momento: el sensor del IDEAM estuvo trabado hasta el 20 de febrero.";
+  $("#meth").textContent = n ? `Nivel del Sinú: lectura del ${cuando(n.t)}` : "No hay una lectura confiable del nivel en Montería en este momento: el sensor del IDEAM estuvo trabado hasta el 20 de febrero.";
+  const nc = NB?.cuadro(T0 + (t + 5) * 36e5); $("#nubH").innerHTML = !NB ? "No se pudieron cargar las nubes." : capas.s2 ? "Se ocultan mientras se ve la imagen Sentinel-2." : nc ? `Hora de la imagen de NOAA: ${cuando((nc.ms - T0) / 36e5 - 5)} ${!capas.nubes ? "" : NB.cerca ? "<b>Aleje el mapa para ver las nubes en 3D.</b>" : "Toque una nube para ver su altura."}` : "NOAA no tiene imagen de esta hora.";
   for (const [c, mk] of Object.entries(marcas)) { const el = mk.getElement(); el.style.display = capas.est ? "" : "none";
     if (c === "presa") el.innerHTML = `⚡ Urrá · entra ${nf(u[2])} · sale ${nf(u[3])} m³/s`;
     else { const e = D.est[c], v = c === MON ? n?.v : e.v === "nivel" ? nivelEst(c, t) : null; el.textContent = e.v === "lluvia" ? `🌧️ ${nf(lluvia(c, t, 24))} mm` : v == null ? "🌊 sin dato" : `🌊 ${nf(v, 2)} m`; el.classList.toggle("sd", e.v === "nivel" && v == null); } }
@@ -236,7 +238,8 @@ function textos(){
     <li><b>UNOSAT</b> (<a href="${U_UNO}" target="_blank" rel="noopener">FL20260210COL</a>): agua del 27 de enero, inundación acumulada del 1 al 20 de febrero, Montería, Tierralta, Santa Cruz de Lorica y edificios potencialmente afectados. Es un análisis preliminar, sin verificar en terreno.</li>
     <li><b>Embalse de Urrá</b>: datos por hora de <a href="${U_URRA}" target="_blank" rel="noopener">Urrá S.A. E.S.P.</a> <b>Volumen de Urrá e Hidroituango</b>: XM, un dato por día.</li>
     <li><b>Lluvia y nivel</b>: IDEAM (<a href="https://www.datos.gov.co" target="_blank" rel="noopener">datos.gov.co</a>). <b>Nivel en Montería del 3 al 13 de febrero</b>: lecturas que publicó el alcalde. Son de otro medidor, así que no se deben comparar al centímetro con el del IDEAM.</li>
-    <li><b>Imágenes de antes y después</b>: Sentinel-2 (Copernicus). <b>Relieve</b>: SRTM (Mapzen/AWS), a altura real. <b>Fondo</b>: Esri. <b>Municipios</b>: veredas CRVeredas 2024.</li></ul>
+    <li><b>Nubes</b>: satélite GOES-19 de <a href="https://registry.opendata.aws/noaa-goes/" target="_blank" rel="noopener">NOAA</a>, una imagen por hora. En 3D, la altura de la cima (producto ACHA2KM, 2 km). En el suelo, la temperatura que mide la banda 13, el infrarrojo. La textura, los bordes y el grosor de las nubes son dibujo; al acercar el mapa se van borrando para dejar ver el terreno.</li>
+    <li><b>Imágenes de antes y después</b>: Sentinel-2 (Copernicus). <b>Relieve</b>: Copernicus DEM GLO-30, a altura real. <b>Fondo</b>: Esri. <b>Municipios</b>: veredas CRVeredas 2024.</li></ul>
     <p><b>Qué se calcula en esta página</b></p><ul>
     <li>El paso de una imagen de radar a la siguiente. El borde del agua avanza o retrocede de forma pareja entre las dos, y antes de la primera empieza el 1 de febrero, cuando subió el caudal en Urrá. El reloj dice «Calculado» en esos momentos. No es un modelo hidráulico.</li>
     <li>Las hectáreas por municipio, cruzando la extensión de Copernicus con las veredas.</li>
@@ -253,23 +256,25 @@ function textos(){
 }
 
 // ---------- map ----------
+const VACIA = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
 const caja = ([w, s, e, n]) => [[w, n], [e, n], [e, s], [w, s]];
 // pictures assembled before the map appears: the country, Córdoba and the valley
 const LAMINAS = () => [[7, [-79, 4, -72, 12]], [10, [-76.6, 7.3, -74.7, 9.6], 6], [MOVIL() ? 11 : 12, [-76.27, 7.95, -75.53, 9.47], 9.8]];
 function mapa(laminas, corte){
   const xs = RG.p.map(p => p[0]), ys = RG.p.map(p => p[1]), lim = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], T = SimMapa.fuente(12), foto = u => ({type:"image", url:DIR + u + VER, coordinates:caja(S2.o)});
   m = new maplibregl.Map({container:"map", style:{version:8, sources:{sat:{type:"raster", tiles:SimMapa.cuadros(false), tileSize:256, maxzoom:17, bounds:lim, attribution:"Imágenes © Esri, Vantor, Earthstar Geographics · Inundación: Copernicus EMS © Unión Europea, UNOSAT"},
-      fuera:{type:"geojson", data:{type:"Feature", properties:{}, geometry:{type:"Polygon", coordinates:[[[-100, -30], [-40, -30], [-40, 30], [-100, 30], [-100, -30]], RG.p]}}}, dem:T, som:T, antes:foto("antes.webp"), despues:foto("despues.webp"),
+      fuera:{type:"geojson", data:{type:"Feature", properties:{}, geometry:{type:"Polygon", coordinates:[[[-100, -30], [-40, -30], [-40, 30], [-100, 30], [-100, -30]], RG.p]}}}, dem:T, som:T, goes:{type:"image", url:VACIA, coordinates:caja([-77.2, 7, -74.7, 10])}, antes:foto("antes.webp"), despues:foto("despues.webp"),
       mun:{type:"geojson", data:{type:"FeatureCollection", features:Object.values(RG.mun).map(q => ({type:"Feature", properties:{n:q.n}, geometry:{type:"Polygon", coordinates:[q.p]}}))}}},
     layers:[{id:"fondo", type:"background", paint:{"background-color":SimMapa.TIERRA}}, {id:"sat", type:"raster", source:"sat", paint:{"raster-fade-duration":200, "raster-saturation":-.2}},
       {id:"som", type:"hillshade", source:"som", paint:{"hillshade-exaggeration":.2, "hillshade-shadow-color":"#1c2430"}},
       ...["antes", "despues"].map(id => ({id, type:"raster", source:id, layout:{visibility:"none"}, paint:{"raster-fade-duration":0}})),
       {id:"fuera", type:"fill", source:"fuera", paint:{"fill-color":"#26303f", "fill-opacity":.72, "fill-antialias":false}},
+      {id:"goes", type:"raster", source:"goes", layout:{visibility:"none"}, paint:{"raster-opacity":.55, "raster-resampling":"linear", "raster-fade-duration":0}},
       {id:"mun", type:"line", source:"mun", paint:{"line-color":"#fff", "line-opacity":.5, "line-width":1}}], terrain:{source:"dem", exaggeration:1}},
     ...pose(VISTAS.region), maxPitch:75, minZoom:7, maxZoom:16.5, maxBounds:[[lim[0] - 1, lim[1] - .8], [lim[2] + 1, lim[3] + .8]], cancelPendingTileRequestsWhileZooming:false, attributionControl:{compact:true}, fadeDuration:0, pixelRatio:Math.min(devicePixelRatio || 1, MOVIL() ? 1.5 : 2)});
   SimMapa.cielo({"sky-color":"#8fa9c2", "horizon-color":"#d3dbe3", "fog-color":"#d3dbe3", "sky-horizon-blend":.65, "horizon-fog-blend":.6, "fog-ground-blend":.85});
   const vestido = SimMapa.vestir(m, {c:corte, laminas, sobre:"sat", antes:"mun", pintura:{"raster-saturation":-.2}});
-  window.simM = {m, ir, get t(){ return t; }, ponCine, pausa:() => reproducir(false), estado, corteAgua, cuenta, pose};   // tests / console
+  window.simM = {m, ir, get t(){ return t; }, ponCine, get nubes(){ return NB; }, pausa:() => reproducir(false), estado, corteAgua, cuenta, pose};   // tests / console
   m.addControl(new maplibregl.NavigationControl({visualizePitch:true}), "top-right"); m.addControl(new maplibregl.ScaleControl({unit:"metric"}), "bottom-right");
   for (const [x, lo, la, k] of LUG) { const el = document.createElement("div"); el.className = "lug " + (k || ""); el.textContent = x; SimMapa.marca(new maplibregl.Marker({element:el, anchor:"bottom", opacityWhenCovered:.9}).setLngLat([lo, la]).addTo(m));
     if (k !== "g") { const z = () => el.style.display = m.getZoom() >= 9.6 ? "" : "none"; m.on("zoom", z); z(); } }
@@ -278,13 +283,21 @@ function mapa(laminas, corte){
     el.onclick = ev => { ev.stopPropagation(); new maplibregl.Popup({maxWidth:"260px"}).setLngLat(ll).setHTML(html()).addTo(m); }; };
   marca("presa", PRESA, () => { const u = urra(t); return `<b>Embalse de Urrá</b><br>${cuando(u[0])}<br>Entra: ${nf(u[2])} m³/s<br>Sale: ${nf(u[3])} m³/s, ${nf(u[4])} por el rebosadero<br>Altura del embalse: ${nf(u[1], 2)} m`; });
   for (const [c, e] of Object.entries(D.est)) if (c !== "0013015040") marca(c, [e.lon, e.lat], () => { const n = nivelMon(t); return `<b>${esc(e.n)}</b><br>` + (e.v === "lluvia" ? `IDEAM ${c}<br>Lluvia en 24 horas: ${nf(lluvia(c, t, 24), 1)} mm` : c === MON ? (n ? `Nivel del Sinú: ${nf(n.v, 2)} m<br>${n.f}, ${cuando(n.t)}` : "Sin lectura confiable en este momento") : `IDEAM ${c}<br>` + (nivelEst(c, t) == null ? "Sin lecturas antes del 22 de febrero" : `Nivel del Sinú: ${nf(nivelEst(c, t), 2)} m`)); });
+  m.on("zoomend", () => { if (!play) tablero(); });
   for (const ev of ["dragstart", "zoomstart", "rotatestart", "pitchstart"]) m.on(ev, e => { if (e.originalEvent) { ponCine(false); marcarVista(null); } });
-  return vestido.then(() => { m.addLayer(capaAgua); edificios(); SimMapa.poner(SimMapa.pedido(false)); SimMapa.quieto(6000).then(() => { const a = $(".maplibregl-ctrl-attrib"); a?.classList.remove("maplibregl-compact-show"); a?.removeAttribute("open"); }); });
+  return vestido.then(() => { m.addLayer(capaAgua); edificios(); nubes(); SimMapa.poner(SimMapa.pedido(false)); SimMapa.quieto(6000).then(() => { const a = $(".maplibregl-ctrl-attrib"); a?.classList.remove("maplibregl-compact-show"); a?.removeAttribute("open"); }); });
 }
 // buildings: extrusions, because a flat layer after the water would make MapLibre paint the ground again over it
 function edificios(){
   const q = ([x, y]) => [[x - 8e-5, y - 8e-5], [x + 8e-5, y - 8e-5], [x + 8e-5, y + 8e-5], [x - 8e-5, y + 8e-5], [x - 8e-5, y - 8e-5]], L = [[ED.tierralta, 130], [ED.santacruz, 384]].flatMap(([l, h]) => l.map(p => ({type:"Feature", properties:{h}, geometry:{type:"Polygon", coordinates:[q(p)]}})));
   m.addSource("edif", {type:"geojson", data:{type:"FeatureCollection", features:L}}); m.addLayer({id:"edif", type:"fill-extrusion", source:"edif", minzoom:11.4, paint:{"fill-extrusion-height":7, "fill-extrusion-color":"#ff7f00", "fill-extrusion-opacity":.95}});
+}
+// ☁️ GOES-19 clouds of those days (simulacion-nubes.js): in 3D over everything, infrared on the ground under the water
+const verNubes = () => NB?.ver({nubes:capas.nubes && !capas.s2, ir:capas.ir && !capas.s2});
+function nubes(){
+  if (!NB) { for (const id of ["cNub", "cIr"]) { $("#" + id).checked = false; $("#" + id).disabled = true; } return; }
+  NB.poner(m, {ir:"goes", falla:() => { capas.nubes = $("#cNub").checked = false; $("#cNub").disabled = true; }}); verNubes(); $("#nubD").oninput = e => NB.opacidad(+e.target.value); NB.opacidad(+$("#nubD").value);
+  m.on("click", e => { const q = NB.toca(e.point); if (q) new maplibregl.Popup({maxWidth:"240px"}).setLngLat([q.lon, q.lat]).setHTML(`<b>☁️ Cima de la nube: ${nf(q.km, 1)} km</b><br>sobre el nivel del mar. NOAA GOES-19, ${cuando((NB.cuadro(T0 + (t + 5) * 36e5).ms - T0) / 36e5 - 5)}`).addTo(m); });
 }
 let capK = "";
 function capasMapa(){ const k = [capas.edif && !capas.s2, t >= 384 ? 2 : t >= 130 ? 1 : 0, capas.mun].join(); if (k === capK) return; capK = k;
@@ -293,7 +306,7 @@ function capasMapa(){ const k = [capas.edif && !capas.s2, t >= 384 ? 2 : t >= 13
 // ---------- time ----------
 let ult = 0, hud = 0;
 function pintar(todo){
-  cursor(); bitacora(); capasMapa(); const a = performance.now();
+  cursor(); bitacora(); capasMapa(); NB?.hora(T0 + (t + 5) * 36e5, play); const a = performance.now();
   if (todo || a - hud > 160) { hud = a; tablero(); $("#rango").value = t; $("#rango").setAttribute("aria-valuetext", cuando(t)); }
   m.triggerRepaint();
 }
@@ -315,11 +328,12 @@ function controles(){
   g.addEventListener("pointerdown", e => { g.setPointerCapture(e.pointerId); mv(e); g.onpointermove = mv; }); for (const k of ["pointerup", "pointercancel"]) g.addEventListener(k, () => g.onpointermove = null);
   addEventListener("keydown", e => { if (e.code === "Space" && !/INPUT|SELECT|BUTTON|SUMMARY|A/.test(e.target.tagName)) { e.preventDefault(); reproducir(!play); } });
   $("#vistas").innerHTML = Object.entries(VISTAS).map(([k, v]) => `<button type="button" data-v="${k}">${esc(v.n)}</button>`).join("");
-  $("#vistas").onclick = e => { const b = e.target.closest("button"); if (!b) return; ponCine(false); marcarVista(b.dataset.v); m.flyTo({...pose(VISTAS[b.dataset.v]), duration:CALMA ? 0 : 1800}); };
-  for (const [id, k] of [["cEst", "est"], ["cEdif", "edif"], ["cMun", "mun"]]) { const c = $("#" + id); capas[k] = c.checked; c.onchange = () => { capas[k] = c.checked; pintar(true); }; }
+  $("#vistas").onclick = e => { const b = e.target.closest("button"); if (!b) return; ponCine(false); marcarVista(b.dataset.v); SimNubes.vista(b.dataset.v === "nubes"); m.flyTo({...pose(VISTAS[b.dataset.v]), duration:CALMA ? 0 : 1800}); };
+  for (const [id, k] of [["cEst", "est"], ["cEdif", "edif"], ["cMun", "mun"], ["cNub", "nubes"], ["cIr", "ir"]]) { const c = $("#" + id); capas[k] = c.checked; c.onchange = () => { capas[k] = c.checked; verNubes(); $("#irL").hidden = !capas.ir; pintar(true); }; }
+  $("#irL").innerHTML = SimNubes.LEYENDA; $("#irL").hidden = !capas.ir;
   const elegir = (id, k, f) => $(id).onclick = e => { const b = e.target.closest("button"); if (!b) return; capas[k] = b.dataset.s; $(id).querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); f?.(); pintar(true); };
   const ayuda = () => { $("#aguaH").textContent = {cems:"Color según la profundidad que estimó Copernicus. Entre dos imágenes de radar, el cambio se calcula aquí.", radar:"Solo el agua que el radar vio directamente en cada imagen, sin lo estimado bajo la vegetación.", unosat:"Morado: todo lo que se inundó en algún momento entre el 1 y el 20 de febrero. Fucsia: Tierralta (4 feb), Montería (8 feb) y Santa Cruz de Lorica (15 feb), desde la fecha de cada imagen. Lo fucsia termina donde termina la zona que analizó UNOSAT."}[capas.agua]; $("#leyA").classList.toggle("no", capas.agua !== "cems"); };
-  elegir("#agua", "agua", ayuda); ayuda(); elegir("#s2", "s2", () => { for (const k of ["antes", "despues"]) m.setLayoutProperty(k, "visibility", capas.s2 === k ? "visible" : "none"); });
+  elegir("#agua", "agua", ayuda); ayuda(); elegir("#s2", "s2", () => { for (const k of ["antes", "despues"]) m.setLayoutProperty(k, "visibility", capas.s2 === k ? "visible" : "none"); verNubes(); });
   let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(dib, 150); });
   document.addEventListener("visibilitychange", () => { ult = 0; });
 }
@@ -327,9 +341,9 @@ function controles(){
 (async () => {
   const js = n => fetch(DIR + n + ".json" + VER).then(r => { if (!r.ok) throw new Error(n + " " + r.status); return r.json(); });
   SimMapa.carga($("#carga")); SimMapa.relieve(DIR); const [laminas, corte] = [SimMapa.foto(LAMINAS()), js("corte")];
-  let Z; [D, K, RG, S2, ED, A1, A2, Z] = await Promise.all([js("datos"), js("agua"), js("region"), js("s2"), js("edificios"), png("agua1.png"), png("agua2.png"), png("relieve.png")]); URRA = D.urra;
+  const nub = SimNubes.cargar(DIR).then(n => NB = n).catch(e => console.warn("Nubes", e)); let Z; [D, K, RG, S2, ED, A1, A2, Z] = await Promise.all([js("datos"), js("agua"), js("region"), js("s2"), js("edificios"), png("agua1.png"), png("agua2.png"), png("relieve.png")]); URRA = D.urra;
   const o = maplibregl.MercatorCoordinate.fromLngLat([-75.9, 8.72]); O = [o.x, o.y]; UZ = o.meterInMercatorCoordinateUnits(); armarMalla(Z);
-  textos(); controles(); await mapa(await laminas, SimMapa.corte(await corte)); dib(); const p = new URLSearchParams(location.search); ir(clamp(+p.get("t") || 0, 0, FIN));
+  await nub; textos(); controles(); await mapa(await laminas, SimMapa.corte(await corte)); dib(); const p = new URLSearchParams(location.search); ir(clamp(+p.get("t") || 0, 0, FIN));
   SimMapa.alCambiar(() => pintar(true));
   SimMapa.botones({ev:"monteria-2026", titulo:"Inundación del Sinú en Montería, febrero de 2026", en:$("#tl .row"), estado:() => ({t}), alQuitar:() => { ponCine(false); marcarVista(null); }});
   await SimMapa.quieto(); $("#carga").classList.add("fin"); SimMapa.adelantar([VISTAS.presa, VISTAS.monteria, VISTAS.tierralta].map(pose));
