@@ -16,22 +16,22 @@
 (() => {
 "use strict";
 const ML = "vendor/maplibre-gl-5.24.1/maplibre-gl";
-const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/";
 const OSM_A = '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">colaboradores de OpenStreetMap</a>';
 const BASES = [
-  {id:"sat", n:"Satélite", t:ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}", a:"Imagen: Esri, Maxar", z:19, f:"#4b5442"},
-  {id:"osc", n:"Oscuro", t:ESRI + "Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}", a:"Mapa base: Esri", z:16, f:"#2b2e33"},
-  {id:"topo", n:"Topográfico", t:ESRI + "World_Topo_Map/MapServer/tile/{z}/{y}/{x}", a:"Mapa base: Esri", z:19, f:"#e9e7dc"},
+  // the IGAC's image maps (mapas-igac.js), as in the tablero, which has no Esri maps (Jack 2026-12-24)
+  ...[["sat", "Satélite", "igacs"], ["hib", "Híbrido", "igach"]].map(([id, n, k]) => { const q = MapasIGAC.de(k); return {id, n, t:q.t, a:MapasIGAC.ATTR, z:q.z, f:"#4b5442"}; }),
   {id:"osm", n:"Calles", t:"https://tile.openstreetmap.org/{z}/{x}/{y}.png", a:OSM_A, z:19, f:"#eae6dd"}];
+const img = id => id === "sat" || id === "hib";   // imagery: white borders, softer colours
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;"}[c]));
 const fmt = (n, d = 1) => Number(n).toLocaleString("es-CO", {maximumFractionDigits:d});
 const LS = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
 
-let mlP = null, m = null, el = null, O = null, cuen = null, timer = 0, sigs = {}, base = LS("satTolima.lluvia3d.base") || "sat", pop = null, mks = [], pluv = null;
+let mlP = null, m = null, el = null, O = null, cuen = null, timer = 0, sigs = {}, base = LS("satTolima.lluvia3d.base"), pop = null, mks = [], pluv = null;
 // tablets and phones (touch, no mouse) have far less memory: smaller pictures and fewer kept (Jack 2026-12-22: the iPad page restarted)
 const LIGERO = navigator.maxTouchPoints > 0 && matchMedia("(hover: none)").matches;
 const DEM_Z = 11;   // relief detail up to zoom 11 (~75 m): enough for this view, and the terrain stops reshaping once loaded
 const EXAG = 1;   // relief always at true height (Jack 2026-12-20: no exaggeration slider)
+if (!BASES.some(b => b.id === base)) base = "sat";   // nothing saved, or one of the Esri maps no longer here
 const loadML = () => mlP ||= new Promise((ok, ko) => {
   if (window.maplibregl) return ok();
   const l = document.createElement("link"); l.rel = "stylesheet"; l.href = ML + ".css"; document.head.appendChild(l);
@@ -43,7 +43,7 @@ function estilo(){
       base:{type:"raster", tiles:[b.t], tileSize:256, maxzoom:b.z, attribution:b.a},
       dem:Relieve.fuente(DEM_Z), hs:Relieve.fuente(DEM_Z)},
     layers:[{id:"fondo", type:"background", paint:{"background-color":b.f}},
-      {id:"base", type:"raster", source:"base", paint:{"raster-fade-duration":250, ...(b.id === "sat" ? {"raster-saturation":-.2} : {})}},
+      {id:"base", type:"raster", source:"base", paint:{"raster-fade-duration":250, ...(img(b.id) ? {"raster-saturation":-.2} : {})}},
       {id:"hs", type:"hillshade", source:"hs", paint:{"hillshade-exaggeration":.35, "hillshade-shadow-color":"#1d2430"}},
       {id:"marca", type:"background", layout:{visibility:"none"}, paint:{"background-opacity":0}}],   // insertion point: draped rain goes below it
     terrain:{source:"dem", exaggeration:EXAG},
@@ -131,7 +131,7 @@ function sync(){
   }
   if (O.mun && !m.getSource("mun")) { m.addSource("mun", {type:"geojson", data:O.mun});
     m.addLayer({id:"mun-f", type:"fill", source:"mun", paint:{"fill-color":"#ffffff", "fill-opacity":0}}, "marca");   // to tap a municipio
-    m.addLayer({id:"mun", type:"line", source:"mun", paint:{"line-color":base === "sat" || base === "osc" ? "#ffffff" : "#17221f", "line-width":1, "line-opacity":.55}}); }
+    m.addLayer({id:"mun", type:"line", source:"mun", paint:{"line-color":img(base) ? "#ffffff" : "#17221f", "line-width":1, "line-opacity":.55}}); }
   info(); panel(true); goesBar();
 }
 // ---------- ☁️ clouds in 3D (nubes3d.js): NOAA's cloud-top height at the time of the bar ----------
@@ -280,7 +280,7 @@ function ponMosaico(id){
   if (!m || id !== base || !MOS[id]?.url || !m.getLayer("base")) return;
   if (m.getLayer("tolbase")) m.removeLayer("tolbase");
   if (m.getSource("tolbase")) m.removeSource("tolbase");
-  const sat = id === "sat" ? {"raster-saturation":-.2} : {};
+  const sat = img(id) ? {"raster-saturation":-.2} : {};
   m.addSource("tolbase", {type:"image", url:MOS[id].url, coordinates:MOS[id].coords});
   m.addLayer({id:"tolbase", type:"raster", source:"tolbase", paint:{"raster-fade-duration":0, ...sat}}, sobre());
   detalle();
@@ -333,7 +333,7 @@ function ponBloque(id){
   const k = BLQ[id]; if (!m || !k?.url || k.base !== base || m.getLayer(id) || !m.getLayer("tolbase")) return;
   m.addSource(id, {type:"image", url:k.url, coordinates:k.coords});
   m.addLayer({id, type:"raster", source:id, paint:{"raster-opacity":0, "raster-opacity-transition":{duration:700, delay:0}, "raster-fade-duration":0,
-    ...(k.base === "sat" ? {"raster-saturation":-.2} : {})}}, sobre());
+    ...(img(k.base) ? {"raster-saturation":-.2} : {})}}, sobre());
   requestAnimationFrame(() => m?.getLayer(id) && m.setPaintProperty(id, "raster-opacity", 1));
 }
 // closer than the blocks can show (about zoom 12.5; 11.5 on phones), the base map's own tiles go over them, up to its full detail.
@@ -342,7 +342,7 @@ function fino(){
   if (m.getLayer("fino")) m.removeLayer("fino"); if (m.getSource("fino")) m.removeSource("fino");
   const b = BASES.find(x => x.id === base) || BASES[0], z = BLQ_Z() + 1; if (b.z < z) return;
   m.addSource("fino", {type:"raster", tiles:[b.t], tileSize:256, minzoom:z, maxzoom:b.z});
-  m.addLayer({id:"fino", type:"raster", source:"fino", paint:{"raster-fade-duration":250, ...(b.id === "sat" ? {"raster-saturation":-.2} : {})}}, "hs");
+  m.addLayer({id:"fino", type:"raster", source:"fino", paint:{"raster-fade-duration":250, ...(img(b.id) ? {"raster-saturation":-.2} : {})}}, "hs");
 }
 function quitarBloques(){ for (const id of Object.keys(BLQ)) { if (m?.getLayer(id)) m.removeLayer(id); if (m?.getSource(id)) m.removeSource(id); if (BLQ[id].url) URL.revokeObjectURL(BLQ[id].url); delete BLQ[id]; } blqCola = []; }
 // zoom-13 tiles of all Tolima into the browser cache, slowly, once per base map and session (computers only, not OSM)
@@ -358,9 +358,9 @@ function setBase(id){ base = id; LS("satTolima.lluvia3d.base", id); el.querySele
   quitarBloques(); if (m.getLayer("tolbase")) m.removeLayer("tolbase");
   if (m.getSource("tolbase")) m.removeSource("tolbase");
   m.removeLayer("base"); m.removeSource("base"); m.addSource("base", {type:"raster", tiles:[b.t], tileSize:256, maxzoom:b.z, attribution:b.a});
-  m.addLayer({id:"base", type:"raster", source:"base", paint:{"raster-fade-duration":250, ...(b.id === "sat" ? {"raster-saturation":-.2} : {})}}, "hs");
+  m.addLayer({id:"base", type:"raster", source:"base", paint:{"raster-fade-duration":250, ...(img(b.id) ? {"raster-saturation":-.2} : {})}}, "hs");
   m.setPaintProperty("fondo", "background-color", b.f); fino(); mosaico();
-  if (m.getLayer("mun")) m.setPaintProperty("mun", "line-color", id === "sat" || id === "osc" ? "#ffffff" : "#17221f"); }
+  if (m.getLayer("mun")) m.setPaintProperty("mun", "line-color", img(id) ? "#ffffff" : "#17221f"); }
 
 function build(){
   el = document.createElement("div"); el.id = "lluvia3d"; el.hidden = true;
