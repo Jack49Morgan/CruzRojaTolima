@@ -14,6 +14,12 @@ const isTile = u => /(^|\.)(arcgisonline\.com|tile\.openstreetmap\.org|tile\.ope
   || (/^xyz[^.]*\.falconprecision\.co$/.test(u.host) && /\.png$/.test(u.pathname));
 async function trimTiles(){ const c = await caches.open(OP_TILES), keys = await c.keys();
   for (const k of keys.slice(0, Math.max(0, keys.length - OP_MAX_TILES))) await c.delete(k); }
+// A tile asked for by the 2D map (<img>, "no-cors") comes back "opaque": the browser shows it but refuses to hand it to code. Kept
+// like that, the 3D view and the image export got an error for every tile already seen in 2D (blurry or blank map). So tiles
+// are always asked for with CORS (all these servers allow it), and an opaque copy from before is never given to a CORS request.
+const pedirTesela = req => fetch(req.url, {mode:"cors", credentials:"omit", referrer:req.referrer || undefined, signal:req.signal}).catch(err => {
+  if (req.signal?.aborted || req.mode === "cors") throw err; return fetch(req); });
+const sirve = (hit, req) => hit && !(hit.type === "opaque" && req.mode === "cors");
 self.addEventListener("fetch", e => {
   if (e.request.method !== "GET") return;
   const u = new URL(e.request.url);
@@ -22,8 +28,8 @@ self.addEventListener("fetch", e => {
     if (isPlanFile(u) || isLib(u) || isTile(u)) {
       // plan files never change at the same path (the signature in ?token= does), tiles and libraries hardly do: cache first
       const cache = await caches.open(isTile(u) ? OP_TILES : OP_CACHE), key = isPlanFile(u) ? u.origin + u.pathname : e.request;
-      const hit = await cache.match(key); if (hit) return hit;
-      const r = await fetch(e.request);
+      const hit = await cache.match(key); if (sirve(hit, e.request)) return hit;
+      const r = await (isTile(u) ? pedirTesela(e.request) : fetch(e.request));
       if (r.ok || r.type === "opaque") { cache.put(key, r.clone()); if (isTile(u) && Math.random() < .02) trimTiles(); }
       return r;
     }
