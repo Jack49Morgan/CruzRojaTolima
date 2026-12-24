@@ -221,7 +221,7 @@ function textos(){
   $("#fte").innerHTML = `<p><b>Qué es medido</b></p><ul>
     <li><b>Lluvia y nivel</b>: estaciones del IDEAM (<a href="https://www.datos.gov.co" target="_blank" rel="noopener">datos.gov.co</a>). Las de lluvia que funcionaban están a 18 y 19 km. La de Pollo Olímpico, a 6 km, marcó 0 toda la noche y no se tiene en cuenta.</li>
     <li><b>Nubes y rayos</b>: GOES-16 de <a href="https://registry.opendata.aws/noaa-goes/" target="_blank" rel="noopener">NOAA</a>. Su cálculo de lluvia (producto RRQPE) da apenas ${nf(acum, 1)} mm sobre la cuenca en las 18 horas, muy por debajo de lo que midieron las estaciones de la zona, así que no se usa.</li>
-    <li><b>Imágenes de antes y después</b>: Sentinel-2 (Copernicus). <b>Relieve</b>: SRTM (Mapzen/AWS Terrain Tiles, 30 m), a altura real. <b>Fondo</b>: Esri World Imagery.</li></ul>
+    <li><b>Imágenes de antes y después</b>: Sentinel-2 (Copernicus). <b>Relieve</b>: Copernicus DEM GLO-30, a altura real. <b>Fondo</b>: Esri World Imagery.</li></ul>
     <p><b>Zona inundada</b></p><ul>
     <li>Es el polígono «Flood extent» entregado al proyecto, sin cambios en su forma. Coincide con el del mapa de daños de la Cruz Roja Colombiana, que lo obtuvo de una imagen Sentinel-2.</li></ul>
     <p><b>Análisis de daños</b></p><ul>
