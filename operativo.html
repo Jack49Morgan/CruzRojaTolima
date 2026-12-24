@@ -19,10 +19,10 @@
 <script src="incstore.js?v=44" data-export="drop"></script>
 <script src="wa.js?v=1"></script>
 <script src="vendor/proj4-2.15.0/proj4.js" data-export="drop"></script>
-<script src="mapadd.js?v=2" data-export="drop"></script>
+<script src="mapadd.js?v=4" data-export="drop"></script>
 <script src="vendor/geotiff-2.1.3/geotiff.js" data-export="inline"></script>
 <script src="voluntario-cr.js?v=2" data-export="inline"></script>
-<script src="operativo.js?v=19" data-export="inline"></script>
+<script src="operativo.js?v=20" data-export="inline"></script>
 <script src="opdem.js?v=1" data-export="inline"></script>
 <script src="opexport.js?v=10" data-export="inline"></script>
 <script src="incexport.js?v=42" data-export="drop"></script>
@@ -38,6 +38,10 @@
 <script src="humo3d.js?v=2" data-export="drop" defer></script>
 <script src="cuencas.js?v=6" data-export="drop" defer></script>
 <script src="edif3d.js?v=21" data-export="drop" defer></script>
+<script src="vuelo-calculo.js?v=1" data-export="inline"></script>
+<script src="vuelo-dron.js?v=1" data-export="inline"></script>
+<script src="vuelo-3d.js?v=1" data-export="drop" defer></script>
+<link rel="stylesheet" href="vuelo-dron.css?v=1" data-export="inline">
 <style>
 :root{
   --bg:#f4f6f5; --panel:#fff; --fg:#17221f; --muted:#5c6b66; --line:#d6dcda;
@@ -545,12 +549,14 @@ body.sprint .vtpanel .vtbtns,body.sprint .vtpanel .vtx,body.sprint .vtpanel .vtc
       <button type="button" data-tab="zonas" class="on">Mapa</button>
       <button type="button" data-tab="capas">Capas</button>
       <button type="button" data-tab="fotos">Fotos</button>
+      <button type="button" data-tab="vuelo" id="vuelotab" hidden>Vuelo</button>
       <button type="button" data-tab="info">Información</button>
       <button type="button" id="sidetg" title="Mostrar u ocultar el panel">▾</button>
     </div>
     <div class="pane" id="p-zonas"></div>
     <div class="pane" id="p-capas" hidden></div>
     <div class="pane" id="p-fotos" hidden></div>
+    <div class="pane" id="p-vuelo" hidden></div>
     <div class="pane" id="p-info" hidden></div>
   </aside>
 </div>
@@ -736,6 +742,18 @@ async function simStart(){
   catch (e) { console.error(e); toast("No se pudo cargar el simulacro: " + esc(e.message)); }
 }
 
+// ---------- 🚁 vuelo de dron (vuelo-dron.js): planear la misión y sacar el archivo para DJI Fly o Litchi ----------
+function vueloStart(){
+  const hay = D().vuelos.length > 0; if (INC || (!canEdit && !hay)) return;
+  $("#vuelotab").hidden = false;
+  VueloDron.abrir({map, D, editar:canEdit, save:() => save(), toast, ask, askText, aviso, pregunta:msg => askBox(msg, {ok:"Sí"}), dialog, hint, download, nombre:elemLabel, area:c => OpUtil.area(c),
+    stop:stopTool, ocupado:() => !!drawing, herramienta:o => { if (o) drawing = o; else if (drawing?.vuelo) drawing = null; },
+    panel:abre => { if (!matchMedia(APILADO).matches || $("#side").classList.contains("min") === !abre) return; $("#side").classList.toggle("min", !abre); sideTxt(); setTimeout(() => map.invalidateSize(), 50); },
+    verTab:() => $("#vuelotab").click(), dems, demAltura:async (c, lat, lon) => OpDem.at(await demGrid(c), lat, lon),
+    ubicacion:() => new Promise((ok, no) => navigator.geolocation ? navigator.geolocation.getCurrentPosition(p => ok([p.coords.latitude, p.coords.longitude]), no, {enableHighAccuracy:true, timeout:20000}) : no(new Error("sin GPS"))),
+    otros:canEdit ? async () => (await OpStore.vuelos()).filter(p => p.id !== plan.id).flatMap(p => (p.vuelos || []).map(q => [p.titulo, q])) : null});
+}
+
 // ---------- the plan ----------
 let campoGroup, baseLayer = null, orthoGroup, elemGroup, fotoGroup, vecGroup, lgd;
 const lyrOrtho = {}, lyrElem = {}, lyrFoto = {}, lyrVec = {};
@@ -744,7 +762,7 @@ function openPlan(){
   $("#stage").hidden = false; $("#printbtn").hidden = canEdit;
   if (canEdit) { $("#sharebtn").hidden = false; $("#saved").hidden = false; setSaved("Guardado" + (modo === "local" ? " en este navegador" : "")); }
   else { $("#back")?.remove(); $("#logo").hidden = false; }
-  const d = D(); d.info ||= {}; d.capas ||= []; d.fotos ||= []; d.elementos ||= []; d.vectores ||= [];
+  const d = D(); d.info ||= {}; d.capas ||= []; d.fotos ||= []; d.elementos ||= []; d.vectores ||= []; d.vuelos ||= [];
   if (d.monitoreo) INC = true;
   document.title = plan.titulo + (INC ? " · Monitoreo de incendios" : " · Planificación de operativo");
   setTitle();
@@ -769,7 +787,7 @@ function openPlan(){
   lgd = L.control({position:"bottomleft"}); lgd.onAdd = () => { const c = L.DomUtil.create("div", "lgd" + (matchMedia("(max-width:900px)").matches ? " min" : "")); L.DomEvent.disableClickPropagation(c); L.DomEvent.disableScrollPropagation(c); return c; }; lgd.addTo(map);
   if (d.vista) map.setView(d.vista.c, d.vista.z); else fitAll(true);
   if (canEdit) { map.on("moveend", () => { d.vista = {c:[+map.getCenter().lat.toFixed(6), +map.getCenter().lng.toFixed(6)], z:map.getZoom()}; save(); }); initDraw(); }
-  drawOrthos(); drawVectors(); drawElems(); drawFotos(); drawLimites(); drawRecorte(); panes(); campoStart(); altReadout(); INC ? incStart() : evStart(); if (d.simulacro) simStart(); if (TOKEN) linkRefrescoStart(); if (canEdit) { vivosCargar(); setInterval(vivosCargar, 30e3); }
+  drawOrthos(); drawVectors(); drawElems(); drawFotos(); drawLimites(); drawRecorte(); panes(); campoStart(); altReadout(); INC ? incStart() : evStart(); if (d.simulacro) simStart(); vueloStart(); if (TOKEN) linkRefrescoStart(); if (canEdit) { vivosCargar(); setInterval(vivosCargar, 30e3); }
   $$(".tabs [data-tab]").forEach(b => b.onclick = () => {
     // en el celular, tocar otra vez la pestaña abierta baja el panel (más mapa), como el ▾
     if (b.classList.contains("on") && !$("#side").classList.contains("min") && matchMedia(APILADO).matches) { $("#side").classList.add("min"); sideTxt(); setTimeout(() => map.invalidateSize(), 50); return; }
@@ -809,7 +827,7 @@ function setSaved(t, bad){ const s = $("#saved"); s.textContent = t; s.style.bac
 // since this one loaded: before saving, if the cloud copy changed, its new items are brought in first (fires, updates,
 // photos, elements...), so nothing made elsewhere is lost. Items this page knew and removed stay removed.
 let planBase = null, planSync = null;   // cloud "actualizado" and ids known at the last load/save
-const SYNC_ARR = ["elementos", "capas", "fotos", "vectores"];
+const SYNC_ARR = ["elementos", "capas", "fotos", "vectores", "vuelos"];
 function syncIds(d){ const k = new Set(); for (const a of SYNC_ARR) for (const x of d?.[a] || []) if (x?.id) k.add(a + ":" + x.id);
   for (const f of d?.monitoreo?.incendios || []) { k.add("inc:" + f.id); for (const u of f.ups || []) k.add("up:" + f.id + ":" + u.t); for (const m of f.media || []) k.add("me:" + f.id + ":" + m.id); }
   return k; }
@@ -1176,7 +1194,7 @@ function removeElem(e){ snap(); D().elementos = D().elementos.filter(x => x.id !
   toast(`Borrado: ${esc(elemLabel(e))}`, true); }
 const undoStack = [];
 function snap(){ undoStack.push(JSON.stringify(D().elementos)); if (undoStack.length > 60) undoStack.shift(); undoBtn(); }
-function undo(){ if (!undoStack.length) return; D().elementos = JSON.parse(undoStack.pop()); save(); drawElems(); panes(); undoBtn(); toast("Cambio deshecho"); }
+function undo(){ if (typeof VueloDron !== "undefined" && VueloDron.activo()) return VueloDron.deshacer(); if (!undoStack.length) return; D().elementos = JSON.parse(undoStack.pop()); save(); drawElems(); panes(); undoBtn(); toast("Cambio deshecho"); }
 function undoBtn(){ const b = $("#undob"); if (b) b.disabled = !undoStack.length; }
 let toastT;
 function toast(html, withUndo){ const t = $("#toast"); t.innerHTML = `<span>${html}</span>` + (withUndo ? `<button class="btn sm" type="button">↶ Deshacer</button>` : "");
