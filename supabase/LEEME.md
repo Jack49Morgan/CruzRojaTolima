@@ -261,11 +261,12 @@ Corra también [`modelos3d-compartir.sql`](modelos3d-compartir.sql) (una vez). C
 
 - **🔗** crea un enlace al modelo que se abre sin cuenta, en **solo lectura** (vence en 1, 7 o 30 días, o nunca; se puede quitar).
   Quien lo abre ve el modelo y las marcas del equipo; puede medir, pero nada se guarda. Solo las cuentas del equipo editan.
-- **📦 Volumen** calcula, dentro de un polígono, el volumen por encima de la base (escombro, relleno) y por debajo
-  (hundimiento, excavación), y la altura máxima sobre la base. Por defecto la base es el **suelo alrededor**: el terreno
-  justo afuera del polígono, así que se puede marcar alrededor de un edificio (aunque se toque el techo) y da el volumen
-  y la altura del edificio. También se puede elegir el plano por los puntos marcados, uno horizontal en el punto más bajo
-  o una altura escrita a mano (✏️ en la medida). La base se dibuja con línea punteada.
+- **📦 Volumen** mide como WebODM: marque el contorno sobre el suelo, pulse **Terminar** (o clic derecho) y aparecen área,
+  perímetro, **corte** (sobre la base), **relleno** (bajo la base, negativo) y **volumen** (corte + relleno). La **superficie
+  base** sale de los puntos marcados y se cambia ahí mismo: Triangulada (la inicial), Plano, Promedio, Personalizada, Más alta
+  o Más baja. Además hay dos que WebODM no tiene: **Suelo de afuera** (para edificios, aunque se toque el techo) y **Otro modelo
+  3D del evento** (antes y después). El corte se ve en rojo, el relleno en azul y la base en gris; **⬇ GeoJSON** guarda la medida.
+  La herramienta de Planificación (sobre un DSM o DTM) mide igual. Las seis bases están en `volumen-base.js`.
 
 # Archivo de mapas y vista previa del enlace
 
