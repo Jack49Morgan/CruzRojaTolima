@@ -71,7 +71,7 @@ def clasico(b):
         nonlocal p; n = ent(); s = b[p:p + n].decode(); p += (n + 3) // 4 * 4; return s
     def atr():
         nonlocal p; ent()
-        for _ in range(ent()): nom(); t = ent(); p += (ent() * {1: 1, 2: 1, 3: 2, 4: 4, 5: 4, 6: 8}[t] + 3) // 4 * 4
+        for _ in range(ent()): nom(); t = ent(); k = ent(); p += (k * {1: 1, 2: 1, 3: 2, 4: 4, 5: 4, 6: 8}[t] + 3) // 4 * 4
     ent(); ent()
     for _ in range(ent()): nom(); ent()
     atr(); ent(); d = {}
