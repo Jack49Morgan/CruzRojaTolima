@@ -6,11 +6,17 @@ relieve3d.bin  cuadros de altura que usan las vistas, en un solo archivo (el mis
                de lo general a lo fino. Mismas fuentes que relieve.js; las alturas solo se redondean según el zoom (PASO).
 corte.json     {n: nombre, p: [anillo [lon, lat], ...]}: el contorno del bloque que queda al quitar los alrededores.
 
+Alturas: data/relieve donde existe (IGAC y Copernicus, Tolima); en lo demás Copernicus DEM GLO-30, leído de su bucket abierto en AWS.
+Mapzen/AWS (SRTM) queda solo para el zoom 4 a 6: de cerca tenía agujas de cientos de metros, sobre todo en los embalses (Jack 2026-12-24).
+Al final se revisa que ningún cuadro tenga agujas: una celda muy por encima o por debajo de las de al lado.
+
 Volver a correrlo si cambia data/relieve, y subir VER en simulacion-mapa.js.
-Uso: python3 tools/simulacion_relieve.py [evento ...]        (necesita numpy, pillow, shapely)
+Uso: python3 tools/simulacion_relieve.py [evento ...]        (necesita numpy, pillow, shapely, scipy, rasterio)
+     python3 tools/simulacion_relieve.py --base              completa con Copernicus los cuadros generales de data/relieve que tenían
+                                                             ceros por fuera del Tolima; después, subir VER en relieve.js
 """
-import io, json, math, re, struct, sys, urllib.request
-from concurrent.futures import ThreadPoolExecutor
+import io, json, math, os, re, struct, sys, urllib.request
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 import numpy as np
 from PIL import Image
@@ -52,16 +58,62 @@ def cuadro(z, lon, lat):
     return int((lon + 180) / 360 * n), int((.5 - math.log((1 + s) / (1 - s)) / (4 * math.pi)) * n)
 
 
+_cop = {}
+
+
+def copernicus(caja, w, h, paso):
+    """Heights (m) of Copernicus DEM GLO-30 on a Web Mercator grid; caja = oeste, sur, este, norte en metros. 0 in the sea."""
+    import rasterio
+    from rasterio.enums import Resampling
+    from rasterio.transform import from_bounds
+    from rasterio.vrt import WarpedVRT
+    os.environ.update(GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR", GDAL_HTTP_MAX_RETRY="4", GDAL_HTTP_RETRY_DELAY="2")
+    if os.path.exists(os.path.expanduser("~/.ccr/ca-bundle.crt")): os.environ["CURL_CA_BUNDLE"] = os.path.expanduser("~/.ccr/ca-bundle.crt")
+    global _hay
+    if not _cop: _hay = set(urllib.request.urlopen("https://copernicus-dem-30m.s3.amazonaws.com/tileList.txt", timeout=60).read().decode().split())
+    r = 20037508.342789244; lon = lambda x: x / r * 180; lat = lambda y: math.degrees(math.atan(math.sinh(y / r * math.pi))); o = np.full((h, w), np.nan, "float32")
+    for la in range(math.floor(lat(caja[1])), math.floor(lat(caja[3])) + 1):
+        for lo in range(math.floor(lon(caja[0])), math.floor(lon(caja[2])) + 1):
+            n = f"Copernicus_DSM_COG_10_{'NS'[la < 0]}{abs(la):02d}_00_{'EW'[lo < 0]}{abs(lo):03d}_00_DEM"
+            if n not in _hay: continue
+            if n not in _cop: _cop[n] = rasterio.open(f"/vsicurl/https://copernicus-dem-30m.s3.amazonaws.com/{n}/{n}.tif")
+            with WarpedVRT(_cop[n], crs="EPSG:3857", transform=from_bounds(*caja, w, h), width=w, height=h, resampling=Resampling.average if paso > 40 else Resampling.bilinear, nodata=-32768, dtype="float32") as v: a = v.read(1)
+            a[a <= -500] = np.nan; o = np.where(np.isnan(o), a, o)
+    _cop.setdefault("", None)
+    if np.isnan(o).any() and np.isfinite(o).any():   # the seam between two source tiles can leave a line of empty cells
+        for _ in range(2):
+            q = np.pad(o, 1, constant_values=np.nan); v = np.stack([q[:-2, 1:-1], q[2:, 1:-1], q[1:-1, :-2], q[1:-1, 2:]]); c = np.isfinite(v).sum(0) > 1
+            o = np.where(np.isnan(o) & c, np.nansum(v, 0) / np.maximum(np.isfinite(v).sum(0), 1), o)
+    return np.nan_to_num(o)
+
+
+def alturas(k):
+    z, x, y = k; p = RAIZ / f"data/relieve/{z}/{x}/{y}.webp"; R = 20037508.342789244; s = 2 * R / 2 ** z; caja = (-R + x * s, R - (y + 1) * s, -R + (x + 1) * s, R - y * s)
+    if p.exists() or z < 7:
+        if p.exists(): b = p.read_bytes()
+        else:
+            with urllib.request.urlopen(f"https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png", timeout=60) as r: b = r.read()
+        a = np.asarray(Image.open(io.BytesIO(b)).convert("RGB")).astype(float); h = a[..., 0] * 256 + a[..., 1] + a[..., 2] / 256 - 32768
+        return np.where(h == 0, copernicus(caja, 256, 256, s / 256), h) if z > 6 and (h == 0).any() else h
+    return copernicus(caja, 256, 256, s / 256)
+
+
 def lee(k):
-    z, x, y = k
-    p = RAIZ / f"data/relieve/{z}/{x}/{y}.webp"
-    if p.exists(): b = p.read_bytes()
-    else:
-        with urllib.request.urlopen(f"https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png", timeout=60) as r: b = r.read()
-    a = np.asarray(Image.open(io.BytesIO(b)).convert("RGB")).astype(float)
-    h = np.maximum(np.round((a[..., 0] * 256 + a[..., 1] + a[..., 2] / 256 - 32768) / PASO[z]) * PASO[z], 0).astype(int) + 32768
+    z = k[0]; h = np.maximum(np.round(alturas(k) / PASO[z]) * PASO[z], 0); m = 40075016.68 / 256 / 2 ** z
+    from scipy.ndimage import median_filter
+    peor = np.abs(h - median_filter(h, 3)).max() / m   # celda suelta que se sale de sus vecinas, en tamaños de celda: las crestas reales llegan a 2,1 y las agujas de SRTM iban de 3 a 17
+    h = h.astype(int) + 32768
     o = io.BytesIO(); Image.fromarray(np.dstack([h // 256, h % 256, h * 0]).astype("uint8")).save(o, "WEBP", lossless=True, quality=100, method=6, exact=True)
-    return o.getvalue()
+    return o.getvalue(), peor
+
+
+def base():
+    """data/relieve tiles whose part outside Tolima was left at 0 m."""
+    for p in sorted((RAIZ / "data/relieve").glob("[78]/*/*.webp")):
+        a = np.asarray(Image.open(p).convert("RGB")).astype(float)
+        if not ((a[..., 0] * 256 + a[..., 1] + a[..., 2] / 256) == 32768).any(): continue
+        v = np.rint((alturas((int(p.parts[-3]), int(p.parts[-2]), int(p.stem))) + 32768) * 2) / 2
+        Image.fromarray(np.dstack([v // 256, v % 256, (v % 1) * 256]).astype("uint8")).save(p, "WEBP", lossless=True, quality=90, method=5); print(p.relative_to(RAIZ))
 
 
 def main():
@@ -73,7 +125,8 @@ def main():
         for z, cs in cajas.items():
             v = {(z, x, y) for a, b, c, d in cs for x in range(cuadro(z, a, d)[0], cuadro(z, c, b)[0] + 1) for y in range(cuadro(z, a, d)[1], cuadro(z, c, b)[1] + 1)}
             ks += sorted(v)
-        with ThreadPoolExecutor(8) as ex: bs = list(ex.map(lee, ks))
+        with ProcessPoolExecutor(6) as ex: L = list(ex.map(lee, ks, chunksize=2))
+        bs = [b for b, _ in L]; malos = [("%d/%d/%d" % k, round(float(p), 2)) for k, (_, p) in zip(ks, L) if k[0] > 6 and p > 2.5]; print("cuadros con agujas:", malos or "ninguno")
         idx, i, por = {}, 0, {}
         for k, b in zip(ks, bs): idx["%d/%d/%d" % k] = [i, len(b)]; i += len(b); por.setdefault(k[0], [0, 0]); por[k[0]][0] += 1; por[k[0]][1] += len(b) // 1024
         cab = json.dumps(idx, separators=(",", ":")).encode()
@@ -82,4 +135,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    base() if "--base" in sys.argv else main()

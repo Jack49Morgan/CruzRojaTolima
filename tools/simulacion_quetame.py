@@ -138,7 +138,7 @@ def crecida(shp):
     from scipy import ndimage as nd
     from scipy.sparse import coo_matrix
     from scipy.sparse.csgraph import dijkstra
-    from simulacion_incendio import relieve
+    from simulacion_relieve import copernicus
     RES = 5; s = shapefile.Reader(shp).shape(0); P = np.array(s.points); pa = list(s.parts) + [len(P)]
     x0 = np.floor(s.bbox[0] / 20) * 20 - 40; y1 = np.ceil(s.bbox[3] / 20) * 20 + 40
     w = int(np.ceil((s.bbox[2] + 40 - x0) / 20) * 4); h = int(np.ceil((y1 - s.bbox[1] + 40) / 20) * 4)
@@ -185,7 +185,7 @@ def crecida(shp):
     B = np.where(R_, 1 + np.round(q * 254), 0).astype("u1"); T = np.round(H * 10).astype(int)
     os.makedirs(OUT, exist_ok=True)
     Image.fromarray(np.dstack([T >> 8, T & 255, B]).astype("u1")).save(os.path.join(OUT, "crecida.png"), optimize=True)
-    paso = 4; mw, mh = w // paso + 1, h // paso + 1; z = relieve(x0, y1, mw, mh, paso * RES, 13)
+    paso = 4; mw, mh = w // paso + 1, h // paso + 1; p = paso * RES; z = copernicus((x0 - p / 2, y1 - (mh - .5) * p, x0 + (mw - .5) * p, y1 + p / 2), mw, mh, p)
     zi = np.clip(np.round(z * 8), 0, 65535).astype(int)
     Image.fromarray(np.dstack([zi >> 8, zi & 255, zi * 0]).astype("u1")).save(os.path.join(OUT, "relieve.png"), optimize=True)
     # points along the middle of the flow for the camera: [min, lat, lon]
