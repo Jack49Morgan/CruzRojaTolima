@@ -10,7 +10,7 @@
 //   details in the shader: windows on every 3 m floor, cornices, shopfronts on the ground floor, darker at the foot, some
 //   windows lit at night. Walls are flat-shaded from screen derivatives, so neighbouring walls share their corners.
 // · Trees: Censo de Arbolado urbano de Ibagué (datos.gov.co am4p-tz7w), each at its own place with its own height, trunk and
-//   crown, in the shape of its species; drawn instanced: one small model per shape, stamped once per tree by the GPU.
+//   crown, in the shape of its species; drawn as little lit pictures facing the camera (4 corners per tree), also in the far view.
 // · Ground: every wall foot and tree stands on the SAME terrain tiles the map drapes (data/relieve z13, sampled bilinearly
 //   when the tiles were baked), so nothing floats (Jack 2026-12-18).
 "use strict";
@@ -78,65 +78,82 @@ const IVCiudad = (() => {
     return {lon0, lat0, h0, V, I: I.subarray(0, ii), big, T, por, nt, nb};
   }
 
-  // ---------- tree models: one small mesh per shape, in unit space; the vertex shader sizes it per tree ----------
-  // per vertex: a_u (x, y, z), a_k (part: 0 trunk, 1 crown ball, 2 cone, 3 frond), a_e (frond side xy, length factor), a_n normal
-  function modelos(){
-    const t = (1 + Math.sqrt(5)) / 2;
-    let iv = [[-1,t,0],[1,t,0],[-1,-t,0],[1,-t,0],[0,-1,t],[0,1,t],[0,-1,-t],[0,1,-t],[t,0,-1],[t,0,1],[-t,0,-1],[-t,0,1]].map(p => { const l = Math.hypot(...p); return p.map(x => x / l); });
-    let f = [[0,11,5],[0,5,1],[0,1,7],[0,7,10],[0,10,11],[1,5,9],[5,11,4],[11,10,2],[10,7,6],[7,1,8],[3,9,4],[3,4,2],[3,2,6],[3,6,8],[3,8,9],[4,9,5],[2,4,11],[6,2,10],[8,6,7],[9,8,1]];
-    const mid = {}, m = (a, b) => { const k = a < b ? a + "," + b : b + "," + a; if (mid[k] == null) { const p = iv[a].map((x, i) => x + iv[b][i]), l = Math.hypot(...p); mid[k] = iv.push(p.map(x => x / l)) - 1; } return mid[k]; };
-    f = f.flatMap(([a, b, c]) => { const ab = m(a, b), bc = m(b, c), ca = m(c, a); return [[a, ab, ca], [b, bc, ab], [c, ca, bc], [ab, bc, ca]]; });
-    const mk = () => ({A:[], I:[]}), v = (M, u, k, e, n) => { M.A.push(...u, k, ...e, ...n); return M.A.length / 10 - 1; };
-    const tronco = M => { const t0 = M.A.length / 10;
-      for (const [dx, dy] of [[-1,-1],[1,-1],[1,1],[-1,1]]) { v(M, [dx, dy, 0], 0, [0, 0, 0], [dx, dy, 0]); v(M, [dx, dy, 1], 0, [0, 0, 0], [dx, dy, 0]); }
-      for (let q = 0; q < 4; q++) { const a = t0 + q * 2, b = t0 + ((q + 1) % 4) * 2; M.I.push(a, b, a + 1, b, b + 1, a + 1); } };
-    const bola = M => { const c0 = M.A.length / 10; for (const p of iv) v(M, p, 1, [0, 0, 0], p); for (const q of f) M.I.push(c0 + q[0], c0 + q[1], c0 + q[2]); };
-    const cono = M => { const c0 = M.A.length / 10, N = 8;
-      for (let k = 0; k < N; k++) { const a = k / N * 2 * Math.PI, cx = Math.cos(a), cy = Math.sin(a); v(M, [cx, cy, 0], 2, [0, 0, 0], [cx, cy, .45]); }
-      const tip = v(M, [0, 0, 1], 2, [0, 0, 0], [0, 0, 1]);
-      for (let k = 0; k < N; k++) M.I.push(c0 + k, c0 + (k + 1) % N, tip); };
-    // a frond: from the centre arching out in direction a; z of its 3 points = 0, rise, droop (chosen in the shader by a_u.z)
-    const frondas = (M, n, mata) => { for (let q = 0; q < n; q++) { const a = q / n * 2 * Math.PI, ca = Math.cos(a), sa = Math.sin(a), lf = mata ? .6 + .4 * ((q * 7) % 3) / 2 : 1, c0 = M.A.length / 10;
-      [[0, 0], [.5, 1], [1, 2]].forEach(([tt, sel]) => { for (const s of [1, -1]) v(M, [ca * tt, sa * tt, sel], 3, sel === 1 ? [-sa * s, ca * s, lf] : [0, 0, lf], [0, 0, 1]); });
-      M.I.push(c0, c0 + 1, c0 + 2, c0 + 1, c0 + 3, c0 + 2, c0 + 2, c0 + 3, c0 + 4, c0 + 3, c0 + 5, c0 + 4); } };
-    const S = [0, 1, 2, 3, 4, 5, 6].map(mk);
-    tronco(S[0]); bola(S[0]); tronco(S[1]); bola(S[1]); tronco(S[2]); cono(S[2]); tronco(S[3]); cono(S[3]);
-    tronco(S[4]); frondas(S[4], 8, false); frondas(S[5], 9, true); bola(S[6]);
-    return S.map(M => ({A:new Float32Array(M.A), I:new Uint16Array(M.I)}));
-  }
-
   // ---------- shaders ----------
   const VS_E = `#version 300 es
   uniform mat4 u_m; in vec3 a_p; in float a_uu; in float a_vv; in vec3 a_cw; in vec3 a_cr;
   out vec3 v_p; out vec2 v_uv; out vec3 v_cw; out vec3 v_cr; out vec3 v_n; out vec3 v_c; out vec3 v_f; out float v_b; flat out int v_k;
   void main(){ v_p = a_p / 32.; v_uv = vec2(a_uu / 10., a_vv / 100.); v_cw = a_cw; v_cr = a_cr; v_n = vec3(0., 0., 1.); v_c = a_cw; v_f = vec3(0.); v_b = 0.; v_k = 0; gl_Position = u_m * vec4(v_p, 1.); }`;
+  // 🌳 trees as little pictures (Jack 2026-12-24, like the Bogotá tree map josefmolano.com/arboles-bogota): one quad per tree that
+  // always faces the camera, with the shape of its species drawn and lit by the sun in the fragment shader, sized to the
+  // census height and crown. 4 vertices per tree instead of 50-90 triangles of a 3D model; one draw per tile.
   const VS_A = `#version 300 es
-  uniform mat4 u_m; uniform int u_forma; uniform float u_flor[12];
-  in vec3 a_u; in float a_k; in vec3 a_e; in vec3 a_n;
-  in vec3 i_p; in vec4 i_a; in vec4 i_b; in float i_h;
-  out vec3 v_p; out vec3 v_n; out vec3 v_c; out vec3 v_f; out float v_b; flat out int v_k; out vec2 v_uv; out vec3 v_cw; out vec3 v_cr;
-  uniform vec3 u_florc[12];
+  uniform mat4 u_m; uniform vec3 u_R; uniform vec3 u_U; uniform float u_flor[12]; uniform vec3 u_florc[12];
+  in vec2 a_q; in vec3 i_p; in vec4 i_a; in vec4 i_b; in float i_h;
+  out vec2 v_q; out vec3 v_p; flat out vec4 v_s0; flat out vec4 v_s1; flat out vec4 v_s2; flat out int v_fo; flat out vec3 v_c; flat out vec3 v_f; flat out float v_b; flat out float v_hs;
   void main(){
-    float alt = i_a.z / 5., fus = i_a.w / 10., r = i_b.x / 10.; int gr = int(i_a.y + .5);
-    vec3 p = vec3(0.), n = a_n; bool crown = a_k > .5;
-    float z0 = -1., z1 = 1., tw = .15, cz = 0., rx = 1., rz = 1., apl = 1., cr0 = 0., cr1 = 1., cra = 1., fz = 0., rf = 1., rise = 0., droop = 0.;
-    if (u_forma == 0) { float ch = max(1.2, alt - fus); z1 = fus + .3; tw = clamp(r * .08, .12, .35); cz = fus + ch / 2.; rx = max(.9, r); rz = ch / 2.; }
-    else if (u_forma == 1) { float ch = max(1.2, (alt - fus) * .6); z1 = alt - ch * .6; tw = clamp(r * .07, .14, .38); cz = alt - ch * .5; rx = max(1.2, r); rz = ch * .5; apl = .35; }
-    else if (u_forma == 2) { z1 = max(fus, .6); tw = .15; cr0 = z1; cr1 = alt; cra = clamp(r, .8, 4.); }
-    else if (u_forma == 3) { z1 = alt * .2; tw = .18; cr0 = alt * .12; cr1 = alt; cra = clamp(r * .45, .9, 2.2); }
-    else if (u_forma == 4) { z1 = alt - .4; tw = .16; fz = alt - .4; rf = clamp(r, 1.4, 4.); rise = .5; droop = -rf * .55; }
-    else if (u_forma == 5) { fz = .1; rf = clamp(r, .8, 3.) * a_e.z; rise = alt * .95; droop = alt * .55; }
+    float alt = max(i_a.z / 5., .8), fus = i_a.w / 10., r = i_b.x / 10.; int fo = int(i_a.x + .5), gr = int(i_a.y + .5);
+    float z1 = 0., tw = 0., cz = 0., rx = 0., rz = 0., apl = 1., cr0 = 0., cr1 = 0., cra = 0., fz = 0., rf = 0., rise = 0., droop = 0.;
+    if (fo == 0) { float ch = max(1.2, alt - fus); z1 = fus + .3; tw = clamp(r * .08, .12, .35); cz = fus + ch / 2.; rx = max(.9, r); rz = ch / 2.; }
+    else if (fo == 1) { float ch = max(1.6, (alt - fus) * .75); z1 = alt - ch * .7; tw = clamp(r * .07, .14, .38); cz = alt - ch * .5; rx = max(1.2, r); rz = ch * .55; apl = .6; }   // a fuller umbrella than the 3D model: a flat picture reads thinner
+    else if (fo == 2) { z1 = max(fus, .6); tw = .15; cr0 = z1; cr1 = alt; cra = clamp(r, .8, 4.); }
+    else if (fo == 3) { z1 = alt * .2; tw = .18; cr0 = alt * .12; cr1 = alt; cra = clamp(r * .45, .9, 2.2); }
+    else if (fo == 4) { z1 = alt - .4; tw = .16; fz = alt - .4; rf = clamp(r, 1.4, 4.); rise = .5; droop = -rf * .55; }
+    else if (fo == 5) { fz = .1; rf = clamp(r, .8, 3.); rise = alt * .95; droop = alt * .55; }
     else { float h = clamp(alt, .6, 4.); cz = h * .45; rx = clamp(r, .6, 3.); rz = h * .55; apl = .8; }
-    if (a_k < .5) p = vec3(a_u.xy * tw, mix(z0, z1, a_u.z));
-    else if (a_k < 1.5) p = vec3(a_u.xy * rx, cz + (a_u.z < 0. ? a_u.z * apl : a_u.z) * rz);
-    else if (a_k < 2.5) p = vec3(a_u.xy * cra, mix(cr0, cr1, a_u.z));
-    else { float W = max(.25, rf * .2); vec2 xy = a_u.xy * rf + a_e.xy * W; float tz = a_u.z < .5 ? 0. : a_u.z < 1.5 ? rise : droop;
-      float an = i_h / 255. * 6.2831853 / (u_forma == 4 ? 8. : 9.), ca = cos(an), sa = sin(an); p = vec3(ca * xy.x - sa * xy.y, sa * xy.x + ca * xy.y, fz + tz); }
-    v_uv = vec2(0.); v_cw = vec3(0.); v_cr = vec3(0.);
-    v_k = 2; v_c = crown ? i_b.yzw / 255. : vec3(112., 92., 72.) / 255.;
-    v_f = vec3(0.); v_b = 0.;
-    if (crown && gr > 0 && gr < 12) { v_f = u_florc[gr]; v_b = u_flor[gr]; }
-    v_p = i_p / 32. + p; v_n = n; gl_Position = u_m * vec4(v_p, 1.);
+    float wh = max(max(rx, cra), max(rf * 1.05, tw)) * 1.06 + .1, z0 = -.3;
+    float top = max(max(cz + rz, cr1), max(fz + max(rise, 0.) + .35, z1)) + .2;
+    float Z = mix(z0, top, a_q.y * .5 + .5), X = a_q.x * wh;
+    vec3 base = i_p / 32., c = base + vec3(0., 0., (z0 + top) * .5);
+    vec4 cc = u_m * vec4(c, 1.), pp = u_m * vec4(base + u_R * X + u_U * Z, 1.);
+    gl_Position = vec4(pp.xy, cc.z / cc.w * pp.w, pp.w);   // one depth for the whole picture: it never cuts into the ground
+    v_q = vec2(X, Z); v_p = c; v_fo = fo; v_hs = i_h / 255.;
+    v_s0 = vec4(rx, rz, cz, apl); v_s1 = vec4(z1, tw, cr0, cr1); v_s2 = vec4(cra, rf, rise, droop);
+    v_c = i_b.yzw / 255.; v_f = vec3(0.); v_b = 0.;
+    if (gr > 0 && gr < 12) { v_f = u_florc[gr]; v_b = u_flor[gr]; }
+  }`;
+  const FS_A = `#version 300 es
+  precision highp float; uniform vec3 u_sun; uniform float u_noche; uniform vec3 u_cam; uniform vec3 u_R; uniform vec3 u_U; uniform vec3 u_F;
+  in vec2 v_q; in vec3 v_p; flat in vec4 v_s0; flat in vec4 v_s1; flat in vec4 v_s2; flat in int v_fo; flat in vec3 v_c; flat in vec3 v_f; flat in float v_b; flat in float v_hs; out vec4 o;
+  float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  void main(){
+    float X = v_q.x, Z = v_q.y; vec3 nl = vec3(0.); int parte = 0;   // 1 crown, 2 trunk
+    float rx = v_s0.x, rz = v_s0.y, cz = v_s0.z, apl = v_s0.w, z1 = v_s1.x, tw = v_s1.y, cr0 = v_s1.z, cr1 = v_s1.w, cra = v_s2.x, rf = v_s2.y, rise = v_s2.z, droop = v_s2.w;
+    if (v_fo == 0 || v_fo == 1 || v_fo == 6) {               // round, umbrella, shrub: an ellipsoid crown
+      float dz = Z - cz, zz = dz < 0. ? dz / (rz * apl) : dz / rz, xx = X / rx;
+      // a slightly lumpy outline, so crowns read as foliage
+      float lump = 1. + .07 * sin(atan(zz, xx) * 7. + v_hs * 6.283);
+      float d = (xx * xx + zz * zz) / (lump * lump);
+      if (d < 1.) { parte = 1; nl = vec3(xx, zz, sqrt(1. - d)); }
+    } else if (v_fo == 2 || v_fo == 3) {                      // pine, araucaria: a cone
+      if (Z > cr0 && Z < cr1) { float w = cra * (1. - (Z - cr0) / (cr1 - cr0)); if (abs(X) < w) { float nx = X / w; parte = 1; nl = vec3(nx * .8, .45, sqrt(max(0., 1. - nx * nx)) * .8); } }
+    } else {                                                  // palms: fronds arching out from the top (4) or the ground (5)
+      int n = v_fo == 4 ? 8 : 9; float fz = v_fo == 4 ? z1 : .1;
+      for (int k = 0; k < 9; k++) { if (k >= n) break;
+        float a = (float(k) + v_hs) / float(n) * 6.2831853, ca = cos(a);
+        float lf = v_fo == 5 ? .6 + .4 * float((k * 7) % 3) / 2. : 1., L = rf * lf * ca;
+        if (abs(L) < .05) continue; float t = X / L; if (t <= 0. || t > 1.) continue;
+        float zc = fz + rise * 4. * t * (1. - t) + droop * t * t, hw = max(.25, rf * lf * .2) * sin(3.1416 * t) * .7 + .05;
+        if (abs(Z - zc) < hw) { parte = 1; nl = vec3(sign(L) * .35, .55, .75); break; }
+      }
+    }
+    if (parte == 0 && abs(X) < tw && Z > -.3 && Z < z1) { float nx = X / tw; parte = 2; nl = vec3(nx, 0., sqrt(max(0., 1. - nx * nx))); }
+    if (parte == 0) discard;
+    vec3 n = normalize(u_R * nl.x + u_U * nl.y + u_F * nl.z), s = normalize(u_sun);
+    vec3 c = parte == 2 ? vec3(.44, .36, .28) : v_c;
+    if (parte == 1) {
+      c *= .9 + .2 * hash(floor(vec2(X, Z) * 2.2) + v_hs * 17.);                 // leafy speckle
+      if (v_b > .01) { float sp = hash(floor(vec2(X, Z) * 3.3) + v_hs * 31.); c = mix(c, v_f * (.9 + .2 * sp), step(1. - v_b * .85, sp)); }
+      if (v_fo != 4 && v_fo != 5) c *= mix(.72, 1., smoothstep(-1., .6, nl.y));    // shade under the crown
+    }
+    float dif = max(dot(n, s), 0.), bajo = 1. - smoothstep(.15, .7, s.z);
+    vec3 solc = mix(vec3(1.05, .98, .88), vec3(1.15, .86, .62), bajo), cielo = mix(vec3(.62, .68, .78), vec3(.70, .66, .72), bajo);
+    vec3 ambc = mix(vec3(.55, .50, .43), cielo, n.z * .5 + .5) * (.78 + .1 * n.z);
+    vec3 dia = c * (ambc * .7 + solc * .7 * dif);
+    float lum = dot(dia, vec3(.299, .587, .114)); dia = mix(vec3(lum), dia, 1.15);
+    float dist = length(u_cam - v_p), hz = smoothstep(1500., 9000., dist);
+    dia = mix(dia, vec3(.937, .910, .863), hz * .55);
+    vec3 noc = mix(c * vec3(.10, .10, .16) * (.8 + .4 * n.z), vec3(.10, .094, .22), hz * .5);
+    o = vec4(mix(dia, noc, u_noche), 1.);
   }`;
   const FS = `#version 300 es
   precision highp float; uniform vec3 u_sun; uniform float u_noche; uniform int u_tipo; uniform vec3 u_cam;
@@ -189,7 +206,7 @@ const IVCiudad = (() => {
 
   // ---------- tiles ----------
   const TES = new Map();   // "z/x/y" -> {z, x, y, estado: "bajando" | "lista" | "error", d (data), g (GPU), M (last matrix), usado}
-  let gl = null, PE = null, PA = null, UE = {}, UA = {}, MOD = null, ABORT = new Map();
+  let gl = null, PE = null, PA = null, UE = {}, UA = {}, QUAD = null, ABORT = new Map();
   const MAXG = 48;                          // tiles kept on the GPU
   const tile = (lon, lat, z) => { const n = 2 ** z, r = lat * Math.PI / 180; return [Math.floor((lon + 180) / 360 * n), Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n)]; };
   const centro = (z, x, y) => { const n = 2 ** z; return [(x + .5) / n * 360 - 180, Math.atan(Math.sinh(Math.PI * (1 - 2 * (y + .5) / n))) * 180 / Math.PI]; };
@@ -203,23 +220,18 @@ const IVCiudad = (() => {
     at(PE, "a_cw", 3, gl.UNSIGNED_BYTE, true, 10); at(PE, "a_cr", 3, gl.UNSIGNED_BYTE, true, 13);
     buf(gl.ELEMENT_ARRAY_BUFFER, d.I); g.n = d.I.length; g.tipoI = d.big ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT;
     gl.bindVertexArray(null);
-    if (d.nt) {   // trees: one VAO per shape, the instance attributes pointing at that shape's run of trees
-      const ib = buf(gl.ARRAY_BUFFER, d.T); let ini = 0;
-      for (let f = 0; f < 7; f++) { const cnt = d.por[f]; if (!cnt) { ini += cnt; continue; }
-        const vao = gl.createVertexArray(); gl.bindVertexArray(vao); const M = MOD[f];
-        gl.bindBuffer(gl.ARRAY_BUFFER, M.vb);
-        const a = (nm, n, off) => { const l = gl.getAttribLocation(PA, nm); if (l < 0) return; gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, gl.FLOAT, false, 40, off); gl.vertexAttribDivisor(l, 0); };
-        a("a_u", 3, 0); a("a_k", 1, 12); a("a_e", 3, 16); a("a_n", 3, 28);
-        gl.bindBuffer(gl.ARRAY_BUFFER, ib);
-        const b = (nm, n, tipo, off) => { const l = gl.getAttribLocation(PA, nm); if (l < 0) return; gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, tipo, false, 16, ini * 16 + off); gl.vertexAttribDivisor(l, 1); };
-        b("i_p", 3, gl.SHORT, 0); b("i_a", 4, gl.UNSIGNED_BYTE, 6); b("i_b", 4, gl.UNSIGNED_BYTE, 10); b("i_h", 1, gl.UNSIGNED_BYTE, 14);
-        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, M.ib); gl.bindVertexArray(null);
-        g.arb.push({vao, f, cnt}); ini += cnt; }
+    if (d.nt) {   // trees: one quad (4 corners) stamped once per tree
+      const ib = buf(gl.ARRAY_BUFFER, d.T), vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, QUAD); const lq = gl.getAttribLocation(PA, "a_q"); gl.enableVertexAttribArray(lq); gl.vertexAttribPointer(lq, 2, gl.FLOAT, false, 0, 0); gl.vertexAttribDivisor(lq, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, ib);
+      const b = (nm, n, tipo, off) => { const l = gl.getAttribLocation(PA, nm); if (l < 0) return; gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, tipo, false, 16, off); gl.vertexAttribDivisor(l, 1); };
+      b("i_p", 3, gl.SHORT, 0); b("i_a", 4, gl.UNSIGNED_BYTE, 6); b("i_b", 4, gl.UNSIGNED_BYTE, 10); b("i_h", 1, gl.UNSIGNED_BYTE, 14);
+      gl.bindVertexArray(null); g.arb.push({vao, cnt:d.nt});
     }
     const c = maplibregl.MercatorCoordinate.fromLngLat([d.lon0, d.lat0], d.h0), s = c.meterInMercatorCoordinateUnits();
     g.model = new Float64Array([s,0,0,0, 0,-s,0,0, 0,0,s,0, c.x,c.y,c.z,1]);
     // trees for clicks: x, y, crown centre z, crown radius (metres from the tile origin)
-    if (d.nt) { const P = new Float32Array(d.nt * 4), dv = new DataView(d.T.buffer, d.T.byteOffset, d.T.byteLength);
+    if (d.nt && t.z === 15) { const P = new Float32Array(d.nt * 4), dv = new DataView(d.T.buffer, d.T.byteOffset, d.T.byteLength);
       for (let i = 0; i < d.nt; i++) { const o = i * 16, f = d.T[o + 6], alt = d.T[o + 8] / 5, r = d.T[o + 10] / 10;
         P[i * 4] = dv.getInt16(o, true) / 32; P[i * 4 + 1] = dv.getInt16(o + 2, true) / 32;
         P[i * 4 + 2] = dv.getInt16(o + 4, true) / 32 + (f === 6 || f === 5 ? alt * .5 : Math.max(alt * .7, 1)); P[i * 4 + 3] = Math.max(.8, r); }
@@ -257,14 +269,14 @@ const IVCiudad = (() => {
       const punto = (nx, ny, nz) => { const v = [nx, ny, nz, 1].map((_, r) => inv[r] * nx + inv[4 + r] * ny + inv[8 + r] * nz + inv[12 + r]); return [v[0] / v[3], v[1] / v[3], v[2] / v[3]]; };
       for (let j = 0; j <= 10; j++) for (let i = 0; i <= 10; i++) {
         const nx = i / 5 - 1, ny = 1 - 2 * Math.pow(j / 10, 1.6), a = punto(nx, ny, -1), b = punto(nx, ny, 1);
-        let t = (zc - a[2]) / (b[2] - a[2]); if (!isFinite(t) || t < 0) continue; t = Math.min(t, 1);
+        let t = (zc - a[2]) / (b[2] - a[2]); if (!isFinite(t) || t < 0) continue;   // beyond the far plane too: the whole city can be in view
         const mx = a[0] + (b[0] - a[0]) * t, my = a[1] + (b[1] - a[1]) * t; if (mx < 0 || mx > 1 || my < 0 || my > 1) continue;
         set14.add(Math.floor(mx * 16384) + "," + Math.floor(my * 16384));
       }
     }
     { const [x, y] = tile(cen.lng, cen.lat, 14); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (!LASTP || (!a && !b)) set14.add((x + a) + "," + (y + b)); }
     const KX = 111.32 * Math.cos(cen.lat * Math.PI / 180), dist = (lon, lat) => Math.hypot((lon - cen.lng) * KX, (lat - cen.lat) * 110.574);
-    for (const k of [...set14]) { const [x, y] = k.split(",").map(Number); if (dist(...centro(14, x, y)) > 9) set14.delete(k); }   // the whole city fits in 9 km
+    for (const k of [...set14]) { const [x, y] = k.split(",").map(Number); if (dist(...centro(14, x, y)) > 14) set14.delete(k); }   // the whole city fits in 14 km
     const cerca = z >= 17 ? 1.4 : z >= 16 ? 2.2 : z >= 15 ? 3 : z >= 14.4 ? 2.4 : 0;   // km from the centre where z15 detail is used
     const quiero = [];
     for (const s of set14) { const [x, y] = s.split(",").map(Number);
@@ -312,12 +324,11 @@ const IVCiudad = (() => {
   const capa = {id:"ciudad", type:"custom", renderingMode:"3d",
     onAdd(map, g){ gl = g;
       const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); return x; };
-      const prog = (vs, U, us) => { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(p);
+      const prog = (vs, U, us, fs = FS) => { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p);
         if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); for (const u of us) U[u] = gl.getUniformLocation(p, u); return p; };
       PE = prog(VS_E, UE, ["u_m", "u_sun", "u_noche", "u_tipo", "u_cam"]);
-      PA = prog(VS_A, UA, ["u_m", "u_sun", "u_noche", "u_tipo", "u_cam", "u_forma", "u_flor", "u_florc"]);
-      MOD = modelos().map(M => { const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, M.A, gl.STATIC_DRAW);
-        const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, M.I, gl.STATIC_DRAW); return {vb, ib, n:M.I.length}; });
+      PA = prog(VS_A, UA, ["u_m", "u_sun", "u_noche", "u_cam", "u_R", "u_U", "u_F", "u_flor", "u_florc"], FS_A);
+      QUAD = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, QUAD); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
       for (const t of TES.values()) if (t.estado === "lista" && !t.g) subirGPU(t);
     },
     onRemove(){ for (const t of TES.values()) liberar(t); gl = null; },
@@ -332,11 +343,15 @@ const IVCiudad = (() => {
       for (const t of DIBUJAR) { if (!t.g) continue; t.M = mult(P, t.g.model);
         gl.uniformMatrix4fv(UE.u_m, false, new Float32Array(t.M)); gl.uniform3fv(UE.u_cam, camLocal(t.g.model));
         gl.bindVertexArray(t.g.vao); gl.drawElements(gl.TRIANGLES, t.g.n, t.g.tipoI, 0); }
-      gl.useProgram(PA); gl.uniform3fv(UA.u_sun, sun); gl.uniform1f(UA.u_noche, noche); gl.uniform1i(UA.u_tipo, 1);
+      gl.useProgram(PA); gl.uniform3fv(UA.u_sun, sun); gl.uniform1f(UA.u_noche, noche);
       gl.uniform1fv(UA.u_flor, floresMes(mesAct)); gl.uniform3fv(UA.u_florc, FLORC);
       for (const t of DIBUJAR) { if (!t.g || !t.g.arb.length) continue;
-        gl.uniformMatrix4fv(UA.u_m, false, new Float32Array(t.M || mult(P, t.g.model))); gl.uniform3fv(UA.u_cam, camLocal(t.g.model));
-        for (const A of t.g.arb) { gl.uniform1i(UA.u_forma, A.f); gl.bindVertexArray(A.vao); gl.drawElementsInstanced(gl.TRIANGLES, MOD[A.f].n, gl.UNSIGNED_SHORT, 0, A.cnt); } }
+        const M = t.M || mult(P, t.g.model), iv = invertir(M), pt = (x, y) => { const q = [0, 1, 2, 3].map(r => iv[r] * x + iv[4 + r] * y + iv[8 + r] * .5 + iv[12 + r]); return [q[0] / q[3], q[1] / q[3], q[2] / q[3]]; };
+        const o0 = pt(0, 0), nrm = v => { const l = Math.hypot(...v) || 1; return v.map(x => x / l); };
+        const R = nrm(pt(.01, 0).map((v, i) => v - o0[i])), U = nrm(pt(0, .01).map((v, i) => v - o0[i])), F = [R[1] * U[2] - R[2] * U[1], R[2] * U[0] - R[0] * U[2], R[0] * U[1] - R[1] * U[0]];
+        gl.uniformMatrix4fv(UA.u_m, false, new Float32Array(M)); gl.uniform3fv(UA.u_cam, camLocal(t.g.model));
+        gl.uniform3fv(UA.u_R, R); gl.uniform3fv(UA.u_U, U); gl.uniform3fv(UA.u_F, F);
+        for (const A of t.g.arb) { gl.bindVertexArray(A.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, A.cnt); } }
       gl.bindVertexArray(null);
     }};
 
@@ -354,6 +369,15 @@ const IVCiudad = (() => {
       revisar();
       return {edificios:I.edificios, arboles:I.arboles};
     },
+    // where the sky starts on screen (0 = top, 1 = bottom), from the last frame: rays that pass over a plane above the
+    // highest mountains around reach the sky; the stars stay above that line
+    horizonte(){ if (!LASTP) return .3; const inv = invertir(LASTP), mc = maplibregl.MercatorCoordinate.fromLngLat(mapa.getCenter(), 0), u = mc.meterInMercatorCoordinateUnits();
+      const pt = (ny, nz) => { const q = [0, 1, 2, 3].map(r => inv[4 + r] * ny + inv[8 + r] * nz + inv[12 + r]); return [q[0] / q[3], q[1] / q[3], q[2] / q[3]]; };
+      // sky = rays that climb above the line to the mountain tops around the city (~3,200 m, ~6 km away)
+      const cam = pt(0, -1)[2] / u, lim = Math.atan2(3200 - cam, 6000);
+      for (let k = 0; k <= 60; k++) { const ny = 1 - k / 30, a = pt(ny, -1), b = pt(ny, 1), dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2];
+        if (Math.atan2(dz, Math.hypot(dx, dy)) < lim) return k / 60; }
+      return 1; },
     // tiles ready / still downloading / drawn now
     estado(){ const v = [...TES.values()]; return {listas:v.filter(t => t.estado === "lista").length, bajando:v.filter(t => t.estado === "bajando" || t.estado === "cola").length, dibujadas:DIBUJAR.length}; },
     sol(dir, n){ sun = dir; noche = n; mapa?.triggerRepaint(); },

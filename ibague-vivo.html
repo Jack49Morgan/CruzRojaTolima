@@ -14,19 +14,20 @@
      Lo "vivo": el sol y las sombras a la hora real (o la que elija), la noche con luces, y la lluvia y el viento actuales
      de Open-Meteo. -->
 <link rel="preload" href="vendor/maplibre-gl-5.24.1/maplibre-gl.js" as="script">
-<link rel="preload" href="data/ibague-vivo/ciudad.json?v=2026-12-22d" as="fetch" crossorigin>
-<link rel="preload" href="data/ibague-vivo/b/indice.json?v=2026-12-22d" as="fetch" crossorigin>
+<link rel="preload" href="data/ibague-vivo/ciudad.json?v=2026-12-24a" as="fetch" crossorigin>
+<link rel="preload" href="data/ibague-vivo/b/indice.json?v=2026-12-24a" as="fetch" crossorigin>
 <link rel="stylesheet" href="vendor/maplibre-gl-5.24.1/maplibre-gl.css">
 <script src="vendor/supabase-2.118.0.min.js"></script>
 <script src="incstore.js?v=44"></script>
 <script src="relieve.js?v=1"></script>
-<script src="ivciudad.js?v=2026-12-22d"></script>
+<script src="ivciudad.js?v=2026-12-24a"></script>
 <style>
 :root{--red:#c8102e; --navy:#0b2a5b; --sans:system-ui,-apple-system,"Segoe UI",sans-serif}
 *{box-sizing:border-box} [hidden]{display:none!important}
 html,body{margin:0;height:100%;background:#d9d2c5;font:14px/1.35 var(--sans);color:#1d2421}
 #map{position:fixed;inset:0}
 #rain{position:fixed;inset:0;pointer-events:none;z-index:2}
+#stars{position:fixed;inset:0;pointer-events:none;z-index:1;mix-blend-mode:screen;opacity:0;transition:opacity 2s}
 /* 📷 miniatura (tilt-shift): the top and bottom of the view are blurred, so the city looks like a toy model on a table */
 #map canvas{filter:saturate(1.06) contrast(1.05) sepia(.05)}
 /* Living DC look: a soft dark vignette at the corners */
@@ -55,7 +56,7 @@ body.noche .btn{background:#2a3350;color:#e8ecf4;border-color:#46507a}
 </style>
 </head>
 <body>
-<div id="map" style="visibility:hidden"></div><div class="ts" id="ts1"></div><div class="ts" id="ts2"></div><div id="night"></div><div id="vin"></div><canvas id="rain"></canvas>
+<div id="map" style="visibility:hidden"></div><div class="ts" id="ts1"></div><div class="ts" id="ts2"></div><div id="night"></div><div id="vin"></div><canvas id="rain"></canvas><canvas id="stars"></canvas>
 <div id="gate" class="card" hidden></div>
 <div id="hud" class="card" hidden>
   <h1>Ibagué Vivo</h1>
@@ -79,7 +80,7 @@ body.noche .btn{background:#2a3350;color:#e8ecf4;border-color:#46507a}
 const T0 = performance.now();
 // the browser may keep an old copy of this page (GitHub Pages lets it cache 10 min): compare with the server's copy and,
 // if this one is older, reload once (Jack 2026-12-17: "no recarga"). Change VER on every change of the page or its data.
-const VER = "2026-12-22d";
+const VER = "2026-12-24a";
 if (location.protocol === "https:") fetch(location.pathname, {cache:"no-store"}).then(r => r.text()).then(t => {
   const v = (t.match(/const VER = "([^"]+)"/) || [])[1];
   if (v && v !== VER && sessionStorage.getItem("ivRecarga") !== v) { sessionStorage.setItem("ivRecarga", v); location.reload(); }
@@ -152,6 +153,8 @@ function aplicarHora(){
   const d = horaFija == null ? new Date() : (() => { const x = new Date(); const u = x.getTime() + x.getTimezoneOffset() * 6e4 - 5 * 36e5;   // Colombia = UTC-5
     const c = new Date(u); c.setHours(0, 0, 0, 0); return new Date(c.getTime() + horaFija * 6e4 + 5 * 36e5 - x.getTimezoneOffset() * 6e4); })();
   const s = sol(d), noche = s.alt < -2, crep = s.alt >= -2 && s.alt < 8;
+  // indigo only for a while after sunset (sun 2-9° below the horizon, ~30 min); then a dark night sky with stars (Jack 2026-12-24)
+  const oscura = s.alt < -9; estrellas(oscura ? 1 : noche ? Math.max(0, (-2 - s.alt) / 7) * .5 : 0);
   const co = new Date(d.getTime() + d.getTimezoneOffset() * 6e4 - 5 * 36e5);
   $("#t_hora").textContent = co.toTimeString().slice(0, 5);
   if (horaFija == null) $("#hora").value = co.getHours() * 60 + co.getMinutes();
@@ -179,9 +182,27 @@ function aplicarHora(){
   // MapLibre light: azimuthal = direction the light comes FROM (0 = north, clockwise), polar = from straight up
   const alt = Math.max(s.alt, 6);
   m.setLight({anchor:"map", position:[1.5, s.az, 90 - alt], color:noche ? "#9fb0ff" : crep ? "#ffc58a" : "#fff6e6", intensity:noche ? .25 : crep ? .45 : .55});
-  m.setSky({"sky-color":noche ? "#262a78" : crep ? "#5a4f9e" : "#9cc9ef", "horizon-color":noche ? "#c8457a" : crep ? "#f07a8a" : "#e8f1f7",
-    "fog-color":noche ? "#1a1838" : "#efe8dc", "sky-horizon-blend":.6, "horizon-fog-blend":.5, "fog-ground-blend":.6});
-  m.getContainer().style.background = noche ? "#2a3560" : crep ? "#ffd8a8" : "#e8f1f7";   // = horizon: no dark strip at steep tilts
+  m.setSky({"sky-color":oscura ? "#050817" : noche ? "#262a78" : crep ? "#5a4f9e" : "#9cc9ef", "horizon-color":oscura ? "#18203e" : noche ? "#c8457a" : crep ? "#f07a8a" : "#e8f1f7",
+    "fog-color":oscura ? "#0b1024" : noche ? "#1a1838" : "#efe8dc", "sky-horizon-blend":.6, "horizon-fog-blend":.5, "fog-ground-blend":.6});
+  m.getContainer().style.background = oscura ? "#18203e" : noche ? "#2a3560" : crep ? "#ffd8a8" : "#e8f1f7";   // = horizon: no dark strip at steep tilts
+}
+
+// ---------- ✨ stars: drawn once on a canvas over the sky, faded in after twilight, hidden below the horizon ----------
+let estrellasHechas = false;
+function estrellas(op){
+  const cv = $("#stars"); cv.style.opacity = op;
+  if (op > 0 && !estrellasHechas) { estrellasHechas = true;
+    const dpr = Math.min(devicePixelRatio || 1, 2); cv.width = innerWidth * dpr; cv.height = innerHeight * dpr; const g = cv.getContext("2d");
+    let sd = 7; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 700; i++) { const x = rnd() * cv.width, y = rnd() * cv.height, b = rnd(), r = (b > .97 ? 1.6 : b > .85 ? 1.1 : .7) * dpr;
+      g.fillStyle = `rgba(${230 + rnd() * 25 | 0},${230 + rnd() * 25 | 0},255,${.35 + .65 * b})`; g.beginPath(); g.arc(x, y, r, 0, 6.2832); g.fill(); } }
+  horizonteEstrellas();
+}
+// only above the horizon line of the camera (IVCiudad knows it from the last frame), fading out a little above it
+function horizonteEstrellas(){
+  const h = typeof IVCiudad !== "undefined" && IVCiudad.horizonte ? IVCiudad.horizonte() : .3, cv = $("#stars"), p = Math.max(0, h * 100);
+  const mk = `linear-gradient(to bottom, #000 0, #000 ${Math.max(0, p - 10)}%, transparent ${Math.max(.5, p)}%)`;
+  cv.style.maskImage = cv.style.webkitMaskImage = mk;
 }
 
 // ---------- live weather (Open-Meteo, no key), every 10 min ----------
@@ -269,6 +290,8 @@ async function abrir(){
   let tot = null, listo = false;
   const contar = () => { if (!tot) return; const e = IVCiudad.estado();
     $("#t_carga").textContent = (e.bajando ? `cargando ${e.bajando} sector${e.bajando > 1 ? "es" : ""}… · ` : listo ? "" : "") + `${tot.edificios.toLocaleString("es-CO")} edificios · ${tot.arboles.toLocaleString("es-CO")} árboles del censo`; };
+  m.on("move", (() => { let t = 0; return () => { const n = performance.now(); if (n - t > 120) { t = n; horizonteEstrellas(); } }; })());
+  m.on("moveend", () => requestAnimationFrame(horizonteEstrellas)); m.on("idle", horizonteEstrellas);
   tot = await IVCiudad.iniciar(m, base + DAT + "b/", VER, "luces", contar); contar();
   const espera = () => IVCiudad.estado().bajando ? m.once("idle", espera) : (listo = true, console.log("ivlista", performance.now() - T0), $("#t_carga").textContent = `lista en ${((performance.now() - T0) / 1000).toFixed(1)} s · ${tot.edificios.toLocaleString("es-CO")} edificios · ${tot.arboles.toLocaleString("es-CO")} árboles del censo`);
   m.once("idle", espera);
