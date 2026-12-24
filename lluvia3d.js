@@ -185,7 +185,7 @@ function panel(soloEstado){
 <label>Altura<input type="range" class="l3ne" min="1" max="5" step="0.5" value="${nube?.exag() || 1}" aria-label="Altura de las nubes"><span class="l3nev"></span></label>
 <label>Color<select class="l3nc"><option value="ir">Imagen infrarroja</option><option value="ht"${nube?.color() === "ht" ? " selected" : ""}>Por altura</option></select></label>
 <label>Opacidad<input type="range" class="l3no2" min="30" max="100" step="5" value="${Math.round((nube?.opacidad() ?? .9) * 100)}"></label>
-<div class="l3lg l3nl"></div><div class="l3nn">Solo se dibuja la cima que mide el satélite. No se ve la base ni el interior, y las nubes altas tapan las bajas. Toque una nube para ver su altura.</div></div><div class="l3b">` + O.capas.map(c => `<label><input type="checkbox" data-k="${c.k}"> ${c.n}</label>`).join("")
+<div class="l3lg l3nl"></div><div class="l3nn">La altura es la cima que mide el satélite, suavizada entre píxeles vecinos. La textura, los bordes y el espesor son solo dibujo: el satélite no mide la base ni el interior. Toque una nube para ver el dato exacto de NOAA.</div></div><div class="l3b">` + O.capas.map(c => `<label><input type="checkbox" data-k="${c.k}"> ${c.n}</label>`).join("")
       + `</div><div class="l3ley"></div>`;
     panelNubes(); nubeTxt = "";
     box.querySelector(".l3h").onclick = () => { box.classList.toggle("min"); box.querySelector(".l3h span").textContent = box.classList.contains("min") ? "▸" : "▾"; };
@@ -368,7 +368,7 @@ function build(){
 #lluvia3d .l3nu{border-bottom:1px solid #0002;margin:6px 0;padding-bottom:7px;line-height:1.35}#lluvia3d .l3c.min .l3nu{display:none}
 #lluvia3d .l3nu label{display:grid;grid-template-columns:78px 1fr;gap:3px 8px;align-items:center;margin-top:5px}#lluvia3d .l3nu input{width:100%;margin:0;accent-color:#0b2a5b}#lluvia3d .l3nu select{font:inherit;min-width:0}
 #lluvia3d .l3nev{grid-column:2;font-weight:600;color:#0b2a5b}#lluvia3d .l3nev.mal{color:#a13c00}#lluvia3d .l3nn{color:#4a5560;font-size:11.5px;margin-top:5px}#lluvia3d .l3nir{flex-basis:100%!important}
-#lluvia3d .l3nir .sw{width:70px!important;background:linear-gradient(90deg,#fff,#8c99ad)!important}
+#lluvia3d .l3nir .sw{width:70px!important;background:linear-gradient(90deg,#fff,#b3bdcc)!important}
 #lluvia3d .l3nx{position:absolute;left:50%;transform:translateX(-50%);top:10px;z-index:2;background:#fff4e5;color:#7a2e00;border:1px solid #e0a060;border-radius:8px;padding:5px 10px;font-size:12.5px;font-weight:600;max-width:calc(100% - 420px);text-align:center}
 @media (max-width:900px){#lluvia3d .l3nx{top:52px;box-sizing:border-box;max-width:none;width:min(290px,calc(100% - 70px));left:10px;transform:none;font-size:11.5px;text-align:left}}
 #lluvia3d .l3m{flex:1;min-height:0;position:relative}
