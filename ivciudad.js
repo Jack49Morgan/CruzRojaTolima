@@ -414,7 +414,7 @@ const IVCiudad = (() => {
         if (Math.atan2(dz, Math.hypot(dx, dy)) < lim) return k / 60; }
       return 1; },
     // tiles ready / still downloading / drawn now
-    estado(){ const v = [...TES.values()]; return {listas:v.filter(t => t.estado === "lista").length, bajando:v.filter(t => t.estado === "bajando" || t.estado === "cola").length, dibujadas:DIBUJAR.length, teselas:DIBUJAR.map(t => t.k)}; },
+    estado(){ const v = [...TES.values()]; return {listas:v.filter(t => t.estado === "lista").length, bajando:v.filter(t => t.estado === "bajando" || t.estado === "cola").length, dibujadas:DIBUJAR.length, teselas:DIBUJAR.map(t => t.k), tri:DIBUJAR.reduce((a, t) => a + (t.g ? t.g.n / 3 : 0), 0), arb:DIBUJAR.reduce((a, t) => a + (t.g ? t.g.arb.reduce((b, A) => b + A.cnt, 0) : 0), 0)}; },
     sol(dir, n){ sun = dir; noche = n; mapa?.triggerRepaint(); },
     mes(m){ mesAct = m; mapa?.triggerRepaint(); },
     floracion(grupo, m = mesAct){ return FLORES[grupo] ? {nombre:FLORES[grupo].n, nivel:FLORES[grupo].m[m], c:FLORES[grupo].c} : null; },
