@@ -5,12 +5,12 @@
      · est   rain per IDEAM/Davis station in the tablero's window → glass rain gauges (pluviometro3d.js; water height and
              colour by mm), or plain columns (columnas) if they cannot be drawn
      · img   a picture the tablero paints (lluvia acumulada IMERG, pronóstico IDEAM 24 h) → draped image
-     · tiles a tile layer (GOES infrarrojo, IMERG 30 min) → draped raster
+     · tiles a tile layer (GOES infrarrojo) → draped raster
      · cuencas  Cuencas.ml (cuencas.js): POMCA outlines, microcuencas and streams, each POMCA on/off
    GOES layers (capas with goes:true) follow one time bar over the last 3 to 24 h: it drives the tablero's GOES controller
    (goes-productos.js GoesProd.grupo, passed as opts.goes), so 2D and 3D show the same GOES time; NASA GIBS tiles (infrared) use c.urlAt(ms) for that time.
    Ticking a layer here switches the same layer on in the tablero (which loads its data); the view checks every 1.5 s for new
-   pictures or readings. Usage: Lluvia3D.open({map, capas:[{k, n, tipo, layer, ley?, goes?, urlAt?}], goes, estaciones:() => [...], colorMm, mun}) */
+   pictures or readings. Usage: Lluvia3D.open({map, capas:[{k, n, tipo, layer, ley? (text or function), goes?, urlAt?}], goes, estaciones:() => [...], colorMm, mun}) */
 (() => {
 "use strict";
 const ML = "vendor/maplibre-gl-5.24.1/maplibre-gl";
@@ -76,7 +76,7 @@ function columnas(st){
     return {type:"Feature", properties:{...propEst(s), c:O.colorMm(s.rain), h:Math.max(150, Math.min(s.rain, 150) * 80)},
       geometry:{type:"Polygon", coordinates:[[[s.lon - k, s.lat - h], [s.lon + k, s.lat - h], [s.lon + k, s.lat + h], [s.lon - k, s.lat + h], [s.lon - k, s.lat - h]]]}}; })};
 }
-// tile layers (GeoColor, infrared, IMERG): one MapLibre layer per picture (GOES time), kept loaded and switched by opacity,
+// tile layers (infrared): one MapLibre layer per picture (GOES time), kept loaded and switched by opacity,
 // so the replay never shows tiles reloading; the next pictures are loaded ahead
 const TL = {};   // capa id -> Map(url -> layer id), oldest first
 function quitarTiles(k){ for (const id of (TL[k] || new Map()).values()) { if (m.getLayer(id)) m.removeLayer(id); if (m.getSource(id)) m.removeSource(id); } delete TL[k]; }
@@ -158,7 +158,7 @@ function panel(soloEstado){
     if (innerWidth < 600) { box.classList.add("min"); box.querySelector(".l3h span").textContent = "▸"; }
   }
   for (const i of box.querySelectorAll("input[data-k]")) { const c = O.capas.find(x => x.k === i.dataset.k); i.checked = encendida(c); }
-  const ley = O.capas.filter(c => c.ley && encendida(c)).map(c => `<div class="l3lg">${c.ley}</div>`).join("");
+  const ley = O.capas.filter(c => c.ley && encendida(c)).map(c => `<div class="l3lg">${typeof c.ley === "function" ? c.ley() : c.ley}</div>`).join("");
   const lb = box.querySelector(".l3ley"); if (lb.dataset.h !== ley) { lb.innerHTML = ley; lb.dataset.h = ley; }
 }
 function cuencas(){ if (!m || !window.Cuencas) return null;
