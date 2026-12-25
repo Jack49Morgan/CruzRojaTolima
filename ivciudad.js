@@ -121,6 +121,15 @@ const IVCiudad = (() => {
   uniform mat4 u_m; uniform float u_esc; in vec3 a_p; in float a_uu; in float a_vv; in vec3 a_cw; in vec3 a_cr;
   out vec3 v_p; out vec2 v_uv; out vec3 v_cw; out vec3 v_cr; out vec3 v_n; out vec3 v_c; out vec3 v_f; out float v_b; flat out int v_k;
   void main(){ v_p = a_p / u_esc; v_uv = vec2(a_uu / 10., a_vv / 100.); v_cw = a_cw; v_cr = a_cr; v_n = vec3(0., 0., 1.); v_c = a_cw; v_f = vec3(0.); v_b = 0.; v_k = 0; gl_Position = u_m * vec4(v_p, 1.); }`;
+  // ☀ cast shadows on the ground (Jack 2026-12-25: "include the sun and shadows like before"): the building mesh drawn a
+  // second time with every vertex slid down the sun's ray to its block's ground, so walls and roofs become their shadow on
+  // the street; drawn once per pixel (stencil) and multiplied over what is there. Costs one extra pass with a trivial shader.
+  const VS_S = `#version 300 es
+  uniform mat4 u_m; uniform float u_esc; uniform vec3 u_sun; in vec3 a_p; in float a_vv;
+  void main(){ vec3 p = a_p / u_esc; float h = max(a_vv / 100., 0.); vec2 d = u_sun.xy / max(u_sun.z, .2);
+    gl_Position = u_m * vec4(p.xy - d * h, p.z - h + 1.8, 1.); }`;
+  const FS_S = `#version 300 es
+  precision mediump float; uniform float u_k; out vec4 o; void main(){ o = vec4(mix(vec3(1.), vec3(.54, .58, .70), u_k), 1.); }`;
   // 🌳 trees as little pictures (Jack 2026-12-24, like the Bogotá tree map josefmolano.com/arboles-bogota): one quad per tree that
   // always faces the camera, with the shape of its species drawn and lit by the sun in the fragment shader, sized to the
   // census height and crown. 4 vertices per tree instead of 50-90 triangles of a 3D model; one draw per tile.
@@ -262,7 +271,7 @@ const IVCiudad = (() => {
 
   // ---------- tiles ----------
   const TES = new Map();   // "z/x/y" -> {z, x, y, estado: "bajando" | "lista" | "error", d (data), g (GPU), M (last matrix), usado}
-  let gl = null, PE = null, PA = null, UE = {}, UA = {}, QUAD = null, ABORT = new Map();
+  let gl = null, PE = null, PA = null, PS = null, UE = {}, UA = {}, US = {}, QUAD = null, ABORT = new Map();
   const MAXG = 48;                          // tiles kept on the GPU
   const tile = (lon, lat, z) => { const n = 2 ** z, r = lat * Math.PI / 180; return [Math.floor((lon + 180) / 360 * n), Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n)]; };
   const centro = (z, x, y) => { const n = 2 ** z; return [(x + .5) / n * 360 - 180, Math.atan(Math.sinh(Math.PI * (1 - 2 * (y + .5) / n))) * 180 / Math.PI]; };
@@ -274,7 +283,10 @@ const IVCiudad = (() => {
     const at = (p, nm, n, tipo, norm, off) => { const l = gl.getAttribLocation(p, nm); if (l < 0) return; gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, tipo, norm, 16, off); };
     at(PE, "a_p", 3, gl.SHORT, false, 0); at(PE, "a_uu", 1, gl.UNSIGNED_SHORT, false, 6); at(PE, "a_vv", 1, gl.SHORT, false, 8);
     at(PE, "a_cw", 3, gl.UNSIGNED_BYTE, true, 10); at(PE, "a_cr", 3, gl.UNSIGNED_BYTE, true, 13);
-    buf(gl.ELEMENT_ARRAY_BUFFER, d.I); g.n = d.I.length; g.tipoI = d.big ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT;
+    const vb = g.bufs[0], ixb = buf(gl.ELEMENT_ARRAY_BUFFER, d.I); g.n = d.I.length; g.tipoI = d.big ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT;
+    // the same buffers seen by the shadow program (its attribute slots may differ)
+    g.vaoS = gl.createVertexArray(); gl.bindVertexArray(g.vaoS); gl.bindBuffer(gl.ARRAY_BUFFER, vb);
+    at(PS, "a_p", 3, gl.SHORT, false, 0); at(PS, "a_vv", 1, gl.SHORT, false, 8); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ixb);
     gl.bindVertexArray(null);
     if (d.nt) {   // trees: one quad (4 corners) stamped once per tree
       const ib = buf(gl.ARRAY_BUFFER, d.T), vao = gl.createVertexArray(); gl.bindVertexArray(vao);
@@ -294,7 +306,7 @@ const IVCiudad = (() => {
       t.P = P; }
     t.g = g;
   }
-  function liberar(t){ if (!t.g || !gl) return; for (const b of t.g.bufs) gl.deleteBuffer(b); gl.deleteVertexArray(t.g.vao); for (const a of t.g.arb) gl.deleteVertexArray(a.vao); t.g = null; }
+  function liberar(t){ if (!t.g || !gl) return; for (const b of t.g.bufs) gl.deleteBuffer(b); gl.deleteVertexArray(t.g.vao); if (t.g.vaoS) gl.deleteVertexArray(t.g.vaoS); for (const a of t.g.arb) gl.deleteVertexArray(a.vao); t.g = null; }
   function pedir(z, x, y, prio){
     const k = `${z}/${x}/${y}`; let t = TES.get(k);
     if (t) { t.usado = performance.now(); return t; }
@@ -363,7 +375,7 @@ const IVCiudad = (() => {
     for (const t of listas) { if (n <= MAXG) break; liberar(t); TES.delete(t.k); n--; }
     for (const t of D) t.usado = performance.now();
   }
-  let LASTP = null;
+  let LASTP = null, sombras = true;
   function invertir(m){   // 4×4 inverse (column-major)
     const a = m, r = new Float64Array(16);
     const [a00, a01, a02, a03, a10, a11, a12, a13, a20, a21, a22, a23, a30, a31, a32, a33] = a;
@@ -383,6 +395,7 @@ const IVCiudad = (() => {
       const prog = (vs, U, us, fs = FS) => { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p);
         if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); for (const u of us) U[u] = gl.getUniformLocation(p, u); return p; };
       PE = prog(VS_E, UE, ["u_m", "u_sun", "u_noche", "u_tipo", "u_cam", "u_esc"]);
+      PS = prog(VS_S, US, ["u_m", "u_esc", "u_sun", "u_k"], FS_S);
       PA = prog(VS_A, UA, ["u_m", "u_sun", "u_noche", "u_cam", "u_R", "u_U", "u_F", "u_flor", "u_florc", "u_esc"], FS_A);
       QUAD = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, QUAD); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
       for (const t of TES.values()) if (t.estado === "lista" && !t.g) subirGPU(t);
@@ -395,6 +408,20 @@ const IVCiudad = (() => {
       const inv = invertir(LASTP), q = [0, 1, 2, 3].map(r => inv[8 + r] * -1 + inv[12 + r]), cam = [q[0] / q[3], q[1] / q[3], q[2] / q[3]];
       const camLocal = gm => { const s = gm[0]; return new Float32Array([(cam[0] - gm[12]) / s, -(cam[1] - gm[13]) / s, (cam[2] - gm[14]) / s]); };
       gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND);
+      // shadows first: tested against the terrain only, then the buildings drawn over them hide what falls under them, so
+      // the shadow can float a little over the ground (the block's ground and MapLibre's terrain mesh differ by a metre or so)
+      const ks = (1 - noche) * Math.min(1, Math.max(0, (sun[2] - .03) / .12));   // fade out as the sun sets
+      if (ks > .02 && PS && sombras) {
+        gl.useProgram(PS); gl.uniform3fv(US.u_sun, sun); gl.uniform1f(US.u_k, ks);
+        gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFunc(gl.ZERO, gl.SRC_COLOR);
+        gl.enable(gl.STENCIL_TEST); gl.stencilMask(0xff); gl.clearStencil(0); gl.clear(gl.STENCIL_BUFFER_BIT);   // mask first: MapLibre leaves it at 0, and clear() obeys it
+        gl.stencilFunc(gl.EQUAL, 0, 0xff); gl.stencilOp(gl.KEEP, gl.KEEP, gl.INCR);
+        gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-2, -4);
+        for (const t of DIBUJAR) { if (!t.g) continue; t.M = mult(P, t.g.model);
+          gl.uniformMatrix4fv(US.u_m, false, new Float32Array(t.M)); gl.uniform1f(US.u_esc, t.g.esc);
+          gl.bindVertexArray(t.g.vaoS); gl.drawElements(gl.TRIANGLES, t.g.n, t.g.tipoI, 0); }
+        gl.disable(gl.POLYGON_OFFSET_FILL); gl.disable(gl.STENCIL_TEST); gl.disable(gl.BLEND); gl.depthMask(true);
+      }
       gl.useProgram(PE); gl.uniform3fv(UE.u_sun, sun); gl.uniform1f(UE.u_noche, noche); gl.uniform1i(UE.u_tipo, 0);
       for (const t of DIBUJAR) { if (!t.g) continue; t.M = mult(P, t.g.model);
         gl.uniformMatrix4fv(UE.u_m, false, new Float32Array(t.M)); gl.uniform3fv(UE.u_cam, camLocal(t.g.model)); gl.uniform1f(UE.u_esc, t.g.esc);
@@ -438,6 +465,7 @@ const IVCiudad = (() => {
     estado(){ const v = [...TES.values()]; return {listas:v.filter(t => t.estado === "lista").length, bajando:v.filter(t => t.estado === "bajando" || t.estado === "cola").length, dibujadas:DIBUJAR.length, teselas:DIBUJAR.map(t => t.k), tri:DIBUJAR.reduce((a, t) => a + (t.g ? t.g.n / 3 : 0), 0), arb:DIBUJAR.reduce((a, t) => a + (t.g ? t.g.arb.reduce((b, A) => b + A.cnt, 0) : 0), 0)}; },
     sol(dir, n){ sun = dir; noche = n; mapa?.triggerRepaint(); },
     mes(m){ mesAct = m; mapa?.triggerRepaint(); },
+    sombras(on){ sombras = !!on; mapa?.triggerRepaint(); },
     floracion(grupo, m = mesAct){ return FLORES[grupo] ? {nombre:FLORES[grupo].n, nivel:FLORES[grupo].m[m], c:FLORES[grupo].c} : null; },
     // the tree under a screen point (CSS px): nearest crown on screen within its own size, front-most wins
     arbolEn(px, py){
