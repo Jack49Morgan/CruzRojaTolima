@@ -245,7 +245,11 @@ for p in cat: p["wall"] = np.array([214, 214, 210.]); p["pint"] = True   # light
 if cat:
     torre = max(cat, key=lambda p: p["h"])
     tc = torre["Q"].centroid; r_ = min(3.2, math.sqrt(torre["Q"].area) / 2)
-    h_ = torre["h"]; oro = [222, 182, 72]   # a stepped gold dome reads as round at toy scale: drum, cap, lantern, cross
+    h_ = torre["h"]; oro = [222, 182, 72]
+    if h_ < 28:   # the bell tower is thin and the model's 60th-percentile height cuts it: about three naves tall (Catedralibague.jpg)
+        EXTRA.append((caja_uv(tc.x, tc.y, 5.6, 5.6, ROT_CALLE), h_, 24, [214, 214, 210], [200, 200, 196]))      # shaft
+        EXTRA.append((caja_uv(tc.x, tc.y, 4.4, 4.4, ROT_CALLE), 24, 28, [236, 235, 230], [210, 210, 206]))      # belfry
+        h_ = 28   # a stepped gold dome reads as round at toy scale: drum, cap, lantern, cross
     for w_, z0, z1, c_ in ((3.4, 0, 1.0, [244, 242, 236]), (3.0, 1.0, 2.0, oro), (2.2, 2.0, 2.8, oro), (1.3, 2.8, 3.4, oro), (.7, 3.4, 4.2, [244, 242, 236]), (.25, 4.2, 5.6, [200, 170, 70])):
         EXTRA.append((caja_uv(tc.x, tc.y, w_, w_, ROT_CALLE), h_ + z0, h_ + z1, c_, c_))
 
