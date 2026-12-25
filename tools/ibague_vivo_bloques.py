@@ -75,6 +75,17 @@ for lim, w in PESOS:
     L = []
     for k, v in w.items(): L += [PINTURAS[k]] * v
     TABLAS.append((lim, L))
+def techo(hx, umbral):
+    """Snap a sampled roof colour to the roofs seen in photos of Ibagué: clay tile, blue or green painted sheet, and
+    concrete / fibre-cement in three greys (umbral = brightness limits for light and mid grey)."""
+    if not hx: return [176, 172, 166]
+    rr, rg_, rb_ = [int(hx[i:i + 2], 16) for i in (0, 2, 4)]
+    if rr > rg_ + 12 and rr > rb_ + 20: return [184, 104, 74] if rr > umbral[0] + 15 else [160, 88, 64]   # clay tile
+    if rb_ > rr + 12 and rb_ > rg_ + 4: return [116, 146, 178]                                             # blue sheet
+    if rg_ > rr + 10 and rg_ > rb_ + 6: return [118, 150, 116]                                             # green sheet
+    lum = (rr + rg_ + rb_) / 3
+    return [210, 206, 198] if lum > umbral[0] else [176, 172, 166] if lum > umbral[1] else [142, 142, 140]
+
 def jround(x): return math.floor(x + .5)
 def touint32(v):   # JS ToUint32 of a double
     v = math.trunc(v); return int(v) % 4294967296
@@ -250,11 +261,7 @@ def main():
                 R.append(ring)
             if len(R[0]) < 3: continue
             cr, cw = juguete(roof, k, hq / 30)
-            # the model's roof colours are dark and muddy (purples, maroons): snap them to the roofs of the centre's photos
-            rr, rg_, rb_ = [int(roof[i:i + 2], 16) for i in (0, 2, 4)]
-            if rr > rg_ + 12 and rr > rb_ + 20: cr = [184, 104, 74] if rr > 110 else [160, 88, 64]        # clay tile
-            elif rb_ > rr + 12: cr = [122, 150, 178]                                                       # blue metal sheet
-            else: lum = (rr + rg_ + rb_) / 3; cr = [206, 202, 194] if lum > 95 else [170, 168, 162] if lum > 60 else [138, 138, 136]   # concrete, fibre-cement
+            cr = techo(roof, (95, 60))   # the model's roof colours are dark and muddy (purples, maroons)
             # the model's wall colour is dark and greyed, but its hue still tells brick and ochre apart from white paint
             wr = [int(wall[i:i + 2], 16) for i in (0, 2, 4)]; R_, G_, B_ = wr
             if R_ > G_ + 14 and R_ > B_ + 28: cw = [round(v * 255) for v in PINTURAS["ladrillo" if R_ - G_ > 22 else "salmon"]]
@@ -290,6 +297,7 @@ def main():
                     for zz in (Z, ZL): tes(zz, clon, clat).edificio(Rh, h["b"], h["t"], h["cr"], h["cw"], zz == ZL)
                 ne += 1; continue
             cr, cw = juguete(cols[i] if i < len(cols) else None, jround(rings[0][0] / 40) * 7919 + jround(rings[0][1] / 40), b + t)
+            cr = techo(cols[i] if i < len(cols) else None, (120, 85))   # orthophoto roofs, snapped like the centre's
             # heights: the catastro floors, unless the Alcaldía 3D model shows the block clearly taller (tools/ibague_vivo_alturas.py)
             hm = med[i] / 10 if i < len(med) and med[i] >= 0 else None
             if not b and hm is not None:
