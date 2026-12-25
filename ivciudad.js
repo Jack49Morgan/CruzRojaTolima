@@ -41,7 +41,8 @@ const IVCiudad = (() => {
     if (OBR !== null) return OBR;
     OBR = [];
     try {
-      const code = `"use strict";const CTL=new Map();${leer.toString()}
+      // "const leer =": the published site is minified and renames the function, so call it by a name set here
+      const code = `"use strict";const CTL=new Map();const leer=${leer.toString()};
         onmessage=async e=>{const m=e.data;if(m.cancel){CTL.get(m.id)?.abort();return;}
           const ac=new AbortController();CTL.set(m.id,ac);
           try{const r=await fetch(m.url,{signal:ac.signal});if(!r.ok)throw new Error("tesela "+r.status);
@@ -59,10 +60,18 @@ const IVCiudad = (() => {
   }
   async function bajar(z, x, y, signal){
     const url = new URL(`${BASE}${z}/${x}/${y}.bin?v=${VER}`, location.href).href, W = obreros();
-    if (W.length) return new Promise((si, no) => {
-      const id = ++obrSig, w = W[id % W.length]; PEND.set(id, {si, no}); w.postMessage({id, url});
-      signal.addEventListener("abort", () => w.postMessage({cancel:true, id}), {once:true});
-    });
+    if (W.length) {
+      try {
+        return await new Promise((si, no) => {
+          const id = ++obrSig, w = W[id % W.length]; PEND.set(id, {si, no}); w.postMessage({id, url});
+          signal.addEventListener("abort", () => w.postMessage({cancel:true, id}), {once:true});
+        });
+      } catch (e) {
+        // a worker that cannot decode at all (not a missing tile, not a cancel): stop using workers, decode here instead
+        if (e.name === "AbortError" || /^tesela /.test(e.message)) throw e;
+        console.warn("workers off:", e.message); for (const w of OBR) w.terminate(); OBR = [];
+      }
+    }
     const r = await fetch(url, {signal}); if (!r.ok) throw new Error("tesela " + r.status);
     let b = await r.arrayBuffer(); const u = new Uint8Array(b, 0, 2);
     if (u[0] === 0x1f && u[1] === 0x8b) b = await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();

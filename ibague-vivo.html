@@ -14,13 +14,13 @@
      Lo "vivo": el sol y las sombras a la hora real (o la que elija), la noche con luces, y la lluvia y el viento actuales
      de Open-Meteo. -->
 <link rel="preload" href="vendor/maplibre-gl-5.24.1/maplibre-gl.js" as="script">
-<link rel="preload" href="data/ibague-vivo/ciudad.json?v=2026-12-25g" as="fetch" crossorigin>
-<link rel="preload" href="data/ibague-vivo/b/indice.json?v=2026-12-25g" as="fetch" crossorigin>
+<link rel="preload" href="data/ibague-vivo/ciudad.json?v=2026-12-25h" as="fetch" crossorigin>
+<link rel="preload" href="data/ibague-vivo/b/indice.json?v=2026-12-25h" as="fetch" crossorigin>
 <link rel="stylesheet" href="vendor/maplibre-gl-5.24.1/maplibre-gl.css">
 <script src="vendor/supabase-2.118.0.min.js"></script>
 <script src="incstore.js?v=45"></script>
 <script src="relieve.js?v=3"></script>
-<script src="ivciudad.js?v=2026-12-25g"></script>
+<script src="ivciudad.js?v=2026-12-25h"></script>
 <style>
 :root{--red:#c8102e; --navy:#0b2a5b; --sans:system-ui,-apple-system,"Segoe UI",sans-serif}
 *{box-sizing:border-box} [hidden]{display:none!important}
@@ -81,7 +81,7 @@ body.noche .btn{background:#2a3350;color:#e8ecf4;border-color:#46507a}
 const T0 = performance.now();
 // the browser may keep an old copy of this page (GitHub Pages lets it cache 10 min): compare with the server's copy and,
 // if this one is older, reload once (Jack 2026-12-17: "no recarga"). Change VER on every change of the page or its data.
-const VER = "2026-12-25g";
+const VER = "2026-12-25h";
 if (location.protocol === "https:") fetch(location.pathname, {cache:"no-store"}).then(r => r.text()).then(t => {
   const v = (t.match(/const VER = "([^"]+)"/) || [])[1];
   if (v && v !== VER && sessionStorage.getItem("ivRecarga") !== v) { sessionStorage.setItem("ivRecarga", v); location.reload(); }
