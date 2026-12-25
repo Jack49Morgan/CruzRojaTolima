@@ -1,6 +1,8 @@
 /* ⛰️ Simulación del deslizamiento de Rosas (Cauca), 9 ene 2023 (simulacion-rosas.html).
    MapLibre (vendor) + relief at true height (1×) + Esri imagery. One custom WebGL layer (capaAgua) paints the moving ground on its own
-   mesh (relieve.png) from masa.png: R,G = half minutes when the movement gets there, B = 1 channel + 2 bare soil.
+   mesh (relieve.png) from masa.png: R,G = half minutes when the movement starts there, B = 1 channel + 2 bare soil + 4 × stage, and
+   ruta.png: R,G = direction downhill. Each stage of the slope appears all at once and its material always moves downhill; only the
+   flow in the channel has a front, and it goes downstream. Never draw the slope filling from the foot up: it looks like it climbs.
    Measured or published: the outlines of 10, 13 and 18 January (Servicio Geológico Colombiano), the outline, buildings and roads of
    3 February (ICube-SERTIT for the International Charter), GOES-16 clouds and rain, CMORPH, IDEAM gauges, Sentinel-2.
    Estimated: what happens between those dates (tools/simulacion_rosas.py). The page says so in "Cómo se hizo".
@@ -11,13 +13,13 @@ const $ = s => document.querySelector(s), esc = s => String(s ?? "").replace(/[&
 const nf = (v, d = 0) => v == null || !isFinite(v) ? "—" : Number(v).toLocaleString("es-CO", {minimumFractionDigits:d, maximumFractionDigits:d});
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), mez = (a, b, k) => a + (b - a) * k, sua = (a, b, x) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
 const MOVIL = () => innerWidth <= 820, CALMA = matchMedia("(prefers-reduced-motion:reduce)").matches;
-const DIR = "data/simulacion/rosas-2023/", VER = "?v=1", FIN = 21600, T0 = Date.UTC(2023, 0, 4), CENTRO = [-76.7768, 2.2425];
+const DIR = "data/simulacion/rosas-2023/", VER = "?v=2", FIN = 21600, T0 = Date.UTC(2023, 0, 4), CENTRO = [-76.7768, 2.2425];
 const utc = x => T0 + (x + 300) * 6e4;   // real UTC of a minute: Colombia is UTC−5
 
 const VISTAS = {
   region:{n:"Región", c:[-76.72, 2.3], z:9, b:0, p:25},
   ladera:{n:"Ladera", c:[-76.7768, 2.2455], z:14.1, b:12, p:60},
-  corona:{n:"Corona", c:[-76.7762, 2.2512], z:15.1, b:150, p:62},
+  corona:{n:"Corona", c:[-76.7762, 2.2500], z:15.1, b:18, p:56},
   via:{n:"Vía Panamericana", c:[-76.777, 2.2418], z:15.6, b:20, p:58},
   quebrada:{n:"Quebrada Chontaduro", c:[-76.7785, 2.2345], z:14.4, b:8, p:56},
   danos:{n:"Daños", c:[-76.7765, 2.2445], z:14.4, b:0, p:25},
@@ -49,7 +51,7 @@ const BIT = [
   [FIN - 1, "El satélite Pléiades toma la imagen con la que ICube-SERTIT cuenta los edificios y las vías destruidos.", "ICube-SERTIT", U.mapa, "3 feb"]]
   .map(([t, x, f, u, q, g]) => ({t, x, f, u, q, g}));
 
-let I, DI, S2, K, C, TR, A, NB, m, t = 0, play = false, cine = true, vel = 360, va = 0, seg = 0, LLEG, EDI, CMH = [];
+let I, DI, S2, K, C, TR, A, RU, NB, m, t = 0, play = false, cine = true, vel = 360, va = 0, seg = 0, EDI, CMH = [];
 const capas = {masa:"anim", nub:true, ir:false, danos:true, via:true, ver:true, est:true, s2:""};
 const DIA = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"], MES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 const fecha = x => new Date(T0 + x * 6e4), hh = d => { const h = d.getUTCHours(); return `${h % 12 || 12}:${String(d.getUTCMinutes()).padStart(2, "0")} ${h < 12 ? "a. m." : "p. m."}`; };
@@ -59,8 +61,9 @@ const dm = d => `${d.getUTCDate()} ${MES[d.getUTCMonth()]}`, cuando = x => `${dm
 const lluvia = (c, x, w) => I.est[c].s.reduce((s, [h, v]) => (h + 1) * 60 > x - w && (h + 1) * 60 <= x ? s + v : s, 0);   // gauge: sums of each hour
 const sat = (x, w) => CMH.reduce((s, v, i) => (i + 1) * 60 > x - w && (i + 1) * 60 <= x ? s + v : s, 0);   // CMORPH in the cell of the landslide
 const cuenta = x => { const n = [0, 0]; for (const e of EDI) if (e.t <= x) n[e.d]++; return n; };
-// minute when the movement gets to a place, null outside the outline of 18 January
-function llega(lo, la){ const x = Math.floor((lo * R / 180 - K.esq[0]) / K.res), y = Math.floor((K.esq[1] - Math.log(Math.tan(Math.PI / 4 + la * Math.PI / 360)) * R / Math.PI) / K.res); if (x < 0 || y < 0 || x >= K.w || y >= K.h) return null; const o = (y * K.w + x) * 4; return (A[o] * 256 + A[o + 1]) / 2 || null; }
+// minute when a place is already inside the moving ground, null outside the outline of 18 January. On the slope there is no hour for each
+// point: it is the end of its stage. In the channel, when the flow gets there
+function llega(lo, la){ const x = Math.floor((lo * R / 180 - K.esq[0]) / K.res), y = Math.floor((K.esq[1] - Math.log(Math.tan(Math.PI / 4 + la * Math.PI / 360)) * R / Math.PI) / K.res); if (x < 0 || y < 0 || x >= K.w || y >= K.h) return null; const o = (y * K.w + x) * 4, a = (A[o] * 256 + A[o + 1]) / 2, k = A[o + 2] >> 2; return a ? k ? K.fin[k] : a : null; }
 async function png(u){
   const im = new Image(); im.src = u; await im.decode();
   const c = document.createElement("canvas"); c.width = im.width; c.height = im.height;
@@ -79,33 +82,36 @@ function armarMalla(Z){
     if (hay) { const a = j * mw + i; idx.push(a, a + 1, a + mw, a + 1, a + mw + 1, a + mw); } }
   MALLA = {pos, idx:new Uint32Array(idx)};
 }
-// hectares by minute: share of the drawn outline already reached × the hectares the SGC published for 18 January
-const ULT = () => K.ha_sgc[K.ha_sgc.length - 1][1];
-function hectareas(x){ let a = 0, b = LLEG.length; while (a < b) { const q = (a + b) >> 1; if (LLEG[q] <= x * 2) a = q + 1; else b = q; } return a / LLEG.length * ULT(); }
+// hectares by minute: the ones the SGC published for each date, in a straight line between them
+function hectareas(x){ const p = [[K.ini, 0], [K.ini + K.dur, K.ha_sgc[1][1]], ...K.ha_sgc.slice(1)]; if (x <= K.ini) return 0; for (let i = 1; i < p.length; i++) if (x <= p[i][0]) return mez(p[i - 1][1], p[i][1], (x - p[i - 1][0]) / (p[i][0] - p[i - 1][0])); return p[p.length - 1][1]; }
 
 // ---------- WebGL ----------
 // depth is taken from a point a little closer to the camera, so the mesh never fights with the relief MapLibre draws
 const VS = `precision highp float; uniform mat4 u_m; uniform vec3 u_cam; attribute vec3 a_p; attribute vec2 a_uv; varying vec2 v_uv;
 void main(){ v_uv = a_uv; vec4 c = u_m * vec4(a_p, 1.), f = u_m * vec4(a_p + (u_cam - a_p) * .02, 1.); gl_Position = vec4(c.xy, f.z / f.w * c.w, c.w); }`;
-const FS = `precision highp float; uniform sampler2D u_a; uniform vec2 u_sz; uniform float u_t, u_seg, u_w; varying vec2 v_uv;
+const FS = `precision highp float; uniform sampler2D u_a, u_r; uniform vec2 u_sz; uniform float u_t, u_seg, u_w; uniform vec4 u_fin; varying vec2 v_uv;
 float hs(vec2 p){ p = fract(p * vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
 float ns(vec2 p){ vec2 i = floor(p), f = p - i; f = f * f * (3. - 2. * f); return mix(mix(hs(i), hs(i + vec2(1, 0)), f.x), mix(hs(i + vec2(0, 1)), hs(i + vec2(1, 1)), f.x), f.y); }
+float suelo(vec2 p){ return ns(p * .3) * .5 + ns(p * .75 + 7.) * .32 + ns(p * 1.7 + 3.) * .18; }
 void main(){
-  vec2 p = v_uv * u_sz - .5, i = floor(p), f = p - i; float w = 0., s = 0., d = 0., q1 = 0.;   // d: bare soil, q1: in the channel
+  vec2 p = v_uv * u_sz - .5, i = floor(p), f = p - i, dir = vec2(0.); float w = 0., d = 0., q1 = 0., viva = 0., fr = 0.;   // d: bare soil, q1: in the channel, fr: front of the flow
   for (int k = 0; k < 4; k++) {
-    vec2 o = vec2(mod(float(k), 2.), floor(float(k) / 2.)); vec4 c = texture2D(u_a, (i + o + .5) / u_sz);
-    float a = (floor(c.r * 255. + .5) * 256. + floor(c.g * 255. + .5)) / 2., b = floor(c.b * 255. + .5), g = abs(1. - o.x - f.x) * abs(1. - o.y - f.y);
-    if (a > .05 && a <= u_t) { w += g; s += g * a; if (b > 1.5) d += g; if (b > 2.5) q1 += g; }
+    vec2 o = vec2(mod(float(k), 2.), floor(float(k) / 2.)), uv = (i + o + .5) / u_sz; vec4 c = texture2D(u_a, uv);
+    float a = (floor(c.r * 255. + .5) * 256. + floor(c.g * 255. + .5)) / 2., b = floor(c.b * 255. + .5), et = floor(b / 4.), g = abs(1. - o.x - f.x) * abs(1. - o.y - f.y); b -= et * 4.;
+    if (a > .05 && a <= u_t) {
+      float fin = et < .5 ? a : et < 1.5 ? u_fin.y : et < 2.5 ? u_fin.z : u_fin.w;   // the slope of each stage comes in evenly, the flow at once
+      if (et > .5) { float r = 1. - clamp((u_t - a) / (fin - a), 0., 1.); g *= 1. - r * r * r; }
+      w += g; dir += g * (texture2D(u_r, uv).rg * 255. - 128.) / 127.; viva += g * exp(-max(u_t - fin, 0.) / max(150., u_w * 14.)); if (et < .5) fr += g * exp(-(u_t - a) / u_w); if (b > 1.5) d += g; if (mod(b, 2.) > .5) q1 += g; }
   }
-  if (w < .05) discard; d /= w; q1 /= w;
-  vec2 q = v_uv * u_sz; float n = ns(q * .5), n2 = ns(q * .13 + 5.), n3 = ns(q * 1.7), ll = s / w, e = u_t - ll, viva = exp(-max(e - 4., 0.) / 40.);
-  float c1 = ns(vec2(q.x * .55, q.y * .28 - u_seg * 1.1)), c2 = ns(q * .8 - vec2(0., u_seg * 1.3));
-  vec3 lodo = mix(vec3(.36, .22, .12), vec3(.74, .52, .32), smoothstep(.25, .85, c1 * .6 + c2 * .4));
-  vec3 seco = mix(vec3(.55, .39, .25), vec3(.80, .64, .46), n * .35 + n2 * .4 + n3 * .25), verde = mix(vec3(.36, .37, .20), vec3(.58, .51, .32), n * .5 + n2 * .5);
+  if (w < .02) discard; d /= w; q1 /= w; viva /= w; fr /= w; dir /= max(length(dir), .001);
+  // the ground slides along the slope: two copies of the same texture take turns, so it never jumps back
+  vec2 q = v_uv * u_sz; float f1 = fract(u_seg * .28), f2 = fract(f1 + .5), m = abs(1. - 2. * f1), n = suelo(q), n2 = ns(q * .13 + 5.);
+  float corre = mix(suelo(q - dir * f1 * 13.), suelo(q - dir * f2 * 13. + 31.), m);
+  vec3 lodo = mix(vec3(.30, .17, .08), vec3(.86, .64, .42), smoothstep(.36, .64, corre));
+  vec3 seco = mix(vec3(.55, .39, .25), vec3(.80, .64, .46), n * .6 + n2 * .4), verde = mix(vec3(.36, .37, .20), vec3(.58, .51, .32), n);
   seco = mix(seco, seco * .82, q1);
-  vec3 col = mix(mix(verde, seco, smoothstep(.2, .8, d)), lodo, viva * .8);
-  float frente = exp(-e / u_w); col = mix(col, vec3(1., .88, .66), frente * (.45 + .4 * c2));
-  float a = smoothstep(.05, .6, w + (n - .5) * .2) * mix(.66, .92, smoothstep(.2, .8, max(d, viva)));
+  vec3 col = mix(mix(verde, seco, smoothstep(.2, .8, d)), lodo, viva * .9); col = mix(col, vec3(1., .88, .66), fr * .7);
+  float a = min(1., w * 1.05) * mix(.66, .92, smoothstep(.2, .8, max(d, viva)));
   gl_FragColor = vec4(col * a, a);
 }`;
 const capaAgua = {id:"agua", type:"custom", renderingMode:"3d",
@@ -113,12 +119,12 @@ const capaAgua = {id:"agua", type:"custom", renderingMode:"3d",
     const sh = (T, s) => { const o = gl.createShader(T); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
     const p = this.p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(p);
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
-    this.u = Object.fromEntries(["u_m", "u_cam", "u_a", "u_sz", "u_t", "u_seg", "u_w"].map(n => [n, gl.getUniformLocation(p, n)])); this.a = ["a_p", "a_uv"].map(n => gl.getAttribLocation(p, n));
+    this.u = Object.fromEntries(["u_m", "u_cam", "u_a", "u_sz", "u_t", "u_seg", "u_w", "u_r", "u_fin"].map(n => [n, gl.getUniformLocation(p, n)])); this.a = ["a_p", "a_uv"].map(n => gl.getAttribLocation(p, n));
     this.b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.b); gl.bufferData(gl.ARRAY_BUFFER, MALLA.pos, gl.STATIC_DRAW);
     this.i = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.i); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, MALLA.idx, gl.STATIC_DRAW);
-    this.t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, this.t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, K.w, K.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, A);
-    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    [this.t, this.r] = [A, RU].map(dat => { const x = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, x); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, K.w, K.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, dat);
+    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); return x; });
   },
   render(gl, o){
     if (capas.masa !== "anim" || capas.s2) return;   // the satellite images are shown clean, to compare
@@ -129,7 +135,7 @@ const capaAgua = {id:"agua", type:"custom", renderingMode:"3d",
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.disable(gl.CULL_FACE); gl.disable(gl.STENCIL_TEST);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.b); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.i);
     gl.enableVertexAttribArray(this.a[0]); gl.vertexAttribPointer(this.a[0], 3, gl.FLOAT, false, 20, 0); gl.enableVertexAttribArray(this.a[1]); gl.vertexAttribPointer(this.a[1], 2, gl.FLOAT, false, 20, 12);
-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.t); gl.uniform1i(this.u.u_a, 0); gl.uniform2f(this.u.u_sz, K.w, K.h);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.t); gl.uniform1i(this.u.u_a, 0); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.r); gl.uniform1i(this.u.u_r, 1); gl.uniform4fv(this.u.u_fin, K.fin); gl.activeTexture(gl.TEXTURE0); gl.uniform2f(this.u.u_sz, K.w, K.h);
     gl.uniform1f(this.u.u_t, t); gl.uniform1f(this.u.u_seg, seg % 1000); gl.uniform1f(this.u.u_w, Math.max(.7, va * .12));
     gl.drawElements(gl.TRIANGLES, MALLA.idx.length, gl.UNSIGNED_INT, 0); this.a.forEach(a => gl.disableVertexAttribArray(a)); gl.depthMask(true);
   }};
@@ -141,15 +147,15 @@ const mc = (a, b, k) => `rgb(${[1, 3, 5].map(i => Math.round(mez(parseInt(a.subs
 let cieloK = -1;
 function cielo(){
   const n = noche(t), k = Math.round(n * 24); if (k === cieloK) return; cieloK = k; const hor = mc("#d3dbe3", "#1b2338", n);
-  SimMapa.cielo({"sky-color":mc("#8fa9c2", "#060913", n), "horizon-color":hor, "fog-color":hor, "sky-horizon-blend":.65, "horizon-fog-blend":.6, "fog-ground-blend":.75}); $(".mapwrap").style.background = hor;
+  SimMapa.cielo({"sky-color":mc("#8fa9c2", "#060913", n), "horizon-color":hor, "fog-color":hor, "sky-horizon-blend":.65, "horizon-fog-blend":.6, "fog-ground-blend":.75}); $(".mapwrap").style.background = hor; SimMapa.noche(n);
 }
 
 // ---------- camera ----------
 const zv = v => v.z - (MOVIL() ? .9 : 0), pose = v => { if ((v === VISTAS.region || v === VISTAS.nubes) && SimMapa.suelto) v = BLOQUE; return {center:v.c, zoom:zv(v), bearing:v.b, pitch:MOVIL() ? Math.min(v.p, 54) : v.p}; };   // alone, the block is the whole region
+// always looking up the slope from below, so that downhill is down on the screen
 function objetivo(){
   if (t < dia(5, 12)) return VISTAS.region;
   if (t < K.ini - 1) return VISTAS.ladera;
-  if (t < K.ini + 7) return VISTAS.via;
   if (t < dia(10, 12)) return VISTAS.ladera;
   return t < dia(13, 12) ? VISTAS.quebrada : t < dia(18) ? VISTAS.corona : VISTAS.danos;
 }
@@ -209,7 +215,7 @@ function diaria(){
 }
 
 // ---------- static texts ----------
-const AYUDA = {anim:() => ["", "Los contornos del 10, 13 y 18 de enero son del Servicio Geológico Colombiano. Lo que pasa entre una fecha y otra es una estimación."],
+const AYUDA = {anim:() => ["", "Los contornos del 10, 13 y 18 de enero son del Servicio Geológico Colombiano. La ladera se mueve cuesta abajo, hacia la quebrada. Lo que pasa entre una fecha y otra es una estimación."],
   s10:() => ["s10", "64,72 ha, según el Servicio Geológico Colombiano."], s13:() => ["s13", "87,16 ha, según el Servicio Geológico Colombiano."], s18:() => ["s18", "89,12 ha, según el Servicio Geológico Colombiano."],
   feb:() => ["feb", "Más de 90 ha, según ICube-SERTIT, con las manchas sueltas y los dos brazos de abajo. En esos brazos se construyó la variante, así que parte puede ser terreno movido por las obras; el mapa no lo aclara."], "":() => ["", ""]};
 function ayudas(){
@@ -236,13 +242,14 @@ function textos(){
     <li><b>Estaciones automáticas del IDEAM</b> (${a("https://www.datos.gov.co", "datos.gov.co")}): Arrayanales, a ${AR.km} km, con ${nf(lluvia("26015040", FIN, FIN))} mm en los 15 días, y Balboa, a ${BA.km} km, con ${nf(lluvia("52015501", FIN, FIN))} mm. Otras dos más cercanas casi no transmitieron.</li>
     <li><b>Veredas</b>: DANE 2024. <b>Trazado anterior de la vía</b>: © colaboradores de OpenStreetMap. <b>Antes y después</b>: Sentinel-2 (Copernicus). <b>Relieve</b>: Copernicus DEM, 30 m, a altura real y anterior al deslizamiento. <b>Fondo</b>: Esri World Imagery, de otra fecha.</li></ul>
     <p><b>Qué es estimado</b></p><ul>
-    <li>Lo que tarda la ladera en moverse el 9 de enero. Los testigos dicen que empezó a las 4:00 a. m. por el borde de la quebrada; aquí llega a la corona en ${nf(K.dur)} minutos, porque ningún informe da el tiempo.</li>
+    <li>Lo que tarda la ladera en moverse el 9 de enero. Los testigos dicen que empezó a las 4:00 a. m. por el borde de la quebrada; aquí la ladera entera se transforma en ${nf(K.dur)} minutos, porque ningún informe da el tiempo.</li>
+    <li>La dirección en que se ve bajar el material: es la pendiente del relieve de antes, y en la quebrada, aguas abajo. El SGC midió en terreno un movimiento hacia el suroccidente en el centro, con los dos lados cerrándose hacia la quebrada.</li>
     <li>El primer flujo baja ${nf(K.largo_flujo_10)} m por la quebrada a 7 km/h, la velocidad que el SGC dedujo de un video.</li>
-    <li>El crecimiento entre el 10, el 13 y el 18 de enero se reparte por igual en el tiempo, de cerca a lejos. En la realidad fue a empujones.</li>
+    <li>El crecimiento entre el 10, el 13 y el 18 de enero se reparte por igual en el tiempo. En la realidad fue a empujones. La ladera se amplió hacia arriba porque se fueron cayendo pedazos del borde, que también bajaron.</li>
     <li>El color y el movimiento del suelo son ilustración. El relieve no cambia: no se muestra cuánto bajó la ladera ni el espesor del lodo. No es un modelo.</li></ul>
     <p><b>Lo que no se puede afirmar</b></p><ul>
     <li>El día y la hora exactos. Las conclusiones del informe dicen 9 de enero a las 4:00 a. m., y la prensa ya lo contaba esa mañana, pero otra página del mismo informe dice 10 de enero.</li>
-    <li>La hora en que cayó cada edificio. Los que quedan fuera del contorno del 18 de enero toman color al final, sin hora.</li>
+    <li>La hora en que cayó cada edificio: toman color cuando el SGC ya los tiene dentro del terreno movido. Los que quedan fuera del contorno del 18 de enero toman color al final, sin hora.</li>
     <li>Qué parte de las manchas sueltas del 3 de febrero es deslizamiento y qué parte es obra o suelo desnudo.</li></ul>`;
   $("#bit").innerHTML = BIT.map((b, i) => `<li><button type="button" data-i="${i}"><span class="q">${esc(b.q || cuando(b.t))}</span><span>${esc(b.x)}</span></button><span class="src"><a href="${esc(b.u)}" target="_blank" rel="noopener">${esc(b.f)}</a></span></li>`).join("");
   $("#bit").onclick = e => { const b = e.target.closest("button"); if (b) { ir(BIT[+b.dataset.i].t); if (MOVIL()) $(".mapwrap").scrollIntoView({behavior:"smooth"}); } };
@@ -252,8 +259,9 @@ function textos(){
 const GR = 111320, metros = ([x, y], [u, v]) => Math.hypot((u - x) * GR, (v - y) * GR), lineas = g => g.type === "MultiLineString" ? g.coordinates : [g.coordinates];
 let danK = "", VD = 0;
 function danosMapa(){
-  const v = capas.danos && !capas.s2, fin = t >= FIN - 1, k = `${v}/${capas.via}/${capas.s2}/${cuenta(t)}/${t < K.ini || t > K.ini + 90 ? Math.floor(t / 60) : Math.floor(t * 4)}/${fin}`; if (k === danK) return; danK = k; const x = fin ? FIN : t;
+  const v = capas.danos && !capas.s2, fin = t >= FIN - 1, k = `${v}/${capas.via}/${capas.s2}/${capas.masa}/${cuenta(t)}/${t < K.ini || t > K.ini + 90 ? Math.floor(t / 60) : Math.floor(t * 4)}/${fin}`; if (k === danK) return; danK = k; const x = fin ? FIN : t;
   for (const id of ["danos", "danosG"]) { m.setLayoutProperty(id, "visibility", v ? "visible" : "none"); m.setPaintProperty(id, "fill-extrusion-color", ["case", ["<=", ["get", "t"], x], ["match", ["get", "d"], 1, DAN[1][0], DAN[0][0]], SIN]); }
+  const co = capas.masa !== "anim" || capas.s2 || t < K.ini ? "" : t < K.fin[2] ? "s10" : t < K.fin[3] ? "s13" : "s18"; for (const id of ["s10", "s13", "s18"]) m.setLayoutProperty("cor-" + id, "visibility", id === co ? "visible" : "none");   // the crown and the flanks, as the SGC drew them on each date
   m.setLayoutProperty("vias", "visibility", v ? "visible" : "none"); m.setFilter("vias", ["<=", ["get", "t"], x]); m.setLayoutProperty("viaP", "visibility", capas.via && !capas.s2 ? "visible" : "none");
 }
 function capasDanos(){
@@ -268,7 +276,7 @@ function capasDanos(){
   m.addLayer({id:"danosG", type:"fill-extrusion", source:"danosG", minzoom:11.5, maxzoom:14.2, paint:{"fill-extrusion-height":10, "fill-extrusion-color":SIN, "fill-extrusion-opacity":.96}});
   m.addLayer({id:"danos", type:"fill-extrusion", source:"danos", minzoom:14.2, paint:{"fill-extrusion-height":6, "fill-extrusion-color":SIN, "fill-extrusion-opacity":.96}});
   for (const id of ["danos", "danosG"]) { m.on("mouseenter", id, () => m.getCanvas().style.cursor = "pointer"); m.on("mouseleave", id, () => m.getCanvas().style.cursor = "");
-    m.on("click", id, e => { const p = e.features[0].properties; new maplibregl.Popup({maxWidth:"250px"}).setLngLat(e.lngLat).setHTML(`<b>${p.d ? "Edificio destruido" : "Edificio posiblemente dañado"}</b><br>ICube-SERTIT, imagen del 3 de febrero de 2023<br>${p.s ? "Fuera del contorno del 18 de enero: sin hora estimada" : `El movimiento llega cerca del ${cuando(p.t)} (estimado)`}`).addTo(m); }); }
+    m.on("click", id, e => { const p = e.features[0].properties; new maplibregl.Popup({maxWidth:"250px"}).setLngLat(e.lngLat).setHTML(`<b>${p.d ? "Edificio destruido" : "Edificio posiblemente dañado"}</b><br>ICube-SERTIT, imagen del 3 de febrero de 2023<br>${p.s ? "Fuera del contorno del 18 de enero: sin hora estimada" : `Dentro del terreno que se movió, a más tardar el ${dm(fecha(p.t))}. La hora exacta no se conoce`}`).addTo(m); }); }
 }
 
 // ---------- map ----------
@@ -285,12 +293,13 @@ function mapa(laminas, corte){
       {id:"som", type:"hillshade", source:"som", paint:{"hillshade-exaggeration":.24, "hillshade-shadow-color":"#1c2430"}},
       ...["antes", "despues"].map(id => ({id, type:"raster", source:id, layout:{visibility:"none"}, paint:{"raster-fade-duration":0}})),
       ...Object.entries(CONT).flatMap(([id, [c]]) => [{id, type:"fill", source:id, layout:{visibility:"none"}, paint:{"fill-color":c, "fill-opacity":.45}}, {id:id + "-l", type:"line", source:id, layout:{visibility:"none"}, paint:{"line-color":c, "line-width":2.4}}]),
+      ...["s10", "s13", "s18"].map(id => ({id:"cor-" + id, type:"line", source:id, layout:{visibility:"none"}, paint:{"line-color":"#fff1dc", "line-width":["interpolate", ["linear"], ["zoom"], 12, 1.5, 16, 5]}})),
       {id:"ver", type:"line", source:"ver", minzoom:11, paint:{"line-color":"#fff", "line-width":1.4, "line-opacity":.75, "line-dasharray":[3, 2]}},
       {id:"viaP", type:"line", source:"viaP", minzoom:10.5, layout:{"line-cap":"round", "line-join":"round"}, paint:{"line-color":"#ffd257", "line-width":["interpolate", ["linear"], ["zoom"], 11, 2, 16, 6]}},
       {id:"ir", type:"raster", source:"ir", layout:{visibility:"none"}, paint:{"raster-fade-duration":0, "raster-resampling":"linear", "raster-opacity":["interpolate", ["linear"], ["zoom"], 9, .6, 11.5, .4, 13.2, 0]}}], terrain:{source:"dem", exaggeration:1}},
     ...pose(suelto0 ? BLOQUE : VISTAS.region), maxPitch:78, minZoom:7.5, maxZoom:17.5, maxBounds:[[LIM[0], LIM[1]], [LIM[2], LIM[3]]], cancelPendingTileRequestsWhileZooming:false, attributionControl:{compact:true}, fadeDuration:0, pixelRatio:Math.min(devicePixelRatio || 1, MOVIL() ? 1.5 : 2)});
   const vestido = SimMapa.vestir(m, {c:corte, laminas, sobre:"sat", pintura:{"raster-saturation":-.12}});
-  window.simQ = {m, ir, get t(){ return t; }, get nb(){ return NB; }, ponCine, pausa:() => reproducir(false), objetivo, pose};   // tests / console
+  window.simQ = {m, ir, get t(){ return t; }, get nb(){ return NB; }, ponCine, pausa:() => reproducir(false), avanza:s => { seg += s; m.triggerRepaint(); }, objetivo, pose};   // tests / console
   m.addControl(new maplibregl.NavigationControl({visualizePitch:true}), "top-right"); m.addControl(new maplibregl.ScaleControl({unit:"metric"}), "bottom-right");
   const rotulo = (x, lo, la, k) => { const el = document.createElement("div"); el.className = "lug " + (k || ""); el.textContent = x; SimMapa.marca(new maplibregl.Marker({element:el, anchor:"bottom", opacityWhenCovered:.9}).setLngLat([lo, la]).addTo(m)); return el; };
   for (const [x, lo, la, k] of LUG) { const el = rotulo(x, lo, la, k); if (k === "r") { const z = () => el.style.display = m.getZoom() >= 12.8 ? "" : "none"; m.on("zoom", z); z(); } }
@@ -356,16 +365,15 @@ function controles(){
   const js = n => fetch(DIR + n + ".json" + VER).then(r => { if (!r.ok) throw new Error(n + " " + r.status); return r.json(); });
   SimMapa.carga($("#carga")); SimMapa.relieve(DIR); const [laminas, corte] = [SimMapa.foto(LAMINAS()), js("corte")];
   const nub = SimNubes.cargar(DIR).then(n => NB = n).catch(e => console.warn("Nubes", e));
-  let Z; [I, DI, S2, K, C, TR, A, Z] = await Promise.all([js("ideam"), js("diaria"), js("s2"), js("masa"), js("contexto"), js("trazo"), png(DIR + "masa.png" + VER), png(DIR + "relieve.png" + VER)]); await nub;
+  let Z; [I, DI, S2, K, C, TR, A, RU, Z] = await Promise.all([js("ideam"), js("diaria"), js("s2"), js("masa"), js("contexto"), js("trazo"), png(DIR + "masa.png" + VER), png(DIR + "ruta.png" + VER), png(DIR + "relieve.png" + VER)]); await nub;
   const o = maplibregl.MercatorCoordinate.fromLngLat(CENTRO); O = [o.x, o.y]; UZ = o.meterInMercatorCoordinateUnits(); armarMalla(Z);
-  const l = []; for (let i = 0; i < A.length; i += 4) { const v = A[i] * 256 + A[i + 1]; if (v) l.push(v); } LLEG = Uint16Array.from(l).sort();
   EDI = [["destruidos", 1], ["posibles", 0]].flatMap(([k, d]) => TR.sertit[k].map(([x, y]) => { const h = llega(x, y); return {x, y, d, t:h ?? FIN, s:h == null}; }));
   if (NB?.cm) for (let h = 0; h < FIN / 60; h++) CMH.push([0, 30].reduce((s, q) => s + (NB.cm.mm(NB.cm.cual(utc(h * 60 + q)), CENTRO[1], CENTRO[0]) || 0) / 2, 0));
   for (const l of lineas(TR.sertit.vias_destruidas)) for (let i = 1; i < l.length; i++) VD += metros(l[i - 1], l[i]);
   textos(); controles(); await mapa(await laminas, SimMapa.corte(await corte)); dib(); const p = new URLSearchParams(location.search); ir(clamp(+p.get("t") || 0, 0, FIN));
   SimMapa.alCambiar(() => { verCapas(); pintar(true); });
   SimMapa.botones({ev:"rosas-2023", titulo:"Deslizamiento de Rosas, Cauca, enero de 2023", en:$("#tl .row"), estado:() => ({t}), alQuitar:() => { ponCine(false); marcarVista(null); }});
-  await SimMapa.quieto(); $("#carga").classList.add("fin"); SimMapa.adelantar([VISTAS.ladera, VISTAS.via, VISTAS.quebrada].map(pose));
+  await SimMapa.quieto(); $("#carga").classList.add("fin"); SimMapa.adelantar([VISTAS.ladera, VISTAS.quebrada, VISTAS.corona].map(pose));
   if (!p.has("t") && !CALMA && !play && t === 0) reproducir(true);
 })().catch(e => { console.error(e); $("#carga").textContent = "No se pudo cargar la simulación. Revise la conexión y vuelva a cargar la página."; });
 })();
