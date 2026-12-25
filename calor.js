@@ -34,14 +34,19 @@
     [F2C(90), "#f57c00", "Precaución extrema", "calambres y agotamiento posibles con actividad prolongada"], [F2C(80), "#fbc02d", "Precaución", "fatiga con exposición y actividad prolongadas"], [-99, null, "Normal", ""]];
   const nivel = hi => NIV.find(n => hi >= n[0]);
 
+  // The point of each municipio is its cabecera (DANE, same file as "Hora por hora"), not the centre of its area: in the mountain
+  // municipios the centre lies far higher and the forecast there is up to 10 °C cooler than in the town. No file, no layer.
+  let SEDES = null;
+  const sedes = async () => SEDES ||= await (await fetch("data/horas-ideam-lugares.json")).json();
+
   let FC = null, FC_AT = 0, FC_P = null;
   // one request shared by both layers
-  function forecast(mun){
+  function forecast(){
     if (FC && Date.now() - FC_AT < 55 * 6e4) return Promise.resolve(FC);
-    return FC_P ||= pedir(mun).finally(() => { FC_P = null; });
+    return FC_P ||= pedir().finally(() => { FC_P = null; });
   }
-  async function pedir(mun){
-    const names = Object.keys(mun), WB = "wet_bulb_temperature_2m";
+  async function pedir(){
+    const mun = await sedes(), names = Object.keys(mun), WB = "wet_bulb_temperature_2m";
     const u = `${OM}?latitude=${names.map(n => mun[n][0]).join(",")}&longitude=${names.map(n => mun[n][1]).join(",")}`
       + "&forecast_days=7&timezone=America%2FBogota&hourly=temperature_2m,relative_humidity_2m,apparent_temperature";
     let j = [].concat(await (await fetch(`${u},${WB}`)).json());
@@ -68,7 +73,7 @@
     return best && bd < 40 ? {...best, km:bd} : null;
   }
 
-  // opt: box, munFeatures, mun ({name: [lat, lon, people]}), stations() -> [{name, lat, lon, temp, hum, last}], infoBtn
+  // opt: box, munFeatures, stations() -> [{name, lat, lon, temp, hum, last}], infoBtn
   function layer(map, opt = {}){
     GoesProd.css();
     if (!map.getPane("calor")) { map.createPane("calor"); map.getPane("calor").style.zIndex = 390; map.getPane("calor").style.pointerEvents = "none"; }
@@ -89,7 +94,7 @@
     async function paintMun(){
       const sum = box.querySelector(".gpsum");
       try {
-        const fc = await forecast(opt.mun), d = days()[st.day], hot = [];
+        const fc = await forecast(), d = days()[st.day], hot = [];
         munL.eachLayer(l => { const n = l.feature.properties.n, x = fc[n]?.[d], nv = x ? nivel(x.hi) : null;
           l.setStyle({fillColor:nv?.[1] || "#ccc", fillOpacity:nv?.[1] ? .5 : .05, color:nv?.[1] || "#555", weight:nv?.[1] ? 1 : .6});
           l.bindPopup(() => popup(n, fc[n], d), {maxWidth:300});
@@ -98,12 +103,12 @@
         const peligro = hot.filter(([, x]) => x.hi >= NIV[1][0]);
         sum.innerHTML = (peligro.length ? `<b style="color:#d32f2f">⚠ Peligro por calor (índice ≥ ${fmt(NIV[1][0], 1)} °C)</b> en ${peligro.length} municipio(s): ${peligro.map(([n, x]) => `${esc(n)} ${fmt(x.hi, 0)} °C`).join(", ")}.<br>` : `Ningún municipio llega a ${fmt(NIV[1][0], 1)} °C de índice de calor (Peligro) ese día.<br>`)
           + (hot.length > peligro.length ? `Precaución extrema (${fmt(NIV[2][0], 1)}–${fmt(NIV[1][0], 1)} °C): ${hot.filter(([, x]) => x.hi < NIV[1][0]).slice(0, 12).map(([n, x]) => `${esc(n)} ${fmt(x.hi, 0)}`).join(", ")}${hot.length - peligro.length > 12 ? "…" : ""}.<br>` : "")
-          + `<span class="sub">Máximo del día del pronóstico Open-Meteo (${p2(new Date(FC_AT).getHours())}:${p2(new Date(FC_AT).getMinutes())}). Toque un municipio para ver la hora, la sensación térmica y la estación más cercana.</span>`;
+          + `<span class="sub">Máximo del día del pronóstico Open-Meteo en la cabecera de cada municipio (${p2(new Date(FC_AT).getHours())}:${p2(new Date(FC_AT).getMinutes())}). Toque un municipio para ver la hora, la sensación térmica y la estación más cercana.</span>`;
       } catch (e) { sum.textContent = "No se pudo cargar el pronóstico de temperatura de Open-Meteo."; }
     }
     function popup(n, days, d){
       const x = days?.[d]; if (!x) return `<b>${esc(n)}</b><br>Sin pronóstico.`;
-      const nv = nivel(x.hi), c = opt.mun[n], s = c ? nearestStation(opt.stations?.(), c[0], c[1]) : null;
+      const nv = nivel(x.hi), c = SEDES?.[n], s = c ? nearestStation(opt.stations?.(), c[0], c[1]) : null;
       const shi = s ? heatIndex(s.temp, s.hum) : null, sn = shi != null ? nivel(shi) : null;
       const semana = Object.entries(days).slice(0, 7).map(([k, v]) => `<span style="color:${nivel(v.hi)[1] || "inherit"}">${k.slice(8)}: ${fmt(v.hi, 0)}</span>`).join(" · ");
       return `<div class="gppop"><b>${esc(n)}</b> · ${dayLabel(d, days ? Object.keys(days).indexOf(d) : 0)}<br>`
@@ -124,7 +129,7 @@
   const banda = v => BANDAS.find(b => v >= b[0]);
   const QUE = `Es la temperatura más baja a la que el aire puede enfriar una superficie mojada, como la piel con sudor. <b>Mientras más alta, menos alivia sudar.</b>`;
 
-  // opt: box, munFeatures, mun, infoBtn
+  // opt: box, munFeatures, infoBtn
   function bulbo(map, opt = {}){
     GoesProd.css();
     const g = L.layerGroup(), box = opt.box, st = {day:0};
@@ -143,7 +148,7 @@
     async function paint(){
       const sum = box.querySelector(".gpsum");
       try {
-        const fc = await forecast(opt.mun), d = dayKeys()[st.day], vs = [];
+        const fc = await forecast(), d = dayKeys()[st.day], vs = [];
         munL.eachLayer(l => { const n = l.feature.properties.n, x = fc[n]?.[d], b = x?.wb != null ? banda(x.wb) : null;
           l.setStyle({fillColor:b?.[1] || "#ccc", fillOpacity:b ? .6 : .05, color:"#555", weight:.8});
           l.bindPopup(() => popup(n, fc[n], d), {maxWidth:Math.min(300, map.getSize().x - 120), autoPanPaddingTopLeft:[56, 62]});
