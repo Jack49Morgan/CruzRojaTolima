@@ -13,10 +13,17 @@ D = json.load(open(cj)); lon0, lat0 = D["o"]; h0 = D["h0"]
 import math
 KX, KY = 111320 * math.cos(math.radians(lat0)), 110574
 tr = Transformer.from_crs(3116, 4326, always_xy=True)
-def num(v, cap=13):
-    try: f = float(v)
-    except Exception: return None
-    return f / 10 if f >= cap else f
+def num(v):
+    # the export dropped the decimal point: "6" = 6 m, "65" = 6,5 m, "125" = 12,5 m, "325" = 3,25 m, "1025" = 10,25 m.
+    # Two digits below 13 stay whole metres ("12" = 12 m); three digits starting with 1 are 10-19,9 m, any other
+    # three digits have two decimals (a 32,5 m ocobo does not exist, a 3,25 m one does).
+    v = (v or "").strip()
+    if not v.isdigit(): return None
+    f = float(v); n = len(v)
+    if n == 1: return f
+    if n == 2: return f if f < 13 else f / 10
+    if n == 3: return f / 10 if v[0] == "1" else f / 100
+    return f / 10 ** (n - 2)
 # shape: 0 round crown, 1 wide umbrella crown, 2 cone (pines, cypress), 3 columnar (araucaria), 4 tall palm (one trunk and a
 # star of fronds), 5 clump palm (fronds from the ground), 6 shrub. tone: 0 dark, 1 mid, 2 light, 3 blue-green
 SOMBRILLA = ("Saman", "Ocobo", "Vainillo", "Almendro", "Acacio", "Cachimbo", "Cambulo", "Tulipan", "Gualanday", "Caracoli",
@@ -46,7 +53,9 @@ for t in json.load(open(censo)):
     except Exception: continue
     lo, la = tr.transform(X, Y); ex, ny = (lo - lon0) * KX, (la - lat0) * KY
     alt = num(t.get("altura_total")) or 5; fus = num(t.get("altura_fuste")) or min(2, alt / 3); cop = num(t.get("diametro_copa")) or 3
-    alt = min(max(alt, .8), 32); fus = min(max(fus, .2), alt * .8); cop = min(max(cop, .8), 22)
+    if fus > alt and fus / 10 >= .2: fus /= 10          # a trunk taller than the tree: one more lost decimal
+    if cop > alt * 2.5 + 2 and cop / 10 >= .8: cop /= 10
+    alt = min(max(alt, .8), 28); fus = min(max(fus, .2), alt * .7); cop = min(max(cop, .8), 18)
     nom = t.get("nom_comun") or ""; f = forma(nom, t.get("habito_creciemiento") or "", alt)
     tono = 3 if f in (2, 3) else 0 if nom.startswith(OSCURO) else 2 if nom.startswith(CLARO) else 1
     if t.get("densidad_follaje") == "Ralo": cop *= .85

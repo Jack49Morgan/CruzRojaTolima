@@ -14,13 +14,13 @@
      Lo "vivo": el sol y las sombras a la hora real (o la que elija), la noche con luces, y la lluvia y el viento actuales
      de Open-Meteo. -->
 <link rel="preload" href="vendor/maplibre-gl-5.24.1/maplibre-gl.js" as="script">
-<link rel="preload" href="data/ibague-vivo/ciudad.json?v=2026-12-24a" as="fetch" crossorigin>
-<link rel="preload" href="data/ibague-vivo/b/indice.json?v=2026-12-24a" as="fetch" crossorigin>
+<link rel="preload" href="data/ibague-vivo/ciudad.json?v=2026-12-25g" as="fetch" crossorigin>
+<link rel="preload" href="data/ibague-vivo/b/indice.json?v=2026-12-25g" as="fetch" crossorigin>
 <link rel="stylesheet" href="vendor/maplibre-gl-5.24.1/maplibre-gl.css">
 <script src="vendor/supabase-2.118.0.min.js"></script>
 <script src="incstore.js?v=45"></script>
 <script src="relieve.js?v=3"></script>
-<script src="ivciudad.js?v=2026-12-24a"></script>
+<script src="ivciudad.js?v=2026-12-25g"></script>
 <style>
 :root{--red:#c8102e; --navy:#0b2a5b; --sans:system-ui,-apple-system,"Segoe UI",sans-serif}
 *{box-sizing:border-box} [hidden]{display:none!important}
@@ -29,16 +29,17 @@ html,body{margin:0;height:100%;background:#d9d2c5;font:14px/1.35 var(--sans);col
 #rain{position:fixed;inset:0;pointer-events:none;z-index:2}
 #stars{position:fixed;inset:0;pointer-events:none;z-index:1;mix-blend-mode:screen;opacity:0;transition:opacity 2s}
 /* 📷 miniatura (tilt-shift): the top and bottom of the view are blurred, so the city looks like a toy model on a table */
-#map canvas{filter:saturate(1.06) contrast(1.05) sepia(.05)}
+/* no CSS filter on the map canvas: a filter re-processes the whole canvas every frame (the colour grade is in the shaders) */
 /* Living DC look: a soft dark vignette at the corners */
 #vin{position:fixed;inset:0;pointer-events:none;z-index:1;background:radial-gradient(ellipse 75% 70% at 50% 50%,rgba(40,32,24,0) 55%,rgba(40,32,24,.32))}
-body.noche #map canvas{filter:none}
 .ts{position:fixed;left:0;right:0;pointer-events:none;z-index:1;backdrop-filter:blur(2.5px);-webkit-backdrop-filter:blur(2.5px)}
 #ts1{top:0;height:34%;mask-image:linear-gradient(#000,transparent);-webkit-mask-image:linear-gradient(#000,transparent)}
 #ts2{bottom:0;height:16%;backdrop-filter:blur(1.2px);-webkit-backdrop-filter:blur(1.2px);mask-image:linear-gradient(transparent,#000);-webkit-mask-image:linear-gradient(transparent,#000)}
 body.sints .ts{display:none}
+/* blur is costly every frame: only while the camera stands still (Living DC also only shows depth of field at rest) */
+body.mueve .ts{backdrop-filter:none;-webkit-backdrop-filter:none}
 #night{position:fixed;inset:0;pointer-events:none;z-index:1;background:radial-gradient(ellipse at 50% 30%,rgba(30,24,70,0),rgba(14,10,40,.45));opacity:0;transition:opacity 1.2s}
-.card{position:fixed;z-index:3;background:rgba(255,255,255,.88);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-radius:12px;box-shadow:0 2px 14px rgba(0,0,0,.18);padding:10px 12px}
+.card{position:fixed;z-index:3;background:rgba(255,255,255,.95);border-radius:12px;box-shadow:0 2px 14px rgba(0,0,0,.18);padding:10px 12px}
 #hud{left:max(10px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));max-width:min(330px,calc(100vw - 20px))}
 #hud h1{margin:0;font:600 19px/1.1 Georgia,"Times New Roman",serif}
 #hud .sub{font-size:12px;color:#55605c;margin:2px 0 8px}
@@ -80,7 +81,7 @@ body.noche .btn{background:#2a3350;color:#e8ecf4;border-color:#46507a}
 const T0 = performance.now();
 // the browser may keep an old copy of this page (GitHub Pages lets it cache 10 min): compare with the server's copy and,
 // if this one is older, reload once (Jack 2026-12-17: "no recarga"). Change VER on every change of the page or its data.
-const VER = "2026-12-24a";
+const VER = "2026-12-25g";
 if (location.protocol === "https:") fetch(location.pathname, {cache:"no-store"}).then(r => r.text()).then(t => {
   const v = (t.match(/const VER = "([^"]+)"/) || [])[1];
   if (v && v !== VER && sessionStorage.getItem("ivRecarga") !== v) { sessionStorage.setItem("ivRecarga", v); location.reload(); }
@@ -140,6 +141,20 @@ let suelo = "pint";
 const SUELO_C = {dia:{calle:"#8f8b84", lote:["#cdc5b3", "#c9c1ae", "#d2cab8", "#c6bfae"], parque:"#a3b57c", verde:"#adbb85", bosque:"#869b68", agua:"#5f8e99", acera:"#bdb5a6"},
   noche:{calle:"#2a2118", lote:["#2c2824", "#2a2622", "#2e2a26", "#28241f"], parque:"#1c261b", verde:"#1e281c", bosque:"#141e14", agua:"#14202c", acera:"#3a3229"}};
 // the lots come in from zoom 14 (lighter far view): below it the urban area is plain light ground, above it asphalt between the lots
+// Plaza de Bolívar paving as in Jack's aerial photo: round centre with the statue, a ring path, paths to the corners and
+// the middle of each side; the beds between them stay green. Streets run 56° off east here.
+function plazaBolivar() {
+  const C = [-75.24303, 4.44467], KX = 111000 * Math.cos(C[1] * Math.PI / 180), KY = 110600, R0 = 56.1 * Math.PI / 180;
+  const ll = (u, v) => { const x = u * Math.cos(R0) - v * Math.sin(R0), y = u * Math.sin(R0) + v * Math.cos(R0); return [C[0] + x / KX, C[1] + y / KY]; };
+  const anillo = (r1, r2) => { const a = [], b = []; for (let i = 0; i <= 48; i++) { const t = i / 48 * 2 * Math.PI; a.push(ll(r2 * Math.cos(t), r2 * Math.sin(t))); b.push(ll(r1 * Math.cos(t), r1 * Math.sin(t))); } return r1 ? [a, b.reverse()] : [a]; };
+  const senda = (ang, r1, r2, w) => { const c = Math.cos(ang), s = Math.sin(ang), n = [-s * w / 2, c * w / 2];
+    return [[ll(c * r1 + n[0], s * r1 + n[1]), ll(c * r2 + n[0], s * r2 + n[1]), ll(c * r2 - n[0], s * r2 - n[1]), ll(c * r1 - n[0], s * r1 - n[1]), ll(c * r1 + n[0], s * r1 + n[1])]]; };
+  const f = [anillo(0, 10), anillo(19, 23)];
+  for (let k = 0; k < 8; k++) f.push(senda(k * Math.PI / 4, 9, k % 2 ? 62 : 44, k % 2 ? 4 : 3.4));
+  const fc = {type:"FeatureCollection", features:f.map(c => ({type:"Feature", properties:{}, geometry:{type:"Polygon", coordinates:c}}))};
+  m.addSource("plaza", {type:"geojson", data:fc});
+  m.addLayer({id:"plaza", type:"fill", source:"plaza", minzoom:15, paint:{"fill-color":"#ddd5c6", "fill-antialias":true}});
+}
 function urbanoColor(P){ return ["step", ["zoom"], P.lote[0], 14, P.calle]; }
 function sueloColor(P){ return ["match", ["get", "k"], "lote", ["match", ["get", "v"], 0, P.lote[0], 1, P.lote[1], 2, P.lote[2], P.lote[3]],
   "parque", P.parque, "verde", P.verde, "bosque", P.bosque, "agua", P.agua, P.lote[0]]; }
@@ -174,7 +189,8 @@ function aplicarHora(){
   m.setPaintProperty("relieve", "hillshade-shadow-color", noche ? "#04060e" : "#16300d"); m.setPaintProperty("relieve", "hillshade-highlight-color", noche ? "#232c4a" : "#b5d17c");
   m.setPaintProperty("relieve", "hillshade-accent-color", noche ? "#070a16" : "#2c4d1c"); m.setPaintProperty("relieve", "hillshade-illumination-direction", (s.az + 180) % 360);
   // 💡 night: warm sodium street lights along every street, like the city seen from the hills
-  m.setPaintProperty("luces", "line-opacity", noche ? .95 : crep ? .3 : 0); m.setPaintProperty("luces2", "line-opacity", noche ? .85 : crep ? .2 : 0); m.setPaintProperty("calles-n", "text-color", noche ? "#ffe3b8" : "#2f3430");
+  m.setPaintProperty("luces", "line-opacity", noche ? .95 : crep ? .3 : 0); m.setPaintProperty("luces2", "line-opacity", noche ? .85 : crep ? .2 : 0);
+  for (const id of ["luces", "luces2"]) m.setLayoutProperty(id, "visibility", noche || crep ? "visible" : "none");   // an invisible layer still costs m.setPaintProperty("calles-n", "text-color", noche ? "#ffe3b8" : "#2f3430");
   m.setPaintProperty("calles-n", "text-halo-color", noche ? "#20160c" : "rgba(255,255,255,.85)");
   for (const id of ["osm", "orto"]) {
     m.setPaintProperty(id, "raster-saturation", id === "orto" ? (noche ? -.6 : .25) : P.sat);
@@ -221,7 +237,9 @@ function lluvia(){
   if (cv.width !== innerWidth * dpr) { cv.width = innerWidth * dpr; cv.height = innerHeight * dpr; }
   const mm = lluviaSim ? 12 : (clima?.precipitation || 0), n = Math.min(900, Math.round(mm * 70));
   while (gotas.length < n) gotas.push({x:Math.random() * cv.width, y:Math.random() * cv.height, v:.7 + Math.random() * .6});
-  gotas.length = n; cx.clearRect(0, 0, cv.width, cv.height);
+  // with no rain, leave the canvas alone: clearing a full-screen canvas every frame makes the browser recomposite the map
+  if (!n && !gotas.length && cv.limpio) { if (giro && m) m.setBearing(m.getBearing() + .06); requestAnimationFrame(lluvia); return; }
+  gotas.length = n; cx.clearRect(0, 0, cv.width, cv.height); cv.limpio = !n;
   if (n) {
     const viento = (clima?.wind_speed_10m || 5) / 30, dx = Math.sin(((clima?.wind_direction_10m || 90) + 180) * Math.PI / 180) * viento * 6 * dpr;
     cx.strokeStyle = document.body.classList.contains("noche") ? "rgba(190,205,255,.45)" : "rgba(90,110,140,.42)"; cx.lineWidth = dpr; cx.beginPath();
@@ -237,7 +255,7 @@ async function abrir(){
   await mlP;
   const base = location.href.replace(/[?#].*$/, "").replace(/[^/]*$/, "");
   m = new maplibregl.Map({container:"map", center:[-75.2424, 4.4447], zoom:16.4, pitch:55, bearing:-25, maxPitch:80, minZoom:12, attributionControl:false,
-    maxBounds:[[-75.40, 4.33], [-75.05, 4.55]], canvasContextAttributes:{antialias:true},
+    maxBounds:[[-75.40, 4.33], [-75.05, 4.55]], canvasContextAttributes:{antialias:(devicePixelRatio || 1) < 1.5, powerPreference:"high-performance"}, pixelRatio:Math.min(devicePixelRatio || 1, 1.5),
     style:{version:8, glyphs:base + "vendor/glyphs/{fontstack}/{range}.pbf", sources:{
       osm:{type:"raster", tiles:["https://tile.openstreetmap.org/{z}/{x}/{y}.png"], tileSize:256, maxzoom:19},
       // ortofoto urbana 2025 de la Alcaldía (Falcon; CORS abierto; ruta Z{z}/{y}/{x}); 18 basta y carga rápido
@@ -248,6 +266,9 @@ async function abrir(){
   const C = await ciudadP;
   await new Promise(ok => m.loaded() ? ok() : m.once("load", ok));
   m.setTerrain({source:"dem", exaggeration:1});
+  // MapLibre keeps the ground of at most 30 terrain tiles drawn as textures; a low street-level view (tilted past ~68°) shows
+  // more, so every frame redrew all of them (measured 5× the frame time). Room for 96 (512² each, ~100 MB of GPU memory at most).
+  m.on("render", () => { const rt = m.painter?.renderToTexture; if (rt?.pool && rt.pool._size < 96) rt.pool._size = 96; });
   const mundo = {type:"Feature", geometry:{type:"Polygon", coordinates:[[[-76, 3.8], [-74.5, 3.8], [-74.5, 5], [-76, 5], [-76, 3.8]]]}};
   const urbano = {type:"FeatureCollection", features:C.comunas.map(c => ({type:"Feature", properties:{n:c.n}, geometry:c.g}))};
   // 🌄 mountains: green fill + hillshade of the same relief; the urban area on top (asphalt = streets between the lots)
@@ -268,18 +289,19 @@ async function abrir(){
   m.addLayer({id:"aceras", type:"line", source:"suelo", "source-layer":"suelo", minzoom:14, filter:["==", ["get", "k"], "lote"], paint:{"line-color":SUELO_C.dia.acera, "line-width":["interpolate", ["linear"], ["zoom"], 15, .3, 18, 1.6]}});
   // 🌸 fallen petals, draped on the terrain like the ground paint (so they lie exactly on it)
   const pc = ["match", ["get", "g"]]; for (let g = 1; g <= 11; g++) pc.push(g, `rgb(${IVCiudad.floracion(g).c.join(",")})`); pc.push("#e576b8");
+  plazaBolivar();
   m.addLayer({id:"petalos", type:"circle", source:"suelo", "source-layer":"petalos", minzoom:16, paint:{"circle-color":pc, "circle-pitch-alignment":"map", "circle-pitch-scale":"map",
     "circle-radius":["interpolate", ["exponential", 2], ["zoom"], 16, .35, 20, 5.5], "circle-opacity":0, "circle-blur":.3}});
   m.addLayer({id:"borde", type:"line", source:"urbano", paint:{"line-color":"#c8102e", "line-width":1.2, "line-opacity":.35, "line-dasharray":[3, 2]}});
   // 🛣️ street names (Nomenclatura vial, MIVUC) + night street lights along them
   m.addSource("calles", {type:"geojson", data:DAT + "calles.json?v=" + VER});
   // street lights: rows of points along each street (warm sodium + some white LED), as in the city seen at night
-  m.addLayer({id:"luces", type:"line", source:"calles", layout:{"line-cap":"round", "line-join":"round"},
+  m.addLayer({id:"luces", type:"line", source:"calles",
     paint:{"line-color":"#ffb25e", "line-width":["interpolate", ["linear"], ["zoom"], 12, 1.4, 16, 3.2, 19, 7], "line-blur":["interpolate", ["linear"], ["zoom"], 12, .6, 18, 3],
-      "line-dasharray":[0, 3.2], "line-opacity":0}});
-  m.addLayer({id:"luces2", type:"line", source:"calles", layout:{"line-cap":"round", "line-join":"round"},
-    paint:{"line-color":"#f4f1ff", "line-width":["interpolate", ["linear"], ["zoom"], 12, .9, 16, 2.2, 19, 5], "line-blur":.6, "line-dasharray":[0, 9], "line-opacity":0}});
-  m.addLayer({id:"dir-linea", type:"line", source:"calles", filter:["==", ["get", "n"], ""], paint:{"line-color":"#c8102e", "line-width":5, "line-opacity":.8}});
+      "line-dasharray":[0, 3.2], "line-opacity":0}, layout:{visibility:"none", "line-cap":"round", "line-join":"round"}});
+  m.addLayer({id:"luces2", type:"line", source:"calles",
+    paint:{"line-color":"#f4f1ff", "line-width":["interpolate", ["linear"], ["zoom"], 12, .9, 16, 2.2, 19, 5], "line-blur":.6, "line-dasharray":[0, 9], "line-opacity":0}, layout:{visibility:"none", "line-cap":"round", "line-join":"round"}});
+  m.addLayer({id:"dir-linea", type:"line", source:"calles", filter:["==", ["get", "n"], ""], layout:{visibility:"none"}, paint:{"line-color":"#c8102e", "line-width":5, "line-opacity":.8}});
   m.addLayer({id:"calles-n", type:"symbol", source:"calles", minzoom:16,
     layout:{"symbol-placement":"line", "text-field":["get", "n"], "text-font":["Open Sans Semibold"], "text-size":["interpolate", ["linear"], ["zoom"], 16, 10, 19, 14],
       "text-letter-spacing":.04, "symbol-spacing":260, "text-max-angle":35, "text-pitch-alignment":"viewport"},
@@ -291,8 +313,18 @@ async function abrir(){
   const contar = () => { if (!tot) return; const e = IVCiudad.estado();
     $("#t_carga").textContent = (e.bajando ? `cargando ${e.bajando} sector${e.bajando > 1 ? "es" : ""}… · ` : listo ? "" : "") + `${tot.edificios.toLocaleString("es-CO")} edificios · ${tot.arboles.toLocaleString("es-CO")} árboles del censo`; };
   m.on("move", (() => { let t = 0; return () => { const n = performance.now(); if (n - t > 120) { t = n; horizonteEstrellas(); } }; })());
+  // ?fps=1 shows frames per second while the map moves (to compare speed on Jack's Mac)
+  if (/[?&]fps=1/.test(location.search)) { const d = document.createElement("div"); d.className = "card"; d.style.cssText = "right:10px;top:10px;font:600 13px system-ui;padding:4px 8px";
+    document.body.append(d); let n = 0, t0 = performance.now(); m.on("render", () => { n++; const t = performance.now(); if (t - t0 > 1000) { d.textContent = Math.round(n * 1000 / (t - t0)) + " fps"; n = 0; t0 = t; } }); }
+  let tQuieto; m.on("movestart", () => { clearTimeout(tQuieto); document.body.classList.add("mueve"); });
+  m.on("moveend", () => { clearTimeout(tQuieto); tQuieto = setTimeout(() => document.body.classList.remove("mueve"), 300); });
   m.on("moveend", () => requestAnimationFrame(horizonteEstrellas)); m.on("idle", horizonteEstrellas);
-  tot = await IVCiudad.iniciar(m, base + DAT + "b/", VER, "luces", contar); contar();
+  // petals are circles, which MapLibre draws in 3D, not into the terrain texture: between draped layers they split the
+  // terrain texture in two passes over every tile (measured 4× the frame time), so they go after all draped layers
+  m.moveLayer("petalos", "calles-n");
+  // the buildings go after every layer draped on the terrain: a draped layer after a 3D layer starts a second
+  // render-to-texture pass over every terrain tile (measured: 3.6× the frame time up close)
+  tot = await IVCiudad.iniciar(m, base + DAT + "b/", VER, "calles-n", contar); contar();
   const espera = () => IVCiudad.estado().bajando ? m.once("idle", espera) : (listo = true, console.log("ivlista", performance.now() - T0), $("#t_carga").textContent = `lista en ${((performance.now() - T0) / 1000).toFixed(1)} s · ${tot.edificios.toLocaleString("es-CO")} edificios · ${tot.arboles.toLocaleString("es-CO")} árboles del censo`);
   m.once("idle", espera);
 }
@@ -319,7 +351,7 @@ async function buscarDir(){
   const lineas = nombre => CALLES.filter(f => f.properties.n.toLowerCase() === nombre.toLowerCase()).flatMap(f => f.geometry.type === "MultiLineString" ? f.geometry.coordinates : [f.geometry.coordinates]);
   const nom = `${q.tipo} ${q.n}`, A = lineas(nom);
   if (!A.length) { out.textContent = `No encontré la ${nom} en la nomenclatura vial de la Alcaldía.`; return; }
-  m.setFilter("dir-linea", ["==", ["get", "n"], nom]);
+  m.setFilter("dir-linea", ["==", ["get", "n"], nom]); m.setLayoutProperty("dir-linea", "visibility", "visible");
   let punto = null, txt = nom;
   if (q.cruce) {
     const otros = q.tipo === "Calle" ? ["Carrera", "Transversal", "Diagonal", "Avenida"] : q.tipo === "Carrera" ? ["Calle", "Diagonal", "Transversal", "Avenida"] : ["Calle", "Carrera", "Diagonal", "Transversal"];
