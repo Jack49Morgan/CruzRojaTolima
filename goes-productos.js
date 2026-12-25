@@ -1,6 +1,6 @@
 // GOES-19 (GOES East) products over Tolima from NOAA, shown as NOAA publishes them: cloud-top height (ACHA) and phase
 // (ACTP), water vapour bands 8/9/10 (CMIP), total precipitable water (TPW), CAPE and lifted index (DSI), land surface
-// temperature (LST, hourly) and GLM lightning. Only official products: nothing is estimated or combined here
+// temperature (LST, hourly), rain rate (Enterprise Rainfall Rate) and GLM lightning. Only official products: nothing is estimated or combined here
 // (Jack 2026-12-20: "we have to always show official info, we can't make things up or improvise models").
 // Data: grayscale PNGs on a 0.02° lat/lon grid + index.json, made by tools/goes_productos.py:
 //   live (GOES-19): .github/workflows/goes-productos.yml every 5 min on the branch goes-datos (last 24 h, every 10 min)
@@ -24,8 +24,11 @@
   const bins = list => list.map(([min, color, t]) => ({min, color, t: t || ""}));
   const WVTXT = " No muestra el suelo sino la humedad del aire: blanco y azul = aire húmedo o nubes altas; naranja y café = aire seco. Se ve también donde no hay nubes. Es la imagen de la banda tal como la publica NOAA (producto CMIP), solo con una escala de colores.";
   const P = {
-    // RRQPE: NOAA's rain-rate product. Only where the file still exists (GOES-16, 2021: Simulación). NOAA retired the open
-    // version on 2 Nov 2026, so the live tablero has no rain-rate layer (the page does not estimate one).
+    // Rain rate, live: NOAA's Enterprise Rainfall Rate, official replacement of the RRQPE below. Same classes as the
+    // drops of the 3D view (gotas3d.js CLASES), in stronger colours: the light blues there look like rivers on the IGAC base map.
+    tasa:{n:"🌧️ Lluvia por satélite cada 10 min", u:"mm/h", src:["rr2"], bins:bins([[0.5, "#3d9bff", "0,5–2"], [2, "#1764e0", "2–5"], [5, "#2b2bb0", "5–10"], [10, "#7a1fc2", "10–20"], [20, "#c2189a", "20–40"], [40, "#e8262a", "40 o más"]]),
+      prod:"ABI-L2-FLDK-RRQPE-AWIPS (Enterprise Rainfall Rate)", txt:"Qué tan fuerte llueve en cada punto, en mm por hora, según la estimación de NOAA desde el satélite (píxel de 2 km, cada 10 min). Sin color = menos de 0,5 mm/h. No es una medición en el suelo: puede fallar o correrse unos kilómetros, sobre todo en la montaña y con nubes bajas. Compárela con las estaciones."},
+    // RRQPE: NOAA's older rain-rate product, retired on 2 Nov 2026. Only for GOES-16 in 2021 (Simulación).
     lluvia:{n:"🌧️ Tasa de lluvia (RRQPE)", u:"mm/h", src:["rr"], bins:bins([[0.5, "#bfe3ff", "0,5–2"], [2, "#6fb6f2", "2–5"], [5, "#2f7fd0", "5–10"], [10, "#1b3fa0", "10–20"], [20, "#7a2aa8", "20–40"], [40, "#d01c8b", "> 40"]]),
       prod:"ABI-L2-RRQPEF", txt:"Tasa de lluvia por hora del producto RRQPE de NOAA (píxel de 2 km), tal como lo publicó NOAA."},
     ht:{n:"☁️ Altura de la cima de las nubes", u:"km", src:["ht"], bins:bins([[0.1, "#c9c9c9", "< 3 bajas"], [3, "#9ecae1", "3–6 medias"], [6, "#4292c6", "6–9"], [9, "#fdd835", "9–12 altas"], [12, "#fb8c00", "12–15"], [15, "#d81b60", "> 15"]]),
@@ -50,7 +53,7 @@
       txt:"Destellos de rayo detectados por el sensor GLM del GOES-19 en los 30 minutos hasta la hora elegida (más tenue = más antiguo)."},
   };
   // the tablero's GOES layers, in this order
-  const ORDER = ["ht", "ph", "w8", "w9", "w10", "tpw", "cape", "li", "lst", "rayos"];
+  const ORDER = ["tasa", "ht", "ph", "w8", "w9", "w10", "tpw", "cape", "li", "lst", "rayos"];
   const WV_STOPS = [[195, [0, 60, 130]], [215, [30, 140, 200]], [228, [120, 200, 230]], [238, [245, 245, 245]], [246, [170, 170, 170]], [252, [140, 100, 60]], [262, [215, 120, 40]], [275, [120, 50, 0]]];
   function wvColor(tb){ if (tb <= WV_STOPS[0][0]) return WV_STOPS[0][1];
     for (let i = 1; i < WV_STOPS.length; i++) if (tb <= WV_STOPS[i][0]) { const [t0, c0] = WV_STOPS[i - 1], [t1, c1] = WV_STOPS[i], f = (tb - t0) / (t1 - t0); return c0.map((c, k) => Math.round(c + (c1[k] - c) * f)); }
@@ -136,6 +139,8 @@
       let best = NaN; for (const dr of [-1, 0, 1]) for (const dc of [-1, 0, 1]) { const j = i + dr * idx.nx + dc; if (j >= 0 && j < f.length && isFinite(f[j])) best = isFinite(best) ? (p === "tb" || p.startsWith("w") ? Math.min(best, f[j]) : Math.max(best, f[j])) : f[j]; }
       return isFinite(best) ? best : null; };
     const o = {}; for (const p of ["tb", "rr", "ht", "ph", "tpw", "cape", "li", "w8", "w9", "w10"]) o[p] = await near(p);
+    // rain: NOAA's value of this very cell, not the strongest around it (undefined = this copy does not have the product)
+    if (idx.enc.rr2) { const v = (await field(idx, t, "rr2"))?.[i]; o.rr2 = v >= 0 ? v : null; }
     const l = lstAt(idx, fr.ms); o.lst = l ? await near("lst", l.t) : null; o.lstT = l?.ms;
     o.rayos = flashesUpTo(idx, fr.ms).filter(([la, lo]) => Math.abs(la - lat) < .09 && Math.abs(lo - lon) < .09).length;
     o.glm = idx.frames.some(f => f.ms <= fr.ms && f.ms > fr.ms - 30 * 6e4 && f.r);
@@ -147,6 +152,7 @@
     const C = k => k == null ? "—" : fmt(k - 273.15, 0) + " °C", ln = (t, v) => v ? `${t}: <b>${v}</b><br>` : "";
     return `<div class="gppop"><b>🛰️ ${esc(sat)} en este punto</b><br>`
       + (o.rr != null ? ln("Tasa de lluvia (RRQPE)", fmt(o.rr, o.rr < 10 ? 1 : 0) + " mm/h") : "")
+      + (o.rr2 !== undefined ? ln("🌧️ Lluvia que estima NOAA", o.rr2 == null ? "sin dato en esta imagen" : o.rr2 < P.tasa.bins[0].min ? "menos de 0,5 mm/h" : `unos ${fmt(o.rr2, o.rr2 < 10 ? 1 : 0)} mm/h`) : "")
       + ln("Temperatura de la cima, banda 13", o.tb != null ? C(o.tb) : "")
       + ln("Altura de la cima (ACHA)", o.ht != null ? fmt(o.ht, 1) + " km" : "")
       + ln("Fase de la cima (ACTP)", o.ph != null ? PH[Math.round(o.ph)] || "" : "")
@@ -337,6 +343,11 @@
       const sum = q(".gpsum");
       if (sum) {
         let s = "";
+        // most images have no rain: say so, or the empty map looks broken
+        if (act.has("tasa")) { const f = await productField(idx, frP.t, "tasa"); if (my !== run) return;
+          if (f) { let mx = -1; for (const v of f) if (v > mx) mx = v;
+            if (mx >= 0) s += mx < P.tasa.bins[0].min ? `🌧️ En esta imagen NOAA no estima lluvia de 0,5 mm/h o más en el Tolima ni alrededor.<br>`
+              : `<span>🌧️ Lo más fuerte en el Tolima y alrededores: unos <b>${fmt(mx, mx < 10 ? 1 : 0)} mm/h</b>.</span><br>`; } }
         if (act.has("rayos")) s += `⚡ ${capas.rayos._leido ? `${capas.rayos._n} rayos GLM` : "Rayos GLM aún sin leer"} en los 30 min hasta esta imagen.<br>`;
         if (act.has("lst")) { const l = lstAt(idx, frP.ms); s += l ? `Temperatura de la superficie: imagen horaria de las ${bog(l.ms).slice(6)}.<br>` : ""; }
         if (falta.length) s += `<span style="color:#b35900">Sin dato de NOAA en esta imagen: ${falta.map(esc).join(", ")}${falta.some(n => /TPW|CAPE|LI|LST/.test(n)) ? " (TPW, CAPE, LI y LST solo se calculan donde no hay nubes)" : ""}.</span><br>`;

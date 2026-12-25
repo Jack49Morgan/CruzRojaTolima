@@ -12,7 +12,7 @@ decodes back to physical values with the scale in index.json:  value = b + (byte
   rr    Rain rate RRQPE, ABI-L2-RRQPEF, 2 km (mm/h): only where the bucket still has it (GOES-16 in 2021). NOAA stopped
         publishing this one on 2 Nov 2026, so live frames have none.
   rr2   Rain rate of its official replacement, the NOAA Enterprise Rainfall Rate for GOES-19 (ABI-L2-FLDK-RRQPE-AWIPS), 2 km,
-        every 10 min (mm/h), in its own open bucket noaa-enterprise-rainrate-pds: the rain under the 3D clouds (gotas3d.js)
+        every 10 min (mm/h), in its own open bucket noaa-enterprise-rainrate-pds: the tablero's rain layer and the rain under the 3D clouds (gotas3d.js)
   ht    Cloud-top height, ABI-L2-ACHAF, 10 km (km)
   ht2   The same cloud-top height at full detail, ABI-L2-ACHA2KMF, 2 km (km): the 3D clouds of the tablero (nubes3d.js)
   ph    Cloud-top phase, ABI-L2-ACTPF, 2 km (0 clear, 1 liquid, 2 supercooled liquid, 3 mixed, 4 ice, 5 unknown)
