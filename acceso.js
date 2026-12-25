@@ -1,5 +1,5 @@
 /* 🔑 Acceso a las páginas en prueba: solo las abre quien tenga el permiso de esa página en 🔑 Permisos (IncStore.puede; el administrador
-   principal siempre). Va en el <head>, así:  <script src="acceso.js?v=1" data-pagina="nino" data-nombre="El Niño"></script>
+   principal siempre). Va en el <head>, así:  <script src="acceso.js?v=2" data-pagina="nino" data-nombre="El Niño"></script>
    (claves: INC_EN_PRUEBA en incstore.js). Las versiones para compartir siguen abriendo sin cuenta: ?solo=1 (mapas/<nombre>/) y, en
    Ubicar a distancia, los enlaces con una línea (#l=, #ls=).
    Es una puerta en la página, no un candado de los datos: el sitio es estático y sus archivos son públicos.
@@ -25,7 +25,7 @@ html.acc-no body *{pointer-events:none!important}
   const revisa = async () => {
     try {
       await lista;   // some pages load incstore.js themselves
-      if (typeof IncStore === "undefined") { if (!self.supabase) await trae("vendor/supabase-2.118.0.min.js"); await trae("incstore.js?v=45"); }
+      if (typeof IncStore === "undefined") { if (!self.supabase) await trae("vendor/supabase-2.118.0.min.js"); await trae("incstore.js?v=46"); }
       await IncStore.ready().catch(() => {});
       if (!IncStore.remote) throw new Error("sin conexión");
       if (!IncStore.user()) return incLoginBox(c, () => location.reload(), "Esta página está en prueba. Inicie sesión con una cuenta que tenga el permiso.");

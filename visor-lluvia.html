@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="copyright" content="© 2026 Cruz Roja Colombiana, Seccional Tolima. Todos los derechos reservados.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Visor de lluvia 3D · SAT Tolima</title>
+<meta name="theme-color" content="#c8102e">
+<meta name="robots" content="noindex">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<script src="acceso.js?v=2" data-pagina="lluvia" data-nombre="🌧️ Visor de lluvia 3D"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="vendor/maplibre-gl-5.24.1/maplibre-gl.css">
+<!-- 🌧️ Visor de lluvia 3D (Jack 2026-12-25): the rain of the last 24 hours and the forecast, in 2D and 3D. Code, layers and texts: visor-lluvia.js -->
+<style>
+:root{--red:#c8102e;--navy:#0b2a5b;--fg:#17221f;--muted:#56645f;--line:#d6dcda;--bg:#f4f6f5;--panel:#fff;--azul:#2a63b0;--sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--cond:"IBM Plex Sans Condensed",var(--sans);color-scheme:light}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{margin:0;height:100%}body{display:flex;flex-direction:column;height:100dvh;background:var(--bg);color:var(--fg);font:14px/1.42 var(--sans);overflow:hidden}
+button,select,input{font:inherit;color:inherit}button{cursor:pointer}
+header{display:flex;align-items:center;flex-wrap:wrap;padding:max(8px,env(safe-area-inset-top)) 12px 8px;flex:none}
+header h1{font-size:17px;margin:0;font-weight:600;flex:1;min-width:0}
+.seg{display:inline-flex;border-radius:9px;padding:2px;background:#e6ebe9;flex:none}.seg button{border:0;background:none;border-radius:7px;padding:6px 12px;font-weight:600;white-space:nowrap}
+.seg button[aria-pressed=true]{background:#fff;color:var(--navy);box-shadow:0 1px 3px #0003}
+header .seg{background:#ffffff33}header .seg button{color:#fff;min-width:46px}header .seg button[aria-pressed=true]{color:var(--navy)}
+.cuerpo{flex:1;min-height:0;display:flex}
+aside{background:var(--panel);overflow:auto;flex:none;overscroll-behavior:contain}
+#izq{width:300px;border-right:1px solid var(--line);padding:12px 12px 40px}#der{width:350px;border-left:1px solid var(--line);padding:12px 14px 40px}
+.mapcol{flex:1;min-width:0;display:flex;flex-direction:column}
+.mapwrap{position:relative;flex:1;min-height:0;overflow:hidden;background:#dde5ea}#map{position:absolute;inset:0}
+#izq .seg{display:flex;margin-bottom:10px}#izq .seg button{flex:1;padding:8px 4px}
+.g{border-top:1px solid var(--line);padding:9px 0 5px}.g:first-of-type{border-top:0}
+.g>h2,.g>summary{font-size:13px;font-weight:700;color:var(--navy);margin:0 0 4px}.g>summary{cursor:pointer}
+.c{padding:3px 0}.c>.f{display:flex;gap:8px;align-items:flex-start}.c label{display:flex;gap:8px;align-items:flex-start;flex:1;cursor:pointer;line-height:1.3;padding:2px 0}
+.c input[type=checkbox]{width:17px;height:17px;margin:1px 0 0;accent-color:var(--navy);flex:none}
+.info{flex:none;width:21px;height:21px;border-radius:50%;border:1.5px solid var(--navy);background:#fff;color:var(--navy);font:italic 700 13px/1 Georgia,serif;padding:0;position:relative}.info::after{content:"";position:absolute;inset:-7px}
+.c .m{margin:3px 0 5px 25px;font-size:12.5px;color:var(--muted)}.c.no label{color:var(--muted);cursor:default}
+.ley{display:flex;flex-wrap:wrap;gap:2px 9px;color:var(--fg)}.ley span{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}.ley i{width:16px;height:11px;border-radius:3px;border:1px solid #0003;flex:none}
+.op{display:grid;grid-template-columns:70px 1fr;gap:5px 8px;align-items:center;margin:5px 0}.op input,.op select{width:100%;min-width:0;margin:0;accent-color:var(--navy)}
+select{border:1px solid #b9c2bf;border-radius:7px;background:#fff;padding:4px 6px}
+.mal{color:#9a3d00;font-weight:600}
+.barra{flex:none;background:var(--panel);border-top:1px solid var(--line);padding:8px 14px max(9px,env(safe-area-inset-bottom))}
+.barra .f1{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+.b{border:1px solid #b9c2bf;background:#fff;border-radius:8px;padding:6px 10px;font-weight:600;white-space:nowrap}.b.p{background:var(--navy);border-color:var(--navy);color:#fff;min-width:112px}
+.b:disabled{opacity:.5;cursor:default}
+#cuando{font:600 21px/1.15 var(--cond);font-variant-numeric:tabular-nums;color:var(--navy);margin-right:auto;min-width:168px}#cuando small{display:block;font:12.5px/1.3 var(--sans);color:var(--muted)}
+.tl{position:relative;padding-bottom:17px;margin-top:5px}.tl input{width:100%;margin:0;accent-color:var(--navy);height:22px}
+.tl .ms{position:absolute;left:8px;right:8px;bottom:0;height:15px;font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums}.tl .ms span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.flota{position:absolute;z-index:4;display:flex;gap:6px;flex-wrap:wrap;left:10px;top:10px;right:60px}
+.flota .b{box-shadow:0 1px 5px #0003;font-size:13px;padding:7px 10px}.flota .b[aria-pressed=true]{background:var(--navy);color:#fff;border-color:var(--navy)}.flota select{box-shadow:0 1px 5px #0003;font-weight:600;font-size:13px;padding:7px 8px}
+#aviso{position:absolute;z-index:4;left:50%;transform:translateX(-50%);bottom:34px;background:#17221fe8;color:#fff;border-radius:9px;padding:7px 12px;font-size:13px;max-width:calc(100% - 24px);width:max-content;text-align:center;pointer-events:none}
+#aviso.exa{background:#fff4e5;color:#7a2e00;border:1px solid #e0a060}
+#carga{position:absolute;inset:0;z-index:6;display:grid;place-content:center;text-align:center;background:#e8edf0;color:var(--navy);font-weight:600;transition:opacity .4s}#carga.ya{opacity:0;pointer-events:none}
+.mapwrap.suelto,.mapwrap.suelto #map{--sim-fa:#f1f5f7;--sim-fb:#c3d0d9}
+.mm{font:700 11.5px/15px var(--cond);color:var(--navy);background:#fffffff0;border-bottom:3px solid var(--k);border-radius:5px;padding:0 5px;box-shadow:0 1px 4px #0006;pointer-events:none}
+.pin{width:22px;height:22px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:var(--red);border:2.5px solid #fff;box-shadow:0 2px 6px #0007}
+#der h2{font-size:16px;margin:0 0 2px;line-height:1.25}#der h3{font-size:13.5px;margin:16px 0 4px;color:var(--navy)}#der p{margin:5px 0}.sub{color:var(--muted);font-size:12.5px}
+.ir{display:flex;gap:6px;margin-bottom:12px}.ir select{flex:1;min-width:0;padding:7px 8px}
+.gran{display:flex;align-items:baseline;gap:9px;margin:8px 0 0}.gran b{font:600 40px/1 var(--cond);font-variant-numeric:tabular-nums;white-space:nowrap}
+.tot{display:grid;grid-template-columns:repeat(auto-fit,minmax(52px,1fr));border:1px solid var(--line);border-radius:9px;margin:9px 0;overflow:hidden}.tot div{padding:5px 4px;text-align:center;border-left:1px solid var(--line)}.tot div:first-child{border-left:0}.tot small{display:block;color:var(--muted);font-size:12px}.tot b{font:600 17px/1.2 var(--cond);font-variant-numeric:tabular-nums}
+.graf{position:relative;margin:4px 0}.graf svg{display:block;width:100%;height:auto;overflow:visible}.graf text{font:11.5px var(--sans);fill:var(--muted);font-variant-numeric:tabular-nums}
+.graf .bar{fill:var(--azul)}.graf .z{fill:transparent}.graf .z:hover,.graf .z:focus{fill:#0b2a5b14;outline:0}
+.tip{position:absolute;pointer-events:none;background:#17221f;color:#fff;border-radius:7px;padding:4px 8px;font-size:12.5px;white-space:nowrap;z-index:3;transform:translate(-50%,-100%)}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th{font-size:12.5px;font-weight:600;color:var(--muted);text-align:right;padding:4px 0 4px 8px;border-bottom:1px solid var(--line);vertical-align:bottom}td{padding:6px 0 6px 8px;border-bottom:1px solid var(--line);text-align:right;vertical-align:top}th:first-child,td:first-child{text-align:left;padding-left:0}td small{display:block;color:var(--muted)}
+td button{border:0;background:none;padding:0;text-align:left;font-weight:600;color:var(--navy);text-decoration:underline;text-underline-offset:2px}
+dialog{border:0;border-radius:14px;padding:18px 20px;width:min(560px,calc(100vw - 24px));max-height:min(80vh,720px);overflow:auto;color:var(--fg)}dialog::backdrop{background:#0008}dialog h2{margin:0 34px 6px 0;font-size:18px;line-height:1.25}dialog p{margin:8px 0}dialog a{color:var(--navy)}dialog .x{position:absolute;right:12px;top:12px;border:0;background:#eef1f0;width:34px;height:34px;border-radius:50%;font-size:16px}
+.maplibregl-ctrl-attrib{font-size:11px}
+.hojas{display:none}
+@media (max-width:1180px){#der{width:310px}#izq{width:272px}}
+@media (max-width:900px){
+  .cuerpo{position:relative}.hojas{display:flex;gap:7px;padding:7px 10px 0;background:var(--panel)}.hojas .b{flex:1;padding:9px 6px}.hojas .b[aria-expanded=true]{background:var(--navy);color:#fff}
+  aside{position:absolute;left:0;right:0;bottom:0;width:auto!important;max-height:72%;z-index:20;border:0!important;border-radius:14px 14px 0 0;box-shadow:0 -4px 20px #0004;display:none;padding-bottom:max(24px,env(safe-area-inset-bottom))!important}aside.ver{display:block}
+  .cerrar{display:block!important}
+  .barra{padding:7px 10px max(8px,env(safe-area-inset-bottom))}#cuando{font-size:18px;flex:1 1 60%;order:-1}.b{padding:8px 9px}.b.p{min-width:104px}#vel{order:-1}
+  header h1{font-size:15px}.flota{right:52px}.flota .b,.flota select{padding:8px 8px;font-size:12.5px}#aviso{bottom:30px;font-size:12.5px}
+}
+.cerrar{display:none;position:sticky;top:0;float:right;border:0;background:#eef1f0;width:36px;height:36px;border-radius:50%;font-size:16px;z-index:2}
+@media (pointer:coarse){.c label{padding:5px 0}.seg button{min-height:38px}}
+</style>
+<link rel="stylesheet" href="barra.css?v=1">
+</head>
+<body>
+<header><a href="index.html">← Tablero</a><h1>🌧️ Visor de lluvia 3D</h1>
+  <div class="seg" role="group" aria-label="Vista"><button type="button" data-v="2">2D</button><button type="button" data-v="3">3D</button></div></header>
+<div class="cuerpo">
+  <aside id="izq" aria-label="Capas"><button type="button" class="cerrar" aria-label="Cerrar">✕</button>
+    <div class="seg" role="group" aria-label="Periodo"><button type="button" data-m="pas">Últimas 24 horas</button><button type="button" data-m="pro">Pronóstico</button></div>
+    <div id="capas"></div></aside>
+  <div class="mapcol">
+    <div class="mapwrap"><div id="map"></div>
+      <div class="flota"><select id="base" aria-label="Mapa base"></select><button type="button" class="b" id="cut">🧊 Quitar alrededores</button><button type="button" class="b" id="norte">⬆ Norte</button></div>
+      <div id="aviso" role="status" hidden></div><div id="carga">Cargando el mapa…</div></div>
+    <div class="hojas"><button type="button" class="b" data-h="izq" aria-expanded="false">Capas</button><button type="button" class="b" data-h="der" aria-expanded="false">Lluvia en un punto</button></div>
+    <div class="barra"><div class="f1"><div id="cuando" aria-live="off">…</div><button type="button" class="b p" id="play">▶ Reproducir</button><button type="button" class="b" id="men"></button><button type="button" class="b" id="mas"></button><button type="button" class="b" id="ya">Ahora</button>
+      <select id="vel" aria-label="Velocidad"><option value="2">1 h en 2 s</option><option value="4">1 h en 4 s</option><option value="8">1 h en 8 s</option></select></div>
+      <div class="tl"><input type="range" id="tiempo" min="0" max="0" step="1" value="0" aria-label="Hora"><div class="ms"></div></div></div>
+  </div>
+  <aside id="der" aria-label="Lluvia en un punto"><button type="button" class="cerrar" aria-label="Cerrar">✕</button>
+    <div class="ir"><select id="mun" aria-label="Ir a un municipio"><option value="">Ir a un municipio…</option></select><button type="button" class="b" id="aqui" title="Usar la ubicación de este equipo">📍 Aquí</button></div>
+    <div id="punto"></div></aside>
+</div>
+<dialog id="dlg" aria-labelledby="dlgt"><button type="button" class="x" aria-label="Cerrar">✕</button><h2 id="dlgt"></h2><div id="dlgb"></div></dialog>
+<script src="vendor/maplibre-gl-5.24.1/maplibre-gl.js"></script>
+<script src="relieve.js?v=3"></script>
+<script src="mapas-igac.js?v=3"></script>
+<script src="simulacion-mapa.js?v=5"></script>
+<script src="goes-productos.js?v=11"></script>
+<script src="nubes3d.js?v=3"></script>
+<script src="gotas3d.js?v=2"></script>
+<script src="pluviometro3d.js?v=1"></script>
+<script src="cuencas.js?v=8"></script>
+<script src="visor-lluvia.js?v=1"></script>
+</body>
+</html>

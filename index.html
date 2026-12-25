@@ -763,6 +763,7 @@ body.sprint #shbar{display:flex} #shbar b{margin-right:auto} #shbar .btn[aria-pr
       </div></div>
       <div class="mg"><button type="button" class="mgt" aria-expanded="false">Amenazas y análisis</button><div class="mgp">
         <a data-d="Población y edificaciones por área" class="btn" id="anbtn" href="analisis.html?v=8" hidden title="En prueba: solo cuentas autorizadas">📊 Análisis</a>
+        <a data-d="Últimas 24 horas y pronóstico, en 2D y 3D" class="btn" id="lluviabtn" href="visor-lluvia.html" hidden title="Lluvia por satélite, estaciones, nubes y pronóstico, con el total en cualquier punto (en prueba: se da en 🔑 Permisos)">🌧️ Visor de lluvia 3D</a>
         <a data-d="Modelos de lluvia comparados" class="btn" id="pronbtn" href="pronosticos.html" hidden title="En prueba: se da en 🔑 Permisos">🔮 Pronósticos</a>
         <a data-d="Qué barrios se calientan más y por qué" class="btn" id="calurbtn" href="calor-urbano.html" hidden title="En prueba: se da en 🔑 Permisos">🌆 Islas de calor</a>
         <a data-d="Municipios más expuestos a la sequía" class="btn" id="ninobtn" href="el-nino.html" hidden title="Qué municipios se secan más con El Niño: lluvia, SPI, temperatura, humedad del suelo, NDVI y agricultura desde 1981 (en prueba: se da en 🔑 Permisos)">🌡️ El Niño</a>
@@ -964,10 +965,8 @@ body.sprint #shbar{display:flex} #shbar b{margin-right:auto} #shbar .btn[aria-pr
   </p>
   <p class="note">
     <b>Capas de satélite</b> (botón de capas del mapa, apagadas por defecto; la hora de cada imagen aparece bajo el mapa y se revisa cada 5 minutos):
-    nubes en infrarrojo (banda 13) y GeoColor del satélite GOES-East de NOAA, servidos por <a href="https://earthdata.nasa.gov/gibs" target="_blank" rel="noopener">NASA GIBS</a> con unos 40 a 90 minutos de retraso
-    (GeoColor es color real de día e infrarrojo de noche);
-    y rayos del sensor GLM del GOES-East (últimos 10 minutos, 1 a 3 minutos de retraso), servidos por
-    <a href="https://realearth.ssec.wisc.edu" target="_blank" rel="noopener">SSEC RealEarth</a> de la Universidad de Wisconsin;
+    nubes en infrarrojo (banda 13) del satélite GOES-East de NOAA, servidos por <a href="https://earthdata.nasa.gov/gibs" target="_blank" rel="noopener">NASA GIBS</a> con unos 40 a 90 minutos de retraso;
+    lluvia estimada por satélite de NOAA (GOES-19) cada 10 minutos, con unos 15 a 25 minutos de retraso, leída de su <a href="https://registry.opendata.aws/noaa-ghe/" target="_blank" rel="noopener">archivo abierto en AWS</a>;
     y lluvia estimada por satélite NASA IMERG cada 30 minutos (versión temprana, unas 4 a 6 horas de retraso). El botón “i” junto a cada capa explica qué muestra.
     Cámaras web: imágenes públicas del <a href="https://www2.sgc.gov.co/sgc/volcanes/VolcanNevadoRuiz/Paginas/Imagenes-en-linea.aspx" target="_blank" rel="noopener">Servicio Geológico Colombiano</a> (volcanes Nevado del Ruiz y Cerro Machín), en posiciones aproximadas.
     Los radares del IDEAM no se pueden mostrar directamente: el IDEAM publica sus datos de radar como archivos crudos en
@@ -996,7 +995,7 @@ const fmtPeople = n => n == null ? "sin dato" : n < 10 ? "menos de 10" : "~" + (
   </form>
 </dialog>
 <script src="vendor/supabase-2.118.0.min.js"></script>
-<script src="incstore.js?v=45"></script>
+<script src="incstore.js?v=46"></script>
 <script src="sgc-sismos.js?v=1"></script>
 <script src="relieve.js?v=3"></script>
 <script src="wa.js?v=1"></script>
@@ -1009,14 +1008,12 @@ const fmtPeople = n => n == null ? "sin dato" : n < 10 ? "menos de 10" : "~" + (
 <script src="ubicaciones.js?v=28"></script>
 <script src="mivehiculo.js?v=7"></script>
 <script src="firms.js?v=12"></script>
-<script src="goes-productos.js?v=10"></script>
+<script src="goes-productos.js?v=11"></script>
 <script src="calor.js?v=4"></script>
 <script src="cuencas.js?v=8"></script>
-<script src="nubes3d.js?v=3"></script>
-<script src="gotas3d.js?v=2"></script>
 <script src="pluviometro3d.js?v=1"></script>
-<script src="mapas-igac.js?v=2"></script>
-<script src="lluvia3d.js?v=14"></script>
+<script src="mapas-igac.js?v=3"></script>
+<script src="lluvia3d.js?v=15"></script>
 <script src="mivuc.js?v=5"></script>
 <script src="igac-orto.js?v=5"></script>
 <script src="oam.js?v=1"></script>
@@ -1978,7 +1975,7 @@ const IRLEG = [
 ];
 // Short note on the chance of rain (Jack 2026-12-22, "like the one before"), worded as the general reading NOAA/NWS teach for band 13:
 // cold tops = deep convective clouds that can rain hard; the satellite measures temperature, not rain, so it points to station data.
-const IRLLUVIA = "Los topes muy fríos (más fríos que unos −50 °C: amarillo, naranja, rojo y más) suelen ser nubes de tormenta de gran desarrollo, que pueden dar aguaceros fuertes, rayos y granizo; cuanto más frío y más extenso, más probable. Los topes más tibios rara vez dan lluvia fuerte, aunque las nubes bajas pueden dar llovizna. El satélite mide la temperatura del tope, no la lluvia: para saber si está lloviendo, mire las estaciones IDEAM y la lluvia satelital IMERG.";
+const IRLLUVIA = "Los topes muy fríos (más fríos que unos −50 °C: amarillo, naranja, rojo y más) suelen ser nubes de tormenta de gran desarrollo, que pueden dar aguaceros fuertes, rayos y granizo; cuanto más frío y más extenso, más probable. Los topes más tibios rara vez dan lluvia fuerte, aunque las nubes bajas pueden dar llovizna. El satélite mide la temperatura del tope, no la lluvia: para saber si está lloviendo, mire las estaciones IDEAM y la lluvia por satélite.";
 const irLegend = L.control({position:"topright"});
 irLegend.onAdd = () => { const d = L.DomUtil.create("div", "irleg");
   d.innerHTML = `<button type="button" class="irx" aria-label="Cerrar leyenda" title="Cerrar leyenda">✕</button>`
@@ -3655,7 +3652,7 @@ function shareBuilder(){
       .then(({data, error}) => { cb.hidden = !!error || data !== true; }, () => {});
   if (cb) { IncStore.ready().then(showConv, () => {}); IncStore.onAuth(showConv); }
   // Pages in trial: only the main administrator, and the accounts given each page in 🔑 Permisos (IncStore.puede; each page checks again)
-  const EN_PRUEBA = {fuegobtn:"ubicar", simbtn:"simulacion", ninobtn:"nino", sis3dbtn:"sismos", machbtn:"machin", aguasbtn:"aguas", pronbtn:"pronosticos", calurbtn:"calor", vivobtn:"vivo"};
+  const EN_PRUEBA = {fuegobtn:"ubicar", simbtn:"simulacion", ninobtn:"nino", sis3dbtn:"sismos", machbtn:"machin", aguasbtn:"aguas", pronbtn:"pronosticos", lluviabtn:"lluvia", calurbtn:"calor", vivobtn:"vivo"};
   const showPrueba = () => { for (const [id, p] of Object.entries(EN_PRUEBA)) { const b = document.getElementById(id); if (!b) continue;
     if (!IncStore.user()) b.hidden = true; else IncStore.puede(p).then(v => { b.hidden = !v; }, () => { b.hidden = true; }); } };
   IncStore.ready().then(showPrueba, () => {}); IncStore.onAuth(showPrueba);
@@ -4329,11 +4326,11 @@ function buildHotspotLayer(){
   return FocosFirms.layer(map, {box:document.getElementById("hsinfo"), infoBtn:infoBtn("focos", "focos de calor"),
     munName:(lon, lat) => munName(munAt(lon, lat)), onlyIn:(lat, lon) => munAt(lon, lat) >= 0});
 }
-// GOES-19 products of NOAA every 10 min (goes-productos.js), one layer per product under Capas > GOES, sharing one time bar
-// over the last 24 h. Only official products (Jack 2026-12-20): no rain estimate, no storm indicator of our own.
+// GOES-19 products of NOAA every 10 min (goes-productos.js), with one time bar over the last 24 h. Only official products (Jack
+// 2026-12-20). The tablero offers the rain by satellite; maps already shared may carry the others, which are now in visor-lluvia.html.
 let GOESCTL = null;
 function buildGoesCtl(){
-  if (!GOESCTL) { GOESCTL = GoesProd.grupo(map, {box:document.getElementById("goespinfo"), infoBtn:infoBtn("goesprod", "productos GOES"),
+  if (!GOESCTL) { GOESCTL = GoesProd.grupo(map, {box:document.getElementById("goespinfo"), infoBtn:infoBtn("goesprod", "lluvia por satélite"), corto:!SHARE,
       barra:document.getElementById("tiempobar"), titulo:`<div class="gprow"><b>⏱ Ver en el tiempo (hasta 24 h)</b> <span class="sub">la hora de las imágenes GOES de NOAA marca el paso</span></div>`,
       espera:() => Promise.all(["ir", "geo"].map(k => GT[k]?.p)), precarga:tiempoPrecarga});
     GOESCTL.on(tiempoSub); map.on("overlayadd overlayremove", () => setTimeout(tiempoActualizar)); }
@@ -4419,7 +4416,7 @@ var TIEMPO = {incl:{goes:true, ir:true, geo:true, est:true}, ligero:navigator.ma
 try { Object.assign(TIEMPO.incl, JSON.parse(localStorage.getItem("satTolima.tiempo.incl") || "{}")); } catch (e) {}
 function tiempoCapas(){
   const on = []; if (!map) return on;
-  if (GOESCTL?.activos().length) on.push(["goes", "🛰️ Productos GOES (NOAA)"]);
+  if (GOESCTL?.activos().length) on.push(["goes", "🛰️ Lluvia por satélite (NOAA)"]);
   for (const k of ["geo", "ir"]) if (SAT[k]?.layer && map.hasLayer(SAT[k].layer)) on.push([k, SAT[k].name]);
   if (layer && map.hasLayer(layer)) on.push(["est", "🌧 Estaciones IDEAM de lluvia y ríos"]);
   return on;
@@ -4889,26 +4886,16 @@ const INFO = {
      <p>El FWI es el sistema canadiense de peligro de incendio: combina temperatura, humedad relativa, viento y lluvia de los días anteriores para estimar qué tan fácil prende y se propaga un incendio. <b>Mide el peligro según el tiempo, no según la vegetación</b>, y no dice si hay fuego.</p>
      <p>Las clases son las de GWIS: baja (FWI menos de 11,2), moderada (11,2 a 21,3), alta (21,3 a 38), muy alta (38 a 50), extrema (50 a 70) y muy extrema (más de 70). Use los botones de día bajo el mapa para cambiar de fecha; el color de cada botón es el peligro más alto en el Tolima ese día. Toque el mapa para ver el FWI y sus componentes en un punto: ISI (propagación inicial), BUI (combustible disponible), FFMC, DMC y DC (humedad del combustible fino, de la capa orgánica y sequía profunda).</p>
      <p>Fuente: <a href="https://gwis.jrc.ec.europa.eu" target="_blank" rel="noopener">GWIS, Centro Común de Investigación de la Comisión Europea</a>.</p>`],
-  goesprod: ["GOES: productos oficiales de NOAA (GOES-19)",
-    `<p>Productos del satélite geoestacionario <b>GOES-19</b> (GOES Este) de NOAA, que mira a Colombia todo el tiempo. Cada 10 minutos se leen del archivo abierto de NOAA en AWS, se recortan al Tolima y se guardan las <b>últimas 24 horas</b>. Cada producto es una capa que se prende o se apaga sola; todas siguen la misma barra de hora (periodo de 3, 6, 12 o 24 h y ▶ para ver el movimiento). Llegan con unos 15 a 25 minutos de retraso.</p>
-     <p><b>Se muestran tal como los publica NOAA</b>: la página solo los pasa a una cuadrícula de 0,02° (unos 2 km) y les pone una escala de colores. No calcula ni estima nada por su cuenta.</p>
-     <ul><li><b>🌧️ Lluvia por satélite cada 10 min</b> (producto Enterprise Rainfall Rate, 2 km, cada 10 min): qué tan fuerte llueve en cada punto, en mm por hora. Sirve para ver dónde está un aguacero y hacia dónde se mueve, también donde no hay estaciones. El satélite no mide la lluvia directamente: NOAA la estima sobre todo por lo fría que está la cima de las nubes, así que puede fallar o correrse unos kilómetros, sobre todo en la montaña y con nubes bajas. Compárela con las estaciones del IDEAM; no sirve sola para dar una alerta.</li>
-     <li><b>☁️ Altura de la cima de las nubes</b> (producto ACHA, píxel de 10 km). NOAA la da en metros; se muestra en km.</li>
-     <li><b>☁️ Nubes en 3D</b> (botón «3D» del mapa): la misma altura con más detalle (ACHA2KM, píxel de 2 km), como una superficie sobre el relieve, con la temperatura de la banda 13 encima. La altura se suaviza entre píxeles vecinos, y la textura, los bordes y el espesor son solo dibujo: el satélite no mide la base ni el interior, y las nubes altas tapan las bajas. Al tocar una nube sale el dato exacto de NOAA.</li>
-     <li><b>🌧️ Lluvia bajo las nubes en 3D</b> (en la misma vista 3D): tasa de lluvia en mm/h del producto Enterprise Rainfall Rate de NOAA (RRQPE, 2 km, cada 10 min). <b>Real</b>: dónde llueve, qué tan fuerte y a qué hora, según la estimación de NOAA. <b>Dibujo</b>: las gotas, su velocidad, su inclinación y el tramo desde la nube hasta el suelo. Es una estimación desde el satélite, no una medición en el suelo: puede fallar o correrse unos kilómetros, sobre todo en la montaña. Compárela con las estaciones del IDEAM.</li>
-     <li><b>❄️ Fase de la cima</b> (producto ACTP, 2 km): agua líquida, agua superenfriada, mixta o hielo.</li>
-     <li><b>💨 Vapor de agua</b> alto, medio y bajo: bandas 8 (6,2 µm), 9 (6,9 µm) y 10 (7,3 µm) del ABI (producto CMIP, 2 km). Blanco y azul = aire húmedo o nubes altas; naranja y café = aire seco.</li>
-     <li><b>💧 Agua precipitable total</b> (producto TPW, 10 km), <b>⚡ CAPE</b> e <b>índice de elevación (LI)</b> (producto de estabilidad DSI, 10 km). NOAA solo los calcula donde no hay nubes.</li>
-     <li><b>🔥 Temperatura de la superficie</b> (producto LST, una imagen por hora, 10 km): suelo, techos y vegetación, no el aire. Solo sin nubes.</li>
-     <li><b>⚡ Rayos GLM</b> (producto GLM-L2-LCFA): destellos detectados en los 30 minutos hasta la hora elegida.</li></ul>
-     <p>Las capas <b>GeoColor</b> e <b>infrarrojo (banda 13)</b> son las imágenes del mismo satélite que publica NASA GIBS, y <b>rayos GLM en vivo</b> es la del servicio RealEarth (Universidad de Wisconsin), con solo 1 a 3 minutos de retraso.</p>
-     <p>NOAA retiró el 2 de noviembre de 2026 el producto antiguo de tasa de lluvia (RRQPE) y lo reemplazó por el Enterprise Rainfall Rate, que es el que se muestra aquí.</p>
-     <p>Toque el mapa con una capa encendida para ver todos los valores de NOAA en ese punto.</p>
-     <p>Fuente: <a href="https://registry.opendata.aws/noaa-goes/" target="_blank" rel="noopener">NOAA GOES-19 en AWS</a> (ABI-L2 CMIPF, ACHAF, ACTPF, TPWF, DSIF, LSTF; GLM-L2-LCFA) y <a href="https://registry.opendata.aws/noaa-ghe/" target="_blank" rel="noopener">NOAA Enterprise Rain Rate en AWS</a>. Se actualiza cada 5 minutos.</p>`],
+  goesprod: ["Lluvia por satélite cada 10 minutos (NOAA, GOES-19)",
+    `<p>Qué tan fuerte llueve en cada punto, en <b>mm por hora</b>, según el producto Enterprise Rainfall Rate de NOAA: una imagen cada 10 minutos, píxel de 2 km. Sirve para ver dónde está un aguacero y hacia dónde se mueve, también donde no hay estaciones. Llega con unos 15 a 25 minutos de retraso y se guardan las <b>últimas 24 horas</b>; la barra de hora permite verlas.</p>
+     <p>El satélite no mide la lluvia directamente: NOAA la <b>estima</b>, sobre todo por lo fría que está la cima de las nubes. Puede fallar o correrse unos kilómetros, sobre todo en la montaña y con nubes bajas. Compárela con las estaciones del IDEAM; no sirve sola para dar una alerta.</p>
+     <p>Se muestra tal como la publica NOAA: la página solo la pasa a una cuadrícula de 0,02° (unos 2 km) y le pone una escala de colores. Sin color: menos de 0,5 mm/h.</p>
+     <p>Toque el mapa con la capa encendida para ver el valor de NOAA en ese punto.</p>
+     <p>Fuente: <a href="https://registry.opendata.aws/noaa-ghe/" target="_blank" rel="noopener">NOAA Enterprise Rain Rate en AWS</a> (ABI-L2-FLDK-RRQPE-AWIPS). Se actualiza cada 5 minutos.</p>`],
   calor: ["Calor: índice de calor",
     `<p><b>Índice de calor</b> por municipio para hoy y los próximos 6 días: combina la temperatura del aire y la humedad relativa en la temperatura que siente el cuerpo (fórmula de la NOAA de Estados Unidos, regresión de Rothfusz). Se calcula hora por hora con el pronóstico de <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> en la cabecera de cada municipio y se muestra el máximo del día.</p>
      <p>Clases del <a href="https://www.weather.gov/ama/heatindex" target="_blank" rel="noopener">cuadro del índice de calor del Servicio Meteorológico Nacional (NWS) de la NOAA</a>: <b>Precaución</b> 80–90 °F (26,7–32,2 °C, fatiga), <b>Precaución extrema</b> 90–103 °F (32,2–39,4 °C, calambres y agotamiento posibles), <b>Peligro</b> 103–124 °F (39,4–51,7 °C, calambres y agotamiento probables, golpe de calor posible con actividad prolongada) y <b>Peligro extremo</b> 125 °F o más (51,7 °C, golpe de calor muy probable). La ventana del municipio muestra además la sensación térmica de Open-Meteo y la temperatura y humedad que marca ahora la estación IDEAM o Davis más cercana, para confirmar el pronóstico.</p>
-     <p>La fórmula y las clases son las oficiales de la NOAA; los datos de entrada son el pronóstico de Open-Meteo, no una medición. La temperatura de la superficie del satélite GOES-19 está en <b>Capas &gt; GOES</b>.</p>
+     <p>La fórmula y las clases son las oficiales de la NOAA; los datos de entrada son el pronóstico de Open-Meteo, no una medición. La temperatura de la superficie del satélite GOES-19 está en el Visor de lluvia 3D.</p>
      <p>Fuentes: Open-Meteo (CC BY 4.0); fórmula: <a href="https://www.wpc.ncep.noaa.gov/html/heatindex_equation.shtml" target="_blank" rel="noopener">ecuación del índice de calor de la NOAA</a>.</p>`],
   bulbo: ["Temperatura de bulbo húmedo",
     `<p><b>Qué es.</b> Envuelva un termómetro en una tela mojada y deje que le dé el aire: el agua se evapora y lo enfría. La temperatura a la que se detiene es la de <b>bulbo húmedo</b>, la más baja que se logra evaporando agua. El cuerpo se enfría igual, con el sudor.</p>
@@ -5068,8 +5055,8 @@ const INFO = {
      <li><b>Ríos y quebradas</b>: de lejos, solo los ríos principales; al acercarse, también las quebradas afluentes (zoom 11 o más). Los nombres de los ríos aparecen en azul cursiva sobre el río.</li></ul>
      <p>Los ríos y quebradas son los <b>drenajes oficiales 1:25.000 de Cortolima</b> de todo el Tolima (unas 133.000 quebradas), descargados el 24 de diciembre de 2026.</p>
      <p><b>Zonificación ambiental</b> (casilla en el botón 🏞️ POMCA): las zonas de uso y manejo oficiales de los <b>13 POMCA</b> que publica Cortolima: Coello, Totare, Recio y Venadillo, Lagunilla, Gualí, Guarinó, Luisa, Prado, Sumapaz, Amoyá (2022, preliminar), Anamichú, Mendarco (Alto Saldaña) y Guanábano (Medio Saldaña). Áreas protegidas, páramo, amenaza alta, restauración, producción, suelo urbano… Se cargan al acercarse (zoom 9 o más). Toque una zona para ver su categoría, su área y el plan del que viene.</p>
-     <p>Toque un río, una quebrada o un POMCA para ver su nombre. Combina bien con las <b>nubes GOES</b> y los <b>rayos GLM</b>: se ve qué cuencas están recibiendo la tormenta.</p>
-     <p>Con el botón <b>🏞️ POMCA</b> (arriba a la derecha) se prende o apaga cada POMCA, los ríos principales y las quebradas. El botón <b>3D</b> del mapa muestra las cuencas sobre el relieve junto con la lluvia, las nubes y los rayos; en <b>Planificación de operativo</b> y en <b>Análisis</b>, la vista 3D tiene el botón <b>🏞️ Cuencas</b>.</p>`],
+     <p>Toque un río, una quebrada o un POMCA para ver su nombre. Combina bien con la <b>lluvia por satélite</b>: se ve qué cuencas están recibiendo la tormenta.</p>
+     <p>Con el botón <b>🏞️ POMCA</b> (arriba a la derecha) se prende o apaga cada POMCA, los ríos principales y las quebradas. El botón <b>3D</b> del mapa muestra las cuencas sobre el relieve junto con la lluvia y las nubes; en <b>Planificación de operativo</b> y en <b>Análisis</b>, la vista 3D tiene el botón <b>🏞️ Cuencas</b>.</p>`],
   vias: ["Vías (OpenStreetMap)",
     `<p>Red de carreteras del Tolima tomada de <b>OpenStreetMap</b> (OSM), el mapa libre que construyen voluntarios, instituciones y empresas. Se usó la exportación de OSM para Colombia del Humanitarian OpenStreetMap Team (HOT) del 2 de noviembre de 2026, recortada al Tolima y simplificada (unos 15 m) para que cargue rápido en el celular.</p>
      <p><span style="color:#d50000">━</span> <b>Primaria</b>: troncales y vías nacionales · <span style="color:#ff8f00">━</span> <b>secundaria</b>: vías departamentales · <span style="color:#7b4a2a">━</span> <b>terciaria o veredal</b>: carreteables entre veredas y cabeceras (visible desde zoom 9) · <span style="color:#7b4a2a">┅</span> <b>camino o trocha</b> (desde zoom 11). Sobre la imagen satelital las terciarias se dibujan en amarillo claro. No se incluyen calles urbanas ni senderos peatonales.</p>
@@ -5194,7 +5181,8 @@ function initMapFull(map){
   document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && isOn()) set(false); });
   addEventListener("resize", () => { if (isOn()) map.invalidateSize({pan:false}); });
 }
-// 🧊 Lluvia en 3D (lluvia3d.js, Jack 2026-12-20): every rain layer of the tablero over the 3D relief, with the cuencas.
+// 🧊 Tablero en 3D (lluvia3d.js): the rain layers of the tablero over the 3D relief, with the cuencas. Simplified by Jack 2026-12-25:
+// the detailed analysis, with all the GOES products and the 3D clouds, is its own page (visor-lluvia.html).
 // Only this rain view brings 3D to the tablero (buildings and fire analysis stay in Planificación and Análisis).
 // NASA GIBS time key of a GOES frame (10-min images, "2026-12-20T17:20:00Z")
 const gibsKey = ms => new Date(Math.floor(ms / 6e5) * 6e5).toISOString().slice(0, 19) + "Z";
@@ -5205,31 +5193,27 @@ function initLluvia3D(map, capa){
   const txt = id => { const e = document.getElementById(id); if (!e || e.hidden) return ""; const c = e.cloneNode(true);
     c.querySelectorAll("button").forEach(b => b.remove()); return c.textContent.replace(/\s+/g, " ").trim(); };
   const capas = () => [
-    {k:"est", tipo:"est", layer:capa("est"), n:`Lluvia en estaciones IDEAM (últimas ${win()}), en pluviómetros`,
+    {k:"est", tipo:"est", info:"lluvia", layer:capa("est"), n:`Lluvia en estaciones IDEAM (últimas ${win()}), en pluviómetros`,
       ley:leyBins("Pluviómetros: lluvia en estaciones (mm)", RBINS.map(b => [b.color, `${b.short} · ${b.label}`])) + `<div class="r" style="flex-basis:100%"><span>El agua sube a la misma escala en todos: una raya cada 25 mm, hasta 150 mm. Vacío = sin lluvia.</span></div>`},
-    {k:"acum", tipo:"img", layer:SAT.acum?.layer, n:`Lluvia acumulada por satélite IMERG (${acPeriod(ACUM.h)})`,
+    {k:"acum", tipo:"img", info:"acum", layer:SAT.acum?.layer, n:`Lluvia acumulada por satélite IMERG (${acPeriod(ACUM.h)})`,
       ley:leyBins(`Lluvia acumulada ${acPeriod(ACUM.h)} (mm)`, ACBINS.map(b => [b.color, b.short]))},
-    {k:"imerg", tipo:"tiles", layer:SAT.imerg?.layer, n:"Lluvia satelital IMERG (últimos 30 min)"},
-    {k:"idf", tipo:"img", layer:capa("idf"), n:"Lluvia pronosticada 24 h · mapa del IDEAM",
+    {k:"imerg", tipo:"tiles", layer:SAT.imerg?.layer, n:"Lluvia satelital IMERG (últimos 30 min)", info:"imerg"},
+    {k:"idf", tipo:"img", info:"idf", layer:capa("idf"), n:"Lluvia pronosticada 24 h · mapa del IDEAM",
       ley:leyBins("Pronóstico IDEAM 24 h (mm)", IDFCL.filter((c, i) => i > 0).map(c => [c.c, c.t]))},
-    // GOES: every GOES layer of the tablero; they all follow the GOES time bar of the 3D view (last 24 h)
-    {k:"geo", tipo:"tiles", goes:true, layer:SAT.geo?.layer, n:"GOES-19 · GeoColor (NASA)", urlAt:ms => SAT.geo.url(gibsKey(Math.min(ms, SAT.geo.time ? +SAT.geo.time : Infinity))), incl:() => TIEMPO.incl.geo},
-    {k:"ir", tipo:"tiles", goes:true, layer:SAT.ir?.layer, n:"GOES-19 · infrarrojo, banda 13 (NASA)", urlAt:ms => SAT.ir.url(gibsKey(Math.min(ms, SAT.ir.time ? +SAT.ir.time : Infinity))), incl:() => TIEMPO.incl.ir,
+    // the tablero's two GOES layers follow the GOES time bar of the 3D view (last 24 h). The other products and the 3D clouds are in visor-lluvia.html
+    {k:"ir", tipo:"tiles", goes:true, layer:SAT.ir?.layer, n:"GOES-19 · nubes en infrarrojo (NASA)", info:"ir", urlAt:ms => SAT.ir.url(gibsKey(Math.min(ms, SAT.ir.time ? +SAT.ir.time : Infinity))), incl:() => TIEMPO.incl.ir,
       ley:leyBins("Temperatura del tope de las nubes", IRLEG.map(([g, t, a]) => [g, `${t} · ${a}`])) + `<div class="r" style="flex-basis:100%"><span><b>¿Puede llover?</b> ${IRLLUVIA}</span></div>`},
-    ...(GOESCTL ? [{k:"nube3d", tipo:"nube", goes:true, n:"☁️ Nubes en 3D: cima de las nubes a su altura (NOAA)"}] : []),
-    {k:"glm", tipo:"glm", layer:SAT.glm?.layer, n:"GOES-19 · rayos GLM en vivo (últimos 10 min)"},
-    ...(GOESCTL ? GoesProd.ORDER.map(k => ({k:"g-" + k, tipo:GoesProd.P[k].glm ? "glm" : "img", goes:true, layer:GOESCTL.capas[k],
-      n:`${GoesProd.P[k].n} (NOAA)`, ley:GoesProd.ley3d(k)})) : []),
-    {k:"cuencas", tipo:"cuencas", layer:capa("cuencas"), n:"Cuencas POMCA, ríos y quebradas (Cortolima)"}].filter(c => c.layer || c.tipo === "nube");
+    ...(GOESCTL ? [{k:"g-tasa", tipo:"img", goes:true, layer:GOESCTL.capas.tasa, n:`${GoesProd.P.tasa.n} (NOAA)`, info:"goesprod", ley:GoesProd.ley3d("tasa")}] : []),
+    {k:"cuencas", tipo:"cuencas", info:"cuencas", layer:capa("cuencas"), n:"Cuencas POMCA, ríos y quebradas (Cortolima)"}].filter(c => c.layer).map(c => ({...c, n:`${c.n} ${infoBtn(c.info, "esta capa")}`}));
   const ctl = L.control({position:"topleft"});
   ctl.onAdd = () => {
     const d = L.DomUtil.create("div", "leaflet-bar l3d"), a = L.DomUtil.create("a", "", d);
     a.href = "#"; a.setAttribute("role", "button"); a.textContent = "3D"; a.style.cssText = "font-weight:700;font-size:13px;width:auto;padding:0 7px";
-    a.title = "Lluvia en 3D: estaciones, lluvia por satélite, pronóstico, nubes GOES, rayos y cuencas sobre el relieve"; a.setAttribute("aria-label", a.title);
+    a.title = "Tablero en 3D: estaciones, lluvia por satélite, pronóstico y cuencas sobre el relieve"; a.setAttribute("aria-label", a.title);
     L.DomEvent.disableClickPropagation(d);
     L.DomEvent.on(a, "click", e => { L.DomEvent.preventDefault(e);
       Lluvia3D.open({map, capas:capas(), goes:GOESCTL, estaciones:() => stations.filter(s => !s.vec).map(s => MOM.t != null ? {...s, rain:s.today, ventana:`las 24 h hasta las ${horaCO(MOM.t)} (hora de la imagen GOES)`} : s), colorMm:v => rbin(v).color, mun:TOLIMA_GEO.mun, pob:n => MUNPOP[n]?.[2],
-        satinfo:() => txt("satinfo"), idfinfo:() => txt("idfinfo")}); });
+        satinfo:() => txt("satinfo"), idfinfo:() => txt("idfinfo"), visor:() => IncStore.user() ? IncStore.puede("lluvia") : false}); });
     return d; };
   ctl.addTo(map);
 }
@@ -5267,7 +5251,7 @@ function leyendasTablero(capas, ctrl, titulo, escala){
     bosque:{t:"Bosque por municipio", info:infoBtn("bosque", "pérdida de bosque"), box:"bosqueinfo", html:() => { const m = document.querySelector("#bosqueinfo [data-bmodo][aria-pressed=true]"); return m
       ? `<div class="r"><b>${esc(BOSQUE_MODOS[m.dataset.bmodo].n)}</b></div>` + copia("bosqueinfo", "> span:has(> .csw)")() : ""; }},
   };
-  for (const k of GoesProd.ORDER) defs["goes-" + k] = {t:`${esc(GoesProd.P[k].n)}${GoesProd.P[k].u ? ` (${GoesProd.P[k].u})` : ""}`, corto:GoesProd.P[k].n, info:infoBtn("goesprod", "productos GOES"),
+  for (const k of GoesProd.ORDER) defs["goes-" + k] = {t:`${esc(GoesProd.P[k].n)}${GoesProd.P[k].u ? ` (${GoesProd.P[k].u})` : ""}`, corto:GoesProd.P[k].n, info:infoBtn("goesprod", "lluvia por satélite"),
     html:GoesProd.ley3d(k).replace(/^<div class="hd">.*?<\/div>/, "")};
   const capa = id => capas.find(([i]) => i === id)?.[1], deCtrl = n => () => ctrl._layers.find(o => o.name === n)?.layer;
   Leyendas.iniciar(map);
@@ -5287,6 +5271,7 @@ function leyendasTablero(capas, ctrl, titulo, escala){
 const CAPA_PALABRAS = {eq:"temblor terremoto", focos:"incendio fuego", fwi:"fuego", slide:"derrumbe", movmasa:"deslizamiento derrumbe", sgc:"deslizamiento derrumbe",
   salud:"clinica ips puesto", equi:"colegio escuela iglesia bomberos policia albergue", vias:"carretera calle", cierres:"carretera", inu:"inundacion creciente", alert:"inundacion creciente",
   glofas:"inundacion creciente rio", emb:"represa prado", idf:"precipitacion", fc:"precipitacion", est:"lluvia precipitacion temperatura", davis:"lluvia precipitacion", clima:"precipitacion", volc:"ruiz machin", cam:"ruiz machin",
+  "goes-tasa":"goes precipitacion aguacero", "sat-ir":"nubes tormenta satelite", "sat-imerg":"precipitacion", "sat-acum":"precipitacion",
   oam:"drone dron ortofoto foto aerea imagen satelital", dep:"limites", mun:"limites", ver:"limites", cuencas:"microcuenca hidrografia"};
 const sinTildes = t => String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 function filtrarCapas(ctrl, texto){
@@ -5364,6 +5349,8 @@ function renderMap(){
     map.on("zoomend", applyBorders);
     map.on("overlayadd overlayremove", e => { if (e.layer === mun || e.layer === dep || e.layer === verL) applyBorders(); });
     const satL = k => [`${esc(SAT[k].name)} ${infoBtn(SAT[k].info, SAT[k].name)}`, SAT[k].layer, "sat-" + k];
+    const goesL = k => { const q = GoesProd.P[k], i = k === "tasa" ? "goesprod" : "goes-" + k; INFO[i] ||= [q.n, `<p>${q.txt}</p><p>Producto ${esc(q.prod)} de NOAA (satélite GOES-19), tal como se publica. Fuente: <a href="https://registry.opendata.aws/noaa-goes/" target="_blank" rel="noopener">NOAA GOES-19 en AWS</a>.</p>`];
+      return [`${esc(q.n)} <small>(NOAA)</small> ${infoBtn(i, q.n)}`, buildGoesCtl().capas[k], "goes-" + k]; };
     const SOIL = buildSoilLayers(TOLIMA_GEO.mun);
     map.on("popupopen", e => fillAlt(e.popup.getElement()));   // "Altitud: …" lines in any popup
     const davisL = buildDavisLayer().addTo(map);   // on by default, next to the IDEAM stations; hidden while there is no data
@@ -5375,17 +5362,18 @@ function renderMap(){
         [`Nivel de ríos: alertas IDEAM ${infoBtn("umbrales", "umbrales de nivel")}`, alertLayer, "alert"]]],
       ["Clima actual", [
         [`Alertas oficiales IDEAM (CAP) ${infoBtn("cap", "alertas CAP del IDEAM")}`, buildCapLayer(), "cap"],
+        // of GOES the tablero keeps the infrared and the rain by satellite (Jack 2026-12-25); the other products are in visor-lluvia.html
+        ...["ir"].filter(k => SAT[k]).map(satL), goesL("tasa"),
         ...["acum", "imerg"].filter(k => SAT[k]).map(satL),
         [`Embalses: volumen útil (XM) ${infoBtn("embalses", "embalses")}`, buildEmbLayer(), "emb"],
         [`Calor: índice de calor 7 días ${infoBtn("calor", "calor")}`, calorL, "calor"],
         [`Calor húmedo: temperatura de bulbo húmedo 7 días ${infoBtn("bulbo", "bulbo húmedo")}`, buildBulboLayer(calorL), "bulbo"],
         [`Focos de calor: NASA FIRMS + GOES (elija la hora) ${infoBtn("focos", "focos de calor")}`, buildHotspotLayer(), "focos"],
         [`Cámaras web de volcanes (SGC) ${infoBtn("camaras", "cámaras web")}`, camLayer, "cam"]]],
-      // GOES (Jack 2026-12-20): every GOES product on its own, only official ones (NASA GIBS images of NOAA's bands,
-      // RealEarth GLM, and NOAA's ABI L2 products read from NOAA's open AWS bucket by goes-productos.yml)
-      ["GOES", [
-        ...["geo", "ir", "glm"].filter(k => SAT[k]).map(satL),
-        ...GoesProd.ORDER.map(k => [`${esc(GoesProd.P[k].n)} <small>(NOAA ${esc(GoesProd.P[k].prod.split(" ")[0])})</small> ${infoBtn("goesprod", "productos GOES")}`, buildGoesCtl().capas[k], "goes-" + k])]],
+      // maps already shared (Mapa para compartir) keep the GOES layers they were made with
+      ...(SHARE ? [["GOES", [
+        ...["geo", "glm"].filter(k => SAT[k]).map(satL),
+        ...GoesProd.ORDER.filter(k => k !== "tasa").map(goesL)]]] : []),
       ["Pronósticos", [
         [`Lluvia pronosticada 24 h · mapa del IDEAM ${infoBtn("idf", "pronóstico IDEAM")}`, buildIdeamFcLayer(), "idf"],
         [`Lluvia pronosticada 24 h por municipio ${infoBtn("pronostico", "pronóstico")}`, buildFcLayer(TOLIMA_GEO.mun), "fc"],
@@ -5417,7 +5405,7 @@ function renderMap(){
         [`Pérdida de bosque y biomasa por municipio (2001–2025) ${infoBtn("bosque", "pérdida de bosque")}`, buildBosqueLayer(TOLIMA_GEO.mun), "bosque"]]],
     ];
     const inGroup = new Set(LAYER_GROUPS.flatMap(([, ls]) => ls.map(([, l]) => l)));
-    for (const o of Object.values(SAT)) if (!inGroup.has(o.layer)) LAYER_GROUPS.find(([g]) => g === "Clima actual")[1].push(satL(Object.keys(SAT).find(k => SAT[k] === o)));
+    for (const [k, o] of Object.entries(SAT)) if (!inGroup.has(o.layer) && !["geo", "glm"].includes(k)) LAYER_GROUPS.find(([g]) => g === "Clima actual")[1].push(satL(Object.keys(SAT).find(k => SAT[k] === o)));
     for (const [, ls] of LAYER_GROUPS) for (const [, l, id] of ls) l._shId = id;
     SHARE_LAYERS = LAYER_GROUPS.map(([g, ls]) => [g, ls.map(([lab, l, id]) => [plainLabel(lab), id, l])]);
     if (!SHARE && window.Lluvia3D) initLluvia3D(map, id => LAYER_GROUPS.flatMap(([, ls]) => ls).find(x => x[2] === id)?.[1]);

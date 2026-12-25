@@ -7,10 +7,13 @@ Each town takes the grid cell it is in. Only the temperature is changed: a cell 
 hundreds of metres higher or lower than the town, so 0.65 °C are added or taken away per 100 m of difference. Against 19 IDEAM
 stations (16 to 22 December 2026) that takes the mean error from 2.7 to 2.0 °C.
 
+The rain of the same run is also saved cell by cell over the Tolima (lluvia-ideam.json): the forecast map of the Visor de lluvia 3D
+(visor-lluvia.js).
+
     python3 tools/horas_ideam.py DIR            downloads the run of today, or the one of yesterday if DIR has nothing newer
     python3 tools/horas_ideam.py --lugares      measures the heights of data/horas-ideam-lugares.json again (needs numpy and pillow)
 """
-import datetime as dt, io, json, math, os, sys, urllib.request, zipfile
+import base64, datetime as dt, io, json, math, os, struct, sys, urllib.request, zipfile
 import pronosticos as P
 
 URL = "https://bart.ideam.gov.co/wrfideam/new_modelo/WRF00COLOMBIA/tif/geoTIFF%shorario%s00Z.zip"
@@ -18,6 +21,7 @@ VARS = {"t": ("temp", "TEMP1H"), "mm": ("prec", "PREC1H"), "h": ("humedad", "RH1
         "v": ("viento", "VIENTO1H"), "u": ("UH", "U1H"), "w": ("VH", "V1H")}
 HORAS, GRADO = 168, .0065                         # °C per metre
 LUGARES = os.path.join(P.RAIZ, "data/horas-ideam-lugares.json")      # {town: [lat, lon, height, mean height of its cell]}
+CAJA, HORAS_MAPA = (-76.3, 2.7, -73.8, 5.5), 120      # west, south, east, north and hours of the rain map
 X0, Y0, D = -85.38615, 15.7489, .0903             # corner and cell of the grid; checked against every download
 
 
@@ -71,7 +75,33 @@ def armar(dia, lug, r):
     return {"corrida": dia.isoformat(), "t0": int(dt.datetime.combine(dia, dt.time(0), P.CO).timestamp()), "mun": mun}
 
 
+def mapa(dia, bajar=bajar):
+    """rain of every cell of the model over the Tolima: d = uint16 in tenths of mm (65535 = no data), hour by hour, rows from the north.
+    Hour k starts at t0 + k (IDEAM's file hh is the rain of the hour that ends at hh). lat: edges of the rows, which are Mercator rows"""
+    o, s, e, n = CAJA
+    (i0, j0), (i1, j1) = P.celda_wrf(n, o, X0, Y0, D), P.celda_wrf(s, e, X0, Y0, D)
+    ny, nx, z, d, hay = i1 - i0 + 1, j1 - j0 + 1, bajar("prec", dia), [], 0
+    for h in range(1, HORAS_MAPA + 1):
+        try:
+            b = z.read(f"PREC1H_{dia:%d%m%Y}_fcst_DIA{h // 24 + 1}{h % 24:02d}HLC.tif")
+        except KeyError:
+            d += [65535] * (nx * ny); continue
+        w, _, x0, y0, dx, _, v = P.leer_tif(b)
+        if max(abs(x0 - X0), abs(y0 - Y0), abs(dx - D)) > 1e-4:
+            raise RuntimeError("el IDEAM cambió la malla del WRF")
+        d += [min(65534, max(0, round(x * 10))) if -100 < x < 1000 else 65535 for i in range(i0, i1 + 1) for x in v[i * w + j0:i * w + j1 + 1]]
+        hay += 1
+    if hay < HORAS_MAPA / 2:
+        raise RuntimeError(f"mapa de lluvia: solo {hay} horas")
+    m = math.degrees(math.asinh(math.tan(math.radians(Y0))))
+    return {"corrida": dia.isoformat(), "t0": int(dt.datetime.combine(dia, dt.time(0), P.CO).timestamp()), "horas": HORAS_MAPA, "nx": nx, "ny": ny,
+            "lon": [round(X0 + (j0 + j) * D, 5) for j in range(nx + 1)],
+            "lat": [round(math.degrees(math.atan(math.sinh(math.radians(m - (i0 + i) * D)))), 5) for i in range(ny + 1)],
+            "d": base64.b64encode(struct.pack(f"<{len(d)}H", *d)).decode()}
+
+
 def main(carpeta):
+    guardar_mapa(carpeta)
     ruta, hoy = os.path.join(carpeta, "horas-ideam.json"), dt.datetime.now(P.CO).date()
     tengo = P.leer(ruta, {}).get("corrida", "")
     lug = json.load(open(LUGARES, encoding="utf8"))
@@ -85,6 +115,19 @@ def main(carpeta):
             print(f"Hora por hora, corrida del {dia}: {e}")
     print("::warning::Hora por hora: no hay corrida nueva del WRF del IDEAM")
     return 0
+
+
+def guardar_mapa(carpeta):
+    ruta, hoy = os.path.join(carpeta, "lluvia-ideam.json"), dt.datetime.now(P.CO).date()
+    tengo = P.leer(ruta, {}).get("corrida", "")
+    for dia in (hoy, hoy - dt.timedelta(days=1)):
+        if tengo >= dia.isoformat():
+            print(f"Mapa de lluvia: ya está la corrida del {tengo}"); return
+        try:
+            P.escribir(ruta, mapa(dia)); print(f"Mapa de lluvia: corrida del {dia}"); return
+        except (OSError, zipfile.BadZipFile, RuntimeError) as e:
+            print(f"Mapa de lluvia, corrida del {dia}: {e}")
+    print("::warning::Mapa de lluvia: no hay corrida nueva del WRF del IDEAM")
 
 
 def lugares():
