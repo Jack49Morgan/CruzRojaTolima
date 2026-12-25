@@ -239,6 +239,7 @@ function textos(){
     <li><b>Embalse de Urrá</b>: datos por hora de <a href="${U_URRA}" target="_blank" rel="noopener">Urrá S.A. E.S.P.</a> <b>Volumen de Urrá e Hidroituango</b>: XM, un dato por día.</li>
     <li><b>Lluvia y nivel</b>: IDEAM (<a href="https://www.datos.gov.co" target="_blank" rel="noopener">datos.gov.co</a>). <b>Nivel en Montería del 3 al 13 de febrero</b>: lecturas que publicó el alcalde. Son de otro medidor, así que no se deben comparar al centímetro con el del IDEAM.</li>
     <li><b>Nubes</b>: satélite GOES-19 de <a href="https://registry.opendata.aws/noaa-goes/" target="_blank" rel="noopener">NOAA</a>, una imagen por hora. En 3D, la altura de la cima (producto ACHA2KM, 2 km). En el suelo, la temperatura que mide la banda 13, el infrarrojo. La textura, los bordes y el grosor de las nubes son dibujo; al acercar el mapa se van borrando para dejar ver el terreno.</li>
+    <li><b>Lluvia GOES-19</b>: producto RRQPE de NOAA, 2 km, en la misma imagen de cada hora. Es la lluvia de ese momento, no la de toda la hora. <b>Lluvia CMORPH</b>: <a href="https://www.ncei.noaa.gov/products/climate-data-records/precipitation-cmorph" target="_blank" rel="noopener">NOAA CMORPH</a>, promedio de cada media hora, celdas de 8 km, hecho con satélites de microondas. Las dos son estimaciones. En las cuatro semanas CMORPH suma 323 mm donde queda la represa de Urrá y la estación del IDEAM 504; en Chimá, 143 y 188.</li>
     <li><b>Imágenes de antes y después</b>: Sentinel-2 (Copernicus). <b>Relieve</b>: Copernicus DEM GLO-30, a altura real. <b>Fondo</b>: Esri. <b>Municipios</b>: veredas CRVeredas 2024.</li></ul>
     <p><b>Qué se calcula en esta página</b></p><ul>
     <li>El paso de una imagen de radar a la siguiente. El borde del agua avanza o retrocede de forma pareja entre las dos, y antes de la primera empieza el 1 de febrero, cuando subió el caudal en Urrá. El reloj dice «Calculado» en esos momentos. No es un modelo hidráulico.</li>
@@ -293,11 +294,12 @@ function edificios(){
   m.addSource("edif", {type:"geojson", data:{type:"FeatureCollection", features:L}}); m.addLayer({id:"edif", type:"fill-extrusion", source:"edif", minzoom:11.4, paint:{"fill-extrusion-height":7, "fill-extrusion-color":"#ff7f00", "fill-extrusion-opacity":.95}});
 }
 // ☁️ GOES-19 clouds of those days (simulacion-nubes.js): in 3D over everything, infrared on the ground under the water
-const verNubes = () => NB?.ver({nubes:capas.nubes && !capas.s2, ir:capas.ir && !capas.s2});
+const verNubes = () => NB?.ver({nubes:capas.nubes && !capas.s2, ir:capas.ir && !capas.s2, oculta:!!capas.s2});
 function nubes(){
-  if (!NB) { for (const id of ["cNub", "cIr"]) { $("#" + id).checked = false; $("#" + id).disabled = true; } return; }
-  NB.poner(m, {ir:"goes", falla:() => { capas.nubes = $("#cNub").checked = false; $("#cNub").disabled = true; }}); verNubes(); $("#nubD").oninput = e => NB.opacidad(+e.target.value); NB.opacidad(+$("#nubD").value);
-  m.on("click", e => { const q = NB.toca(e.point); if (q) new maplibregl.Popup({maxWidth:"240px"}).setLngLat([q.lon, q.lat]).setHTML(`<b>☁️ Cima de la nube: ${nf(q.km, 1)} km</b><br>sobre el nivel del mar. NOAA GOES-19, ${cuando((NB.cuadro(T0 + (t + 5) * 36e5).ms - T0) / 36e5 - 5)}`).addTo(m); });
+  if (!NB) { for (const id of ["cNub", "cIr", "cGot", "cCmo"]) { $("#" + id).checked = false; $("#" + id).disabled = true; } return; }
+  NB.poner(m, {ir:"goes", antes:"mun", falla:() => { capas.nubes = $("#cNub").checked = false; $("#cNub").disabled = true; }}); verNubes(); $("#nubD").oninput = e => NB.opacidad(+e.target.value); NB.opacidad(+$("#nubD").value);
+  m.on("click", e => { const q = NB.toca(e.point), p = q ? [q.lon, q.lat] : e.lngLat.toArray(), l = NB.texto(p[1], p[0]), f = NB.cuadro(T0 + (t + 5) * 36e5);
+    if (q || l) new maplibregl.Popup({maxWidth:"260px"}).setLngLat(p).setHTML((q ? `<b>☁️ Cima de la nube: ${nf(q.km, 1)} km</b><br>sobre el nivel del mar` : "<b>Satélites de NOAA</b>") + l + (f ? `<br>GOES-19, ${cuando((f.ms - T0) / 36e5 - 5)}` : "")).addTo(m); });
 }
 let capK = "";
 function capasMapa(){ const k = [capas.edif && !capas.s2, t >= 384 ? 2 : t >= 130 ? 1 : 0, capas.mun].join(); if (k === capK) return; capK = k;
@@ -330,7 +332,7 @@ function controles(){
   $("#vistas").innerHTML = Object.entries(VISTAS).map(([k, v]) => `<button type="button" data-v="${k}">${esc(v.n)}</button>`).join("");
   $("#vistas").onclick = e => { const b = e.target.closest("button"); if (!b) return; ponCine(false); marcarVista(b.dataset.v); SimNubes.vista(b.dataset.v === "nubes"); m.flyTo({...pose(VISTAS[b.dataset.v]), duration:CALMA ? 0 : 1800}); };
   for (const [id, k] of [["cEst", "est"], ["cEdif", "edif"], ["cMun", "mun"], ["cNub", "nubes"], ["cIr", "ir"]]) { const c = $("#" + id); capas[k] = c.checked; c.onchange = () => { capas[k] = c.checked; verNubes(); $("#irL").hidden = !capas.ir; pintar(true); }; }
-  $("#irL").innerHTML = SimNubes.LEYENDA; $("#irL").hidden = !capas.ir;
+  SimNubes.controles($("#lluvias"), {sat:"GOES-19"}); $("#irL").innerHTML = SimNubes.LEYENDA; $("#irL").hidden = !capas.ir;
   const elegir = (id, k, f) => $(id).onclick = e => { const b = e.target.closest("button"); if (!b) return; capas[k] = b.dataset.s; $(id).querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); f?.(); pintar(true); };
   const ayuda = () => { $("#aguaH").textContent = {cems:"Color según la profundidad que estimó Copernicus. Entre dos imágenes de radar, el cambio se calcula aquí.", radar:"Solo el agua que el radar vio directamente en cada imagen, sin lo estimado bajo la vegetación.", unosat:"Morado: todo lo que se inundó en algún momento entre el 1 y el 20 de febrero. Fucsia: Tierralta (4 feb), Montería (8 feb) y Santa Cruz de Lorica (15 feb), desde la fecha de cada imagen. Lo fucsia termina donde termina la zona que analizó UNOSAT."}[capas.agua]; $("#leyA").classList.toggle("no", capas.agua !== "cems"); };
   elegir("#agua", "agua", ayuda); ayuda(); elegir("#s2", "s2", () => { for (const k of ["antes", "despues"]) m.setLayoutProperty(k, "visibility", capas.s2 === k ? "visible" : "none"); verNubes(); });

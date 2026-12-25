@@ -178,7 +178,9 @@ details ul,details ol{padding-left:18px;margin:6px 0;font-size:13px}
       <canvas class="gp" id="ca" role="img" aria-label="Lluvia acumulada desde el mediodía"></canvas><p class="hint" id="llh"></p></section>
     <section><h2>Cronología</h2><ol class="bit" id="bit"></ol></section>
     <section class="capas"><h2>Capas</h2>
-      <div style="margin-bottom:8px">Desde el satélite<br><span class="seg" id="cielo" style="margin-top:5px"><button type="button" data-s="nubes" class="on">☁️ Nubes</button><button type="button" data-s="lluvia">🌧️ Lluvia</button><button type="button" data-s="">No</button></span><div id="leyC"></div><p class="hint" id="cieloH"></p></div>
+      <label><input type="checkbox" disabled><span>☁️ Nubes en 3D<small>No hay: en marzo de 2017 GOES-16 estaba en pruebas y NOAA no publicó la altura de las nubes. Se ven en el suelo, con el infrarrojo</small></span></label>
+      <label><input type="checkbox" id="cNubes" checked><span>🛰️ Infrarrojo GOES-16<small>Cada 15 minutos. Gris: nubes bajas y medias. Azul, verde, amarillo y rojo: cada vez más altas y frías. No mide la lluvia. Se borra al acercar el mapa</small></span></label>
+      <div id="lluvias"></div>
       <label><input type="checkbox" id="cDanos" checked><span>🏚️ Edificios dañados<small>toman color cuando llega el flujo. Desde lejos se dibujan más grandes para que se vean</small></span></label>
       <label><input type="checkbox" id="cDens"><span>🔥 Dónde se concentran los daños</span></label>
       <label><input type="checkbox" id="cEst" checked><span>🌧️ Estaciones IDEAM<small>lluvia de las últimas 3 horas</small></span></label>
@@ -192,6 +194,7 @@ details ul,details ol{padding-left:18px;margin:6px 0;font-size:13px}
 <script src="vendor/maplibre-gl-5.24.1/maplibre-gl.js"></script>
 <script src="relieve.js?v=3"></script>
 <script src="simulacion-mapa.js?v=3"></script>
-<script src="simulacion-mocoa.js?v=1"></script>
+<script src="simulacion-nubes.js?v=2"></script>
+<script src="simulacion-mocoa.js?v=2"></script>
 </body>
 </html>

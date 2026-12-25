@@ -122,6 +122,7 @@ details summary{cursor:pointer;font-weight:600}
 .rayo{color:#ffeb3b;font-size:15px;text-shadow:0 0 4px #5d4037,0 0 6px #fff59d;line-height:1}
 #suelo{width:100%;height:120px;display:block}
 #loading{position:absolute;inset:0;z-index:1004;background:#fffd;display:grid;place-items:center;font-weight:700}
+  .celdas{image-rendering:pixelated}
 </style>
 <link rel="stylesheet" href="barra.css?v=1">
 </head>
@@ -191,6 +192,7 @@ details summary{cursor:pointer;font-weight:600}
       <label><input type="checkbox" id="cNub" checked><span>☁️ Nubes en 3D (solo en la vista 3D)<small>NOAA GOES-16 · altura de la cima, píxel de 10 km. Toque una nube para ver su altura</small></span></label>
       <span style="display:flex;gap:8px;align-items:center;font-size:12px;padding:2px 0 4px 24px">Transparentes<input type="range" id="nubD" min="15" max="100" value="60" style="flex:1;min-width:60px" aria-label="Densidad de las nubes en 3D">Densas</span>
       <label style="display:flex;gap:8px;align-items:center;font-size:12px;padding:2px 0 4px 24px"><input type="checkbox" id="nubC" style="width:auto;margin:0">Color según la altura</label><div id="nubL" style="padding:0 0 6px 24px" hidden></div>
+      <div id="lluvias"></div>
       <label><input type="checkbox" id="cImerg"><span>🛰️ Lluvia por satélite NASA IMERG (30 min)<small>NASA GIBS · cuadrícula de ~10 km</small></span></label>
       <div style="padding:3px 0;font-size:13px">🛰️ Productos GOES-16 <select id="gpProd" aria-label="Producto GOES-16">
         <option value="">Ninguno</option><option value="lluvia">🌧️ Tasa de lluvia (RRQPE)</option><option value="ht">☁️ Altura de las nubes</option>
@@ -222,12 +224,13 @@ details summary{cursor:pointer;font-weight:600}
 </div>
 <script src="relieve.js?v=3"></script>
 <script src="simulacion-mapa.js?v=3"></script>
-<script src="simulacro3d.js?v=6"></script>
+<script src="simulacro3d.js?v=7"></script>
 <script src="mapas-igac.js?v=2"></script>
 <script src="capas-tablero.js?v=1"></script>
 <script src="goes-productos.js?v=9"></script>
 <script src="nubes3d.js?v=3"></script>
-<script src="simulacion-nubes.js?v=1"></script>
+<script src="gotas3d.js?v=2"></script>
+<script src="simulacion-nubes.js?v=2"></script>
 <script>
 (() => {
 "use strict";
@@ -593,8 +596,14 @@ map.on("click", async e => {
   const o = await GoesProd.valuesAt(GPX.idx, GPX.fr.t, e.latlng.lat, e.latlng.lng); if (!o) return;
   L.popup({maxWidth:300}).setLatLng(e.latlng).setContent(GoesProd.valuesHtml(o, "GOES-16 · " + hora(utcToMin(GPX.fr.t)))).openOn(map);
 });
+map.on("click", e => {
+  if ($("#gpProd").value || !CM || !SimNubes.quiere.cmorph) return; const i = CM.cual(T0 + st.t * 60000), v = CM.mm(i, e.latlng.lat, e.latlng.lng); if (v == null) return;
+  L.popup({maxWidth:260}).setLatLng(e.latlng).setContent(`<b>🌧️ Lluvia CMORPH: ${v < .5 ? "menos de 0,5" : fmt(v, 1)} mm/h</b><br>Promedio de la media hora que empieza a las ${esc(hora((CM.ms(i) - T0) / 60000))}. NOAA, celda de unos 8 km.`).openOn(map);
+});
 // ---------- render ----------
-let lastGoes = "";
+let lastGoes = "", CM = null, cmLayer = null, cmI = -1;
+SimNubes.controles($("#lluvias"), {sat:"GOES-16", solo3d:true, al:() => render()});
+SimNubes.cmorph(D).then(c => { CM = c; if (IDEAM) render(); }).catch(e => { console.warn("CMORPH", e); const c = $("#cCmo"); c.checked = false; c.disabled = true; });
 function render(){
   const t = st.t;
   $("#now").textContent = fecha(t);
@@ -609,6 +618,11 @@ function render(){
     lastGoes = url; precargar(t);
     $("#flag").textContent = `☁️ GOES-16 ${hora(g.m)}`;
   } else { if (goesLayer && map.hasLayer(goesLayer)) map.removeLayer(goesLayer); $("#flag").textContent = ""; }
+  // CMORPH: here on the 2D map; in 3D simulacion-nubes.js draws it, with its own switch
+  const ci = CM && SimNubes.quiere.cmorph ? CM.cual(T0 + t * 60000) : -1;
+  if (ci >= 0) { if (!cmLayer) { const [w, s, e, n] = CM.bbox; cmLayer = L.imageOverlay(CM.url(ci), [[s, w], [n, e]], {pane:"nubes", opacity:.7, interactive:false, className:"celdas"}); } else if (ci !== cmI) cmLayer.setUrl(CM.url(ci)); cmI = ci; if (!map.hasLayer(cmLayer)) cmLayer.addTo(map); }
+  else if (cmLayer && map.hasLayer(cmLayer)) map.removeLayer(cmLayer);
+  if (CM && SimNubes.quiere.cmorph) CM.dice(ci);
   // IMERG
   if ($("#cImerg").checked) {
     const it = imergTime(t);
@@ -692,6 +706,7 @@ function fuentes(){
     `<b>Nubes</b>: NOAA GOES-16 ABI banda 13 (10,3 µm), disco completo, cada 10 min del 22 sep 18:00 al 23 sep 12:00 y cada hora el resto (${goesFrames.length} imágenes), bucket abierto noaa-goes16 en AWS.`,
     `<b>Nubes en 3D</b>: altura de la cima (producto ACHA de NOAA, 10 km) y temperatura de la banda 13, en las mismas horas. La textura, los bordes y el grosor de las nubes son dibujo.`,
     `<b>Productos GOES-16</b> (NOAA ABI L2, bucket abierto noaa-goes16 en AWS), cada 10 min del 22 sep 18:00 al 23 sep 12:00: tasa de lluvia RRQPE (2 km), altura (ACHA, 10 km) y fase (ACTP, 2 km) de la cima de las nubes, agua precipitable (TPW) y CAPE / índice de elevación (DSI), estos dos solo donde no hay nubes. Recortados en una grilla de 0,02° (tools/goes_productos.py).`,
+    `<b>Lluvia GOES-16 en 3D</b>: el mismo producto RRQPE de NOAA, 2 km, en las horas de las nubes en 3D. Las gotas y su caída son dibujo. <b>Lluvia CMORPH</b>: NOAA CMORPH CDR, promedio de cada media hora, celdas de 8 km, hecho con satélites de microondas. Las dos son estimaciones. Del 21 al 23 de septiembre CMORPH suma 31 mm en la celda de Cerros Noroccidentales; la estación del IDEAM midió 113.`,
     `<b>Lluvia satelital</b>: NASA GPM IMERG temprano, 30 min, servido por NASA GIBS (se pide en vivo).`,
     `<b>Sentinel-2</b> (ESA Copernicus, AWS sentinel-cogs): mosaicos sin nubes de ${S2.imagenes.map(i => `${i.desde}–${i.hasta} (${i.tomas} tomas)`).join(" y ")}. En septiembre el cañón casi siempre está nublado: ninguna toma sola sirve, y las zonas que quedaron nubladas en todas salen transparentes. Un mapa de cambios antes/después se probó y se descartó: los bordes de nube daban más ruido que señal.`,
     `<b>Barrios, amenaza y ronda</b>: Alcaldía de Ibagué, MIVUC. Los barrios son los que nombró la prensa; no es una mancha de inundación medida.`,
