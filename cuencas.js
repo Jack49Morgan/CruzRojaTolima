@@ -256,7 +256,7 @@ function ml(m, host, opts = {}){
   // POMCA switched off are left out of every layer
   const filtro = (base, id) => { const off = ["!", ["in", ["get", "pom"], ["literal", [...OFF]]]];
     const linea = id.startsWith("cu-zon") ? VER.zon : id === "cu-dr2" ? VER.afl : id === "cu-dr1" || id === "cu-dr1-h" || id === "cu-rios" ? VER.rios : true;
-    return linea ? (base ? ["all", base, off] : off) : ["==", 1, 0]; };
+    return linea ? (base ? ["all", base, off] : off) : ["literal", false]; };   // not ["==", 1, 0]: MapLibre reads that as an old-style filter and rejects it, so the layer stayed on
   const BASEF = {"cu-dr2":["!=", ["get", "o"], 1], "cu-dr1-h":["==", ["get", "o"], 1], "cu-dr1":["==", ["get", "o"], 1]};
   const filtrar = () => { for (const id of LAYERS) if (m.getLayer(id)) m.setFilter(id, filtro(BASEF[id], id)); };
   // floating ☰ list of POMCA (on/off each) while the cuencas show
@@ -310,7 +310,7 @@ function ml(m, host, opts = {}){
     rioLabs();
   }
   function etiquetas(){
-    labs.forEach(k => k.remove()); labs = []; if (!on || !I) return;
+    labs.forEach(k => k.remove()); labs = []; if (!on || !I) return rioLabs();   // off: the river names go too
     for (const f of I.pomca.features) { if (!f._lab || apagada(f.properties.nom)) continue;
       const d = document.createElement("div"); d.className = "cu3-lab"; d.textContent = "Cuenca " + f.properties.nom;
       labs.push(new maplibregl.Marker({element:d}).setLngLat(f._lab).addTo(m)); }
