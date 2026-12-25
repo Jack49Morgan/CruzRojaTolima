@@ -18,11 +18,12 @@ Fuentes principales:
   · ICube-SERTIT para la Carta Internacional (activación 794): contorno, edificios y vías el 3 de febrero de 2023. UNOSAT no tiene ningún producto de
     Rosas (se revisó su catálogo completo y HDX el 25 dic 2026).
 
-masa.png (5 m, EPSG:3857): R,G = medio minuto en que llega el movimiento (0 = no llega); B: 1 = flujo por la quebrada, 2 = suelo desnudo en
-Sentinel-2 el 5 feb 2023. Alfa 255.
-  · El CONTORNO de cada fecha es del SGC. Lo que pasa entre dos fechas se reparte en línea recta, de cerca a lejos: es una estimación.
-  · La mañana del 9 de enero: el movimiento empieza a las 4:00 a. m. en el borde de la quebrada, como lo contaron los testigos; que la ladera tarde DUR
-    minutos en llegar a la corona es una estimación. El flujo baja por la quebrada a VEL.
+masa.png (5 m, EPSG:3857): R,G = medio minuto en que empieza el movimiento (0 = no llega); B: bit 1 = quebrada, bit 2 = suelo desnudo en Sentinel-2
+el 5 feb 2023, y desde el 4 el tramo: 0 = flujo que baja por la quebrada (su hora es la de llegada a cada punto), 1 = ladera del 9 de enero,
+2 = lo que se sumó del 10 al 13, 3 = del 13 al 18. Alfa 255.   ruta.png: R,G = dirección cuesta abajo (este y sur, 128 = 0).
+  · El CONTORNO de cada fecha es del SGC. La ladera de un tramo se mueve toda a la vez, como lo contaron los testigos: no se dibuja un borde que
+    avance hacia arriba, porque parecería que el suelo sube. La corona sí retrocedió cuesta arriba, y eso se ve en los contornos.
+  · Estimado: los DUR minutos de la primera ladera y el reparto parejo entre fecha y fecha. El flujo baja por la quebrada a VEL.
 Necesita numpy, scipy, h5py, pyproj, pillow, rasterio, shapely.
 """
 import concurrent.futures as cf, datetime as dt, glob, io, json, os, struct, sys, urllib.parse, urllib.request
@@ -41,7 +42,7 @@ my = lambda la: np.degrees(np.log(np.tan(np.pi / 4 + np.radians(la) / 2))) * K
 lat = lambda y: np.degrees(2 * np.arctan(np.exp(np.radians(y / K))) - np.pi / 2)
 RES, ESC = 5, np.cos(np.radians(2.24))
 PIE = (2.24195, -76.7775)                         # donde la masa entra a la quebrada: al norte, la ladera; al sur, el flujo
-DUR = 60                                          # min que tarda la masa en llenar el contorno del 10 de enero: ningún informe lo dice
+DUR = 60                                          # min en que la ladera del 9 de enero aparece como suelo removido: ningún informe da el tiempo
 
 def bajar(url, n=4):
     for i in range(n):
@@ -113,6 +114,7 @@ def masa(dem):
     from pyproj import Transformer
     from rasterio.features import rasterize
     from rasterio.transform import from_origin
+    from scipy.ndimage import distance_transform_edt, gaussian_filter, map_coordinates
     from scipy.sparse import coo_matrix
     from scipy.sparse.csgraph import dijkstra
     from shapely import transform as mover
@@ -129,19 +131,25 @@ def masa(dem):
     g = coo_matrix((np.concatenate(V), (np.concatenate(I), np.concatenate(O))), shape=(len(ys),) * 2).tocsr(); de = lambda q: dijkstra(g, directed=False, indices=np.nonzero(q)[0], min_only=True)
     z10, z13, fl = Z10[ys, xs], Z13[ys, xs], flujo[ys, xs]; pie = int(np.argmin((XX[ys, xs] / K - PIE[1]) ** 2 + (LA[ys, xs] - PIE[0]) ** 2)); d = de(np.arange(len(ys)) == pie); t = np.full(len(ys), float(FIN))
     q = z10 & fl; t[q] = T_MOV + 1 + d[q] / VEL / 60                                       # el flujo, desde el pie, a la velocidad que midió el SGC
-    q = z10 & ~fl; t[q] = T_MOV + 1 + d[q] / d[q].max() * DUR                                  # la masa, desde el borde de la quebrada hacia la corona
-    for base, sale, a, c in ((z10, z13 & ~z10, HA[1][0], HA[2][0]), (z13, ~z13, HA[2][0], HA[3][0])):   # lo que creció entre dos fechas, de cerca a lejos; ladera y quebrada por aparte
-        e = de(base)
-        for q in (sale & fl, sale & ~fl):
-            if q.any(): t[q] = a + e[q] / max(e[q].max(), 1) * (c - a)
-    T = np.zeros(Z.shape, int); T[ys, xs] = np.ceil(t * 2)
-    Image.fromarray(np.dstack([T >> 8, T & 255, np.where(Z, flujo * 1 + (desn | flujo) * 2, 0)]).astype("u1")).save(os.path.join(OUT, "masa.png"), optimize=True)
+    # la ladera se mueve entera: cada tramo tiene una sola hora de inicio y la página lo hace aparecer parejo, sin un borde que avance
+    tramo = np.where(z10, 1, np.where(z13, 2, 3)); ini = np.array([0, T_MOV, HA[1][0], HA[2][0]], float); largo10 = d[z10 & fl].max(); q = ~z10 & (~fl | (d <= largo10) | ~z13); t[q | (z10 & ~fl)] = ini[tramo][q | (z10 & ~fl)]
+    q = ~z10 & z13 & fl & (d > largo10); t[q] = HA[1][0] + (d[q] - largo10) / (d[q].max() - largo10) * (HA[2][0] - HA[1][0]); tramo[(z10 & fl) | q] = 0   # el flujo del 10 al 13, quebrada abajo
+    T = np.zeros(Z.shape, int); T[ys, xs] = np.ceil(t * 2); TR = np.zeros(Z.shape, int); TR[ys, xs] = tramo
+    Image.fromarray(np.dstack([T >> 8, T & 255, np.where(Z, flujo * 1 + (desn | flujo) * 2 + TR * 4, 0)]).astype("u1")).save(os.path.join(OUT, "masa.png"), optimize=True)
     paso = 4; mw, mh = w // paso + 1, h // paso + 1; X, Y = np.meshgrid(x0 + np.arange(mw) * paso * RES, y1 - np.arange(mh) * paso * RES); z = altura(dem, X, Y); assert np.isfinite(z).all()
     zi = np.clip(np.round(z * 8), 0, 65535).astype(int); Image.fromarray(np.dstack([zi >> 8, zi & 255, zi * 0]).astype("u1")).save(os.path.join(OUT, "relieve.png"), optimize=True)
-    ha = lambda q: round(float(q.sum() * RES ** 2 * ESC ** 2 / 1e4), 1); zc = altura(dem, XX, YY); m = Z10 & ~flujo
+    # hacia dónde baja cada punto: en la ladera, la pendiente del relieve suavizada a 60 m; en la quebrada, aguas abajo
+    zc = altura(dem, XX, YY); gy, gx = np.gradient(gaussian_filter(zc, 12)); L = np.hypot(gx, gy) + 1e-9; lx, ly = -gx / L, -gy / L
+    D = np.zeros(Z.shape); D[ys, xs] = d; D = D[tuple(distance_transform_edt(~Z, return_distances=False, return_indices=True))]; qy, qx = np.gradient(gaussian_filter(D, 3)); L = np.hypot(qx, qy) + 1e-9; k = gaussian_filter(flujo.astype(float), 6) / (gaussian_filter(Z.astype(float), 6) + 1e-9)
+    ux, uy = lx * (1 - k) + qx / L * k, ly * (1 - k) + qy / L * k; L = np.hypot(ux, uy) + 1e-9; ux, uy = ux / L, uy / L
+    Image.fromarray(np.dstack([np.round(ux * 127 + 128), np.round(uy * 127 + 128), ux * 0]).astype("u1")).save(os.path.join(OUT, "ruta.png"), optimize=True)
+    ii, jj = np.mgrid[:h, :w]; baja = zc - map_coordinates(zc, [ii + uy * 10, jj + ux * 10], order=1, mode="nearest"); az = lambda q: round(float(np.degrees(np.arctan2(ux[q].mean(), -uy[q].mean())) % 360))
+    lo = np.where(Z & ~flujo, jj, w).min(1, keepdims=True); hi = np.where(Z & ~flujo, jj, -1).max(1, keepdims=True); f = (jj - lo) / np.maximum(hi - lo, 1); la = Z & ~flujo
+    print("a 50 m en la dirección del movimiento el terreno está más bajo en el", round(float((baja[la] > 0).mean() * 100), 1), "% de la ladera y el", round(float((baja[flujo] > -2).mean() * 100), 1), "% de la quebrada no sube; rumbo oeste, centro y este:", az(la & (f < .25)), az(la & (f > .35) & (f < .65)), az(la & (f > .75)))
+    ha = lambda q: round(float(q.sum() * RES ** 2 * ESC ** 2 / 1e4), 1);
     guardar("masa.json", {"w": w, "h": h, "res": RES, "esq": [float(x0), float(y1)], "malla": [mw, mh, paso * RES], "ha": {"10": ha(Z10), "13": ha(Z13), "18": ha(Z)}, "ha_desnuda": ha(Z & desn), "largo_flujo_10": round(float(d[z10 & fl].max())), "largo_flujo": round(float(d[fl].max())),
         "largo_masa": round(float(np.ptp(YY[Z & ~flujo]) * ESC)), "ancho_masa": round(float(np.ptp(XX[Z & ~flujo]) * ESC)), "alto_corona": round(float(np.percentile(zc[Z], 99.5))), "alto_pie": round(float(zc[ys[pie], xs[pie]])), "alto_fin": round(float(zc[flujo].min())),
-        "ini": T_MOV, "dur": DUR, "fin_flujo": round(float(t[z10 & fl].max()), 1), "vel": round(VEL, 2), "ha_sgc": HA, "pie": PIE})
+        "ini": T_MOV, "dur": DUR, "fin_flujo": round(float(t[z10 & fl].max()), 1), "vel": round(VEL, 2), "ha_sgc": HA, "pie": PIE, "fin": [0, T_MOV + DUR, HA[2][0], HA[3][0]]})
     print(json.load(open(os.path.join(OUT, "masa.json"))))
     v = np.zeros((h, w, 3), "u1"); u = np.where(T > 0, T / 2, 0); v[Z] = np.stack([np.interp(u[Z], [T_MOV, T_MOV + 65, HA[1][0] + 1, HA[2][0], HA[3][0]], k) for k in ([255, 250, 40, 40, 255], [40, 230, 220, 90, 60], [40, 40, 90, 255, 255])], 1); return v
 
