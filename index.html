@@ -1010,7 +1010,7 @@ const fmtPeople = n => n == null ? "sin dato" : n < 10 ? "menos de 10" : "~" + (
 <script src="firms.js?v=12"></script>
 <script src="goes-productos.js?v=12"></script>
 <script src="calor.js?v=4"></script>
-<script src="cuencas.js?v=9"></script>
+<script src="cuencas.js?v=10"></script>
 <script src="pluviometro3d.js?v=1"></script>
 <script src="mapas-igac.js?v=3"></script>
 <script src="lluvia3d.js?v=15"></script>
@@ -5055,8 +5055,10 @@ const INFO = {
      <li><b>Ríos y quebradas</b>: de lejos, solo los ríos principales; al acercarse, también las quebradas afluentes (zoom 11 o más). Los nombres de los ríos aparecen en azul cursiva sobre el río.</li></ul>
      <p>Los ríos y quebradas son los <b>drenajes oficiales 1:25.000 de Cortolima</b> de todo el Tolima (unas 133.000 quebradas), descargados el 24 de diciembre de 2026.</p>
      <p><b>Zonificación ambiental</b> (casilla en el botón 🏞️ POMCA): las zonas de uso y manejo oficiales de los <b>13 POMCA</b> que publica Cortolima: Coello, Totare, Recio y Venadillo, Lagunilla, Gualí, Guarinó, Luisa, Prado, Sumapaz, Amoyá (2022, preliminar), Anamichú, Mendarco (Alto Saldaña) y Guanábano (Medio Saldaña). Áreas protegidas, páramo, amenaza alta, restauración, producción, suelo urbano… Se cargan al acercarse (zoom 9 o más). Toque una zona para ver su categoría, su área y el plan del que viene.</p>
+     <p><b>Áreas protegidas y ecosistemas</b> (sección plegable del botón 🏞️ POMCA, una casilla por tipo, con su color): todas las categorías del <b>RUNAP</b> (Registro Único Nacional de Áreas Protegidas) que tiene el Tolima: parques nacionales naturales, santuario de flora, reservas forestales protectoras nacionales y regionales, parques naturales regionales, distritos de conservación de suelos y reservas naturales de la sociedad civil; además los <b>humedales con plan de manejo</b>, el <b>bosque seco tropical</b> (IAvH), los <b>complejos de páramo</b> (MADS) y la <b>zonificación de la Reserva Forestal Central de Ley 2ª</b> (zonas tipo A y B). Todo según las capas que publica Cortolima. Toque un área para ver su nombre, su resolución y su área.</p>
+     <p><b>Solo el límite de los POMCA</b> (primera casilla) deja únicamente la línea de cada cuenca y apaga ríos, quebradas, zonificación y áreas.</p>
      <p>Toque un río, una quebrada o un POMCA para ver su nombre. Combina bien con la <b>lluvia por satélite</b>: se ve qué cuencas están recibiendo la tormenta.</p>
-     <p>Con el botón <b>🏞️ POMCA</b> (arriba a la derecha) se prende o apaga cada POMCA, los ríos principales y las quebradas. El botón <b>3D</b> del mapa muestra las cuencas sobre el relieve junto con la lluvia y las nubes; en <b>Planificación de operativo</b> y en <b>Análisis</b>, la vista 3D tiene el botón <b>🏞️ Cuencas</b>.</p>`],
+     <p>Con el botón <b>🏞️ POMCA</b> (arriba a la derecha) se prende o apaga cada POMCA (con <b>Todas</b> / <b>Ninguna</b>), los ríos principales, las quebradas, la zonificación y las áreas protegidas. El botón <b>3D</b> del mapa muestra las cuencas sobre el relieve junto con la lluvia y las nubes; en <b>Planificación de operativo</b> y en <b>Análisis</b>, la vista 3D tiene el botón <b>🏞️ Cuencas</b>.</p>`],
   vias: ["Vías (OpenStreetMap)",
     `<p>Red de carreteras del Tolima tomada de <b>OpenStreetMap</b> (OSM), el mapa libre que construyen voluntarios, instituciones y empresas. Se usó la exportación de OSM para Colombia del Humanitarian OpenStreetMap Team (HOT) del 2 de noviembre de 2026, recortada al Tolima y simplificada (unos 15 m) para que cargue rápido en el celular.</p>
      <p><span style="color:#d50000">━</span> <b>Primaria</b>: troncales y vías nacionales · <span style="color:#ff8f00">━</span> <b>secundaria</b>: vías departamentales · <span style="color:#7b4a2a">━</span> <b>terciaria o veredal</b>: carreteables entre veredas y cabeceras (visible desde zoom 9) · <span style="color:#7b4a2a">┅</span> <b>camino o trocha</b> (desde zoom 11). Sobre la imagen satelital las terciarias se dibujan en amarillo claro. No se incluyen calles urbanas ni senderos peatonales.</p>
