@@ -92,6 +92,8 @@ function cielo(o){ cieloP = o; if (m && !suelto) m.setSky(o); }   // las página
    que va pegada al terreno por fuera del contorno (capa «corte», borrador()) y el sombreador del terreno no pinta lo que quedó transparente.
    laminas: lo que devuelve foto(); sobre: la capa que va encima de ellas (los cuadros finos); antes: la primera capa «custom». */
 async function vestir(mapa, {c, laminas = [], sobre, antes, pintura = {}}){
+  // MapLibre places the markers while the camera still has the old height of the ground: they are placed again when the frame is drawn
+  let mal = false; mapa.on("move", e => { if (!e.otraVez) mal = true; }); mapa.on("render", () => { if (mal) { mal = false; mapa.fire("move", {otraVez:true}); } });
   m = mapa; corte = c; window.simCorte = {poner, get suelto(){ return suelto; }, dentro};   // pruebas
   const gl = m.painter.context.gl, sh = gl.shaderSource.bind(gl), A = "fragColor=surface_color;";
   gl.shaderSource = (s, t) => sh(s, t.includes("u_fog_ground_blend_opacity") && t.includes(A) ? t.replace(A, "{if(surface_color.a<.02)discard;" + A + "}") : t);
