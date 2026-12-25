@@ -67,7 +67,7 @@ function crear(m, opt = {}){
     for (const [i, c, r, va, vb, na, nb] of cel) { const az0 = az(i, 9999), ea = Math.floor(na * f + az0), eb = Math.floor(nb * f + az0), ha = va ? cima(A, c, r) : 0, hb = vb ? cima(B, c, r) : 0;
       for (let k = 0; k < Math.max(ea, eb); k++) { const lat = (N - (r + az(i, k * 4 + 1)) * step) * Math.PI / 180;
         d.set([(W + (c + az(i, k * 4)) * step - ox) / 360, -Math.asinh(Math.tan(lat)) / 2 / Math.PI, az(i, k * 4 + 2), 3 + 1.6 * az(i, k * 4 + 3), ha, +(k < ea), hb, +(k < eb), clase(va), clase(vb)], n++ * 10); } }
-    gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, d.subarray(0, n * 10), gl.DYNAMIC_DRAW); gl.bindBuffer(gl.ARRAY_BUFFER, null);
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, d.subarray(0, n * 10), gl.DYNAMIC_DRAW); gl.bindBuffer(gl.ARRAY_BUFFER, null); m.painter?.context.setDirty();   // without this MapLibre believes its own buffer is still bound, and a layer it prepares next loses its data
     nivel = por + (por > 1 ? "/" + ce.lng.toFixed(2) + "/" + ce.lat.toFixed(2) : ""); andar();
   }
   const movido = () => { const [por] = cerca(), ce = m.getCenter(); if (nivel !== por + (por > 1 ? "/" + ce.lng.toFixed(2) + "/" + ce.lat.toFixed(2) : "")) armar(); };

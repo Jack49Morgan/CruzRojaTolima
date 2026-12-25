@@ -44,7 +44,7 @@ const BIT = [
   .map(([t, x, f, u, q, g]) => ({t, x, f, u, q, g}));
 
 let I, G, L, S2, K, A, DN, ZN, m, t = 0, play = false, cine = true, vel = 20, seg = 0, ACUM, LLEG;
-const capas = {agua:"flujo", cielo:"nubes", danos:true, dens:false, est:true, bar:true, s2:""};
+const capas = {agua:"flujo", nubes:true, danos:true, dens:false, est:true, bar:true, s2:""};
 const DIA = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"], MES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 const fecha = x => new Date(T0 + x * 6e4), hh = d => { const h = d.getUTCHours(); return `${h % 12 || 12}:${String(d.getUTCMinutes()).padStart(2, "0")} ${h < 12 ? "a. m." : "p. m."}`; };
 const dm = d => `${d.getUTCDate()} ${MES[d.getUTCMonth()]}`, cuando = x => `${dm(fecha(x))}, ${hh(fecha(x))}`;
@@ -214,8 +214,6 @@ const AYUDA = {flujo:() => ["", `La extensión es la de UNOSAT: la zona del 10 d
 function ayudas(){
   const [c, x] = AYUDA[capas.agua](); $("#aguaH").textContent = x;
   $("#leyA").innerHTML = capas.agua === "flujo" ? '<span class="k"><i style="background:#9a6236"></i>Flujo de lodo, rocas y árboles</span><span class="k"><i style="background:#2f8fc4"></i>Río Mocoa</span>' : c ? `<span class="k"><i style="background:${c}"></i>Zona que pudo quedar afectada</span>` : "";
-  $("#leyC").innerHTML = capas.cielo === "lluvia" ? `<div class="esc">${L.escala.map(([v, k]) => `<span style="border-color:rgb(${k.slice(0, 3)})">${nf(v, v < 1 ? 1 : 0)}</span>`).join("")}</div>` : "";
-  $("#cieloH").textContent = capas.cielo === "nubes" ? "GOES-16, cada 15 minutos. Gris: nubes bajas y medias. Azul, verde, amarillo y rojo: cada vez más altas y frías. Al acercar el mapa se desvanecen para dejar ver el terreno." : capas.cielo === "lluvia" ? "Lluvia estimada por satélite, en mm por hora, cada 30 minutos (NOAA CMORPH). Cada celda mide unos 8 km. Se desvanece al acercar el mapa." : "";
 }
 function textos(){
   const f2 = s => `${+s.slice(6)} ${MES[+s.slice(4, 6) - 1]} ${s.slice(0, 4)}`, a = lluvia(ACU, FIN, FIN), p = lluvia(PEP, FIN, FIN), s = sat(FIN);
@@ -295,13 +293,14 @@ function mapa(laminas, corte){
 }
 const verBarrios = () => { const z = m.getZoom(); for (const [el, i] of barrios) el.style.display = capas.bar && z >= (i ? 14 : 13) ? "" : "none"; };
 function verCapas(){ const v = (id, s) => m.setLayoutProperty(id, "visibility", s ? "visible" : "none");   // nothing covers the before/after images or the block alone
-  for (const k of ["nubes", "lluvia"]) v(k, capas.cielo === k && !capas.s2 && !SimMapa.suelto); for (const k of ["abr4", "abr10"]) { v(k, capas.agua === k && !capas.s2); v(k + "-l", capas.agua === k && !capas.s2); } for (const k of ["antes", "despues"]) v(k, capas.s2 === k); ayudas(); verBarrios(); }
+  v("nubes", capas.nubes && !capas.s2 && !SimMapa.suelto); v("lluvia", SimNubes.quiere.cmorph && !capas.s2 && !SimMapa.suelto); for (const k of ["abr4", "abr10"]) { v(k, capas.agua === k && !capas.s2); v(k + "-l", capas.agua === k && !capas.s2); } for (const k of ["antes", "despues"]) v(k, capas.s2 === k); ayudas(); verBarrios(); }
 const urlN = f => DIR + "goes/" + f.t + ".png" + VER, urlL = f => DIR + "lluvia/" + String(f.m).padStart(4, "0") + ".png" + VER;
 const cual = {nubes:"", lluvia:""}, pre = new Map();
 function capasMapa(){
-  const k = capas.cielo; if (!k) return; const [F, u] = k === "nubes" ? [G.f, urlN] : [L.f, urlL], g = u(ultimo(F, t));
-  for (const f of F) if (f.m > t && f.m < t + 120 && !pre.has(u(f))) { const im = new Image(); im.src = u(f); pre.set(u(f), im); }
-  if (g !== cual[k]) { cual[k] = g; m.getSource(k).updateImage({url:g}); }
+  for (const [k, si, F, u] of [["nubes", capas.nubes, G.f, urlN], ["lluvia", SimNubes.quiere.cmorph, L.f, urlL]]) { if (!si) continue; const f0 = ultimo(F, t), g = u(f0);
+    for (const f of F) if (f.m > t && f.m < t + 120 && !pre.has(u(f))) { const im = new Image(); im.src = u(f); pre.set(u(f), im); }
+    if (k === "lluvia") $("#cmoT").textContent = `Media hora que empieza a las ${hh(fecha(f0.m))} En la celda de Mocoa: ${nf(f0.r, 1)} mm/h.`;
+    if (g !== cual[k]) { cual[k] = g; m.getSource(k).updateImage({url:g}); } }
 }
 
 // ---------- time ----------
@@ -331,9 +330,9 @@ function controles(){
   addEventListener("keydown", e => { if (e.code === "Space" && !/INPUT|SELECT|BUTTON|SUMMARY|A/.test(e.target.tagName)) { e.preventDefault(); reproducir(!play); } });
   $("#vistas").innerHTML = Object.entries(VISTAS).map(([k, v]) => `<button type="button" data-v="${k}">${esc(v.n)}</button>`).join("");
   $("#vistas").onclick = e => { const b = e.target.closest("button"); if (!b) return; ponCine(false); marcarVista(b.dataset.v); m.flyTo({...pose(VISTAS[b.dataset.v]), duration:CALMA ? 0 : 1800}); };
-  for (const [id, k] of [["cDanos", "danos"], ["cDens", "dens"], ["cEst", "est"], ["cBar", "bar"]]) { const c = $("#" + id); capas[k] = c.checked; c.onchange = () => { capas[k] = c.checked; verBarrios(); pintar(true); }; }
+  for (const [id, k] of [["cDanos", "danos"], ["cDens", "dens"], ["cEst", "est"], ["cBar", "bar"], ["cNubes", "nubes"]]) { const c = $("#" + id); capas[k] = c.checked; c.onchange = () => { capas[k] = c.checked; if (k === "nubes") verCapas(); verBarrios(); pintar(true); }; }
   const elige = (id, f) => $("#" + id).onclick = e => { const b = e.target.closest("button"); if (!b) return; $("#" + id).querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); f(b.dataset.s); verCapas(); pintar(true); };
-  elige("cielo", s => { capas.cielo = s; if (s && m.getZoom() > 11.5) { ponCine(false); marcarVista("region"); m.flyTo({...pose(VISTAS.region), duration:CALMA ? 0 : 1500}); } });
+  SimNubes.controles($("#lluvias"), {sat:"GOES-16", sinGotas:"No hay: NOAA no publicó la lluvia de GOES-16 para esta fecha", al:() => { if (SimNubes.quiere.cmorph && m.getZoom() > 11.5) { ponCine(false); marcarVista("region"); m.flyTo({...pose(VISTAS.region), duration:CALMA ? 0 : 1500}); } verCapas(); pintar(true); }});
   elige("agua", s => { capas.agua = s; if (capas.s2) $('#s2 [data-s=""]').click(); if (s.startsWith("abr")) { reproducir(false); ponCine(false); marcarVista("danos"); m.flyTo({...pose(VISTAS.danos), zoom:zv(VISTAS.danos) - .8, duration:CALMA ? 0 : 1500}); } });
   elige("s2", s => { capas.s2 = s; if (s && (m.getZoom() < 12 || m.getZoom() > 14.3)) { ponCine(false); marcarVista("cuencas"); m.flyTo({...pose(VISTAS.cuencas), duration:CALMA ? 0 : 1500}); } });
   $("#verDan").onclick = () => { reproducir(false); ponCine(false); capas.danos = $("#cDanos").checked = true; if (capas.s2) $('#s2 [data-s=""]').click(); if (t < K.fin) ir(720); marcarVista("danos"); pintar(true); m.flyTo({...pose(VISTAS.danos), duration:CALMA ? 0 : 1800}); if (MOVIL()) $(".mapwrap").scrollIntoView({behavior:"smooth"}); };

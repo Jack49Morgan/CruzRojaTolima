@@ -141,10 +141,11 @@ function capas(){
   // popups
   const pop = (ll, h) => new maplibregl.Popup({closeButton:true, maxWidth:"280px"}).setLngLat(ll).setHTML(h).addTo(m);
   m.on("click", e => {
-    const nu = NB?.toca(e.point); if (nu) { const f = NB.cuadro(C.ms(C.t())); return pop([nu.lon, nu.lat], `<b>☁️ Cima de la nube: ${C.fmt(nu.km, 1)} km</b><br>sobre el nivel del mar. NOAA GOES-16, ${C.esc(C.horaMs(f.ms))}`); }
-    const f = m.queryRenderedFeatures(e.point, {layers:["combeima", "dren-1", "dren-2", "barrios", "mc-f"]})[0]; if (!f) return;
+    const nu = NB?.toca(e.point), ho = NB?.cuadro(C.ms(C.t())), gh = ho ? `<br>GOES-16, ${C.esc(C.horaMs(ho.ms))}` : ""; if (nu) return pop([nu.lon, nu.lat], `<b>☁️ Cima de la nube: ${C.fmt(nu.km, 1)} km</b><br>sobre el nivel del mar${NB.texto(nu.lat, nu.lon)}${gh}`);
+    const llu = NB?.texto(e.lngLat.lat, e.lngLat.lng) || "";
+    const f = m.queryRenderedFeatures(e.point, {layers:["combeima", "dren-1", "dren-2", "barrios", "mc-f"]})[0]; if (!f) return llu ? pop(e.lngLat, `<b>Satélites de NOAA</b>${llu}${gh}`) : undefined;
     const p = f.properties;
-    if (f.layer.id === "mc-f") pop(e.lngLat, `<b>${C.esc(p.n)}</b><br>Microcuenca ${C.esc(p.cod)} · ${C.fmt(p.km2, 1)} km²<br><span style="color:${TRAMOS[p.tr]?.c}">■</span> ${C.esc(TRAMOS[p.tr]?.n || "")}<div style="color:#666;font-size:12px">Cortolima, microcuencas SZH 1:25.000 (2022)</div>`);
+    if (f.layer.id === "mc-f") pop(e.lngLat, `<b>${C.esc(p.n)}</b><br>Microcuenca ${C.esc(p.cod)} · ${C.fmt(p.km2, 1)} km²<br><span style="color:${TRAMOS[p.tr]?.c}">■</span> ${C.esc(TRAMOS[p.tr]?.n || "")}${llu}<div style="color:#666;font-size:12px">Cortolima, microcuencas SZH 1:25.000 (2022)</div>`);
     else if (f.layer.id === "barrios") pop(e.lngLat, `<b>🏘️ ${C.esc(p.n)}</b><br>Barrio nombrado en la prensa como afectado (Noticias RCN).`);
     else pop(e.lngLat, `<b>${C.esc(p.n || "Drenaje sin nombre")}</b><br>${p.n === "Río Combeima" ? "Cauce principal del río Combeima" : +p.o === 1 ? "Cauce principal de su microcuenca" : "Tributario"}${p.mc ? ` · microcuenca ${C.esc(p.mc)}` : ""}<div style="color:#666;font-size:12px">Cortolima, drenajes 1:25.000</div>`);
   });
@@ -221,6 +222,7 @@ function panel(el){
       <div><span class="ln" style="border-top:1.5px solid #4fc3f7"></span>Tributarios (1:25.000)</div>
       <div><span class="sw" style="background:#ffeb3b;border-radius:50%"></span>Rayo (GOES GLM, últimos 30 min)</div>
       <div>☁️ Nubes en 3D: altura de la cima, NOAA GOES-16. Se borran al acercar el mapa; use la vista ☁️ Nubes. Toque una nube para ver su altura.</div>
+      <div>🌧️ Gotas: lluvia que estima NOAA con GOES-16. Las gotas son dibujo.</div>
       <div class="s3n">El relieve está a su altura real. Arrastre para mover; clic derecho o dos dedos para girar e inclinar. Toque una quebrada o microcuenca para ver su nombre.</div>
     </details></div>`);
   el.querySelectorAll("[data-v]").forEach(b => b.onclick = () => { el.querySelectorAll("[data-v]").forEach(x => x.classList.toggle("on", x === b)); SimNubes.vista(b.dataset.v === "nubes"); m.flyTo({...vista(b.dataset.v), duration:2200, essential:true}); });
@@ -245,7 +247,7 @@ window.Sim3D = {
     if (typeof CapasTablero !== "undefined") CapasTablero.ml(m, C.el, {clave:"combeima3d", sin:CapasTablero.DE_AHORA, estilo:"right:54px;top:10px", tocar:false});
     await SimMapa.vestir(m, {c:corte, laminas, sobre:"sat", pintura:FOTO});
     capas(); for (const id of ["corte-l", "corte"]) m.moveLayer(id, "rayos-g");   // the cut goes over everything draped on the relief
-    if (nub) { NB = nub; NB.poner(m, {lejos:9.8, cerca:11.4, falla:C.sinNubes}); NB.opacidad(C.densidad()); } else C.sinNubes();
+    if (nub) { NB = nub; NB.poner(m, {antes:"pomca", lejos:9.8, cerca:11.4, falla:C.sinNubes}); NB.opacidad(C.densidad()); NB.ver({nubes:C.capas().nubes}); } else C.sinNubes();
     SimMapa.alCambiar(() => pintar(C.t())); ready = true; pintar(C.t()); SimMapa.poner(SimMapa.pedido(false));
     await SimMapa.quieto(); const cr = C.el.querySelector(".maplibregl-ctrl-attrib"); cr?.classList.remove("maplibregl-compact-show"); cr?.removeAttribute("open"); C.el.style.opacity = 1; SimMapa.adelantar(Object.keys(VISTAS).map(vista));
   },

@@ -182,6 +182,7 @@ details ul,details ol{padding-left:18px;margin:6px 0;font-size:13px}
       <label style="display:flex;gap:8px;align-items:center;font-size:12px;padding:2px 0 4px 24px"><input type="checkbox" id="nubC" style="width:auto;margin:0">Color según la altura</label><div id="nubL" style="padding:0 0 6px 24px" hidden></div>
       <label><input type="checkbox" id="cIr"><span>🛰️ Infrarrojo GOES-19<small>Temperatura de las nubes: mientras más fría, más alta. No mide la lluvia</small><div id="irL" hidden></div></span></label>
       <p class="hint" id="nubH" style="margin:0 0 6px"></p>
+      <div id="lluvias"></div>
       <label><input type="checkbox" id="cEst" checked><span>🌊 Urrá y estaciones IDEAM</span></label>
       <label><input type="checkbox" id="cEdif" checked><span>🏚️ Edificios potencialmente afectados<small>UNOSAT: 599 en Tierralta y 932 en Santa Cruz de Lorica. Acerque el mapa para verlos</small></span></label>
       <label><input type="checkbox" id="cMun" checked><span>Límites municipales</span></label>
@@ -196,7 +197,8 @@ details ul,details ol{padding-left:18px;margin:6px 0;font-size:13px}
 <script src="simulacion-mapa.js?v=3"></script>
 <script src="goes-productos.js?v=9"></script>
 <script src="nubes3d.js?v=3"></script>
-<script src="simulacion-nubes.js?v=1"></script>
-<script src="simulacion-monteria.js?v=2"></script>
+<script src="gotas3d.js?v=2"></script>
+<script src="simulacion-nubes.js?v=2"></script>
+<script src="simulacion-monteria.js?v=3"></script>
 </body>
 </html>
