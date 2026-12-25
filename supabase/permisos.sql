@@ -83,7 +83,8 @@ do $$ begin
   end if;
 end $$;
 
--- Páginas y capas EN PRUEBA (24-12-2026): simulacion, aguas, nino, machin, sismos, ubicar, pronosticos, calor, vivo, ortofotos.
+-- Páginas y capas EN PRUEBA (24-12-2026): simulacion, aguas, nino, machin, sismos, ubicar, pronosticos, calor, vivo, ortofotos;
+-- desde el 25-12-2026 también lluvia (Visor de lluvia 3D).
 -- No se llena ninguna lista: las ve solo el administrador principal (public.permisos_admin) hasta que se le den a una cuenta.
 
 create or replace function public.puede_pagina(p text) returns boolean
@@ -190,7 +191,7 @@ revoke all on function public.permisos_cuentas() from public, anon;
 grant execute on function public.permisos_cuentas() to authenticated;
 
 -- 2. Dar o quitar un permiso. permiso: admin | calendario | mapas | vehiculos | historial | analisis | vigias | convocatorias | permisos | bloqueado
---    y las páginas en prueba: simulacion | aguas | nino | machin | sismos | ubicar | pronosticos | calor | vivo | ortofotos
+--    y las páginas en prueba: simulacion | aguas | nino | machin | sismos | ubicar | pronosticos | calor | vivo | ortofotos | lluvia
 create or replace function public.permisos_cambiar(cuenta uuid, permiso text, valor boolean) returns void
 language plpgsql security definer set search_path = public, auth as $$
 declare t text;
@@ -204,7 +205,7 @@ begin
     return;
   end if;
   if permiso in ('mapas', 'vehiculos', 'historial',
-                 'simulacion', 'aguas', 'nino', 'machin', 'sismos', 'ubicar', 'pronosticos', 'calor', 'vivo', 'ortofotos') then
+                 'simulacion', 'aguas', 'nino', 'machin', 'sismos', 'ubicar', 'pronosticos', 'calor', 'vivo', 'ortofotos', 'lluvia') then
     if valor then insert into public.acceso_paginas (user_id, pagina) values (cuenta, permiso) on conflict do nothing;
     else delete from public.acceso_paginas where user_id = cuenta and pagina = permiso; end if;
     return;

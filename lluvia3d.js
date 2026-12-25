@@ -1,17 +1,14 @@
-/* 🧊 Lluvia en 3D (tablero, index.html): every rain layer of the tablero over the 3D relief, with the cuencas (Jack 2026-12-20).
+/* 🧊 Tablero en 3D (index.html): the rain layers of the tablero over the 3D relief, with the cuencas (Jack 2026-12-20). Simplified on
+   2026-12-25: the 3D clouds and the detailed analysis are in the Visor de lluvia 3D (visor-lluvia.html).
    A MapLibre view (vendor, loaded on first use, same build as edif3d.js) opens over the page on the area the 2D map shows.
    Layers come from the tablero itself, so the 3D view always shows what the 2D map has computed:
      · est   rain per IDEAM/Davis station in the tablero's window → glass rain gauges (pluviometro3d.js; water height and
              colour by mm), or plain columns (columnas) if they cannot be drawn
      · img   a picture the tablero paints (lluvia acumulada IMERG, pronóstico IDEAM 24 h) → draped image
-     · tiles a tile layer (GOES infrarrojo, GeoColor, IMERG 30 min) → draped raster
-     · glm   GOES GLM lightning markers → yellow points
-     · nube  top of the clouds as a 3D surface (nubes3d.js), NOAA height; only exists here, so its on/off is kept here (nubeOn)
-             with it, the rain falling under the clouds (gotas3d.js, lluOn): NOAA's rain rate, drawn as drops
+     · tiles a tile layer (GOES infrarrojo, IMERG 30 min) → draped raster
      · cuencas  Cuencas.ml (cuencas.js): POMCA outlines, microcuencas and streams, each POMCA on/off
    GOES layers (capas with goes:true) follow one time bar over the last 3 to 24 h: it drives the tablero's GOES controller
-   (goes-productos.js GoesProd.grupo, passed as opts.goes), so 2D and 3D show the same GOES time; NASA GIBS tiles (GeoColor,
-   infrared) use c.urlAt(ms) for that time.
+   (goes-productos.js GoesProd.grupo, passed as opts.goes), so 2D and 3D show the same GOES time; NASA GIBS tiles (infrared) use c.urlAt(ms) for that time.
    Ticking a layer here switches the same layer on in the tablero (which loads its data); the view checks every 1.5 s for new
    pictures or readings. Usage: Lluvia3D.open({map, capas:[{k, n, tipo, layer, ley?, goes?, urlAt?}], goes, estaciones:() => [...], colorMm, mun}) */
 (() => {
@@ -19,6 +16,7 @@
 const ML = "vendor/maplibre-gl-5.24.1/maplibre-gl";
 const OSM_A = '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">colaboradores de OpenStreetMap</a>';
 const BASES = [
+  {id:"topo", n:"Topográfico", vec:true, f:"#f4f1ea"},   // IGAC, vector: the map the tablero opens with
   // the IGAC's image maps (mapas-igac.js), as in the tablero, which has no Esri maps (Jack 2026-12-24)
   ...[["sat", "Satélite", "igacs"], ["hib", "Híbrido", "igach"]].map(([id, n, k]) => { const q = MapasIGAC.de(k); return {id, n, t:q.t, a:MapasIGAC.ATTR, z:q.z, f:"#4b5442"}; }),
   {id:"osm", n:"Calles", t:"https://tile.openstreetmap.org/{z}/{x}/{y}.png", a:OSM_A, z:19, f:"#eae6dd"}];
@@ -27,12 +25,11 @@ const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;", "<":"&lt
 const fmt = (n, d = 1) => Number(n).toLocaleString("es-CO", {maximumFractionDigits:d});
 const LS = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
 
-let mlP = null, m = null, el = null, O = null, cuen = null, timer = 0, sigs = {}, base = LS("satTolima.lluvia3d.base"), pop = null, mks = [], pluv = null;
+let mlP = null, m = null, el = null, O = null, cuen = null, timer = 0, sigs = {}, base = "topo", IG = null, pop = null, mks = [], pluv = null;
 // tablets and phones (touch, no mouse) have far less memory: smaller pictures and fewer kept (Jack 2026-12-22: the iPad page restarted)
 const LIGERO = navigator.maxTouchPoints > 0 && matchMedia("(hover: none)").matches;
 const DEM_Z = 11;   // relief detail up to zoom 11 (~75 m): enough for this view, and the terrain stops reshaping once loaded
 const EXAG = 1;   // relief always at true height (Jack 2026-12-20: no exaggeration slider)
-if (!BASES.some(b => b.id === base)) base = "sat";   // nothing saved, or one of the Esri maps no longer here
 const loadML = () => mlP ||= new Promise((ok, ko) => {
   if (window.maplibregl) return ok();
   const l = document.createElement("link"); l.rel = "stylesheet"; l.href = ML + ".css"; document.head.appendChild(l);
@@ -40,21 +37,22 @@ const loadML = () => mlP ||= new Promise((ok, ko) => {
 
 function estilo(){
   const b = BASES.find(x => x.id === base) || BASES[0];
-  return {version:8, sources:{
-      base:{type:"raster", tiles:[b.t], tileSize:256, maxzoom:b.z, attribution:b.a},
+  const v = b.vec ? "visible" : "none", ig = (IG?.abajo || []).concat(IG?.arriba || []).map(l => ({...l, layout:{...l.layout, visibility:v}})), n = IG?.abajo.length || 0;
+  return {version:8, ...(IG ? {sprite:IG.sprite, glyphs:IG.glyphs} : {}), sources:{...(IG?.fuentes || {}),
+      ...(b.vec ? {} : {base:{type:"raster", tiles:[b.t], tileSize:256, maxzoom:b.z, attribution:b.a}}),
       dem:Relieve.fuente(DEM_Z), hs:Relieve.fuente(DEM_Z)},
-    layers:[{id:"fondo", type:"background", paint:{"background-color":b.f}},
-      {id:"base", type:"raster", source:"base", paint:{"raster-fade-duration":250, ...(img(b.id) ? {"raster-saturation":-.2} : {})}},
+    layers:[{id:"fondo", type:"background", paint:{"background-color":b.f}}, ...ig.slice(0, n),
+      ...(b.vec ? [] : [{id:"base", type:"raster", source:"base", paint:{"raster-fade-duration":250, ...(img(b.id) ? {"raster-saturation":-.2} : {})}}]),
       {id:"hs", type:"hillshade", source:"hs", paint:{"hillshade-exaggeration":.35, "hillshade-shadow-color":"#1d2430"}},
-      {id:"marca", type:"background", layout:{visibility:"none"}, paint:{"background-opacity":0}}],   // insertion point: draped rain goes below it
+      {id:"marca", type:"background", layout:{visibility:"none"}, paint:{"background-opacity":0}},   // insertion point: draped rain goes below it
+      ...ig.slice(n)],
     terrain:{source:"dem", exaggeration:EXAG},
     sky:{"sky-color":"#9ec5e8", "horizon-color":"#e8eef5", "fog-color":"#e8eef5", "sky-horizon-blend":.6, "horizon-fog-blend":.6, "fog-ground-blend":.25}};
 }
 
 // ---------- reading the tablero's Leaflet layers ----------
 const hojas = (l, out = []) => { if (!l) return out; if (l.eachLayer && !(l instanceof L.TileLayer) && !(l instanceof L.ImageOverlay)) l.eachLayer(x => hojas(x, out)); else out.push(l); return out; };
-let nube = null, nubeOn = false, nubeTxt = "", gota = null, lluOn = true, gotaTxt = "", gotaMal = false;
-const encendida = c => c.tipo === "nube" ? nubeOn : !!c.layer && O.map.hasLayer(c.layer);
+const encendida = c => !!c.layer && O.map.hasLayer(c.layer);
 const SAT_OP = {};   // tile opacity before the tablero's own loop (opacity 0 while it plays) took over
 function contenido(c){
   if (c.tipo === "tiles") { const t = c.layer instanceof L.TileLayer ? c.layer : hojas(c.layer).find(x => x instanceof L.TileLayer);
@@ -64,8 +62,6 @@ function contenido(c){
   if (c.tipo === "img") { const i = hojas(c.layer).find(x => x instanceof L.ImageOverlay); if (!i) return null;
     const b = i.getBounds(); return {sig:i._url.length + ":" + i._url.slice(-64), url:i._url, op:i.options.op3d ?? i.options.opacity ?? .8,
       coords:[[b.getWest(), b.getNorth()], [b.getEast(), b.getNorth()], [b.getEast(), b.getSouth()], [b.getWest(), b.getSouth()]]}; }
-  if (c.tipo === "glm") { const pts = hojas(c.layer).filter(x => x.getLatLng).map(x => [x.getLatLng().lng, x.getLatLng().lat, x.options.opacity ?? 1]);
-    return {sig:pts.length + ":" + (pts[0] || []).join(","), pts}; }
   if (c.tipo === "est") { const st = O.estaciones().filter(s => isFinite(s.lat) && isFinite(s.lon) && s.rain != null);
     return {sig:st.map(s => s.id + ":" + s.rain).join("|"), st}; }
   return null;
@@ -106,10 +102,6 @@ function poner(c, x){
   // GOES pictures are swapped at once (already decoded, as in the Simulacro): two see-through pictures over each other pulse
   else if (c.tipo === "img") { if (m.getSource(id) && m.getSource(id).updateImage) m.getSource(id).updateImage({url:x.url, coordinates:x.coords});
     else { quitar(id); m.addSource(id, {type:"image", url:x.url, coordinates:x.coords}); m.addLayer({id, type:"raster", source:id, paint:{"raster-opacity":x.op, "raster-fade-duration":0, "raster-resampling":"nearest"}}, bajo); } }
-  else if (c.tipo === "glm") { const fc = {type:"FeatureCollection", features:x.pts.map(([a, b, o]) => ({type:"Feature", properties:{o}, geometry:{type:"Point", coordinates:[a, b]}}))};
-    if (m.getSource(id)) m.getSource(id).setData(fc); else { m.addSource(id, {type:"geojson", data:fc});
-      m.addLayer({id:id + "-h", type:"circle", source:id, paint:{"circle-radius":11, "circle-color":"#ffd21f", "circle-opacity":["*", .25, ["get", "o"]], "circle-blur":.6}});
-      m.addLayer({id, type:"circle", source:id, paint:{"circle-radius":4.5, "circle-color":"#ffd21f", "circle-opacity":["get", "o"], "circle-stroke-color":"#3a2a00", "circle-stroke-width":1}}); } }
   else if (c.tipo === "est") {
     if (!pluv && !m.getSource(id) && window.Pluvio3D) { try { pluv = Pluvio3D.crear(m, id); } catch (e) { console.warn("Pluviómetros 3D", e); if (m.getLayer(id)) m.removeLayer(id); } }
     const fc = pluv ? null : columnas(x.st);
@@ -125,7 +117,6 @@ function sync(){
   if (!m || el.hidden || !m.style?._loaded) return;
   for (const c of O.capas) {
     if (c.tipo === "cuencas") continue;
-    if (c.tipo === "nube") { nubes(); continue; }
     const on = encendida(c), id = "c-" + c.k, x = on ? contenido(c) : null;
     if (!x) { if (sigs[c.k]) { quitar(id); delete sigs[c.k]; } continue; }
     if (sigs[c.k] !== x.sig || !(m.getSource(id) || c.tipo === "est" && pluv)) { try { poner(c, x); sigs[c.k] = x.sig; } catch (e) { console.warn("Lluvia 3D", c.k, e); } }
@@ -134,55 +125,6 @@ function sync(){
     m.addLayer({id:"mun-f", type:"fill", source:"mun", paint:{"fill-color":"#ffffff", "fill-opacity":0}}, "marca");   // to tap a municipio
     m.addLayer({id:"mun", type:"line", source:"mun", paint:{"line-color":img(base) ? "#ffffff" : "#17221f", "line-width":1, "line-opacity":.55}}); }
   info(); panel(true); goesBar();
-}
-// ---------- ☁️ clouds in 3D (nubes3d.js): NOAA's cloud-top height at the time of the bar ----------
-const PIDE = () => nubeOn ? [["ht2", "ht"], ["tb"], ...(lluOn && window.Gotas3D ? [["rr2"]] : [])] : null;
-function ponNubes(on){
-  nubeOn = on; if (!on) { gota?.quitar(); gota = null; nube?.quitar(); nube = null; nubeTxt = gotaTxt = ""; }
-  O.goes?.pedir(PIDE()); sync(); if (!m) return;
-  // seen from the side the heights show; only if the view was nearly from above
-  if (on && m.getPitch() < 55) m.easeTo({pitch:62, duration:900});
-}
-async function nubes(){
-  const cx = el.querySelector(".l3nu"), av = el.querySelector(".l3nx"), bt = el.querySelector(".l3nb"); bt.setAttribute("aria-pressed", nubeOn); cx.hidden = !nubeOn;
-  av.hidden = !nubeOn || !nube || nube.exag() === 1; if (!nubeOn) return;
-  if (!nube) { try { nube = Nubes3D.crear(m); nube.exag(+cx.querySelector(".l3ne").value); nube.opacidad(+cx.querySelector(".l3no2").value / 100); nube.color(cx.querySelector(".l3nc").value); }
-    catch (e) { console.warn("Nubes 3D", e); nubeOn = false; av.hidden = false; av.textContent = "No se pudieron dibujar las nubes en 3D en este equipo."; return; } }
-  const G = O.goes, fr = G?.cur(), idx = G?.indice();
-  gotas(idx, fr);
-  let t = "Cargando las nubes…";
-  if (fr && idx) { const r = await nube.ver(idx, fr, G.playing() ? Math.min(300, G.vel() * 1000 / 6 * .8) : 300); if (!r) return;
-    t = r.error || (r.nada ? "NOAA no tiene altura de nubes en esta imagen." : `Nubes de las <b>${esc(GoesProd.bog(r.ms))}</b>, píxel de ${r.det} km.`
-      + (r.igual ? " La imagen elegida aún no tiene altura de NOAA: se deja la anterior." : "")); }
-  if (t !== nubeTxt) { nubeTxt = t; cx.querySelector(".l3nt").innerHTML = t; }
-}
-// ---------- 🌧️ rain under those clouds (gotas3d.js): NOAA's rain rate at the time of the bar ----------
-async function gotas(idx, fr){
-  const cx = el.querySelector(".l3nu"), ver = lluOn && !!window.Gotas3D; cx.querySelector(".l3llu").checked = lluOn; cx.querySelector(".l3lld").hidden = !ver; el.querySelector(".l3gr").hidden = !ver;
-  if (!ver) { gota?.quitar(); gota = null; gotaTxt = ""; return; }
-  if (!gota && !gotaMal) { try { gota = Gotas3D.crear(m, {antes:"nubes3d"}); gota.exag(+cx.querySelector(".l3ne").value); } catch (e) { console.warn("Lluvia 3D gotas", e); gotaMal = true; } }
-  let t = gotaMal ? "No se pudo dibujar la lluvia en 3D en este equipo." : "Cargando la lluvia…";
-  if (gota && fr && idx) { const r = await gota.ver(idx, fr, O.goes.playing() ? Math.min(300, O.goes.vel() * 1000 / 6 * .8) : 300); if (!r || !gota) return;
-    t = r.error || (r.nada ? "⚠ NOAA no tiene (o aún no publica) la lluvia de esta imagen: no se dibuja. No quiere decir que no llueva."
-      : r.max < Gotas3D.MIN ? `A las <b>${esc(GoesProd.bog(r.ms))}</b> NOAA no estima lluvia de 0,5 mm/h o más en esta zona.`
-      : `Lluvia de las <b>${esc(GoesProd.bog(r.ms))}</b>. Lo más fuerte en esta zona: unos <b>${fmt(r.max, r.max < 10 ? 1 : 0)} mm/h</b>. Si las nubes la tapan, incline el mapa o baje su opacidad.`); }
-  if (t !== gotaTxt) { gotaTxt = t; cx.querySelector(".l3llt").innerHTML = t; }
-}
-const lluviaNoaa = (la, lo) => { const v = gota?.mm(la, lo); return v == null ? "" : v < Gotas3D.MIN ? "menos de 0,5 mm/h" : `unos ${fmt(v, v < 10 ? 1 : 0)} mm/h`; };
-const LEYIR = `<div class="hd">Temperatura que mide la banda 13</div><div class="r l3nir"><span class="sw"></span><span>de −73 °C o menos (blanco) a 22 °C</span></div><div class="r" style="flex-basis:100%"><span>Una nube alta pero gris suele ser un velo delgado: el satélite mide también el calor de abajo.</span></div>`;
-function panelNubes(){
-  const cx = el.querySelector(".l3nu"), q = s => cx.querySelector(s);
-  const ver = () => { const v = +q(".l3ne").value, r = v === 1, n = fmt(v), av = el.querySelector(".l3nx");
-    q(".l3nev").textContent = r ? "real (1×)" : `${n}× exagerada`; q(".l3nev").classList.toggle("mal", !r);
-    av.textContent = `⚠ Nubes dibujadas ${n} veces más altas de lo real. El relieve está a escala real.`; av.hidden = r || !nubeOn;
-    q(".l3nl").innerHTML = q(".l3nc").value === "ht" ? GoesProd.ley3d("ht") : LEYIR; };
-  q(".l3ne").oninput = e => { nube?.exag(+e.target.value); gota?.exag(+e.target.value); ver(); };
-  q(".l3llu").onchange = e => { lluOn = e.target.checked; O.goes?.pedir(PIDE()); sync(); };
-  if (window.Gotas3D) q(".l3lll").innerHTML = `<div class="hd">Lluvia que estima NOAA (mm/h)</div>` + Gotas3D.CLASES.map(c => `<div class="r"><span class="sw" style="background:${c[1]}"></span><span>${c[2]}</span></div>`).join("");
-  else q(".l3llb").hidden = true;
-  q(".l3no2").oninput = e => nube?.opacidad(+e.target.value / 100);
-  q(".l3nc").onchange = e => { nube?.color(e.target.value); ver(); };
-  ver();
 }
 // ---------- GOES time bar (last 3 to 24 h), shared with the tablero ----------
 let gReload = 0;
@@ -206,21 +148,10 @@ function info(){
 function panel(soloEstado){
   const box = el.querySelector(".l3c");
   if (!soloEstado) {
-    box.innerHTML = `<b class="l3h">Capas de lluvia y nubes <span>▾</span></b><div class="l3nu" hidden><b>☁️ Nubes en 3D</b><div class="l3nt"></div>
-<label>Altura<input type="range" class="l3ne" min="1" max="5" step="0.5" value="${nube?.exag() || 1}" aria-label="Altura de las nubes"><span class="l3nev"></span></label>
-<label>Color<select class="l3nc"><option value="ir">Imagen infrarroja</option><option value="ht"${nube?.color() === "ht" ? " selected" : ""}>Por altura</option></select></label>
-<label>Opacidad<input type="range" class="l3no2" min="30" max="100" step="5" value="${Math.round((nube?.opacidad() ?? .9) * 100)}"></label>
-<div class="l3lg l3nl"></div>
-<div class="l3llb"><label class="l3llc"><input type="checkbox" class="l3llu"${lluOn ? " checked" : ""}> <b>🌧️ Lluvia bajo las nubes</b></label><div class="l3lld"><div class="l3llt"></div><div class="l3lg l3lll"></div></div></div>
-<div class="l3nn"><b>Qué es real y qué es dibujo</b>
-<p><b class="l3re">Real</b> (satélite GOES-19, NOAA, cada 10 min): dónde hay nubes y la altura de su cima; dónde llueve, qué tan fuerte (mm/h) y a qué hora.</p>
-<p><b class="l3di">Dibujo</b>: las gotas (tamaño, velocidad, inclinación y lugar exacto), el tramo desde la nube hasta el suelo, y la textura, los bordes y el espesor de las nubes. Más gotas = más mm/h.</p>
-<p>La lluvia es una <b>estimación</b> hecha desde el espacio, con píxel de 2 km: puede fallar o correrse unos kilómetros, sobre todo en la montaña. Compárela con las estaciones del IDEAM. Toque una nube para ver los datos.</p></div></div><div class="l3b">` + O.capas.map(c => `<label><input type="checkbox" data-k="${c.k}"> ${c.n}</label>`).join("")
+    box.innerHTML = `<b class="l3h">Capas <span>▾</span></b><div class="l3b">` + O.capas.map(c => `<label><input type="checkbox" data-k="${c.k}"> ${c.n}</label>`).join("")
       + `</div><div class="l3ley"></div>`;
-    panelNubes(); nubeTxt = gotaTxt = "";
     box.querySelector(".l3h").onclick = () => { box.classList.toggle("min"); box.querySelector(".l3h span").textContent = box.classList.contains("min") ? "▸" : "▾"; };
     box.onchange = e => { const i = e.target.closest("input[data-k]"); if (!i) return; const c = O.capas.find(x => x.k === i.dataset.k);
-      if (c.tipo === "nube") return ponNubes(i.checked);
       i.checked ? O.map.addLayer(c.layer) : O.map.removeLayer(c.layer);
       if (c.tipo === "cuencas") cuencas()?.toggle(i.checked);
       setTimeout(sync, 300); };
@@ -235,12 +166,6 @@ function cuencas(){ if (!m || !window.Cuencas) return null;
     onEstado:t => { const b = el.querySelector(".l3i"); b.textContent = t; b.hidden = false; },
     ocupado:e => !!estEn(e.point)}); }
 function clic(e){
-  const nu = nubeOn && nube?.toca(e.point), llu = nu ? lluviaNoaa(nu.lat, nu.lon) : "";
-  if (nu) { pop?.remove(); const G = O.goes; pop = new maplibregl.Popup({maxWidth:"260px"}).setLngLat(e.lngLat);
-    const pinta = o => pop.setHTML(`<b>☁️ Cima de la nube: ${fmt(nu.km)} km</b> sobre el nivel del mar${o ? `<br>Temperatura que mide la banda 13: <b>${o} °C</b>` : ""}${llu ? `<br>🌧️ Lluvia que estima NOAA debajo: <b>${llu}</b>` : ""}<br><small>${esc(GoesProd.bog(nu.ms))} · NOAA GOES-19, altura (ACHA) con píxel de ${nu.det} km${llu ? " y lluvia (Enterprise Rainfall Rate) de 2 km" : ""}. Lat ${fmt(nu.lat, 2)}, lon ${fmt(nu.lon, 2)}.</small>`);
-    pinta(""); pop.addTo(m); const idx = G.indice(), pp = pop;
-    GoesProd.field(idx, nu.t, "tb").then(f => { const v = f?.[GoesProd.cellOf(idx, nu.lat, nu.lon)]; if (v > 0 && pop === pp) pinta(fmt(v - 273.15, 0)); });
-    return; }
   const p = estEn(e.point);
   if (p) { pop?.remove();
     pop = new maplibregl.Popup({maxWidth:"260px"}).setLngLat(e.lngLat).setHTML(`<b>${esc(p.n)}</b><br>${esc(p.mun)}<br>Lluvia en ${esc(p.v || "la ventana del tablero")}: <b>${fmt(p.mm)} mm</b>`).addTo(m); return; }
@@ -248,7 +173,7 @@ function clic(e){
   if (m.queryRenderedFeatures(e.point).some(x => x.layer.id.startsWith("cu-"))) return;
   const mu = munEn(e.lngLat); if (!mu) return;
   const n = mu.properties.n, pob = O.pob?.(n); pop?.remove();
-  pop = new maplibregl.Popup({maxWidth:"260px"}).setLngLat(e.lngLat).setHTML(`<b>${esc(n)}</b><br>Municipio del Tolima${pob ? `<br>Población: <b>${fmt(pob, 0)}</b> (GHS-POP 2025)` : ""}${gota && lluviaNoaa(e.lngLat.lat, e.lngLat.lng) ? `<br>🌧️ Lluvia que estima NOAA en este punto: <b>${lluviaNoaa(e.lngLat.lat, e.lngLat.lng)}</b>` : ""}`
+  pop = new maplibregl.Popup({maxWidth:"260px"}).setLngLat(e.lngLat).setHTML(`<b>${esc(n)}</b><br>Municipio del Tolima${pob ? `<br>Población: <b>${fmt(pob, 0)}</b> (GHS-POP 2025)` : ""}`
     + (O.estaciones ? (() => { const st = O.estaciones().filter(s => s.mun === n && s.rain != null); return st.length ? `<br>Lluvia en estaciones IDEAM: ${st.map(s => `${esc(s.name)} <b>${fmt(s.rain)} mm</b>`).join(", ")}` : ""; })() : "")).addTo(m);
 }
 // municipio under a point, found in the polygons themselves (a point query on the 3D terrain can miss a fill layer)
@@ -278,7 +203,7 @@ async function precarga(){
 // zoom (11 on computers, 10 on phones) are joined once into a single image laid over the relief, so inside Tolima nothing loads or
 // swaps while moving; the normal tiles stay only outside Tolima. Sharper blocks are laid on top (below).
 async function mosaico(){
-  const b = BASES.find(x => x.id === base) || BASES[0], id = b.id;
+  const b = BASES.find(x => x.id === base) || BASES[0], id = b.id; if (b.vec) return;
   if (MOS[id]?.url) return ponMosaico(id);
   if (MOS[id]) return; MOS[id] = {};
   let z = innerWidth < 700 || LIGERO ? 10 : 11;
@@ -363,7 +288,7 @@ function ponBloque(id){
 // The source starts one zoom above the blocks: a tile covers them only when it is sharper, and they stay visible while it loads
 function fino(){
   if (m.getLayer("fino")) m.removeLayer("fino"); if (m.getSource("fino")) m.removeSource("fino");
-  const b = BASES.find(x => x.id === base) || BASES[0], z = BLQ_Z() + 1; if (b.z < z) return;
+  const b = BASES.find(x => x.id === base) || BASES[0], z = BLQ_Z() + 1; if (b.vec || b.z < z) return;
   m.addSource("fino", {type:"raster", tiles:[b.t], tileSize:256, minzoom:z, maxzoom:b.z});
   m.addLayer({id:"fino", type:"raster", source:"fino", paint:{"raster-fade-duration":250, ...(img(b.id) ? {"raster-saturation":-.2} : {})}}, "hs");
 }
@@ -376,12 +301,12 @@ function cacheDetalle(){
     fetch(urls[i++], {mode:"cors", priority:"low"}).catch(() => {}).finally(() => setTimeout(next, 40)); };
   for (let k = 0; k < 3; k++) next();
 }
-function setBase(id){ base = id; LS("satTolima.lluvia3d.base", id); el.querySelectorAll(".l3bs button").forEach(b => b.classList.toggle("on", b.dataset.b === id));
+function setBase(id){ base = id; el.querySelectorAll(".l3bs button").forEach(b => b.classList.toggle("on", b.dataset.b === id));
   const b = BASES.find(x => x.id === id);
-  quitarBloques(); if (m.getLayer("tolbase")) m.removeLayer("tolbase");
-  if (m.getSource("tolbase")) m.removeSource("tolbase");
-  m.removeLayer("base"); m.removeSource("base"); m.addSource("base", {type:"raster", tiles:[b.t], tileSize:256, maxzoom:b.z, attribution:b.a});
-  m.addLayer({id:"base", type:"raster", source:"base", paint:{"raster-fade-duration":250, ...(img(b.id) ? {"raster-saturation":-.2} : {})}}, "hs");
+  quitarBloques(); for (const k of ["tolbase", "base"]) { if (m.getLayer(k)) m.removeLayer(k); if (m.getSource(k)) m.removeSource(k); }
+  for (const l of (IG?.abajo || []).concat(IG?.arriba || [])) m.setLayoutProperty(l.id, "visibility", b.vec ? "visible" : "none");
+  if (!b.vec) { m.addSource("base", {type:"raster", tiles:[b.t], tileSize:256, maxzoom:b.z, attribution:b.a});
+    m.addLayer({id:"base", type:"raster", source:"base", paint:{"raster-fade-duration":250, ...(img(b.id) ? {"raster-saturation":-.2} : {})}}, "hs"); }
   m.setPaintProperty("fondo", "background-color", b.f); fino(); mosaico();
   if (m.getLayer("mun")) m.setPaintProperty("mun", "line-color", img(id) ? "#ffffff" : "#17221f"); }
 
@@ -394,16 +319,6 @@ function build(){
 #lluvia3d button{font:600 13px inherit;border-radius:8px;border:1px solid #ffffff55;background:#ffffff18;color:#fff;padding:6px 10px;cursor:pointer}
 #lluvia3d .l3x{background:#fff;color:#0b2a5b;border-color:#fff}
 #lluvia3d .l3bs{display:flex;gap:4px;flex-wrap:wrap}#lluvia3d .l3bs button.on{background:#fff;color:#0b2a5b}
-#lluvia3d .l3nb[aria-pressed=true]{background:#fff;color:#0b2a5b}
-#lluvia3d .l3nu{border-bottom:1px solid #0002;margin:6px 0;padding-bottom:7px;line-height:1.35}#lluvia3d .l3c.min .l3nu{display:none}
-#lluvia3d .l3nu label{display:grid;grid-template-columns:78px 1fr;gap:3px 8px;align-items:center;margin-top:5px}#lluvia3d .l3nu input{width:100%;margin:0;accent-color:#0b2a5b}#lluvia3d .l3nu select{font:inherit;min-width:0}
-#lluvia3d .l3nev{grid-column:2;font-weight:600;color:#0b2a5b}#lluvia3d .l3nev.mal{color:#a13c00}#lluvia3d .l3nn{color:#4a5560;font-size:11.5px;margin-top:5px}#lluvia3d .l3nn p{margin:4px 0 0}#lluvia3d .l3nn{border-top:1px solid #0001;padding-top:5px}#lluvia3d .l3re{color:#1b6e3a}#lluvia3d .l3di{color:#a13c00}
-#lluvia3d .l3llb{border-top:1px solid #0001;margin-top:6px}#lluvia3d .l3nu .l3llc{display:flex;gap:6px;cursor:pointer}#lluvia3d .l3nu .l3llu{width:auto;margin:0}
-#lluvia3d .l3gr{font-size:11.5px;color:#4a5560}
-#lluvia3d .l3nir{flex-basis:100%!important}
-#lluvia3d .l3nir .sw{width:70px!important;background:linear-gradient(90deg,#fff,#b3bdcc)!important}
-#lluvia3d .l3nx{position:absolute;left:50%;transform:translateX(-50%);top:10px;z-index:2;background:#fff4e5;color:#7a2e00;border:1px solid #e0a060;border-radius:8px;padding:5px 10px;font-size:12.5px;font-weight:600;max-width:calc(100% - 420px);text-align:center}
-@media (max-width:900px){#lluvia3d .l3nx{top:52px;box-sizing:border-box;max-width:none;width:min(290px,calc(100% - 70px));left:10px;transform:none;font-size:11.5px;text-align:left}}
 #lluvia3d .l3m{flex:1;min-height:0;position:relative}
 #lluvia3dmap{background:#e8eef5}  /* = sky horizon colour: at a steep tilt MapLibre leaves a thin unpainted strip between sky and fog, which showed the dark page behind as a black line */
 #lluvia3d .l3g{position:absolute;left:50%;transform:translateX(-50%);bottom:58px;z-index:3;display:flex;gap:6px;align-items:center;flex-wrap:wrap;background:#fffffff2;color:#17221f;border-radius:10px;padding:5px 10px;box-shadow:0 2px 10px #0004;font-size:12.5px;width:min(560px,calc(100% - 20px))}
@@ -413,7 +328,8 @@ function build(){
 #lluvia3d .l3c{position:absolute;left:10px;top:10px;z-index:3;background:#fffffff2;color:#17221f;border-radius:10px;padding:8px 10px;box-shadow:0 2px 10px #0004;width:min(290px,calc(100% - 70px));max-height:calc(100% - 70px);overflow:auto;font-size:12.5px}
 #lluvia3d .l3h{display:flex;justify-content:space-between;cursor:pointer;font-size:13px;color:#0b2a5b}#lluvia3d .l3c.min .l3b,#lluvia3d .l3c.min .l3ley{display:none}
 #lluvia3d .l3b label{display:flex;gap:7px;align-items:flex-start;padding:3px 0;cursor:pointer;line-height:1.25}#lluvia3d .l3b input{margin-top:1px}
-#lluvia3d .l3b .info{display:none}
+#lluvia3d .l3b .info{margin-left:auto;flex:none;background:#fff;color:#0b2a5b;border-color:#0b2a5b}
+#lluvia3d a.l3vi{font:600 13px inherit;border-radius:8px;border:1px solid #ffffff55;background:#ffffff18;color:#fff;padding:6px 10px;text-decoration:none}
 #lluvia3d .l3lg{border-top:1px solid #0001;margin-top:6px;padding-top:5px;display:flex;flex-wrap:wrap;gap:1px 8px}#lluvia3d .l3lg .hd{flex-basis:100%}
 #lluvia3d .l3lg .r{display:flex;gap:5px;align-items:center;margin:1px 0;flex:0 0 calc(50% - 4px);font-size:11.5px;line-height:1.2}
 #lluvia3d .l3lg .sw{flex:none;width:22px;height:11px;border-radius:3px;border:1px solid #0003}#lluvia3d .l3lg .hd{font-weight:700;color:#0b2a5b}
@@ -425,16 +341,15 @@ function build(){
 @media (max-width:900px){#lluvia3d .l3i{left:10px;max-width:calc(100% - 20px);bottom:28px}}
 @media (max-width:600px){#lluvia3d .l3bs{flex-wrap:nowrap;overflow-x:auto;width:100%;scrollbar-width:none}#lluvia3d .l3bs button{white-space:nowrap}#lluvia3d .l3i{bottom:28px;font-size:11px}}
 </style>
-<div class="l3t"><button type="button" class="l3x">← Volver al tablero</button><b>🧊 Lluvia y nubes en 3D</b><button type="button" class="l3nb" aria-pressed="false" title="La cima de las nubes a su altura, medida por el satélite GOES-19 (NOAA)">☁️ Nubes en 3D</button><button type="button" class="l3no" title="Girar el mapa para que el norte quede arriba">⬆ Norte</button><span class="l3bs">${BASES.map(b => `<button type="button" data-b="${b.id}">${b.n}</button>`).join("")}</span></div>
+<div class="l3t"><button type="button" class="l3x">← Volver al tablero</button><b>🧊 Tablero en 3D</b><a class="l3vi" href="visor-lluvia.html" hidden title="Últimas 24 horas y pronóstico, con todos los productos GOES y las nubes en 3D">🌧️ Visor de lluvia 3D</a><button type="button" class="l3no" title="Girar el mapa para que el norte quede arriba">⬆ Norte</button><span class="l3bs">${BASES.map(b => `<button type="button" data-b="${b.id}">${b.n}</button>`).join("")}</span></div>
 <div class="l3m"><div id="lluvia3dmap" style="position:absolute;inset:0"></div><div class="l3c"></div>
 <div class="l3g" hidden><b>🛰️ GOES</b><button type="button" class="l3gp" title="Reproducir las imágenes del periodo">▶ Reproducir</button><button type="button" class="l3gm">−10 min</button><button type="button" class="l3gn">+10 min</button>
 <select class="l3gv" aria-label="Velocidad">${(window.GoesProd ? [[2, "1 h en 2 s"], [4, "1 h en 4 s"], [8, "1 h en 8 s"]] : []).map(([v, t]) => `<option value="${v}">${t}</option>`).join("")}</select>
 <select class="l3gh" aria-label="Periodo GOES">${(window.GoesProd?.PERIODOS || [3, 6, 12, 24]).map(h => `<option value="${h}">últimas ${h} h</option>`).join("")}</select><button type="button" class="l3ga">Ahora</button>
-<input type="range" min="0" max="0" step="1" aria-label="Hora de las imágenes GOES"><span class="l3gt"></span><span class="l3gr" hidden>🌧️ Lluvia: estimación de NOAA. Las gotas son dibujo.</span><span class="l3gc" hidden></span></div>
-<div class="l3nx" role="status" hidden></div><div class="l3i" hidden></div></div>`;
+<input type="range" min="0" max="0" step="1" aria-label="Hora de las imágenes GOES"><span class="l3gt"></span><span class="l3gc" hidden></span></div>
+<div class="l3i" hidden></div></div>`;
   document.body.appendChild(el);
   el.querySelector(".l3x").onclick = cerrar;
-  el.querySelector(".l3nb").onclick = () => ponNubes(!nubeOn);
   el.querySelector(".l3no").onclick = () => m?.easeTo({bearing:0, duration:800});
   el.querySelectorAll(".l3bs button").forEach(b => b.onclick = () => setBase(b.dataset.b));
   const gb = el.querySelector(".l3g"), gfs = () => O.goes?.frames() || [];
@@ -453,7 +368,7 @@ const gSub = (k, pc) => { const b = el?.querySelector(".l3gp");
   if (k === "cargando" && b) { b.dataset.pc = pc; b.textContent = `⏳ ${pc} %`; return; }
   if (k === "play" && b) delete b.dataset.pc;
   sync(); };
-function cerrar(){ if (!el) return; el.hidden = true; O?.goes?.pedir(null); clearInterval(timer); O?.goes?.off(gSub); document.documentElement.style.overflow = overflow || ""; overflow = null; }
+function cerrar(){ if (!el) return; el.hidden = true; clearInterval(timer); O?.goes?.off(gSub); document.documentElement.style.overflow = overflow || ""; overflow = null; }
 
 async function open(opts){
   O = opts; if (!el) build();
@@ -462,7 +377,7 @@ async function open(opts){
   panel(false);
   const c = O.map.getCenter(), z = O.map.getZoom();
   const view = z < 8.6 ? {center:[-75.15, 3.95], zoom:7.7, pitch:50, bearing:-10} : {center:[c.lng, c.lat], zoom:z - .3, pitch:58, bearing:-15};
-  try { await loadML(); } catch (e) { const b = el.querySelector(".l3i"); b.textContent = e.message; b.hidden = false; return; }
+  try { await loadML(); IG ||= await MapasIGAC.enRelieve().catch(() => null); if (!IG && base === "topo") { base = "osm"; el.querySelector("[data-b=topo]").hidden = true; el.querySelector("[data-b=osm]").classList.add("on"); } } catch (e) { const b = el.querySelector(".l3i"); b.textContent = e.message; b.hidden = false; return; }
   if (!m) { m = new maplibregl.Map({container:"lluvia3dmap", style:estilo(), ...view, maxPitch:80, maxZoom:15, attributionControl:{compact:true}, fadeDuration:0, canvasContextAttributes:{antialias:!LIGERO && (devicePixelRatio || 1) < 2},   // smooth edges for the gauges where pixels are big
       pixelRatio:Math.min(devicePixelRatio || 1, LIGERO ? 1.5 : 2), refreshExpiredTiles:false, maxTileCacheSize:LIGERO ? 600 : 3000, cancelPendingTileRequestsWhileZooming:false});
     precarga();
@@ -477,7 +392,7 @@ async function open(opts){
   } else { m.resize(); m.jumpTo(view); const cu = O.capas.find(x => x.tipo === "cuencas"); if (cu && cuen && cuen.on !== encendida(cu)) cuen.toggle(encendida(cu)); }
   sigs = {}; for (const k of O.capas.map(x => "c-" + x.k)) quitar(k);
   for (const c of O.capas) if (c.tipo === "tiles" && c.layer?.options) SAT_OP[c.k] = c.layer.options.opacity || .7;
-  O.goes?.on(gSub); el.querySelector(".l3nb").hidden = !O.capas.some(c => c.tipo === "nube"); if (nubeOn) O.goes?.pedir(PIDE());
+  O.goes?.on(gSub); Promise.resolve(O.visor?.()).then(v => { el.querySelector(".l3vi").hidden = !v; }, () => {});
   sync(); clearInterval(timer); timer = setInterval(sync, 1500);
 }
 window.Lluvia3D = {open, cerrar, mapa:() => m};

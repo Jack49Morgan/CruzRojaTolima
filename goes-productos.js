@@ -147,20 +147,22 @@
     return o;
   }
   const PH = {0:"despejado", 1:"agua líquida", 2:"agua superenfriada", 3:"mixta", 4:"hielo", 5:"sin clasificar"};
-  function valuesHtml(o, sat){
+  // corto: only the rain and the temperature of the cloud tops (the tablero, which has just those two GOES layers)
+  function valuesHtml(o, sat, corto){
     if (!o) return "";
     const C = k => k == null ? "—" : fmt(k - 273.15, 0) + " °C", ln = (t, v) => v ? `${t}: <b>${v}</b><br>` : "";
     return `<div class="gppop"><b>🛰️ ${esc(sat)} en este punto</b><br>`
       + (o.rr != null ? ln("Tasa de lluvia (RRQPE)", fmt(o.rr, o.rr < 10 ? 1 : 0) + " mm/h") : "")
       + (o.rr2 !== undefined ? ln("🌧️ Lluvia que estima NOAA", o.rr2 == null ? "sin dato en esta imagen" : o.rr2 < P.tasa.bins[0].min ? "menos de 0,5 mm/h" : `unos ${fmt(o.rr2, o.rr2 < 10 ? 1 : 0)} mm/h`) : "")
       + ln("Temperatura de la cima, banda 13", o.tb != null ? C(o.tb) : "")
+      + (corto ? "</div>" : ""
       + ln("Altura de la cima (ACHA)", o.ht != null ? fmt(o.ht, 1) + " km" : "")
       + ln("Fase de la cima (ACTP)", o.ph != null ? PH[Math.round(o.ph)] || "" : "")
       + (o.w8 != null ? `Vapor de agua, bandas 8 / 9 / 10: ${C(o.w8)} / ${C(o.w9)} / ${C(o.w10)}<br>` : "")
       + `Agua precipitable (TPW): ${o.tpw != null ? fmt(o.tpw, 0) + " mm" : "—"} · CAPE: ${o.cape != null ? fmt(o.cape, 0) + " J/kg" : "—"} · LI: ${o.li != null ? fmt(o.li, 1) : "—"}<br>`
       + (o.lst != null ? `Temperatura de la superficie (LST, ${bog(o.lstT).slice(6)}): <b>${C(o.lst)}</b><br>` : "")
       + `Rayos GLM a menos de 10 km (30 min): <b>${o.glm ? o.rayos : "aún sin leer"}</b>`
-      + `<br><span class="sub">— = NOAA no da valor aquí (TPW, CAPE, LI y LST solo se calculan sin nubes).</span></div>`;
+      + `<br><span class="sub">— = NOAA no da valor aquí (TPW, CAPE, LI y LST solo se calculan sin nubes).</span></div>`);
   }
 
   const CSS = `.gp{flex-basis:100%;display:flex;flex-direction:column;gap:4px;font-size:12px}.gp .gprow{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
@@ -366,7 +368,7 @@
     const click = async e => {
       if (!idx || !cur || !act.size) return;
       const o = await valuesAt(idx, cur.t, e.latlng.lat, e.latlng.lng); if (!o) return;
-      L.popup({maxWidth:320}).setLatLng(e.latlng).setContent(valuesHtml(o, `GOES-19 · ${bog(cur.ms)}`)).openOn(map);
+      L.popup({maxWidth:320}).setLatLng(e.latlng).setContent(valuesHtml(o, `GOES-19 · ${bog(cur.ms)}`, opt.corto)).openOn(map);
     };
     function arrancar(){
       if (box) box.hidden = !act.size; if (barra) barra.hidden = false;
@@ -387,5 +389,5 @@
       incluir(on){ st.incl = on; draw(); }, incluido:() => st.incl !== false};
   }
 
-  window.GoesProd = {LIVE, P, ORDER, PERIODOS, grupo, keyMs, bog, loadIndex, field, productField, paint, bounds, legendHtml, ley3d, valuesAt, valuesHtml, cellOf, css};
+  window.GoesProd = {LIVE, P, ORDER, PERIODOS, grupo, lienzo, keyMs, bog, loadIndex, field, productField, paint, bounds, legendHtml, ley3d, valuesAt, valuesHtml, cellOf, css};
 })();
