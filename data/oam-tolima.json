@@ -1,0 +1,342 @@
+{
+ "actualizado": "2026-12-24T16:30Z",
+ "items": [
+  {
+   "id": "695bd1e0204d9d9e04a8a30c",
+   "mun": [
+    "Planadas"
+   ],
+   "borde": false,
+   "fecha": "2026-01-05",
+   "gsd": 0.351,
+   "bbox": [
+    -75.619334,
+    3.179978,
+    -75.616031,
+    3.184861
+   ],
+   "autor": "INSPECCION INTERNA",
+   "tipo": "aircraft",
+   "lic": "CC-BY 4.0",
+   "k": "695bd0c8ee3843c9e259afbc/0/695bd0c8ee3843c9e259afbd"
+  },
+  {
+   "id": "695bd121204d9d9e04a8a1e4",
+   "mun": [
+    "Planadas"
+   ],
+   "borde": false,
+   "fecha": "2025-10-14",
+   "gsd": 0.351,
+   "bbox": [
+    -75.619334,
+    3.179978,
+    -75.616031,
+    3.184861
+   ],
+   "autor": "PLANADAS",
+   "tipo": "uav",
+   "lic": "CC-BY 4.0",
+   "k": "695bcf423977356309f65297/0/695bcf423977356309f65298"
+  },
+  {
+   "id": "6892726a68ad542f682331f8",
+   "mun": [
+    "Alvarado"
+   ],
+   "borde": false,
+   "fecha": "2025-06-25",
+   "gsd": 0.062,
+   "bbox": [
+    -75.022608,
+    4.596234,
+    -75.014252,
+    4.602014
+   ],
+   "autor": "WebODM",
+   "tipo": "uav",
+   "lic": "CC-BY 4.0",
+   "k": "6892704c68ad542f68232e34/0/6892704c68ad542f68232e35"
+  },
+  {
+   "id": "68406e20199f146a04ebd645",
+   "mun": [
+    "Planadas"
+   ],
+   "borde": false,
+   "fecha": "2025-05-13",
+   "gsd": 0.685,
+   "bbox": [
+    -75.622707,
+    3.194658,
+    -75.614695,
+    3.200201
+   ],
+   "autor": "PLANADAS",
+   "tipo": "uav",
+   "lic": "CC-BY 4.0",
+   "k": "68406b98199f146a04ebd450/0/68406b98199f146a04ebd451"
+  },
+  {
+   "id": "68142dbc133faa46d55aef1e",
+   "mun": [
+    "Flandes"
+   ],
+   "borde": true,
+   "fecha": "2025-05-02",
+   "gsd": 0.05,
+   "bbox": [
+    -74.81463,
+    4.291994,
+    -74.804778,
+    4.301382
+   ],
+   "autor": "Daniel Caicedo",
+   "tipo": "uav",
+   "lic": "CC-BY 4.0",
+   "k": "68142a89133faa46d55ae8fd/0/68142a89133faa46d55ae8fe"
+  },
+  {
+   "id": "668c79c21684770001c33864",
+   "mun": [
+    "Coyaima"
+   ],
+   "borde": false,
+   "fecha": "2024-06-10",
+   "gsd": 0.036,
+   "bbox": [
+    -75.128104,
+    3.807926,
+    -75.117356,
+    3.819031
+   ],
+   "autor": "Cesar Silva Briceño",
+   "tipo": "uav",
+   "lic": "CC-BY 4.0",
+   "k": "668c76331684770001c33862/0/668c76331684770001c33863"
+  },
+  {
+   "id": "663fb1fe6049ef00013b8512",
+   "mun": [
+    "Venadillo"
+   ],
+   "borde": false,
+   "fecha": "2024-05-09",
+   "gsd": 0.05,
+   "bbox": [
+    -74.927331,
+    4.721036,
+    -74.924108,
+    4.72328
+   ],
+   "autor": "UNDP",
+   "tipo": "uav",
+   "lic": "CC-BY 4.0",
+   "k": "663fb01c6049ef00013b8510/0/663fb01c6049ef00013b8511"
+  },
+  {
+   "id": "64d715e819cb3a000147a672",
+   "mun": [
+    "Villarrica"
+   ],
+   "borde": true,
+   "fecha": "2020-06-25",
+   "gsd": 0.335,
+   "bbox": [
+    -74.524643,
+    3.869034,
+    -74.489467,
+    3.918792
+   ],
+   "autor": "Ortomosaico generado a partir de aerofotografías 31733025062020 0335 a 0340 disponibles en https://www.colombiaenmapas.gov.co/ captadas el 25/JUN/2020 por el Instituto Geográfico Agustín Codazzi disponibles con licencia CC BY 4.0. para el proyecto de investigación “Construcción participativa de Memoria Ambiental y Memoria Viva, como eje de información. Una práctica de re-existencia frente a los Conflictos Socioambientales en la Ecorregión del Bosque de Galilea (Tolima)” de la Dra. Aída Julieta Quiñones Torres de la Pontificia Universidad Javeriana. Más información disponible en: https://skfb.ly/oFPUB",
+   "tipo": "satellite",
+   "lic": "CC-BY 4.0",
+   "k": "64d7157b19cb3a000147a670/0/64d7157b19cb3a000147a671"
+  },
+  {
+   "id": "59e62b863d6412ef72209b3d",
+   "mun": [
+    "Ibagué"
+   ],
+   "borde": false,
+   "fecha": "2016-10-01",
+   "gsd": 0.033,
+   "bbox": [
+    -75.352792,
+    4.449932,
+    -75.349233,
+    4.457048
+   ],
+   "autor": "UMH Unidad de Mapeo Humanitario",
+   "tipo": "uav",
+   "lic": "CC-BY 4.0",
+   "k": "57f034e184ae75bb00ec749d/0/57f036c2b0eae7f3b143a87c"
+  },
+  {
+   "id": "64d7209119cb3a000147a680",
+   "mun": [
+    "Villarrica",
+    "Cunday",
+    "Icononzo"
+   ],
+   "borde": false,
+   "fecha": "2014-04-12",
+   "gsd": 0.196,
+   "bbox": [
+    -74.647737,
+    3.878498,
+    -74.51228,
+    4.002815
+   ],
+   "autor": "Ortomosaico generado a partir de las aerofotografías 738730002012042014 1071 a 1301 y 1325 a 1338 disponibles en https://www.colombiaenmapas.gov.co/ captadas el 12/ABR/2014 por el Instituto Geográfico Agustín Codazzi disponibles con licencia CC BY 4.0. para el proyecto de investigación “Construcción participativa de Memoria Ambiental y Memoria Viva, como eje de información. Una práctica de re-existencia frente a los Conflictos Socioambientales en la Ecorregión del Bosque de Galilea (Tolima)” de la Dra. Aída Julieta Quiñones Torres de la Pontificia Universidad Javeriana. Más información disponible en: https://skfb.ly/oFQUE",
+   "tipo": "aircraft",
+   "lic": "CC-BY 4.0",
+   "k": "64d71d2e19cb3a000147a679/0/64d71d2e19cb3a000147a67a"
+  },
+  {
+   "id": "6431c1fb8cae390005a14439",
+   "mun": [
+    "Villarrica",
+    "Cunday",
+    "Icononzo"
+   ],
+   "borde": false,
+   "fecha": "2013-10-19",
+   "gsd": 0.286,
+   "bbox": [
+    -74.633635,
+    3.857206,
+    -74.515158,
+    3.990542
+   ],
+   "autor": "Ortomosaico generado a partir de aerofotografías 26503019102013 0003 a 0026 captadas el 19/OCT/2013 por el Instituto Geográfico Agustín Codazzi disponibles en https://www.colombiaenmapas.gov.co/ con licencia CC BY 4.0 para el proyecto de investigación “Construcción participativa de Memoria Ambiental y Memoria Viva, como eje de información. Una práctica de re-existencia frente a los Conflictos Socioambientales en la Ecorregión del Bosque de Galilea (Tolima)” de la Dra. Aída Julieta Quiñones Torres de la Pontificia Universidad Javeriana. Más información disponible en: https://skfb.ly/oFQUJ",
+   "tipo": "aircraft",
+   "lic": "CC-BY 4.0",
+   "k": "6431bf248cae390005a14437/0/6431bf248cae390005a14438"
+  },
+  {
+   "id": "64d719e719cb3a000147a676",
+   "mun": [
+    "Villarrica",
+    "Cunday",
+    "Icononzo"
+   ],
+   "borde": false,
+   "fecha": "2012-06-21",
+   "gsd": 0.27,
+   "bbox": [
+    -74.615443,
+    3.858228,
+    -74.480743,
+    4.018677
+   ],
+   "autor": "Ortomosaico generado a partir de aerofotografías 26503021062012 0050 a 0370 disponibles en https://www.colombiaenmapas.gov.co/ captadas el 21/JUN/2012 por el Instituto Geográfico Agustín Codazzi disponibles con licencia CC BY 4.0. para el proyecto de investigación “Construcción participativa de Memoria Ambiental y Memoria Viva, como eje de información. Una práctica de re-existencia frente a los Conflictos Socioambientales en la Ecorregión del Bosque de Galilea (Tolima)” de la Dra. Aída Julieta Quiñones Torres de la Pontificia Universidad Javeriana. Más información disponible en: https://skfb.ly/oFO6M",
+   "tipo": "aircraft",
+   "lic": "CC-BY 4.0",
+   "k": "64d7183d19cb3a000147a674/0/64d7183d19cb3a000147a675"
+  },
+  {
+   "id": "642f251d8cae390005a143cb",
+   "mun": [
+    "Villarrica",
+    "Cunday"
+   ],
+   "borde": false,
+   "fecha": "2009-06-03",
+   "gsd": 0.311,
+   "bbox": [
+    -74.685141,
+    3.857807,
+    -74.606173,
+    4.02236
+   ],
+   "autor": "Ortomosaico generado a partir de aerofotografías 26403003062009 0359 a 0462 captadas el 03/JUN/2009 por el Instituto Geográfico Agustín Codazzi disponibles en https://www.colombiaenmapas.gov.co/ con licencia CC BY 4.0 para el proyecto de investigación “Construcción participativa de Memoria Ambiental y Memoria Viva, como eje de información. Una práctica de re-existencia frente a los Conflictos Socioambientales en la Ecorregión del Bosque de Galilea (Tolima)” de la Dra. Aída Julieta Quiñones Torres de la Pontificia Universidad Javeriana. Más información disponible en: https://skfb.ly/oFQru",
+   "tipo": "aircraft",
+   "lic": "CC-BY 4.0",
+   "k": "642f22f18cae390005a143c9/0/642f22f18cae390005a143ca"
+  },
+  {
+   "id": "642f0bff8cae390005a143bb",
+   "mun": [
+    "Villarrica",
+    "Icononzo",
+    "Cunday"
+   ],
+   "borde": true,
+   "fecha": "1999-05-01",
+   "gsd": 0.788,
+   "bbox": [
+    -74.551514,
+    3.827243,
+    -74.440997,
+    4.00676
+   ],
+   "autor": "Ortomosaico generado a partir de aerofotografías pancromáticas C-2662 0108 a 0112 captadas el 01/MAY/1999 por el Instituto Geográfico Agustín Codazzi disponibles en https://www.colombiaenmapas.gov.co/ con licencia CC BY 4.0 para el proyecto de investigación “Construcción participativa de Memoria Ambiental y Memoria Viva, como eje de información. Una práctica de re-existencia frente a los Conflictos Socioambientales en la Ecorregión del Bosque de Galilea (Tolima)” de la Dra. Aída Julieta Quiñones Torres de la Pontificia Universidad Javeriana. Más información disponible en: https://skfb.ly/oFQnK",
+   "tipo": "aircraft",
+   "lic": "CC-BY 4.0",
+   "k": "642f08608cae390005a143b5/0/642f08608cae390005a143b6"
+  },
+  {
+   "id": "642f0be08cae390005a143ba",
+   "mun": [
+    "Villarrica",
+    "Dolores",
+    "Prado"
+   ],
+   "borde": false,
+   "fecha": "1999-05-01",
+   "gsd": 0.667,
+   "bbox": [
+    -74.721168,
+    3.66491,
+    -74.624723,
+    3.790561
+   ],
+   "autor": "Ortomosaico generado a partir de aerofotografías pancromáticas C-2662 0034 a 0037 captadas el 01/MAY/1999 por el Instituto Geográfico Agustín Codazzi disponibles en https://www.colombiaenmapas.gov.co/ con licencia CC BY 4.0 para el proyecto de investigación “Construcción participativa de Memoria Ambiental y Memoria Viva, como eje de información. Una práctica de re-existencia frente a los Conflictos Socioambientales en la Ecorregión del Bosque de Galilea (Tolima)” de la Dra. Aída Julieta Quiñones Torres de la Pontificia Universidad Javeriana. Más información disponible en: https://skfb.ly/oFMVJ",
+   "tipo": "aircraft",
+   "lic": "CC-BY 4.0",
+   "k": "642f08e18cae390005a143b7/0/642f08e18cae390005a143b8"
+  },
+  {
+   "id": "642f02828cae390005a143b3",
+   "mun": [
+    "Villarrica",
+    "Dolores"
+   ],
+   "borde": false,
+   "fecha": "1999-05-01",
+   "gsd": 0.676,
+   "bbox": [
+    -74.665592,
+    3.6764,
+    -74.56339,
+    3.810013
+   ],
+   "autor": "Ortomosaico generado a partir de aerofotografías pancromáticas C-2662 0015 a 0018 captadas el 01/MAY/1999 por el Instituto Geográfico Agustín Codazzi disponibles en https://www.colombiaenmapas.gov.co/ con licencia CC BY 4.0 para el proyecto de investigación “Construcción participativa de Memoria Ambiental y Memoria Viva, como eje de información. Una práctica de re-existencia frente a los Conflictos Socioambientales en la Ecorregión del Bosque de Galilea (Tolima)” de la Dra. Aída Julieta Quiñones Torres de la Pontificia Universidad Javeriana. Más información disponible en: https://skfb.ly/oFPYT",
+   "tipo": "aircraft",
+   "lic": "CC-BY 4.0",
+   "k": "642f00a98cae390005a143af/0/642f00a98cae390005a143b0"
+  },
+  {
+   "id": "642ef7988cae390005a143a7",
+   "mun": [
+    "Cunday",
+    "Villarrica",
+    "Dolores"
+   ],
+   "borde": false,
+   "fecha": "1999-05-01",
+   "gsd": 0.877,
+   "bbox": [
+    -74.73916,
+    3.764794,
+    -74.547361,
+    4.089065
+   ],
+   "autor": "Ortomosaico generado a partir de aerofotografías pancromáticas C-2662 0008 a 0014 y 0027 a 0033 captadas el 01/MAY/1999 por el Instituto Geográfico Agustín Codazzi disponibles en https://www.colombiaenmapas.gov.co/ con licencia CC BY 4.0 para el proyecto de investigación “Construcción participativa de Memoria Ambiental y Memoria Viva, como eje de información. Una práctica de re-existencia frente a los Conflictos Socioambientales en la Ecorregión del Bosque de Galilea (Tolima)” de la Dra. Aída Julieta Quiñones Torres de la Pontificia Universidad Javeriana. Más información disponible en: https://skfb.ly/oFPVA",
+   "tipo": "aircraft",
+   "lic": "CC-BY 4.0",
+   "k": "642ef37a8cae390005a143a3/0/642ef37a8cae390005a143a4"
+  }
+ ]
+}

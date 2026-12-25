@@ -246,6 +246,10 @@ th .ic{margin-right:3px}
 .ispop .isv[aria-pressed=true]{background:#0b2a5b;color:#fff;border-color:#0b2a5b}
 .isleg .issrc{display:flex;flex-wrap:wrap;gap:4px 10px;margin:2px 0 3px}.isleg .isck{display:flex;align-items:center;gap:5px;cursor:pointer}.isleg .isck .sw{width:18px}
 .isleg .isall{margin-top:5px;width:100%}
+.isleg .oamp{flex:none;width:13px;height:13px;border-radius:50%;background:#8e24aa;border:2px solid #fff;box-shadow:0 0 2px #0008}.oamleg .isbody{max-height:190px;margin-top:4px}
+.ispop .oambt{flex:none;display:flex;flex-direction:column;gap:5px}.ispop details{margin-top:2px}.ispop summary{cursor:pointer}
+@media (max-width:600px){.oampop .leaflet-control-container{visibility:hidden}}
+@media (pointer:coarse){.oamleg button.isv,.ispop .oambt .isv{padding:7px 10px}}
 .acleg .r{margin:2px 0}.acleg .sw{width:22px}.acleg .ft{max-width:150px}
 .acper{display:flex;gap:3px;margin:2px 0 5px}
 .acper button{flex:1;font:600 11px var(--sans);padding:3px 5px;border:1px solid #b9c6d6;border-radius:6px;background:#fff;color:#0b2a5b;cursor:pointer;white-space:nowrap}
@@ -381,7 +385,7 @@ h2 button.info{vertical-align:2px}
 .btn.more{margin-left:auto}
 /* "Ubicar coordenadas" under the map: closed by default */
 .fechaimg{background:#0b2a5bdd;color:#fff;border-radius:8px;padding:4px 8px;font-size:12px;line-height:1.35;cursor:pointer;max-width:260px;box-shadow:0 1px 4px #0004}
-.fechaimg .fx{display:none}.fechaimg.abierta .fx{display:inline}
+.fechaimg a{color:#bfe0ff}.fechaimg .fx{display:none}.fechaimg.abierta .fx{display:inline}
 .fechaimg .verorto{cursor:pointer;white-space:nowrap;background:#fff3;border-radius:6px;padding:0 5px;margin-left:2px;font-weight:600}
 .leaflet-control-layers .lorto{display:block;margin:6px 0 2px;padding:4px 8px;border:1px solid #1f6fb2;border-radius:8px;background:#eef5fc;color:#1f6fb2;font:600 12px/1.3 var(--sans);cursor:pointer;text-align:left}
 .leaflet-bottom.leaflet-right{z-index:999}.leaflet-top.leaflet-right{z-index:1002}
@@ -1014,6 +1018,7 @@ const fmtPeople = n => n == null ? "sin dato" : n < 10 ? "menos de 10" : "~" + (
 <script src="lluvia3d.js?v=14"></script>
 <script src="mivuc.js?v=5"></script>
 <script src="igac-orto.js?v=5"></script>
+<script src="oam.js?v=1"></script>
 <script src="capas-tablero.js?v=1"></script>
 <script src="calaviso.js?v=1"></script>
 <script src="swipe.js?v=1"></script>
@@ -3343,7 +3348,7 @@ const SH_SRC = {dep:"Límites: shapefile del Tolima (MAGNA-SIRGAS), simplificado
   volc:"Alerta volcánica: SGC", ...Object.fromEntries(SEG_AT.map(a => [a.lid, `Seguridad: Defensoría del Pueblo, ${a.id}`])), est:"Estaciones: IDEAM (datos.gov.co)", alert:"Umbrales de nivel: IDEAM (FEWS)",
   davis:"Estaciones Davis: WeatherLink", emb:"Embalses: XM", focos:"Focos de calor: NASA FIRMS / NOAA GOES-19", ...Object.fromEntries(GoesProd.ORDER.map(k => ["goes-" + k, `GOES-19: NOAA ${GoesProd.P[k].prod}`])), calor:"Calor: Open-Meteo (fórmula de índice de calor de NOAA)", bulbo:"Bulbo húmedo: Open-Meteo", fwi:"Peligro de incendio: GWIS (Copernicus)",
   relieve:Relieve.corto(), sgc:"Amenaza por movimientos en masa: SGC, 1:100.000", inu:"Zonas inundadas en La Niña: IDEAM e IGAC, 1:100.000", equi:"Edificios públicos: DANE, equipamientos 2025", spi:"SPI-3: lluvia CHIRPS (UCSB), cálculo propio", fc:"Pronóstico: Open-Meteo", suelo:"Humedad del suelo: Open-Meteo", slide:"Riesgo orientativo: Open-Meteo (cálculo propio)", glofas:"Caudales: GloFAS (Copernicus)",
-  salud:"Prestadores de salud: REPS (MinSalud)", vias:"Vías: © colaboradores de OpenStreetMap (ODbL); rutas nacionales: INVÍAS", cierres:"Cierres viales: INVÍAS / Policía Nacional (Estado de las vías)", imgsat:"Imágenes satelitales: Vantor Open Data / Planet Disaster Data (CC BY-NC 4.0)", inc:"Eventos: registros de Cruz Roja Tolima", cam:"Cámaras: SGC"};
+  salud:"Prestadores de salud: REPS (MinSalud)", vias:"Vías: © colaboradores de OpenStreetMap (ODbL); rutas nacionales: INVÍAS", cierres:"Cierres viales: INVÍAS / Policía Nacional (Estado de las vías)", imgsat:"Imágenes satelitales: Vantor Open Data / Planet Disaster Data (CC BY-NC 4.0)", oam:"Fotos de dron y avión: colaboradores de OpenAerialMap (autor y licencia en cada foto)", inc:"Eventos: registros de Cruz Roja Tolima", cam:"Cámaras: SGC"};
 const shDate = d => d.toLocaleString("es-CO", {timeZone:"America/Bogota", day:"numeric", month:"long", year:"numeric", hour:"numeric", minute:"2-digit"});
 const shDay = s => fmtFecha(s);
 
@@ -3418,6 +3423,7 @@ function shareAfterMap({ctrl, hl, adds = []}){
     dep:() => `<div>${sw("transparent", "#17221f", "border-width:0 0 3px;border-radius:0;height:8px")}Límite departamental</div>`,
     mun:() => `<div>${sw("transparent", "#3d4a46", "border-width:0 0 1.5px;border-radius:0;height:8px")}Límite municipal</div>`,
     ver:() => `<div>${sw("transparent", "#9a7b4f", "border-width:0 0 1px;border-radius:0;height:8px")}Veredas (DANE 2024)</div>`,
+    oam:() => `<div><span class="shdot" style="background:#8e24aa"></span>Fotos de dron y avión (OpenAerialMap)</div>`,
     cierres:() => `<div><span class="shdot" style="background:#b71c1c"></span>Cierre total</div><div><span class="shdot" style="background:#ef6c00"></span>Cierre parcial u obras (INVÍAS)</div>`,
     vias:() => VIA_CLS.map(k => `<div><svg width="22" height="10" viewBox="0 0 22 10" aria-hidden="true"><path d="M1 5H21" stroke="${k.c}" stroke-width="${Math.max(1.5, k.w[1])}"${k.dash ? ` stroke-dasharray="${k.dash}"` : ""}/></svg>${k.n}</div>`).join(""),
     eq:() => `<div class="shlg-eq"><b>Sismos M4+</b> <span class="sub">(número = magnitud; ${S.eq ? `${shDay(S.eq.f)} a ${shDay(S.eq.t)}` : "último año"})</span><br>`
@@ -4508,6 +4514,11 @@ const BASEMAPS = [
   {id:"otm", name:"Relieve (OpenTopoMap)", short:"Relieve (OpenTopoMap)", src:"OpenTopoMap (CC-BY-SA), datos © colaboradores de OpenStreetMap",
    make:() => L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", {subdomains:"abc", maxZoom:17,
      attribution:'Mapa © <a href="https://opentopomap.org" target="_blank" rel="noopener">OpenTopoMap</a> (CC-BY-SA) · datos ' + OSM_ATTR})},
+  // 🛰️ Sentinel-2 cloudless 2025 (EOX): the whole Tolima at 10 m without clouds, a mosaic of the year's images. CC BY-NC-SA 4.0
+  // (non-commercial use) with this exact credit and its links; tiles beyond zoom 14 are the same pixels enlarged
+  {id:"s2", name:"Sentinel-2 2025 (10 m)", short:"Sentinel-2 2025", src:"EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2025), CC BY-NC-SA 4.0", dark:true,
+   make:() => L.tileLayer("https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2025_3857/default/g/{z}/{y}/{x}.jpg", {maxNativeZoom:14, maxZoom:19,
+     attribution:'<a href="https://cloudless.eox.at" target="_blank" rel="noopener">EOxCloudless https://cloudless.eox.at</a> by <a href="https://eox.at" target="_blank" rel="noopener">EOX IT Services GmbH</a> (Contains modified Copernicus Sentinel data 2025)'})},
   // 📷 Ortofotos de la Alcaldía de Ibagué (visores MIVUC, Falcon Precision): urbana 2025 hasta zoom 21 y rural de todo el municipio;
   // fuera de Ibagué se ve la imagen satelital del IGAC (mivuc.js: MIVUC.ORTO)
   {id:"ibg", jack:true, name:"Ortofoto Ibagué (Alcaldía)", short:"Ortofoto Ibagué", src:"Ortofotos de la Alcaldía de Ibagué (MIVUC, Falcon Precision) + imagen satelital del IGAC", dark:true,
@@ -4586,6 +4597,10 @@ function initFechaImagen(map){
       el.innerHTML = ts.length
         ? `📷 Ortofoto IGAC ${esc(ts[0].mun)} · ${esc(ts[0].lugar)}: <b>${f(ts[0].fecha)}</b> · ${esc(ts[0].res)}${est === "cargando" ? " · ⏳ cargando del IGAC…" : est === "error" ? " · ⚠️ el servidor del IGAC no responde ahora (se ve la imagen de abajo)" : ""}<span class="fx"><br>${ts.slice(1, 4).map(t => `${esc(t.mun)} · ${esc(t.lugar)}: ${f(t.fecha)} · ${esc(t.res)}`).join("<br>")}${ts.length > 1 ? "<br>" : ""}Donde no hay foto municipal se ve la de 3 m (${f(o.fecha)})${VER}</span>`
         : `🛰️ ${esc(o.n)}: <b>${f(o.fecha)}</b><span class="fx"><br>IGAC · ${o.sensor} · ${o.res} por píxel${map.getZoom() < 12 ? "<br>Acerque el mapa para ver las ortofotos municipales de 10-50 cm" : ""}<br>Fuera del Tolima se ve la imagen satelital del IGAC${VER}</span>`;
+      el.hidden = false; return; }
+    // Sentinel-2 cloudless: EOX asks for its credit to be legible next to the image, and on a phone the map's credit line is cut
+    if (CUR_BASE === "s2") { last = BASEMAPS.find(b => b.id === "s2");
+      el.innerHTML = `🛰️ Sentinel-2: <b>2025</b> · EOxCloudless<span class="fx"><br>Mosaico de imágenes de todo el año, 10 m por píxel. Las manchas blancas son nubes que quedaron (o nieve, en los nevados)<br><a href="https://cloudless.eox.at" target="_blank" rel="noopener">EOxCloudless https://cloudless.eox.at</a> by <a href="https://eox.at" target="_blank" rel="noopener">EOX IT Services GmbH</a> (Contains modified Copernicus Sentinel data 2025) · <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.es" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a></span>`;
       el.hidden = false; return; }
     if (CUR_BASE !== "ibg" || map.getZoom() < 10) { el.hidden = true; return; }
     const c = map.getCenter(), z = Math.round(map.getZoom());
@@ -5013,11 +5028,16 @@ const INFO = {
     `<p>Cierres de vías nacionales en el Tolima declarados por el <b>INVÍAS</b> mediante resolución, tal como los publica la Policía Nacional en <a href="https://www.policia.gov.co/estado-de-las-vias" target="_blank" rel="noopener">Estado de las vías</a>: vía, PR (punto de referencia, el kilómetro de la vía), tipo de cierre, motivo, vía alterna, fechas y resolución.</p>
      <p>El sitio revisa esa lista cada hora y muestra solo los cierres vigentes (sin fecha de fin, con fecha de fin futura o indefinidos). La lista no trae coordenadas: cada cierre se ubica en la Red Vial Nacional del INVÍAS según su PR, así que el punto es aproximado (unos cientos de metros). Los que no se pueden ubicar aparecen en la leyenda, sin punto en el mapa.</p>
      <p><b>No incluye</b> derrumbes o cierres de última hora que aún no tienen resolución, ni vías departamentales o veredales. Para eso: línea #767 de la Policía de Tránsito y las redes del INVÍAS. Algunas filas de la fuente tienen errores (por ejemplo, una vía de Santander marcada como Tolima).</p>`],
+  oam: ["Fotos de dron y avión (OpenAerialMap)",
+    `<p><a href="https://openaerialmap.org/" target="_blank" rel="noopener">OpenAerialMap</a> es un archivo abierto donde cualquier persona o entidad publica sus fotos aéreas. Esta capa muestra las que tocan el Tolima: fotos de dron muy detalladas de sitios pequeños (se distinguen casas y carros) y vuelos antiguos del IGAC sobre Villarrica, Cunday y Dolores, útiles para comparar cómo era antes.</p>
+     <p><b>Cómo se usa:</b> los círculos y recuadros morados marcan dónde hay fotos. Toque uno para ver la fecha, el detalle, el autor y la licencia, y el botón <b>Acercar</b> para ir a la foto. Las fotos se dibujan al acercarse. Donde hay varias del mismo sitio se ve la más reciente, y las anteriores a 2010 empiezan apagadas; con <b>Ver</b> y <b>Quitar</b> puede cambiarla.</p>
+     <p><b>Límites:</b> cubren muy poco del departamento y no son en tiempo real: cada una es del día en que se tomó. La fecha y el detalle son los que escribió quien la publicó. El recuadro es el área aproximada; la foto puede no llenarlo. La lista se revisa una vez al día. Las imágenes de satélite de emergencias (Vantor) no se incluyen aquí.</p>
+     <p>Fuente: colaboradores de OpenAerialMap; casi todas con licencia CC BY 4.0 (la de cada foto sale al tocarla).</p>`],
   mapabase: ["Mapa base",
     `<p>El mapa base es el fondo sobre el que se dibujan las capas. El tablero siempre abre en el <b>Topográfico del IGAC</b>; puede cambiarlo en el panel de capas. Un mapa compartido abre en el que se eligió al crearlo.</p>
-     <p><b>Topográfico (IGAC)</b>: el mapa oficial de Colombia, con vías, quebradas, curvas de nivel y nombres. Si el servidor del IGAC no responde, se ve OpenStreetMap mientras tanto. <b>Híbrido (IGAC)</b>: imagen de satélite con vías y ríos. <b>Satelital (IGAC)</b>: solo la imagen. <b>Físico (IGAC)</b>: alturas en colores. <b>OpenStreetMap</b>: el mapa libre de voluntarios, con mucho detalle de calles y caminos. <b>Relieve (OpenTopoMap)</b>: curvas de nivel y sombreado, útil para ver pendientes y cañones.</p>
+     <p><b>Topográfico (IGAC)</b>: el mapa oficial de Colombia, con vías, quebradas, curvas de nivel y nombres. Si el servidor del IGAC no responde, se ve OpenStreetMap mientras tanto. <b>Híbrido (IGAC)</b>: imagen de satélite con vías y ríos. <b>Satelital (IGAC)</b>: solo la imagen. <b>Sentinel-2 2025</b>: todo el Tolima con un mosaico de las imágenes de 2025 del satélite europeo, casi sin nubes (quedan manchas blancas en zonas muy nubladas); cada punto son 10 metros, así que sirve para ver el terreno, los cultivos y los ríos, no las casas. <b>Físico (IGAC)</b>: alturas en colores. <b>OpenStreetMap</b>: el mapa libre de voluntarios, con mucho detalle de calles y caminos. <b>Relieve (OpenTopoMap)</b>: curvas de nivel y sombreado, útil para ver pendientes y cañones.</p>
      <p>${GOOGLE_TILES_KEY ? "<b>Google</b> (mapa, satélite, híbrido y relieve) se carga con la llave de Cruz Roja Tolima en la plataforma de Google Maps." : "Los mapas de <b>Google</b> se activan cuando se configure una llave de Google Maps Platform (Map Tiles API); copiar las imágenes de Google sin llave no está permitido por sus condiciones."}</p>
-     <p>Fuentes: IGAC; © colaboradores de OpenStreetMap (ODbL); OpenTopoMap (CC-BY-SA)${GOOGLE_TILES_KEY ? "; Google" : ""}.</p>`],
+     <p>Fuentes: IGAC; © colaboradores de OpenStreetMap (ODbL); OpenTopoMap (CC-BY-SA); <a href="https://cloudless.eox.at" target="_blank" rel="noopener">EOxCloudless</a> de EOX IT Services GmbH, con datos Copernicus Sentinel 2025 modificados (<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.es" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a>, uso no comercial)${GOOGLE_TILES_KEY ? "; Google" : ""}.</p>`],
   altitud: ["Altitud y relieve",
     `<p>La altitud sale del mejor <b>modelo digital de elevación</b> (DEM) libre que hay en cada sitio; junto a cada altitud se dice cuál es:</p>
      <p><b>MDT del IGAC</b> (<a href="https://www.colombiaenmapas.gov.co/" target="_blank" rel="noopener">Colombia en Mapas</a>, CC BY 4.0): terreno <i>desnudo</i>, sin árboles ni edificios. Celdas de 5 m (2026) en Armero, Carmen de Apicalá, Cunday, Falan, Flandes, Fresno, Honda, Icononzo, Mariquita, Palocabildo y Suárez; de 10 m en Ataco y Planadas (2019), Chaparral (2020), Coyaima y Ortega (2025). En Villarrica, solo la cabecera y algunos centros poblados. Aquí se usa a unos 10 m. En el occidente de Planadas se dejó por fuera una parte que no concuerda con el terreno: allí se usa Copernicus.</p>
@@ -5264,7 +5284,7 @@ function leyendasTablero(capas, ctrl, titulo, escala){
 const CAPA_PALABRAS = {eq:"temblor terremoto", focos:"incendio fuego", fwi:"fuego", slide:"derrumbe", movmasa:"deslizamiento derrumbe", sgc:"deslizamiento derrumbe",
   salud:"clinica ips puesto", equi:"colegio escuela iglesia bomberos policia albergue", vias:"carretera calle", cierres:"carretera", inu:"inundacion creciente", alert:"inundacion creciente",
   glofas:"inundacion creciente rio", emb:"represa prado", idf:"precipitacion", fc:"precipitacion", est:"lluvia precipitacion temperatura", davis:"lluvia precipitacion", clima:"precipitacion", volc:"ruiz machin", cam:"ruiz machin",
-  dep:"limites", mun:"limites", ver:"limites", cuencas:"microcuenca hidrografia"};
+  oam:"drone dron ortofoto foto aerea imagen satelital", dep:"limites", mun:"limites", ver:"limites", cuencas:"microcuenca hidrografia"};
 const sinTildes = t => String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 function filtrarCapas(ctrl, texto){
   const ps = sinTildes(texto).split(/\s+/).filter(Boolean); let n = 0;
@@ -5383,6 +5403,8 @@ function renderMap(){
         [`Amenaza por movimientos en masa (SGC) ${infoBtn("sgcmm", "amenaza por movimientos en masa")}`, buildTabLayer("sgc"), "sgc"],
         [`Se ha inundado antes: La Niña (IDEAM, IGAC) ${infoBtn("inunda", "inundaciones pasadas")}`, buildTabLayer("inu"), "inu"],
         ...(window.Cuencas ? [[`Cuencas POMCA, ríos y quebradas (Cortolima) ${infoBtn("cuencas", "cuencas")}`, Cuencas.leaflet(), "cuencas"]] : [])]],
+      // drawn in the panel under "Imágenes satelitales y aéreas", next to the base maps
+      ["Imágenes satelitales", [[`Fotos de dron y avión (OpenAerialMap) ${infoBtn("oam", "fotos de OpenAerialMap")}`, buildOamLayer({esc, infoBtn, fmtFecha}), "oam"]]],
       ["Investigación", [
         [`Sismos M4+ (elija las fechas) ${infoBtn("sismos", "sismos")}`, buildEqLayer(), "eq"],
         [`Movimientos en masa (SGC, ${MOVMASA.length}) ${infoBtn("movmasa", "movimientos en masa")}`, buildMovLayer(), "movmasa"],
@@ -5411,7 +5433,7 @@ function renderMap(){
       // satellite images and orthophotos (bases marked dark) go in their own category below the maps (Jack 2026-12-13)
       const imgs = [...this._baseLayersList.querySelectorAll("label")].filter(lab => {
         const inp = lab.querySelector("input"), lay = inp && this._getLayer(inp.layerId); return lay && baseLayer.get(lay.layer)?.dark; });
-      if (imgs.length) { const ih = document.createElement("div"); ih.className = "lgrp"; ih.textContent = JACK ? "Imágenes satelitales / Ortofotos" : "Imágenes satelitales";
+      if (imgs.length) { const ih = document.createElement("div"); ih.className = "lgrp"; ih.textContent = JACK ? "Imágenes satelitales / Ortofotos" : "Imágenes satelitales y aéreas";
         this._baseLayersList.append(ih); imgs.forEach(lab => this._baseLayersList.append(lab));
         // the emergency images (Vantor, Planet; admins only) are a checkbox on top of the map, but belong here too
         for (const lab of [...this._overlaysList.children]) { const inp = lab.querySelector("input");
