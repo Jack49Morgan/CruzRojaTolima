@@ -16,7 +16,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" data-export="inline"></script>
 <script src="vendor/leaflet-geoman-2.17.0/leaflet-geoman.min.js" data-export="drop"></script>
 <script src="vendor/supabase-2.118.0.min.js" data-export="drop"></script>
-<script src="incstore.js?v=44" data-export="drop"></script>
+<script src="incstore.js?v=45" data-export="drop"></script>
 <script src="wa.js?v=1"></script>
 <script src="vendor/proj4-2.15.0/proj4.js" data-export="drop"></script>
 <script src="mapadd.js?v=4" data-export="drop"></script>
@@ -41,7 +41,7 @@
 <script src="mivuc.js?v=5" data-export="drop" defer></script>
 <script src="modelo3d.js?v=1" data-export="drop" defer></script>
 <script src="cuencas.js?v=7" data-export="drop" defer></script>
-<script src="edif3d.js?v=25" data-export="drop" defer></script>
+<script src="edif3d.js?v=26" data-export="drop" defer></script>
 <script src="vuelo-calculo.js?v=1" data-export="inline"></script>
 <script src="vuelo-dron.js?v=1" data-export="inline"></script>
 <script src="vuelo-3d.js?v=1" data-export="drop" defer></script>
@@ -615,7 +615,7 @@ const BASES = [
   ...(typeof MapasIGAC === "undefined" ? [] : MapasIGAC.MAPAS.map(q => ({id:q.id, n:q.n, tpl:q.t, max:q.z, vector:!!q.vector, attr:"IGAC", make:() => MapasIGAC.leaflet(q.id, {max:23})}))),
   {id:"none", n:"Sin mapa base", make:() => L.layerGroup()},
 ];
-// bases marked jack (orthophotos) are still in trial: only Jack sees them (IncStore.esJack(), Jack 2026-12-13); for anyone else
+// bases marked jack (orthophotos) are still in trial: only accounts with "Ortofotos" in 🔑 Permisos see them; for anyone else
 // a plan saved with one shows the Esri satellite image (the plan keeps its choice)
 let JACK = false;
 const baseVis = id => BASES.find(x => x.id === id && (!x.jack || JACK)) || (BASES.some(x => x.id === id && x.jack) ? BASES[0] : null);
@@ -638,7 +638,7 @@ if ("serviceWorker" in navigator && location.protocol === "https:" && !document.
 async function start(){
   if (EMBED) { plan = EMBED.plan; urls = EMBED.urls || {}; canEdit = false; return openPlan(); }
   try { await IncStore.ready(); } catch {}
-  try { JACK = !!IncStore.user() && !!IncStore.esJack && await IncStore.esJack(); } catch { JACK = false; }
+  try { JACK = !!IncStore.user() && await IncStore.puede("ortofotos"); } catch { JACK = false; }
   if (TOKEN) {
     // the last copy is kept on this phone, so the link still opens without signal in the field
     const KEY = "satTolima.op." + TOKEN, saved = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
