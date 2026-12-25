@@ -954,10 +954,10 @@ body.sprint #shbar{display:flex} #shbar b{margin-right:auto} #shbar .btn[aria-pr
     <a href="https://fews.ideam.gov.co/visorfews/nacional" target="_blank" rel="noopener">FEWS Colombia</a> (capa “Reporte del Nivel de los ríos”, consultada el 21 de noviembre de 2026).
     <b>Nivel en tiempo real (⚡):</b> el IDEAM publica en datos.gov.co con varias horas de retraso; su visor FEWS Colombia se actualiza cada pocos minutos. Cada 10 minutos copiamos los niveles de FEWS y, cuando son más recientes, reemplazan al de datos.gov.co en la tabla, el mapa, las alertas de nivel y la gráfica (marcados con ⚡).
     Las estaciones Puente Santander, San Alfonso, Carrasposo, El Profundo, El Portillo y Puerto Salgar están fuera del Tolima, en ríos que llegan al departamento o lo bordean (Magdalena en Neiva y Puerto Salgar, Cabrera, Sumapaz en Cabrera y Bogotá en Girardot); no cuentan en los totales del Tolima. El nivel de El Portillo se publica en otra referencia (cerca de 96 m): sirve para ver si sube o baja, no como profundidad.
-    En el Tolima solo 8 estaciones tienen umbrales definidos. Verde = nivel por debajo del umbral amarillo; gris = sin dato de nivel en las últimas 6 horas.
+    En el Tolima solo 8 estaciones tienen umbrales definidos. Verde = nivel por debajo del umbral amarillo; gris = sin lectura reciente (más de 6 horas en datos.gov.co y más de 24 en FEWS). Si la lectura tiene más de 3 horas, el recuadro del río dice de cuándo es.
     El color se calcula aquí comparando el último nivel publicado con esos umbrales; no es el boletín oficial del IDEAM, que puede diferir.
     El IDEAM no publica umbrales de lluvia por estación: sus alertas por lluvia se emiten por subzona hidrográfica en FEWS.
-    Los niveles también son datos crudos: un pico aislado (por ejemplo, más de 16 m en La Mora a finales de 2025) suele ser un error del sensor, así que conviene confirmarlo antes de leerlo como crecida.
+    Los niveles también son datos crudos: un pico aislado (por ejemplo, más de 16 m en La Mora a finales de 2025) suele ser un error del sensor, así que conviene confirmarlo antes de leerlo como crecida. Los valores imposibles (menos de −1 m o más de 20 m, salvo en El Portillo) no se muestran ni cuentan para las alertas.
     Mapa: cada gota es una estación, y su color y tamaño indican la lluvia acumulada en las últimas 24 horas (ventana móvil hasta el último dato publicado, no se reinicia a medianoche); los botones 24 h / 72 h / 7 días cambian la tabla, los indicadores y los gráficos.
     Límites municipales: shapefile del Tolima suministrado (MAGNA-SIRGAS / Origen Nacional, simplificado a unos 150 m).
     Población por municipio y vereda: GHS-POP R2023A 2025, JRC – Comisión Europea, malla de 100 m <button type="button" class="info" data-info="poblacion" aria-label="Fuente y metodología de la población">i</button>.
@@ -1010,7 +1010,7 @@ const fmtPeople = n => n == null ? "sin dato" : n < 10 ? "menos de 10" : "~" + (
 <script src="mivehiculo.js?v=7"></script>
 <script src="firms.js?v=12"></script>
 <script src="goes-productos.js?v=9"></script>
-<script src="calor.js?v=3"></script>
+<script src="calor.js?v=4"></script>
 <script src="cuencas.js?v=8"></script>
 <script src="nubes3d.js?v=3"></script>
 <script src="gotas3d.js?v=2"></script>
@@ -1334,6 +1334,9 @@ const tolSt = () => stations.filter(s => !s.vec);
 // (FEWS itself can't be read from another site). datos.gov.co runs hours behind; where FEWS is newer, its level wins.
 const FEWS_URL = "https://raw.githubusercontent.com/Jack49Morgan/CruzRojaTolima/datos-fews/fews-niveles.json";
 let FEWS = null;
+// river readings that cannot be real (sensor faults such as −8,2 m in Montezuma): never shown nor used for an alert.
+// El Portillo is published against another reference (about 96 m), so only the lower limit applies to it
+const nivelOk = (id, v) => v != null && isFinite(v) && v >= -1 && (v <= 20 || sid(id) === "21207703");
 const fewsDate = t => toDate(t.replace(" ", "T") + ":00");
 async function loadFews(){
   try { const r = await fetch(FEWS_URL + "?t=" + Math.floor(Date.now()/60e3), {cache:"no-store", signal: AbortSignal.timeout ? AbortSignal.timeout(20e3) : undefined}); if (r.ok) FEWS = await r.json(); } catch {}
@@ -1380,7 +1383,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) refr
 // newest FEWS level of a station: sensor series first (Hsen), else observer readings (Hobs)
 function fewsLast(id){
   const e = FEWS?.est?.[sid(id)]; if (!e) return null;
-  for (const k of ["Hsen", "Hobs"]) { const d = e.s?.[k]?.d; if (d?.length) { const [t, v] = d[d.length-1]; return {v, t:fewsDate(t), k, e}; } }
+  for (const k of ["Hsen", "Hobs"]) { const d = e.s?.[k]?.d; const u = d?.filter(x => nivelOk(id, x[1])).pop(); if (u) return {v:u[1], t:fewsDate(u[0]), k, e}; }
   return null;
 }
 const REFRESH_MIN = 15;
@@ -1448,7 +1451,7 @@ async function latestPer(v, end, extra=""){
     `${DEP} AND fechaobservacion>='${start}'${extra}`);
   rows.sort((a,b) => a.fechaobservacion < b.fechaobservacion ? 1 : -1);
   const m = {};
-  for (const r of rows) if (!(r.codigoestacion in m)) m[r.codigoestacion] = {v:+r.valorobservado, t:r.fechaobservacion};
+  for (const r of rows) if (!(r.codigoestacion in m) && (v !== "level" || nivelOk(r.codigoestacion, +r.valorobservado))) m[r.codigoestacion] = {v:+r.valorobservado, t:r.fechaobservacion};
   return m;
 }
 
@@ -1534,7 +1537,7 @@ async function load(){
     // nearby river-level stations outside Tolima: newest reading each; listed even when silent
     vec.sort((a,b) => a.fechaobservacion < b.fechaobservacion ? 1 : -1);
     for (const r of vec) {
-      if (byId[r.codigoestacion]) continue;
+      if (byId[r.codigoestacion] || !nivelOk(r.codigoestacion, +r.valorobservado)) continue;
       const v = VEC[r.codigoestacion];
       byId[r.codigoestacion] = {id:r.codigoestacion, vec:true, rio:v.rio, name:cleanName(r.nombreestacion), mun:`${r.municipio} (${v.dep}) · río ${v.rio}`,
         lat:+r.latitud, lon:+r.longitud, rain:null, n:0, last:toDate(r.fechaobservacion), temp:null, hum:null, wind:null, level:+r.valorobservado, today:null};
@@ -1599,9 +1602,9 @@ function renderStatus(){
     ${fewsPill()}
     <span>Consultado ${now} hora Colombia · se actualiza cada ${REFRESH_MIN} min (niveles ⚡ cada 5 min)</span>`);
 }
-// freshness of the ⚡ FEWS river levels: newest level reading among the stations
+// freshness of the ⚡ FEWS river levels: newest reading FEWS has for any station, also where datos.gov.co is just as recent
 function fewsPill(){
-  const ts = stations.filter(s => s.levelFews && s.levelT).map(s => s.levelT.getTime());
+  const ts = [...stations.map(s => s.id), ...Object.keys(UMB)].map(id => fewsLast(id)?.t.getTime()).filter(Boolean);
   if (!ts.length) return FEWS ? "" : `<span class="pill warn">Niveles ⚡ FEWS: sin conexión</span>`;
   const t = new Date(Math.max(...ts)), ageH = (Date.now() - t)/3600e3;
   return `<span class="pill ${ageH < 2 ? "ok" : ageH < 6 ? "warn" : "bad"}">Nivel de ríos ⚡ FEWS: ${fmtDMY(t).slice(0, 5)} ${fmtDMY(t).slice(11)} (hace ${ageH < 1 ? Math.round(ageH*60) + " min" : Math.round(ageH) + " h"})</span>`;
@@ -1656,7 +1659,7 @@ function renderKpis(){
   // [label, value, detail, where a tap leads: "id:<station>" or "f:<table filter>", class]
   const k = [
     ["Emergencias abiertas", inc == null ? "…" : inc, inc ? (window.INC_ACTIVAS ? `${window.INC_ACTIVAS} ${window.INC_ACTIVAS === 1 ? "activa" : "activas"}${inc > window.INC_ACTIVAS ? `, ${inc - window.INC_ACTIVAS} ${inc - window.INC_ACTIVAS === 1 ? "controlada" : "controladas"}` : ""}` : "todas controladas") : inc === 0 ? "ninguna en este momento" : "cargando…", "ir:incidents", window.INC_ACTIVAS ? "urge" : ""],
-    ["Lluvia máxima " + lbl, `${drop}${fmt(tr?.rain)} <small>mm</small>`, tr ? `${stName(tr.name)}, ${stName(tr.mun)}` : "", tr ? "id:" + tr.id : ""],
+    ["Lluvia máxima " + lbl, `${drop}${fmt(tr?.rain)} <small>mm</small>`, tr ? tr.rain > 0 ? `${stName(tr.name)}, ${stName(tr.mun)}` : "ninguna estación registró lluvia" : "", tr?.rain > 0 ? "id:" + tr.id : ""],
     ["Estaciones con lluvia", `${rainy} <small>de ${rep.length}</small>`, "1 mm o más en la ventana", "f:lluvia"],
     ["Sin transmisión", `${off} <small>de ${tolSt().length}</small>`, `sin datos en las últimas ${OFF_H} h`, "f:off"],
     ["Sin lluvia 15 días o más " + infoBtn("secas", "días sin lluvia"), DRY.ok ? `${DRY.d15.length} <small>de ${DRY.n}</small>` : DRY.err ? "—" : "…",
@@ -1676,16 +1679,17 @@ function renderMiras(){
   const a = alertSummary(), all = Object.values(a).flat(), n = a.roja.length + a.naranja.length + a.amarilla.length, na = a.na.length;
   const parts = ["roja","naranja","amarilla"].filter(k => a[k].length).map(k => `${a[k].length} en ${k}`);
   document.getElementById("riostit").innerHTML = (n ? `<b class="al">Ríos en alerta: ${parts.join(", ")}</b>` : na === all.length ? "<b>Ríos: sin dato de nivel</b>" : "<b>Ningún río sobre el umbral de alerta</b>")
-    + ` <span>${all.length} estaciones con umbral del IDEAM${na ? `, ${na} sin dato en las últimas ${OFF_H} h` : ""}</span>`;
+    + ` <span>${all.length} estaciones con umbral del IDEAM${na ? `, ${na} sin lectura reciente` : ""}</span>`;
   const box = document.getElementById("rios"); if (n && !box.open) box.open = true;
   const ord = {roja:0, naranja:1, amarilla:2, verde:3, na:4};
   document.getElementById("miras").innerHTML = all.sort((x, y) => ord[x.alert] - ord[y.alert] || (y.level ?? 0)/y.a - (x.level ?? 0)/x.a).map(u => {
     const top = u.r * 1.08, pc = v => Math.max(0, Math.min(100, v / top * 100)).toFixed(1);
     const st = stations.find(s => sid(s.id) === u.id), t = u.t ? toDate(u.t) : null;
-    const next = u.alert === "verde" ? `faltan ${fmt(u.a - u.level, 1)} m para amarilla` : u.alert === "na" ? "sin dato" : ALERTS[u.alert].toLowerCase();
+    const vieja = t ? Math.floor((Date.now() - t)/3600e3) : 0;   // hours since the reading, said when more than 3
+    const next = u.alert === "verde" ? `faltan ${fmt(u.a - u.level, 1)} m para amarilla` : u.alert === "na" ? "sin lectura reciente" : ALERTS[u.alert].toLowerCase();
     return `<button type="button" class="mira ${u.alert}"${st ? ` data-go="id:${esc(st.id)}"` : " disabled"} title="${esc(`${u.name} (${u.mun}), río ${u.rio}. Umbrales del IDEAM: amarilla ${fmt(u.a,2)} m, naranja ${fmt(u.n,2)} m, roja ${fmt(u.r,2)} m${t ? `. Lectura: ${fmtDMY(t)}` : ""}`)}">
       <span class="regla" aria-hidden="true" style="--a:${pc(u.a)}%;--n:${pc(u.n)}%;--r:${pc(u.r)}%"><i style="height:${u.level == null ? 0 : pc(u.level)}%"></i></span>
-      <span class="mt"><b>${esc(u.rio)}</b><span class="lu">${esc(u.name)}</span><span class="nv">${u.level == null ? "—" : fmt(u.level, 2) + " m"}</span><span class="fa">${esc(next)}</span></span></button>`; }).join("");
+      <span class="mt"><b>${esc(u.rio)}</b><span class="lu">${esc(u.name)}</span><span class="nv">${u.level == null ? "—" : fmt(u.level, 2) + " m"}</span><span class="fa">${esc(next)}${vieja > 3 ? ` · hace ${vieja} h` : ""}</span></span></button>`; }).join("");
 }
 // station and municipio names as IDEAM writes them, without the block capitals (display only)
 const stName = s => { const t = String(s ?? ""); return t.toLowerCase().replace(/(^|[\s(\-./])(\p{L})/gu, (m, a, b) => a + b.toUpperCase())
@@ -4370,9 +4374,9 @@ function datosMomento(){
   .then(([r, l]) => {
     const lluvia = {}, nivel = {};
     for (const x of r) (lluvia[x.codigoestacion] ||= []).push([toDate(x.fechaobservacion).getTime(), +x.valorobservado]);
-    for (const x of l) (nivel[sid(x.codigoestacion)] ||= []).push([toDate(x.fechaobservacion).getTime(), +x.valorobservado, false]);
+    for (const x of l) if (nivelOk(x.codigoestacion, +x.valorobservado)) (nivel[sid(x.codigoestacion)] ||= []).push([toDate(x.fechaobservacion).getTime(), +x.valorobservado, false]);
     for (const [id, e] of Object.entries(FEWS?.est || {})) for (const k of ["Hsen", "Hobs"]) { const d = e.s?.[k]?.d; if (!d?.length) continue;
-      for (const [tt, v] of d) (nivel[id] ||= []).push([fewsDate(tt).getTime(), v, true]); break; }
+      for (const [tt, v] of d) if (nivelOk(id, v)) (nivel[id] ||= []).push([fewsDate(tt).getTime(), v, true]); break; }
     for (const a of Object.values(nivel)) a.sort((x, y) => x[0] - y[0]);
     if (MOM.carga?.key === key) { MOM.data = {lluvia, nivel}; MOM.key = key; MOM.carga = null; aplicarMomento(); }
   }).catch(e => { console.warn("datos de estaciones para la hora GOES", e); if (MOM.carga?.key === key) { MOM.carga.err = true; banner(); } });
@@ -4488,13 +4492,13 @@ function gibsEn(k){
 }
 // Heat (calor.js): heat index per municipio for 7 days (Open-Meteo) + nearest station
 function buildCalorLayer(){
-  return Calor.layer(map, {box:document.getElementById("calorinfo"), munFeatures:TOLIMA_GEO.mun.features, mun:MUNPOP, infoBtn:infoBtn("calor", "calor"),
+  return Calor.layer(map, {box:document.getElementById("calorinfo"), munFeatures:TOLIMA_GEO.mun.features, infoBtn:infoBtn("calor", "calor"),
     stations:() => [...stations.filter(s => !s.davis), ...davisRows()].filter(s => s.status !== "off" && s.status !== "odd")
       .map(s => ({name:s.name, lat:s.lat, lon:s.lon, temp:s.temp, hum:s.hum, last:s.last}))});
 }
 // Wet bulb temperature (calor.js): same Open-Meteo request as the heat index
 function buildBulboLayer(calorL){
-  const l = Calor.bulbo(map, {box:document.getElementById("bulboinfo"), munFeatures:TOLIMA_GEO.mun.features, mun:MUNPOP, infoBtn:infoBtn("bulbo", "bulbo húmedo")});
+  const l = Calor.bulbo(map, {box:document.getElementById("bulboinfo"), munFeatures:TOLIMA_GEO.mun.features, infoBtn:infoBtn("bulbo", "bulbo húmedo")});
   Calor.alternar(map, calorL, l); return l;
 }
 // ---- Veredas (DANE 2024 rural boundaries, simplified): decoded only when the layer is first turned on
@@ -4890,7 +4894,7 @@ const INFO = {
   fwi: ["Peligro meteorológico de incendio (GWIS)",
     `<p>Pronóstico del <b>Índice Meteorológico de Incendios (FWI)</b> del Sistema Mundial de Información sobre Incendios Forestales (<b>GWIS</b>) del programa Copernicus, calculado con el modelo del <b>ECMWF</b> en una malla de unos 8 km. Cubre hoy y los próximos 8 días y se actualiza una vez al día.</p>
      <p>El FWI es el sistema canadiense de peligro de incendio: combina temperatura, humedad relativa, viento y lluvia de los días anteriores para estimar qué tan fácil prende y se propaga un incendio. <b>Mide el peligro según el tiempo, no según la vegetación</b>, y no dice si hay fuego.</p>
-     <p>Las clases son las de GWIS: baja (FWI menos de 11.2), moderada (11.2 a 21.3), alta (21.3 a 38), muy alta (38 a 50), extrema (50 a 70) y muy extrema (más de 70). Use los botones de día bajo el mapa para cambiar de fecha; el color de cada botón es el peligro más alto en el Tolima ese día. Toque el mapa para ver el FWI y sus componentes en un punto: ISI (propagación inicial), BUI (combustible disponible), FFMC, DMC y DC (humedad del combustible fino, de la capa orgánica y sequía profunda).</p>
+     <p>Las clases son las de GWIS: baja (FWI menos de 11,2), moderada (11,2 a 21,3), alta (21,3 a 38), muy alta (38 a 50), extrema (50 a 70) y muy extrema (más de 70). Use los botones de día bajo el mapa para cambiar de fecha; el color de cada botón es el peligro más alto en el Tolima ese día. Toque el mapa para ver el FWI y sus componentes en un punto: ISI (propagación inicial), BUI (combustible disponible), FFMC, DMC y DC (humedad del combustible fino, de la capa orgánica y sequía profunda).</p>
      <p>Fuente: <a href="https://gwis.jrc.ec.europa.eu" target="_blank" rel="noopener">GWIS, Centro Común de Investigación de la Comisión Europea</a>.</p>`],
   goesprod: ["GOES: productos oficiales de NOAA (GOES-19)",
     `<p>Productos del satélite geoestacionario <b>GOES-19</b> (GOES Este) de NOAA, que mira a Colombia todo el tiempo. Cada 10 minutos se leen del archivo abierto de NOAA en AWS, se recortan al Tolima y se guardan las <b>últimas 24 horas</b>. Cada producto es una capa que se prende o se apaga sola; todas siguen la misma barra de hora (periodo de 3, 6, 12 o 24 h y ▶ para ver el movimiento). Llegan con unos 15 a 25 minutos de retraso.</p>
@@ -5667,10 +5671,10 @@ async function loadDetail(id){
     draw("cHum", "line", pts(h), css("--hum"), "%");
     draw("cWind", "line", pts(w), css("--wind"), "m/s");
     // append the FEWS readings newer than the last datos.gov.co one (FEWS runs hours ahead)
-    let lvPts = pts(lv), lvLbl = "Nivel";
+    let lvPts = pts(lv).filter(p => nivelOk(id, p.y)), lvLbl = "Nivel";
     const fs = s.fews?.s?.Hsen?.d || s.fews?.s?.Hobs?.d || [];
     const lastDg = lvPts.length ? lvPts[lvPts.length-1].x : start.getTime();
-    const extraF = fs.map(([t, v]) => ({x:fewsDate(t).getTime(), y:v})).filter(p => p.x > lastDg);
+    const extraF = fs.map(([t, v]) => ({x:fewsDate(t).getTime(), y:v})).filter(p => p.x > lastDg && nivelOk(id, p.y));
     if (extraF.length) { lvPts = lvPts.concat(extraF); lvLbl = `Nivel (⚡ FEWS desde ${fmtDMY(new Date(extraF[0].x)).slice(11)})`; }
     const lvLines = thresholdLines(s.umb);
     if (s.fews?.maxhis != null) lvLines.push({label:"Máx. histórico", y:s.fews.maxhis, color:"#555", dashed:true});
@@ -5757,7 +5761,7 @@ async function loadHist(id){
     rain: ["sum(valorobservado) as s,count(*) as n", ""],
     temp: ["avg(valorobservado) as m,min(valorobservado) as lo,max(valorobservado) as hi,count(*) as c", " AND valorobservado!=0 AND valorobservado>-10 AND valorobservado<45"],
     hum: ["avg(valorobservado) as m,count(*) as c", " AND valorobservado>=0 AND valorobservado<=100"],
-    level: ["avg(valorobservado) as m,min(valorobservado) as lo,max(valorobservado) as hi,count(*) as c", ""],
+    level: ["avg(valorobservado) as m,min(valorobservado) as lo,max(valorobservado) as hi,count(*) as c", " AND valorobservado>=-1"],
   };
   const jobs = [];
   for (const v of Object.keys(VQ)) for (const [a, b] of chunks) jobs.push({v, where:`codigoestacion='${id}' AND fechaobservacion>='${a}T00:00:00' AND fechaobservacion<'${b}T00:00:00'` + VQ[v][1]});
