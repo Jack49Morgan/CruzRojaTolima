@@ -18,8 +18,8 @@
 <link rel="preload" href="data/ibague-vivo/b/indice.json?v=2026-12-25g" as="fetch" crossorigin>
 <link rel="stylesheet" href="vendor/maplibre-gl-5.24.1/maplibre-gl.css">
 <script src="vendor/supabase-2.118.0.min.js"></script>
-<script src="incstore.js?v=44"></script>
-<script src="relieve.js?v=1"></script>
+<script src="incstore.js?v=45"></script>
+<script src="relieve.js?v=3"></script>
 <script src="ivciudad.js?v=2026-12-25g"></script>
 <style>
 :root{--red:#c8102e; --navy:#0b2a5b; --sans:system-ui,-apple-system,"Segoe UI",sans-serif}
@@ -405,14 +405,14 @@ $("#b_giro").onclick = e => { giro = !giro; e.target.classList.toggle("on", giro
 setInterval(() => { if (horaFija == null) aplicarHora(); }, 60e3);
 
 (async () => {
-  // only the main administrator (Jack) for now: IncStore.esJack() = rpc puede_permisos. The data itself is public.
+  // accounts with this page in 🔑 Permisos (the main administrator always). The data itself is public.
   // the map and the city start downloading at once, hidden, while the account is checked (the data is public)
   const abiertoP = abrir().catch(e => { $("#t_carga").textContent = "error: " + e.message; });
   await IncStore.ready().catch(() => {});
   const gate = $("#gate"), no = () => { $("#map").remove(); };
   if (!IncStore.remote) { no(); gate.hidden = false; gate.textContent = "No hay conexión con el servidor. Esta página necesita internet."; return; }
-  if (!IncStore.user()) { no(); gate.hidden = false; return incLoginBox(gate, () => location.reload(), "Ibagué Vivo: en prueba, solo para el administrador principal. Inicie sesión."); }
-  if (!(await IncStore.esJack().catch(() => false))) { no(); gate.hidden = false; gate.textContent = "Ibagué Vivo está en prueba y por ahora solo la puede abrir el administrador principal."; return; }
+  if (!IncStore.user()) { no(); gate.hidden = false; return incLoginBox(gate, () => location.reload(), "Ibagué Vivo: en prueba. Inicie sesión con una cuenta que tenga el permiso."); }
+  if (!(await IncStore.puede("vivo").catch(() => false))) { no(); gate.hidden = false; gate.textContent = "Ibagué Vivo está en prueba y su cuenta no tiene acceso. El administrador principal lo da en 🔑 Permisos."; return; }
   $("#hud").hidden = $("#foot").hidden = false; $("#map").style.visibility = "";
   leerClima(); setInterval(leerClima, 10 * 60e3);
   requestAnimationFrame(lluvia);
