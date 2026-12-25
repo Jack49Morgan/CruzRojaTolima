@@ -224,8 +224,8 @@
     REC = OPTS.recorte?.polys?.length ? hacerRec(OPTS.recorte.polys, OPTS.recorte.label, "an") : null;
     el.querySelector(".e3t b").textContent = X ? `🧭 ${X.titulo} en 3D` : "🏙️ Edificaciones en 3D";
     try { base = localStorage.getItem("satTolima.base3d") || ({sat:"sat", topo:"topo", ibg:"ibg", igact:"topo", igach:"igach", igacs:"igacs"}[baseId] || "osm"); } catch (e) { base = "osm"; }
-    // 📷 the Alcaldía orthophoto is still in trial: only Jack sees it (IncStore.esJack(), Jack 2026-12-13); others get the satellite
-    const jack = typeof IncStore !== "undefined" && IncStore.esJack ? await IncStore.esJack().catch(() => false) : false;
+    // 📷 the Alcaldía orthophoto is still in trial: only accounts with "Ortofotos" in 🔑 Permisos see it; others get the satellite
+    const jack = typeof IncStore !== "undefined" && IncStore.puede ? await IncStore.puede("ortofotos").catch(() => false) : false;
     el.querySelector('.e3b button[data-b="ibg"]').hidden = !jack;
     if (!jack && base === "ibg") base = "sat";
     el.querySelectorAll(".e3b button").forEach(b => b.classList.toggle("on", b.dataset.b === base));

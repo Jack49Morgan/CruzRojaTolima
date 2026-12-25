@@ -7,6 +7,7 @@
 <meta name="description" content="Los sismos del Tolima en 3D, a la profundidad donde empezaron, sobre la placa que se hunde bajo los Andes, con las placas vecinas y las fallas activas en profundidad. Datos oficiales del SGC y del USGS.">
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<script src="acceso.js?v=1" data-pagina="sismos" data-nombre="🌎 Sismos en 3D"></script>
 <!--
   Sismos bajo el Tolima (sismos3d.js, three.js). Only official data: SGC locations (through the ISC Bulletin), USGS catalogue (saved copy + the latest from the FDSN service),
   USGS Slab2 (South America), SGC faults, active faults (dip and depth), GeoRED motion and volcano alert levels, USGS plate boundaries, NOAA/NASA heights around Tolima, Copernicus GLO-30 relief, DANE outline.
@@ -122,7 +123,8 @@ dialog::backdrop{background:#000a}dialog h2{margin:0 0 8px}dialog a{color:#8fd0f
   <div id="anos" aria-hidden="true"></div>
 </section>
 <dialog id="notas" aria-labelledby="nt"><form method="dialog" style="float:right"><button class="bt">Cerrar</button></form><h2 id="nt">Datos y fuentes</h2><div id="notasTxt"></div></dialog>
-<script src="incstore.js?v=44"></script>
+<script src="vendor/supabase-2.118.0.min.js"></script>
+<script src="incstore.js?v=45"></script>
 <script src="sgc-sismos.js?v=1"></script>
 <script type="module" src="sismos3d.js?v=4"></script>
 </body>

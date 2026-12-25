@@ -13,7 +13,7 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="vendor/supabase-2.118.0.min.js"></script>
-<script src="incstore.js?v=44"></script>
+<script src="incstore.js?v=45"></script>
 <script src="pronosticos-3d.js?v=2"></script>
 <script src="mapas-igac.js?v=2"></script>
 <script src="capas-tablero.js?v=1"></script>
@@ -456,12 +456,12 @@ function pintarInfo(){
 }
 
 async function iniciar(){
-  // only the main administrator (Jack) for now: IncStore.esJack() = rpc puede_permisos
+  // accounts with this page in 🔑 Permisos (the main administrator always)
   await IncStore.ready().catch(() => {});
   const box = $("#authbox"), no = t => { box.hidden = false; box.innerHTML = `<div class="note">${t}</div>`; };
   if (!IncStore.remote) return no("No hay conexión con el servidor. Esta página necesita internet.");
-  if (!IncStore.user()) { box.hidden = false; return incLoginBox(box, () => location.reload(), "Pronósticos: por ahora solo para el administrador principal. Inicie sesión."); }
-  if (!(await IncStore.esJack().catch(() => false))) return no("Esta página está en prueba y por ahora solo la puede abrir el administrador principal.");
+  if (!IncStore.user()) { box.hidden = false; return incLoginBox(box, () => location.reload(), "Pronósticos: en prueba. Inicie sesión con una cuenta que tenga el permiso."); }
+  if (!(await IncStore.puede("pronosticos").catch(() => false))) return no("Esta página está en prueba y su cuenta no tiene acceso. El administrador principal lo da en 🔑 Permisos.");
   const leer = u => fetch(u + "?t=" + Math.floor(Date.now() / 3e5)).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
   try { [PRO, HIS, GEO, REJ] = await Promise.all([leer(DATOS + "pronosticos.json"), leer(DATOS + "historia.json"), leer("data/municipios-tolima.json"), leer("data/pronosticos-rejillas.json")]); }
   catch (e) { return no(e.message === "404" ? "Todavía no hay pronósticos guardados. La primera descarga corre sola al publicar la página; vuelva en unos minutos." : "No se pudieron cargar los pronósticos. Revise la conexión y vuelva a intentar."); }

@@ -31,6 +31,10 @@ const INC_ESTADOS = {activo:"Activo", controlado:"Controlado", cerrado:"Cerrado"
 Object.defineProperty(INC_ESTADOS, "atencion", {value:"En atención", enumerable:false});
 const INC_AFECT_KEYS = ["fallecidos", "heridos", "personas", "viviendas"];   // "familias" dropped 2026-11-23   // counts kept on each incident
 const INC_MAX_MB = 50;
+// Pages and layers still in trial, each with its own switch in 🔑 Permisos (public.acceso_paginas, supabase/permisos.sql): only the main
+// administrator has them until they are turned on for an account (Jack 2026-12-24). A new trial page = one key here, one in permisos.sql
+// (permisos_cambiar), one line in permisos.html, its menu button (index.html, EN_PRUEBA) and acceso.js in the page.
+const INC_EN_PRUEBA = new Set(["simulacion", "aguas", "nino", "machin", "sismos", "ubicar", "pronosticos", "calor", "vivo", "ortofotos"]);
 const INC_VERSION = 42;   // bump with each change to the incident pages, so phones load the new page instead of a cached copy   // Supabase free plan: 50 MB per file
 
 // Common interface (both stores):
@@ -148,7 +152,7 @@ function incLocalStore(){
     return {id:m.id, name:m.name, type:m.type, updId:m.updId || null, url:urls.get(m.id), blob:m.blob}; };
   const S = {
     remote:false,
-    ready: async () => null, user: () => null, esAdmin: async () => true, esJack: async () => false, puede: async () => true, handle: () => null, setHandle: async () => {}, onAuth: () => {}, signIn: async () => {}, signOut: async () => {},
+    ready: async () => null, user: () => null, esAdmin: async () => true, esJack: async () => false, puede: async p => !INC_EN_PRUEBA.has(p), handle: () => null, setHandle: async () => {}, onAuth: () => {}, signIn: async () => {}, signOut: async () => {},
     sendAlert: async () => { throw new Error("Las alertas necesitan la conexión a Supabase"); },
     smsInfo: async () => { throw new Error("Los SMS necesitan la conexión a Supabase"); }, sendSms: async () => {}, smsStatus: async () => {},
     list: () => tx(["inc"], "readonly", t => req(t.objectStore("inc").getAll()))
@@ -307,7 +311,9 @@ function incSupabaseStore(cfg){
     // 🔑 Permisos per page: "mapas" (Mapa para compartir + Mapas guardados), "vehiculos" (🚑 Vehículos), "historial"
     // (🕘 Historial de alertas): public.acceso_paginas via puede_pagina() (supabase/permisos.sql). Until that SQL is run,
     // the old rule: mapas/vehículos for the whole team, historial for administrators. The database checks again.
+    // Pages in trial (INC_EN_PRUEBA): the main administrator always; others with the switch on.
     puede: async p => { if (!session) return false; const u = session.user.id, k = u + "|" + p;
+      if (INC_EN_PRUEBA.has(p)) return paginaOf[k] ??= S.esJack().then(j => j || sb.rpc("puede_pagina", {p}).then(({data, error}) => !error && data === true, () => false));
       paginaOf[k] ??= sb.rpc("puede_pagina", {p}).then(({data, error}) => error ? (p === "historial" ? S.esAdmin() : true) : data === true, () => false);
       return paginaOf[k]; },
     save: async (inc, add = [], drop = []) => {
