@@ -202,16 +202,27 @@ const IVCiudad = (() => {
     if (bandas) { float fv = fract(v_uv.y / 3.); c = fv < .34 && v_uv.y > 3. ? v_cw : vec3(.93, .92, .89); }
     if (k == 1 && sat < .55) {                        // wall: facade details (not on saturated paint: signs, letters)
       float h = v_uv.y, fl = floor(h / 3.), fv = fract(h / 3.), cu = floor(v_uv.x / 3.2), fu = fract(v_uv.x / 3.2);
-      float r = hash(vec2(cu, fl) + floor(v_p.xy / 40.));
-      c *= mix(.72, 1., smoothstep(0., 2.5, h));       // darker at the foot
-      if (h > .2) {
-        if (fv > .9) c *= .8;                          // cornice line between floors
+      float r = hash(vec2(cu, fl) + floor(v_p.xy / 40.)), rb = hash(floor(v_p.xy / 40.) + 3.7);
+      // paints the baker uses (tools/ibague_vivo_bloques.py PINTURAS), recognised by colour, with their details from photos
+      bool ladrillo = v_cw.r > .55 && v_cw.r - v_cw.b > .3 && v_cw.g < .45;
+      bool ocre = v_cw.r > .85 && v_cw.g > .72 && v_cw.b > .4 && v_cw.b < .6;
+      bool blanco = min(v_cw.r, min(v_cw.g, v_cw.b)) > .86;
+      vec3 marcoC = ocre ? vec3(.58, .20, .15) : blanco && rb < .5 ? vec3(.47, .22, .15) : vec3(1.);   // red frames, wooden shutters
+      if (ladrillo) {                                   // bare brick: courses, and the white edge of each concrete slab
+        if (length(u_cam - v_p) < 500.) c *= .95 + .07 * step(.5, fract(h * 13.));
+        if (fv > .86) c = vec3(.86, .84, .80);
+      }
+      if (h < .9) c = ocre ? vec3(.50, .56, .64) : blanco ? (rb < .6 ? vec3(.60, .33, .25) : vec3(.48, .49, .50)) : c * .72;   // plinth
+      else c *= mix(.80, 1., smoothstep(.9, 2.5, h));       // darker at the foot
+      if (h > .9) {
+        if (ocre && fv > .87) c = vec3(.95, .94, .90);     // white cornice band on the ochre buildings
+        else if (!ladrillo && fv > .9) c *= .8;            // cornice line between floors
         if (fl < 1.) {                                 // ground floor: shopfronts and doors
-          if (fu > .12 && fu < .88 && fv < .72) { c = mix(vec3(.24,.27,.30), c, .25); if (r > .55 && fu > .4 && fu < .6) c = vec3(.38,.26,.18);
+          if (fu > .12 && fu < .88 && fv < .72) { c = marcoC != vec3(1.) && r > .35 ? marcoC : mix(vec3(.24,.27,.30), c, .25); if (r > .55 && fu > .4 && fu < .6) c = vec3(.38,.26,.18);
             if (r < .5) luz = vec3(1., .78, .45) * .9; }
         } else if (fu > .27 && fu < .73 && fv > .3 && fv < .76 && hash(vec2(cu * 1.7, floor(v_p.x / 40.) + floor(v_p.y / 40.) * 3.1)) > .18) {
           bool marco = fu < .29 || fu > .71 || fv < .33 || fv > .73;
-          c = marco ? mix(c, vec3(1.), .3) : mix(v_cw * .5, mix(vec3(.20,.24,.28), vec3(.42,.48,.54), .35 * dif + .15 * r), .7);
+          c = marco ? (marcoC != vec3(1.) ? marcoC : mix(c, vec3(1.), .3)) : blanco && rb < .5 && h < 7. ? marcoC * .85 : mix(v_cw * .5, mix(vec3(.20,.24,.28), vec3(.42,.48,.54), .35 * dif + .15 * r), .7);
           if (!marco && r < .3) luz = r < .1 ? vec3(.9, .92, 1.) : vec3(1., .78, .45);
         } else if (fv > .24 && fv < .28 && fu > .2 && fu < .8) c *= .82;   // sill shadow
       }
@@ -220,6 +231,7 @@ const IVCiudad = (() => {
       c = mix(c, v_f * (.88 + .24 * sp), smoothstep(1. - v_b * .9, 1.05 - v_b * .9, sp + .1));
     } else if (k == 0) {                              // roof: a touch lighter, with a faint tile pattern
       c = min(c * 1.06, 1.) * (.96 + .04 * hash(floor(v_p.xy * .8)));
+      if (c.r > c.g * 1.18 && c.r > .42 && length(u_cam - v_p) < 600.) c *= .9 + .12 * step(.45, fract(v_p.x * 2.2 + v_p.y * 1.3));   // clay tile courses
     }
     // light like Living DC: warm sun (more golden when low), cool sky light from above, warm bounce from the ground below
     vec3 V = normalize(u_cam - v_p); float dist = length(u_cam - v_p);
@@ -227,7 +239,7 @@ const IVCiudad = (() => {
     vec3 solc = mix(vec3(1.05, .98, .88), vec3(1.15, .86, .62), bajo);
     vec3 cielo = mix(vec3(.62, .68, .78), vec3(.70, .66, .72), bajo), suelo = vec3(.55, .50, .43);
     vec3 ambc = mix(suelo, cielo, n.z * .5 + .5) * (.78 + .1 * n.z);
-    vec3 dia = c * (ambc * .66 + solc * .72 * dif);
+    vec3 dia = c * (ambc * (k == 1 ? .74 : .66) + solc * .72 * dif);   // walls in shade a little lighter, like the photos
     if (k == 1 && luz == vec3(0.) && c.b > c.r * .9 && v_uv.y > 3.) {   // window glass: a touch of sky reflected at grazing angles
       float fr = pow(1. - max(dot(n, V), 0.), 3.); dia = mix(dia, cielo * 1.1, .35 * fr); }
     if (k == 0) dia += solc * .05 * pow(max(dot(reflect(-s, n), V), 0.), 24.);   // soft sheen on roofs

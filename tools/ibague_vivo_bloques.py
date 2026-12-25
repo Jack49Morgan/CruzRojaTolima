@@ -58,11 +58,27 @@ def alt(lon, lat):
     return (e(i, j) * (1 - fu) + e(i + 1, j) * fu) * (1 - fw) + (e(i, j + 1) * (1 - fu) + e(i + 1, j + 1) * fu) * fw
 
 # ---------- toy paint (port of juguete() in ibague-vivo.html, bit for bit) ----------
-FACHADAS = [[.90,.88,.83], [.90,.88,.83], [.86,.81,.70], [.78,.72,.62], [.62,.40,.30], [.70,.48,.37], [.70,.69,.66], [.80,.69,.52], [.84,.83,.79], [.66,.67,.68]]
+# Facade paints of Ibagué, from photos of the centre (Wikimedia Commons, Jack's photos 2026-12-24): whitewashed colonial
+# houses, ochre republican buildings with grey plinths (Conservatorio, Colegio San Simón), cream, bare red brick towers with
+# white slab edges, salmon brick, raw concrete, and the pastels of the barrios. Weights by number of floors: the low houses
+# are mostly white and pastel, the towers mostly brick and white. The shader recognises brick, ochre and white by colour and
+# adds slab lines, plinths and shutters (ivciudad.js).
+PINTURAS = {"blanco": [.95, .94, .91], "crema": [.92, .87, .74], "ocre": [.93, .80, .52], "ladrillo": [.64, .36, .25],
+            "salmon": [.86, .60, .48], "concreto": [.71, .70, .67], "azul": [.68, .79, .86], "verde": [.75, .85, .71],
+            "durazno": [.94, .77, .62], "rosa": [.92, .72, .73]}
+PESOS = [  # (up to floors, {paint: weight})
+    (2, {"blanco": 30, "crema": 12, "ocre": 10, "durazno": 8, "azul": 6, "verde": 5, "rosa": 5, "ladrillo": 10, "concreto": 8, "salmon": 6}),
+    (4, {"blanco": 22, "crema": 12, "ocre": 7, "ladrillo": 23, "salmon": 10, "concreto": 12, "azul": 5, "durazno": 5, "verde": 4}),
+    (99, {"blanco": 30, "crema": 10, "ladrillo": 35, "salmon": 10, "concreto": 10, "azul": 5})]
+TABLAS = []
+for lim, w in PESOS:
+    L = []
+    for k, v in w.items(): L += [PINTURAS[k]] * v
+    TABLAS.append((lim, L))
 def jround(x): return math.floor(x + .5)
 def touint32(v):   # JS ToUint32 of a double
     v = math.trunc(v); return int(v) % 4294967296
-def juguete(hx, i):
+def juguete(hx, i, pisos=2):
     if not hx: hx = "c9b9a3"
     r, g, b = [int(hx[k:k + 2], 16) / 255 for k in (0, 2, 4)]
     mx, mn = max(r, g, b), min(r, g, b); l0 = (mx + mn) / 2; dd = mx - mn
@@ -73,8 +89,9 @@ def juguete(hx, i):
         a = [c, x, 0] if h < 1 else [x, c, 0] if h < 2 else [0, c, x] if h < 3 else [0, x, c] if h < 4 else [x, 0, c] if h < 5 else [c, 0, x]
         return [jround((v + m0) * 255) for v in a]
     s = min(.55, s * .9); l = min(.66, max(.36, l0))
-    f = FACHADAS[touint32(float(i) * 2654435761.0) % len(FACHADAS)]; rg = [r, g, b]
-    cw = [jround((v * .82 + rg[k] * .18) * 255) for k, v in enumerate(f)]
+    tabla = next(L for lim, L in TABLAS if pisos <= lim)
+    f = tabla[touint32(float(i) * 2654435761.0) % len(tabla)]; rg = [r, g, b]
+    cw = [jround((v * .93 + rg[k] * .07) * 255) for k, v in enumerate(f)]
     return hsl(h, s, l), cw
 
 # ---------- roof triangulation (port of ear() in ivciudad.js) ----------
@@ -232,9 +249,16 @@ def main():
                 for q_ in range(0, len(e), 2): x += e[q_]; y += e[q_ + 1]; ring.append((x / 1e6, y / 1e6))
                 R.append(ring)
             if len(R[0]) < 3: continue
-            cr, cw = juguete(roof, k)
-            # the facade colour seen in the model, lightened a little like the rest of the toy city
-            wr = [int(wall[i:i + 2], 16) for i in (0, 2, 4)]; cw = [min(255, int(v * .35 + b_ * .65)) for v, b_ in zip(wr, (240, 232, 218))]   # model walls are dark and dirty: mostly the pale stucco of the centre
+            cr, cw = juguete(roof, k, hq / 30)
+            # the model's roof colours are dark and muddy (purples, maroons): snap them to the roofs of the centre's photos
+            rr, rg_, rb_ = [int(roof[i:i + 2], 16) for i in (0, 2, 4)]
+            if rr > rg_ + 12 and rr > rb_ + 20: cr = [184, 104, 74] if rr > 110 else [160, 88, 64]        # clay tile
+            elif rb_ > rr + 12: cr = [122, 150, 178]                                                       # blue metal sheet
+            else: lum = (rr + rg_ + rb_) / 3; cr = [206, 202, 194] if lum > 95 else [170, 168, 162] if lum > 60 else [138, 138, 136]   # concrete, fibre-cement
+            # the model's wall colour is dark and greyed, but its hue still tells brick and ochre apart from white paint
+            wr = [int(wall[i:i + 2], 16) for i in (0, 2, 4)]; R_, G_, B_ = wr
+            if R_ > G_ + 14 and R_ > B_ + 28: cw = [round(v * 255) for v in PINTURAS["ladrillo" if R_ - G_ > 22 else "salmon"]]
+            elif R_ > B_ + 22 and G_ > B_ + 16: cw = [round(v * 255) for v in PINTURAS["ocre"]]
             if ex.get("pint"): cw = wr                       # painted on purpose (the cathedral's white)
             b0 = 0; t = max(.6, hq / 10 / 3)
             if "t" in ex: b0, t, cw, cr = ex["b"] / 3, ex["t"] / 3, ex["cw"], ex["cr"]   # hand-made from photos
@@ -265,7 +289,7 @@ def main():
                     clon = sum(p[0] for p in c0) / len(c0); clat = sum(p[1] for p in c0) / len(c0)
                     for zz in (Z, ZL): tes(zz, clon, clat).edificio(Rh, h["b"], h["t"], h["cr"], h["cw"], zz == ZL)
                 ne += 1; continue
-            cr, cw = juguete(cols[i] if i < len(cols) else None, jround(rings[0][0] / 40) * 7919 + jround(rings[0][1] / 40))
+            cr, cw = juguete(cols[i] if i < len(cols) else None, jround(rings[0][0] / 40) * 7919 + jround(rings[0][1] / 40), b + t)
             # heights: the catastro floors, unless the Alcaldía 3D model shows the block clearly taller (tools/ibague_vivo_alturas.py)
             hm = med[i] / 10 if i < len(med) and med[i] >= 0 else None
             if not b and hm is not None:
