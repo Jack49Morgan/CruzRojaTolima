@@ -87,6 +87,8 @@ const dentro = (x, y) => !corte || corte.p.some(r => enAnillo(x, y, r));
 const visible = (x, y) => !suelto || dentro(x, y);
 const NADA = {"sky-color":"rgba(0,0,0,0)", "horizon-color":"rgba(0,0,0,0)", "fog-color":"rgba(0,0,0,0)", "sky-horizon-blend":0, "horizon-fog-blend":0, "fog-ground-blend":1};
 function cielo(o){ cieloP = o; if (m && !suelto) m.setSky(o); }   // las páginas cambian el cielo por aquí: con el bloque suelto no hay cielo
+// 0 día … 1 noche: con el bloque suelto lo muestra el fondo. La página que no lo llama se queda con el fondo oscuro
+function noche(n){ const c = (a, b) => `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * n))})`, s = document.documentElement.style; s.setProperty("--sim-fa", c([228, 236, 243], [42, 53, 71])); s.setProperty("--sim-fb", c([158, 178, 196], [11, 17, 28])); }
 
 /* Se llama justo después de crear el mapa. MapLibre dibuja el terreno completo; para quitar los alrededores se borra la imagen
    que va pegada al terreno por fuera del contorno (capa «corte», borrador()) y el sombreador del terreno no pinta lo que quedó transparente.
@@ -94,6 +96,7 @@ function cielo(o){ cieloP = o; if (m && !suelto) m.setSky(o); }   // las página
 async function vestir(mapa, {c, laminas = [], sobre, antes, pintura = {}}){
   // MapLibre places the markers while the camera still has the old height of the ground: they are placed again when the frame is drawn
   let mal = false; mapa.on("move", e => { if (!e.otraVez) mal = true; }); mapa.on("render", () => { if (mal) { mal = false; mapa.fire("move", {otraVez:true}); } });
+  mapa.on("idle", () => mapa.fire("move", {otraVez:true}));   // and once more when the last piece of relief has arrived
   m = mapa; corte = c; window.simCorte = {poner, get suelto(){ return suelto; }, dentro};   // pruebas
   const gl = m.painter.context.gl, sh = gl.shaderSource.bind(gl), A = "fragColor=surface_color;";
   gl.shaderSource = (s, t) => sh(s, t.includes("u_fog_ground_blend_opacity") && t.includes(A) ? t.replace(A, "{if(surface_color.a<.02)discard;" + A + "}") : t);
@@ -183,7 +186,7 @@ async function adelantar(vistas, id = "sat"){ const s = m.getSource(id); if (nav
   const cola = [...us].slice(0, movil() ? 160 : 400); await Promise.all(Array.from({length:4}, async () => { for (let u; yo === turno && (u = cola.shift());) await tesela(u).catch(() => {}); })); }
 
 // ---------- botones: quitar alrededores y compartir ----------
-const EST = `.suelto,.suelto #map3d{background:radial-gradient(75% 75% at 50% 42%,#33424f,#111a24)!important}.suelto .s3cielo{display:none}.fuera-corte{display:none!important}
+const EST = `.suelto,.suelto #map3d{background:radial-gradient(75% 75% at 50% 42%,var(--sim-fa,#33424f),var(--sim-fb,#111a24))!important}.suelto .s3cielo{display:none}.fuera-corte{display:none!important}
 #carga .pc{display:block;width:220px;height:5px;border-radius:3px;background:#ffffff2e;margin:12px auto 0;overflow:hidden}#carga .pc i{display:block;height:100%;width:0;background:#fff;transition:width .2s}
 .solo header h1{font-size:15px}.solo header nav,.solo header>a{display:none!important}
 #comp{border:0;border-radius:14px;padding:18px 20px;width:min(460px,calc(100vw - 24px));color:#1d2430;font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}#comp::backdrop{background:#0009}
@@ -210,5 +213,5 @@ function botones({ev, titulo, en, estado, alQuitar}){
 // barra de la pantalla de carga
 function carga(e){ e.insertAdjacentHTML("beforeend", '<span class="pc"><i></i></span>'); const i = e.querySelector(".pc i"); dice = v => i.style.width = Math.round(v * 100) + "%"; }
 
-return {solo, params, pedido:q => params.has("bloque") ? params.get("bloque") === "1" : q, corte:c => corte = c, relieve, fuente, cuadros, tesela, paraMapa, foto, vestir, cielo, poner, marca, dentro, visible, alCambiar, quieto, adelantar, botones, carga, alAvanzar:f => dice = f, get suelto(){ return suelto; }, TIERRA};
+return {solo, params, pedido:q => params.has("bloque") ? params.get("bloque") === "1" : q, corte:c => corte = c, relieve, fuente, cuadros, tesela, paraMapa, foto, vestir, cielo, noche, poner, marca, dentro, visible, alCambiar, quieto, adelantar, botones, carga, alAvanzar:f => dice = f, get suelto(){ return suelto; }, TIERRA};
 })();

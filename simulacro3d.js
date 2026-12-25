@@ -95,7 +95,7 @@ function cielo(t){
   }
   const n = Math.round(nocheDe(t) * 20) / 20;
   if (n !== nocheAct) { nocheAct = n;
-    cieloEl.style.opacity = n;
+    cieloEl.style.opacity = n; SimMapa.noche(n);
     C.el.style.background = mixc(DIA.hor, NOCHE.hor, n);   // = horizon: no dark strip between sky and terrain at steep tilts
     // the sky turns transparent at night so the stars behind the map show; terrain and its images keep their colours
     SimMapa.cielo({"sky-color":mixc(DIA.sky, NOCHE.sky, n, 1 - n), "horizon-color":mixc(DIA.hor, NOCHE.hor, n, 1 - .7 * n), "fog-color":mixc(DIA.fog, NOCHE.fog, n),
