@@ -200,7 +200,7 @@
       const to = st.to ?? Date.now(), from = to - st.win * 36e5;
       when.textContent = `Del ${fmt(from)} al ${fmt(to)} (hora Colombia)${st.live ? " · en vivo" : ""}`;
       const sel = data.f.filter(p => p.ms > from && p.ms <= to && st.fams[p.fam]);
-      g.ventana = {gop:st.gop, from, to, live:st.live, fams:{...st.fams}, sel, all:data.f, tle:data.tle}; opt.onDraw?.(g.ventana);
+      g.ventana = {leido:cacheAt, gop:st.gop, from, to, live:st.live, fams:{...st.fams}, sel, all:data.f, tle:data.tle}; opt.onDraw?.(g.ventana);
       // GOES sees the same 2 km pixel every 10 minutes: one marker per pixel, with how many times and the strongest FRP
       const goes = new Map(), pts = [];
       for (const p of sel) {

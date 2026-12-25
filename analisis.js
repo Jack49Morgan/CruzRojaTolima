@@ -151,7 +151,7 @@ const STYLES = [
 const BASES = Object.fromEntries(STYLES.map(st => { if (st.igac) return [st.n, MapasIGAC.leaflet(st.igac, {max:19})]; const t = L.tileLayer(st.t, {maxZoom:st.orto ? 21 : 19, maxNativeZoom:st.z, attribution:st.a});
   return [st.n, st.orto && typeof MIVUC !== "undefined" ? MIVUC.ortoLeaflet(L, t, 21) : t]; }));
 let styleN = "Calles (OSM)";
-// the orthophoto base is still in trial: only Jack sees it, even among the analistas (IncStore.esJack(), Jack 2026-12-13)
+// the orthophoto base is still in trial: only accounts with "Ortofotos" in 🔑 Permisos see it, even among the analistas
 let JACK = false;
 const stylesVis = () => STYLES.filter(st => !st.orto || JACK);
 let base = BASES[styleN].addTo(map);
@@ -641,7 +641,7 @@ async function start(){
     if (st === null) { gate.innerHTML = `<h2>📊 Análisis espacial</h2><div id="lb"></div>`; incLoginBox($("#lb"), () => location.reload(), "Inicie sesión para usar Análisis."); }
     else gate.innerHTML = `<h2>📊 Análisis espacial</h2><p>${st === "sql" ? "Falta activar Análisis en la base de datos: corra <b>supabase/analisis.sql</b> en Supabase &gt; SQL Editor." : "Por ahora Análisis está disponible solo para algunas cuentas del equipo."}</p><a class="btn" href="index.html">← Volver al tablero</a>`;
     $("#motor").hidden = true; return; }
-  try { JACK = IncStore.esJack ? await IncStore.esJack() : false; } catch { JACK = false; }
+  try { JACK = await IncStore.puede("ortofotos"); } catch { JACK = false; }
   $("#app").hidden = false; map.invalidateSize();
   // the whole Tolima once, now (before the data loads), never again later: it used to zoom out after loading, over what the user had chosen
   map.fitBounds([[2.85, -76.12], [5.33, -74.46]], {padding:[10, 10], animate:false});

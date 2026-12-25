@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="copyright" content="© 2026 Cruz Roja Colombiana, Seccional Tolima. Todos los derechos reservados.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Islas de calor de Ibagué · SAT Tolima</title>
+<meta name="theme-color" content="#c8102e">
+<meta name="robots" content="noindex">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="vendor/supabase-2.118.0.min.js"></script>
+<script src="incstore.js?v=45"></script>
+<script src="mapas-igac.js?v=2"></script>
+<script src="mivuc.js"></script>
+<script src="capas-tablero.js?v=1"></script>
+<style>
+:root{--bg:#f4f6f5;--panel:#fff;--fg:#17221f;--muted:#5c6b66;--line:#d6dcda;--red:#c8102e;--navy:#0b2a5b;--warn:#e2b100;--ciu:#d1492e;--cam:#2a6fd0;--bar:#5a6d86;--banda:#d1492e2b;--sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--cond:"IBM Plex Sans Condensed",var(--sans)}
+@media (prefers-color-scheme:dark){:root{--bg:#101615;--panel:#18201e;--fg:#e6ece9;--muted:#9aaaa4;--line:#2f3b38;--navy:#8fb0e8;--ciu:#ef7a5c;--cam:#6ba4f0;--bar:#8fa3bd;--banda:#ef7a5c30;color-scheme:dark}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 var(--sans)}
+header{background:var(--red);color:#fff;padding:max(8px,env(safe-area-inset-top)) 12px 8px;display:flex;gap:10px;align-items:center;position:sticky;top:0;z-index:1200}
+header .t{flex:1;min-width:0}header h1{margin:0;font-size:17px;font-weight:600}header .sub{font-size:12.5px}
+main{max-width:1320px;margin:0 auto;padding:12px}
+.btn{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--panel);color:var(--fg);border-radius:8px;padding:7px 11px;cursor:pointer;text-decoration:none}
+.note{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--warn);border-radius:8px;padding:9px 12px;font-size:14px;margin:0 0 12px}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:12px}
+.box h2{margin:0 0 4px;font-size:17px;line-height:1.3}.box p{margin:6px 0}.muted{color:var(--muted)}.small{font-size:13px}
+.lema{font-size:clamp(20px,2.6vw,27px);line-height:1.25;font-weight:600;margin:4px 0 4px;max-width:46ch;text-wrap:balance}
+.lema+p{max-width:75ch;margin:0 0 12px}
+.dos{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(300px,1fr);gap:12px;align-items:start}
+.mitad{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
+#mapa{height:min(68vh,640px);min-height:430px;border-radius:10px;border:1px solid var(--line);background:var(--bg);z-index:0}
+.capas{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.capas button{font:inherit;font-size:14px;padding:7px 12px;border-radius:99px;border:1px solid var(--line);background:var(--panel);color:var(--fg);cursor:pointer}
+.capas button[aria-pressed=true]{background:#0b2a5b;border-color:#0b2a5b;color:#fff}
+.bajo{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;margin-top:8px;font-size:13px}
+.ley{flex:1 1 300px}.ley .tira{height:12px;border-radius:4px}.ley .nums{display:flex;justify-content:space-between;font-variant-numeric:tabular-nums;font-size:12.5px;color:var(--muted)}
+.bajo label{display:flex;gap:6px;align-items:center}.bajo input[type=range]{width:110px;accent-color:#0b2a5b}
+.dato{display:flex;align-items:baseline;gap:8px;margin:6px 0 2px}.dato b{white-space:nowrap;font:600 36px/1 var(--cond);font-variant-numeric:tabular-nums}
+dl{display:grid;grid-template-columns:1fr auto;gap:4px 12px;margin:10px 0;font-size:14px}dt{color:var(--muted)}dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+.sup{border-top:1px solid var(--line);margin-top:10px;padding-top:10px}.sup label{display:grid;gap:2px;font-size:14px;margin:8px 0}.sup input{width:100%;accent-color:#0b2a5b}
+.busca{display:flex;gap:8px;margin:8px 0}.busca input{flex:1;min-width:0;font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.rol{overflow:auto;max-height:440px}table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th{position:sticky;top:0;background:var(--panel);text-align:right;font-size:12.5px;padding:0;border-bottom:1px solid var(--line)}th:first-child,td:first-child{text-align:left}
+th button{font:inherit;font-weight:600;color:var(--muted);background:none;border:0;padding:7px 6px;cursor:pointer;text-align:inherit;width:100%}th[aria-sort] button{color:var(--fg)}
+td{text-align:right;padding:6px;border-bottom:1px solid var(--line)}td button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}td button:hover{text-decoration:underline}
+td small{color:var(--muted);display:block}td:nth-child(2){white-space:nowrap}td i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+.graf{position:relative}.graf svg{display:block;width:100%;height:auto;overflow:visible}.graf text{font:12px var(--sans);fill:var(--muted)}
+.tip{position:absolute;pointer-events:none;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:12.5px;box-shadow:0 3px 12px #0002;white-space:nowrap;z-index:3}
+.ef{display:grid;grid-template-columns:minmax(120px,1.1fr) minmax(0,1.5fr) 104px;gap:8px 10px;align-items:center;font-size:14px;margin-top:10px}.ef .pista{position:relative;height:18px}
+.ef .cero{position:absolute;top:-4px;bottom:-4px;width:1px;background:var(--muted)}.ef .b{position:absolute;top:4px;height:10px;border-radius:4px;background:var(--bar)}.ef .r{position:absolute;top:8px;height:2px;background:var(--fg)}
+.ef .v{text-align:right;font-variant-numeric:tabular-nums}.ef small{display:block;color:var(--muted)}
+.leaflet-tooltip{font:13px/1.35 var(--sans)}details summary{cursor:pointer;font-weight:600}
+@media (max-width:860px){.dos,.mitad{grid-template-columns:minmax(0,1fr)}#mapa{height:58vh;min-height:360px}.capas{flex-wrap:nowrap;overflow-x:auto;margin-right:-12px;padding-bottom:4px}.capas button{white-space:nowrap;min-height:40px}.ef{grid-template-columns:minmax(104px,1fr) minmax(0,1fr) 96px}}
+</style>
+<link rel="stylesheet" href="barra.css?v=1">
+</head>
+<body>
+<header><div class="t"><h1>🌆 Islas de calor de Ibagué</h1><div class="sub">Calor del suelo medido por satélite y un modelo propio que lo explica · en prueba</div></div><a class="btn" href="index.html">← Tablero</a></header>
+<main>
+  <div id="authbox" hidden></div>
+  <div id="app" hidden>
+    <p class="lema" id="lema"></p><p class="muted" id="lema2"></p>
+    <div class="capas" id="capas" role="group" aria-label="Qué muestra el mapa"></div>
+    <div class="dos">
+      <div><div id="mapa"></div>
+        <div class="bajo"><div class="ley" id="ley"></div><label>Transparencia <input type="range" id="op" min="20" max="100" value="75"></label><label><input type="checkbox" id="vb" checked> Límites de barrios</label></div>
+        <p class="small muted" id="capainfo"></p></div>
+      <div class="box" id="ficha" aria-live="polite"></div>
+    </div>
+    <div class="box"><h2>Barrio por barrio</h2><p class="small muted">Promedio de cada barrio. Toque un título para ordenar y un barrio para verlo en el mapa. Las personas son una estimación repartida por área de techo, no un censo.</p>
+      <div class="busca"><input type="search" id="q" placeholder="Buscar un barrio" aria-label="Buscar un barrio"><button class="btn" id="csv" type="button">Descargar CSV</button></div><div class="rol"><table id="tabla"></table></div></div>
+    <div class="mitad">
+      <div class="box" id="horas"></div>
+      <div class="box" id="efectos"></div>
+    </div>
+    <div class="box" id="fe"></div>
+    <div class="box small" id="metodo"></div>
+  </div>
+</main>
+<script src="calor-urbano.js?v=2"></script>
+</body>
+</html>

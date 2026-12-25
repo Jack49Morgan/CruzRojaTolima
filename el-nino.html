@@ -8,13 +8,17 @@
 <meta property="og:type" content="website">
 <meta property="og:title" content="🌡️ El Niño en el Tolima, municipio por municipio">
 <meta property="og:description" content="Lluvia, SPI, temperatura, humedad del suelo, NDVI y agricultura de los 47 municipios en cada El Niño desde 1981.">
+<meta property="og:image" content="https://jack49morgan.github.io/CruzRojaTolima/mapas/el-nino/portada.jpg">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<script src="acceso.js?v=1" data-pagina="nino" data-nombre="🌡️ El Niño"></script>
 <link rel="stylesheet" href="vendor/maplibre-gl-5.24.1/maplibre-gl.css">
 <!--
   🌡️ El Niño por municipio. Code and texts: el-nino.js (map, panel), el-nino-calculo.js (maths), era-agua.js (Cortolima water evaluation,
   data/era-cortolima.json, tools/era_cortolima.py). Data (all static files, no login, no Supabase):
-  data/historico-lluvia.json (CHIRPS + ONI, tools/chirps_historico.py), data/el-nino/clima.json (temperature, soil moisture, NDVI,
+  data/historico-lluvia.json (CHIRPS + ONI, tools/chirps_historico.py), data/el-nino/fldas.json (soil moisture, temperature, tools/fldas.py), data/el-nino/clima.json (NDVI,
   tools/el_nino.py), data/analisis/abiertos.json (crops and cattle, tools/analisis_abiertos.py), data/historico-eventos.json (UNGRD),
   data/municipios-tolima.json (shapes). Layout and styles follow simulacion-incendio.html.
 -->
@@ -31,8 +35,9 @@ header a{color:var(--red);text-decoration:none;font-weight:600;white-space:nowra
 .main{flex:1;display:flex;min-height:0}
 .mapcol{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0}
 .barra{display:flex;gap:6px 12px;flex-wrap:wrap;align-items:center;padding:8px 12px;background:#fff;border-bottom:1px solid var(--line)}
-.mapwrap{position:relative;flex:1;min-height:0;overflow:hidden;background:#e9edf1}
-#map{position:absolute;inset:0;background:#e9edf1}
+/* background around Tolima: a low sun and heat haze, pale so that it doesn't compete with the data (nothing is drawn there, see recorte() in el-nino.js) */
+.mapwrap{position:relative;flex:1;min-height:0;overflow:hidden;background:url(el-nino-calor.svg) center/cover #fdf0d8}
+#map{position:absolute;inset:0}
 #side{width:430px;max-width:100%;overflow:auto;background:#fff;border-left:1px solid var(--line);padding:4px 16px 48px}
 section{padding:14px 0;border-bottom:1px solid var(--line)}
 section:last-child{border:0}
@@ -126,24 +131,31 @@ details ul{padding-left:18px;margin:6px 0;font-size:13px}
   .mapwrap{flex:none;height:62svh}
   #side{width:auto;border-left:0;overflow:visible}
   .barra{padding:7px 8px}.seg button{padding:7px 9px;font-size:12.5px}
+  header .sep,#bcomp span{display:none}header h1{font-size:15px}header{flex-wrap:nowrap}#bcomp{flex:none}
   .emb{left:8px;top:8px;width:56px;height:56px}
   .reloj{left:70px;top:8px;padding:6px 10px;max-width:calc(100% - 128px)}.reloj .h{font-size:16px}.reloj .d{font-size:12px}
   .leyc{position:static;width:auto;border-radius:0;background:#1a2130;padding:8px 12px}.leyc ul{display:grid;grid-template-columns:1fr 1fr;gap:1px 16px}
   #tl .leg{margin-left:0;width:100%}
 }
+.solo header a{display:none!important}
+#comp{border:0;border-radius:14px;padding:18px 20px;width:min(460px,calc(100vw - 24px));color:var(--ink)}#comp::backdrop{background:#0009}
+#comp h2{font-size:17px;margin:0 0 6px}#comp label{display:flex;gap:8px;align-items:center;cursor:pointer}#comp input[type=text]{width:100%;font:13px ui-monospace,monospace;padding:9px;border:1px solid #c9ced6;border-radius:8px;margin:10px 0}
+#comp .fila{display:flex;gap:8px;flex-wrap:wrap}#comp .btn{text-decoration:none;padding:8px 12px}#comp .p{background:var(--red);border-color:var(--red);color:#fff}
+.solo #bcomp{display:none}
 </style>
 <link rel="stylesheet" href="barra.css?v=1">
 </head>
 <body>
 <header>
   <h1>🌡️ El Niño en el Tolima</h1><span class="sep"></span>
+  <button type="button" class="btn" id="bcomp" aria-label="Compartir">🔗<span> Compartir</span></button>
   <a href="index.html">← Tablero</a>
 </header>
 <div class="main">
   <div class="mapcol">
     <div class="barra">
       <span class="seg" id="vista" role="group" aria-label="Qué muestra el mapa">
-        <button type="button" data-v="rank">Vulnerabilidad</button><button type="button" data-v="efecto">Efecto de El Niño</button><button type="button" data-v="mes">Mes a mes</button><button type="button" data-v="agua">Agua</button></span>
+        <button type="button" data-v="rank">Vulnerabilidad</button><button type="button" data-v="efecto">Efecto de El Niño</button><button type="button" data-v="mes">Mes a mes</button><button type="button" data-v="agua">ERA (Cortolima)</button></span>
       <span class="seg" id="vari" role="group" aria-label="Dato"></span>
       <span class="seg" id="epoca" role="group" aria-label="Época del año"></span>
       <span class="seg" id="escala" role="group" aria-label="Meses del SPI"></span>
@@ -177,12 +189,15 @@ details ul{padding-left:18px;margin:6px 0;font-size:13px}
     <section><details id="fte"></details></section>
   </aside>
 </div>
+<dialog id="comp" aria-labelledby="compT"><h2 id="compT">Compartir esta página</h2><p>Quien abra el enlace ve solo El Niño, sin el tablero. No necesita cuenta y no puede cambiar nada.</p>
+  <label><input type="checkbox" checked> Abrir con lo que estoy viendo ahora</label><input type="text" readonly aria-label="Enlace">
+  <div class="fila"><button type="button" class="btn p" data-a="copiar">Copiar enlace</button><button type="button" class="btn" data-a="enviar">Enviar…</button><a class="btn" target="_blank" rel="noopener">Abrir</a><button type="button" class="btn" data-a="cerrar">Cerrar</button></div></dialog>
 <script src="vendor/maplibre-gl-5.24.1/maplibre-gl.js"></script>
 <script src="limites-tolima.js"></script>
-<script src="relieve.js?v=1"></script>
-<script src="el-nino-calculo.js?v=1"></script>
+<script src="relieve.js?v=3"></script>
+<script src="el-nino-calculo.js?v=2"></script>
 <script src="era-agua.js?v=1"></script>
 <script src="capas-tablero.js?v=1"></script>
-<script src="el-nino.js?v=5"></script>
+<script src="el-nino.js?v=6"></script>
 </body>
 </html>

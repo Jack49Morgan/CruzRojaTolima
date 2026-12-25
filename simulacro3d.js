@@ -5,7 +5,7 @@
    ground are not darkened.
    Layers: official POMCA río Coello outline, the 59 Combeima microcuencas (Cortolima SZH 2022, coloured by stretch of the
    canyon), 987 streams at 1:25.000 (Cortolima; río Combeima thickest, then the main stream of each microcuenca, then its
-   tributaries), GOES-16 cloud tops draped on the relief, GLM lightning of the last 30 min, IDEAM rain/level markers and the
+   tributaries), GOES-16 cloud tops draped on the relief and in 3D (simulacion-nubes.js), GLM lightning of the last 30 min, IDEAM rain/level markers and the
    barrios once the river leaves its bed. The río Combeima line takes the colour of the Montezuma alert and widens with the level.
    Usage (simulacion.html): Sim3D.abrir(ctx) → Promise; Sim3D.render(t); Sim3D.cerrar(). */
 (() => {
@@ -22,13 +22,14 @@ const VISTAS = {
   canon:{center:[-75.292, 4.505], zoom:11.55, pitch:66, bearing:-38},        // from Ibagué looking up the canyon (NW)
   arriba:{center:[-75.29, 4.49], zoom:10.3, pitch:0, bearing:0},
   ciudad:{center:[-75.238, 4.452], zoom:12.9, pitch:62, bearing:-30},
-  alta:{center:[-75.335, 4.585], zoom:12.1, pitch:64, bearing:-50}};
+  alta:{center:[-75.335, 4.585], zoom:12.1, pitch:64, bearing:-50},
+  nubes:{center:[-75.3, 4.5], zoom:8.9, pitch:66, bearing:-25}};
 
 const MOVIL = () => innerWidth <= 760;
 const vista = k => ({...VISTAS[k], zoom:VISTAS[k].zoom - (MOVIL() ? 0.9 : 0)});
 // relief always at true height, 1× (Jack 2026-12-20: "get rid of the relieve and always leave it as 1")
 const EXAG = 1;
-let mlP = null, m = null, C = null, ready = false, marks = {}, lab = [], lastGoes = "", lastT = null, base = "sat";
+let NB = null, mlP = null, m = null, C = null, ready = false, marks = {}, lab = [], lastGoes = "", lastT = null, base = "sat";
 const loadML = () => mlP ||= new Promise((ok, ko) => {
   if (window.maplibregl) return ok();
   const l = document.createElement("link"); l.rel = "stylesheet"; l.href = ML + ".css"; document.head.appendChild(l);
@@ -140,9 +141,11 @@ function capas(){
   // popups
   const pop = (ll, h) => new maplibregl.Popup({closeButton:true, maxWidth:"280px"}).setLngLat(ll).setHTML(h).addTo(m);
   m.on("click", e => {
-    const f = m.queryRenderedFeatures(e.point, {layers:["combeima", "dren-1", "dren-2", "barrios", "mc-f"]})[0]; if (!f) return;
+    const nu = NB?.toca(e.point), ho = NB?.cuadro(C.ms(C.t())), gh = ho ? `<br>GOES-16, ${C.esc(C.horaMs(ho.ms))}` : ""; if (nu) return pop([nu.lon, nu.lat], `<b>☁️ Cima de la nube: ${C.fmt(nu.km, 1)} km</b><br>sobre el nivel del mar${NB.texto(nu.lat, nu.lon)}${gh}`);
+    const llu = NB?.texto(e.lngLat.lat, e.lngLat.lng) || "";
+    const f = m.queryRenderedFeatures(e.point, {layers:["combeima", "dren-1", "dren-2", "barrios", "mc-f"]})[0]; if (!f) return llu ? pop(e.lngLat, `<b>Satélites de NOAA</b>${llu}${gh}`) : undefined;
     const p = f.properties;
-    if (f.layer.id === "mc-f") pop(e.lngLat, `<b>${C.esc(p.n)}</b><br>Microcuenca ${C.esc(p.cod)} · ${C.fmt(p.km2, 1)} km²<br><span style="color:${TRAMOS[p.tr]?.c}">■</span> ${C.esc(TRAMOS[p.tr]?.n || "")}<div style="color:#666;font-size:12px">Cortolima, microcuencas SZH 1:25.000 (2022)</div>`);
+    if (f.layer.id === "mc-f") pop(e.lngLat, `<b>${C.esc(p.n)}</b><br>Microcuenca ${C.esc(p.cod)} · ${C.fmt(p.km2, 1)} km²<br><span style="color:${TRAMOS[p.tr]?.c}">■</span> ${C.esc(TRAMOS[p.tr]?.n || "")}${llu}<div style="color:#666;font-size:12px">Cortolima, microcuencas SZH 1:25.000 (2022)</div>`);
     else if (f.layer.id === "barrios") pop(e.lngLat, `<b>🏘️ ${C.esc(p.n)}</b><br>Barrio nombrado en la prensa como afectado (Noticias RCN).`);
     else pop(e.lngLat, `<b>${C.esc(p.n || "Drenaje sin nombre")}</b><br>${p.n === "Río Combeima" ? "Cauce principal del río Combeima" : +p.o === 1 ? "Cauce principal de su microcuenca" : "Tributario"}${p.mc ? ` · microcuenca ${C.esc(p.mc)}` : ""}<div style="color:#666;font-size:12px">Cortolima, drenajes 1:25.000</div>`);
   });
@@ -182,6 +185,7 @@ function pintar(t){
       m.getSource("goes").updateImage({url, coordinates:[[b[0][1], b[1][0]], [b[1][1], b[1][0]], [b[1][1], b[0][0]], [b[0][1], b[0][0]]]}); lastGoes = url; }
     m.setLayoutProperty("goes", "visibility", "visible"); }
   else m.setLayoutProperty("goes", "visibility", "none");
+  if (NB) { if (cap.nubes !== NB.on.nubes) NB.ver({nubes:cap.nubes}); NB.hora(C.ms(t), C.andando()); }
   // río Combeima: alert colour + width with the Montezuma level
   const v = C.nivelAt("21217180", t), a = C.nivelAlerta(v, C.UMB["21217180"]);
   const col = {verde:"#0d47a1", amarilla:"#fdd835", naranja:"#fb8c00", roja:"#e53935"}[a];
@@ -208,7 +212,7 @@ function pintar(t){
 function panel(el){
   const tr = Object.values(TRAMOS).map(v => `<div><span class="sw" style="background:${v.c}"></span>${v.n}</div>`).join("");
   el.insertAdjacentHTML("beforeend", `<div class="s3ui">
-    <div class="s3vis"><b>Vista</b> <button data-v="canon" class="on">Cañón</button><button data-v="alta">Cuenca alta</button><button data-v="ciudad">Ibagué</button><button data-v="arriba">Desde arriba</button></div>
+    <div class="s3vis"><b>Vista</b> <button data-v="canon" class="on">Cañón</button><button data-v="alta">Cuenca alta</button><button data-v="ciudad">Ibagué</button><button data-v="arriba">Desde arriba</button><button data-v="nubes">☁️ Nubes</button></div>
     <div class="s3vis"><b>Fondo</b> <button data-b="sat" class="on">Satélite</button><button data-b="osm">Mapa</button></div>
     <details class="s3ley"${innerWidth > 760 ? " open" : ""}><summary>Convenciones</summary>
       <div><span class="ln" style="border-top:3px dashed #ffeb3b"></span>POMCA río Coello (límite oficial, Cortolima)</div>
@@ -217,20 +221,23 @@ function panel(el){
       <div><span class="ln" style="border-top:3px solid #1e88e5"></span>Quebrada principal de cada microcuenca</div>
       <div><span class="ln" style="border-top:1.5px solid #4fc3f7"></span>Tributarios (1:25.000)</div>
       <div><span class="sw" style="background:#ffeb3b;border-radius:50%"></span>Rayo (GOES GLM, últimos 30 min)</div>
+      <div>☁️ Nubes en 3D: altura de la cima, NOAA GOES-16. Se borran al acercar el mapa; use la vista ☁️ Nubes. Toque una nube para ver su altura.</div>
+      <div>🌧️ Gotas: lluvia que estima NOAA con GOES-16. Las gotas son dibujo.</div>
       <div class="s3n">El relieve está a su altura real. Arrastre para mover; clic derecho o dos dedos para girar e inclinar. Toque una quebrada o microcuenca para ver su nombre.</div>
     </details></div>`);
-  el.querySelectorAll("[data-v]").forEach(b => b.onclick = () => { el.querySelectorAll("[data-v]").forEach(x => x.classList.toggle("on", x === b)); m.flyTo({...vista(b.dataset.v), duration:2200, essential:true}); });
+  el.querySelectorAll("[data-v]").forEach(b => b.onclick = () => { el.querySelectorAll("[data-v]").forEach(x => x.classList.toggle("on", x === b)); SimNubes.vista(b.dataset.v === "nubes"); m.flyTo({...vista(b.dataset.v), duration:2200, essential:true}); });
   el.querySelectorAll("[data-b]").forEach(b => b.onclick = () => { base = b.dataset.b; el.querySelectorAll("[data-b]").forEach(x => x.classList.toggle("on", x === b));
     m.setLayoutProperty("sat", "visibility", base === "sat" ? "visible" : "none"); m.setLayoutProperty("osm", "visibility", base === "osm" ? "visible" : "none"); });
 }
 
 window.Sim3D = {
+  get nubes(){ return NB; },
   abierto:() => !!m && !C.el.hidden,
   async abrir(ctx){
     C = ctx; C.el.hidden = false;
     if (m) { m.resize(); pintar(C.t()); return; }
     C.el.style.opacity = 0;   // stays behind the 2D map until its first view is complete
-    SimMapa.relieve(C.D); const [laminas, corte] = await Promise.all([SimMapa.foto([[7, [-79, 0, -71, 8]], [11, [-75.7, 4.15, -74.85, 4.85], 7], [MOVIL() ? 12 : 13, [-75.39, 4.38, -75.17, 4.65], 9.5]]), fetch(C.D + "corte.json").then(r => r.json()), loadML()]);
+    SimMapa.relieve(C.D); const [laminas, corte, , nub] = await Promise.all([SimMapa.foto([[7, [-79, 0, -71, 8]], [11, [-75.7, 4.15, -74.85, 4.85], 7], [MOVIL() ? 12 : 13, [-75.39, 4.38, -75.17, 4.65], 9.5]]), fetch(C.D + "corte.json").then(r => r.json()), loadML(), SimNubes.cargar(C.D).catch(e => { console.warn("Nubes", e); return null; })]);
     m = new maplibregl.Map({container:C.el, style:estilo(), ...vista("canon"), maxPitch:80, attributionControl:{compact:true}, fadeDuration:0});
     C.el.style.background = "#e8eef5";   // = horizon colour: at steep tilts MapLibre leaves a thin strip unpainted between sky and fog
     window.sim3d = m;   // tests / console
@@ -240,6 +247,7 @@ window.Sim3D = {
     if (typeof CapasTablero !== "undefined") CapasTablero.ml(m, C.el, {clave:"combeima3d", sin:CapasTablero.DE_AHORA, estilo:"right:54px;top:10px", tocar:false});
     await SimMapa.vestir(m, {c:corte, laminas, sobre:"sat", pintura:FOTO});
     capas(); for (const id of ["corte-l", "corte"]) m.moveLayer(id, "rayos-g");   // the cut goes over everything draped on the relief
+    if (nub) { NB = nub; NB.poner(m, {antes:"pomca", lejos:9.8, cerca:11.4, falla:C.sinNubes}); NB.opacidad(C.densidad()); NB.ver({nubes:C.capas().nubes}); } else C.sinNubes();
     SimMapa.alCambiar(() => pintar(C.t())); ready = true; pintar(C.t()); SimMapa.poner(SimMapa.pedido(false));
     await SimMapa.quieto(); const cr = C.el.querySelector(".maplibregl-ctrl-attrib"); cr?.classList.remove("maplibregl-compact-show"); cr?.removeAttribute("open"); C.el.style.opacity = 1; SimMapa.adelantar(Object.keys(VISTAS).map(vista));
   },

@@ -7,7 +7,7 @@
 // For MapLibre: sources: {dem: Relieve.fuente(13)} (registers the relieve:// protocol). For calculations: Relieve.tile(z, x, y)
 // → Float32Array(256×256) in metres, Relieve.altura(lat, lon), Relieve.origen(lat, lon) → which DEM that point uses.
 const Relieve = (() => {
-  const BASE = new URL("data/relieve/", document.currentScript?.src || location.href).href, VER = "1";
+  const BASE = new URL("data/relieve/", document.currentScript?.src || location.href).href, VER = "2";
   const MAPZEN = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/";
   const A_COP = '<a href="https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM" target="_blank" rel="noopener">Copernicus DEM GLO-30</a> © DLR e.V. 2010-2014 y © Airbus Defence and Space GmbH 2014-2018, suministrado por la Unión Europea y la ESA';
   const A_IGAC = '<a href="https://www.colombiaenmapas.gov.co/" target="_blank" rel="noopener">IGAC</a> (MDT)';
@@ -55,11 +55,11 @@ const Relieve = (() => {
     return p;
   }
   // bilinear zoom-in from level q, reading the neighbour tiles at the edges
-  async function deriva(z, x, y, q){
+  async function deriva(z, x, y, q, lee = tile){
     const s = 2 ** (z - q), X0 = x * 256 / s, Y0 = y * 256 / s, n = 256 / s;
     const a0 = Math.floor((X0 - .5) / 256), a1 = Math.floor((X0 + n + .5) / 256), b0 = Math.floor((Y0 - .5) / 256), b1 = Math.floor((Y0 + n + .5) / 256);
     const T = new Map(), P = [];
-    for (let a = a0; a <= a1; a++) for (let b = b0; b <= b1; b++) P.push(tile(q, a, b).then(h => T.set(a + "," + b, h)));
+    for (let a = a0; a <= a1; a++) for (let b = b0; b <= b1; b++) P.push(Promise.resolve(lee(q, a, b)).then(h => T.set(a + "," + b, h)));
     await Promise.all(P);
     const cx = x >> (z - q), cy = y >> (z - q), C = T.get(cx + "," + cy); if (!C) throw new Error("sin relieve");
     const at = (i, j) => { const t = T.get((i >> 8) + "," + (j >> 8)); if (t) return t[(j & 255) * 256 + (i & 255)];
@@ -98,6 +98,8 @@ const Relieve = (() => {
     if (registrado || !window.maplibregl) return; registrado = true;
     maplibregl.addProtocol("relieve", async (p, ab) => ({data:await cuadro(...p.url.replace("relieve://", "").split("/").map(Number), ab.signal)}));
   }
+  // finest zoom of our own tiles that has this place (z itself, or the one it is interpolated from); 0 = only Mapzen has it
+  const propio = async (z, x, y) => { const I = idx || await indice(); return hay(I, z, x, y) ? z : padre(I, z, x, y); };
   // one terrarium picture as an ArrayBuffer, for a raster-dem source
   async function cuadro(z, x, y, signal){
     const I = idx || await indice();
@@ -114,5 +116,5 @@ const Relieve = (() => {
   const zmax = () => ZP();
   const fuente = (maxzoom = 13) => { registrar(); return {type:"raster-dem", tiles:["relieve://{z}/{x}/{y}"], encoding:"terrarium", tileSize:256, maxzoom, attribution:credito()}; };
   indice();
-  return {tile, cuadro, zmax, altura, origen, fuente, direccion, credito, creditoLargo, corto, indice, A_COP, A_IGAC, A_MZ};
+  return {tile, cuadro, propio, deriva, codifica, decodifica, zmax, altura, origen, fuente, direccion, credito, creditoLargo, corto, indice, A_COP, A_IGAC, A_MZ};
 })();

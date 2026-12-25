@@ -25,7 +25,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TZ: America/Bogota
-          HORAS: "05:20 06:20 07:20 10:20 13:20 15:50 18:50"
+          HORAS: "05:20 06:20 07:20 09:40 10:20 13:20 15:50 18:50"
         run: |
           lanzar() { gh workflow run pronosticos.yml --repo "${{ github.repository }}" --ref main && echo "lanzado $(date +%F\ %T)" || echo "::warning::no se pudo lanzar $(date +%T)"; }
           lanzar

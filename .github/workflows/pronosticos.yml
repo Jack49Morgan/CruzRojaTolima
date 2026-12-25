@@ -1,7 +1,8 @@
 name: Guardar pronósticos y lluvia medida
 # For 🔮 Pronósticos (pronosticos.html). tools/pronosticos.py saves the forecast of every model before the rain day starts
 # (07:00 Colombia), IDEAM's forecast after it is published (12:30 to 13:30) and the rain the stations measured.
-# The two files live on the branch datos-pronosticos, with normal commits: historia.json cannot be downloaded again
+# tools/horas_ideam.py writes horas-ideam.json, IDEAM's hourly forecast for the tablero.
+# The files live on the branch datos-pronosticos, with normal commits: historia.json cannot be downloaded again
 # (nobody serves yesterday's forecasts), so it is never force-pushed.
 on:
   schedule:
@@ -19,7 +20,9 @@ on:
     paths:
       - .github/workflows/pronosticos.yml
       - tools/pronosticos.py
+      - tools/horas_ideam.py
       - data/pronosticos-rejillas.json
+      - data/horas-ideam-lugares.json
 permissions:
   contents: write
 concurrency:
@@ -44,8 +47,12 @@ jobs:
             git worktree add --detach /tmp/pub
             cd /tmp/pub && git checkout --orphan datos-pronosticos && git rm -rfq .
           fi
+      - name: Hora por hora del tablero (WRF del IDEAM)
+        run: python3 tools/horas_ideam.py /tmp/pub
+        timeout-minutes: 12
+        continue-on-error: true      # the scoreboard below cannot wait: a morning without its forecast is lost
       - run: python3 tools/pronosticos.py /tmp/pub
       - run: |
           cd /tmp/pub
-          git add pronosticos.json historia.json
+          git add ./*.json
           git diff --cached --quiet || (git commit -qm "Pronósticos $(date -u +%FT%RZ)" && git push origin HEAD:datos-pronosticos)

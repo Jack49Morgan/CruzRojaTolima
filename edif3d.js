@@ -35,7 +35,7 @@
 
   // relief always at true height, 1× (Jack 2026-12-20: no exaggeration slider)
   const EXAG = 1;
-  let mlP = null, dataP = null, m = null, sol3 = null, humo = null, cuen = null, tab = null, el = null, base = "osm", pending = null, verEdif = true, leyCerrada = false, VB = null, carga = 0;
+  let mlP = null, dataP = null, m = null, sol3 = null, cuen = null, tab = null, el = null, base = "osm", pending = null, verEdif = true, leyCerrada = false, VB = null, carga = 0;
   // sources on/off, remembered on this device: 🏛️ pisos reales del Observatorio Catastral (mivuc.js) and 🏠 Google/Microsoft/OSM
   const SRC = {cat:true, huellas:true};
   try { const g = JSON.parse(localStorage.getItem("satTolima.edif3d.src") || "null"); if (g) Object.assign(SRC, g); else if (localStorage.getItem("satTolima.cat3d") === "0") SRC.cat = false; } catch (e) {}
@@ -182,15 +182,13 @@
 #edif3d .e3ep label.off{opacity:.5}#edif3d .e3ep select{font:inherit;padding:6px;border-radius:8px;border:1px solid #c9d1d8;background:#fff;color:#17221f;width:100%}
 #edif3d .e3ep .e3eh{display:flex;justify-content:space-between;align-items:center}#edif3d .e3ep .e3eh button{background:none;border:0;color:#555;font-size:18px;padding:0 4px}
 #edif3d .e3ep .e3es{font-size:11.5px;color:#5f6c78;line-height:1.35}
-#edif3d .e3o button.e3hum.on{background:#ffb27a;color:#3b1600;border-color:#ffb27a}#edif3d .e3o button.e3hum.hay:not(.on){border-color:#ff9a4d;box-shadow:0 0 0 1px #ff9a4d}
-#edif3d .humo-on .e3h{display:none}@media (max-width:600px){#edif3d .humo-on .e3p,#edif3d .humo-on .e3l,#edif3d .humo-on .e3lo{display:none}}
 #edif3d .e3o button.e3cu.on{background:#9fdcff;color:#062a52;border-color:#9fdcff}
 #edif3d .e3o button.e3sol.on{background:#ffd27a;color:#3b2500;border-color:#ffd27a}
 #edif3d .sol-on .e3h{display:none}
 @media (max-width:1000px){#edif3d .sol-on .e3l,#edif3d .sol-on .e3lo{display:none}}
 @media (max-width:600px){#edif3d .e3ep{right:10px;left:10px;width:auto;top:8px;max-height:62%}#edif3d .e3ep .e3es{display:none}#edif3d .e3h{display:none}#edif3d .e3b{flex-wrap:nowrap;overflow-x:auto;width:100%;scrollbar-width:none}#edif3d .e3b button{white-space:nowrap}#edif3d .e3l{font-size:11px;padding:6px 8px}}
 </style>
-<div class="e3t"><button type="button" class="e3x">← Volver al mapa</button><b>🏙️ Edificaciones en 3D</b><span class="e3o"><button type="button" class="e3ed on" title="Edificaciones: catastro de Ibagué y Google/OpenStreetMap (prender o apagar cada una) y el área a cargar">🏠 Edificaciones ▾</button><button type="button" class="e3m3d" hidden title="Modelo 3D fotográfico de Ibagué 2025 de la Alcaldía (MIVUC, Falcon Precision) en esta misma vista, en lugar de los bloques de edificaciones">🛩️ Modelo 3D</button><button type="button" class="e3hum" title="Humo de un incendio forestal: hacia dónde y a qué altura va con el viento pronosticado, y dónde llega al suelo (orientativo)">💨 Humo</button><button type="button" class="e3cu" title="Cuencas oficiales de Cortolima: límites de los POMCA, microcuencas y quebradas (1:25.000)">🏞️ Cuencas</button><button type="button" class="e3sol" title="Luz del sol a cualquier fecha y hora: sombras de edificaciones y montañas, amanecer y atardecer">☀️ Sol</button><button type="button" class="e3no" title="Girar el mapa para que el norte quede arriba">⬆ Norte</button><button type="button" class="e3cap" title="Guardar una imagen de esta vista con el emblema de la Cruz Roja Seccional Tolima">📷 Imagen</button><button type="button" class="e3gif" title="GIF animado: la cámara da una vuelta completa alrededor del centro de la vista (para enviar por WhatsApp)">🎞️ GIF</button></span><span class="e3b">${BASES.map(b => `<button type="button" data-b="${b.id}">${esc(b.n)}</button>`).join("")}</span></div>
+<div class="e3t"><button type="button" class="e3x">← Volver al mapa</button><b>🏙️ Edificaciones en 3D</b><span class="e3o"><button type="button" class="e3ed on" title="Edificaciones: catastro de Ibagué y Google/OpenStreetMap (prender o apagar cada una) y el área a cargar">🏠 Edificaciones ▾</button><button type="button" class="e3m3d" hidden title="Modelo 3D fotográfico de Ibagué 2025 de la Alcaldía (MIVUC, Falcon Precision) en esta misma vista, en lugar de los bloques de edificaciones">🛩️ Modelo 3D</button><button type="button" class="e3cu" title="Cuencas oficiales de Cortolima: límites de los POMCA, microcuencas y quebradas (1:25.000)">🏞️ Cuencas</button><button type="button" class="e3sol" title="Luz del sol a cualquier fecha y hora: sombras de edificaciones y montañas, amanecer y atardecer">☀️ Sol</button><button type="button" class="e3no" title="Girar el mapa para que el norte quede arriba">⬆ Norte</button><button type="button" class="e3cap" title="Guardar una imagen de esta vista con el emblema de la Cruz Roja Seccional Tolima">📷 Imagen</button><button type="button" class="e3gif" title="GIF animado: la cámara da una vuelta completa alrededor del centro de la vista (para enviar por WhatsApp)">🎞️ GIF</button></span><span class="e3b">${BASES.map(b => `<button type="button" data-b="${b.id}">${esc(b.n)}</button>`).join("")}</span></div>
 <div class="e3m"><div id="edif3dmap" style="position:absolute;inset:0"></div><div class="e3p" hidden></div><div class="e3ep" hidden></div>
 <button type="button" class="e3lo" hidden>🏠 Altura de las edificaciones</button><div class="e3l"><button type="button" class="e3lx" title="Cerrar">✕</button><b>Altura de las edificaciones</b><div class="e3g"></div><div class="e3k">${RAMP.map(r => `<span>${r[0]}${r === RAMP[RAMP.length - 1] ? "+" : ""} m</span>`).join("")}</div><div class="e3n">Cargando…</div></div>
 <div class="e3h">Girar e inclinar: clic derecho y arrastrar · en celular, dos dedos</div></div>`;
@@ -201,10 +199,7 @@
     el.querySelector(".e3lx").onclick = () => { leyCerrada = true; pintarEdif(); };
     el.querySelector(".e3lo").onclick = () => { leyCerrada = false; pintarEdif(); };
     el.querySelector(".e3sol").onclick = () => { if (!m || !window.Sol3D) return; sol3 ||= Sol3D.attach(m, el.querySelector(".e3m"), {edif:() => verEdif ? FC : null,
-      onToggle:v => el.querySelector(".e3sol").classList.toggle("on", v)}); if (sol3.toggle() && innerWidth <= 600 && humo?.on) humo.toggle(false); };
-    // 💨 humo del incendio (humo3d.js): fuegos = eventos de incendio forestal del plan (extra.fuegos), focos FIRMS o un punto tocado
-    el.querySelector(".e3hum").onclick = () => { if (!m || !window.Humo3D) return; humo ||= Humo3D.attach(m, el.querySelector(".e3m"), {fuentes:() => X?.fuegos || [],
-      onToggle:v => el.querySelector(".e3hum").classList.toggle("on", v)}); if (humo.toggle() && innerWidth <= 600 && sol3?.on) sol3.toggle(false); };
+      onToggle:v => el.querySelector(".e3sol").classList.toggle("on", v)}); sol3.toggle(); };
     // 🏞️ cuencas POMCA (cuencas.js): límites, microcuencas y quebradas sobre el relieve; se recuerda prendido o apagado en el equipo
     el.querySelector(".e3cu").onclick = () => { cuencas3d()?.toggle(); };
     el.querySelector(".e3no").onclick = () => m?.easeTo({bearing:0, duration:800});
@@ -218,19 +213,19 @@
   function cuencas3d(){ if (!m || !window.Cuencas) return null;
     return cuen ||= Cuencas.ml(m, el.querySelector(".e3m"), {onToggle:v => el.querySelector(".e3cu").classList.toggle("on", v),
       onEstado:t => { el.querySelector(".e3n").textContent = t; }, ocupado:e => m.queryRenderedFeatures(e.point, {layers:["edif"].filter(id => m.getLayer(id))}).length > 0}); }
-  function close(){ sol3?.pause(); humo?.pause(); if (modelo()) { Modelo3D.apagar(m); el.querySelector(".e3m3d").classList.remove("on"); relModelo(false); } if (el) el.hidden = true; document.documentElement.style.overflow = pending || ""; pending = null; }
+  function close(){ sol3?.pause(); if (modelo()) { Modelo3D.apagar(m); el.querySelector(".e3m3d").classList.remove("on"); relModelo(false); } if (el) el.hidden = true; document.documentElement.style.overflow = pending || ""; pending = null; }
 
   async function open(lmap, baseId, extra, opts){
     if (!el) build();
-    X = extra || null; OPTS = opts || {}; pintarEdif();
+    X = extra || null; txt = null; OPTS = opts || {}; pintarEdif();
     el.querySelector(".e3x").textContent = OPTS.cerrar || "← Volver al mapa";
     el.querySelector(".e3ep").hidden = true;
     // ✂️ the area handed over (Análisis: the analysed area) is the starting cut; otherwise everything in view
     REC = OPTS.recorte?.polys?.length ? hacerRec(OPTS.recorte.polys, OPTS.recorte.label, "an") : null;
     el.querySelector(".e3t b").textContent = X ? `🧭 ${X.titulo} en 3D` : "🏙️ Edificaciones en 3D";
     try { base = localStorage.getItem("satTolima.base3d") || ({sat:"sat", topo:"topo", ibg:"ibg", igact:"topo", igach:"igach", igacs:"igacs"}[baseId] || "osm"); } catch (e) { base = "osm"; }
-    // 📷 the Alcaldía orthophoto is still in trial: only Jack sees it (IncStore.esJack(), Jack 2026-12-13); others get the satellite
-    const jack = typeof IncStore !== "undefined" && IncStore.esJack ? await IncStore.esJack().catch(() => false) : false;
+    // 📷 the Alcaldía orthophoto is still in trial: only accounts with "Ortofotos" in 🔑 Permisos see it; others get the satellite
+    const jack = typeof IncStore !== "undefined" && IncStore.puede ? await IncStore.puede("ortofotos").catch(() => false) : false;
     el.querySelector('.e3b button[data-b="ibg"]').hidden = !jack;
     if (!jack && base === "ibg") base = "sat";
     el.querySelectorAll(".e3b button").forEach(b => b.classList.toggle("on", b.dataset.b === base));
@@ -258,8 +253,6 @@
     if (!tab && window.L && typeof CapasTablero !== "undefined") tab = CapasTablero.ml(m, el.querySelector(".e3m"), {clave:"edif3d", sin:["pomca"]});   // 🗺️ layers of the tablero on the relief
     marcadores(); leyenda();
     el.querySelector(".e3cu").hidden = !window.Cuencas;
-    el.querySelector(".e3hum").classList.toggle("hay", !!X?.fuegos?.length); el.querySelector(".e3hum").hidden = !window.Humo3D;
-    humo?.refresh(); humo?.resume();
     // first load: the area the 2D map shows (a margin around it so tilting does not show an empty edge), or the cut
     const dy = (v.getNorth() - v.getSouth()) * .25, dx = (v.getEast() - v.getWest()) * .25;
     VB = {s:v.getSouth() - dy, n:v.getNorth() + dy, w:v.getWest() - dx, e:v.getEast() + dx};
@@ -520,23 +513,24 @@
   // preview before saving: title, subtitle and a caption (when / source) can be changed; then download or share
   let txt = null;
   async function previa(){
-    txt ||= {titulo:X ? X.titulo : "Edificaciones en 3D", sub:"Vista 3D · SAT Tolima", pie:"", ubic:!!X?.ubic};
+    // Monitoreo de incendios (X.hoja): the picture goes on the fire's map sheet (mapa-incendio.js)
+    txt ||= X?.hoja ? await X.hoja.textos(limitesVista()) : {titulo:X ? X.titulo : "Edificaciones en 3D", sub:"Vista 3D · SAT Tolima", pie:""};
     const ov = document.createElement("div");
     ov.style.cssText = "position:fixed;inset:0;z-index:99999;background:#000c;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:10px;font:14px system-ui,sans-serif;color:#fff";
     ov.innerHTML = `<img alt="" style="max-width:100%;max-height:58vh;background:#fff;border-radius:4px">
       <div style="display:grid;grid-template-columns:auto 1fr;gap:5px 8px;align-items:center;width:min(640px,100%)">
         <label>Título</label><input data-k="titulo"><label>Subtítulo</label><input data-k="sub"><label>Pie (fecha y fuente)</label><input data-k="pie" placeholder="Ej.: Tomada el 15/12/2026 10:30 · Fuente: NASA FIRMS, Cruz Roja">
-        ${X?.ubic ? `<span></span><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-k="ubic"> Mapa de ubicación</label>` : ""}</div>
+        ${X?.hoja ? `<span></span><span style="display:flex;gap:14px;flex-wrap:wrap"><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-k="colombia"> Ubicación en Colombia</label><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-k="regional"> Mapa regional</label></span>` : ""}</div>
       <div style="display:flex;gap:8px"><button type="button" data-a="ok" style="padding:7px 14px;background:#c8102e;color:#fff;border:0;border-radius:8px;font-weight:700">⬇ Guardar imagen</button>
         <button type="button" data-a="up" style="padding:7px 14px;border-radius:8px;border:0">↻ Actualizar vista previa</button><button type="button" data-a="x" style="padding:7px 14px;border-radius:8px;border:0">Cerrar</button></div>`;
     document.body.appendChild(ov);
     ov.querySelectorAll("[data-k]").forEach(i => { if (i.type === "checkbox") i.checked = !!txt[i.dataset.k]; else i.value = txt[i.dataset.k] || ""; });
     const leer = () => ov.querySelectorAll("[data-k]").forEach(i => txt[i.dataset.k] = i.type === "checkbox" ? i.checked : i.value.trim());
-    let r = null; const ver = async () => { leer(); ov.querySelector("img").style.opacity = .4; r = await captura(txt); ov.querySelector("img").src = r.cv.toDataURL("image/jpeg", .8); ov.querySelector("img").style.opacity = 1; };
+    let r = null, hecho = ""; const ver = async () => { leer(); hecho = JSON.stringify(txt); ov.querySelector("img").style.opacity = .4; r = await captura(txt); ov.querySelector("img").src = r.cv.toDataURL("image/jpeg", .8); ov.querySelector("img").style.opacity = 1; };
     await ver();
     ov.querySelector("[data-a=up]").onclick = ver;
     ov.querySelector("[data-a=x]").onclick = () => ov.remove();
-    ov.querySelector("[data-a=ok]").onclick = async () => { leer(); r = await captura(txt); ov.remove(); await guardar(r); };
+    ov.querySelector("[data-a=ok]").onclick = async () => { leer(); if (JSON.stringify(txt) !== hecho) await ver(); ov.remove(); await guardar(r); };
   }
   async function guardar(r){ return guardar_(r); }
   // 🎞️ orbit GIF: 30 frames turning 360° around the centre of the view, 540 px wide, with the title bar (gifenc, MIT)
@@ -565,15 +559,35 @@
     if (navigator.canShare?.({files:[file]}) && /Android|iPhone|iPad/i.test(navigator.userAgent)) { try { await navigator.share({files:[file], title:titulo}); return; } catch (e) { if (e.name === "AbortError") return; } }
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = nombre; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   }
-  async function captura(T = {}){
+  // what the tilted view really covers, without the far horizon
+  function limitesVista(){ const c = m.getCenter(), b = m.getBounds(), dpp = 360 / (512 * 2 ** m.getZoom()), hw = 700 * dpp, hh = hw * Math.cos(c.lat * Math.PI / 180);
+    return L.latLngBounds([Math.max(b.getSouth(), c.lat - hh), Math.max(b.getWest(), c.lng - hw)], [Math.min(b.getNorth(), c.lat + hh), Math.min(b.getEast(), c.lng + hw)]); }
+  // the sheet needs the view in its own shape and sharp: the 3D map takes that size for a moment (behind the preview)
+  async function capturaHoja(T){
+    const d = m.getContainer(), css = d.style.cssText, w = 1240, pr = m.getPixelRatio();
+    d.style.cssText = `position:absolute;left:0;top:0;width:${w}px;height:${Math.round(w / await X.hoja.aspecto())}px`;
+    let foto; try { m.setPixelRatio(1.45); m.resize(); await new Promise(ok => { const t = setTimeout(ok, 15000); m.once("idle", () => { clearTimeout(t); ok(); }); m.triggerRepaint(); }); foto = await vista(0); }
+    finally { d.style.cssText = css; m.setPixelRatio(pr); m.resize(); }
+    const hay = verEdif && !modelo() && FC.features.length;
+    const edif = hay ? {n:"Edificaciones: color según la altura (3 a 50 m o más)", sym:`<svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" viewBox="0 0 30 30">${RAMP.map((c, i) => `<rect x="${i * 5}" y="${22 - i * 3.5}" width="5" height="${8 + i * 3.5}" fill="${c[1]}"/>`).join("")}</svg>`} : null;
+    const cv = await X.hoja.hacer(foto.cv, {b:limitesVista(), giro:m.getBearing(), base:(BASES.find(x => x.id === base)?.a || "").replace(/<[^>]+>/g, ""), edif}, T);
+    return {cv, titulo:T.titulo || X.titulo};
+  }
+  // the 3D view with its sky and markers, leaving "head" CSS pixels free above it
+  async function vista(head){
     const mapa = await fotoMapa(), r = m.getContainer().getBoundingClientRect(), k = mapa.width / r.width;
-    const HEAD = Math.round(58 * k), cv = document.createElement("canvas"); cv.width = mapa.width; cv.height = mapa.height + HEAD;
-    const ctx = cv.getContext("2d"), F = (px, w = 400) => `${w} ${px * k}px Arial,Helvetica,sans-serif`;
+    const HEAD = Math.round(head * k), cv = document.createElement("canvas"); cv.width = mapa.width; cv.height = mapa.height + HEAD;
+    const ctx = cv.getContext("2d");
     const cielo = ctx.createLinearGradient(0, HEAD, 0, HEAD + mapa.height * .5); cielo.addColorStop(0, "#9cc3e6"); cielo.addColorStop(1, "#e4eef6");
     ctx.fillStyle = cielo; ctx.fillRect(0, HEAD, cv.width, mapa.height);   // the WebGL sky is transparent (would turn black in the JPG)
     ctx.drawImage(mapa, 0, HEAD);
     // markers (symbols as SVG; emoji and labels as text)
     for (const mk of mks) { const e = mk.getElement(), q = e.getBoundingClientRect(); if (q.right < r.left || q.left > r.right || q.bottom < r.top || q.top > r.bottom) continue;
+      if (e.querySelector(".incmk")) continue;   // the bell of the page is not part of the picture
+      const lb = e.querySelector(".inclbl");
+      if (lb) { const lr = lb.getBoundingClientRect(), x = (lr.left - r.left) * k, y = HEAD + (lr.top - r.top) * k; ctx.font = `700 ${13 * k}px Arial,Helvetica,sans-serif`; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+        const t = lb.lastChild.textContent.trim(), w = ctx.measureText(t).width + 16 * k, h = 24 * k; ctx.fillStyle = "#fff"; ctx.fillRect(x, y, w, h); ctx.strokeStyle = getComputedStyle(lb).getPropertyValue("--k").trim() || "#c8102e"; ctx.lineWidth = 2 * k; ctx.strokeRect(x, y, w, h);
+        ctx.fillStyle = "#111"; ctx.fillText(t, x + 8 * k, y + h / 2); continue; }
       const svg = e.querySelector("svg");
       if (svg) { try { const sr = svg.getBoundingClientRect(); ctx.drawImage(await svgImg(svg.outerHTML), (sr.left - r.left) * k, HEAD + (sr.top - r.top) * k, sr.width * k, sr.height * k); } catch {} }
       const txt = [...e.querySelectorAll("*")].filter(x => !x.closest("svg") && x.children.length === 0 && x.textContent.trim()).concat(e.children.length ? [] : [e]).filter(x => x.textContent.trim());
@@ -583,6 +597,11 @@
         ctx.font = `${cs.fontWeight} ${parseFloat(cs.fontSize) * k}px Arial,Helvetica,sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
         if (!emo) { ctx.lineWidth = 3 * k; ctx.strokeStyle = "#fff"; ctx.lineJoin = "round"; ctx.strokeText(x.textContent.trim(), cx, cy); }
         ctx.fillStyle = cs.color || "#111"; ctx.fillText(x.textContent.trim(), cx, cy); } }
+    return {cv, ctx, k, HEAD};
+  }
+  async function captura(T = {}){
+    if (X?.hoja) return capturaHoja(T);
+    const {cv, ctx, k, HEAD} = await vista(58), F = (px, w = 400) => `${w} ${px * k}px Arial,Helvetica,sans-serif`;
     // header
     ctx.fillStyle = "#c8102e"; ctx.fillRect(0, 0, cv.width, HEAD); ctx.fillStyle = "#0b2a5b"; ctx.fillRect(0, HEAD - 3 * k, cv.width, 3 * k);
     try { const lg = await cargarImg("emblema-cr-tolima.jpg"); ctx.fillStyle = "#fff"; ctx.fillRect(8 * k, 6 * k, 43 * k, 43 * k); ctx.drawImage(lg, 9 * k, 7 * k, 41 * k, 41 * k); } catch {}
@@ -617,12 +636,6 @@
         ctx.fillStyle = g; ctx.fillRect(gx, y + 15 * k, gw, 8 * k); ctx.fillStyle = "#555"; ctx.font = F(9.5);
         RAMP.forEach((c, i) => { ctx.textAlign = i ? i === RAMP.length - 1 ? "right" : "center" : "left"; ctx.fillText(c[0] + (i === RAMP.length - 1 ? "+" : "") + " m", gx + gw * i / (RAMP.length - 1), y + 34 * k); }); ctx.textAlign = "left"; }
     }
-    // location map at a larger scale (Monitoreo de incendios: X.ubic draws it), bottom right
-    if (T.ubic && X?.ubic) { try { const iw = Math.round(230 * k), ih = Math.round(170 * k), c = m.getCenter(), u = await X.ubic(c.lat, c.lng, iw, ih);
-      const ix = cv.width - iw - 10 * k, iy = cv.height - ih - 26 * k;
-      ctx.fillStyle = "#fff"; ctx.fillRect(ix - 3 * k, iy - 18 * k, iw + 6 * k, ih + 21 * k); ctx.drawImage(u, ix, iy, iw, ih);
-      ctx.strokeStyle = "#111"; ctx.lineWidth = 1 * k; ctx.strokeRect(ix, iy, iw, ih);
-      ctx.fillStyle = "#c8102e"; ctx.font = F(10, 700); ctx.textAlign = "left"; ctx.fillText("UBICACIÓN", ix, iy - 5 * k); } catch (e) { console.warn(e); } }
     // caption: when it was taken and the source (written by the user in the preview)
     if (T.pie) { ctx.font = F(10.5, 600); ctx.textAlign = "left"; const pw = Math.min(ctx.measureText(T.pie).width, cv.width * .6);
       ctx.fillStyle = "#ffffffe6"; ctx.fillRect(0, cv.height - 34 * k, pw + 20 * k, 17 * k); ctx.fillStyle = "#111"; ctx.fillText(T.pie, 10 * k, cv.height - 21.5 * k, cv.width * .6); }

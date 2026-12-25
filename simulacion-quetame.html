@@ -13,6 +13,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<script src="acceso.js?v=1" data-pagina="simulacion" data-nombre="🎬 Simulación"></script>
 <link rel="stylesheet" href="vendor/maplibre-gl-5.24.1/maplibre-gl.css">
 <!--
   🌊 Simulación de la avenida torrencial de Quetame, 17 jul 2023. Code and texts: simulacion-quetame.js.
@@ -148,6 +149,7 @@ details ul,details ol{padding-left:18px;margin:6px 0;font-size:13px}
   <h1>🎬 Simulación</h1>
   <nav class="evs" aria-label="Eventos">
     <a href="simulacion.html">🌊 Combeima 2021</a>
+    <a href="simulacion-mocoa.html">🌊 Mocoa 2017</a>
     <a href="simulacion-quetame.html" aria-current="page">🌊 Quetame 2023</a>
     <a href="simulacion-monteria.html">🌊 Montería 2026</a>
     <a href="simulacion-incendio.html?ev=natagaima-2024">🔥 Natagaima 2024</a>
@@ -190,7 +192,12 @@ details ul,details ol{padding-left:18px;margin:6px 0;font-size:13px}
     <section class="capas"><h2>Capas</h2>
       <label><input type="checkbox" id="cAgua" checked><span>🌊 Zona inundada</span></label>
       <label><input type="checkbox" id="cDanos" checked><span>🏚️ Daños<small>edificios, vías y puentes; toman color cuando llega el flujo</small></span></label>
-      <label><input type="checkbox" id="cNubes" checked><span>☁️ Nubes GOES-16 (cada 10 min)<small>gris = nubes bajas y medias; azul y verde = más altas y frías. Cada píxel mide unos 2 km: de cerca se ve como un velo</small></span></label>
+      <label><input type="checkbox" id="cNub" checked><span>☁️ Nubes en 3D<small>Altura de la cima de las nubes, NOAA GOES-16, cada 10 minutos</small></span></label>
+      <span style="display:flex;gap:8px;align-items:center;font-size:12px;padding:2px 0 4px 24px">Transparentes<input type="range" id="nubD" min="15" max="100" value="47" style="flex:1;min-width:60px" aria-label="Densidad de las nubes en 3D">Densas</span>
+      <label style="display:flex;gap:8px;align-items:center;font-size:12px;padding:2px 0 4px 24px"><input type="checkbox" id="nubC" style="width:auto;margin:0">Color según la altura</label><div id="nubL" style="padding:0 0 6px 24px" hidden></div>
+      <p class="hint" id="nubH" style="margin:0 0 6px"></p>
+      <div id="lluvias"></div>
+      <label><input type="checkbox" id="cNubes"><span>🛰️ Infrarrojo GOES-16 (cada 10 min)<small>Temperatura de las nubes. Gris = bajas y medias; azul y verde = más altas y frías. No mide la lluvia</small></span></label>
       <label><input type="checkbox" id="cRayos" checked><span>⚡ Rayos de los últimos 30 min (GOES-16)</span></label>
       <label><input type="checkbox" id="cEst" checked><span>🌧️ Estaciones IDEAM<small>lluvia de las últimas 3 horas y nivel del río</small></span></label>
       <div style="margin-top:8px">Imagen Sentinel-2<br><span class="seg" id="s2" style="margin-top:5px"><button type="button" data-s="" class="on">No</button><button type="button" data-s="antes">Antes</button><button type="button" data-s="despues">Después</button></span><p class="hint" id="s2h"></p></div>
@@ -201,8 +208,12 @@ details ul,details ol{padding-left:18px;margin:6px 0;font-size:13px}
 </div>
 <dialog id="foto" aria-label="Imagen ampliada"><img alt=""><button class="btn" type="button">Cerrar</button><p></p></dialog>
 <script src="vendor/maplibre-gl-5.24.1/maplibre-gl.js"></script>
-<script src="relieve.js?v=1"></script>
-<script src="simulacion-mapa.js?v=2"></script>
-<script src="simulacion-quetame.js?v=4"></script>
+<script src="relieve.js?v=3"></script>
+<script src="simulacion-mapa.js?v=3"></script>
+<script src="goes-productos.js?v=9"></script>
+<script src="nubes3d.js?v=3"></script>
+<script src="gotas3d.js?v=2"></script>
+<script src="simulacion-nubes.js?v=2"></script>
+<script src="simulacion-quetame.js?v=6"></script>
 </body>
 </html>

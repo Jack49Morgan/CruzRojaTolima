@@ -1,6 +1,6 @@
 -- SAT Tolima: página 🔑 Permisos (permisos.html). SOLO Jack la puede abrir.
 -- Desde allí se cambian los permisos de las cuentas (Administrador, Calendario, Mapas, Vehículos, Historial de alertas,
--- Análisis, Vigías, Convocatorias, Permisos, bloquear la cuenta) y la lista de voluntarios (activo, roles, cuenta vinculada).
+-- Análisis, Vigías, Convocatorias, las páginas en prueba, Permisos, bloquear la cuenta) y la lista de voluntarios (activo, roles, cuenta vinculada).
 -- Volver a correrlo NO quita ni devuelve permisos ya cambiados: cada lista nueva se llena una sola vez, la primera vez.
 -- Requiere ubicaciones.sql (public.admins), analisis.sql (public.analistas), vigias.sql (public.vigias_acceso)
 -- y calendario-personas.sql (public.personas). Si alguno no se ha corrido, esta página lo dice y sigue con lo demás.
@@ -83,6 +83,9 @@ do $$ begin
   end if;
 end $$;
 
+-- Páginas y capas EN PRUEBA (24-12-2026): simulacion, aguas, nino, machin, sismos, ubicar, pronosticos, calor, vivo, ortofotos.
+-- No se llena ninguna lista: las ve solo el administrador principal (public.permisos_admin) hasta que se le den a una cuenta.
+
 create or replace function public.puede_pagina(p text) returns boolean
 language sql stable security definer set search_path = public as $$
   select exists (select 1 from public.acceso_paginas where user_id = auth.uid() and pagina = p);
@@ -156,7 +159,7 @@ drop function if exists public.permisos_cuentas();
 create or replace function public.permisos_cuentas() returns table (
   user_id uuid, email text, nombre text, creado timestamptz, ultimo_ingreso timestamptz, confirmado boolean,
   admin boolean, calendario boolean, mapas boolean, vehiculos boolean, historial boolean,
-  analisis boolean, vigias boolean, convocatorias boolean, permisos boolean, bloqueado boolean)
+  analisis boolean, vigias boolean, convocatorias boolean, permisos boolean, bloqueado boolean, paginas text[])
 language plpgsql stable security definer set search_path = public, auth as $$
 declare has_an boolean := to_regclass('public.analistas') is not null;
         has_vg boolean := to_regclass('public.vigias_acceso') is not null;
@@ -173,7 +176,8 @@ begin
       exists (select 1 from public.acceso_paginas x where x.user_id = u.id and x.pagina = 'historial'),
       %s, %s, %s,
       exists (select 1 from public.permisos_admin x where x.user_id = u.id),
-      coalesce(u.banned_until > now(), false)
+      coalesce(u.banned_until > now(), false),
+      array(select x.pagina from public.acceso_paginas x where x.user_id = u.id)
     from auth.users u
     where u.deleted_at is null
     order by u.email $q$,
@@ -186,6 +190,7 @@ revoke all on function public.permisos_cuentas() from public, anon;
 grant execute on function public.permisos_cuentas() to authenticated;
 
 -- 2. Dar o quitar un permiso. permiso: admin | calendario | mapas | vehiculos | historial | analisis | vigias | convocatorias | permisos | bloqueado
+--    y las páginas en prueba: simulacion | aguas | nino | machin | sismos | ubicar | pronosticos | calor | vivo | ortofotos
 create or replace function public.permisos_cambiar(cuenta uuid, permiso text, valor boolean) returns void
 language plpgsql security definer set search_path = public, auth as $$
 declare t text;
@@ -198,7 +203,8 @@ begin
     update auth.users set banned_until = case when valor then 'infinity'::timestamptz else null end where id = cuenta;
     return;
   end if;
-  if permiso in ('mapas', 'vehiculos', 'historial') then
+  if permiso in ('mapas', 'vehiculos', 'historial',
+                 'simulacion', 'aguas', 'nino', 'machin', 'sismos', 'ubicar', 'pronosticos', 'calor', 'vivo', 'ortofotos') then
     if valor then insert into public.acceso_paginas (user_id, pagina) values (cuenta, permiso) on conflict do nothing;
     else delete from public.acceso_paginas where user_id = cuenta and pagina = permiso; end if;
     return;
