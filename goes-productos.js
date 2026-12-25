@@ -77,7 +77,7 @@
     const k = t + "/" + p;
     if (idx.cache.has(k)) return idx.cache.get(k);
     const job = (async () => {
-      const r = await fetch(idx.path(t, p)); if (!r.ok) return null;
+      const r = await (GoesProd.traer || fetch)(idx.path(t, p)); if (!r.ok) return null;   // traer: the page's own store (visor-teselas.js)
       const bm = await createImageBitmap(await r.blob(), {colorSpaceConversion:"none", premultiplyAlpha:"none"});
       const cv = document.createElement("canvas"); cv.width = idx.nx; cv.height = idx.ny;
       const cx = cv.getContext("2d", {willReadFrequently:true}); cx.drawImage(bm, 0, 0);
