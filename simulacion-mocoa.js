@@ -20,7 +20,8 @@ const VISTAS = {
   miguel:{n:"San Miguel", c:[-76.6585, 1.1585], z:15, b:-24, p:58},
   ciudad:{n:"Mocoa", c:[-76.6525, 1.1535], z:13.7, b:-22, p:52},
   danos:{n:"Daños", c:[-76.6565, 1.156], z:14.4, b:0, p:30}};
-const BLOQUE = {c:[-76.667, 1.166], z:11.7, b:-18, p:52};
+const suelto0 = SimMapa.pedido(true);   // it opens as a block, without the surroundings
+const BLOQUE = {c:[-76.671, 1.16], z:11.45, b:-18, p:52};
 const DAN = {1:["#e31a1c", "Edificios destruidos o arrastrados"], 0:["#ffd92f", "Edificios con daño severo"]}, SIN = "#e9e4da";
 const LUG = [["Mocoa", ...CENTRO, "g"], ["Pasto", -77.2811, 1.2136, "g"], ["Puerto Asís", -76.4979, .5052], ["Villagarzón", -76.6164, 1.0294], ["Pitalito", -76.0493, 1.8537], ["Quebrada Taruca", -76.6655, 1.1745, "r"], ["Río Sangoyaco", -76.6705, 1.1585, "r"], ["Río Mulato", -76.6674, 1.145, "r"], ["Río Mocoa", -76.6434, 1.1647, "r"]];
 // barrios: position of their labels on the UNOSAT map of 4 April
@@ -270,7 +271,7 @@ const LAMINAS = () => [[7, [-81, -3, -72, 5]], [10, [-77.4, .5, -75.9, 1.9], 6],
 const LIM = [-78.5, -.6, -74.8, 2.9];
 function mapa(laminas, corte){
   const T = SimMapa.fuente(13), op = ["interpolate", ["linear"], ["zoom"], 9, .62, 11.5, .42, 13.2, 0];
-  m = new maplibregl.Map({container:"map", style:{version:8, sources:{sat:{type:"raster", tiles:SimMapa.cuadros(false), tileSize:256, maxzoom:17, attribution:"Imágenes © Esri, Vantor, Earthstar Geographics"}, dem:T, som:T,
+  m = new maplibregl.Map({container:"map", style:{version:8, sources:{sat:{type:"raster", tiles:SimMapa.cuadros(suelto0), tileSize:256, maxzoom:17, attribution:"Imágenes © Esri, Vantor, Earthstar Geographics"}, dem:T, som:T,
       antes:{type:"image", url:DIR + "antes.webp" + VER, coordinates:caja(S2.o)}, despues:{type:"image", url:DIR + "despues.webp" + VER, coordinates:caja(S2.o)},
       nubes:{type:"image", url:urlN(G.f[0]), coordinates:caja(G.bounds)}, lluvia:{type:"image", url:urlL(L.f[0]), coordinates:caja(L.bounds)}, abr4:{type:"geojson", data:ZN.abr4}, abr10:{type:"geojson", data:ZN.abr10}},
     layers:[{id:"fondo", type:"background", paint:{"background-color":SimMapa.TIERRA}}, {id:"sat", type:"raster", source:"sat", paint:{"raster-fade-duration":200, "raster-saturation":-.12}},
@@ -279,7 +280,7 @@ function mapa(laminas, corte){
       ...[["abr4", "#3f8fe0"], ["abr10", "#e88a2c"]].flatMap(([id, c]) => [{id, type:"fill", source:id, layout:{visibility:"none"}, paint:{"fill-color":c, "fill-opacity":.6}}, {id:id + "-l", type:"line", source:id, layout:{visibility:"none"}, paint:{"line-color":"#fff", "line-width":1.2, "line-opacity":.85}}]),
       {id:"lluvia", type:"raster", source:"lluvia", layout:{visibility:"none"}, paint:{"raster-fade-duration":0, "raster-resampling":"nearest", "raster-opacity":op}},
       {id:"nubes", type:"raster", source:"nubes", paint:{"raster-fade-duration":0, "raster-resampling":"linear", "raster-opacity":op}}], terrain:{source:"dem", exaggeration:1}},
-    ...pose(VISTAS.region), maxPitch:78, minZoom:7.5, maxZoom:17.5, maxBounds:[[LIM[0], LIM[1]], [LIM[2], LIM[3]]], cancelPendingTileRequestsWhileZooming:false, attributionControl:{compact:true}, fadeDuration:0, pixelRatio:Math.min(devicePixelRatio || 1, MOVIL() ? 1.5 : 2)});
+    ...pose(suelto0 ? BLOQUE : VISTAS.region), maxPitch:78, minZoom:7.5, maxZoom:17.5, maxBounds:[[LIM[0], LIM[1]], [LIM[2], LIM[3]]], cancelPendingTileRequestsWhileZooming:false, attributionControl:{compact:true}, fadeDuration:0, pixelRatio:Math.min(devicePixelRatio || 1, MOVIL() ? 1.5 : 2)});
   const vestido = SimMapa.vestir(m, {c:corte, laminas, sobre:"sat", pintura:{"raster-saturation":-.12}});
   window.simQ = {m, ir, get t(){ return t; }, ponCine, pausa:() => reproducir(false), objetivo, pose};   // tests / console
   m.addControl(new maplibregl.NavigationControl({visualizePitch:true}), "top-right"); m.addControl(new maplibregl.ScaleControl({unit:"metric"}), "bottom-right");
@@ -289,7 +290,7 @@ function mapa(laminas, corte){
   for (const c of [ACU, PEP]) { const e = I.est[c], el = document.createElement("div"); el.className = "est"; marcas[c] = new maplibregl.Marker({element:el, anchor:"top", offset:[0, 2], opacityWhenCovered:.9}).setLngLat([e.lon, e.lat]).addTo(m); SimMapa.marca(marcas[c]);
     el.onclick = ev => { ev.stopPropagation(); new maplibregl.Popup({maxWidth:"250px"}).setLngLat([e.lon, e.lat]).setHTML(`<b>${esc(e.n)}</b><br>IDEAM ${esc(c)} · ${cuando(t)}<br>Lluvia: ${nf(lluvia(c, t, 60), 1)} mm en 1 hora, ${nf(lluvia(c, t, 180), 1)} en 3 horas, ${nf(lluvia(c, t, 1440), 1)} en 24 horas`).addTo(m); }; }
   for (const ev of ["dragstart", "zoomstart", "rotatestart", "pitchstart"]) m.on(ev, e => { if (e.originalEvent) { ponCine(false); marcarVista(null); } });
-  return vestido.then(() => { m.addLayer(capaAgua); capasDanos(); verCapas(); SimMapa.poner(SimMapa.pedido(false)); SimMapa.quieto(6000).then(() => { const a = $(".maplibregl-ctrl-attrib"); a?.classList.remove("maplibregl-compact-show"); a?.removeAttribute("open"); }); });
+  return vestido.then(() => { m.addLayer(capaAgua); capasDanos(); SimMapa.poner(suelto0); verCapas(); SimMapa.quieto(6000).then(() => { const a = $(".maplibregl-ctrl-attrib"); a?.classList.remove("maplibregl-compact-show"); a?.removeAttribute("open"); }); });
 }
 const verBarrios = () => { const z = m.getZoom(); for (const [el, i] of barrios) el.style.display = capas.bar && z >= (i ? 14 : 13) ? "" : "none"; };
 function verCapas(){ const v = (id, s) => m.setLayoutProperty(id, "visibility", s ? "visible" : "none");   // nothing covers the before/after images or the block alone
@@ -330,9 +331,9 @@ function controles(){
   addEventListener("keydown", e => { if (e.code === "Space" && !/INPUT|SELECT|BUTTON|SUMMARY|A/.test(e.target.tagName)) { e.preventDefault(); reproducir(!play); } });
   $("#vistas").innerHTML = Object.entries(VISTAS).map(([k, v]) => `<button type="button" data-v="${k}">${esc(v.n)}</button>`).join("");
   $("#vistas").onclick = e => { const b = e.target.closest("button"); if (!b) return; ponCine(false); marcarVista(b.dataset.v); m.flyTo({...pose(VISTAS[b.dataset.v]), duration:CALMA ? 0 : 1800}); };
-  for (const [id, k] of [["cDanos", "danos"], ["cDens", "dens"], ["cEst", "est"], ["cBar", "bar"], ["cNubes", "nubes"]]) { const c = $("#" + id); capas[k] = c.checked; c.onchange = () => { capas[k] = c.checked; if (k === "nubes") verCapas(); verBarrios(); pintar(true); }; }
+  for (const [id, k] of [["cDanos", "danos"], ["cDens", "dens"], ["cEst", "est"], ["cBar", "bar"], ["cNubes", "nubes"]]) { const c = $("#" + id); capas[k] = c.checked; c.onchange = () => { capas[k] = c.checked; if (k === "nubes") { if (c.checked && SimMapa.suelto) SimMapa.poner(false); verCapas(); } verBarrios(); pintar(true); }; }
   const elige = (id, f) => $("#" + id).onclick = e => { const b = e.target.closest("button"); if (!b) return; $("#" + id).querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); f(b.dataset.s); verCapas(); pintar(true); };
-  SimNubes.controles($("#lluvias"), {sat:"GOES-16", sinGotas:"No hay: NOAA no publicó la lluvia de GOES-16 para esta fecha", al:() => { if (SimNubes.quiere.cmorph && m.getZoom() > 11.5) { ponCine(false); marcarVista("region"); m.flyTo({...pose(VISTAS.region), duration:CALMA ? 0 : 1500}); } verCapas(); pintar(true); }});
+  SimNubes.controles($("#lluvias"), {sat:"GOES-16", sinGotas:"No hay: NOAA no publicó la lluvia de GOES-16 para esta fecha", al:() => { if (SimNubes.quiere.cmorph && SimMapa.suelto) SimMapa.poner(false); if (SimNubes.quiere.cmorph && m.getZoom() > 11.5) { ponCine(false); marcarVista("region"); m.flyTo({...pose(VISTAS.region), duration:CALMA ? 0 : 1500}); } verCapas(); pintar(true); }});
   elige("agua", s => { capas.agua = s; if (capas.s2) $('#s2 [data-s=""]').click(); if (s.startsWith("abr")) { reproducir(false); ponCine(false); marcarVista("danos"); m.flyTo({...pose(VISTAS.danos), zoom:zv(VISTAS.danos) - .8, duration:CALMA ? 0 : 1500}); } });
   elige("s2", s => { capas.s2 = s; if (s && (m.getZoom() < 12 || m.getZoom() > 14.3)) { ponCine(false); marcarVista("cuencas"); m.flyTo({...pose(VISTAS.cuencas), duration:CALMA ? 0 : 1500}); } });
   $("#verDan").onclick = () => { reproducir(false); ponCine(false); capas.danos = $("#cDanos").checked = true; if (capas.s2) $('#s2 [data-s=""]').click(); if (t < K.fin) ir(720); marcarVista("danos"); pintar(true); m.flyTo({...pose(VISTAS.danos), duration:CALMA ? 0 : 1800}); if (MOVIL()) $(".mapwrap").scrollIntoView({behavior:"smooth"}); };

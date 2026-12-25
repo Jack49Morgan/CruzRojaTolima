@@ -101,6 +101,7 @@ ol.bit li.fut button{opacity:.45}
 ol.bit li.cur button{background:#fff3e6;box-shadow:0 0 0 6px #fff3e6;border-radius:2px}
 ol.bit .src{display:block;margin:-3px 0 8px 100px;font-size:12px}
 .capas label{display:flex;gap:8px;align-items:flex-start;padding:4px 0;cursor:pointer}
+.capas .calor{width:1.15em;height:1.15em;vertical-align:-.2em}
 .capas small{display:block;color:var(--muted)}
 .seg{display:inline-flex;border:1px solid #c9ced6;border-radius:8px;overflow:hidden}
 .seg button{border:0;background:#fff;padding:5px 11px;cursor:pointer;font-weight:600;font-size:13px}
@@ -180,10 +181,10 @@ details ul,details ol{padding-left:18px;margin:6px 0;font-size:13px}
     <section><h2>Cronología</h2><ol class="bit" id="bit"></ol></section>
     <section class="capas"><h2>Capas</h2>
       <label><input type="checkbox" disabled><span>☁️ Nubes en 3D<small>No hay: en marzo de 2017 GOES-16 estaba en pruebas y NOAA no publicó la altura de las nubes. Se ven en el suelo, con el infrarrojo</small></span></label>
-      <label><input type="checkbox" id="cNubes" checked><span>🛰️ Infrarrojo GOES-16<small>Cada 15 minutos. Gris: nubes bajas y medias. Azul, verde, amarillo y rojo: cada vez más altas y frías. No mide la lluvia. Se borra al acercar el mapa</small></span></label>
+      <label><input type="checkbox" id="cNubes" checked><span>🛰️ Infrarrojo GOES-16<small>Cada 15 minutos. Gris: nubes bajas y medias. Azul, verde, amarillo y rojo: cada vez más altas y frías. No mide la lluvia. Se borra al acercar el mapa y no se dibuja con «Quitar alrededores»</small></span></label>
       <div id="lluvias"></div>
       <label><input type="checkbox" id="cDanos" checked><span>🏚️ Edificios dañados<small>toman color cuando llega el flujo. Desde lejos se dibujan más grandes para que se vean</small></span></label>
-      <label><input type="checkbox" id="cDens"><span>🔥 Dónde se concentran los daños</span></label>
+      <label><input type="checkbox" id="cDens"><span><svg class="calor" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="8.5" fill="#ffeda0"/><circle cx="9" cy="9" r="6.4" fill="#feb24c"/><circle cx="9" cy="9" r="4.2" fill="#f03b20"/><circle cx="9" cy="9" r="2" fill="#7a0177"/></svg> Dónde se concentran los daños</span></label>
       <label><input type="checkbox" id="cEst" checked><span>🌧️ Estaciones IDEAM<small>lluvia de las últimas 3 horas</small></span></label>
       <label><input type="checkbox" id="cBar" checked><span>🏘️ Barrios</span></label>
       <div style="margin-top:8px">Imagen Sentinel-2<br><span class="seg" id="s2" style="margin-top:5px"><button type="button" data-s="" class="on">No</button><button type="button" data-s="antes">Antes</button><button type="button" data-s="despues">Después</button></span><p class="hint" id="s2h"></p></div>
@@ -196,6 +197,6 @@ details ul,details ol{padding-left:18px;margin:6px 0;font-size:13px}
 <script src="relieve.js?v=3"></script>
 <script src="simulacion-mapa.js?v=3"></script>
 <script src="simulacion-nubes.js?v=2"></script>
-<script src="simulacion-mocoa.js?v=2"></script>
+<script src="simulacion-mocoa.js?v=3"></script>
 </body>
 </html>
