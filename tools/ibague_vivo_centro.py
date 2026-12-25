@@ -217,11 +217,31 @@ if cand:
         EXTRA.append((caja_uv(px_ + ux * .8, py_ + uy * .8, 1.5, .08, ang_a), 7.6, 8.6, fl, fl))
     print("alcaldía", round(al["Q"].area), "m²", round(al["h"], 1), "m", file=sys.stderr)
 
+# --- named buildings round the plaza, painted like their photos on Wikimedia Commons (camera positions, so the building is
+# the one within ~30 m with the right height). Colours are the baker's paints (ibague_vivo_bloques.py PINTURAS), so the
+# shader adds their details: ochre = grey plinth, red frames, white cornices; white = plinth and shutters; brick = slab edges.
+OCRE, BLANCO, LADRILLO, CONCRETO, CREMA = [237, 204, 133], [242, 240, 232], [163, 92, 64], [181, 179, 171], [235, 222, 189]
+NOMBRADOS = [  # lon, lat, radius m, min/max height m, paint, photo
+    (-75.244239, 4.443897, 32, 4, 14, OCRE, "Conservatorioalbertocastilla2.jpg: Conservatorio del Tolima, ochre, grey-blue plinth, red frames"),
+    (-75.244264, 4.443322, 30, 4, 14, OCRE, "Conservatorioalbertocastilla3.jpg: Conservatorio, the side on the plazoleta"),
+    (-75.242745, 4.444119, 26, 8, 18, BLANCO, "Colegiotolimenseibague.jpg: white modernist block, ribbon windows"),
+    (-75.243940, 4.444461, 26, 6, 16, OCRE, "Palaciojusticiaibague.jpg: Palacio de Justicia, sand-ochre art deco"),
+    (-75.243940, 4.444461, 40, 25, 60, CREMA, "Palaciojusticiaibague.jpg: the tall cream slab with vertical fins behind it"),
+    (-75.242792, 4.444169, 22, 3, 10, CONCRETO, "Casageometriaibague.jpg: raw concrete, two floors"),
+    (-75.243942, 4.445503, 22, 2, 8, BLANCO, "Casashalomibague.jpg: whitewashed colonial house, brick plinth, red doors"),
+    (-75.243403, 4.443253, 24, 8, 20, LADRILLO, "PXL_20210501_143102718.jpg: brick block with grey columns"),
+]
+for lon, lat, rad, h0, h1, col, _foto in NOMBRADOS:
+    nu, nv = uv(lon, lat)
+    for p in partes:
+        if h0 <= p["h"] <= h1 and p["Q"].area > 40 and p["Q"].distance(shapely.Point(nu, nv)) < rad:
+            p["wall"] = np.array(col, float); p["pint"] = True
+
 ROT_CALLE = 0.   # the grid is already rotated to the streets
 # --- Catedral Primada (plus code 67P6CQV5+V2, east side of the plaza): white with grey bases, a gold dome on the tower
 cu_, cv_ = uv(-75.24244, 4.44469)
 cat = [p for p in partes if math.hypot(p["Q"].centroid.x - cu_, p["Q"].centroid.y - cv_) < 28]
-for p in cat: p["wall"] = np.array([242, 240, 234.]); p["pint"] = True
+for p in cat: p["wall"] = np.array([214, 214, 210.]); p["pint"] = True   # light grey body, white ornaments (Catedralibague.jpg)
 if cat:
     torre = max(cat, key=lambda p: p["h"])
     tc = torre["Q"].centroid; r_ = min(3.2, math.sqrt(torre["Q"].area) / 2)
