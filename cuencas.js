@@ -428,6 +428,7 @@ function ml(m, host, opts = {}){
     const q = [[e.point.x - 7, e.point.y - 7], [e.point.x + 7, e.point.y + 7]];   // thin lines: a few pixels around the tap
     const fs = m.queryRenderedFeatures(q, {layers:["cu-dr1", "cu-dr2", "cu-rios"].filter(id => m.getLayer(id))}).filter(Boolean)
       .sort((a, b) => (a.properties.n ? 0 : 1) - (b.properties.n ? 0 : 1));
+    if (opts.rio && (fs.length || opts.enRio?.())) { if (opts.ocupado?.(e)) return; pop?.remove(); opts.rio(e, fs); return; }   // Visor de lluvia: «¿A dónde va esta agua?» (rio-abajo.js)
     const {lng:x, lat:y} = e.lngLat; let pom = pomcaEn(I, x, y); if (pom && apagada(pom.properties.nom)) pom = null;
     let html = null;
     if (fs.length) html = htmlRio({properties:fs[0].properties});
