@@ -2,6 +2,7 @@ name: Guardar pronósticos y lluvia medida
 # For 🔮 Pronósticos (pronosticos.html). tools/pronosticos.py saves the forecast of every model before the rain day starts
 # (07:00 Colombia), IDEAM's forecast after it is published (12:30 to 13:30) and the rain the stations measured.
 # tools/horas_ideam.py writes horas-ideam.json, IDEAM's hourly forecast for the tablero.
+# tools/clima_ideam.py writes clima-ideam.json, IDEAM's climate prediction for the coming months (Visor de lluvia 3D).
 # The files live on the branch datos-pronosticos, with normal commits: historia.json cannot be downloaded again
 # (nobody serves yesterday's forecasts), so it is never force-pushed.
 on:
@@ -21,6 +22,7 @@ on:
       - .github/workflows/pronosticos.yml
       - tools/pronosticos.py
       - tools/horas_ideam.py
+      - tools/clima_ideam.py
       - data/pronosticos-rejillas.json
       - data/horas-ideam-lugares.json
 permissions:
@@ -52,6 +54,10 @@ jobs:
         timeout-minutes: 12
         continue-on-error: true      # the scoreboard below cannot wait: a morning without its forecast is lost
       - run: python3 tools/pronosticos.py /tmp/pub
+      - name: Predicción climática del IDEAM, meses por venir (Visor de lluvia)
+        run: pip install -q netCDF4 && python3 tools/clima_ideam.py /tmp/pub
+        timeout-minutes: 8
+        continue-on-error: true
       - run: |
           cd /tmp/pub
           git add ./*.json

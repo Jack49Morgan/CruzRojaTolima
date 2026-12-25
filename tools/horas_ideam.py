@@ -21,7 +21,7 @@ VARS = {"t": ("temp", "TEMP1H"), "mm": ("prec", "PREC1H"), "h": ("humedad", "RH1
         "v": ("viento", "VIENTO1H"), "u": ("UH", "U1H"), "w": ("VH", "V1H")}
 HORAS, GRADO = 168, .0065                         # °C per metre
 LUGARES = os.path.join(P.RAIZ, "data/horas-ideam-lugares.json")      # {town: [lat, lon, height, mean height of its cell]}
-CAJA, HORAS_MAPA = (-76.3, 2.7, -73.8, 5.5), 120      # west, south, east, north and hours of the rain map
+CAJA, HORAS_MAPA = (-76.3, 2.7, -73.8, 5.5), 167      # west, south, east, north and hours of the rain map
 X0, Y0, D = -85.38615, 15.7489, .0903             # corner and cell of the grid; checked against every download
 
 
@@ -119,7 +119,8 @@ def main(carpeta):
 
 def guardar_mapa(carpeta):
     ruta, hoy = os.path.join(carpeta, "lluvia-ideam.json"), dt.datetime.now(P.CO).date()
-    tengo = P.leer(ruta, {}).get("corrida", "")
+    viejo = P.leer(ruta, {})
+    tengo = viejo.get("corrida", "") if viejo.get("horas") == HORAS_MAPA else ""
     for dia in (hoy, hoy - dt.timedelta(days=1)):
         if tengo >= dia.isoformat():
             print(f"Mapa de lluvia: ya está la corrida del {tengo}"); return

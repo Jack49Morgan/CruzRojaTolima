@@ -213,5 +213,5 @@ function botones({ev, titulo, en, estado, alQuitar}){
 // barra de la pantalla de carga
 function carga(e){ e.insertAdjacentHTML("beforeend", '<span class="pc"><i></i></span>'); const i = e.querySelector(".pc i"); dice = v => i.style.width = Math.round(v * 100) + "%"; }
 
-return {solo, params, pedido:q => params.has("bloque") ? params.get("bloque") === "1" : q, corte:c => corte = c, relieve, fuente, cuadros, tesela, paraMapa, foto, vestir, cielo, noche, poner, marca, dentro, visible, alCambiar, quieto, adelantar, botones, carga, alAvanzar:f => dice = f, get suelto(){ return suelto; }, TIERRA};
+return {solo, params, pedido:q => params.has("bloque") ? params.get("bloque") === "1" : q, corte:c => corte = c, relieve, fuente, cuadros, tesela, paraMapa, foto, vestir, cielo, noche, poner, vistaBloque, marca, dentro, visible, alCambiar, quieto, adelantar, botones, carga, alAvanzar:f => dice = f, get suelto(){ return suelto; }, TIERRA};
 })();
