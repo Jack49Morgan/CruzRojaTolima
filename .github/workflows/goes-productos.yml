@@ -5,6 +5,9 @@ name: Productos GOES-19 (topes, altura de nube, fase, agua precipitable, CAPE, r
 # grayscale PNGs + index.json (last 24 h) on the branch "goes-datos" (one commit, replaced each run, so main's history and the Pages
 # deploys are not touched). The tablero reads https://raw.githubusercontent.com/<repo>/goes-datos/index.json.
 #
+# The same loop copies IDEAM's radar pictures (tools/radar_ideam.py, folder radar/, 24 h) and adds up NOAA's rain in the three parts
+# of each cuenca (tools/lluvia_cuencas.py, folder cuencas/, one file per month; the closed months are in data/lluvia-cuencas).
+#
 # GitHub's own schedule fires about twice a day here, so each run stays alive for about 5 h 40 min and then starts the
 # next run itself (same pattern as focos-firms.yml and fews-niveles.yml). The hourly schedule only restarts the chain
 # if it ever breaks. Public repository: Actions minutes are free.
@@ -17,6 +20,10 @@ on:
     paths:
       - .github/workflows/goes-productos.yml
       - tools/goes_productos.py
+      - tools/lluvia_cuencas.py
+      - tools/radar_ideam.py
+      - tools/radar/**
+      - data/lluvia-cuencas/partes.*
 permissions:
   contents: write
   actions: write
@@ -30,7 +37,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Instalar lector de NetCDF
-        run: pip install --quiet netCDF4 numpy pillow
+        run: pip install --quiet netCDF4 numpy pillow h5py urllib3
       - name: Leer GOES-19 cada 5 minutos y publicar en la rama goes-datos
         env:
           TOKEN: ${{ github.token }}
@@ -45,6 +52,9 @@ jobs:
           while [ "$(date +%s)" -lt "$END" ]; do
             if python3 tools/goes_productos.py live "$W" > "$RUNNER_TEMP/log.txt" 2>&1; then
               tail -1 "$RUNNER_TEMP/log.txt"
+              # IDEAM's radar and the rain of each cuenca (Visor de lluvia 3D); if one fails, the rest is still published
+              timeout 120 python3 tools/radar_ideam.py "$W" 2>&1 | tail -4 || true
+              timeout 240 python3 tools/lluvia_cuencas.py "$W/cuencas" 2>&1 | tail -3 || true
               ( cd "$W" && rm -rf .git && git init -q -b goes-datos \
                 && git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" add -A \
                 && git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Productos GOES-19 $(date -u +%FT%RZ)" \
