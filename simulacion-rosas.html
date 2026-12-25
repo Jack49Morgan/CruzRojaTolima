@@ -183,7 +183,7 @@ details ul,details ol{padding-left:18px;margin:6px 0;font-size:13px}
       <canvas class="gp" id="ca" style="margin-top:4px" role="img" aria-label="Lluvia diaria por satélite del 1 de diciembre al 18 de enero"></canvas><p class="hint" id="llh"></p></section>
     <section><h2>Cronología</h2><ol class="bit" id="bit"></ol></section>
     <section class="capas"><h2>Capas</h2>
-      <label><input type="checkbox" id="cDanos" checked><span>🏚️ Edificios y vías destruidos<small>toman color cuando llega el movimiento. Desde lejos se dibujan más grandes para que se vean</small></span></label>
+      <label><input type="checkbox" id="cDanos" checked><span>🏚️ Edificios y vías destruidos<small>toman color cuando ya están dentro del terreno que se movió. Desde lejos se dibujan más grandes para que se vean</small></span></label>
       <label><input type="checkbox" id="cVia" checked><span>🛣️ Vía Panamericana<small>el trazado anterior al deslizamiento</small></span></label>
       <label><input type="checkbox" id="cVer" checked><span>🏘️ Veredas<small>toque el nombre para ver los hogares afectados</small></span></label>
       <label><input type="checkbox" id="cNub" checked><span>☁️ Nubes en 3D<small>Altura de la cima de las nubes, NOAA GOES-16, cada hora. Se borran al acercar el mapa</small></span></label>
@@ -205,6 +205,6 @@ details ul,details ol{padding-left:18px;margin:6px 0;font-size:13px}
 <script src="nubes3d.js?v=3"></script>
 <script src="gotas3d.js?v=2"></script>
 <script src="simulacion-nubes.js?v=2"></script>
-<script src="simulacion-rosas.js?v=2"></script>
+<script src="simulacion-rosas.js?v=3"></script>
 </body>
 </html>
