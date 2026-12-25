@@ -35,8 +35,14 @@ header a{color:var(--red);text-decoration:none;font-weight:600;white-space:nowra
 .main{flex:1;display:flex;min-height:0}
 .mapcol{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0}
 .barra{display:flex;gap:6px 12px;flex-wrap:wrap;align-items:center;padding:8px 12px;background:#fff;border-bottom:1px solid var(--line)}
-/* background around Tolima: a low sun and heat haze, pale so that it doesn't compete with the data (nothing is drawn there, see recorte() in el-nino.js) */
-.mapwrap{position:relative;flex:1;min-height:0;overflow:hidden;background:url(el-nino-calor.svg) center/cover #fdf0d8}
+/* background around Tolima, pale so that it doesn't compete with the data (nothing is drawn there, see recorte() in el-nino.js):
+   sun and heat for El Niño, rain for La Niña, clear sky for neutral, plain while the month has no published phase. cielo() chooses it */
+.mapwrap{position:relative;flex:1;min-height:0;overflow:hidden;background:#eceff1}
+.cielo{position:absolute;inset:0;background-position:center;background-size:cover;opacity:0;transition:opacity .7s}.cielo.on{opacity:1}
+.cielo.N{background-image:url(el-nino-calor.svg)}.cielo.L{background-image:url(el-nino-lluvia.svg);background-position:center top}.cielo.O{background-image:url(el-nino-neutral.svg)}
+@media (prefers-reduced-motion:reduce){.cielo{transition:none}}
+#exp{padding:8px 12px;background:#fff;border-bottom:1px solid var(--line);font-size:13px;line-height:1.4}
+#exp p{margin:0 0 3px;max-width:120ch}#exp ol{margin:2px 0 3px;padding-left:20px}#exp li{margin:1px 0}
 #map{position:absolute;inset:0}
 #side{width:430px;max-width:100%;overflow:auto;background:#fff;border-left:1px solid var(--line);padding:4px 16px 48px}
 section{padding:14px 0;border-bottom:1px solid var(--line)}
@@ -160,7 +166,9 @@ details ul{padding-left:18px;margin:6px 0;font-size:13px}
       <span class="seg" id="epoca" role="group" aria-label="Época del año"></span>
       <span class="seg" id="escala" role="group" aria-label="Meses del SPI"></span>
     </div>
+    <div id="exp" hidden></div>
     <div class="mapwrap">
+      <div class="cielo N"></div><div class="cielo L"></div><div class="cielo O"></div>
       <div id="map"></div>
       <img class="emb" src="emblema-cr-tolima.jpg" alt="Cruz Roja Colombiana, Seccional Tolima" width="220" height="220">
       <div class="reloj" aria-live="polite"><div class="h" id="rh"></div><div class="d" id="rd"></div></div>
@@ -198,6 +206,6 @@ details ul{padding-left:18px;margin:6px 0;font-size:13px}
 <script src="el-nino-calculo.js?v=2"></script>
 <script src="era-agua.js?v=1"></script>
 <script src="capas-tablero.js?v=1"></script>
-<script src="el-nino.js?v=6"></script>
+<script src="el-nino.js?v=7"></script>
 </body>
 </html>
