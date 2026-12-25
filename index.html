@@ -1009,7 +1009,7 @@ const fmtPeople = n => n == null ? "sin dato" : n < 10 ? "menos de 10" : "~" + (
 <script src="ubicaciones.js?v=28"></script>
 <script src="mivehiculo.js?v=7"></script>
 <script src="firms.js?v=12"></script>
-<script src="goes-productos.js?v=9"></script>
+<script src="goes-productos.js?v=10"></script>
 <script src="calor.js?v=4"></script>
 <script src="cuencas.js?v=8"></script>
 <script src="nubes3d.js?v=3"></script>
@@ -4892,7 +4892,8 @@ const INFO = {
   goesprod: ["GOES: productos oficiales de NOAA (GOES-19)",
     `<p>Productos del satélite geoestacionario <b>GOES-19</b> (GOES Este) de NOAA, que mira a Colombia todo el tiempo. Cada 10 minutos se leen del archivo abierto de NOAA en AWS, se recortan al Tolima y se guardan las <b>últimas 24 horas</b>. Cada producto es una capa que se prende o se apaga sola; todas siguen la misma barra de hora (periodo de 3, 6, 12 o 24 h y ▶ para ver el movimiento). Llegan con unos 15 a 25 minutos de retraso.</p>
      <p><b>Se muestran tal como los publica NOAA</b>: la página solo los pasa a una cuadrícula de 0,02° (unos 2 km) y les pone una escala de colores. No calcula ni estima nada por su cuenta.</p>
-     <ul><li><b>☁️ Altura de la cima de las nubes</b> (producto ACHA, píxel de 10 km). NOAA la da en metros; se muestra en km.</li>
+     <ul><li><b>🌧️ Lluvia por satélite cada 10 min</b> (producto Enterprise Rainfall Rate, 2 km, cada 10 min): qué tan fuerte llueve en cada punto, en mm por hora. Sirve para ver dónde está un aguacero y hacia dónde se mueve, también donde no hay estaciones. El satélite no mide la lluvia directamente: NOAA la estima sobre todo por lo fría que está la cima de las nubes, así que puede fallar o correrse unos kilómetros, sobre todo en la montaña y con nubes bajas. Compárela con las estaciones del IDEAM; no sirve sola para dar una alerta.</li>
+     <li><b>☁️ Altura de la cima de las nubes</b> (producto ACHA, píxel de 10 km). NOAA la da en metros; se muestra en km.</li>
      <li><b>☁️ Nubes en 3D</b> (botón «3D» del mapa): la misma altura con más detalle (ACHA2KM, píxel de 2 km), como una superficie sobre el relieve, con la temperatura de la banda 13 encima. La altura se suaviza entre píxeles vecinos, y la textura, los bordes y el espesor son solo dibujo: el satélite no mide la base ni el interior, y las nubes altas tapan las bajas. Al tocar una nube sale el dato exacto de NOAA.</li>
      <li><b>🌧️ Lluvia bajo las nubes en 3D</b> (en la misma vista 3D): tasa de lluvia en mm/h del producto Enterprise Rainfall Rate de NOAA (RRQPE, 2 km, cada 10 min). <b>Real</b>: dónde llueve, qué tan fuerte y a qué hora, según la estimación de NOAA. <b>Dibujo</b>: las gotas, su velocidad, su inclinación y el tramo desde la nube hasta el suelo. Es una estimación desde el satélite, no una medición en el suelo: puede fallar o correrse unos kilómetros, sobre todo en la montaña. Compárela con las estaciones del IDEAM.</li>
      <li><b>❄️ Fase de la cima</b> (producto ACTP, 2 km): agua líquida, agua superenfriada, mixta o hielo.</li>
@@ -4901,7 +4902,7 @@ const INFO = {
      <li><b>🔥 Temperatura de la superficie</b> (producto LST, una imagen por hora, 10 km): suelo, techos y vegetación, no el aire. Solo sin nubes.</li>
      <li><b>⚡ Rayos GLM</b> (producto GLM-L2-LCFA): destellos detectados en los 30 minutos hasta la hora elegida.</li></ul>
      <p>Las capas <b>GeoColor</b> e <b>infrarrojo (banda 13)</b> son las imágenes del mismo satélite que publica NASA GIBS, y <b>rayos GLM en vivo</b> es la del servicio RealEarth (Universidad de Wisconsin), con solo 1 a 3 minutos de retraso.</p>
-     <p>NOAA retiró el 2 de noviembre de 2026 el producto antiguo de tasa de lluvia (RRQPE) y lo reemplazó por el Enterprise Rainfall Rate, que por ahora el tablero solo muestra en la vista 3D. En el mapa 2D, para lluvia use las estaciones del IDEAM y la lluvia satelital IMERG de NASA.</p>
+     <p>NOAA retiró el 2 de noviembre de 2026 el producto antiguo de tasa de lluvia (RRQPE) y lo reemplazó por el Enterprise Rainfall Rate, que es el que se muestra aquí.</p>
      <p>Toque el mapa con una capa encendida para ver todos los valores de NOAA en ese punto.</p>
      <p>Fuente: <a href="https://registry.opendata.aws/noaa-goes/" target="_blank" rel="noopener">NOAA GOES-19 en AWS</a> (ABI-L2 CMIPF, ACHAF, ACTPF, TPWF, DSIF, LSTF; GLM-L2-LCFA) y <a href="https://registry.opendata.aws/noaa-ghe/" target="_blank" rel="noopener">NOAA Enterprise Rain Rate en AWS</a>. Se actualiza cada 5 minutos.</p>`],
   calor: ["Calor: índice de calor",
