@@ -58,6 +58,7 @@ select{border:1px solid #b9c2bf;border-radius:7px;background:#fff;padding:4px 6p
 .ir{display:flex;gap:6px;margin-bottom:12px}.ir select{flex:1;min-width:0;padding:7px 8px}
 .gran{display:flex;align-items:baseline;gap:9px;margin:8px 0 0}.gran b{font:600 40px/1 var(--cond);font-variant-numeric:tabular-nums;white-space:nowrap}
 .tot{display:grid;grid-template-columns:repeat(auto-fit,minmax(52px,1fr));border:1px solid var(--line);border-radius:9px;margin:9px 0;overflow:hidden}.tot div{padding:5px 4px;text-align:center;border-left:1px solid var(--line)}.tot div:first-child{border-left:0}.tot small{display:block;color:var(--muted);font-size:12px}.tot b{font:600 17px/1.2 var(--cond);font-variant-numeric:tabular-nums}
+.barr{height:11px;border-radius:5px;margin:4px 0 1px}.barn{display:flex;justify-content:space-between;font-size:11.5px;line-height:1.25;color:var(--muted)}h4{font-size:13px;margin:8px 0 0}.op input[type=date]{font:inherit;font-size:13px;padding:4px 6px;border:1px solid #b9c2bf;border-radius:7px;background:#fff}
 .graf{position:relative;margin:4px 0}.graf svg{display:block;width:100%;height:auto;overflow:visible}.graf text{font:11.5px var(--sans);fill:var(--muted);font-variant-numeric:tabular-nums}
 .graf .bar{fill:var(--azul)}.graf .z{fill:transparent}.graf .z:hover,.graf .z:focus{fill:#0b2a5b14;outline:0}
 .tip{position:absolute;pointer-events:none;background:#17221f;color:#fff;border-radius:7px;padding:4px 8px;font-size:12.5px;white-space:nowrap;z-index:3;transform:translate(-50%,-100%)}
@@ -99,7 +100,7 @@ dialog{border:0;border-radius:14px;padding:18px 20px;width:min(560px,calc(100vw 
     <div class="mapwrap"><svg width="0" height="0" style="position:absolute" aria-hidden="true"><pattern id="raya" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="#eef1f0"/><path d="M0 0V5" stroke="#b9c2bf" stroke-width="2"/></pattern></svg><div id="cielo"></div><div id="map"></div>
       <div class="flota"><select id="base" aria-label="Mapa base"></select><button type="button" class="b" id="cut">🧊 Quitar alrededores</button><button type="button" class="b" id="norte">⬆ Norte</button><button type="button" class="b" id="marcar" aria-pressed="false" title="Ver la lluvia en un punto del mapa">📍 Marcar un punto</button><button type="button" class="b" id="quitar" hidden>✕ Quitar punto</button><div id="clima" role="status" hidden><span></span><button type="button" class="info" data-i="clima" aria-label="Qué es el fondo">i</button></div></div>
       <div id="aviso" role="status" hidden></div><div id="carga">Cargando el mapa…</div></div>
-    <div class="hojas"><button type="button" class="b" data-h="izq" aria-expanded="false">Capas</button><button type="button" class="b" data-h="der" aria-expanded="false">Lluvia en un punto</button></div>
+    <div class="hojas"><button type="button" class="b" data-h="izq" aria-expanded="false">Capas</button><button type="button" class="b" data-h="der" aria-expanded="false">Punto o cuenca</button></div>
     <div class="barra"><div class="f1"><div id="cuando" aria-live="off">…</div><button type="button" class="b p" id="play">▶ Reproducir</button><button type="button" class="b" id="men"></button><button type="button" class="b" id="mas"></button><button type="button" class="b" id="ya">Ahora</button>
       <select id="vel" aria-label="Velocidad"><option value="2">1 h en 2 s</option><option value="4">1 h en 4 s</option><option value="8">1 h en 8 s</option></select></div>
       <div class="tl"><input type="range" id="tiempo" min="0" max="0" step="1" value="0" aria-label="Hora"><div class="ms"></div></div><div class="f2"><button type="button" class="b" id="act" title="Traer lo más nuevo de NOAA, la NASA y el IDEAM">⟳ Actualizar</button><div id="aldia" role="status"></div></div></div>
@@ -120,6 +121,7 @@ dialog{border:0;border-radius:14px;padding:18px 20px;width:min(560px,calc(100vw 
 <script src="cuencas.js?v=10"></script>
 <script src="visor-teselas.js?v=1"></script>
 <script src="cielo-lluvia.js?v=1"></script>
-<script src="visor-lluvia.js?v=2"></script>
+<script src="lluvia-cuencas.js?v=1"></script>
+<script src="visor-lluvia.js?v=3"></script>
 </body>
 </html>
