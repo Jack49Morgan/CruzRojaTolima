@@ -11,21 +11,16 @@ const trae = f => fetch(f, {cache:"no-cache"}).then(r => { if (!r.ok) throw new 
 
 let ung, par, W = null;
 try {
-  const [l, c, a, g, u, d] = await Promise.all([trae("data/historico-lluvia.json"), trae("data/el-nino/clima.json"), trae("data/analisis/abiertos.json"), trae("data/municipios-tolima.json"), trae("data/historico-eventos.json").catch(() => null), trae("data/el-nino/parcial.json").catch(() => null), EraAgua.load().then(() => { W = EraAgua; }).catch(e => console.warn("agua", e))]);
-  E.preparar(l, c, a, g.geo); ung = u; par = d; var geo = g.geo, puntos = g.puntos;
+  const [l, c, a, g, u, d, f] = await Promise.all([trae("data/historico-lluvia.json"), trae("data/el-nino/clima.json"), trae("data/analisis/abiertos.json"), trae("data/municipios-tolima.json"), trae("data/historico-eventos.json").catch(() => null), trae("data/el-nino/parcial.json").catch(() => null), trae("data/el-nino/fldas.json"), EraAgua.load().then(() => { W = EraAgua; }).catch(e => console.warn("agua", e))]);
+  E.preparar(l, c, a, g.geo, f); ung = u; par = d; var geo = g.geo, puntos = g.puntos;
 } catch (e) { console.error(e); $("#carga").textContent = "No se pudieron cargar los datos. Revise la conexión y vuelva a abrir la página."; return; }
 const M = E.M, ACT = E.EV.find(e => e.abierto) || null, PAS = E.EV.filter(e => !e.abierto);
 const ultimo = v => { for (let i = E.n - 1; i >= 0; i--) if (E.num(v[i])) return i; return -1; };
-const ULT = {lluvia:ultimo(M.Tolima.v), tx:ultimo(M.Tolima.med.tx), hs:ultimo(M.Tolima.med.hs), ndvi:ultimo(M.Tolima.med.ndvi), oni:ultimo(E.oni)};
+const ULT = {lluvia:ultimo(M.Tolima.v), t:ultimo(M.Tolima.med.t), tx:ultimo(M.Tolima.med.tx), hs:ultimo(M.Tolima.med.hs), ndvi:ultimo(M.Tolima.med.ndvi), oni:ultimo(E.oni)};
 // lluvia preliminar de los primeros días del mes que sigue al último completo; cuando llega el mes final deja de mostrarse
 if (par && (+par.mes.slice(0, 4) - E.INI) * 12 + +par.mes.slice(5) - 1 !== ULT.lluvia + 1) par = null;
 const parT = par && `del ${par.del} al ${par.al} de ${MESL[+par.mes.slice(5) - 1]}`, parD = q => { const [a, b] = par.mm[q]; return `${nf(a)} mm; lo normal en esos días son ${nf(b)} mm`; };
 const FN = ACT ? "este El Niño" : "el último El Niño", ACTL = ACT || PAS.at(-1);
-
-// En 2026 ERA5 no recibió la sequía: su propia lluvia de abril a septiembre salió casi normal (2.110 mm; 2.130 en promedio de 2010 a 2025),
-// mientras CHIRPS dio la segunda más baja desde 1981, después de 2015 (537 mm en el Tolima; lo normal son 858). Por eso su suelo y su temperatura de 2026 no se usan para decir cómo va este El Niño;
-// se pueden ver, siempre con este aviso. Revisado el 24 dic 2026 con estaciones del IDEAM (temperatura de junio a septiembre).
-const DUDA = i => E.anio(i) === 2026, AVISO = "En 2026 el modelo ERA5 calculó una lluvia casi normal y no vio la sequía. Su suelo sale más húmedo y su temperatura más fresca que en la realidad: en las estaciones del IDEAM, de junio a septiembre de 2026 hizo más calor que en 2023, y el modelo dice lo contrario.";
 
 // ---------- datos que se pueden ver en el mapa ----------
 // mes y efe: límites entre clases, de lo más seco o caliente a lo contrario; el gris es «cerca de lo normal». En «Efecto de El Niño»
@@ -34,8 +29,9 @@ const CAFE = ["#7a3b0c", "#b5702c", "#e0b981", "#dfe3e6", "#a9cbe8", "#5a97d0", 
 const V = {
   lluvia:{b:"Lluvia", t:"Lluvia frente a lo normal", u:"%", d:0, col:CAFE, mes:[-60, -40, -20, 20, 40, 60], colE:CAFE5, efe:[-25, -15, -10, -6, -2, 2], s:(m, i) => m.x.lluvia[i], f:"CHIRPS, 5,5 km"},
   spi:{b:"SPI", t:"Índice de sequía SPI", u:"", d:1, col:CAFE, mes:[-2, -1.5, -1, 1, 1.5, 2], colE:CAFE5, efe:[-.8, -.6, -.4, -.25, -.1, .1], s:(m, i) => m.spi[spiK][i], f:"calculado con CHIRPS"},
-  tx:{b:"Temperatura", t:"Temperatura máxima frente a lo normal", u:" °C", d:1, col:CALOR, mes:[2, 1, .5, -.5, -1, -2], colE:CALOR5, efe:[1, .8, .6, .4, .2, -.2], inv:true, s:(m, i) => m.x.tx[i], f:"ERA5-Land, 9 km"},
-  hs:{b:"Humedad del suelo", t:"Humedad del suelo frente a lo normal", u:"%", d:0, col:CAFE, mes:[-20, -12, -5, 5, 12, 20], colE:CAFE5, efe:[-8, -6, -4, -2, -1, 1], s:(m, i) => m.x.hs[i], f:"ERA5-Land, 0 a 100 cm, 9 km"},
+  t:{b:"Temp. media", t:"Temperatura media frente a lo normal", u:" °C", d:1, col:CALOR, mes:[2, 1, .5, -.5, -1, -2], colE:CALOR5, efe:[1, .8, .6, .4, .2, -.2], inv:true, s:(m, i) => m.x.t[i], f:"FLDAS (NASA), 11 km"},
+  tx:{b:"Temp. máxima", t:"Temperatura máxima frente a lo normal", u:" °C", d:1, col:CALOR, mes:[2, 1, .5, -.5, -1, -2], colE:CALOR5, efe:[1, .8, .6, .4, .2, -.2], inv:true, s:(m, i) => m.x.tx[i], f:"ERA5-Land, 9 km"},
+  hs:{b:"Humedad del suelo", t:"Humedad del suelo frente a lo normal", u:"%", d:0, col:CAFE, mes:[-20, -12, -5, 5, 12, 20], colE:CAFE5, efe:[-8, -6, -4, -2, -1, 1], s:(m, i) => m.x.hs[i], f:"FLDAS (NASA), 0 a 100 cm, 11 km"},
   ndvi:{b:"NDVI", t:"Verdor de las plantas (NDVI) frente a lo normal", u:"%", d:0, col:VERDE, mes:[-12, -8, -4, 4, 8, 12], colE:VERDE5, efe:[-8, -6, -4, -2, -1, 1], s:(m, i) => m.x.ndvi[i], f:"NOAA VIIRS, 5,5 km"}};
 const EPT = {todo:"Todo el año", def:"Dic a feb", mam:"Mar a may", jja:"Jun a ago", son:"Sep a nov"};
 let agv = "ivh", seco = 1, vista = "rank", vari = "lluvia", epoca = "todo", spiK = 3, t = ULT.lluvia, sel = null, activos = Object.keys(E.CRIT), R = E.puestos(activos), todosR = false, ordA = "lluvia", todosA = false, map = null;
@@ -49,17 +45,31 @@ const texto = v => v == null ? (vari === "ndvi" && vista !== "rank" ? "sin dato 
 const caja = () => { const b = [180, 90, -180, -90]; for (const f of geo.features) for (const p of f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates) for (const [x, y] of p[0]) { b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], y); } return b; };
 const movil = () => innerWidth <= 820, encuadre = () => ({padding:movil() ? {top:70, bottom:16, left:16, right:16} : {top:16, bottom:16, left:200, right:30}});
 const marcas = [];
+// Fuera del Tolima no se dibuja nada: esta capa borra el relieve que quedó afuera y deja ver el fondo de la página (.mapwrap, el sol y el
+// calor). Las capas del tablero van encima y se siguen viendo completas. Con el estarcido se marca lo de adentro (cada triángulo de abanico
+// invierte el bit) y se borra lo demás.
+const DEP = window.TOLIMA_DEP.map(p => p[0].map(([la, lo]) => [lo, la]));
+function recorte(){ let p, um, a, b, n = 0; return {id:"fuera", type:"custom", renderingMode:"2d",
+  onAdd(m, gl){ const sh = (t, x) => { const s = gl.createShader(t); gl.shaderSource(s, x); gl.compileShader(s); return s; }, v = [];
+    p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, "attribute vec2 a;uniform mat4 m;void main(){gl_Position=m*vec4(a,0.,1.);gl_Position.z=0.;}")); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, "void main(){gl_FragColor=vec4(0.);}")); gl.linkProgram(p); um = gl.getUniformLocation(p, "m"); a = gl.getAttribLocation(p, "a");
+    for (const r of DEP) { const q = r.map(c => { const z = maplibregl.MercatorCoordinate.fromLngLat(c); return [z.x, z.y]; }); for (let i = 1; i < q.length - 1; i++) v.push(...q[0], ...q[i], ...q[i + 1]); }
+    n = v.length / 2; b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([...v, -1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW); },
+  render(gl, {defaultProjectionData:{mainMatrix}}){
+    gl.useProgram(p); gl.uniformMatrix4fv(um, false, mainMatrix); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
+    gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.disable(gl.DEPTH_TEST); gl.enable(gl.STENCIL_TEST); gl.stencilMask(255); gl.clearStencil(0); gl.clear(gl.STENCIL_BUFFER_BIT);
+    gl.colorMask(false, false, false, false); gl.stencilFunc(gl.ALWAYS, 0, 255); gl.stencilOp(gl.KEEP, gl.KEEP, gl.INVERT); gl.drawArrays(gl.TRIANGLES, 0, n);
+    gl.colorMask(true, true, true, true); gl.stencilFunc(gl.EQUAL, 0, 255); gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP); gl.uniformMatrix4fv(um, false, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]); gl.drawArrays(gl.TRIANGLE_STRIP, n, 4);
+    gl.clear(gl.STENCIL_BUFFER_BIT); gl.disable(gl.STENCIL_TEST); gl.enable(gl.BLEND); }}; }
 function etiquetas(){   // los nombres que se chocan se ocultan: primero caben los de mayor puesto
   const oc = []; for (const k of marcas) { const p = map.project(k.getLngLat()), el = k.getElement(), w = el.dataset.w * 1, r = [p.x - w / 2 - 2, p.y - 15, p.x + w / 2 + 2, p.y + 15], ch = k.n !== sel && oc.some(o => r[0] < o[2] && r[2] > o[0] && r[1] < o[3] && r[3] > o[1]); el.style.visibility = ch ? "hidden" : ""; if (!ch) oc.push(r); } }
 function iniciarMapa(){
   try { map = new maplibregl.Map({container:"map", attributionControl:{compact:true}, bounds:caja(), fitBoundsOptions:encuadre(), minZoom:6.5, maxZoom:12, dragRotate:false, pitchWithRotate:false, touchPitch:false,
-    style:{version:8, sources:{dem:Relieve.fuente(11), mun:{type:"geojson", data:geo, promoteId:"n"}, ...(W ? {era:{type:"geojson", data:W.geojson()}} : {}),
-        fuera:{type:"geojson", data:{type:"Feature", properties:{}, geometry:{type:"Polygon", coordinates:[[[-85, -5], [-65, -5], [-65, 14], [-85, 14], [-85, -5]], ...window.TOLIMA_DEP.map(p => p[0].map(([la, lo]) => [lo, la]))]}}}}, layers:[{id:"fondo", type:"background", paint:{"background-color":"#e9edf1"}},
+    style:{version:8, sources:{dem:Relieve.fuente(11), dep:{type:"geojson", data:{type:"Feature", properties:{}, geometry:{type:"MultiLineString", coordinates:DEP}}}, mun:{type:"geojson", data:geo, promoteId:"n"}, ...(W ? {era:{type:"geojson", data:W.geojson()}} : {}),}, layers:[{id:"fondo", type:"background", paint:{"background-color":"#ffffff"}},
       {id:"mun", type:"fill", source:"mun", paint:{"fill-color":["coalesce", ["feature-state", "c"], "#fff"], "fill-opacity":1}},
       ...(W ? [{id:"era", type:"fill", source:"era", layout:{visibility:"none"}, paint:{"fill-color":["coalesce", ["feature-state", "c"], "#fff"]}}, {id:"eral", type:"line", source:"era", layout:{visibility:"none"}, paint:{"line-color":"#7d6a58", "line-width":.7, "line-opacity":.7}}] : []),
       {id:"rel", type:"hillshade", source:"dem", paint:{"hillshade-exaggeration":.32, "hillshade-shadow-color":"#2b3340", "hillshade-highlight-color":"#ffffff", "hillshade-accent-color":"#5b6574"}},
-      {id:"fuera", type:"fill", source:"fuera", paint:{"fill-color":"#eef1f4", "fill-opacity":.72, "fill-antialias":false}},
       {id:"bor", type:"line", source:"mun", paint:{"line-color":"#ffffff", "line-width":1.1}},
+      {id:"dep", type:"line", source:"dep", layout:{"line-join":"round"}, paint:{"line-color":"#8a5a34", "line-width":1.8}},
       {id:"sel", type:"line", source:"mun", filter:["==", ["get", "n"], ""], paint:{"line-color":"#10151f", "line-width":3}}]}}); }
   catch (e) { console.warn(e); $("#carga").textContent = "Este navegador no puede dibujar el mapa. Las listas y tablas sí funcionan."; $("#carga").style.position = "relative"; return; }
   window.elNinoMapa = map;   // pruebas
@@ -72,9 +82,9 @@ function iniciarMapa(){
   let movido = false; map.on("movestart", e => { if (e.originalEvent) movido = true; }); $(".maplibregl-ctrl-top-right").addEventListener("click", () => { movido = true; });
   new ResizeObserver(() => { map.resize(); if (!movido) map.fitBounds(caja(), {...encuadre(), duration:0}); }).observe($(".mapwrap"));
   for (const r of R) { const el = document.createElement("div"); el.className = "lug"; const [la, lo] = puntos[r.n], k = new maplibregl.Marker({element:el}).setLngLat([lo, la]).addTo(map); k.n = r.n; marcas.push(k); }
-  const fin = () => $("#carga").classList.add("fin"); map.once("load", () => { $(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show"); pintarMapa(); fin();
-    CapasTablero.ml(map, $(".mapwrap"), {clave:"elnino", sin:["mun"], estilo:movil() ? "left:10px;top:64px" : "right:50px;top:10px", tocar:false}); }); }
-// en «Agua» el dato es de la cuenca que se toca, no del municipio
+  const fin = () => $("#carga").classList.add("fin"); map.once("load", () => { map.addLayer(recorte(), "bor"); $(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show"); pintarMapa(); fin();
+    if (!SOLO) CapasTablero.ml(map, $(".mapwrap"), {clave:"elnino", sin:["mun"], estilo:movil() ? "left:10px;top:64px" : "right:50px;top:10px", tocar:false}); }); }
+// en «ERA (Cortolima)» el dato es de la cuenca que se toca, no del municipio
 function globoAgua(q, ll){ const u = W.en(ll.lat, ll.lng); if (!u) return `<b>${esc(q)}</b><br>Esta parte no está en las fases I y II.`; const d = W.VAR[agv];
   return `<b>${esc(u.n)}</b><br>${esc(W.cuenca(u))} · ${esc(q)}<br>${d.t}${d.anio ? `, año ${seco ? "seco" : "medio"}` : ""}: <b>${W.nivel(agv, u, seco)}</b>${agv === "ivh" ? `<br>Uso del agua: ${W.nivel("iua", u, seco).toLowerCase()}. Regulación: ${W.nivel("irh", u).toLowerCase()}` : ""}<br>Demanda: ${W.txDemanda(u)}`; }
 const globo = q => { const v = valor(q), r = delPuesto(q); return vista === "rank" ? `Puesto ${r.i} de 47 (${nf(v)} puntos)` : `${V[vari].t}${vari === "spi" ? "-" + (vista === "efecto" ? 3 : spiK) : ""}: <b>${texto(v)}</b>${vista === "mes" ? `<br>${mesL(t)}${vari === "lluvia" && E.num(M[q].v[t]) ? `: ${nf(M[q].v[t])} mm; normal ${nf(M[q].clim[t % 12])} mm` : ""}` : ""}`; };
@@ -83,13 +93,13 @@ function pintarMapa(){
   for (const q of E.nombres) map.setFeatureState({source:"mun", id:q}, {c:color(valor(q))});
   if (W) { for (const l of ["era", "eral"]) map.setLayoutProperty(l, "visibility", vista === "agua" ? "visible" : "none"); if (vista === "agua") for (const u of W.D.u) map.setFeatureState({source:"era", id:u.i}, {c:W.color(agv, u, seco)}); map.setPaintProperty("bor", "line-color", vista === "agua" ? "#10151f" : "#ffffff"); }
   map.setFilter("sel", ["==", ["get", "n"], sel || ""]);
-  for (const k of marcas) { const el = k.getElement(), v = valor(k.n), c = color(v), l = [1, 3, 5].reduce((s, i, j) => s + parseInt(c.slice(i, i + 2), 16) * [.3, .59, .11][j], 0); el.innerHTML = `${esc(k.n)}<b>${v == null ? "" : vista === "rank" ? delPuesto(k.n).i + ".º" : texto(v)}</b>`; el.classList.toggle("osc", l < 135); el.dataset.w = el.offsetWidth; }
+  for (const k of marcas) { const el = k.getElement(), v = valor(k.n), c = color(v), l = [1, 3, 5].reduce((s, i, j) => s + parseInt(c.slice(i, i + 2), 16) * [.3, .59, .11][j], 0); el.innerHTML = `${esc(k.n)}<b>${v == null ? "" : vista === "rank" ? delPuesto(k.n).i : texto(v)}</b>`; el.classList.toggle("osc", l < 135); el.dataset.w = el.offsetWidth; }
   etiquetas(); }
 function leyenda(){
   const d = V[vari], c = vista === "efecto" ? d.efe : d.mes, z = x => (x < 0 ? "−" : x > 0 && vari !== "spi" ? "+" : "") + nf(Math.abs(x), Number.isInteger(x) ? 0 : Number.isInteger(+(x * 10).toFixed(6)) ? 1 : 2) + d.u;
   if (vista === "agua") { const a = W.VAR[agv], T = W.niveles(agv); $("#leyc").innerHTML = `<b>${a.t}</b><ul>${T.map((x, i) => `<li><i style="background:${a.col[i]}"></i>${x}</li>`).join("")}<li><i style="background:#fff"></i>Sin evaluar en las fases I y II</li></ul><span style="color:#c5ccd8">Cortolima, ERA</span>`; return; }
   if (vista === "rank") { $("#leyc").innerHTML = `<b>Puntos de vulnerabilidad</b> (cálculo propio)<ul>${["80 a 100", "60 a 80", "40 a 60", "20 a 40", "0 a 20"].map((x, i) => `<li><i style="background:${RANK[i]}"></i>${["Muy alta", "Alta", "Media", "Baja", "Muy baja"][i]}<em>${x}</em></li>`).join("")}</ul>`; return; }
-  const ef = vista === "efecto", P = {spi:["Muy seco", "", "", "Cerca de lo normal", "", "", "Muy húmedo"], tx:["Más caliente", "", "", "Cerca de lo normal", "", "", "Más fresco"], ndvi:["Menos verde", "", "", "Cerca de lo normal", "", "", "Más verde"]}[vari] || ["Más seco", "", "", "Cerca de lo normal", "", "", "Más húmedo"], Q = ef ? [P[0], "", "", "", "", P[3], P[6]] : P;
+  const ef = vista === "efecto", CAL = ["Más caliente", "", "", "Cerca de lo normal", "", "", "Más fresco"], P = {spi:["Muy seco", "", "", "Cerca de lo normal", "", "", "Muy húmedo"], t:CAL, tx:CAL, ndvi:["Menos verde", "", "", "Cerca de lo normal", "", "", "Más verde"]}[vari] || ["Más seco", "", "", "Cerca de lo normal", "", "", "Más húmedo"], Q = ef ? [P[0], "", "", "", "", P[3], P[6]] : P;
   const rango = i => i === 0 ? (d.inv ? "más de " : "menos de ") + z(c[0]) : i === 6 ? (d.inv ? "menos de " : "más de ") + z(c[5]) : `${z(d.inv ? c[i] : c[i - 1])} a ${z(d.inv ? c[i - 1] : c[i])}`;
   $("#leyc").innerHTML = `<b>${d.t}</b><ul>${(ef ? d.colE : d.col).map((x, i) => `<li><i style="background:${x}"></i>${Q[i]}<em>${rango(i)}</em></li>`).join("")}<li><i style="background:#fff"></i>${vari === "ndvi" ? "Sin dato: muchas nubes" : "Sin dato"}</li></ul><span style="color:#c5ccd8">${d.f}</span>`; }
 
@@ -119,9 +129,9 @@ addEventListener("resize", barra);
 function reloj(){
   const o = E.oni[t], fa = {N:"El Niño", L:"La Niña", ".":"neutral"}[E.fase[t]];
   if (vista === "agua") { const a = W.VAR[agv]; $("#rh").textContent = a.b; $("#rd").textContent = `${a.anio ? `Año ${seco ? "seco" : "medio"}. ` : ""}Evaluación Regional del Agua, Cortolima, fases I y II, por cuenca`; }
-  else if (vista === "rank") { $("#rh").textContent = "Municipios más vulnerables"; $("#rd").textContent = "a condiciones secas durante El Niño"; }
+  else if (vista === "rank") { $("#rh").textContent = "Municipios más vulnerables"; $("#rd").textContent = "a condiciones secas durante El Niño. El número es el puesto: 1 es el más vulnerable"; }
   else if (vista === "efecto") { $("#rh").textContent = `${V[vari].b}: efecto de El Niño`; $("#rd").textContent = `Promedio de ${E.meses(epoca).length} meses con El Niño, ${E.anio(PAS[0].i)} a ${E.anio(PAS.at(-1).j)}${epoca === "todo" ? "" : `, solo ${EPT[epoca].toLowerCase()}`}`; }
-  else { $("#rh").textContent = mesL(t).replace(/^./, c => c.toUpperCase()); const v = V[vari].s(M.Tolima, t); $("#rd").textContent = `${fa}${E.num(o) ? `, ONI ${sg(o, 1)}` : ", ONI aún sin publicar"} · Tolima: ${v == null ? "sin dato" : sg(v, V[vari].d) + V[vari].u}`; if (DUDA(t) && (vari === "hs" || vari === "tx")) $("#rd").innerHTML += `<br><b style="color:#ffd08a">Ojo: en 2026 este modelo no vio la sequía. Use lluvia, SPI o NDVI.</b>`; } }
+  else { $("#rh").textContent = mesL(t).replace(/^./, c => c.toUpperCase()); const v = V[vari].s(M.Tolima, t); $("#rd").textContent = `${fa}${E.num(o) ? `, ONI ${sg(o, 1)}` : ", ONI aún sin publicar"} · Tolima: ${v == null ? "sin dato" : sg(v, V[vari].d) + V[vari].u}`; if (vari === "tx" && E.anio(t) === 2026) $("#rd").innerHTML += `<br><b style="color:#ffd08a">En 2026 este modelo salió más fresco que la realidad. Use la temperatura media.</b>`; } }
 function botones(){
   const p = (id, L, on, attr) => $(id).innerHTML = L.map(([k, n]) => `<button type="button" data-${attr}="${k}" class="${k === on ? "on" : ""}" aria-pressed="${k === on}">${n}</button>`).join("");
   for (const b of $("#vista").children) { b.classList.toggle("on", b.dataset.v === vista); b.setAttribute("aria-pressed", b.dataset.v === vista); }
@@ -140,7 +150,7 @@ function intro(){
   $("#intro").innerHTML = `<h2>Qué municipios se secan más con El Niño</h2>
     <p>En los ${PAS.length} El Niño entre ${E.anio(PAS[0].i)} y ${E.anio(PAS.at(-1).j)}, al Tolima le llegó en promedio <b>${nf(-T.lluvia)} % menos lluvia</b> de lo normal. Donde más faltó fue en ${a.map(mun).join(", ")} (entre ${nf(-M[a[3]].efe.todo.lluvia)} y ${nf(-M[a[0]].efe.todo.lluvia)} % menos). Donde menos, en ${z.map(mun).join(", ")} (entre ${nf(-M[z[0]].efe.todo.lluvia)} y ${nf(-M[z[3]].efe.todo.lluvia)} % menos).</p>
     <p>Sin El Niño, un mes de cada ${nf(100 / T.secoNo)} está en sequía. Con El Niño, uno de cada ${nf(100 / T.seco)}.</p>
-    ${ACT ? `<div class="av"><p><b>Hay un El Niño en curso</b> desde ${mesL(ACT.i)}, con el ONI en ${sg(E.oni[ULT.oni], 1)} en ${mesL(ULT.oni)}. De ${MESL[ACT.i % 12]} a ${mesL(ULT.lluvia)} al Tolima le llegó ${nf(-x.lluvia)} % menos lluvia de lo normal. Los últimos meses: ${[2, 1, 0].map(k => ULT.lluvia - k).filter(i => i >= ACT.i).map(i => `${MESL[i % 12]} ${sg(M.Tolima.x.lluvia[i])} %`).join(", ")}.</p>${par ? `<p><b>Dato preliminar, ${parT}:</b> en el Tolima cayeron ${parD("Tolima")}. Puede cambiar cuando salga el dato final.</p>` : ""}
+    ${ACT ? `<div class="av"><p><b>Hay un El Niño en curso</b> desde ${mesL(ACT.i)}, con el ONI en ${sg(E.oni[ULT.oni], 1)} en ${mesL(ULT.oni)}. De ${MESL[ACT.i % 12]} a ${mesL(ULT.lluvia)} al Tolima le llegó ${nf(-x.lluvia)} % menos lluvia de lo normal, y el suelo tuvo ${nf(-x.hs)} % menos humedad. La lluvia de los últimos meses: ${[2, 1, 0].map(k => ULT.lluvia - k).filter(i => i >= ACT.i).map(i => `${MESL[i % 12]} ${sg(M.Tolima.x.lluvia[i])} %`).join(", ")}.</p>${par ? `<p><b>Dato preliminar, ${parT}:</b> en el Tolima cayeron ${parD("Tolima")}. Puede cambiar cuando salga el dato final.</p>` : ""}
       <p>NOAA, 10 de diciembre de 2026: lo más probable es que llegue a su máximo entre diciembre y enero y que haya terminado entre abril y junio de 2027 (58 %). <a href="https://watchers.news/2026/12/10/noaa-lowers-chance-of-historic-strength-el-nino-to-25-but-very-strong-event-remains-likely/" target="_blank" rel="noopener">Resumen del boletín</a></p></div>` : ""}
     <p class="hint">Toque un municipio en el mapa para ver su detalle.</p>`; }
 function rank(){
@@ -152,15 +162,15 @@ function rank(){
     <p style="margin-top:8px"><button type="button" class="btn" data-ver="r">${todosR ? "Ver solo 10" : "Ver los 47 municipios"}</button> <button type="button" class="btn" data-ver="csv">Descargar tabla (CSV)</button></p>
     <p class="hint">● Sigue entre los 15 primeros aunque se quite cualquiera de los tres criterios, así que su puesto no depende de uno solo.</p>
     <p class="hint">Para comparar: ${n10} de los 15 primeros están entre los 29 municipios que <a href="${URLC}" target="_blank" rel="noopener">Cortolima priorizó en junio de 2026</a> por sus registros de incendios, sequías y falta de lluvia.</p>`; }
-const linea = q => { const m = M[q], e = m.efe.todo; return `Con El Niño: ${sg(e.lluvia)} % de lluvia, ${sg(e.hs, 1)} % de humedad del suelo, ${sg(e.tx, 1)} °C. ${nf(m.ha)} ha sembradas, ${nf(m.res)} reses`; };
+const linea = q => { const m = M[q], e = m.efe.todo; return `Con El Niño: ${sg(e.lluvia)} % de lluvia, ${sg(e.hs, 1)} % de humedad del suelo, ${sg(e.tx, 1)} °C en las máximas. ${nf(m.ha)} ha sembradas, ${nf(m.res)} reses`; };
 function ahora(){
-  const COL = {n:"Municipio", lluvia:"Lluvia", ult:"Lluvia " + mesC(ULT.lluvia), spi:"SPI-3 más bajo", ndvi:"NDVI"}, F = E.nombres.map(q => ({n:q, ...E.evento(M[q], ACTL), ult:M[q].x.lluvia[ULT.lluvia]})), s = 1;
+  const COL = {n:"Municipio", lluvia:"Lluvia", ult:"Lluvia " + mesC(ULT.lluvia), spi:"SPI-3 más bajo", hs:"Suelo", ndvi:"NDVI"}, F = E.nombres.map(q => ({n:q, ...E.evento(M[q], ACTL), ult:M[q].x.lluvia[ULT.lluvia]})), s = 1;
   F.sort((a, b) => ordA === "n" ? a.n.localeCompare(b.n, "es") : s * ((a[ordA] ?? 99) - (b[ordA] ?? 99)));
-  $("#ahora").innerHTML = `<h2>Cómo va cada municipio en ${FN}</h2><p>Diferencia con lo normal desde ${mesL(ACTL.i)}. Lluvia y SPI llegan hasta ${mesL(Math.min(ULT.lluvia, ACTL.j))}; el NDVI, hasta ${mesL(Math.min(ULT.ndvi, ACTL.j))}. Toque un título para ordenar.</p>
+  $("#ahora").innerHTML = `<h2>Cómo va cada municipio en ${FN}</h2><p>Diferencia con lo normal desde ${mesL(ACTL.i)}. Lluvia y SPI llegan hasta ${mesL(Math.min(ULT.lluvia, ACTL.j))}; la humedad del suelo, hasta ${mesL(Math.min(ULT.hs, ACTL.j))}; el NDVI, hasta ${mesL(Math.min(ULT.ndvi, ACTL.j))}. Toque un título para ordenar.</p>
     <div class="ancha"><table><tr>${Object.entries(COL).map(([k, n]) => `<th${k === ordA ? ` aria-sort="ascending"` : ""}><button type="button" data-ord="${k}">${n}${k === ordA ? " ▾" : ""}</button></th>`).join("")}</tr>
-    ${(todosA ? F : F.slice(0, 10)).map(f => `<tr class="${f.n === sel ? "sel" : ""}"><td>${mun(f.n)}</td><td>${sg(f.lluvia)} %</td><td>${sg(f.ult)} %</td><td>${sg(f.spi, 1)}</td><td>${f.ndvi == null ? "nubes" : sg(f.ndvi) + " %"}</td></tr>`).join("")}</table></div>
-    <p style="margin-top:8px"><button type="button" class="btn" data-ver="a">${todosA ? "Ver solo 10" : "Ver los 47 municipios"}</button></p>${DUDA(ACTL.j) ? `<p class="hint"><b>Por qué no están aquí la temperatura ni la humedad del suelo:</b> ${AVISO}</p>` : ""}`; }
-const tablaEv = m => `<div class="ancha"><table><tr><th>El Niño</th><th>ONI máx.</th><th>Lluvia</th><th>Máxima</th><th>Suelo</th><th>NDVI</th></tr>${[...E.EV].reverse().map(e => { const z = E.evento(m, e); return `<tr${e.abierto ? ' class="sel"' : ""}><td><button type="button" class="enl" data-t="${e.i}">${rangoEv(e)}</button></td><td>${sg(e.max, 1)}</td><td>${sg(z.lluvia)} %</td><td>${sg(z.tx, 1)} °C${DUDA(e.j) ? "*" : ""}</td><td>${sg(z.hs)} %${DUDA(e.j) ? "*" : ""}</td><td>${z.ndvi == null ? "—" : sg(z.ndvi) + " %"}</td></tr>`; }).join("")}</table></div>${E.EV.some(e => DUDA(e.j)) ? '<p class="hint">* Dato dudoso: en 2026 el modelo ERA5 no vio la sequía.</p>' : ""}`;
+    ${(todosA ? F : F.slice(0, 10)).map(f => `<tr class="${f.n === sel ? "sel" : ""}"><td>${mun(f.n)}</td><td>${sg(f.lluvia)} %</td><td>${sg(f.ult)} %</td><td>${sg(f.spi, 1)}</td><td>${sg(f.hs)} %</td><td>${f.ndvi == null ? "nubes" : sg(f.ndvi) + " %"}</td></tr>`).join("")}</table></div>
+    <p style="margin-top:8px"><button type="button" class="btn" data-ver="a">${todosA ? "Ver solo 10" : "Ver los 47 municipios"}</button></p>`; }
+const tablaEv = m => `<div class="ancha"><table><tr><th>El Niño</th><th>ONI máx.</th><th>Lluvia</th><th>Temp. media</th><th>Suelo</th><th>NDVI</th></tr>${[...E.EV].reverse().map(e => { const z = E.evento(m, e); return `<tr${e.abierto ? ' class="sel"' : ""}><td><button type="button" class="enl" data-t="${e.i}">${rangoEv(e)}</button></td><td>${sg(e.max, 1)}</td><td>${sg(z.lluvia)} %</td><td>${sg(z.t, 1)} °C</td><td>${sg(z.hs)} %</td><td>${z.ndvi == null ? "—" : sg(z.ndvi) + " %"}</td></tr>`; }).join("")}</table></div>`;
 function eventos(){ $("#evs").innerHTML = `<h2>Todos los El Niño desde ${E.INI}, promedio del Tolima</h2>${tablaEv(M.Tolima)}<p class="hint">Diferencia con el promedio de 1991 a 2020 en los meses de cada evento; el NDVI existe desde 2014 y se compara con 2014 a 2025. La temperatura sube también por el calentamiento de fondo: por eso los eventos recientes salen más calientes. Toque uno para verlo en el mapa.</p>`; }
 const CULT = m => m.agro.eva.slice(0, 6);
 function agro(){
@@ -208,7 +218,7 @@ function detalle(){
     <div class="met"><div><b>${sg(e.lluvia)} %</b>lluvia; lo más seco es de ${peor[0].toLowerCase()} (${sg(peor[1])} %)</div><div><b>${nf(e.seco)} %</b>de los meses en sequía; sin El Niño, ${nf(e.secoNo)} %</div><div><b>${sg(e.tx, 1)} °C</b>temperatura máxima</div>
       <div><b>${sg(e.hs, 1)} %</b>humedad del suelo</div><div><b>${e.ndvi == null ? "—" : sg(e.ndvi, 1) + " %"}</b>${e.ndvi == null ? "NDVI: sin dato por nubes" : "NDVI (desde 2014)"}</div><div><b>${nf(m.clim.reduce((a, b) => a + b, 0))} mm</b>lluvia normal de un año</div></div>
     <h3>En ${FN}, desde ${mesL(ACTL.i)}</h3>
-    <div class="met"><div><b>${sg(x.lluvia)} %</b>lluvia</div><div><b>${sg(m.spi[3][ULT.lluvia], 1)}</b>SPI-3 en ${mesC(ULT.lluvia)}</div><div><b>${m.x.ndvi[ULT.ndvi] == null ? "—" : sg(m.x.ndvi[ULT.ndvi]) + " %"}</b>NDVI en ${mesC(ULT.ndvi)}${E.verdes.includes(sel) ? "" : ": sin dato por nubes"}</div></div>${par ? `<p class="hint">Preliminar, ${parT}: ${parD(sel)}.</p>` : ""}
+    <div class="met"><div><b>${sg(x.lluvia)} %</b>lluvia</div><div><b>${sg(m.spi[3][ULT.lluvia], 1)}</b>SPI-3 en ${mesC(ULT.lluvia)}</div><div><b>${sg(x.hs)} %</b>humedad del suelo</div><div><b>${sg(x.t, 1)} °C</b>temperatura media</div><div><b>${m.x.ndvi[ULT.ndvi] == null ? "—" : sg(m.x.ndvi[ULT.ndvi]) + " %"}</b>NDVI en ${mesC(ULT.ndvi)}${E.verdes.includes(sel) ? "" : ": sin dato por nubes"}</div></div>${par ? `<p class="hint">Preliminar, ${parT}: ${parD(sel)}.</p>` : ""}
     <h3>Lluvia de cada mes (mm)</h3>${ciclo(m)}
     ${aguaDe(sel)}
     <h3>Campo</h3><p>${nf(m.ha)} ha sembradas y ${nf(m.res)} reses en ${nf(m.km2)} km².</p>
@@ -216,11 +226,11 @@ function detalle(){
     ${ung ? `<h3>Emergencias reportadas a la UNGRD, ${ung.desde.slice(0, 4)} a ${ung.hasta.slice(0, 4)}</h3><p>${nf(inc)} por incendio forestal y ${nf(seq)} por sequía o desabastecimiento de agua.</p>` : ""}
     <h3>Cada El Niño en ${esc(sel)}</h3>${tablaEv(m)}`; }
 function elegir(q, quieto){ sel = q === sel ? null : q; panel(); pintarMapa(); barra(); if (sel) { const s = $("#side"); if (quieto) ; else if (movil()) $("#det").scrollIntoView({behavior:CALMA ? "auto" : "smooth"}); else s.scrollTo({top:0, behavior:CALMA ? "auto" : "smooth"}); }
-  history.replaceState(null, "", sel ? "?m=" + encodeURIComponent(sel) : location.pathname); }
+  if (!SOLO) history.replaceState(null, "", sel ? "?m=" + encodeURIComponent(sel) : location.pathname); }
 function panel(){ detalle(); intro(); rank(); agua(); ahora(); eventos(); agro(); reportes(); }
 function csv(){
-  const H = ["Puesto", "Municipio", "Puntaje", "Se seca con El Niño (0-100)", "Época seca (0-100)", "Campo (0-100)", "Lluvia con El Niño (%)", "Meses en sequía con El Niño (%)", "Meses en sequía sin El Niño (%)", "Humedad del suelo con El Niño (%)", "Temperatura máxima con El Niño (°C)", "NDVI con El Niño (%)", `Lluvia desde ${mesC(ACTL.i)} (%)`, `SPI-3 ${mesC(ULT.lluvia)}`, "Lluvia normal del año (mm)", "Lluvia normal jun-ago (mm)", "Área (km²)", "Sembrado (ha)", "Bovinos y búfalos", "Priorizado por Cortolima 2026", "Área evaluada en la ERA, fases I y II (%)", "Del área evaluada, en riesgo alto o muy alto de desabastecimiento, año medio (%)", "Año seco (%)", "Con uso del agua alto a crítico, año seco (%)"];
-  const d = (v, k = 1) => v == null ? "" : v.toFixed(k).replace(".", ","), F = R.map(r => { const m = M[r.n], e = m.efe.todo; return [r.i, r.n, d(r.p), d(r.k.seca), d(r.k.verano), d(r.k.agro), d(e.lluvia), d(e.seco), d(e.secoNo), d(e.hs), d(e.tx, 2), d(e.ndvi), d(E.evento(m, ACTL).lluvia), d(m.spi[3][ULT.lluvia], 2), d(m.clim.reduce((a, b) => a + b, 0), 0), d(m.clim[5] + m.clim[6] + m.clim[7], 0), d(m.km2, 0), d(m.ha, 0), m.res ?? "", CORT.includes(r.n) ? "Sí" : "No", ...(W ? (w => [d(w.ev, 0), d(w.ivh[0], 0), d(w.ivh[1], 0), d(w.iua[1], 0)])(W.municipio(r.n)) : ["", "", "", ""])]; });
+  const H = ["Puesto", "Municipio", "Puntaje", "Se seca con El Niño (0-100)", "Época seca (0-100)", "Campo (0-100)", "Lluvia con El Niño (%)", "Meses en sequía con El Niño (%)", "Meses en sequía sin El Niño (%)", "Humedad del suelo con El Niño (%)", "Temperatura máxima con El Niño (°C)", "NDVI con El Niño (%)", `Lluvia desde ${mesC(ACTL.i)} (%)`, `Humedad del suelo desde ${mesC(ACTL.i)} (%)`, `Temperatura media desde ${mesC(ACTL.i)} (°C)`, `SPI-3 ${mesC(ULT.lluvia)}`, "Lluvia normal del año (mm)", "Lluvia normal jun-ago (mm)", "Área (km²)", "Sembrado (ha)", "Bovinos y búfalos", "Priorizado por Cortolima 2026", "Área evaluada en la ERA, fases I y II (%)", "Del área evaluada, en riesgo alto o muy alto de desabastecimiento, año medio (%)", "Año seco (%)", "Con uso del agua alto a crítico, año seco (%)"];
+  const d = (v, k = 1) => v == null ? "" : v.toFixed(k).replace(".", ","), F = R.map(r => { const m = M[r.n], e = m.efe.todo; return [r.i, r.n, d(r.p), d(r.k.seca), d(r.k.verano), d(r.k.agro), d(e.lluvia), d(e.seco), d(e.secoNo), d(e.hs), d(e.tx, 2), d(e.ndvi), ...(x => [d(x.lluvia), d(x.hs), d(x.t, 2)])(E.evento(m, ACTL)), d(m.spi[3][ULT.lluvia], 2), d(m.clim.reduce((a, b) => a + b, 0), 0), d(m.clim[5] + m.clim[6] + m.clim[7], 0), d(m.km2, 0), d(m.ha, 0), m.res ?? "", CORT.includes(r.n) ? "Sí" : "No", ...(W ? (w => [d(w.ev, 0), d(w.ivh[0], 0), d(w.ivh[1], 0), d(w.iua[1], 0)])(W.municipio(r.n)) : ["", "", "", ""])]; });
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\ufeff" + [H, ...F].map(f => f.join(";")).join("\r\n")], {type:"text/csv"})); a.download = "el-nino-tolima-municipios.csv"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
 $("#side").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
   if (d.mun) { if (d.mun !== sel) elegir(d.mun); } else if (d.t) { parar(); ira(+d.t); if (movil()) $(".mapcol").scrollIntoView({behavior:"smooth"}); } else if (d.ord) { ordA = d.ord; ahora(); }
@@ -230,7 +240,8 @@ $("#fte").innerHTML = `<summary>Cómo se calcula, fuentes y límites</summary><u
   <li><b>El Niño</b>: índice ONI de NOAA, con su regla: 0,5 °C o más durante al menos cinco trimestres móviles seguidos. El evento en curso no entra en los promedios.</li>
   <li><b>Lluvia</b>: CHIRPS v3.0 (Universidad de California, Santa Bárbara), satélite y estaciones, 5,5 km, cada mes desde 1981. El 24 de diciembre de 2026 reemplazó aquí a la versión 2.0, que se deja de producir: la 3.0 usa muchas más estaciones y corrige la lluvia que el viento le quita al pluviómetro, así que da valores más altos (en el Tolima, 6 % más en un año normal). Lo normal es el promedio de 1991 a 2020. En la única estación del IDEAM que se pudo comparar en 2026 (Nataima, Espinal), de abril a noviembre cayeron 705 mm; CHIRPS da 723 y lo normal son unos 1.100. Las dos muestran la sequía, pero mes a mes pueden diferir bastante: en octubre la estación midió 76 mm y CHIRPS da 182; en noviembre, 192 (con el 87 % de los datos) y 117.${par ? ` Lo preliminar de diciembre es todavía de la versión 2.0, comparado con lo normal de esa versión. Usa menos estaciones: entre enero de 2024 y noviembre de 2026 se apartó en promedio 22 puntos del dato final en cada municipio, así que no entra en el mapa ni en el SPI. ${esc(par.fuente)}.` : ""}</li>
   <li><b>SPI</b>: qué tan rara es la lluvia de 1, 3, 6 o 12 meses para esa época. −1 o menos es sequía moderada; −2 o menos, extrema. Un «mes en sequía» es uno con SPI-3 de −1 o menos.</li>
-  <li><b>Temperatura y humedad del suelo</b>: ERA5-Land (ECMWF, Copernicus), un modelo con observaciones, de 9 km. En municipios de montaña promedia zonas altas y bajas. La humedad es la del primer metro de suelo; no es una medida en el terreno. Desde 1981 el suelo del modelo sigue a la lluvia de CHIRPS de forma parcial (correlación de 0,6 en el Tolima), así que sirve más para el promedio de muchos El Niño que para un mes suelto. ${AVISO}</li>
+  <li><b>Humedad del suelo y temperatura media</b>: FLDAS (NASA y FEWS NET), un modelo de 11 km que se alimenta con la lluvia de CHIRPS (versión 2.0) y el clima de MERRA-2, cada mes desde 1982. Se lee de la <a href="https://data.chc.ucsb.edu/products/FEWSNET_NASA/GLOBAL/version1/" target="_blank" rel="noopener">copia abierta</a> de la Universidad de California, Santa Bárbara. La humedad es la del primer metro de suelo. Su temperatura de junio a septiembre de 2026 sale más alta que la de 2023, igual que en las estaciones del IDEAM. No son medidas en el terreno, y en municipios de montaña promedian zonas altas y bajas. En el Tolima su suelo sigue a la sequía de lluvia (SPI-3) mejor que el de ERA5-Land, que se usaba aquí hasta el 24 de diciembre de 2026: correlación de 0,86 contra 0,61. NASA anunció que deja de producir esta versión el 1 de enero de 2027, así que después habrá que pasar a la que la reemplace.</li>
+  <li><b>Temperatura máxima</b>: ERA5-Land (ECMWF, Copernicus), un modelo con observaciones, de 9 km. Se usa para el promedio de los El Niño pasados y el puntaje. En 2026 calculó una lluvia casi normal, no vio la sequía y salió más fresco que la realidad: en las estaciones del IDEAM, de junio a septiembre de 2026 hizo más calor que en 2023, y este modelo dice lo contrario. Por eso, para este El Niño se muestra la temperatura media de FLDAS.</li>
   <li><b>NDVI</b>: verdor de las plantas, NOAA VIIRS, 5,5 km, desde 2014, el valor más alto de cada mes en días sin nube. Solo se muestra en los ${E.verdes.length} municipios donde el satélite ve el suelo 4,5 días o más al mes; en la montaña las nubes dañan el dato. Por eso <b>no entra en el puntaje</b>. El NDVI del Tolima es el promedio de esos municipios.</li>
   <li><b>Efecto de El Niño</b>: promedio de los meses con El Niño. A la temperatura, al suelo y al NDVI se les quita antes la tendencia de los años, para no confundir El Niño con el calentamiento de fondo.</li>
   <li><b>Puntaje</b>: promedio de los criterios marcados. Mide exposición al clima seco y peso del campo. No incluye acueductos, distritos de riego, pobreza ni capacidad de respuesta, que también hacen vulnerable a un municipio.</li>
@@ -239,7 +250,22 @@ $("#fte").innerHTML = `<summary>Cómo se calcula, fuentes y límites</summary><u
   <li><b>Todas las cifras son el promedio de todo el municipio</b>: dentro de uno grande, como Chaparral, Rioblanco o Ibagué, una vereda puede estar muy distinta.</li>
   <li>Datos hasta: lluvia ${mesC(ULT.lluvia)}, ONI ${mesC(ULT.oni)}, temperatura y suelo ${mesC(ULT.hs)}, NDVI ${mesC(ULT.ndvi)}. Se actualizan cada mes.</li></ul>`;
 
-const q0 = new URLSearchParams(location.search).get("m"); if (E.nombres.includes(q0)) sel = q0;
+const QS = new URLSearchParams(location.search), SOLO = QS.has("solo"), q0 = QS.get("m"); if (E.nombres.includes(q0)) sel = q0;
+// lo que se está viendo viaja en el enlace de «Compartir» (mapas/el-nino/); un valor que no existe se ignora
+{ const p = k => QS.get(k), i = p("mes")?.match(/^(\d{4})-(\d\d)$/), n = i ? (+i[1] - E.INI) * 12 + +i[2] - 1 : -1;
+  if (["rank", "efecto", "mes"].includes(p("vista")) || (p("vista") === "agua" && W)) vista = p("vista"); if (Object.hasOwn(V, p("dato") || "")) vari = p("dato"); if (Object.hasOwn(EPT, p("epoca") || "")) epoca = p("epoca"); if ([1, 3, 6, 12].includes(+p("spi"))) spiK = +p("spi");
+  if (W && Object.hasOwn(W.VAR, p("era") || "")) agv = p("era"); if (p("seco") === "0") seco = 0; if (n >= 0 && n < E.n) t = n; }
+document.documentElement.classList.toggle("solo", SOLO);
+function compartir(){
+  const d = $("#comp"), url = d.querySelector("input[type=text]"), mismo = d.querySelector("[type=checkbox]"), T = "El Niño en el Tolima, municipio por municipio";
+  const arma = () => { const u = new URL("mapas/el-nino/", location.href); u.search = u.hash = ""; const s = (k, v) => u.searchParams.set(k, v);
+    if (mismo.checked) { if (sel) s("m", sel); if (vista !== "rank") s("vista", vista); if (vista === "agua") { s("era", agv); s("seco", seco); } else if (vista !== "rank") s("dato", vari); if (vista === "efecto") s("epoca", epoca); if (vista === "mes") { s("mes", `${E.anio(t)}-${String(t % 12 + 1).padStart(2, "0")}`); if (vari === "spi") s("spi", spiK); } }
+    url.value = u.href; d.querySelector("a").href = u.href; };
+  mismo.onchange = arma; d.querySelector("[data-a=enviar]").hidden = !navigator.share;
+  d.onclick = async e => { const b = e.target.closest("[data-a]"), a = b?.dataset.a; if (e.target === d || a === "cerrar") d.close(); else if (a === "enviar") navigator.share({title:T, url:url.value}).catch(() => {});
+    else if (a === "copiar") { try { await navigator.clipboard.writeText(url.value); } catch { url.select(); document.execCommand("copy"); } b.textContent = "Copiado"; setTimeout(() => { b.textContent = "Copiar enlace"; }, 1500); } };
+  $("#bcomp").onclick = () => { parar(); arma(); d.showModal(); }; }
+if (!SOLO) compartir();
 if (movil()) $(".mapwrap").after($("#leyc"));   // en el celular la leyenda va debajo del mapa para no taparlo
 panel(); iniciarMapa(); todo();
 })();
