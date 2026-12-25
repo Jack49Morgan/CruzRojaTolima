@@ -2,7 +2,7 @@
 """Clouds and GOES rain of an event for the Simulación pages: height of the cloud tops, infrared temperature and rain rate, as NOAA published them.
 
 Sources (NOAA open buckets, no key), only regridded to 0.02° (nearest pixel):
-  ht  cloud-top height, ACHA: ABI-L2-ACHA2KMF (2 km) for GOES-19; in 2021 GOES-16 only had ABI-L2-ACHAF (10 km)
+  ht  cloud-top height, ACHA: ABI-L2-ACHA2KMF (2 km) for GOES-19; in 2021 and January 2023 GOES-16 only had ABI-L2-ACHAF (10 km)
   tb  temperature seen by band 13 (10.3 µm infrared), ABI-L2-CMIPF, 2 km
   rr2 rain rate RRQPE, ABI-L2-RRQPEF, 2 km (mm/h): NOAA's estimate from the satellite. Only good quality (DQF 0). Named rr2 because
       gotas3d.js asks for it by that name; in the tablero rr2 is the product that replaced this one in November 2026
@@ -13,7 +13,7 @@ Output, read by simulacion-nubes.js:
 Only the crop is read from each file, so one image takes a few seconds.
 What is already in nubes/ is not downloaded again: only the images or products that are missing.
 Mocoa 2017 is not here: GOES-16 was in testing and NOAA has neither cloud height nor rain for that date.
-Usage: python3 tools/simulacion_nubes.py monteria-2026|combeima-2021|quetame-2023 /tmp/nubes     Needs numpy, pillow, h5py, s3fs.
+Usage: python3 tools/simulacion_nubes.py monteria-2026|combeima-2021|quetame-2023|rosas-2023 /tmp/nubes     Needs numpy, pillow, h5py, s3fs.
 """
 import datetime as dt, json, sys, time
 from concurrent.futures import ProcessPoolExecutor
@@ -32,6 +32,7 @@ def cada(a, b, paso):
 EVENTOS = {   # times in UTC (Colombia + 5 h)
     "monteria-2026": dict(dir="simulacion/monteria-2026", cubo="noaa-goes19", sat="GOES-19", ht="ABI-L2-ACHA2KMF", det=2, caja=(-77.2, 7.0, -74.7, 10.0), t=list(cada(D(2026, 1, 30, 5), D(2026, 3, 1, 5), H))),
     "quetame-2023": dict(dir="simulacion/quetame-2023", cubo="noaa-goes16", sat="GOES-16", ht="ABI-L2-ACHA2KMF", det=2, caja=(-75.1, 2.9, -72.6, 5.7), t=list(cada(D(2023, 7, 17, 17), D(2023, 7, 18, 11), M10))),
+    "rosas-2023": dict(dir="simulacion/rosas-2023", cubo="noaa-goes16", sat="GOES-16", ht="ABI-L2-ACHAF", det=10, caja=(-78.0, 1.0, -75.5, 3.5), t=list(cada(D(2023, 1, 4, 5), D(2023, 1, 19, 5), H))),
     "combeima-2021": dict(dir="simulacro/combeima-2021", cubo="noaa-goes16", sat="GOES-16", ht="ABI-L2-ACHAF", det=10, caja=(-76.3, 2.7, -73.8, 5.5),
                           t=sorted({*cada(D(2021, 9, 21, 5), D(2021, 9, 24, 5), H), *cada(D(2021, 9, 22, 23), D(2021, 9, 23, 17), M10)}))}
 _fs = None
