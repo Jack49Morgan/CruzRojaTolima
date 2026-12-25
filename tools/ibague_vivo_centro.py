@@ -230,6 +230,11 @@ NOMBRADOS = [  # lon, lat, radius m, min/max height m, paint, photo
     (-75.242792, 4.444169, 22, 3, 10, CONCRETO, "Casageometriaibague.jpg: raw concrete, two floors"),
     (-75.243942, 4.445503, 22, 2, 8, BLANCO, "Casashalomibague.jpg: whitewashed colonial house, brick plinth, red doors"),
     (-75.243403, 4.443253, 24, 8, 20, LADRILLO, "PXL_20210501_143102718.jpg: brick block with grey columns"),
+    (-75.243336, 4.443567, 26, 6, 16, CREMA, "Seminarioconciliaribague.jpg: Seminario Conciliar, cream with round turrets"),
+    (-75.241354, 4.444306, 30, 25, 50, [224, 224, 222], "Edificiobanrepibague.jpg: Banco de la República, pale grey tower"),
+    (-75.241079, 4.443995, 30, 25, 60, [219, 153, 122], "Edificiobancocafeteroibague.jpg: Banco Cafetero, salmon brick tower"),
+    (-75.243067, 4.445217, 24, 6, 18, BLANCO, "Edificionacionalibague.jpg: Edificio Nacional, white art deco"),
+    (-75.241684, 4.444832, 20, 5, 14, BLANCO, "Edificiounijaverianaibague.jpg: white three-floor house with balcony"),
 ]
 for lon, lat, rad, h0, h1, col, _foto in NOMBRADOS:
     nu, nv = uv(lon, lat)

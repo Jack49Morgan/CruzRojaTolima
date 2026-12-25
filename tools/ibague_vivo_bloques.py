@@ -68,8 +68,8 @@ PINTURAS = {"blanco": [.95, .94, .91], "crema": [.92, .87, .74], "ocre": [.93, .
             "durazno": [.94, .77, .62], "rosa": [.92, .72, .73]}
 PESOS = [  # (up to floors, {paint: weight})
     (2, {"blanco": 30, "crema": 12, "ocre": 10, "durazno": 8, "azul": 6, "verde": 5, "rosa": 5, "ladrillo": 10, "concreto": 8, "salmon": 6}),
-    (4, {"blanco": 22, "crema": 12, "ocre": 7, "ladrillo": 23, "salmon": 10, "concreto": 12, "azul": 5, "durazno": 5, "verde": 4}),
-    (99, {"blanco": 30, "crema": 10, "ladrillo": 35, "salmon": 10, "concreto": 10, "azul": 5})]
+    (4, {"blanco": 24, "crema": 14, "ocre": 7, "ladrillo": 19, "salmon": 10, "concreto": 12, "azul": 5, "durazno": 5, "verde": 4}),
+    (99, {"blanco": 34, "crema": 16, "ladrillo": 25, "salmon": 10, "concreto": 10, "azul": 5})]
 TABLAS = []
 for lim, w in PESOS:
     L = []
