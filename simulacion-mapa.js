@@ -1,4 +1,4 @@
-/* 🧊 Lo que comparten los mapas en 3D de Simulación (simulacion.html, simulacion-quetame.html, simulacion-monteria.html, simulacion-incendio.html):
+/* 🧊 Lo que comparten los mapas en 3D de Simulación (simulacion.html, simulacion-quetame.html, simulacion-monteria.html, simulacion-rosas.html, simulacion-incendio.html):
    1. Sin cuadros grises: el relieve de las vistas viene en un solo archivo (relieve3d.bin, tools/simulacion_relieve.py) y debajo de
       los cuadros finos hay una foto ya armada en memoria. La página se muestra cuando las dos cosas están listas.
    2. «Quitar alrededores»: queda solo el bloque de corte.json, con sus paredes y sobre un fondo liso. El relieve sigue a altura
