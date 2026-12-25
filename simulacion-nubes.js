@@ -1,7 +1,7 @@
 /* ☁️🌧️ Clouds and satellite rain of the event in the Simulación pages (Jack 2026-12-24), following the page's time bar, each one a layer:
      nubes   NOAA's cloud tops in 3D             ir      GOES infrared image on the ground
      gotas   GOES rain (RRQPE), drops in 3D      cmorph  NOAA CMORPH rain, 8 km cells on the ground
-   Used by simulacion-monteria.js (GOES-19), simulacion-quetame.js and simulacro3d.js (Combeima 2021), both GOES-16. simulacion-mocoa.js
+   Used by simulacion-monteria.js (GOES-19), simulacion-quetame.js, simulacion-rosas.js and simulacro3d.js (Combeima 2021), all GOES-16. simulacion-mocoa.js
    only takes the switches: in March 2017 GOES-16 published neither cloud height nor rain.
    Data: nubes.json + nubes/<day>.webp (tools/simulacion_nubes.py) and cmorph.json + .webp (tools/simulacion_cmorph.py) of the event; only
    what NOAA published, nothing calculated. The 3D drawing is the tablero's (nubes3d.js and gotas3d.js, with goes-productos.js to read

@@ -287,7 +287,7 @@ function cielo(){
    ; if (k === cieloK) return; cieloK = k;
   const at = 1 - Math.abs(n - .45) / .45, hor = n < .45 ? mc("#dfe7ee", "#f0a35e", clamp(at, 0, 1)) : mc("#f0a35e", "#141a2c", clamp((n - .45) / .55, 0, 1));
   SimMapa.cielo({"sky-color":mc("#6fa8dc", "#060913", n), "horizon-color":hor, "fog-color":hor, "sky-horizon-blend":.65, "horizon-fog-blend":.6, "fog-ground-blend":.72});
-  $(".mapwrap").style.background = mc("#dfe7ee", "#141a2c", n);
+  $(".mapwrap").style.background = mc("#dfe7ee", "#141a2c", n); SimMapa.noche(n);
 }
 
 // ---------- camera ----------

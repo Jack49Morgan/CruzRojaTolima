@@ -8,7 +8,7 @@ Output, read by simulacion-nubes.js:
   cmorph.webp  lossless: a grid of `cols` pictures of nx × ny, one per half hour; red × 256 + green = hundredths of mm/h + 1; 0 = no data
   cmorph.json  {bbox, nx, ny, cols, n, t0 (UTC, start of the first half hour), puntos: {gauge: mm in the whole replay in its cell}}
 Mocoa 2017 has its own files, made by tools/simulacion_mocoa.py.
-Usage: python3 tools/simulacion_cmorph.py monteria-2026|combeima-2021|quetame-2023     Needs numpy, pillow, h5py.
+Usage: python3 tools/simulacion_cmorph.py monteria-2026|combeima-2021|quetame-2023|rosas-2023     Needs numpy, pillow, h5py.
 """
 import datetime as dt, io, json, sys, time, urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -21,6 +21,7 @@ CUBO = "https://noaa-cdr-precip-cmorph-pds.s3.amazonaws.com/data/30min/8km"
 EVENTOS = {   # dir, W S E N (the box of tools/simulacion_nubes.py), first and last hour in UTC (Colombia + 5 h)
     "monteria-2026": ("simulacion/monteria-2026", (-77.2, 7.0, -74.7, 10.0), D(2026, 1, 30, 5), D(2026, 3, 1, 5)),
     "quetame-2023": ("simulacion/quetame-2023", (-75.1, 2.9, -72.6, 5.7), D(2023, 7, 17, 17), D(2023, 7, 18, 11)),
+    "rosas-2023": ("simulacion/rosas-2023", (-78.0, 1.0, -75.5, 3.5), D(2023, 1, 4, 5), D(2023, 1, 19, 5)),
     "combeima-2021": ("simulacro/combeima-2021", (-76.3, 2.7, -73.8, 5.5), D(2021, 9, 21, 5), D(2021, 9, 24, 5))}
 
 

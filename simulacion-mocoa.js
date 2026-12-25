@@ -139,6 +139,7 @@ let cieloK = -1;
 function cielo(){
   const n = noche(t), k = Math.round(n * 24); if (k === cieloK) return; cieloK = k; const hor = mc("#d3dbe3", "#1b2338", n);
   SimMapa.cielo({"sky-color":mc("#8fa9c2", "#060913", n), "horizon-color":hor, "fog-color":hor, "sky-horizon-blend":.65, "horizon-fog-blend":.6, "fog-ground-blend":.75}); $(".mapwrap").style.background = hor;
+  SimMapa.noche(n); for (const {id} of m.getStyle().layers) if (id === "sat" || id.startsWith("lam")) m.setPaintProperty(id, "raster-brightness-max", 1 - .38 * n);   // the ground also gets darker, but the flow and the damage stay easy to see
 }
 
 // ---------- camera ----------
