@@ -21,6 +21,10 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<!-- the opening map (IGAC) starts to arrive while the rest of the page loads; a #mapa=… link may open on another one -->
+<script src="visor-teselas.js?v=2"></script>
+<script src="mapas-igac.js?v=4"></script>
+<script>if (!/mapa=/.test(location.hash)) MapasIGAC.preparar();</script>
 <style>
 /* Layout: header strip, KPI row, map + station table side by side, station detail below */
 :root{
@@ -1013,8 +1017,7 @@ const fmtPeople = n => n == null ? "sin dato" : n < 10 ? "menos de 10" : "~" + (
 <script src="calor.js?v=4"></script>
 <script src="cuencas.js?v=11"></script>
 <script src="pluviometro3d.js?v=1"></script>
-<script src="mapas-igac.js?v=3"></script>
-<script src="lluvia3d.js?v=16"></script>
+<script src="lluvia3d.js?v=17"></script>
 <script src="mivuc.js?v=5"></script>
 <script src="igac-orto.js?v=5"></script>
 <script src="oam.js?v=1"></script>
@@ -6235,7 +6238,11 @@ document.getElementById("avail").innerHTML = "Datos: " + VARS.map(([v,l]) => `<s
 // a #mapa=… link opens the shared map alone; otherwise the full dashboard
 (async () => {
   SHARE = await shareDecode();
-  if (!SHARE) { shareBuilder(); setInterval(load, REFRESH_MIN*60e3); load(); return; }
+  if (!SHARE) { shareBuilder(); setInterval(load, REFRESH_MIN*60e3); renderMap(); load();   // the map does not wait for the stations
+    // the IGAC map of the whole Tolima comes ahead while nothing else is loading
+    setTimeout(() => { let mv = 0; map.on("move zoom", () => { mv = Date.now(); }); const d = TOLIMA_GEO.dep, g = (d.features?.[0] || d).geometry || d;
+      MapasIGAC.adelantar((g.type === "Polygon" ? [g.coordinates] : g.coordinates).map(p => p[0]), () => Date.now() - mv < 800 || baseOf(CUR_BASE).id !== BASE_INI)?.catch(() => {}); }, 4000);
+    return; }
   shareBuildPage(); renderMap();
   if (SHARE.L.includes("est") || SHARE.L.includes("alert")) { load(); setInterval(load, REFRESH_MIN*60e3); }
 })();
