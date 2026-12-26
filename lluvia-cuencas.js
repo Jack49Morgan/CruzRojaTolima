@@ -4,7 +4,8 @@
    goes-datos, carpeta cuencas/. Lo único que se calcula aquí es la suma de las horas del periodo. Las imágenes que faltan se cuentan, no se rellenan.
    Uso: await LluviaCuencas.abrir() → {cuencas, …} · await LluviaCuencas.suma(desde, hasta) (ms, horas en punto) → {mm[72], n, pide}
         LluviaCuencas.sumaMun(desde, hasta) → {mm[47], n, pide}, municipios
-        LluviaCuencas.series(desde, hasta, paso) → mm de cada paso · LluviaCuencas.en(lon, lat) → parte (0 a 71) o -1 · parte = 3 × cuenca + (0 alta, 1 media, 2 baja) */
+        LluviaCuencas.series(desde, hasta, paso) → mm de cada paso · LluviaCuencas.en(lon, lat) → parte (0 a 71) o -1 · parte = 3 × cuenca + (0 alta, 1 media, 2 baja)
+        LluviaCuencas.agua(mm, cuenca) → m³ de [alta, media, baja, toda] · sitio(parte) → [lon, lat] para su rótulo · caja(cuenca) → [oeste, sur, este, norte] */
 window.LluviaCuencas = (() => {
 "use strict";
 const H = 36e5, N = 72, NM = 47, ESC = .002, SITIO = "data/lluvia-cuencas/", RAMA = "https://raw.githubusercontent.com/Jack49Morgan/CruzRojaTolima/goes-datos/cuencas/", INICIO = Date.UTC(2026, 0, 1);
@@ -29,9 +30,21 @@ async function sumaMun(de, a){ const mm = new Float64Array(NM); let n = 0; for (
 const en = (lo, la) => { if (!J) return -1; const x = Math.floor((lo - J.caja[0]) / J.paso), y = Math.floor((J.caja[3] - la) / J.paso); return x < 0 || y < 0 || x >= J.nx || y >= J.ny ? -1 : Z[y * J.nx + x] - 1; };
 // the whole cuenca: its three parts by their area
 const toda = (mm, c) => { const k = J.cuencas[c].km2p; return (mm[3 * c] * k[0] + mm[3 * c + 1] * k[1] + mm[3 * c + 2] * k[2]) / (k[0] + k[1] + k[2]); };
-// one flat colour per part, thin line between parts, dark line between cuencas; sel = a cuenca to bring out
-function lienzo(mm, color){ const {nx, ny} = J, c = document.createElement("canvas"); c.width = nx; c.height = ny; const g = c.getContext("2d"), q = g.createImageData(nx, ny), d = q.data, C = Array.from({length:N}, (_, i) => color(mm[i]) || [255, 255, 255, 150]);
-  for (let i = 0; i < nx * ny; i++) { const z = Z[i]; if (!z) continue; const e = Z[i + 1], s = Z[i + nx], k = Math.floor((z - 1) / 3), o = x => x && Math.floor((x - 1) / 3) !== k, p = o(e) || o(s) ? [11, 42, 91, 255] : e && e !== z || s && s !== z ? [255, 255, 255, 235] : C[z - 1]; d.set(p, i * 4); } g.putImageData(q, 0, 0); return c; }
+// all the water that fell on each part and on the whole cuenca, in m³ (1 mm over 1 km² = 1000 m³)
+const agua = (mm, c) => { const v = J.cuencas[c].km2p.map((k, j) => mm[3 * c + j] * k * 1000); return [...v, v[0] + v[1] + v[2]]; };
+// where each part is widest (for its label) and the box of the cuenca
+const SIT = new Map(), CAJ = new Map();
+function caja(c){ if (CAJ.has(c)) return CAJ.get(c); let a = J.nx, b = J.ny, x1 = 0, y1 = 0; for (let y = 0, i = 0; y < J.ny; y++) for (let x = 0; x < J.nx; x++, i++) if (Z[i] && Math.floor((Z[i] - 1) / 3) === c) { if (x < a) a = x; if (x > x1) x1 = x; if (y < b) b = y; if (y > y1) y1 = y; }
+  const r = [J.caja[0] + a * J.paso, J.caja[3] - (y1 + 1) * J.paso, J.caja[0] + (x1 + 1) * J.paso, J.caja[3] - b * J.paso]; r.px = [a, b, x1, y1]; CAJ.set(c, r); return r; }
+function sitio(p){ if (SIT.has(p)) return SIT.get(p); const [a, b, x1, y1] = caja(Math.floor(p / 3)).px, w = x1 - a + 3, h = y1 - b + 3, D = new Float32Array(w * h); let mx = 0, k = 0;
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) if (Z[(y + b - 1) * J.nx + x + a - 1] === p + 1) D[y * w + x] = Math.min(D[(y - 1) * w + x], D[y * w + x - 1], D[(y - 1) * w + x - 1] + .4, D[(y - 1) * w + x + 1] + .4) + 1;
+  for (let y = h - 2; y; y--) for (let x = w - 2; x; x--) { const i = y * w + x; if (!D[i]) continue; D[i] = Math.min(D[i], D[i + w] + 1, D[i + 1] + 1, D[i + w + 1] + 1.4, D[i + w - 1] + 1.4); if (D[i] > mx) { mx = D[i]; k = i; } }
+  const r = [J.caja[0] + (k % w + a - .5) * J.paso, J.caja[3] - (Math.floor(k / w) + b - .5) * J.paso]; SIT.set(p, r); return r; }
+// one flat colour per part, thin line between parts, dark line between cuencas; sel = a cuenca to bring out: the others fade and its outline is thick
+function lienzo(mm, color, sel = -1){ const {nx, ny} = J, c = document.createElement("canvas"); c.width = nx; c.height = ny; const g = c.getContext("2d"), q = g.createImageData(nx, ny), d = q.data, C = Array.from({length:N}, (_, i) => color(mm[i]) || [255, 255, 255, 150]);
+  for (let i = 0; i < nx * ny; i++) { const z = Z[i]; if (!z) continue; const e = Z[i + 1], s = Z[i + nx], k = Math.floor((z - 1) / 3), o = x => x && Math.floor((x - 1) / 3) !== k, p = o(e) || o(s) ? [11, 42, 91, 255] : e && e !== z || s && s !== z ? [255, 255, 255, 235] : C[z - 1]; d.set(p, i * 4); if (sel >= 0 && k !== sel) d[i * 4 + 3] = p[3] * .28; }
+  if (sel >= 0) { const [a, b, x1, y1] = caja(sel).px, es = i => Z[i] && Math.floor((Z[i] - 1) / 3) === sel; for (let y = b; y <= y1; y++) for (let x = a; x <= x1; x++) { const i = y * nx + x; if (!es(i)) continue; if (!es(i + 1) || !es(i - 1) || !es(i + nx) || !es(i - nx)) for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) d.set([11, 42, 91, 255], (i + v * nx + u) * 4); else if (Z[i + 1] !== Z[i] || Z[i + nx] !== Z[i]) d.set([255, 255, 255, 255], i * 4); } }
+  g.putImageData(q, 0, 0); return c; }
 const renovar = () => { MES.delete(iniMes(Date.now())); return J ? reciente().catch(() => fin) : null; };
-return {abrir, suma, sumaMun, series, en, toda, lienzo, renovar, INICIO, get fin(){ return fin; }, get info(){ return J; }};
+return {abrir, suma, sumaMun, series, en, toda, agua, sitio, caja, lienzo, renovar, INICIO, get fin(){ return fin; }, get info(){ return J; }};
 })();

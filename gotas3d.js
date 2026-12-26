@@ -3,10 +3,12 @@
    for GOES-19 (ABI-L2-FLDK-RRQPE-AWIPS, 2 km pixel, every 10 min), product "rr2" of tools/goes_productos.py, in mm/h. It is
    NOAA's estimate from the satellite, not a gauge on the ground. No cell below MIN gets a drop; an image without the product has none.
    DRAWN: the drops themselves. Their number in a cell only grows with NOAA's mm/h (and all are thinned alike when there are too many);
-   their size, speed, slant and exact place in the cell mean nothing. They start at the cloud top NOAA measures there (ht2 / ht, or the
+   their size, slant and exact place in the cell mean nothing.
+   opt.ritmo (Visor de lluvia, Jack 2026-12-26): weak rain has few and slow drops, strong rain many and fast ones; the seconds of the fall go by class of mm/h and
+   are not a real speed. Without it (simulaciones) all fall alike. They start at the cloud top NOAA measures there (ht2 / ht, or the
    nearest within 4 cells, or 5 km when there is none) because the satellite does not see the base. The panel says all this.
    The drops keep their place from one image to the next: they appear and fade during the blend, they never flash.
-   Usage: const g = Gotas3D.crear(map, {antes:"nubes3d"}); g.ver(idx, frame, ms); g.exag(1..5); g.mm(lat, lon); g.quitar() */
+   Usage: const g = Gotas3D.crear(map, {antes:"nubes3d"}); g.ver(idx, frame, ms); g.exag(1..5); g.color(false) = all drops in one colour; g.mm(lat, lon); g.quitar() */
 const Gotas3D = (() => {
 "use strict";
 const CIRC = 40075016.68, MIN = .5, SIN_NUBE = 5;   // mm/h from which rain is drawn; km
@@ -41,10 +43,11 @@ in float v_al, v_v, v_x; flat in vec3 v_c; out vec4 o;
 void main(){ float a = v_al * (1. - v_v * .85) * (1. - v_x * v_x * .6) * .95; if (a < .01) discard; o = vec4(mix(v_c, vec3(1.), .25 * (1. - v_v)) * a, a); }`;
 const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
 const az = (a, b) => { let h = Math.imul(a + 1, 374761393) + Math.imul(b + 1, 668265263) | 0; h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
+const CAIDA = [7.5, 5.6, 4.2, 3.2, 2.5, 2], UNO = "#58b0ff";   // seconds of the fall in each class
 const clase = v => { let k = 0; CLASES.forEach((c, i) => { if (v >= c[0]) k = i; }); return k; };
 
 function crear(m, opt = {}){
-  const id = opt.id || "gotas3d", S = {ex:1, t:1, a:null, b:null}, U = {};
+  const id = opt.id || "gotas3d", S = {ex:1, t:1, a:null, b:null, color:opt.color !== false}, U = {};
   let gl = null, prog, vao, buf, n = 0, raf = 0, rep = 0, pide = 0, fallo = "", nivel = "", quitado = false;
   // top of the cloud over a cell
   function cima(x, c, r){ const {nx, ny} = x.idx, h = x.h; if (!h) return SIN_NUBE;
@@ -61,12 +64,13 @@ function crear(m, opt = {}){
     const cel = []; let tot = 0;
     for (let i = 0; i < nx * ny; i++) { const va = A?.mm?.[i] >= MIN ? A.mm[i] : 0, vb = B.mm?.[i] >= MIN ? B.mm[i] : 0; if (!va && !vb) continue;
       const c = i % nx, r = i / nx | 0, d = por > 1 ? Math.hypot((W + (c + .5) * step - ce.lng), (N - (r + .5) * step - ce.lat)) * 111 : 0;
-      const k = (LIGERO ? .6 : 1) * (por > 1 && d < km ? por : 1), num = v => v ? k * (3 + 3.2 * Math.pow(v, .75)) : 0, na = num(va), nb = num(vb);
-      cel.push([i, c, r, va, vb, na, nb]); tot += Math.max(na, nb); }
+      const k = (LIGERO ? .6 : 1) * (por > 1 && d < km ? por : 1), num = v => v ? k * (opt.ritmo ? 1.9 * Math.pow(v, .95) : 3 + 3.2 * Math.pow(v, .75)) : 0, na = num(va), nb = num(vb);
+      // when its speed changes, the drops of before fade out and the new ones come in: no drop jumps
+      if (opt.ritmo && va && vb && clase(va) !== clase(vb)) { cel.push([i, c, r, va, 0, na, 0], [i, c, r, 0, vb, 0, nb]); tot += na + nb; } else { cel.push([i, c, r, va, vb, na, nb]); tot += Math.max(na, nb); } }
     const f = Math.min(1, MAX / (tot || 1)), d = new Float32Array(Math.ceil(tot * f + cel.length) * 10); n = 0;
     for (const [i, c, r, va, vb, na, nb] of cel) { const az0 = az(i, 9999), ea = Math.floor(na * f + az0), eb = Math.floor(nb * f + az0), ha = va ? cima(A, c, r) : 0, hb = vb ? cima(B, c, r) : 0;
       for (let k = 0; k < Math.max(ea, eb); k++) { const lat = (N - (r + az(i, k * 4 + 1)) * step) * Math.PI / 180;
-        d.set([(W + (c + az(i, k * 4)) * step - ox) / 360, -Math.asinh(Math.tan(lat)) / 2 / Math.PI, az(i, k * 4 + 2), 3 + 1.6 * az(i, k * 4 + 3), ha, +(k < ea), hb, +(k < eb), clase(va), clase(vb)], n++ * 10); } }
+        d.set([(W + (c + az(i, k * 4)) * step - ox) / 360, -Math.asinh(Math.tan(lat)) / 2 / Math.PI, az(i, k * 4 + 2), opt.ritmo ? CAIDA[clase(vb || va)] * (.85 + .3 * az(i, k * 4 + 3)) : 3 + 1.6 * az(i, k * 4 + 3), ha, +(k < ea), hb, +(k < eb), clase(va), clase(vb)], n++ * 10); } }
     gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, d.subarray(0, n * 10), gl.DYNAMIC_DRAW); gl.bindBuffer(gl.ARRAY_BUFFER, null); m.painter?.context.setDirty();   // without this MapLibre believes its own buffer is still bound, and a layer it prepares next loses its data
     nivel = por + (por > 1 ? "/" + ce.lng.toFixed(2) + "/" + ce.lat.toFixed(2) : ""); andar();
   }
@@ -96,7 +100,7 @@ function crear(m, opt = {}){
       gl.useProgram(prog); gl.bindVertexArray(vao);
       gl.uniformMatrix4fv(U.u_m, false, R); gl.uniform1f(U.u_t, S.t); gl.uniform1f(U.u_s, QUIETO ? 0 : performance.now() / 1000 % 3600); gl.uniform1f(U.u_ex, S.ex);
       gl.uniform1f(U.u_e, 1000 / CIRC / cl); gl.uniform1f(U.u_l, Math.min(2.5, 17 * kmpx));   // streak about 17 px long
-      gl.uniform2f(U.u_px, gr * 2 / gl.drawingBufferWidth, gr * 2 / gl.drawingBufferHeight); gl.uniform3fv(U.u_co, CLASES.flatMap(c => hex(c[1])));
+      gl.uniform2f(U.u_px, gr * 2 / gl.drawingBufferWidth, gr * 2 / gl.drawingBufferHeight); gl.uniform3fv(U.u_co, CLASES.flatMap(c => hex(S.color ? c[1] : UNO)));
       gl.disable(gl.CULL_FACE); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
       gl.depthMask(true); gl.bindVertexArray(null);
@@ -120,6 +124,7 @@ function crear(m, opt = {}){
   }
   return {ver, error:() => fallo, estado:() => S.b?.res, gotas:() => n,
     exag(v){ if (v !== undefined) { S.ex = +v; m.triggerRepaint(); } return S.ex; },
+    color(v){ S.color = !!v; m.triggerRepaint(); },
     mm(lat, lon){ if (!S.b?.mm) return null; const i = GoesProd.cellOf(S.b.idx, lat, lon), v = i < 0 ? NaN : S.b.mm[i]; return v >= 0 ? v : null; },
     quitar(){ quitado = true; pide++; cancelAnimationFrame(raf); cancelAnimationFrame(rep); m.off("moveend", movido); if (m.getLayer(id)) m.removeLayer(id); }};
 }
