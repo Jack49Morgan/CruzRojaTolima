@@ -173,7 +173,6 @@ def lista(r, ahora):
             raise
         for n, t in re.findall(r'href="(' + r["a"] + r'(\d{10})\d\d_Basemap_[\d.]+\.png)"', h):
             u = datetime.strptime(t, "%y%m%d%H%M").replace(tzinfo=timezone.utc) + timedelta(hours=5)
-            u -= timedelta(minutes=u.minute % 5)
             if ahora - timedelta(hours=GUARDA_H) <= u <= ahora + timedelta(minutes=10):
                 L[f"{u:%Y%m%dT%H%M}"] = f"{CARPETAS}{r['c']}{d:%Y/%m/%d}/{n}"
     return L
