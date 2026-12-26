@@ -94,6 +94,7 @@ const MODELOS = [["wrf", "IDEAM, WRF", "10 km"], ["ecmwf9", "ECMWF, Europa", "9 
 let on = {}; try { on = JSON.parse(LS("capas") || "{}"); } catch {}
 for (const c of CAPAS) on[c.k] ??= !!c.on;
 const S = {modo:"pas", d3:LS("vista") !== "2", cut:true, base:["igact", "igach", "igacs", "osm"].includes(LS("base")) ? LS("base") : "igact", hAc:24, hPr:24, op:.75, ex:1, nop:.35, ncol:"ir", vel:+LS("vel") || 4, t:null, vivo:true, hp:0, pt:null, irm:LS("irm") === "c" ? "c" : "s", otro:"ecmwf9", mesp:0, mesv:"cambio", marcar:false, zona:"t", cup:"24", cuc:-1, cud:"", cuh:"", gcol:LS("gcol") !== "0", rad:LS("rad") === "mun" ? "mun" : "tab"};
+const VUELVE = Reinicio.vuelta(); if (VUELVE) Object.assign(S, VUELVE.S);   // the page started again after the computer reset its graphics (visor-reinicio.js)
 const act = k => k === "irs" ? act("ir") && S.irm === "s" : on[k] && (!CP[k].s || CP[k].s === S.modo) && (!CP[k].d3 || S.d3);
 let geo = null, m = null, lim = null, idx = null, W = null, est = null, sumas = null, play = 0, turno = 0, n3 = null, g3 = null, pluv = null, cuen = null, pin = null, cielo = null, NIV = null, LEC = null, PRO = null, REJ = null, CLI = null, HID = null, marcas = [], celMun = null, fueraM = null, igac = false, rio = null, des = null;
 
@@ -636,6 +637,7 @@ async function actualizar(){ const b = $("#act"); if (b.disabled) return; b.disa
   GoesProd.traer = Teselas.guardada; cielo = Cielo.crear($("#cielo")); const pG = GoesProd.loadIndex(GoesProd.LIVE, true), pW = leerWrf().catch(e => { console.warn("Pronóstico", e); W = false; }), pC = J("data/horas-ideam-lugares.json").catch(() => ({})); pG.catch(() => {});
   lim = await J("data/analisis/limites.json"); lim.cab = await pC; lim.mun = lim.mun.map(([n, , g]) => { const xs = polis(g).flatMap(p => p[0].map(c => c[0])), ys = polis(g).flatMap(p => p[0].map(c => c[1])), b = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; return {n, g, b, c:lim.cab[n] ? [lim.cab[n][1], lim.cab[n][0]] : [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2]}; });
   try { await mapa(); } catch (e) { console.error(e); dice("No se pudo dibujar el mapa en este equipo.<br>Hace falta un navegador con WebGL."); return; }
+  if (VUELVE) m.jumpTo(VUELVE.camara); Reinicio.vigilar(m, S);
   // 💧 ¿A dónde va esta agua? (rio-abajo.js): what it borrows from the viewer
   rio = RioAbajo.crear({m, S, lim, esc, num, mmT, tabla, hora, enGeo, munEn, veredas, periodo, nivelA, alerta, colorN, hoja, lado, calma:CALMA, idx:() => idx, niveles:() => NIV, ahora:ahoraVe,
     previsto:h => { if (!W || !idx || h > wrfN()) return null; const C = wrfCelda(), v = {}; return i => v[C[i]] ??= wrfS(C[i], h); }, estacion:k => { const s = NIV.find(q => q.k === k); m.easeTo({center:[s.lon, s.lat], zoom:Math.max(m.getZoom(), 10), duration:CALMA ? 0 : 700}); if (!on.niv) $("[data-c=niv]")?.click(); globoDe({q:"niv", k}); },
@@ -648,7 +650,8 @@ async function actualizar(){ const b = $("#act"); if (b.disabled) return; b.disa
   // ⛰️ where the rain can bring slopes down (deslizamientos-lluvia.js). At the forecast the bar marks the end of the hour shown
   des = window.visorDesliza = DeslizaLluvia.crear({m, S, act, notas, poner, lienzo, caja, vacio:VACIO, esc, num, mmT, hora, dia, barras, tabla, enGeo, munEn, lim, km, veredas, hoja, calma:CALMA, globo, cierra:cerrarGlobo, esGlobo:x => POP.x === x, escribir:escribirNotas,
     pinta:pintar, ahora:() => S.modo === "pas" ? ahoraVe() : W ? W.t0 + (wrfH() + S.hp + 1) * H : Date.now(), refresca:() => { lado(true); if (POP.x?.q === "des") des.globo(POP.x, true); }});
-  controles(); // the cover goes when the whole first view is here; then the rest of the Tolima comes ahead, from far to near
+  controles(); if (VUELVE?.pt) { elegir(...VUELVE.pt); S.zona = VUELVE.S.zona; }
+  // the cover goes when the whole first view is here; then the rest of the Tolima comes ahead, from far to near
   // The map goes first: clouds, sums and stations start when it is whole, so they do not slow it down
   await SimMapa.quieto(9000); $("#carga").classList.add("ya"); setTimeout(adelante, 1500); setInterval(() => alDia(), 6e4);
   try { idx = await pG; } catch { aviso("No se pudieron leer las imágenes de NOAA. Se intenta de nuevo en unos minutos."); }
