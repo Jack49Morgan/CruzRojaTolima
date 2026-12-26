@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""⛰️ Deslizamientos por lluvia (TRIGRS, USGS) para la Planificación de operativo.
+"""⛰️ Deslizamientos por lluvia (TRIGRS, USGS) para la Planificación de operativo y el Visor de lluvia 3D.
 
 TRIGRS (Transient Rainfall Infiltration and Grid-based Regional Slope-stability model, USGS, dominio público,
 https://code.usgs.gov/usgs/landslides-trigrs) calcula, celda por celda, cómo entra la lluvia en el suelo y cuánto baja
@@ -12,7 +12,8 @@ Corre en GitHub Actions (.github/workflows/trigrs.yml). Para cada pedido pendien
      cobertura ESA WorldCover -> cohesión de raíces; profundidad del suelo según la pendiente (más empinado = más delgado),
   3. humedad inicial: humedad del suelo 0-81 cm de Open-Meteo relativa a su máximo de 92 días (la misma idea de la capa
      del tablero) -> profundidad inicial del nivel freático,
-  4. lluvia: Open-Meteo por hora, 72 h pasadas + 72 h de pronóstico, en bloques de 6 h,
+  4. lluvia: 72 h pasadas del satélite NOAA GOES-19 y 72 h de pronóstico del WRF del IDEAM (tools/deslizamientos.py), en bloques de 6 h;
+     si no están completas, Open-Meteo,
   5. corre TRIGRS (modelo no saturado + saturado, sin enrutamiento de escorrentía) una vez con los valores típicos (FS)
      y varias veces más variando cohesión, fricción, Ks y profundidad (Monte Carlo) -> probabilidad de falla,
   6. guarda FS y probabilidad para ahora, +24 h, +48 h y +72 h como JSON en deslizamiento_trigrs.resultado.
@@ -151,6 +152,29 @@ def clima(lat, lon):
         "hourly": "precipitation,soil_moisture_3_to_9cm,soil_moisture_9_to_27cm,soil_moisture_27_to_81cm",
         "past_days": 92, "forecast_days": 5})
     return get_json("https://api.open-meteo.com/v1/forecast?" + q)
+
+
+def lluvia_propia(h, lat, lon, ahora):
+    """puts the satellite's rain (NOAA GOES-19) and IDEAM's WRF forecast in the hours of Open-Meteo; returns what was used, to be said"""
+    om = "Open-Meteo: lluvia por hora (72 h pasadas + 72 h de pronóstico) y humedad del suelo 0-81 cm"
+    if os.environ.get("TRIGRS_LLUVIA") == "om":
+        return om
+    try:
+        import deslizamientos
+        P = deslizamientos.en_punto(lat, lon, ahora, PASADO_H, FUTURO_H)
+        faltan = sum(x is None for x in P["antes"])
+        if faltan > PASADO_H // 6:
+            raise RuntimeError(f"faltan {faltan} de {PASADO_H} horas del satélite")
+        i0 = next(i for i, x in enumerate(h["time"]) if x >= (ahora - dt.timedelta(hours=PASADO_H)).strftime("%Y-%m-%dT%H:%M"))
+        p = h["precipitation"]
+        for k, v in enumerate(P["antes"] + P["despues"]):
+            if v is not None and i0 + k < len(p):
+                p[i0 + k] = v
+        return (f"lluvia de las 72 h pasadas: satélite NOAA GOES-19{f' ({faltan} h sin imágenes, con Open-Meteo)' if faltan else ''}; próximas 72 h: modelo WRF del IDEAM, "
+                f"corrida {P['corrida']}, llevado a la escala del satélite; humedad del suelo 0-81 cm: Open-Meteo")
+    except Exception as ex:
+        print("  lluvia de Open-Meteo, porque la del satélite y el IDEAM no está completa:", ex, flush=True)
+        return om
 
 
 def preparar_clima(om, ahora):
@@ -309,7 +333,9 @@ def calcular(lat, lon, radio_km=3.0, trabajo=None, sigue=lambda: True):
     ahora = dt.datetime.now(TZ).replace(minute=0, second=0, microsecond=0)
     if os.environ.get("TRIGRS_HORA"):
         ahora = dt.datetime.fromisoformat(os.environ["TRIGRS_HORA"]).replace(tzinfo=TZ)
-    C = preparar_clima(clima(lat, lon), ahora)
+    om = clima(lat, lon)
+    fuente_clima = lluvia_propia(om["hourly"], lat, lon, ahora)
+    C = preparar_clima(om, ahora)
     # nivel freático inicial (72 h antes de ahora): con el suelo por debajo del 75 % de su máximo de 92 días, en la base del
     # suelo; en su máximo, a 55 % de la profundidad (la lluvia de las 72 h siguientes lo sube)
     frac = 1 - 0.45 * min(1, max(0, (C["humedad"] - 0.75) / 0.25))
@@ -396,7 +422,7 @@ def calcular(lat, lon, radio_km=3.0, trabajo=None, sigue=lambda: True):
     return {"v": 1, "lat": lat, "lon": lon, "radio_km": radio_km, "calculado": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
             "modelo": "TRIGRS 2.1 (USGS) · infiltración no saturada + saturada, ladera infinita, sin enrutamiento de escorrentía",
             "dem": dem_src, "suelo": fuente_suelo, "cobertura": "ESA WorldCover 2021 (10 m) para la cohesión de raíces",
-            "clima": "Open-Meteo: lluvia por hora (72 h pasadas + 72 h de pronóstico) y humedad del suelo 0-81 cm",
+            "clima": fuente_clima,
             "corridas": n_ok, "grilla": {"w": G.w, "s": G.s, "e": G.e, "n": G.n, "nx": nx, "ny": ny},
             "inicio": C["t0"], "bloque_h": BLOQUE_H, "lluvia": C["lluvia"], "humedad": C["humedad"], "freatico": round(frac, 2),
             "lluvia72_antes": C["lluvia72_antes"], "lluvia72_despues": C["lluvia72_despues"],

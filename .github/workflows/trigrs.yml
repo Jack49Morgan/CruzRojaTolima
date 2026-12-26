@@ -41,7 +41,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          sparse-checkout: tools
+          sparse-checkout: |
+            tools
+            data/deslizamientos
       - name: Instalar GDAL, gfortran y GSL
         run: |
           sudo apt-get update -qq

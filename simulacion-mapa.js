@@ -82,6 +82,7 @@ async function foto(cajas){
 
 // ---------- vestir el mapa ----------
 const enAnillo = (x, y, r) => { let d = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > y) !== (r[j][1] > y) && x < (r[j][0] - r[i][0]) * (y - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) d = !d; return d; };
+let hueco = null, rehacer = null; const tajo = q => { hueco = q; rehacer?.(); };   // el hueco de un corte (geologia3d.js): ahí no van las paredes del bloque
 let m = null, corte = null, suelto = false, cieloP = null; const marcas = new Set(), avisos = new Set();
 const dentro = (x, y) => !corte || corte.p.some(r => enAnillo(x, y, r));
 const visible = (x, y) => !suelto || dentro(x, y);
@@ -135,11 +136,11 @@ function paredes(anillos){
   const xs = anillos.flat().map(p => p[0]), ys = anillos.flat().map(p => p[1]), ancho = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)), paso = ancho / 260, grosor = Math.min(5000, Math.max(700, ancho * 111000 * .03));
   for (const r of anillos) { const q = []; for (let i = 0; i + 1 < r.length; i++) { const [a, b] = [r[i], r[i + 1]], k = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / paso)); for (let j = 0; j < k; j++) q.push([a[0] + (b[0] - a[0]) * j / k, a[1] + (b[1] - a[1]) * j / k]); } q.push(r[r.length - 1]);
     const A = r.reduce((s, p, i) => { const o = r[(i + 1) % r.length]; return s + p[0] * o[1] - o[0] * p[1]; }, 0); if (A < 0) q.reverse(); T.push(q); }   // todos en el mismo sentido: así solo se ven las caras de afuera
-  let base = null;
+  let base = null; rehacer = () => { sucio = true; m.triggerRepaint(); };
   function armar(gl, L){
     const z = Math.max(6, Math.min(13, Math.round(m.getZoom()))), H = T.map(q => q.map(([x, y]) => m.terrain?.getElevationForLngLatZoom(new maplibregl.LngLat(x, y), z) || 0)), todas = H.flat(), mn = Math.min(...todas);
     if (base == null || mn > 0) base = Math.min(base ?? Infinity, mn - grosor); const v = [];
-    T.forEach((q, a) => { for (let i = 0; i + 1 < q.length; i++) { const p = [q[i], q[i + 1]].map(([x, y]) => { const c = MC.fromLngLat([x, y]); return [c.x - O[0], c.y - O[1]]; }), l = Math.hypot(p[1][0] - p[0][0], p[1][1] - p[0][1]) || 1, luz = .78 + .3 * ((p[1][1] - p[0][1]) * -.6 + (p[1][0] - p[0][0]) * -.35) / l;
+    T.forEach((q, a) => { for (let i = 0; i + 1 < q.length; i++) { if (hueco && enAnillo((q[i][0] + q[i + 1][0]) / 2, (q[i][1] + q[i + 1][1]) / 2, hueco)) continue; const p = [q[i], q[i + 1]].map(([x, y]) => { const c = MC.fromLngLat([x, y]); return [c.x - O[0], c.y - O[1]]; }), l = Math.hypot(p[1][0] - p[0][0], p[1][1] - p[0][1]) || 1, luz = .78 + .3 * ((p[1][1] - p[0][1]) * -.6 + (p[1][0] - p[0][0]) * -.35) / l;
       const [h0, h1] = [H[a][i], H[a][i + 1]], V = (k, h) => v.push(p[k][0], p[k][1], h, luz); V(0, h0); V(0, base); V(1, h1); V(1, h1); V(0, base); V(1, base); } });
     n = v.length / 4; gl.bindBuffer(gl.ARRAY_BUFFER, L.b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.DYNAMIC_DRAW); L.h = [base, Math.max(...todas)];
   }
@@ -213,5 +214,5 @@ function botones({ev, titulo, en, estado, alQuitar}){
 // barra de la pantalla de carga
 function carga(e){ e.insertAdjacentHTML("beforeend", '<span class="pc"><i></i></span>'); const i = e.querySelector(".pc i"); dice = v => i.style.width = Math.round(v * 100) + "%"; }
 
-return {solo, params, pedido:q => params.has("bloque") ? params.get("bloque") === "1" : q, corte:c => corte = c, relieve, fuente, cuadros, tesela, paraMapa, foto, vestir, cielo, noche, poner, vistaBloque, marca, dentro, visible, alCambiar, quieto, adelantar, botones, carga, alAvanzar:f => dice = f, get suelto(){ return suelto; }, TIERRA};
+return {solo, params, tajo, pedido:q => params.has("bloque") ? params.get("bloque") === "1" : q, corte:c => corte = c, relieve, fuente, cuadros, tesela, paraMapa, foto, vestir, cielo, noche, poner, vistaBloque, marca, dentro, visible, alCambiar, quieto, adelantar, botones, carga, alAvanzar:f => dice = f, get suelto(){ return suelto; }, TIERRA};
 })();
