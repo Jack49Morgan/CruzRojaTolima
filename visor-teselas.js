@@ -1,8 +1,8 @@
-/* ⚡ Map tiles of the Visor de lluvia 3D (Jack 2026-12-25: "I don't want to see tiles loading").
+/* ⚡ Map tiles of the Visor de lluvia 3D and of the IGAC map of the tablero (Jack 2026-12-25: "I don't want to see tiles loading").
    Everything the map asks for goes through here: it is kept in memory and in the browser (Cache API, DIAS days), and with the
    surroundings off nothing outside the Tolima is asked for. adelantar() brings the whole Tolima ahead, from far to near, while the
    page is idle, so a tile is already here when the map moves or zooms.
-     Teselas.region(rings) · .url(template) → template for a MapLibre source · .relieve(maxzoom) → raster-dem source
+     Teselas.region(rings) · .url(template) → template for a MapLibre source (.entera: never cut; the tablero, mapas-igac.js) · .relieve(maxzoom) → raster-dem source
      .cortar(map, on) · .adelantar(list, {hasta, tope}) · .traer(url) → ArrayBuffer · .guardada(url) → Response, for goes-productos.js */
 const Teselas = (() => {
 "use strict";
@@ -38,7 +38,7 @@ function registrar(){ if (listo) return; listo = true;
     if (modo === "c" && !toca(z, x, y)) return {data:(await (PLANO ||= Relieve.codifica(new Float32Array(65536)))).slice(0)}; return {data:(await alto(z, x, y)).slice(0)}; });
   maplibregl.addProtocol("vesletra", async p => ({data:(await traer(p.url.slice(11))).slice(0)})); }
 const alto = (z, x, y) => tener(`rel/${REL}/${z}/${x}/${y}`, () => Relieve.cuadro(z, x, y));
-const url = t => { registrar(); return `ves://${corte ? "c" : "t"}/{z}/{x}/{y}/${t}`; }, letras = t => { registrar(); return "vesletra://" + t; };
+const url = t => { registrar(); return `ves://${corte ? "c" : "t"}/{z}/{x}/{y}/${t}`; }, entera = t => { registrar(); return `ves://t/{z}/{x}/{y}/${t}`; }, letras = t => { registrar(); return "vesletra://" + t; };
 const relieve = z => { registrar(); return {...Relieve.fuente(z), tiles:[`vesrel://${corte ? "c" : "t"}/{z}/{x}/{y}`]}; };
 function cortar(m, v){ if (corte === v) return; corte = v; for (const id of Object.keys(m.getStyle().sources)) { const q = m.getSource(id), t = q?.tiles?.[0]; if (t && /^ves(rel)?:\/\//.test(t)) q.setTiles([t.replace(/^(ves(?:rel)?:\/\/)\w/, "$1" + (v ? "c" : "t"))]); } }
 
@@ -58,5 +58,5 @@ async function guardada(u){ const c = await cajonG, g = await c?.match(u).catch(
 async function limpiar(){ const c = await cajonG, ya = Date.now() - 36 * 36e5; for (const q of await c?.keys() || []) { const t = q.url.match(/(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)/); if (!t || Date.UTC(+t[1], t[2] - 1, +t[3], +t[4], +t[5]) < ya) c.delete(q); } }
 setTimeout(() => limpiar().catch(() => {}), 2e4);
 
-return {region:r => { anillos = r; TOCA.clear(); }, url, letras, relieve, cortar, adelantar, traer, guardada, lista};
+return {region:r => { anillos = r; TOCA.clear(); }, ligero:LIGERO, url, entera, letras, relieve, cortar, adelantar, traer, guardada, lista};
 })();
