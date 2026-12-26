@@ -477,7 +477,7 @@ async function mapa(){
   Teselas.region(polis(lim.dep).map(p => p[0]));
   const ig = await MapasIGAC.enRelieve().catch(e => { console.warn(e); return null; }); igac = !!ig; igUrl = ig?.fuentes.ig.tiles[0]; if (!ig && S.base === "igact") S.base = "osm";
   const ras = [["igach", MapasIGAC.de("igach").t, MapasIGAC.ATTR, 15], ["igacs", MapasIGAC.de("igacs").t, MapasIGAC.ATTR, 15], ["osm", OSM.t, OSM.a, OSM.z]], FC = {type:"FeatureCollection", features:[]}, nada = {visibility:"none"};
-  const src = {dem:Teselas.relieve(LIGERO ? 11 : 12), hs:Teselas.relieve(LIGERO ? 11 : 12), ...(ig ? {ig:{...ig.fuentes.ig, tiles:ig.fuentes.ig.tiles.map(Teselas.url)}} : {}), rayos:{type:"geojson", data:FC}, est:{type:"geojson", data:FC},
+  const src = {dem:Teselas.relieve(LIGERO ? 11 : 12), hs:Teselas.relieve(LIGERO ? 11 : 12), ...(ig ? {...ig.fuentes, ig:{...ig.fuentes.ig, tiles:ig.fuentes.ig.tiles.map(Teselas.url)}} : {}), rayos:{type:"geojson", data:FC}, est:{type:"geojson", data:FC},
     dep:{type:"geojson", data:{type:"Feature", properties:{}, geometry:lim.dep}, attribution:"Límites: DANE"}, mun:{type:"geojson", data:{type:"FeatureCollection", features:lim.mun.map(q => ({type:"Feature", properties:{n:q.n}, geometry:q.g}))}}, munp:{type:"geojson", data:{type:"FeatureCollection", features:lim.mun.map(q => ({type:"Feature", properties:{n:q.n}, geometry:{type:"Point", coordinates:q.c}}))}}, ver:{type:"geojson", data:FC}};
   for (const [k, t, a, z] of ras) src["b-" + k] = {type:"raster", tiles:[Teselas.url(t)], tileSize:256, maxzoom:z, attribution:a};
   const imgs = [...CAPAS.filter(c => c.prod).map(c => c.k), "ir", "tasa", "acum", "cup", "wrf", "wrfac", "idf", "otro", "mes", "radar"]; for (const k of imgs) src["i-" + k] = {type:"image", url:VACIO, coordinates:caja([-76.3, 2.7, -73.8, 5.5])};
@@ -575,6 +575,7 @@ async function actualizar(){ const b = $("#act"); if (b.disabled) return; b.disa
 
 (async () => {
   const J = async u => { const r = await fetch(u); if (!r.ok) throw new Error(`${u}: ${r.status}`); return r.json(); }, dice = t => { const c = $("#carga"); if (c) c.innerHTML = t; };
+  if (S.base === "igact") MapasIGAC.preparar();
   GoesProd.traer = Teselas.guardada; cielo = Cielo.crear($("#cielo")); const pG = GoesProd.loadIndex(GoesProd.LIVE, true), pW = leerWrf().catch(e => { console.warn("Pronóstico", e); W = false; }), pC = J("data/horas-ideam-lugares.json").catch(() => ({})); pG.catch(() => {});
   lim = await J("data/analisis/limites.json"); lim.cab = await pC; lim.mun = lim.mun.map(([n, , g]) => { const xs = polis(g).flatMap(p => p[0].map(c => c[0])), ys = polis(g).flatMap(p => p[0].map(c => c[1])), b = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; return {n, g, b, c:lim.cab[n] ? [lim.cab[n][1], lim.cab[n][0]] : [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2]}; });
   try { await mapa(); } catch (e) { console.error(e); dice("No se pudo dibujar el mapa en este equipo.<br>Hace falta un navegador con WebGL."); return; }

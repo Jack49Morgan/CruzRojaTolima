@@ -377,7 +377,7 @@ async function open(opts){
   panel(false);
   const c = O.map.getCenter(), z = O.map.getZoom();
   const view = z < 8.6 ? {center:[-75.15, 3.95], zoom:7.7, pitch:50, bearing:-10} : {center:[c.lng, c.lat], zoom:z - .3, pitch:58, bearing:-15};
-  try { await loadML(); IG ||= await MapasIGAC.enRelieve().catch(() => null); if (!IG && base === "topo") { base = "osm"; el.querySelector("[data-b=topo]").hidden = true; el.querySelector("[data-b=osm]").classList.add("on"); } } catch (e) { const b = el.querySelector(".l3i"); b.textContent = e.message; b.hidden = false; return; }
+  try { await loadML(); IG ||= await MapasIGAC.enRelieve({cajon:true}).catch(() => null); if (!IG && base === "topo") { base = "osm"; el.querySelector("[data-b=topo]").hidden = true; el.querySelector("[data-b=osm]").classList.add("on"); } } catch (e) { const b = el.querySelector(".l3i"); b.textContent = e.message; b.hidden = false; return; }
   if (!m) { m = new maplibregl.Map({container:"lluvia3dmap", style:estilo(), ...view, maxPitch:80, maxZoom:15, attributionControl:{compact:true}, fadeDuration:0, canvasContextAttributes:{antialias:!LIGERO && (devicePixelRatio || 1) < 2},   // smooth edges for the gauges where pixels are big
       pixelRatio:Math.min(devicePixelRatio || 1, LIGERO ? 1.5 : 2), refreshExpiredTiles:false, maxTileCacheSize:LIGERO ? 600 : 3000, cancelPendingTileRequestsWhileZooming:false});
     precarga();
