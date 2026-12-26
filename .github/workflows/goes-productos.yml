@@ -7,6 +7,7 @@ name: Productos GOES-19 (topes, altura de nube, fase, agua precipitable, CAPE, r
 #
 # The same loop copies IDEAM's radar pictures (tools/radar_ideam.py, folder radar/, 24 h) and adds up NOAA's rain in the three parts
 # of each cuenca (tools/lluvia_cuencas.py, folder cuencas/, one file per month; the closed months are in data/lluvia-cuencas).
+# And the landslide levels: rain of the last 10 days (tools/lluvia_diaria.py, folder lluvia-dias/) and deslizamientos.json (tools/deslizamientos.py).
 #
 # GitHub's own schedule fires about twice a day here, so each run stays alive for about 5 h 40 min and then starts the
 # next run itself (same pattern as focos-firms.yml and fews-niveles.yml). The hourly schedule only restarts the chain
@@ -22,6 +23,9 @@ on:
       - tools/goes_productos.py
       - tools/lluvia_cuencas.py
       - tools/radar_ideam.py
+      - tools/lluvia_diaria.py
+      - tools/deslizamientos.py
+      - data/deslizamientos/umbrales.json
       - tools/radar/**
       - data/lluvia-cuencas/partes.*
       - data/lluvia-cuencas/mun.png
@@ -56,6 +60,9 @@ jobs:
               # IDEAM's radar and the rain of each cuenca (Visor de lluvia 3D); if one fails, the rest is still published
               timeout 120 python3 tools/radar_ideam.py "$W" 2>&1 | tail -4 || true
               timeout 240 python3 tools/lluvia_cuencas.py "$W/cuencas" 2>&1 | tail -3 || true
+              # rain of the last days and landslide levels, once an hour is complete (Visor de lluvia 3D, layer Deslizamientos)
+              timeout 240 python3 tools/lluvia_diaria.py "$W/lluvia-dias" 2>&1 | tail -3 || true
+              timeout 60 python3 tools/deslizamientos.py "$W" 2>&1 | tail -3 || true
               ( cd "$W" && rm -rf .git && git init -q -b goes-datos \
                 && git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" add -A \
                 && git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Productos GOES-19 $(date -u +%FT%RZ)" \
