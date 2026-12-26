@@ -24,6 +24,7 @@ on:
       - tools/radar_ideam.py
       - tools/radar/**
       - data/lluvia-cuencas/partes.*
+      - data/lluvia-cuencas/mun.png
 permissions:
   contents: write
   actions: write

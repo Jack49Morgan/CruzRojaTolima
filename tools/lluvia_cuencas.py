@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Lluvia por satélite, hora por hora, en la parte alta, media y baja de cada cuenca POMCA (Visor de lluvia 3D).
+"""Lluvia por satélite, hora por hora, en la parte alta, media y baja de cada cuenca POMCA y en cada municipio (Visor de lluvia 3D).
 
 Fuente: NOAA Enterprise Rainfall Rate de GOES-19 (ABI-L2-FLDK-RRQPE-AWIPS), cada 10 minutos, celdas de 2 km, mm/h, cubo abierto
 noaa-enterprise-rainrate-pds: el mismo producto "rr2" del visor (tools/goes_productos.py), aquí con sus celdas y valores originales.
@@ -7,7 +7,8 @@ Lluvia de una parte en 10 minutos = promedio de las celdas que la cubren, según
 Las imágenes que faltan se cuentan (n) y no se rellenan.
 
 Salida, un archivo por mes (UTC): AAAA-MM.json
-  {"ini": primer instante, "h": horas, "n": imágenes por hora (0 a 6), "mm": base64 uint16 de h × 72, en 0,002 mm}   72 = 24 cuencas × (alta, media, baja)
+  {"ini": primer instante, "h": horas, "n": imágenes por hora (0 a 6), "mm": base64 uint16 de h × 72, en 0,002 mm,   72 = 24 cuencas × (alta, media, baja)
+   "mu": lo mismo de h × 47, los municipios en el orden de data/analisis/limites.json; está desde diciembre de 2026}
 Los meses cerrados están en data/lluvia-cuencas (main). El mes en curso lo mantiene goes-productos.yml en la rama goes-datos, carpeta cuencas/.
 Uso: python3 tools/lluvia_cuencas.py <carpeta> [--mes AAAA-MM]
      sin --mes: el mes actual y los dos anteriores si no están completos      Necesita numpy, h5py, pillow, urllib3.
@@ -19,7 +20,7 @@ import urllib3
 
 CUBO, CARP = "https://noaa-enterprise-rainrate-pds.s3.amazonaws.com", "G19/ABI-L2-FLDK-RRQPE-AWIPS"
 DATOS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "lluvia-cuencas")
-ESC, PARTES = .002, 72
+ESC, PARTES, MUN = .002, 72, 47
 MAX_S = float(os.environ.get("CUENCAS_MAX_S", "150"))   # a pass inside the GOES loop never takes longer: the rest waits for the next one
 REINTENTO = timedelta(hours=6)                          # an image missing after this long is not asked for again
 _P = _M = None
@@ -70,12 +71,12 @@ class Trozos(io.RawIOBase):
 
 
 def pesos(f):
-    """(rows, columns, matrix 72 × cells): share of each GOES cell in each part."""
+    """(rows, columns, matrix 119 × cells): share of each GOES cell in each part and in each municipio."""
     from PIL import Image
     J = json.load(open(os.path.join(DATOS, "partes.json")))
-    z = np.asarray(Image.open(os.path.join(DATOS, "partes.png")))
+    z, zm = (np.asarray(Image.open(os.path.join(DATOS, f"{k}.png"))) for k in ("partes", "mun"))
     W, S, E, N = J["caja"]
-    iy, ix = np.nonzero(z)
+    iy, ix = np.nonzero(z | zm)
     lat, lon = np.radians(N - J["paso"] * (iy + .5)), np.radians(W + J["paso"] * (ix + .5))
     p = {k: float(np.ravel(f["goes_imager_projection"].attrs[k])[0]) for k in ("semi_major_axis", "semi_minor_axis", "perspective_point_height", "longitude_of_projection_origin")}
     a, b, H = p["semi_major_axis"], p["semi_minor_axis"], p["perspective_point_height"] + p["semi_major_axis"]
@@ -90,13 +91,15 @@ def pesos(f):
         q[e] = np.rint(((ang[e] - o) / s - int(f[e][0])) / (int(f[e][1]) - int(f[e][0]))).astype(int)
     r0, c0 = q["y"].min(), q["x"].min()
     nr, nc = q["y"].max() - r0 + 1, q["x"].max() - c0 + 1
-    M = np.zeros((PARTES, nr * nc))
-    np.add.at(M, (z[iy, ix].astype(int) - 1, (q["y"] - r0) * nc + q["x"] - c0), np.cos(lat))
+    M = np.zeros((PARTES + MUN, nr * nc))
+    for a, s in ((z, 0), (zm, PARTES)):
+        k = a[iy, ix].astype(int)
+        np.add.at(M, (s + k[k > 0] - 1, ((q["y"] - r0) * nc + q["x"] - c0)[k > 0]), np.cos(lat[k > 0]))
     return slice(r0, r0 + nr), slice(c0, c0 + nc), M / M.sum(1, keepdims=True)
 
 
 def leer(clave):
-    """mm of the 10 minutes of one image in every part, or None if the image has a gap over one of them."""
+    """mm of the 10 minutes of one image in every part and municipio, or None if the image has a gap over one of them."""
     global _M
     import h5py
     for k in range(3):
@@ -130,7 +133,7 @@ def claves(h):
 
 def hora(h, ya):
     """New images of one UTC hour (those not in the 6-bit mask ya): (their mask, sum of their mm)."""
-    si, s = 0, np.zeros(PARTES)
+    si, s = 0, np.zeros(PARTES + MUN)
     for i, k in claves(h).items():
         if ya >> i & 1:
             continue
@@ -145,11 +148,12 @@ def mes(ini, carpeta, ahora, ex, fin_s):
     p = os.path.join(carpeta, f"{ini:%Y-%m}.json")
     n = calendar.monthrange(ini.year, ini.month)[1] * 24
     H = min(n, int((ahora - ini).total_seconds() // 3600) + 1)
-    mm, m = np.zeros((n, PARTES)), [None] * n
+    mm, m = np.zeros((n, PARTES + MUN)), [None] * n
     o = p if os.path.exists(p) else os.path.join(DATOS, os.path.basename(p))   # start from the copy in main, if there is one
-    if os.path.exists(o):
-        d = json.load(open(o))
-        a = np.frombuffer(base64.b64decode(d["mm"]), "<u2").reshape(-1, PARTES)
+    ds = [json.load(open(x)) for x in dict.fromkeys((o, os.path.join(DATOS, os.path.basename(p)))) if os.path.exists(x)]
+    d = next((x for x in ds if "mu" in x), None)   # a copy from before the municipios is not enough: main's, or read again
+    if d:
+        a = np.hstack([np.frombuffer(base64.b64decode(d[k]), "<u2").reshape(-1, w) for k, w in (("mm", PARTES), ("mu", MUN))])
         mm[:len(a)] = a * ESC
         m[:len(a)] = d["m"]
     # hours never read, and the recent ones with images still to come; the newest first
@@ -174,7 +178,7 @@ def mes(ini, carpeta, ahora, ex, fin_s):
     assert u.max(initial=0) < 65535
     os.makedirs(carpeta, exist_ok=True)
     json.dump({"ini": f"{ini:%Y-%m-%dT%H:%MZ}", "h": H, "n": [bin(x).count("1") if x is not None else 0 for x in m[:H]], "m": m[:H],
-               "mm": base64.b64encode(u.astype("<u2").tobytes()).decode()}, open(p, "w"), separators=(",", ":"))
+               **{k: base64.b64encode(u[:, a:b].astype("<u2").tobytes()).decode() for k, a, b in (("mm", 0, PARTES), ("mu", PARTES, PARTES + MUN))}}, open(p, "w"), separators=(",", ":"))
     print(f"{ini:%Y-%m}: {H} h, {sum(bin(x).count('1') for x in m[:H] if x)} de {H * 6} imágenes, {sum(x is None for x in m[:H])} h sin leer, {mal} con error")
 
 

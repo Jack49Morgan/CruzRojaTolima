@@ -11,7 +11,7 @@ Salida:  data/lluvia-cuencas/partes.png   un píxel = PASO grados; 0 = fuera, si
          data/lluvia-cuencas/partes.json  caja, nombres, área (km²) y altitudes de cada parte
 Uso: python3 tools/cuencas_partes.py      Necesita numpy, pillow.
 """
-import json, math, os
+import json, math, os, sys
 import numpy as np
 from PIL import Image, ImageDraw
 
@@ -58,6 +58,14 @@ NOM = {"2113-02": "Río Patá", "2113-03": "Ríos Anchique, Chenche y directos a
        "2208": "Bajo Saldaña", "2301": "Río Gualí", "2302": "Río Guarinó"}
 
 
+def municipios():
+    """mun.png, on the same grid: 1 + the position of the municipio in data/analisis/limites.json (for tools/lluvia_cuencas.py)."""
+    z = np.zeros((NY, NX), np.uint8)
+    for i, (_, _, g) in enumerate(json.load(open(os.path.join(RAIZ, "analisis", "limites.json")))["mun"]):
+        z[mascara(g) & (z == 0)] = 1 + i
+    Image.fromarray(z, "L").save(os.path.join(RAIZ, "lluvia-cuencas", "mun.png"), optimize=True)
+
+
 def main():
     lat, h = altitud()
     km2 = (PASO * 111.32) * (PASO * 110.57) * np.cos(np.radians(lat))[:, None] * np.ones((1, NX))
@@ -84,4 +92,6 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    municipios()
+    if "--mun" not in sys.argv:   # --mun: only the municipios
+        main()

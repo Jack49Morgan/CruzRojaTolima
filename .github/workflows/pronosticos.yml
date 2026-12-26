@@ -3,6 +3,8 @@ name: Guardar pronósticos y lluvia medida
 # (07:00 Colombia), IDEAM's forecast after it is published (12:30 to 13:30) and the rain the stations measured.
 # tools/horas_ideam.py writes horas-ideam.json, IDEAM's hourly forecast for the tablero.
 # tools/clima_ideam.py writes clima-ideam.json, IDEAM's climate prediction for the coming months (Visor de lluvia 3D).
+# tools/clima_municipios.py writes clima-ideam-mun.json, the same prediction averaged by IDEAM for each municipio.
+# tools/lluvia_mes.py writes lluvia-mes.json, the rain each IDEAM station has measured this month (Visor de lluvia 3D).
 # The files live on the branch datos-pronosticos, with normal commits: historia.json cannot be downloaded again
 # (nobody serves yesterday's forecasts), so it is never force-pushed.
 on:
@@ -23,6 +25,8 @@ on:
       - tools/pronosticos.py
       - tools/horas_ideam.py
       - tools/clima_ideam.py
+      - tools/lluvia_mes.py
+      - tools/clima_municipios.py
       - data/pronosticos-rejillas.json
       - data/horas-ideam-lugares.json
 permissions:
@@ -57,6 +61,14 @@ jobs:
       - name: Predicción climática del IDEAM, meses por venir (Visor de lluvia)
         run: pip install -q netCDF4 && python3 tools/clima_ideam.py /tmp/pub
         timeout-minutes: 8
+        continue-on-error: true
+      - name: Predicción climática del IDEAM por municipio (Visor de lluvia)
+        run: python3 tools/clima_municipios.py /tmp/pub
+        timeout-minutes: 5
+        continue-on-error: true
+      - name: Lluvia medida en lo que va del mes (Visor de lluvia)
+        run: python3 tools/lluvia_mes.py /tmp/pub
+        timeout-minutes: 10
         continue-on-error: true
       - run: |
           cd /tmp/pub
