@@ -21,6 +21,7 @@ on:
     paths:
       - .github/workflows/goes-productos.yml
       - tools/goes_productos.py
+      - tools/cielo_rojo.py
       - tools/lluvia_cuencas.py
       - tools/radar_ideam.py
       - tools/lluvia_diaria.py
