@@ -183,6 +183,6 @@ const MapaIncendio = (() => {
     col("Elaboración", CX, COL, `Cruz Roja Colombiana, Seccional Tolima · SAT Tolima. Generado el ${new Date().toLocaleString("es-CO", {timeZone:"America/Bogota", day:"2-digit", month:"2-digit", year:"numeric", hour:"2-digit", minute:"2-digit", hour12:false}).replace(",", "")}. ${r ? "Datum WGS 84, proyección Web Mercator (EPSG:3857)." : "Datum WGS 84."}`, 4);
     return {cv, r, caja:{x:q.x / 1000, y:q.y / HU, w:q.w / 1000, h:q.h / HU}};
   }
-  return {hoja, W, H, U, MAPA, aspecto:MAPA.w / MAPA.h, gms, depDe:async (lat, lon) => depDe(await colombia(), lat, lon)};
+  return {hoja, W, H, U, MAPA, aspecto:MAPA.w / MAPA.h, util:{cuadricula, marco, norte, escala}, gms, depDe:async (lat, lon) => depDe(await colombia(), lat, lon)};
 })();
 window.MapaIncendio = MapaIncendio;
