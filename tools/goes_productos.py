@@ -148,11 +148,11 @@ GRID_LON = W + STEP / 2 + STEP * np.arange(NX)
 _GEO = {}
 
 
-def geos_xy(p):
-    k = tuple(p.values())
+def geos_xy(p, lat=GRID_LAT, lon=GRID_LON):
+    k = (*p.values(), len(lat), len(lon))
     if k in _GEO:
         return _GEO[k]
-    lon, lat = np.meshgrid(GRID_LON, GRID_LAT)
+    lon, lat = np.meshgrid(lon, lat)
     req, rpol, lon0 = p["semi_major_axis"], p["semi_minor_axis"], math.radians(p["longitude_of_projection_origin"])
     H = p["perspective_point_height"] + req
     e2 = (req ** 2 - rpol ** 2) / req ** 2
@@ -167,13 +167,13 @@ def geos_xy(p):
     return x, y
 
 
-def read_field(data, var):
-    """Product field on our grid (float, NaN = no data)."""
+def read_field(data, var, lat=GRID_LAT, lon=GRID_LON):
+    """Product field on our grid, or on another one (float, NaN = no data)."""
     import netCDF4
     with netCDF4.Dataset("mem.nc", memory=data) as d:
         pv = d["goes_imager_projection"]
         p = {k: float(pv.getncattr(k)) for k in ("semi_major_axis", "semi_minor_axis", "perspective_point_height", "longitude_of_projection_origin")}
-        gx, gy = geos_xy(p)
+        gx, gy = geos_xy(p, lat, lon)
         x, y = d["x"][:].astype("f8"), d["y"][:].astype("f8")
         ix = np.rint((gx - x[0]) / (x[1] - x[0])).astype(int)
         iy = np.rint((gy - y[0]) / (y[1] - y[0])).astype(int)
@@ -189,7 +189,7 @@ def read_field(data, var):
         elif "DQF_Overall" in d.variables:
             q = np.ma.filled(d["DQF_Overall"][r0:r1, c0:c1], 255)
             a[q > 1] = np.nan
-    out = np.full((NY, NX), np.nan)
+    out = np.full(gx.shape, np.nan)
     out[ok] = a[iy[ok] - r0, ix[ok] - c0]
     return out
 
@@ -317,6 +317,21 @@ def live(out):
         if fr["p"]:
             frames[key] = fr
             print(f"{key}: {','.join(fr['p'])} · rayos {len(fr['r']) if fr['r'] is not None else '…'}")
+    # images around sundown: could the low sun light the clouds of Tolima from below? (tools/cielo_rojo.py → "cr", 0 to 100)
+    import cielo_rojo
+    for key in sorted(frames, reverse=True):
+        t, fr = datetime.strptime(key, "%Y%m%dT%H%M").replace(tzinfo=timezone.utc), frames[key]
+        if "cr" in fr or "cr" in fr.get("rev", []) or not cielo_rojo.atardece(t):
+            continue
+        try:
+            v = cielo_rojo.leer(bucket, t)
+            if v is not None:
+                fr["cr"] = v; read += 2
+                print(f"cielo rojo {key}: {v} %")
+            elif now - t > timedelta(minutes=90):
+                fr.setdefault("rev", []).append("cr")
+        except Exception as e:  # noqa: BLE001
+            print(f"cielo rojo {key}: {e}", file=sys.stderr)
     # hourly land surface temperature
     h = frame_of(now - timedelta(hours=LST_KEEP_H)).replace(minute=0)
     while h <= now:
