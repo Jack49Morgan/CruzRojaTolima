@@ -80,9 +80,30 @@ td.c{border-radius:4px;text-align:center}
 tr[data-m]{cursor:pointer} tr[data-m]:hover td:first-child{text-decoration:underline} tr.sel td:first-child{font-weight:700}
 button.mu{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}
 .mejor{font-weight:700} .mejor::before{content:"★ ";color:var(--red)}
-.rg{position:relative;height:14px;min-width:96px;background:var(--bg);border-radius:4px}
-.rg b{position:absolute;top:4px;height:6px;border-radius:3px;background:var(--p3)}
-.rg i{position:absolute;top:0;width:3px;height:14px;background:var(--fg);border-radius:1px}
+/* the municipio, day by day (#det): one row per day with every model as a dot; the chosen day opens with one line per model */
+#det{container-type:inline-size} #det h3{margin:18px 0 2px;font-size:15px}
+.ds{margin:10px 0 0;border-bottom:1px solid var(--line)}
+.dr{display:grid;grid-template-columns:86px minmax(0,1fr) minmax(0,42%);gap:2px 14px;align-items:center;width:100%;font:inherit;color:inherit;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:9px 8px;cursor:pointer}
+.dr:hover{background:color-mix(in srgb,var(--p1) 22%,transparent)} .dr.on{background:color-mix(in srgb,var(--p1) 38%,transparent)}
+.dr .d{font-weight:600;font-size:13.5px;white-space:nowrap} .dr .d span{display:block;font-size:22px;line-height:1.2}
+.dr b{font-size:15.5px;font-weight:600} .dr small{display:block;font-size:13px;color:var(--muted);line-height:1.35}
+.pt{position:relative;display:block;height:26px;margin:0 8px;background:linear-gradient(var(--line),var(--line)) center/100% 1px no-repeat}
+.pt i{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;top:50%;border-radius:50%;background:var(--p3);border:1.5px solid var(--panel);opacity:.85}
+.pt u{position:absolute;top:1px;bottom:1px;width:3px;margin-left:-1.5px;background:var(--fg);border-radius:1px}
+.pt s{position:absolute;top:0;bottom:0;border-left:1px dashed var(--line)}
+.lee .pt{display:inline-block;width:18px;height:16px;margin:0 5px 0 0;background:none;vertical-align:-3px} .lee .pt>*{left:50%}
+.pt em{position:absolute;top:9px;height:8px;border-radius:4px;background:var(--p2);opacity:.75}
+.eje{position:relative;display:block;height:16px;margin:0 8px;font-size:11.5px;color:var(--muted)} .eje span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.dm{padding:4px 8px 12px;background:color-mix(in srgb,var(--p1) 14%,transparent)}
+.dm p{margin:8px 0 2px;font-size:13px;color:var(--muted)} .dm p b{color:var(--fg)}
+.dl{display:grid;grid-template-columns:150px 118px minmax(0,1fr);gap:0 12px;align-items:center;font-size:13.5px;font-variant-numeric:tabular-nums} .dl span:nth-child(2){text-align:right} .dl small{color:var(--muted);font-size:12.5px}
+.tm td{height:44px;min-width:78px;text-align:center;border-radius:4px;line-height:1.2} .tm td small{display:block;font-size:11.5px;opacity:.85} .tm th{text-align:center}
+.tm th:first-child,.tm td:first-child{position:sticky;left:0;z-index:1;background:var(--panel);min-width:128px;text-align:left} .tm thead th:first-child{z-index:2} .tm td:first-child small{color:var(--muted);opacity:1}
+.tm .gr th{text-align:left;padding-top:10px;color:var(--fg)} .tm th.on{color:var(--fg);box-shadow:inset 0 -3px var(--red)}
+@container (max-width:640px){
+  .dr{grid-template-columns:70px minmax(0,1fr);gap:4px 8px} .dr .pt,.dr .eje{grid-column:1/-1}
+  .dr.cab>:not(.eje){display:none} .dl{grid-template-columns:minmax(0,1fr) auto;padding-top:5px} .dl .pt,.dl .eje{grid-column:1/-1}
+  .tm th:first-child,.tm td:first-child{min-width:104px;max-width:112px} }
 /* the scene behind the page: Tolima photo + the weather most models agree on. --llu = share of the width where it rains */
 #esc{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;background:#6b8fb8}
 #esc>*{position:absolute;inset:0}
@@ -183,7 +204,7 @@ body{background:none}
       <div class="box"><h2>Cómo leerlo</h2>
         <p><b>El día de lluvia</b> va de 7:00 a.m. a 7:00 a.m. del día siguiente, como el pronóstico del IDEAM, y lleva la fecha en que empieza.</p>
         <p><b>La probabilidad</b> es cuántas versiones del modelo llegan a esa lluvia. Si 13 de 51 versiones pasan de 30 mm, es 25 %. No está corregida para el Tolima: el marcador muestra si se puede creer.</p>
-        <p><b>El fondo</b> muestra lo que dicen los modelos para el municipio y el día elegidos. Si al menos 3 de cada 4 coinciden, se ve ese clima. Si no, la foto se divide: la parte con lluvia ocupa lo mismo que los modelos que la anuncian. Un modelo «dice lluvia» cuando da 1 mm o más en el día; los de varias versiones, cuando al menos la mitad llega a 1 mm. El tablero actual no vota, porque repite a uno de los otros.</p>
+        <p><b>El fondo</b> muestra lo que dicen los modelos para el municipio y el día elegidos. Si al menos 3 de cada 4 coinciden, se ve ese clima. Si no, la foto se divide: la parte con lluvia ocupa lo mismo que los modelos que la anuncian. Un modelo «dice lluvia» cuando da 1 mm o más en el día; los de varias versiones, cuando al menos la mitad llega a 1 mm. «El del tablero» no vota, porque repite a uno de los otros.</p>
         <p><b>Los tipos de fondo</b> son sol, nubes, lluvia ligera (menos de 10 mm en el día), lluvia, lluvia fuerte (30 mm o más) y tormenta. El sol y las nubes salen de la nubosidad entre 7 a.m. y 6 p.m. La tormenta aparece cuando al menos 2 de los 4 modelos que la calculan (ECMWF 9 km, Reino Unido, ICON y GFS) dan alguna hora con tormenta eléctrica. En ICON el dato es del propio modelo; en los otros tres lo calcula Open-Meteo con la energía de la atmósfera y la lluvia. Los modelos de inteligencia artificial y el WRF del IDEAM no dan tormentas.</p>
         <p><b>Cada modelo se dibuja con sus propios cuadros,</b> sin suavizar (los de ICON son triángulos). Los finos tienen cuadros de 9 a 16 km y dan un solo pronóstico. Los de 25 km dan muchas versiones, y por eso tienen probabilidad. Más fino no quiere decir más acertado: eso lo dice el marcador. Ninguno alcanza a ver un aguacero sobre una sola quebrada.</p>
         <p><b>Lo medido</b> son las estaciones del IDEAM en datos.gov.co. Un día solo cuenta si la estación mandó al menos 130 de sus 144 lecturas.</p>
@@ -211,7 +232,7 @@ const MOD = {
   wn2:{n:"WeatherNext 2", q:"Google", t:"Inteligencia artificial", km:"25 km"},
   aigefs:{n:"AIGFS", q:"NOAA (Estados Unidos)", t:"Inteligencia artificial", km:"25 km"},
   ifs:{n:"ECMWF IFS", q:"Centro Europeo", t:"Modelo físico, varias versiones", km:"25 km"},
-  tablero:{n:"Tablero actual", q:"Open-Meteo", t:"El pronóstico que ya usa el tablero", km:"varía", uno:1},
+  tablero:{n:"El del tablero", q:"Open-Meteo", t:"El pronóstico que hoy ve el público en el mapa del tablero", km:"varía", uno:1},
   ideam:{n:"IDEAM (mapa oficial)", q:"IDEAM · OSPA", t:"Mapa que edita el meteorólogo de turno", km:"–", uno:1}};
 const MINDIAS = 15, MINEV = 10;     // below this the scoreboard names no winner
 let PRO = null, HIS = null, GEO = null, MAPA = null, CAPA = null, MUN = localStorage.getItem("pron-mun") || "Ibagué", DIA = "", VISTA = "cel", REJ = null, UM = [1, 10, 30, 50];
@@ -240,7 +261,7 @@ function consenso(mun, dia){
   const nb = mediana(Object.values(PRO.modelos).map(x => { const i = Math.round((Date.parse(dia) - Date.parse(x.desde)) / 864e5); return x.nub?.[mun]?.[i]; }));
   // thunderstorm hours (weather code 95 to 99) come only with the fine models of Open-Meteo; the AI models and IDEAM's WRF do not say
   const tor = Object.keys(MOD).filter(m => m !== "tablero").map(m => { const x = PRO.modelos[m]; return x?.tor?.[mun]?.[Math.round((Date.parse(dia) - Date.parse(x.desde)) / 864e5)]; }).filter(v => v != null), nt = tor.filter(v => v > 0).length;
-  const mll = mediana(vs.filter(v => v.ll).map(v => v.mm)), llu = nt >= MINTOR ? "tormenta" : mll < LIGERA ? "ligera" : mll < FUERTE ? "lluvia" : "fuerte";      // what the rainy part looks like
+  const mll = f >= ACUERDO ? mm : mediana(vs.filter(v => v.ll).map(v => v.mm)), llu = nt >= MINTOR ? "tormenta" : mll < LIGERA ? "ligera" : mll < FUERTE ? "lluvia" : "fuerte";      // what the rainy part looks like
   const cielo = nb == null ? "sd" : nb < 35 ? "sol" : nb < 70 ? "parcial" : "nublado", est = n < MINVOTOS ? "pocos" : f >= ACUERDO ? "lluvia" : f <= 1 - ACUERDO ? "seco" : "dividido";
   return {vs, n, k, f, mm, nb, cielo, est, llu, nt, dt:tor.length, e:est === "pocos" ? "–" : est === "dividido" ? "❔" : est === "lluvia" ? {tormenta:"⛈️", ligera:"🌦️"}[llu] || "🌧️" : {sol:"☀️", parcial:"⛅", nublado:"☁️", sd:"⛅"}[cielo]};
 }
@@ -406,15 +427,40 @@ function pintarProb(){
     + filas.map(f => `<tr data-m="${esc(f.n)}" class="${f.n === MUN ? "sel" : ""}"><td><button class="mu">${esc(f.n)}</button></td>${f.v.map(v => `<td class="c ${cls(v)}">${v == null ? "–" : v + " %"}</td>`).join("")}</tr>`).join("") + "</tbody>";
   pintar3(); pintarDet();
 }
+// one day in words, with the same names and icon as the top of the page
+function enPalabras(c){
+  const mm = c.mm < 1 ? "menos de 1 mm" : `unos ${num(c.mm, 0)} mm`, ord = [...c.vs].sort((a, b) => a.mm - b.mm), lo = ord[0], hi = ord[ord.length - 1];
+  const t = c.est === "pocos" ? `Muy pocos modelos: ${mm}` : c.est === "seco" ? "Sin lluvia o casi nada" : c.est === "dividido" ? `No es seguro que llueva: ${mm}` : `${{tormenta:"Lluvia con tormenta", ligera:"Lluvia ligera", lluvia:"Lluvia", fuerte:"Lluvia fuerte"}[c.llu]}, ${mm}`;
+  const lejos = hi.mm - lo.mm >= 10 && hi.mm >= 3 * lo.mm;
+  return [t, `${c.k} de ${c.n} modelos anuncian lluvia${lejos && c.est === "lluvia" ? ", pero no coinciden en cuánta" : ""}. Van de ${num(lo.mm)} mm (${MOD[lo.m].n}) a ${num(hi.mm)} mm (${MOD[hi.m].n}).`];
+}
 function pintarDet(){
-  const ds = DIAS, ms = Object.keys(MOD).filter(m => PRO.modelos[m]);
-  const max = Math.max(10, ...ms.flatMap(m => ds.map(d => de(m, MUN, d)?.[2] ?? 0)));
+  const ds = DIAS, ms = Object.keys(MOD).filter(m => PRO.modelos[m]), varias = m => PRO.modelos[m].miembros > 1, C = ds.map(d => consenso(MUN, d));
+  const solos = ms.filter(m => !varias(m) && m !== "tablero"), muchos = ms.filter(varias), tab = ms.filter(m => m === "tablero");
+  const tope = Math.max(10, ...ms.flatMap(m => ds.map(d => { const x = de(m, MUN, d); return x ? Math.max(x[0], varias(m) ? x[2] : 0) : 0; }))), paso = [5, 10, 20, 50, 100].find(p => tope / p <= 5) || 200, max = Math.ceil(tope / paso) * paso;
+  const w = v => (100 * v / max).toFixed(1) + "%", marcas = Array.from({length:max / paso + 1}, (_, i) => i * paso), rejas = marcas.map(v => `<s style="left:${w(v)}"></s>`).join("");
+  const eje = `<span class="eje">${marcas.map((v, i) => `<span style="left:${w(v)}">${v}${i === marcas.length - 1 ? " mm" : ""}</span>`).join("")}</span>`;
+  const linea = m => { const x = de(m, MUN, DIA); return `<div class="dl"><span>${esc(MOD[m].n)}</span><span>${x ? `<b>${num(x[0])}</b> mm${varias(m) ? ` <small>(${num(x[1], 0)} a ${num(x[2], 0)})</small>` : ""}` : "–"}</span><span class="pt">${rejas}${x ? `${varias(m) ? `<em style="left:${w(x[1])};width:${w(x[2] - x[1])}"></em>` : ""}<i style="left:${w(x[0])}"></i>` : ""}</span></div>`; };
+  const ej = muchos.find(m => de(m, MUN, DIA)), xe = ej && de(ej, MUN, DIA);
+  const T1 = "Dan una sola cifra", T2 = "Calculan el día muchas veces y dan un rango", T3 = "Para comparar: el que usa hoy el mapa del tablero";
+  const abierto = `<div class="dm"><p><b>${T1}.</b> El punto es la lluvia que da cada uno.</p>${solos.map(linea).join("")}
+    ${muchos.length ? `<p><b>${T2}.</b> El punto es el promedio. La franja es el rango: 8 de cada 10 cálculos caen dentro. Franja corta, el modelo está más seguro; franja larga, menos.${ej ? ` Ejemplo: ${esc(MOD[ej].n)} hizo ${PRO.modelos[ej].miembros} cálculos; el promedio es ${num(xe[0])} mm y 8 de cada 10 quedan entre ${num(xe[1], 0)} y ${num(xe[2], 0)} mm.` : ""}</p>${muchos.map(linea).join("")}` : ""}
+    ${tab.length ? `<p><b>${T3}.</b> Open-Meteo lo arma con alguno de los otros modelos, así que no se cuenta entre los ${C[ds.indexOf(DIA)]?.n ?? ""}.</p>${tab.map(linea).join("")}` : ""}<div class="dl"><span></span><span></span>${eje}</div></div>`;
+  const celda = (v, sub) => { const b = colorMm(v); return b ? `<td style="background:${b[1]};color:${RB.indexOf(b) > 3 ? "#fff" : "#10202f"}"><b>${num(v)}</b>${sub ? `<small>${sub}</small>` : ""}</td>` : `<td class="muted">–</td>`; };
+  const fila = m => `<tr><td>${esc(MOD[m].n)}<small>${esc(MOD[m].q)}</small></td>${ds.map(d => { const x = de(m, MUN, d); return x ? celda(x[0], varias(m) ? `${num(x[1], 0)} a ${num(x[2], 0)}` : "") : celda(null); }).join("")}</tr>`;
+  const grupo = (t, xs) => xs.length ? `<tr class="gr"><th colspan="${ds.length + 1}">${t}</th></tr>${xs.map(fila).join("")}` : "";
   $("#det").hidden = false;
-  $("#det").innerHTML = `<h2>${esc(MUN)}, próximos días</h2><p class="small muted">Lluvia del día en mm. La raya es el promedio; la barra va de lo que casi todas las versiones superan a lo que casi ninguna pasa (del 10 % al 90 %). Todas usan la misma escala, de 0 a ${num(max, 0)} mm.</p>
-    <div class="rol libre"><table><thead><tr><th>Modelo</th>${ds.map(d => `<th>${dm(d)}</th>`).join("")}</tr></thead><tbody>`
-    + ms.map(m => `<tr><td>${esc(MOD[m].n)}</td>${ds.map(d => { const x = de(m, MUN, d); if (!x) return "<td>–</td>";
-      const w = v => (100 * v / max).toFixed(1), uno = PRO.modelos[m].miembros < 2;
-      return `<td title="${uno ? "" : `del 10 % al 90 %: ${num(x[1])} a ${num(x[2])} mm`}">${num(x[0])}${uno ? "" : ` <span class="small muted">(${num(x[1], 0)}–${num(x[2], 0)})</span>`}<div class="rg">${uno ? "" : `<b style="left:${w(x[1])}%;width:${Math.max(1, w(x[2]) - w(x[1]))}%"></b>`}<i style="left:min(${w(x[0])}%,calc(100% - 3px))"></i></div></td>`; }).join("")}</tr>`).join("") + "</tbody></table></div>";
+  $("#det").innerHTML = `<h2>${esc(MUN)}: ¿cuánto va a llover?</h2>
+    <p class="ley lee"><span><span class="pt"><i></i></span>un modelo; más a la derecha, más lluvia</span><span><span class="pt"><u></u></span>valor del medio: la mitad da más, la mitad da menos</span></p>
+    <p class="small muted">Puntos juntos: los modelos coinciden. Puntos regados: no se sabe bien cuánta. 1 mm es un litro de agua por metro cuadrado. Toque un día para ver qué dice cada modelo.</p>
+    <div class="ds"><div class="dr cab" style="cursor:default;background:none;border:0;padding-bottom:0"><span></span><span></span>${eje}</div>`
+    + ds.map((d, i) => { const c = C[i], on = d === DIA; if (!c) return ""; const [t, p] = enPalabras(c);
+      return `<button class="dr${on ? " on" : ""}" data-d="${d}" aria-expanded="${on}"><span class="d">${d === hoyLluvia() ? "Hoy<br>" : ""}${dm(d)}<span aria-hidden="true">${c.e}</span></span><span><b>${t}</b><small>${esc(p)}</small></span><span class="pt" aria-hidden="true">${rejas}${c.vs.map(v => `<i style="left:${w(v.mm)}" title="${esc(MOD[v.m].n)}: ${num(v.mm)} mm"></i>`).join("")}<u style="left:${w(c.mm)}"></u></span></button>${on ? abierto : ""}`; }).join("")
+    + `</div><h3>Todos los modelos, todos los días</h3>
+    <p class="small muted">Lluvia de cada día en mm, de 7 a.m. a 7 a.m. Más oscuro, más lluvia (los mismos colores del mapa). Debajo de algunos números está el rango: 8 de cada 10 cálculos de ese modelo caen ahí.</p>
+    <div class="ley">${RB.map((b, i) => `<span><i style="background:${b[1]}"></i>${["casi nada: menos de 1", "ligera: 1 a 5", "ligera: 5 a 10", "lluvia: 10 a 30", "fuerte: 30 a 50", "fuerte: 50 o más"][i]}</span>`).join("")}<span>mm</span></div>
+    <div class="rol libre"><table class="tm"><thead><tr><th>Modelo</th>${ds.map(d => `<th class="${d === DIA ? "on" : ""}">${dm(d)}</th>`).join("")}</tr></thead><tbody>
+    <tr><td><b>Valor del medio</b><small>de todos, sin el del tablero</small></td>${C.map(c => celda(c ? c.mm : null)).join("")}</tr>${grupo(T1, solos)}${grupo(T2, muchos)}${grupo(T3, tab)}</tbody></table></div>`;
 }
 
 // ---- 2. scoreboard. A station-day only counts when every compared forecast and the measurement exist, so all are judged on the same rain
@@ -497,6 +543,8 @@ function elegir(n){ MUN = n; $("#mun").value = n; try { localStorage.setItem("pr
 const cerrarGlobos = () => { MAPA.closePopup(); M3?.cerrarGlobo(); };
 $("#mun").onchange = e => elegir(e.target.value);
 $("#semana").onclick = e => { const b = e.target.closest("[data-d]"); if (b) { DIA = b.dataset.d; cerrarGlobos(); pintarProb(); } };
+$("#det").onclick = e => { const b = e.target.closest("button[data-d]"); if (!b) return; const y = b.getBoundingClientRect().top; DIA = b.dataset.d; cerrarGlobos(); pintarProb();
+  const n = $(`#det button[data-d="${DIA}"]`); n.focus({preventScroll:true}); scrollBy(0, n.getBoundingClientRect().top - y); };      // the touched day stays where it was
 $("#vista").onclick = e => { const b = e.target.closest("[data-v]"); if (b) { VISTA = b.dataset.v; cerrarGlobos(); pintarProb(); } };
 $("#base").onclick = e => { const b = e.target.closest("[data-b]"); if (b) { BASE = b.dataset.b; guardar("pron-base", BASE); ponerBase(); pintarProb(); } };
 $("#dim").onclick = e => { const b = e.target.closest("[data-d]"); if (b) ponerDim(b.dataset.d === "3"); };
