@@ -582,6 +582,9 @@ async function actualizar(){ const b = $("#act"); if (b.disabled) return; b.disa
   rio = RioAbajo.crear({m, S, lim, esc, num, mmT, tabla, hora, enGeo, munEn, veredas, periodo, nivelA, alerta, colorN, hoja, lado, calma:CALMA, idx:() => idx, niveles:() => NIV, ahora:ahoraVe,
     previsto:h => { if (!W || !idx || h > wrfN()) return null; const C = wrfCelda(), v = {}; return i => v[C[i]] ??= wrfS(C[i], h); }, estacion:k => { const s = NIV.find(q => q.k === k); m.easeTo({center:[s.lon, s.lat], zoom:Math.max(m.getZoom(), 10), duration:CALMA ? 0 : 700}); if (!on.niv) $("[data-c=niv]")?.click(); globoDe({q:"niv", k}); },
     alAbrir:() => { if (S.pt) soltar(); marcar(false); cerrarGlobo(); if (!on.cuencas) $("[data-c=cuencas]")?.click(); }, dice:t => { aviso(t); setTimeout(() => avisoNubes(), 6000); }}); window.visorRio = rio;   // tests
+  // 📤 map and video of a situation to share (lluvia-compartir.js)
+  const comp = window.visorCompartir = LluviaCompartir.crear({m, S, lim, esc, num, mmT, hora, dia, rio, enGeo, munEn, veredas, periodo, nivelA, alerta, colorN, oficial, oficialPunto, lienzo, porClases, ACUM, munCel, cual, wrfH, wrfN, wrfS, wrfV, idx:() => idx, sumas:() => sumas, W:() => W, celW:wrfCelda, ahora:ahoraVe, dice:t => { aviso(t); setTimeout(() => avisoNubes(), 6000); },
+    medidas:h => { const t = ahoraVe(); return (est || []).map(s => ({...s, q:medida(s, h, t)})).filter(s => s.q && enTol(s.lon, s.lat)); }}); $("#lcomp").onclick = () => { reproducir(false); comp.abrir(); };
   controles(); // the cover goes when the whole first view is here; then the rest of the Tolima comes ahead, from far to near
   // The map goes first: clouds, sums and stations start when it is whole, so they do not slow it down
   await SimMapa.quieto(9000); $("#carga").classList.add("ya"); setTimeout(adelante, 1500); setInterval(() => alDia(), 6e4);
