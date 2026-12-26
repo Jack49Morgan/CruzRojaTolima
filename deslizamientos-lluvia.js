@@ -8,7 +8,7 @@
    Uso: DeslizaLluvia.CAPAS entran en CAPAS del visor; DeslizaLluvia.crear({...}) → {pintar, lado, toca, html, renovar}. */
 window.DeslizaLluvia = (() => {
 "use strict";
-const NIV = [null, ["#f2c230", "Alta para el lugar", "alta"], ["#ec7014", "Muy alta", "muy alta"], ["#a50f15", "Extrema", "extrema"]];
+const NIV = [null, ["#f2c230", "Alta para el lugar", "alta", 5], ["#ec7014", "Muy alta", "muy alta", 10], ["#a50f15", "Extrema", "extrema", 20]];
 const SGC = [null, "Muy baja", "Baja", "Media", "Alta", "Muy alta"], SGCC = [null, "#38a800", "#98e600", "#ffff00", "#ffaa00", "#ff0000"];
 const FS = [null, ["Inestable", "#b2182b", "menos de 1"], ["Crítica", "#ef6548", "1 a 1,2"], ["Marginal", "#fdbb84", "1,2 a 1,5"], ["Estable", null, "1,5 a 2"], ["Muy estable", null, "más de 2"]];
 // result of the check, 2026-12-26: 368 days with landslides reported to the UNGRD in a municipio, 2019 to 2025, against NOAA CMORPH; 1.622 SIMMA points against the SGC map
@@ -18,12 +18,12 @@ const ley = f => `<div class="ley">${f.map(([c, t]) => `<span><i style="backgrou
 const F_SGC = `<a href="https://srvags.sgc.gov.co/arcgis/rest/services/Mapa_Nacional_Amenaza_Mov_Masa_100K" target="_blank" rel="noopener">Servicio Geológico Colombiano, mapa nacional de amenaza por movimientos en masa, 1:100.000</a>`;
 const G = "Deslizamientos";
 const CAPAS = [
-  {k:"desl", g:G, n:"⛰️ Lluvia que puede soltar las laderas", ley:() => ley(NIV.slice(1).map(x => [x[0], x[1]])) + `<div>lluvia de los últimos 7 días frente a lo normal de cada lugar. Color fuerte: amenaza alta o muy alta del SGC. Color tenue: amenaza media.</div>`,
+  {k:"desl", g:G, n:"⛰️ Lluvia que puede soltar las laderas", ley:() => ley(NIV.slice(1).map(x => [x[0], `${x[1]}: 1 de cada ${x[3]} días`])) + `<div>Compara la lluvia de los últimos 7 días con la historia de cada lugar. No son milímetros: en un lugar seco, poca lluvia ya puede ser alta. Color fuerte: amenaza alta o muy alta del SGC. Color tenue: amenaza media.</div>`,
     i:`<p>Muestra las laderas donde el Servicio Geológico Colombiano (SGC) dice que hay amenaza y donde, además, ha llovido más de lo normal en los últimos 7 días. Sigue la barra de tiempo: últimas 24 horas y próximas 72.</p>
 <p><b>Sin color no quiere decir sin peligro.</b> De ${DATOS.dias} días con deslizamientos reportados en municipios del Tolima entre 2019 y 2025, el ${DATOS.p80} % tuvo lluvia alta o más, el ${DATOS.p90} % muy alta o más y el ${DATOS.p95} % extrema. El resto pasó con lluvia normal o poca, por aguaceros muy pequeños para el satélite, cortes de vía u otras causas.</p>
 <p><b>Con color tampoco es seguro que ocurra.</b> Esos niveles se dan, por definición, en el 20 %, el 10 % y el 5 % de los días de cada lugar, y casi nunca hay un deslizamiento reportado. Sirve para saber dónde mirar primero, no para dar una alerta.</p>
 <p><b>Dónde.</b> El ${DATOS.enAlta} % de los 1.622 movimientos en masa que el SGC tiene registrados en el Tolima está en amenaza alta o muy alta, que cubre el ${DATOS.areaAlta} % del área. La escala es regional: no sirve para decidir sobre una casa o una ladera.</p>
-<p><b>Cuándo.</b> Es el índice de lluvia antecedente de LHASA, el sistema de la NASA. Suma los últimos 7 días dándole mucho más peso a los más recientes. La NASA avisa desde el percentil 95, aquí «extrema». El SAT añade el 80 y el 90. Lo normal de cada celda de 2 km sale de esta misma lluvia desde mayo de 2025: es una historia corta y con meses secos.</p>
+<p><b>Cuándo.</b> Es el índice de lluvia antecedente de LHASA, el sistema de la NASA. Suma los últimos 7 días dándole mucho más peso a los más recientes. No es una cantidad en milímetros: dice qué tan rara es esa lluvia en ese lugar. La NASA avisa cuando es de los 5 días más lluviosos de cada 100 (percentil 95), aquí «extrema». El SAT añade «alta», 20 de cada 100, y «muy alta», 10 de cada 100. Lo normal de cada celda de 2 km sale de esta misma lluvia desde mayo de 2025: es una historia corta y con meses secos.</p>
 <p><b>Pronóstico.</b> Usa el modelo WRF del IDEAM. Ese modelo da cerca del doble de lluvia que el satélite, así que se corrige antes de comparar. En ${DATOS.corridas} pronósticos comprobados, de los lugares con lluvia alta prevista para el primer día la tuvo el ${DATOS.p1} %, y para el tercero, el ${DATOS.p3} %.</p>
 <p><b>Frente al IDEAM.</b> En 238 días de 2026, los municipios con alerta alta del IDEAM por deslizamientos tenían lluvia alta o más en el 53 % de sus laderas. Los que no tenían alerta, en el 19 %. Van en el mismo sentido, pero no son lo mismo: manda la alerta del IDEAM.</p>
 <p>No ve los deslizamientos por sismos, por cortes o por fugas de agua.</p>
@@ -44,7 +44,7 @@ function crear(C){
   let D = null, A = null, R = null, CAP = null, T = null, sondeo = 0, mal = "", turno = 0;
   // ---- data ----
   let pD = null; const leerD = ya => (ya || !pD) ? pD = fetch(RAMA + "deslizamientos.json?t=" + Math.floor(Date.now() / 3e5), {cache:"no-store"}).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
-    .then(d => { D = {...d, ari:un(d.ari), niv:un(d.niv), dias:un(d.dias), n:d.nx * d.ny}; }).catch(e => { pD = null; throw e; }) : pD;
+    .then(d => { D = {...d, niv:un(d.niv), dias:un(d.dias), mm7:d.mm7 ? un(d.mm7) : null, n:d.nx * d.ny}; }).catch(e => { pD = null; throw e; }) : pD;
   let pA = null; const leerA = () => pA ||= (async () => { const [r, u] = await Promise.all([fetch("data/deslizamientos/amenaza.png"), fetch("data/deslizamientos/umbrales.json").then(q => q.json())]), b = await createImageBitmap(await r.blob(), {colorSpaceConversion:"none", premultiplyAlpha:"none"}), c = document.createElement("canvas");
     c.width = b.width; c.height = b.height; const g = c.getContext("2d", {willReadFrequently:true}); g.drawImage(b, 0, 0); const q = g.getImageData(0, 0, b.width, b.height).data, v = new Uint8Array(b.width * b.height); for (let i = 0; i < v.length; i++) v[i] = q[i * 4];
     const x = un(u.u); A = {nx:b.width, ny:b.height, v, caja:u.caja, U:{...u, u:new Uint16Array(x.buffer)}};
@@ -115,12 +115,13 @@ function crear(C){
   const PEND = new Map(); async function pendiente(la, lo){ const k = la.toFixed(4) + lo.toFixed(4); if (!PEND.has(k)) PEND.set(k, (async () => { const d = 45, a = d / 110600, o = d / (111300 * Math.cos(la * Math.PI / 180)), v = await Promise.all([[a, 0], [-a, 0], [0, o], [0, -o]].map(([y, x]) => Relieve.altura(la + y, lo + x))); return v.some(x => x == null) ? null : Math.atan(Math.hypot(v[0] - v[1], v[2] - v[3]) / (2 * d)) * 180 / Math.PI; })().catch(() => null)); return PEND.get(k); }
   async function html(la, lo){ await Promise.all([leerD(), leerA(), leerR().catch(() => {}), leerCap().catch(() => {}), GEO?.cargar().catch(() => {})]);
     const c = celEn(la, lo), p = paso(), s = sgcEn(la, lo), k = munEn(lo, la); if (k < 0 || c < 0) return `<p>Este punto queda por fuera del Tolima.</p>`;
-    const n = p ? D.niv[p.i * D.n + c] : 0, a = p && D.ari[p.i * D.n + c] / 4, u = [0, 1, 2].map(q => A.U.u[q * D.n + c] / 100), al = CAP?.de(lim.mun[k].n), ge = GEO?.en(lo, la), pp = pendiente(la, lo), pe = await Promise.race([pp, new Promise(ok => setTimeout(ok, 700))]);
+    const n = p ? D.niv[p.i * D.n + c] : 0, mm = p && D.mm7 ? D.mm7[p.i * D.n + c] : null, al = CAP?.de(lim.mun[k].n), ge = GEO?.en(lo, la), pp = pendiente(la, lo), pe = await Promise.race([pp, new Promise(ok => setTimeout(ok, 700))]);
     if (pe === undefined) pp.then(() => C.refresca());   // the relief tile was still on its way: the slope comes a moment later
     let h = ""; if (al) h += `<p class="ojo"><b>Alerta ${esc(al.nivel)} del IDEAM por deslizamientos en ${esc(lim.mun[k].n)}</b>, hasta las ${hora(Date.parse(al.exp))} del ${dia(Date.parse(al.exp))}.</p>`;
     h += !p ? `<p>No hay datos de lluvia para esta hora.</p>` : `<p><b>${s < 3 ? "El SGC da aquí amenaza baja o no tiene dato." : n === 0 ? "La lluvia de los últimos 7 días no pasa de lo normal aquí." : `Lluvia ${NIV[n][2]} para este lugar${s > 3 ? `, en terreno con amenaza ${SGC[s].toLowerCase()}` : ""}.`}</b> ${n === 0 ? "No quiere decir que no haya peligro." : p.h > 0 ? "Es un pronóstico." : ""}</p>`;
     const f = [["Amenaza según el SGC", s ? `<i class="ro" style="background:${SGCC[s]};border-radius:0;transform:none"></i> ${SGC[s]}` : "sin dato"]];
-    if (p) f.push([`Lluvia de 7 días<small>índice de la NASA, ${p.h > 0 ? "pronóstico para" : "hasta"} las ${hora(p.ms)} del ${dia(p.ms)}</small>`, `${num(a, 1)}<small>alta desde ${num(u[0], 1)}, extrema desde ${num(u[2], 1)}</small>`]);
+    if (mm != null) f.push([`Lluvia en 7 días<small>${p.h > 0 ? "satélite y pronóstico, para" : "satélite, hasta"} las ${hora(p.ms)} del ${dia(p.ms)}</small>`, `<b>${mm > 254 ? "más de 250 mm" : mm < 1 ? "menos de 1 mm" : `${num(mm)} mm`}</b>`]);
+    if (p) f.push([`Qué tan raro es aquí<small>la lluvia más reciente cuenta más</small>`, n ? `1 de cada ${NIV[n][3]} días<small>${n < 3 ? "llueve así o más" : "o menos"}</small>` : `común<small>4 de cada 5 días son así o más secos</small>`]);
     if (pe != null) f.push(["Pendiente<small>en unos 90 m</small>", `${num(pe)}°`]);
     if (ge) f.push([`Roca o suelo<small>${esc(ge.grupo)}</small>`, `${esc(ge.n)}${ge.v ? `<small>${{mucho:"muchos más deslizamientos que el promedio", mas:"más deslizamientos que el promedio", igual:"deslizamientos como el promedio", menos:"menos deslizamientos que el promedio"}[ge.v] || ""}</small>` : ""}`]);
     if (R) { let q = 0, d = 1e9, w = null; for (const x of R.p) { const z = km(la, lo, x[1], x[0]); if (z <= 2) q++; if (z < d) { d = z; w = x; } } f.push([`Registrados por el SGC<small>a 2 km o menos</small>`, `${num(q)}${w ? `<small>el más cercano a ${num(d, 1)} km</small>` : ""}`]); }

@@ -104,11 +104,12 @@ def main(carpeta):
     ac = np.concatenate([np.zeros((1, *mm.shape[1:])), np.cumsum(todo, 0, dtype=np.float64)])
     pasos = list(range(-PASADO + 1, 1)) + (list(range(CADA, len(fut) + 1, CADA)) if fut is not None else [])
     A = np.stack([ari(ac, H + p)[FI, FJ] for p in pasos])
+    S7 = np.stack([(ac[H + p] - ac[H + p - 24 * DIAS])[FI, FJ] for p in pasos])      # mm of the 7 days, what the page shows first
     niv = (A[:, None] >= u[None]).sum(1)
     blo = np.stack([(ac[H - 24 * t] - ac[H - 24 * (t + 1)])[FI, FJ] for t in range(DIAS)])
     json.dump({"gen": f"{datetime.now(timezone.utc):%Y-%m-%dT%H:%M:%SZ}", "fin": int(fin.timestamp()), "pasos": pasos, "nx": U["nx"], "ny": U["ny"], "caja": U["caja"], "paso": gp.STEP,
                "corrida": corrida if fut is not None else None, "faltan": int(DIAS * 24 * 6 - np.minimum(n[-DIAS * 24:], 6).sum()),
-               "ari": b64(np.minimum(255, np.rint(A * 4)).astype(np.uint8)), "niv": b64(niv.astype(np.uint8)), "dias": b64(np.minimum(255, np.rint(blo)).astype(np.uint8))},
+               "niv": b64(niv.astype(np.uint8)), "mm7": b64(np.minimum(255, np.rint(S7)).astype(np.uint8)), "dias": b64(np.minimum(255, np.rint(blo)).astype(np.uint8))},
               open(os.path.join(carpeta, "deslizamientos.json"), "w"), separators=(",", ":"))
     print(f"deslizamientos: hasta {fin:%d/%m %H} UTC, {len(pasos)} horas, celdas con lluvia alta ahora {(niv[PASADO - 1] > 0).mean():.0%}, corrida {corrida}")
 
