@@ -1,5 +1,5 @@
 -- SAT Tolima: 📍 Reportar (reportar.html). Los voluntarios eligen su nombre y entran con su número de voluntario, sin correo,
--- y envían un reporte rápido (lluvia, incendio, accidente…) que sale en el tablero durante 6 horas y luego queda archivado.
+-- (o con la cuenta del tablero, si la tienen) y envían un reporte rápido (lluvia, incendio, accidente…) que sale en el tablero durante 6 horas y luego queda archivado.
 -- Requiere calendario-personas.sql (public.personas) y ubicaciones.sql (public.es_admin).
 -- Pegue todo este archivo en Supabase > SQL Editor > New query y pulse "Run". Se puede correr más de una vez.
 
@@ -38,6 +38,8 @@ create table if not exists public.reportes (
   retirado    timestamptz,                         -- quitado antes de vencer
   retirado_por text
 );
+-- quien reporta con su cuenta del tablero (sin elegir nombre ni escribir número)
+alter table public.reportes add column if not exists cuenta uuid references auth.users(id) on delete set null;
 create index if not exists reportes_vence on public.reportes (vence);
 create index if not exists reportes_creado on public.reportes (creado desc);
 alter table public.reportes enable row level security;
@@ -110,6 +112,23 @@ begin
   return jsonb_build_object('t', t, 'nombre', p.nombre);
 end $$;
 
+-- Con sesión del tablero no se pide número. Nombre: la persona vinculada en 🔑 Permisos, si no el de 👤 Mi perfil,
+-- si no "Mi nombre" de la cuenta y, a falta de todo, lo que va antes de la @ (nunca el correo: el reporte es público).
+create or replace function public.reportar_yo() returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare p public.personas; n text;
+begin
+  if auth.uid() is null then return null; end if;
+  select * into p from public.personas where user_id = auth.uid();
+  n := nullif(trim(p.nombre), '');
+  if n is null and to_regclass('public.perfiles') is not null then
+    execute 'select nullif(trim(nombre), '''') from public.perfiles where user_id = $1' into n using auth.uid(); end if;
+  if n is null then select coalesce(nullif(trim(u.raw_user_meta_data ->> 'handle'), ''), split_part(u.email, '@', 1)) into n
+    from auth.users u where u.id = auth.uid(); end if;
+  if n is null then return null; end if;
+  return jsonb_build_object('nombre', split_part(n, '@', 1), 'persona', p.id, 'carne', p.carne);
+end $$;
+
 create or replace function public.reportar_salir(t text) returns void
 language sql volatile security definer set search_path = public as $$
   delete from public.reportes_sesiones where huella = public.reportar_huella(t);
@@ -119,23 +138,27 @@ $$;
 create or replace function public.reportar_enviar(t text, p_id uuid, p_tipo text, p_detalle jsonb, p_nota text,
   p_lat double precision, p_lon double precision, p_precision real default null, p_foto boolean default false) returns jsonb
 language plpgsql volatile security definer set search_path = public as $$
-declare p public.personas; r public.reportes;
+declare p public.personas; r public.reportes; yo jsonb; c uuid;   -- c = cuenta, solo cuando no se entró con número
 begin
   p := public.reportar_persona(t);
-  if p.id is null then return jsonb_build_object('error', 'Vuelva a entrar con su número de voluntario.', 'salir', true); end if;
+  if p.id is null then
+    yo := public.reportar_yo();
+    if yo is not null then c := auth.uid(); p.id := (yo ->> 'persona')::uuid; p.nombre := yo ->> 'nombre'; p.carne := yo ->> 'carne'; end if;
+  end if;
+  if p.nombre is null then return jsonb_build_object('error', 'Vuelva a entrar con su número de voluntario.', 'salir', true); end if;
   select * into r from public.reportes where id = p_id;
   if r.id is not null then
-    if r.persona is distinct from p.id then return jsonb_build_object('error', 'Ese reporte es de otra persona.'); end if;
+    if not (coalesce(r.persona = p.id, false) or coalesce(r.cuenta = c, false)) then return jsonb_build_object('error', 'Ese reporte es de otra persona.'); end if;
     return jsonb_build_object('id', r.id, 'foto', r.foto, 'creado', r.creado, 'vence', r.vence);
   end if;
-  if (select count(*) from public.reportes where persona = p.id and creado > now() - interval '1 hour') >= 12 then
+  if (select count(*) from public.reportes where (persona = p.id or cuenta = c) and creado > now() - interval '1 hour') >= 12 then
     return jsonb_build_object('error', 'Lleva 12 reportes en la última hora. Espere un rato o llame a su coordinador.'); end if;
   if jsonb_typeof(coalesce(p_detalle, '{}')) <> 'object' or length(p_detalle::text) > 600 then
     return jsonb_build_object('error', 'El detalle del reporte no es válido.'); end if;
   if p_lat is null or p_lon is null or p_lat not between 2.5 and 5.7 or p_lon not between -76.6 and -74.1 then
     return jsonb_build_object('error', 'La ubicación queda fuera del Tolima. Mueva el punto en el mapa.'); end if;
-  insert into public.reportes (id, persona, nombre, carne, tipo, detalle, nota, lat, lon, precision_m, foto, vence)
-  values (p_id, p.id, p.nombre, p.carne, p_tipo, coalesce(p_detalle, '{}'), nullif(left(trim(p_nota), 300), ''), p_lat, p_lon, p_precision,
+  insert into public.reportes (id, persona, cuenta, nombre, carne, tipo, detalle, nota, lat, lon, precision_m, foto, vence)
+  values (p_id, p.id, c, p.nombre, p.carne, p_tipo, coalesce(p_detalle, '{}'), nullif(left(trim(p_nota), 300), ''), p_lat, p_lon, p_precision,
     case when p_foto then p_id || '/' || replace(gen_random_uuid()::text, '-', '') || '.jpg' end,
     now() + make_interval(hours => (select horas from public.reportes_config)))
   returning * into r;
@@ -148,7 +171,8 @@ language plpgsql volatile security definer set search_path = public as $$
 declare p public.personas;
 begin
   p := public.reportar_persona(t);
-  update public.reportes set retirado = now(), retirado_por = 'Quien reportó' where id = p_id and persona = p.id and retirado is null;
+  update public.reportes set retirado = now(), retirado_por = 'Quien reportó' where id = p_id and retirado is null
+    and (persona = p.id or cuenta = auth.uid());
   return found;
 end $$;
 
@@ -183,6 +207,8 @@ revoke all on function public.reportar_nombres(text), public.reportar_entrar(uui
 grant execute on function public.reportar_nombres(text), public.reportar_entrar(uuid, text), public.reportar_salir(text),
   public.reportar_enviar(text, uuid, text, jsonb, text, double precision, double precision, real, boolean),
   public.reportar_retirar(text, uuid), public.reportes_ver(boolean, timestamptz) to anon, authenticated;
+revoke all on function public.reportar_yo() from public, anon;
+grant execute on function public.reportar_yo() to authenticated;
 grant execute on function public.reportes_archivar(uuid, boolean) to authenticated;
 
 -- 5. Fotos: bucket privado. Sin cuenta solo se puede SUBIR, una vez, a la ruta al azar que dio reportar_enviar y en la primera hora.
