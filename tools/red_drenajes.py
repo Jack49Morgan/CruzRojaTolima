@@ -13,6 +13,7 @@ Los tramos se numeran de modo que todo lo que está aguas arriba del tramo i son
 Salida, data/cuencas/red/: indice.json (nombres, ríos con nombre, ríos junto a cada cabecera, celdas), areas.png (tramo al que drena cada celda,
 en Web Mercator: id+1 = R·65536 + G·256 + B, 0 = sin dato) y t<N>.json (tramos por bloques de 4096, con su línea en el sentido del agua).
 Uso: pip install numpy scipy shapely rasterio numba pillow; python3 tools/red_drenajes.py CARPETA_TEMPORAL   (unos 5 minutos)
+Después, siempre: python3 tools/tiempos_viaje.py (agrega los tiempos de viaje a los t<N>.json).
 """
 import collections, glob, json, os, pickle, re, sys, time, urllib.parse, urllib.request
 from concurrent.futures import ThreadPoolExecutor
