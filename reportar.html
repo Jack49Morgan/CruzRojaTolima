@@ -223,8 +223,8 @@ input,textarea{font:18px/1.3 var(--sans);color:var(--fg);background:var(--panel)
         p_lat:+punto.lat.toFixed(6), p_lon:+punto.lon.toFixed(6), p_precision:punto.pr, p_foto:!!foto});
       if (r.salir) { yo = null; ls.set(null); inicio(); fm(r.error + " Su reporte no se pierde."); return; }
       if (r.error) throw new Error(r.error);
-      ultimo = {id:r.id, ruta:r.foto}; const hasta = new Date(r.vence).toLocaleTimeString("es-CO", {timeZone:"America/Bogota", hour:"numeric", minute:"2-digit"});
-      $("ltit").textContent = "Reporte enviado"; $("ltxt").textContent = `${t.e} ${t.n}. Ya está en el tablero y sale hasta las ${hasta.replace(/\.$/, "")}.`;
+      ultimo = {id:r.id, ruta:r.foto};
+      $("ltit").textContent = "Reporte enviado"; $("ltxt").textContent = `${t.e} ${t.n}. Ya está en el tablero.`;
       $("lmsg").textContent = ""; $("fotootra").hidden = true; $("equivoque").hidden = false;
       if (foto && r.foto) await fotoYa();
       tipo = null; ver("listo"); $("ltit").focus({preventScroll:true}); }
