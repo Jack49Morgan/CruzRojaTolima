@@ -187,7 +187,7 @@ details summary{cursor:pointer;font-weight:600}
     <div class="card">
       <h2>Bitácora del evento</h2>
       <ol class="bit" id="bit"></ol>
-      <div class="hint"><span class="tag sat">🔔 Alerta</span> = alerta que se habría dado con los umbrales actuales (nivel: IDEAM; lluvia: 50 mm en 24 h o 100 mm en 72 h). <span class="tag">Supuesto</span> = parte del ejercicio, no un hecho documentado. Lo demás está documentado (fuente en cada línea).</div>
+      <div class="hint"><span class="tag sat">🔔 Alerta</span> = alerta que se habría dado con los umbrales actuales (nivel: IDEAM; lluvia: 50 mm en 24 h o 100 mm en 72 h). Lo demás está documentado (fuente en cada línea).</div>
     </div>
     <div class="card capas" id="capas">
       <h2>Capas</h2>
@@ -206,7 +206,7 @@ details summary{cursor:pointer;font-weight:600}
       <label><input type="checkbox" id="cNivel" checked><span>🌊 Nivel de los ríos IDEAM<small>color = alerta FEWS de IDEAM</small></span></label>
       <label><input type="checkbox" id="cRayos" checked><span>⚡ Rayos (GOES-16 GLM, últimos 30 min)<small>NOAA · cada destello detectado desde el espacio</small></span></label>
       <label><input type="checkbox" id="cCuencas" checked><span>🏞️ Cuenca del Combeima: POMCA, microcuencas y quebradas<small>Cortolima, 1:25.000 · también en la vista 3D</small></span></label>
-      <label><input type="checkbox" id="cSirenas" checked><span>📢 Sirenas del cañón<small>9 sirenas · que suenen a las 4:00 es un supuesto de esta simulación</small></span></label>
+      <label><input type="checkbox" id="cSirenas" checked><span>📢 Sirenas del cañón<small>9 sirenas · suenan en la simulación a las 4:00</small></span></label>
       <label><input type="checkbox" id="cBarrios" checked><span>🏘️ Barrios afectados (prensa)<small>aparecen cuando el río se desborda · límites MIVUC</small></span></label>
       <label><input type="checkbox" id="cAmenaza"><span>💧 Amenaza por inundación del POT + ronda hídrica<small>Alcaldía de Ibagué, MIVUC</small></span></label>
       <div style="margin:6px 0 2px;font-size:13px;font-weight:600">🛰️ Sentinel-2 (mosaico sin nubes)</div>
@@ -228,8 +228,8 @@ details summary{cursor:pointer;font-weight:600}
 </div>
 <script src="relieve.js?v=3"></script>
 <script src="simulacion-mapa.js?v=5"></script>
-<script src="sirenas.js?v=1"></script>
-<script src="simulacro3d.js?v=8"></script>
+<script src="sirenas.js?v=2"></script>
+<script src="simulacro3d.js?v=9"></script>
 <script src="mapas-igac.js?v=4"></script>
 <script src="capas-tablero.js?v=1"></script>
 <script src="goes-productos.js?v=10"></script>
@@ -422,11 +422,10 @@ function crearCuencas(){
 // 📢 Sirens (sirenas.js). Jack's idea, not a record: they sound from 04:00 of 23 sep, the first reading over
 // the red threshold, until the river goes below it.
 const capaSirenas = L.layerGroup(), T_SIRENAS = 4560;
-const NOTA_SIRENAS = "Que suene a las 4:00 es un supuesto de esta simulación: no tenemos registro de que sonara esa noche.";
 const suenan = t => t >= T_SIRENAS && nivelAlerta(nivelAt("21217180", t), UMB["21217180"]) === "roja";
 function crearSirenas(){
   Sirenas.lista.forEach((s, i) => capaSirenas.addLayer(L.marker([s.lat, s.lon], {zIndexOffset:300, icon:L.divIcon({className:"", html:Sirenas.icono(s, i), iconSize:[26, 26]})})
-    .bindPopup(() => Sirenas.popup(s, suenan(st.t), NOTA_SIRENAS), {maxWidth:260})));
+    .bindPopup(() => Sirenas.popup(s, suenan(st.t)), {maxWidth:260})));
   const nm = () => map.getContainer().classList.toggle("sin-nombres", map.getZoom() < 12); map.on("zoomend", nm); nm();
 }
 // GOES-16 GLM lightning (minutes since 20 sep 00:00 local, lat, lon)
@@ -478,7 +477,6 @@ function calcularAlertas(){
     {t:4390, txt:"Empieza a llover en Cerros Noroccidentales (1.946 m), sobre el cañón.", src:"IDEAM, lluvia 10 min"},
     {t:4450, txt:"Aguacero: 55 mm en 100 minutos en Cerros Noroccidentales, hasta 7,2 mm cada 10 minutos.", src:"IDEAM, lluvia 10 min"},
     {t:4470, txt:"GOES-16 ve topes de nube a −76 °C sobre la cuenca alta del Combeima: tormenta profunda.", src:"NOAA GOES-16, banda 13"},
-    {t:T_SIRENAS, sup:true, txt:"📢 Suenan las 9 sirenas del cañón, con la primera lectura por encima del umbral rojo.", src:"Supuesto de esta simulación: no tenemos registro de que sonaran"},
     {t:4620, txt:"Pico del río: 2,84 m en Montezuma, 0,64 m por encima del umbral rojo.", src:"IDEAM, nivel Montezuma"},
     {t:4740, txt:"Segundo pico: 2,81 m. El río se desborda en barrios de Ibagué (Industrial, Baltazar, Santofimio, Uribe Uribe, La Isla, Matallana, Yuldaima…) y afecta vías en Ramos y Astilleros, El Retiro y La María. Hora exacta del desborde no publicada.", src:"RCN", url:RCN2, aprox:true},
     {t:5129, txt:"Reporte preliminar: unos siete barrios inundados y 23 viviendas arrastradas; solo en el barrio Industrial, al menos 50 casas inundadas.", src:"Noticias RCN 13:29", url:RCN1},
@@ -491,7 +489,7 @@ function calcularAlertas(){
   eventos.sort((a, b) => a.t - b.t);
 }
 function bitacora(){
-  $("#bit").innerHTML = eventos.map((e, i) => `<li data-i="${i}" data-t="${e.t}"><span class="h">${e.aprox ? "≈ " : ""}${esc(fecha(e.t))}</span><span>${e.sat ? `<span class="tag sat">🔔 Alerta</span> ` : e.sup ? `<span class="tag">Supuesto</span> ` : ""}${esc(e.txt)}${e.src ? `<br><span class="src">${e.url ? `<a href="${esc(e.url)}" target="_blank" rel="noopener">${esc(e.src)}</a>` : esc(e.src)}</span>` : ""}</span></li>`).join("");
+  $("#bit").innerHTML = eventos.map((e, i) => `<li data-i="${i}" data-t="${e.t}"><span class="h">${e.aprox ? "≈ " : ""}${esc(fecha(e.t))}</span><span>${e.sat ? `<span class="tag sat">🔔 Alerta</span> ` : ""}${esc(e.txt)}${e.src ? `<br><span class="src">${e.url ? `<a href="${esc(e.url)}" target="_blank" rel="noopener">${esc(e.src)}</a>` : esc(e.src)}</span>` : ""}</span></li>`).join("");
   $("#bit").onclick = ev => { const li = ev.target.closest("li"); if (li && !ev.target.closest("a")) ir(+li.dataset.t); };
 }
 
@@ -703,7 +701,7 @@ const ctx3d = () => ({el:$("#map3d"), D, CU, RAYOS, IDEAM, GOES, IBG, UMB, esc, 
   ms:t => T0 + t * 60000, andando:() => st.play, horaMs:v => hora((v - T0) / 60000), densidad:() => +$("#nubD").value, sinNubes:() => { const c = $("#cNub"); c.checked = false; c.disabled = true; },
   capas:() => ({nubes:$("#cNub").checked, goes:$("#cGoes").checked, lluvia:$("#cLluvia").checked, nivel:$("#cNivel").checked, barrios:$("#cBarrios").checked, rayos:$("#cRayos").checked, sirenas:$("#cSirenas").checked}),
   alCine:v => { $("#cine").classList.toggle("on", v); $("#cine").setAttribute("aria-pressed", v); },
-  sirena:s => Sirenas.popup(s, suenan(st.t), NOTA_SIRENAS)});
+  sirena:s => Sirenas.popup(s, suenan(st.t))});
 // The page opens in 3D (Jack, 2026-12-27); ?vista=2d opens the flat map. solo = opened by the page itself: if 3D fails, stay on the map quietly
 function vista(tres, solo){
   $("#b3d").classList.toggle("on", tres); $("#b2d").classList.toggle("on", !tres); $("#cine").hidden = !tres;
@@ -738,7 +736,7 @@ function fuentes(){
     `<b>Suelo y atmósfera</b>: ERA5 (ECMWF/Copernicus) por hora, celda de 0,25° (unos 28 km), copia de NSF NCAR en AWS: humedad del suelo en 3 capas y CAPE.`,
     `<b>Relieve 3D</b>: Copernicus DEM GLO-30 (30 m, ESA/Airbus), a su altura real (sin exagerar). Poblados: OpenStreetMap.`,
     `<b>Impacto</b>: UNGRD (consolidado de emergencias) y Noticias RCN.`,
-    `<b>Sirenas</b>: posición de ${Sirenas.lista.length} sirenas del cañón del Combeima, archivo recibido en diciembre de 2026. Que suenen el 23 de septiembre a las 4:00 es un supuesto de esta simulación.`,
+    `<b>Sirenas</b>: posición de ${Sirenas.lista.length} sirenas del cañón del Combeima, archivo recibido en diciembre de 2026. En la simulación suenan mientras el río está por encima del umbral rojo, desde las 4:00.`,
     `<b>Límites</b>: IDEAM publica nivel, no caudal. Las estaciones del cañón alto (Juntas, El Silencio) no tienen datos de esa noche y Batallón Rooke marcó 0 todo el tiempo (sensor dañado, en gris). No hay imágenes de radar (SAR) libres sin cuenta para esas fechas. Los radares meteorológicos de IDEAM con datos esa noche (Barrancabermeja, Guaviare, Munchique) están a más de 290 km: no ven el cañón. ERA5 es demasiado gruesa para la lluvia de una tormenta local, por eso aquí solo se usa para el suelo y la inestabilidad.`].map(s => `<li>${s}</li>`).join("");
   $("#impacto").innerHTML = [["Personas afectadas", "2.000 (UNGRD)"], ["Viviendas destruidas o averiadas", "259 (UNGRD)"], ["Viviendas arrastradas", "23 (reporte preliminar, RCN)"],
     ["Familias a reubicar", "25 (Alcaldía, RCN)"], ["Fallecidos", "0"], ["Medidas", "Alerta amarilla, calamidad pública y estado de emergencia"]].map(([k, v]) => `<b>${k}</b><span>${v}</span>`).join("");
