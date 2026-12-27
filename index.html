@@ -770,6 +770,7 @@ body.sprint #shbar{display:flex} #shbar b{margin-right:auto} #shbar .btn[aria-pr
       <div class="mg"><button type="button" class="mgt" aria-expanded="false">Amenazas y análisis</button><div class="mgp">
         <a data-d="Población y edificaciones por área" class="btn" id="anbtn" href="analisis.html?v=8" hidden title="En prueba: solo cuentas autorizadas">📊 Análisis</a>
         <a data-d="Últimas 24 horas y pronóstico, en 2D y 3D" class="btn" id="lluviabtn" href="visor-lluvia.html" hidden title="Lluvia por satélite, estaciones, nubes y pronóstico, con el total en cualquier punto (en prueba: se da en 🔑 Permisos)">🌧️ Visor de lluvia 3D</a>
+        <a data-d="Una emergencia en otro departamento: lluvia, ríos, alertas y reportes" class="btn" id="sitbtn" href="situacion.html" hidden title="Todo lo publicado sobre un lugar de Colombia y unas fechas (en prueba: se da en 🔑 Permisos)">🇨🇴 Situación Colombia</a>
         <a data-d="Modelos de lluvia comparados" class="btn" id="pronbtn" href="pronosticos.html" hidden title="En prueba: se da en 🔑 Permisos">🔮 Pronósticos</a>
         <a data-d="Qué barrios se calientan más y por qué" class="btn" id="calurbtn" href="calor-urbano.html" hidden title="En prueba: se da en 🔑 Permisos">🌆 Islas de calor</a>
         <a data-d="Municipios más expuestos a la sequía" class="btn" id="ninobtn" href="el-nino.html" hidden title="Qué municipios se secan más con El Niño: lluvia, SPI, temperatura, humedad del suelo, NDVI y agricultura desde 1981 (en prueba: se da en 🔑 Permisos)">🌡️ El Niño</a>
@@ -1012,7 +1013,7 @@ const fmtPeople = n => n == null ? "sin dato" : n < 10 ? "menos de 10" : "~" + (
   </form>
 </dialog>
 <script src="vendor/supabase-2.118.0.min.js"></script>
-<script src="incstore.js?v=46"></script>
+<script src="incstore.js?v=47"></script>
 <script src="sgc-sismos.js?v=1"></script>
 <script src="relieve.js?v=3"></script>
 <script src="wa.js?v=1"></script>
@@ -3683,7 +3684,7 @@ function shareBuilder(){
       .then(({data, error}) => { cb.hidden = !!error || data !== true; }, () => {});
   if (cb) { IncStore.ready().then(showConv, () => {}); IncStore.onAuth(showConv); }
   // Pages in trial: only the main administrator, and the accounts given each page in 🔑 Permisos (IncStore.puede; each page checks again)
-  const EN_PRUEBA = {fuegobtn:"ubicar", simbtn:"simulacion", ninobtn:"nino", sis3dbtn:"sismos", machbtn:"machin", aguasbtn:"aguas", pronbtn:"pronosticos", lluviabtn:"lluvia", calurbtn:"calor", vivobtn:"vivo"};
+  const EN_PRUEBA = {fuegobtn:"ubicar", simbtn:"simulacion", ninobtn:"nino", sis3dbtn:"sismos", machbtn:"machin", aguasbtn:"aguas", pronbtn:"pronosticos", lluviabtn:"lluvia", sitbtn:"situacion", calurbtn:"calor", vivobtn:"vivo"};
   const showPrueba = () => { for (const [id, p] of Object.entries(EN_PRUEBA)) { const b = document.getElementById(id); if (!b) continue;
     if (!IncStore.user()) b.hidden = true; else IncStore.puede(p).then(v => { b.hidden = !v; }, () => { b.hidden = true; }); } };
   IncStore.ready().then(showPrueba, () => {}); IncStore.onAuth(showPrueba);

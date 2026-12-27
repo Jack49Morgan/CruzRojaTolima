@@ -1,6 +1,7 @@
 name: Actualizar alertas CAP (IDEAM)
 # Every 30 minutes: reads IDEAM's official CAP alerts (alertascap.ideam.gov.co) and keeps the ones that touch Tolima in
-# data/ideam-cap.json, which the dashboard reads. Commits only when the alerts change (or every 3 h to refresh the date).
+# data/ideam-cap.json, which the dashboard reads. The same step keeps the alerts of the whole country and the Copernicus emergency
+# maps in data/situacion-externo.json, for the page Situación Colombia. Commits only when the alerts change (or every 3 h to refresh the date).
 on:
   schedule:
     - cron: "7,37 * * * *"
@@ -10,6 +11,7 @@ on:
     paths:
       - .github/workflows/ideam-cap.yml
       - tools/ideam_cap.py
+      - tools/situacion_externo.py
 permissions:
   contents: write
 concurrency:
@@ -22,8 +24,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 tools/ideam_cap.py data/ideam-cap.json
+      - run: python3 tools/situacion_externo.py data/situacion-externo.json
+        continue-on-error: true      # the tablero's alerts are saved anyway
       - run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/ideam-cap.json
+          git add data/ideam-cap.json data/situacion-externo.json
           git diff --cached --quiet || (git commit -m "Actualizar alertas CAP del IDEAM" && git pull --rebase && git push)
