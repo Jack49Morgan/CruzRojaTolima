@@ -28,7 +28,9 @@
 <script src="volumen-3d.js?v=1" data-export="drop" defer></script>
 <script src="opexport.js?v=11" data-export="inline"></script>
 <script src="incexport.js?v=42" data-export="drop"></script>
-<script src="vientoterreno.js?v=7" data-export="drop"></script>
+<script src="vientoterreno.js?v=8" data-export="drop"></script>
+<script src="fuego-modelo.js?v=1" data-export="drop"></script>
+<script src="fuego-simula.js?v=1" data-export="drop"></script>
 <script src="deslizatrigrs.js?v=2" data-export="drop"></script>
 <script src="firms.js?v=12" data-export="drop"></script>
 <script src="quema.js?v=6" data-export="drop" defer></script>
@@ -41,7 +43,7 @@
 <script src="mivuc.js?v=5" data-export="drop" defer></script>
 <script src="modelo3d.js?v=1" data-export="drop" defer></script>
 <script src="cuencas.js?v=11" data-export="drop" defer></script>
-<script src="edif3d.js?v=26" data-export="drop" defer></script>
+<script src="edif3d.js?v=27" data-export="drop" defer></script>
 <script src="vuelo-calculo.js?v=1" data-export="inline"></script>
 <script src="vuelo-dron.js?v=1" data-export="inline"></script>
 <script src="vuelo-3d.js?v=1" data-export="drop" defer></script>
@@ -436,6 +438,21 @@ dl.info>div{display:contents}
 .vtpanel.min .vtclima,.vtpanel.min .vtchk,.vtpanel.min .vtleg,.vtpanel.min .vtfuente,.vtpanel.min>.sub:not(.vtmsg){display:none}
 .vtpop div{margin-top:2px}
 .vtpix,.trpix{image-rendering:pixelated}
+/* ▶ Simular propagación (fuego-simula.js) */
+.vtpanel .fsabre{margin:2px 0 6px}.fspanel.min .fscue{display:none}
+.fspanel .fsp{border-top:1px solid var(--line);margin-top:8px;padding-top:7px}.fspanel .vtbtns{flex-wrap:wrap;gap:6px}
+.fspanel .fsg{display:grid;grid-template-columns:1fr auto 1fr;gap:6px;margin:5px 0}.fspanel .fsg label,.fspanel .fsc label{display:grid;gap:2px;font-size:12px;color:var(--muted)}
+.fspanel select{font:inherit;font-size:13px;padding:4px 5px;border-radius:6px;border:1px solid var(--line);background:var(--panel);color:var(--fg);min-width:0;max-width:100%}
+.fspanel .fsc{display:grid;gap:6px;margin:5px 0}.fspanel details{border-top:1px solid var(--line);margin-top:7px;padding-top:6px}.fspanel summary{cursor:pointer;font-weight:600}
+.fspanel .fsl{display:grid;grid-template-columns:1fr auto;gap:0 8px;margin-top:5px}.fspanel .fsl input{grid-column:1/3;width:100%}
+.fspanel .fsres table{width:100%;border-collapse:collapse;margin:5px 0;font-variant-numeric:tabular-nums}.fspanel .fsres th,.fspanel .fsres td{text-align:right;padding:3px 0 3px 6px;border-bottom:1px solid var(--line)}.fspanel .fsres td:first-child{text-align:left;padding-left:0;color:var(--muted)}
+.fspanel .fsa td{color:#0b3fa8}.fspanel .fsres>div{margin-top:5px}.fspanel .fsya{width:100%;font-size:14px}.fspanel p{margin:5px 0}
+.fson>.leaflet-control-container>.leaflet-bottom{margin-bottom:84px}
+.fsbar{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);z-index:900;width:min(520px,calc(100% - 24px));display:flex;gap:10px;align-items:center;box-sizing:border-box;background:var(--panel);color:var(--fg);border-radius:12px;padding:8px 12px;box-shadow:0 2px 12px #0005;font:13px/1.3 var(--sans);cursor:default}
+.fsbar button,#edif3d .fsbar button{flex:none;padding:0;width:42px;height:42px;border-radius:50%;border:0;background:#c8102e;color:#fff;font-size:15px;cursor:pointer}.fsbar .fsr{flex:1;min-width:0}.fsbar input{width:100%;margin:2px 0 0;accent-color:#c8102e}
+.fsbar .fstx{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-variant-numeric:tabular-nums}
+body.sprint .fspanel,body.sprint .fsbar{display:none}
+@media (max-width:900px){.vtpanel.fspanel{max-height:50vh!important}}@media (max-width:620px){.fsabierta .vtpanel:not(.fspanel),.fsabierta .firmsctl{display:none}}
 /* ⛰️ Deslizamientos por lluvia (deslizatrigrs.js; usa los estilos .vtpanel) */
 .trpanel .trlluvia{display:block;margin:2px 0 4px;background:#f4f6fa;border-radius:6px}
 .trpanel.min .trlluvia,.trpanel.min .vtcapas{display:none}
@@ -1612,7 +1629,7 @@ function abrirIncendio(){
   const ev = evIds()[0];
   // Monitoreo de incendios: the panel has 📍 Elegir centro (tap the map); each fire card also has 🔥 Análisis centred on it
   VientoTerreno.abrir({id:ev || "op-" + plan.id, titulo:plan.titulo || "Plan"}, null);
-  if (matchMedia("(max-width:900px)").matches) $("#side")?.classList.add("min");
+  if (matchMedia("(max-width:900px)").matches) { $("#side")?.classList.add("min"); sideTxt(); setTimeout(() => map.invalidateSize(), 50); }
 }
 function abrirDeslizamientos(){
   if (!window.DeslizaTrigrs) return;
@@ -1620,7 +1637,7 @@ function abrirDeslizamientos(){
   // la misma clave del análisis de incendio: el evento vinculado o "op-<plan>"
   const ev = evIds()[0];
   DeslizaTrigrs.abrir({id:ev || "op-" + plan.id, titulo:plan.titulo || "Plan"});
-  if (matchMedia("(max-width:900px)").matches) $("#side")?.classList.add("min");
+  if (matchMedia("(max-width:900px)").matches) { $("#side")?.classList.add("min"); sideTxt(); setTimeout(() => map.invalidateSize(), 50); }
 }
 function analisisControl(){
   if (window.VientoTerreno) VientoTerreno.init(map, {posicion:"topright"});
@@ -3612,7 +3629,7 @@ function incStart(){
       if (incGeom(f) || f.p || f.det?.v?.length) return hacer();
       return incTocar(`<b>${esc(f.n)}</b>: toque un foco de calor en el mapa.`, seed => { const p = incFocoCerca(seed); if (!p) return aviso("No hay un foco ahí en la ventana elegida."); f.p = [p.lat, p.lon]; hacer(); }); }
     if (a === "ana") { const c = incCentro(f); if (!c || !window.VientoTerreno) return aviso("Primero dé un perímetro o un foco a este incendio.");
-      VientoTerreno.abrir({id:`op-${plan.id}-${f.id}`, titulo:f.n}, c);
+      VientoTerreno.abrir({id:`op-${plan.id}-${f.id}`, titulo:f.n}, c, {perim:() => incGeom(f) ? incAnillos(f) : null});
       if (matchMedia("(max-width:900px)").matches) evMin(true); return; }
     if (a === "cap") { const m = (f.media || []).find(x => x.id === b.dataset.m); if (!m) return;
       const h = await askText("Hora de la foto o video (puede ser aproximada), por ejemplo 15/12 10:30", m.hora || ""); if (h === null) return;
