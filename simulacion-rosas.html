@@ -129,6 +129,9 @@ details ul,details ol{padding-left:18px;margin:6px 0;font-size:13px}
 #masa button{padding:5px 8px}
 .convenc span.k{display:block;font-size:13px;margin:3px 0}
 .convenc span.k i{display:inline-block;width:14px;height:14px;border-radius:3px;margin-right:8px;vertical-align:-2px}
+.dos th{text-align:right;font-size:12.5px;vertical-align:bottom}.dos small{display:block;font-weight:400;color:var(--muted);font-size:11.5px}.dos td:nth-child(n+2){text-align:right;white-space:nowrap}
+.cl i{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.est.par{background:#d8f3ff}
 .gp{width:100%;height:132px;display:block;margin-top:10px}
 .esc{display:flex;margin:6px 0 0;font-size:11.5px;color:var(--muted)}.esc span{flex:1;border-top:9px solid;padding-top:2px}
 </style>
@@ -153,7 +156,7 @@ details ul,details ol{padding-left:18px;margin:6px 0;font-size:13px}
     <div class="mapwrap">
       <div id="map"></div>
       <div class="reloj" aria-live="off"><div class="d" id="rd"></div><div class="h" id="rh"></div>
-        <div class="m"><span>Terreno en movimiento</span><b id="rha" style="color:#ffb27a"></b><span>Edificios destruidos</span><b id="redi" style="color:#ff9c8f"></b><span>Lluvia satélite, 24 h</span><b class="ha" id="rllu"></b></div></div>
+        <div class="m"><span>Terreno en movimiento</span><b id="rha" style="color:#ffb27a"></b><span>Edificios destruidos</span><b id="redi" style="color:#ff9c8f"></b><span>Pluviómetro, todo el <span id="rpaD"></span></span><b class="ha" id="rpa"></b><span>Satélite, todo el <span id="rllD"></span></span><b id="rllu" style="color:#9db9ec"></b></div></div>
       <div class="vistas" id="vistas"></div>
       <div class="sub" id="sub" role="status"></div>
       <div id="carga">Cargando los datos del deslizamiento…</div>
@@ -163,7 +166,7 @@ details ul,details ol{padding-left:18px;margin:6px 0;font-size:13px}
         <button class="btn" id="play" type="button">▶ Reproducir</button>
         <select id="vel" aria-label="Velocidad: tiempo real por cada segundo" title="Tiempo que pasa en cada segundo. El 9 de enero a las 4:00 a. m. va más despacio."></select>
         <button class="btn on" id="cine" type="button" aria-pressed="true" title="La cámara acompaña al deslizamiento. Se apaga cuando usted mueve el mapa.">🎥 Cámara<span class="md"> automática</span></button>
-        <span class="leg"><span><i style="background:#4a78c9"></i>Lluvia por satélite cada 6 h (mm)</span><span><i style="background:#ffb27a;height:3px;vertical-align:3px"></i>Terreno en movimiento; puntos: medidas del SGC</span></span>
+        <span class="leg"><span><i style="background:#8fe0ff"></i>Lluvia del día en el pluviómetro (hasta el 9 ene)</span><span><i style="background:#4a78c9"></i>Lluvia del día por satélite</span><span><i style="background:#ffb27a;height:3px;vertical-align:3px"></i>Terreno en movimiento; puntos: medidas del SGC</span></span>
       </div>
       <div class="graf" id="graf"><canvas id="cg"></canvas><input type="range" id="rango" min="0" step="1" aria-label="Momento del evento"></div>
     </div>
@@ -179,8 +182,9 @@ details ul,details ol{padding-left:18px;margin:6px 0;font-size:13px}
     <section id="danos"><h2>Mapa de daños de la Carta Internacional</h2><div id="dan"></div>
       <button class="btn" id="verDan" type="button" style="margin-top:10px">🏚️ Ver los daños en el mapa</button></section>
     <section><h2>¿Cuánto había llovido?</h2><div id="par"></div>
-      <p style="margin:12px 0 0"><b>Lluvia por satélite cada día (mm)</b></p>
-      <canvas class="gp" id="ca" style="margin-top:4px" role="img" aria-label="Lluvia diaria por satélite del 1 de diciembre al 18 de enero"></canvas><p class="hint" id="llh"></p></section>
+      <p style="margin:12px 0 0"><b>Lluvia de cada día (mm)</b></p>
+      <div class="hint cl"><i style="background:#0b7fab"></i>Pluviómetro de Párraga<i style="background:#a9b9d6;margin-left:14px"></i>Satélite</div>
+      <canvas class="gp" id="ca" style="margin-top:4px" role="img" aria-label="Lluvia de cada día del 11 de diciembre al 18 de enero, en el pluviómetro de Párraga y por satélite"></canvas><p id="llh"></p><p id="llq"></p></section>
     <section><h2>Cronología</h2><ol class="bit" id="bit"></ol></section>
     <section class="capas"><h2>Capas</h2>
       <label><input type="checkbox" id="cDanos" checked><span>🏚️ Edificios y vías destruidos<small>toman color cuando ya están dentro del terreno que se movió. Desde lejos se dibujan más grandes para que se vean</small></span></label>
@@ -191,7 +195,7 @@ details ul,details ol{padding-left:18px;margin:6px 0;font-size:13px}
       <label style="display:flex;gap:8px;align-items:center;font-size:12px;padding:2px 0 4px 24px"><input type="checkbox" id="nubC" style="width:auto;margin:0">Color según la altura</label><div id="nubL" style="padding:0 0 6px 24px" hidden></div>
       <div id="lluvias"></div>
       <label><input type="checkbox" id="cIr"><span>🛰️ Infrarrojo GOES-16<small>Cada hora. Gris: nubes bajas y medias. Azul, verde, amarillo y rojo: cada vez más altas y frías. No mide la lluvia</small></span></label>
-      <label><input type="checkbox" id="cEst" checked><span>🌧️ Estaciones IDEAM<small>lluvia de las últimas 24 horas. Las dos con datos completos están a más de 40 km</small></span></label>
+      <label><input type="checkbox" id="cEst" checked><span>🌧️ Estaciones IDEAM<small>Párraga, a 1,6 km: lluvia de todo el día. Las otras dos, a más de 40 km: últimas 24 horas</small></span></label>
       <div style="margin-top:8px">Imagen Sentinel-2<br><span class="seg" id="s2" style="margin-top:5px"><button type="button" data-s="" class="on">No</button><button type="button" data-s="antes">Antes</button><button type="button" data-s="despues">Después</button></span><p class="hint" id="s2h"></p></div>
     </section>
     <section><h2>Balance oficial</h2><div id="res"></div></section>
@@ -205,6 +209,6 @@ details ul,details ol{padding-left:18px;margin:6px 0;font-size:13px}
 <script src="nubes3d.js?v=3"></script>
 <script src="gotas3d.js?v=2"></script>
 <script src="simulacion-nubes.js?v=2"></script>
-<script src="simulacion-rosas.js?v=3"></script>
+<script src="simulacion-rosas.js?v=4"></script>
 </body>
 </html>
