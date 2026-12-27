@@ -25,20 +25,20 @@ const VISTAS = {
   arriba:{center:[-75.29, 4.49], zoom:10.3, pitch:0, bearing:0},
   ciudad:{center:[-75.238, 4.452], zoom:12.9, pitch:62, bearing:-30},
   alta:{center:[-75.335, 4.585], zoom:12.1, pitch:64, bearing:-50},
-  sirenas:{center:[-75.455, 4.45], zoom:10.9, pitch:58, bearing:-20},
+  sirenas:{center:[-75.29, 4.482], zoom:11.25, pitch:50, bearing:-38},
   nubes:{center:[-75.3, 4.5], zoom:8.9, pitch:66, bearing:-25}};
 
 const MOVIL = () => innerWidth <= 760;
-// the panel covers the left side of the map (on a phone, the top): the sirens are framed beside it
-const SIRENAS_MOVIL = [-75.433, 4.495];
+// on a phone the buttons cover the top left: the canyon is framed to their right
+const SIRENAS_MOVIL = [-75.320, 4.460];
 const vista = k => ({...VISTAS[k], ...(k === "sirenas" && MOVIL() && {center:SIRENAS_MOVIL}), zoom:VISTAS[k].zoom - (MOVIL() ? 0.9 : 0)});
 // ---------- 🎥 automatic camera ----------
 // [minute since 20 sep 00:00, view]: quiet canyon → storm over the upper basin (from 01:10) → river rising → the sirens (04:00) → the city, where it overflowed
 const GUION = [[0, "canon"], [4390, "alta"], [4490, "canon"], [4535, "sirenas"], [4680, "ciudad"], [5130, "canon"]];
 const CALMA = matchMedia("(prefers-reduced-motion:reduce)").matches, mez = (a, b, f) => a + (b - a) * f;
 let cine = true, plano = "canon", planoT = 0, seg = 0;
-// the view for this moment; with «Quitar alrededores» or the sirens switched off there are no sirens to look at
-const planoDe = t => { const k = GUION.findLast(g => g[0] <= t)?.[1] || "canon"; return k === "sirenas" && (SimMapa.suelto || !C.capas().sirenas) ? "canon" : k; };
+// the view for this moment; with the sirens switched off there is nothing to look at there
+const planoDe = t => { const k = GUION.findLast(g => g[0] <= t)?.[1] || "canon"; return k === "sirenas" && !C.capas().sirenas ? "canon" : k; };
 function camara(dt){
   if (!cine || !ready) return;
   seg += dt;
@@ -132,6 +132,7 @@ function cielo(t){
     if (!flashT || Date.now() - flashT > 900) { flashT = Date.now(); f.classList.remove("on"); void f.offsetWidth; f.classList.add("on"); } }
 }
 
+const POBLADOS = [["Ibagué", [-75.232, 4.438]], ["Juntas", [-75.3214, 4.556]], ["El Silencio", [-75.3301, 4.6004]], ["Villa Restrepo", [-75.3109, 4.5243]], ["Pastales", [-75.2993, 4.5098]], ["Llanitos", [-75.2865, 4.4903]], ["Cay", [-75.2585, 4.4681]]];
 function capas(){
   const CU = C.CU;
   // microcuencas with tramo + area for the popups
@@ -184,22 +185,22 @@ function capas(){
   const zl = () => { const z = m.getZoom(); for (const l of lab) l.mk.getElement().style.display = l.a >= 8 || z >= 12.2 ? "" : "none"; };
   m.on("zoomend", zl); zl();
   // places for orientation (OpenStreetMap nodes, data/analisis/osm.json)
-  for (const [n, ll] of [["Ibagué", [-75.232, 4.438]], ["Juntas", [-75.3214, 4.556]], ["El Silencio", [-75.3301, 4.6004]], ["Villa Restrepo", [-75.3109, 4.5243]], ["Pastales", [-75.2993, 4.5098]], ["Llanitos", [-75.2865, 4.4903]], ["Cay", [-75.2585, 4.4681]]]) {
-    const d = document.createElement("div"); d.className = "s3pl"; d.textContent = n; SimMapa.marca(new maplibregl.Marker({element:d, anchor:"bottom"}).setLngLat(ll).addTo(m)); }
+  for (const [n, ll] of POBLADOS) {
+    const d = document.createElement("div"); d.className = "s3pl"; d.textContent = n; SimMapa.marca(new maplibregl.Marker({element:d, anchor:"bottom", offset:[0, -15]}).setLngLat(ll).addTo(m)); }
 
-  // stations
+  // stations (the Montezuma level goes beside its point: siren 3 is on it)
   for (const c of new Set([...Object.keys(C.IDEAM.vars.lluvia), ...Object.keys(C.IDEAM.vars.nivel)])) {
     const e = C.IDEAM.est[c]; if (!e?.lat || e.lon < -75.6 || e.lon > -74.9 || e.lat < 4.2 || e.lat > 4.75) continue;
     const d = document.createElement("div"); d.className = "s3st"; d.title = C.nombre(c);
     d.onclick = ev => { ev.stopPropagation(); pop([e.lon, e.lat], C.popup(c)); };
-    marks[c] = SimMapa.marca(new maplibregl.Marker({element:d, anchor:"center"}).setLngLat([e.lon, e.lat]).addTo(m));
+    marks[c] = SimMapa.marca(new maplibregl.Marker({element:d, anchor:"center", offset:c === "21217180" ? [58, 0] : [0, 0]}).setLngLat([e.lon, e.lat]).addTo(m));
   }
 }
 
 // 📢 sirens (sirenas.js); the page makes them sound, here they are only placed
 let sir = [];
 function sirenas(){
-  sir = Sirenas.lista.map((s, i) => { const d = Sirenas.icono(s, i);
+  sir = Sirenas.lista.map((s, i) => { const d = Sirenas.icono(s, i); d.classList.toggle("rotulada", POBLADOS.some(p => p[0] === s.n));   // the village is already written there
     d.onclick = ev => { ev.stopPropagation(); new maplibregl.Popup({maxWidth:"260px"}).setLngLat([s.lon, s.lat]).setHTML(C.sirena(s)).addTo(m); };
     return SimMapa.marca(new maplibregl.Marker({element:d, anchor:"center"}).setLngLat([s.lon, s.lat]).addTo(m)); });
   const nm = () => C.el.classList.toggle("sin-nombres", m.getZoom() < 10.8); m.on("zoomend", nm); nm();
@@ -253,12 +254,12 @@ function panel(el){
       <div><span class="ln" style="border-top:3px solid #1e88e5"></span>Quebrada principal de cada microcuenca</div>
       <div><span class="ln" style="border-top:1.5px solid #4fc3f7"></span>Tributarios (1:25.000)</div>
       <div><span class="sw" style="background:#ffeb3b;border-radius:50%"></span>Rayo (GOES GLM, últimos 30 min)</div>
-      <div>📢 Sirenas operativas de hoy. En rojo y con ondas = sonando (supuesto de la simulación)</div>
+      <div>📢 Sirenas del cañón. En rojo y con ondas = sonando (supuesto de la simulación)</div>
       <div>☁️ Nubes en 3D: altura de la cima, NOAA GOES-16. Se borran al acercar el mapa; use la vista ☁️ Nubes. Toque una nube para ver su altura.</div>
       <div>🌧️ Gotas: lluvia que estima NOAA con GOES-16. Las gotas son dibujo.</div>
       <div class="s3n">El relieve está a su altura real. Arrastre para mover; clic derecho o dos dedos para girar e inclinar. Toque una quebrada o microcuenca para ver su nombre.</div>
     </details></div>`);
-  el.querySelectorAll("[data-v]").forEach(b => b.onclick = () => { ponCine(false); if (b.dataset.v === "sirenas" && SimMapa.suelto) SimMapa.poner(false, false); el.querySelectorAll("[data-v]").forEach(x => x.classList.toggle("on", x === b)); SimNubes.vista(b.dataset.v === "nubes"); m.flyTo({...vista(b.dataset.v), duration:2200, essential:true}); });
+  el.querySelectorAll("[data-v]").forEach(b => b.onclick = () => { ponCine(false); el.querySelectorAll("[data-v]").forEach(x => x.classList.toggle("on", x === b)); SimNubes.vista(b.dataset.v === "nubes"); m.flyTo({...vista(b.dataset.v), duration:2200, essential:true}); });
   el.querySelectorAll("[data-b]").forEach(b => b.onclick = () => { base = b.dataset.b; el.querySelectorAll("[data-b]").forEach(x => x.classList.toggle("on", x === b));
     m.setLayoutProperty("sat", "visibility", base === "sat" ? "visible" : "none"); m.setLayoutProperty("osm", "visibility", base === "osm" ? "visible" : "none"); });
 }

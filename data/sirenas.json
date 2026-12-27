@@ -1,14 +1,11 @@
 {"sirenas":[
-{"n": "El Rodano", "lat": 4.39314, "lon": -75.47258},
-{"n": "La Judea", "lat": 4.40222, "lon": -75.45617},
-{"n": "Colegio Anaime", "lat": 4.39528, "lon": -75.44528},
-{"n": "La Tigrera", "lat": 4.417, "lon": -75.44089},
-{"n": "Alto de la Virgen", "lat": 4.44059, "lon": -75.42856},
-{"n": "Toche", "lat": 4.51804, "lon": -75.40597},
-{"n": "El Guaico", "lat": 4.46425, "lon": -75.38183},
-{"n": "Colegio Tapias", "lat": 4.45414, "lon": -75.35079},
-{"n": "Torres Peñaranda", "lat": 4.4308, "lon": -75.35209},
-{"n": "San Lorenzo Alto", "lat": 4.44555, "lon": -75.38746},
-{"n": "San Lorenzo Bajo", "lat": 4.43471, "lon": -75.37658},
-{"n": "Las Hormas", "lat": 4.38557, "lon": -75.46307}
+{"n": "1", "lat": 4.49946, "lon": -75.29185},
+{"n": "Llanitos", "lat": 4.49223, "lon": -75.28801},
+{"n": "3", "lat": 4.47882, "lon": -75.28656},
+{"n": "4", "lat": 4.45961, "lon": -75.26889},
+{"n": "Cay", "lat": 4.467, "lon": -75.25849},
+{"n": "6", "lat": 4.43765, "lon": -75.23912},
+{"n": "7", "lat": 4.42382, "lon": -75.23249},
+{"n": "Juntas", "lat": 4.55593, "lon": -75.32192},
+{"n": "Villa Restrepo", "lat": 4.52514, "lon": -75.31084}
 ]}

@@ -187,7 +187,7 @@ details summary{cursor:pointer;font-weight:600}
     <div class="card">
       <h2>Bitácora del evento</h2>
       <ol class="bit" id="bit"></ol>
-      <div class="hint"><span class="tag sat">🔔 Alerta</span> = alerta que se habría dado con los umbrales actuales (nivel: IDEAM; lluvia: 50 mm en 24 h o 100 mm en 72 h). <span class="tag">Supuesto</span> = parte del ejercicio, no pasó. Lo demás está documentado (fuente en cada línea).</div>
+      <div class="hint"><span class="tag sat">🔔 Alerta</span> = alerta que se habría dado con los umbrales actuales (nivel: IDEAM; lluvia: 50 mm en 24 h o 100 mm en 72 h). <span class="tag">Supuesto</span> = parte del ejercicio, no un hecho documentado. Lo demás está documentado (fuente en cada línea).</div>
     </div>
     <div class="card capas" id="capas">
       <h2>Capas</h2>
@@ -206,7 +206,7 @@ details summary{cursor:pointer;font-weight:600}
       <label><input type="checkbox" id="cNivel" checked><span>🌊 Nivel de los ríos IDEAM<small>color = alerta FEWS de IDEAM</small></span></label>
       <label><input type="checkbox" id="cRayos" checked><span>⚡ Rayos (GOES-16 GLM, últimos 30 min)<small>NOAA · cada destello detectado desde el espacio</small></span></label>
       <label><input type="checkbox" id="cCuencas" checked><span>🏞️ Cuenca del Combeima: POMCA, microcuencas y quebradas<small>Cortolima, 1:25.000 · también en la vista 3D</small></span></label>
-      <label><input type="checkbox" id="cSirenas" checked><span>📢 Sirenas operativas<small>12 sirenas de hoy, al occidente del cañón · que suenen a las 4:00 es un supuesto, no pasó en 2021</small></span></label>
+      <label><input type="checkbox" id="cSirenas" checked><span>📢 Sirenas del cañón<small>9 sirenas · que suenen a las 4:00 es un supuesto de esta simulación</small></span></label>
       <label><input type="checkbox" id="cBarrios" checked><span>🏘️ Barrios afectados (prensa)<small>aparecen cuando el río se desborda · límites MIVUC</small></span></label>
       <label><input type="checkbox" id="cAmenaza"><span>💧 Amenaza por inundación del POT + ronda hídrica<small>Alcaldía de Ibagué, MIVUC</small></span></label>
       <div style="margin:6px 0 2px;font-size:13px;font-weight:600">🛰️ Sentinel-2 (mosaico sin nubes)</div>
@@ -419,10 +419,10 @@ function crearCuencas(){
       onEachFeature:(f, l) => l.bindPopup(`<b>${esc(f.properties.n || "Drenaje sin nombre")}</b><br>${f.properties.n === "Río Combeima" ? "Cauce principal del río Combeima" : f.properties.o === 1 ? "Cauce principal de su microcuenca" : "Tributario"}<div class="hint">Cortolima, drenajes 1:25.000</div>`)}),
     L.geoJSON(CU.pomca, {pane:"cuencas", interactive:false, style:{color:"#f9a825", weight:3, dashArray:"8 5", fill:false}})]);
 }
-// 📢 Sirens (sirenas.js). Jack's idea, not a record: they are today's sirens and sound from 04:00 of 23 sep, the first reading over
+// 📢 Sirens (sirenas.js). Jack's idea, not a record: they sound from 04:00 of 23 sep, the first reading over
 // the red threshold, until the river goes below it.
 const capaSirenas = L.layerGroup(), T_SIRENAS = 4560;
-const NOTA_SIRENAS = "Sirena de hoy, en su posición real. Que suene a las 4:00 es un supuesto de esta simulación: no hay registro de que sonara en 2021.";
+const NOTA_SIRENAS = "Que suene a las 4:00 es un supuesto de esta simulación: no tenemos registro de que sonara esa noche.";
 const suenan = t => t >= T_SIRENAS && nivelAlerta(nivelAt("21217180", t), UMB["21217180"]) === "roja";
 function crearSirenas(){
   Sirenas.lista.forEach((s, i) => capaSirenas.addLayer(L.marker([s.lat, s.lon], {zIndexOffset:300, icon:L.divIcon({className:"", html:Sirenas.icono(s, i), iconSize:[26, 26]})})
@@ -478,7 +478,7 @@ function calcularAlertas(){
     {t:4390, txt:"Empieza a llover en Cerros Noroccidentales (1.946 m), sobre el cañón.", src:"IDEAM, lluvia 10 min"},
     {t:4450, txt:"Aguacero: 55 mm en 100 minutos en Cerros Noroccidentales, hasta 7,2 mm cada 10 minutos.", src:"IDEAM, lluvia 10 min"},
     {t:4470, txt:"GOES-16 ve topes de nube a −76 °C sobre la cuenca alta del Combeima: tormenta profunda.", src:"NOAA GOES-16, banda 13"},
-    {t:T_SIRENAS, sup:true, txt:"📢 Suenan las 12 sirenas del mapa, con la primera lectura por encima del umbral rojo. Están al occidente del cañón, no en él.", src:"Supuesto de esta simulación: no hay registro de que sonaran"},
+    {t:T_SIRENAS, sup:true, txt:"📢 Suenan las 9 sirenas del cañón, con la primera lectura por encima del umbral rojo.", src:"Supuesto de esta simulación: no tenemos registro de que sonaran"},
     {t:4620, txt:"Pico del río: 2,84 m en Montezuma, 0,64 m por encima del umbral rojo.", src:"IDEAM, nivel Montezuma"},
     {t:4740, txt:"Segundo pico: 2,81 m. El río se desborda en barrios de Ibagué (Industrial, Baltazar, Santofimio, Uribe Uribe, La Isla, Matallana, Yuldaima…) y afecta vías en Ramos y Astilleros, El Retiro y La María. Hora exacta del desborde no publicada.", src:"RCN", url:RCN2, aprox:true},
     {t:5129, txt:"Reporte preliminar: unos siete barrios inundados y 23 viviendas arrastradas; solo en el barrio Industrial, al menos 50 casas inundadas.", src:"Noticias RCN 13:29", url:RCN1},
@@ -738,7 +738,7 @@ function fuentes(){
     `<b>Suelo y atmósfera</b>: ERA5 (ECMWF/Copernicus) por hora, celda de 0,25° (unos 28 km), copia de NSF NCAR en AWS: humedad del suelo en 3 capas y CAPE.`,
     `<b>Relieve 3D</b>: Copernicus DEM GLO-30 (30 m, ESA/Airbus), a su altura real (sin exagerar). Poblados: OpenStreetMap.`,
     `<b>Impacto</b>: UNGRD (consolidado de emergencias) y Noticias RCN.`,
-    `<b>Sirenas</b>: posición de ${Sirenas.lista.length} sirenas operativas, archivo entregado en diciembre de 2026. Están en los valles al occidente del cañón del Combeima. Que suenen el 23 de septiembre a las 4:00 es un supuesto de esta simulación.`,
+    `<b>Sirenas</b>: posición de ${Sirenas.lista.length} sirenas del cañón del Combeima, archivo recibido en diciembre de 2026. Que suenen el 23 de septiembre a las 4:00 es un supuesto de esta simulación.`,
     `<b>Límites</b>: IDEAM publica nivel, no caudal. Las estaciones del cañón alto (Juntas, El Silencio) no tienen datos de esa noche y Batallón Rooke marcó 0 todo el tiempo (sensor dañado, en gris). No hay imágenes de radar (SAR) libres sin cuenta para esas fechas. Los radares meteorológicos de IDEAM con datos esa noche (Barrancabermeja, Guaviare, Munchique) están a más de 290 km: no ven el cañón. ERA5 es demasiado gruesa para la lluvia de una tormenta local, por eso aquí solo se usa para el suelo y la inestabilidad.`].map(s => `<li>${s}</li>`).join("");
   $("#impacto").innerHTML = [["Personas afectadas", "2.000 (UNGRD)"], ["Viviendas destruidas o averiadas", "259 (UNGRD)"], ["Viviendas arrastradas", "23 (reporte preliminar, RCN)"],
     ["Familias a reubicar", "25 (Alcaldía, RCN)"], ["Fallecidos", "0"], ["Medidas", "Alerta amarilla, calamidad pública y estado de emergencia"]].map(([k, v]) => `<b>${k}</b><span>${v}</span>`).join("");
