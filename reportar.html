@@ -15,6 +15,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@600&display=swap">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <!-- 📍 Reportar: los voluntarios entran con su número de voluntario: eligen su nombre, escriben el número y el celular queda adentro.
+     Con la sesión del tablero abierta se entra de una vez, sin número (reportar_yo).
      Eligen qué pasa, marcan opciones, toman una foto y comparten la ubicación. Sale en el tablero 6 horas (reportes-mapa.js).
      Opciones: reportar-tipos.js. Base de datos y permisos: supabase/reportar.sql. -->
 <style>
@@ -70,6 +71,7 @@ input,textarea{font:18px/1.3 var(--sans);color:var(--fg);background:var(--panel)
     </div>
     <p class="msg" role="status"></p>
   </form>
+  <section id="cuenta" hidden><button type="button" class="lnk" id="concuenta">Tengo cuenta del tablero</button><div id="loginbox"></div></section>
 
   <section id="elegir" class="col" hidden>
     <div class="quien"><span>Reporta <b id="nombre"></b></span><button type="button" class="lnk" id="salir">No soy yo</button></div>
@@ -118,7 +120,7 @@ input,textarea{font:18px/1.3 var(--sans);color:var(--fg);background:var(--panel)
     set:v => { try { v ? localStorage.setItem(KEY, JSON.stringify(v)) : localStorage.removeItem(KEY); } catch {} }};
   let yo = ls.get(), elegido = null, tipo = null, det = {}, foto = null, punto = null, aMano = false, map = null, mk = null, circ = null, watch = null, rid = null, ultimo = null;
   const SECC = ["cargando", "entrar", "elegir", "detalle", "listo"];
-  function ver(s){ SECC.forEach(x => $(x).hidden = x !== s); $("barra").hidden = s !== "detalle"; scrollTo(0, 0); if (s !== "detalle") pararGps(); }
+  function ver(s){ SECC.forEach(x => $(x).hidden = x !== s); $("barra").hidden = s !== "detalle"; $("cuenta").hidden = s !== "entrar"; scrollTo(0, 0); if (s !== "detalle") pararGps(); }
   // sin señal, un pedido puede quedar colgado mucho rato: 25 s y se avisa
   const limite = (p, ms = 25e3) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error("red")), ms))]);
   const SINRED = "No hay conexión. El reporte sigue aquí: busque señal y toque «Enviar reporte» otra vez.";
@@ -128,7 +130,7 @@ input,textarea{font:18px/1.3 var(--sans);color:var(--fg);background:var(--panel)
 
   // ---------- entrar ----------
   const F = $("entrar"), fm = (t, mal) => { const m = F.querySelector(".msg"); m.className = "msg" + (mal ? " bad" : ""); m.textContent = t; };
-  function inicio(){ if (yo?.t) { $("nombre").textContent = yo.nombre; ver("elegir"); } else { elegir(null); ver("entrar"); } }
+  function inicio(){ if (yo) { $("nombre").textContent = yo.nombre; ver("elegir"); } else { elegir(null); ver("entrar"); } }
   function elegir(p){ elegido = p; $("buscabox").hidden = !!p; $("numbox").hidden = !p; $("nombres").replaceChildren(); F.numero.value = ""; if (p) { $("elegido").textContent = p.nombre; fm(""); F.numero.focus(); } }
   $("otronombre").onclick = () => { elegir(null); fm(""); F.busca.value = ""; F.busca.focus(); };
   let espera = 0, turno = 0;
@@ -145,6 +147,14 @@ input,textarea{font:18px/1.3 var(--sans);color:var(--fg);background:var(--panel)
     catch (err) { fm(err.message === "red" ? "No hay conexión. Intente otra vez." : err.message, true); }
     b.disabled = false; };
   $("salir").onclick = () => { if (yo?.t) rpc("reportar_salir", {t:yo.t}).catch(() => {}); yo = null; ls.set(null); inicio(); };
+  // la cuenta del tablero (la misma sesión de index.html); el ingreso con número, si ya se hizo en este celular, va primero
+  async function conCuenta(){ await IncStore.ready().catch(() => {}); if (!IncStore.user()) return false;
+    let n = null; try { n = await rpc("reportar_yo"); if (!n) return false; } catch (e) { if (e.message !== "red") return false; }   // falta correr el SQL nuevo: se entra con número
+    yo = {t:null, nombre:n?.nombre || IncUtil.autor(IncStore.handle() || IncStore.user())}; return true; }
+  $("concuenta").onclick = async () => { const seguir = async () => { if (!await conCuenta()) return fm("No se pudo entrar con la cuenta. Entre con su nombre y su número.", true);
+      $("loginbox").replaceChildren(); $("concuenta").hidden = false; if (tipo) { ver("detalle"); abrirMapa(); } else inicio(); };
+    if (IncStore.user()) return seguir();
+    $("concuenta").hidden = true; incLoginBox($("loginbox"), seguir, "Entre con el correo y la contraseña del tablero."); $("loginbox").querySelector("input").focus(); };
 
   // ---------- qué pasa ----------
   for (const [k, t] of Object.entries(REPORTE_TIPOS)) { const b = document.createElement("button"); b.type = "button";
@@ -209,7 +219,7 @@ input,textarea{font:18px/1.3 var(--sans);color:var(--fg);background:var(--panel)
     if (t.p.length && !Object.keys(det).length) return mal("Marque al menos una opción.");
     if (!punto) { $("map").scrollIntoView({block:"center"}); return mal("Falta la ubicación: toque el mapa donde está pasando."); }
     b.disabled = true; b.textContent = "Enviando…"; mal("");
-    try { const r = await rpc("reportar_enviar", {t:yo.t, p_id:rid, p_tipo:tipo, p_detalle:det, p_nota:nota || null,
+    try { const r = await rpc("reportar_enviar", {t:yo.t || "", p_id:rid, p_tipo:tipo, p_detalle:det, p_nota:nota || null,
         p_lat:+punto.lat.toFixed(6), p_lon:+punto.lon.toFixed(6), p_precision:punto.pr, p_foto:!!foto});
       if (r.salir) { yo = null; ls.set(null); inicio(); fm(r.error + " Su reporte no se pierde."); return; }
       if (r.error) throw new Error(r.error);
@@ -226,10 +236,10 @@ input,textarea{font:18px/1.3 var(--sans);color:var(--fg);background:var(--panel)
   $("fotootra").onclick = fotoYa;
   $("otro").onclick = inicio;
   $("equivoque").onclick = async () => { const m = $("lmsg");
-    try { await rpc("reportar_retirar", {t:yo.t, p_id:ultimo.id}); $("ltit").textContent = "Reporte quitado"; $("ltxt").textContent = "Ya no sale en el tablero."; m.className = "msg"; m.textContent = ""; $("equivoque").hidden = $("fotootra").hidden = true; }
+    try { await rpc("reportar_retirar", {t:yo.t || "", p_id:ultimo.id}); $("ltit").textContent = "Reporte quitado"; $("ltxt").textContent = "Ya no sale en el tablero."; m.className = "msg"; m.textContent = ""; $("equivoque").hidden = $("fotootra").hidden = true; }
     catch { m.className = "msg bad"; m.textContent = "No se pudo quitar. Intente otra vez."; } };
 
-  if (!sb) $("cargando").textContent = "Reportar necesita la conexión a Supabase."; else inicio();
+  if (!sb) $("cargando").textContent = "Reportar necesita la conexión a Supabase."; else if (yo?.t) inicio(); else { yo = null; conCuenta().then(inicio, inicio); }
 })();
 </script>
 </body>
