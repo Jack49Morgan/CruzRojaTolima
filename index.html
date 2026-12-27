@@ -748,6 +748,7 @@ body.sprint #shbar{display:flex} #shbar b{margin-right:auto} #shbar .btn[aria-pr
     <!-- the menu: a strip of drop-down groups on a computer, a full sheet opened from the bottom bar on a phone (tablero.js) -->
     <nav class="menu" id="menu" aria-label="Menú principal">
       <div class="mg solo"><div class="mgp"><a data-d="Actividades y turnos" class="btn" href="calendario.html">📅 Calendario</a></div></div>
+      <div class="mg solo"><div class="mgp"><a data-d="Voluntarios: lluvia, incendio, accidente" class="btn" id="repbtn" href="reportar.html" hidden>📍 Reportar</a></div></div>
       <div class="mg"><button type="button" class="mgt" aria-expanded="false">Operación</button><div class="mgp">
         <a data-d="Mapa y plan de un operativo" class="btn" id="planbtn" href="operativo.html" hidden title="En prueba: solo administradores">🧭 Planificación</a>
         <a data-d="Focos de calor y perímetros" class="btn" id="incmonbtn" href="incendios.html" hidden title="Monitoreo de incendios con focos NASA FIRMS (en prueba: solo administradores)">🔥 Incendios</a>
@@ -807,6 +808,17 @@ body.sprint #shbar{display:flex} #shbar b{margin-right:auto} #shbar .btn[aria-pr
       </div>
     </div>
     <div class="inclist" id="inclist"><p class="sub">Cargando emergencias…</p></div>
+  </section>
+
+  <section class="panel" id="reportes" hidden>
+    <div class="detail-head">
+      <h2>Reportes de voluntarios <span class="sub" id="repcount"></span> <button type="button" class="info" data-info="reportes" aria-label="Qué son los reportes de voluntarios">i</button></h2>
+      <div class="hist-controls">
+        <label class="repsw"><input type="checkbox" id="repsw" checked> Mostrar en el mapa</label>
+        <button class="btn" type="button" id="reparchbtn" hidden>🗄️ Archivo</button>
+      </div>
+    </div>
+    <div class="replist"></div>
   </section>
 
   <section class="main">
@@ -1011,6 +1023,8 @@ const fmtPeople = n => n == null ? "sin dato" : n < 10 ? "menos de 10" : "~" + (
 <script src="enviar-alerta.js?v=4" defer></script>
 <script src="informe-vehiculos.js?v=1"></script>
 <script src="ubicaciones.js?v=28"></script>
+<script src="reportar-tipos.js?v=1"></script>
+<script src="reportes-mapa.js?v=1"></script>
 <script src="mivehiculo.js?v=7"></script>
 <script src="firms.js?v=12"></script>
 <script src="goes-productos.js?v=12"></script>
@@ -1036,7 +1050,7 @@ const fmtPeople = n => n == null ? "sin dato" : n < 10 ? "menos de 10" : "~" + (
     .panel.plegado > :not(.phead){display:none!important}.panel.plegado{padding-bottom:6px}.panel.plegado .detail-head > :not(h2):not(.plg){display:none!important}
     @media (pointer:coarse){.plg{min-width:40px;height:36px}}`;
   document.head.append(css);
-  const panels = [["incidents", "#incidents"], ["estaciones", "#tbl"], ["detalle", "#detail"], ["historico", "#hist"], ["clima", "#clima"]];
+  const panels = [["incidents", "#incidents"], ["reportes", "#repcount"], ["estaciones", "#tbl"], ["detalle", "#detail"], ["historico", "#hist"], ["clima", "#clima"]];
   for (const [k, q] of panels) {
     const el = document.querySelector(q)?.closest(".panel"); if (!el) continue;
     const head = el.querySelector(":scope > .detail-head") || el.querySelector(":scope > h2"); if (!head) continue;
@@ -4948,6 +4962,10 @@ const INFO = {
   umbrales: ["Umbrales de alerta por nivel del río",
     `<p>El IDEAM define, para algunas estaciones de nivel, tres alturas del río: <b>amarilla</b> (estar atentos), <b>naranja</b> (prepararse) y <b>roja</b> (actuar). Están publicados en su sistema de alertas FEWS.</p>
      <p>Los rombos comparan el último nivel publicado con esos umbrales. En el Tolima solo 8 estaciones tienen umbrales. Es un cálculo de esta página: el boletín oficial del IDEAM manda.</p>`],
+  reportes: ["Reportes de voluntarios",
+    `<p>Avisos rápidos que envían los voluntarios de la Cruz Roja desde la página <b>📍 Reportar</b>: lluvia, ríos crecidos, incendios, accidentes, derrumbes y vendavales. Cada uno sale 6 horas en el tablero y después queda en el archivo del equipo.</p>
+     <p><b>Son reportes sin verificar.</b> No reemplazan las emergencias registradas ni los datos oficiales. Se ven con el nombre de quien reporta y la foto, si la hay. El archivo lo ve solo el equipo con sesión.</p>
+     <p>La casilla <b>Mostrar en el mapa</b> prende o apaga la capa en este celular o computador.</p>`],
   incidentes: ["Emergencias",
     `<p>Emergencias registradas por el equipo con el formulario <b>Registrar emergencia</b>, que se abre en una ventana aparte: tipo, municipio, fecha, estado, personas afectadas, ubicación en el mapa, límite del área afectada (shapefile, KML o KMZ) y fotos y videos.</p>
      <p>En el mapa, cada emergencia es un marcador del color de su tipo, y su área aparece con borde punteado. El tablero se actualiza solo al guardar en el formulario.</p>
@@ -5278,6 +5296,7 @@ function leyendasTablero(capas, ctrl, titulo, escala){
     {titulo:"Estaciones Davis", capa:() => capa("davis"), html:I(`<span class="dvdrop">${triSvg("#6fa8dc", 16, "#fff", 1.4)}<i>D</i></span>`, "Estación Davis (WeatherLink)")},
     {titulo:"Nivel del río (umbral IDEAM)", capa:() => capa("alert"), html:["verde", "amarilla", "naranja", "roja", "na"].map(k => I(`<span class="dia al-${k}"></span>`, ALERTS[k])).join("")},
     {titulo:"Emergencias", capa:deCtrl("Emergencias registradas"), html:[["#c8102e", "activo"], ["#f39c12", "controlado"], ["#8a8f8d", "cerrado"]].map(([c, k]) => I(`<svg viewBox="0 0 26 32" width="15" height="19"><path d="M13 31C13 31 2 19 2 12a11 11 0 0 1 22 0c0 7-11 19-11 19z" fill="${c}"/></svg>`, INC_ESTADOS[k])).join("")},
+    {titulo:"Reportes de voluntarios", capa:deCtrl("Reportes de voluntarios"), html:Object.values(REPORTE_TIPOS).map(t => I(t.e, t.n)).join("") + I(`<span style="width:15px;height:15px;border-radius:4px;border:3px solid #c8102e"></span>`, "Con personas heridas, atrapadas, fallecidas o en riesgo")},
     {titulo:"Equipo y vehículos en vivo", capa:deCtrl("Equipo y vehículos en vivo"), html:I("🚑", "Vehículo, con su número") + I("🧍", "Persona del equipo")},
     {titulo:"Límite departamental", capa:() => capa("dep"), html:I(linea("#17221f", 3), "Tolima")},
     {titulo:"Límites municipales", capa:() => capa("mun"), html:I(linea("#3d4a46", 1.5), "Municipio")},
@@ -5496,6 +5515,7 @@ function renderMap(){
     if (!SHARE || SHARE.L.includes("inc")) {   // in a shared map only when chosen; vehicle positions never
       initIncidents(map, ctrl); const inc = ctrl._layers.find(o => o.name === "Emergencias registradas"); if (inc) inc.layer._shId = "inc"; }
     if (!SHARE) window.initUbicaciones?.(map, ctrl);
+    if (!SHARE) window.initReportes?.(map, ctrl, {municipio:(lon, lat) => munName(munAt(lon, lat))});
     // "Imágenes satelitales / Ortofotos": the orthophoto bases (Alcaldía de Ibagué, IGAC), their 📋 list and the emergency
     // images (Vantor, Planet) are still in trial: accounts with "Ortofotos" in 🔑 Permisos (IncStore.puede("ortofotos")).
     // The IGAC satellite images stay for everyone. Never in shared maps.

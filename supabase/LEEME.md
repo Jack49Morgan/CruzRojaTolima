@@ -334,3 +334,7 @@ Trae el texto, el autor, la fecha y las fotos de una publicación de X, Facebook
 2. Edge Functions > Deploy a new function > nombre `enlace-publicacion`, pegar `functions/enlace-publicacion/index.ts`, **Verify JWT activado**. No necesita secretos.
 
 Facebook e Instagram a veces solo dejan leer la primera foto y parte del texto (lo que muestran en la vista previa de WhatsApp).
+
+## 📍 Reportar (voluntarios)
+1. SQL Editor: correr [`reportar.sql`](reportar.sql) (tablas `reportes`, `reportes_config`, bucket privado `reportes`). Hasta entonces el botón y la capa no aparecen.
+Uso: el voluntario abre `reportar.html` y busca y elige su nombre y entra con su **número de voluntario** (campo *carné* en 👥 Voluntarios); el celular queda adentro. Solo entran las personas activas que tengan ese número. Quitarle Activo a alguien lo saca de una vez. El reporte sale 6 horas en el tablero y luego queda en 🗄️ Archivo. Las opciones (si el nombre, la foto y el comentario son públicos, cuántas horas) se cambian con las líneas que están al comienzo del archivo SQL.
