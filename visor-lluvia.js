@@ -82,6 +82,7 @@ const CAPAS = [
   {k:"niv", g:"Agua", s:"pas", on:1, n:"Estaciones de nivel de los ríos", ley:() => `<div class="ley">${NIVC.map(([, c, t]) => `<span><i class="ro" style="background:${c}"></i>${t}</span>`).join("")}</div>`,
     i:`<p>Nivel de los ríos que miden las estaciones del IDEAM, en metros, a la hora de la barra de tiempo. <b>Toque una estación</b> para ver cómo ha subido o bajado.</p><p>El color dice si el nivel pasó un umbral de alerta del IDEAM. No todas las estaciones tienen umbral: esas van en azul.</p><p>Las automáticas llegan cada hora, con cerca de una hora de retraso. Otras las lee un observador a las 06:00 y a las 18:00. Sin una lectura cercana a la hora elegida van en gris.</p><p>Fuente: <a href="http://fews.ideam.gov.co/" target="_blank" rel="noopener">IDEAM, FEWS Colombia</a>, con copia del SAT cada 10 minutos.</p>`},
   {k:"geol", g:"Geología", n:"Mapa geológico del SGC", ley:() => Geologia.leyenda(), i:Geologia.INFO},
+  {k:"borde", g:"Geología", n:"Geología en los bordes del bloque", d3:1, on:1, ley:() => Geologia.leyendaB(), i:Geologia.INFOB},
   {k:"cuencas", g:"Agua", n:"Cuencas, ríos y quebradas", i:`<p>Cuencas con plan de manejo (POMCA), sus ríos y sus quebradas. Al acercarse salen más quebradas; toque un río o una quebrada para ver a dónde va su agua y qué lluvia le llega. El botón que aparece en el mapa prende y apaga cada cuenca.</p><p>Fuente: Cortolima.</p>`}];
 const CP = Object.fromEntries(CAPAS.map(c => [c.k, c]));
 CP.rio = RioAbajo.INFO;
@@ -245,7 +246,7 @@ async function leerLec(ya){ if (LEC && !ya && LEC.ult === est?.ult) return; cons
   const L = {}, ve = new Set(); for (const x of (await Promise.all([q("57sv-p2fu", " AND codigosensor='0240'"), q("s54a-sgyg", "")])).flat()) { const k = sid(x.codigoestacion), t = fCO(x.fechaobservacion), v = +x.valorobservado, u = k + t; if (!(v >= 0) || ve.has(u)) continue; ve.add(u); (L[k] ||= []).push([t, v]); }
   const o = {}; for (const k in L) { L[k].sort((a, b) => a[0] - b[0]); o[k] = {t:L[k].map(x => x[0]), v:L[k].map(x => x[1])}; } LEC = {e:o, ult:est?.ult}; }
 // measured rain of the h hours up to t: {mm, n readings, pide, fin}; null = nothing recent, or more than half of the period is missing
-function medida(s, h, t){ const L = LEC?.e[s.k]; if (!LEC) return S.vivo && s.mm != null && Date.now() - s.ms < 9 * H ? {mm:s.mm, h:24, n:0, pide:0, fin:s.ms} : null; if (!L) return null;
+function medida(s, h, t){ const L = LEC?.e?.[s.k]; if (!LEC) return S.vivo && s.mm != null && Date.now() - s.ms < 9 * H ? {mm:s.mm, h:24, n:0, pide:0, fin:s.ms} : null; if (!L) return null;
   let i = L.t.length - 1; while (i >= 0 && L.t[i] > t) i--; if (i < 0 || t - L.t[i] > 6 * H) return null; const fin = L.t[i]; let mm = 0, n = 0; for (; i >= 0 && L.t[i] > fin - h * H; i--) { mm += L.v[i]; n++; } return n < h * 3 ? null : {mm, h, n, pide:h * 6, fin}; }
 const nomSit = t => lim.mun.find(q => llano(q.n) === llano(t))?.n || nomEst(t);
 let firma = "";
@@ -298,7 +299,7 @@ async function htmlRad(x, t){ await leerRad(); const k = S.rad, R = RAD[k], t0 =
   if (T.length < 11 && D.some(q => q[1])) h += `<p class="sub">Hay ${T.length} de 13 imágenes de esa hora.</p>`;
   return h + `<p class="sub">${v ? "Valor aproximado, leído del color de la imagen. Es la fuerza del eco, no milímetros." : "Sin eco no siempre es seco: las montañas tapan el radar y la onda puede pasar por encima de la lluvia baja."}</p>`; }
 function htmlEst(s, t){
-  const q = medida(s, 24, t), L = LEC?.e[s.k]; let h = `<h2>${esc(s.n)}</h2><p class="sub">${esc(s.mun)}. Estación del IDEAM, lluvia medida</p>`; if (!q) return h + `<p>El IDEAM no tiene datos suficientes de esta estación para esa hora.</p>`;
+  const q = medida(s, 24, t), L = LEC?.e?.[s.k]; let h = `<h2>${esc(s.n)}</h2><p class="sub">${esc(s.mun)}. Estación del IDEAM, lluvia medida</p>`; if (!q) return h + `<p>El IDEAM no tiene datos suficientes de esta estación para esa hora.</p>`;
   h += `<div class="gran"><b>${mmT(q.mm)}</b><span>en 24 h hasta las ${hora(q.fin)} del ${dia(q.fin)}</span></div>`; if (!L) return h + `<p class="sub">Las lecturas hora por hora no están disponibles ahora.</p>`;
   const D = [], z = Math.floor((q.fin - 1) / H) * H; for (let a = z - 23 * H; a <= z; a += H) { let v = 0, n = 0; L.t.forEach((w, i) => { if (w > a && w <= a + H && w <= q.fin) { v += L.v[i]; n++; } }); const pide = Math.min(6, Math.round((q.fin - a) / MIN10)); D.push({t:a, v:n ? v : null, tip:`${hora(a)} a ${hora(a + H)}: ${n ? mmT(v) : "sin lecturas"}${n && n < pide ? ` (${n} de ${pide} lecturas)` : ""}`}); }
   const R = []; for (const d of D) if (d.v >= .1) { const u = R.at(-1); if (u && u.b === d.t) { u.b += H; u.v += d.v; } else R.push({a:d.t, b:d.t + H, v:d.v}); } let mx = 0, mt = 0; L.t.forEach((w, i) => { if (w > q.fin - 24 * H && w <= q.fin && L.v[i] > mx) { mx = L.v[i]; mt = w; } });
@@ -569,7 +570,7 @@ async function mapa(){
       {id:"est", type:"circle", source:"est", paint:{"circle-color":["get", "c"], "circle-radius":6.5, "circle-stroke-color":"#0b2a5b", "circle-stroke-width":1.6}}, {id:"rayos-h", type:"circle", source:"rayos", paint:{"circle-radius":11, "circle-color":"#ffd21f", "circle-opacity":["*", .25, ["get", "o"]], "circle-blur":.6}}, {id:"rayos", type:"circle", source:"rayos", paint:{"circle-radius":4.5, "circle-color":"#ffd21f", "circle-opacity":["get", "o"], "circle-stroke-color":"#3a2a00", "circle-stroke-width":1}}]}});
   window.visorMapa = m;   // tests
   m.addControl(new maplibregl.NavigationControl({visualizePitch:true}), "top-right"); m.addControl(new maplibregl.ScaleControl({unit:"metric"}), "bottom-right");
-  const anillos = polis(lim.dep).map(p => p[0]); SimMapa.noche(0); await SimMapa.vestir(m, {c:SimMapa.corte({p:anillos}), antes:"marca"}); arreglarFalda(); m.addLayer(recorte(anillos), ig?.arriba[0]?.id || "est");
+  const anillos = polis(lim.dep).map(p => p[0]); SimMapa.noche(0); await SimMapa.vestir(m, {c:SimMapa.corte({p:anillos}), antes:"marca", fondo:Geologia.FONDO, tramos:900}); arreglarFalda(); m.addLayer(recorte(anillos), ig?.arriba[0]?.id || "est");
   SimMapa.cielo({"sky-color":"#9ec5e8", "horizon-color":"#e8eef5", "fog-color":"#e8eef5", "sky-horizon-blend":.6, "horizon-fog-blend":.6, "fog-ground-blend":.6});
   // labels only inside the Tolima when the surroundings are off. The outline is simplified: it is tested for every label
   const dentro = ["within", {type:"Polygon", coordinates:anillos.map(r => { const k = Math.floor(r.length / 2); return [...simple(r.slice(0, k + 1), .008).slice(0, -1), ...simple(r.slice(k), .008)]; }).slice(0, 1)}];

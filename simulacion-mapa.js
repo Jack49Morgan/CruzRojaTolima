@@ -2,7 +2,7 @@
    1. Sin cuadros grises: el relieve de las vistas viene en un solo archivo (relieve3d.bin, tools/simulacion_relieve.py) y debajo de
       los cuadros finos hay una foto ya armada en memoria. La página se muestra cuando las dos cosas están listas.
    2. «Quitar alrededores»: queda solo el bloque de corte.json, con sus paredes y sobre un fondo liso. El relieve sigue a altura
-      real (1×). Las paredes son un corte liso: no muestran geología.
+      real (1×). Las paredes son un corte liso, salvo que la página dé un forro con la geología (SimMapa.forro, geologia3d.js).
    3. «Compartir»: el enlace de solo lectura de mapas/<evento>/, sin tablero ni las otras simulaciones (la página abierta con ?solo=1).
    Uso: SimMapa.relieve(carpeta) · .fuente(z) · .foto([...]) → SimMapa.vestir(mapa, {...}) · .botones({...}). Va después de relieve.js. */
 "use strict";
@@ -83,6 +83,8 @@ async function foto(cajas){
 // ---------- vestir el mapa ----------
 const enAnillo = (x, y, r) => { let d = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > y) !== (r[j][1] > y) && x < (r[j][0] - r[i][0]) * (y - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) d = !d; return d; };
 let hueco = null, rehacer = null; const tajo = q => { hueco = q; rehacer?.(); };   // el hueco de un corte (geologia3d.js): ahí no van las paredes del bloque
+// forro({armar(gl, q), pinta(gl, W) → false si no hay nada que mostrar}): lo que se dibuja en las paredes en lugar del gris liso
+let piel = null; const forro = f => { piel = f; rehacer?.(); };
 let m = null, corte = null, suelto = false, cieloP = null; const marcas = new Set(), avisos = new Set();
 const dentro = (x, y) => !corte || corte.p.some(r => enAnillo(x, y, r));
 const visible = (x, y) => !suelto || dentro(x, y);
@@ -93,8 +95,9 @@ function noche(n){ const c = (a, b) => `rgb(${a.map((v, i) => Math.round(v + (b[
 
 /* Se llama justo después de crear el mapa. MapLibre dibuja el terreno completo; para quitar los alrededores se borra la imagen
    que va pegada al terreno por fuera del contorno (capa «corte», borrador()) y el sombreador del terreno no pinta lo que quedó transparente.
+   fondo: altura fija de la base del bloque, en metros; tramos: en cuántos pasos se parte el ancho del bloque para seguir el relieve del borde.
    laminas: lo que devuelve foto(); sobre: la capa que va encima de ellas (los cuadros finos); antes: la primera capa «custom». */
-async function vestir(mapa, {c, laminas = [], sobre, antes, pintura = {}}){
+async function vestir(mapa, {c, laminas = [], sobre, antes, pintura = {}, fondo = null, tramos = 260}){
   // MapLibre places the markers while the camera still has the old height of the ground: they are placed again when the frame is drawn
   let mal = false; mapa.on("move", e => { if (!e.otraVez) mal = true; }); mapa.on("render", () => { if (mal) { mal = false; mapa.fire("move", {otraVez:true}); } });
   mapa.on("idle", () => mapa.fire("move", {otraVez:true}));   // and once more when the last piece of relief has arrived
@@ -111,7 +114,7 @@ async function vestir(mapa, {c, laminas = [], sobre, antes, pintura = {}}){
   m.addSource("corte-l", {type:"geojson", data:{type:"Feature", properties:{}, geometry:{type:"MultiLineString", coordinates:anillos}}});
   m.addLayer({id:"corte-l", type:"line", source:"corte-l", layout:oculta, paint:{"line-color":"#eef4fa", "line-width":3, "line-opacity":.85}}, antes);
   m.addLayer({id:"corte", type:"background", layout:oculta}, antes);   // se dibuja en todos los cuadros del terreno, sin esperar datos
-  m.addLayer(paredes(anillos), m.getStyle().layers[0].id);
+  m.addLayer(paredes(anillos, fondo, tramos), m.getStyle().layers[0].id);
 }
 
 // Borra de un cuadro del terreno lo que queda por fuera del contorno: marca el contorno en la plantilla (paridad) y limpia el resto.
@@ -131,18 +134,18 @@ function borrador(gl, anillos){
 // ---------- paredes del bloque ----------
 const VS = `precision highp float; uniform mat4 u_m; attribute vec4 a; varying vec2 v; void main(){ v = a.zw; gl_Position = u_m * vec4(a.xy, a.z, 1.); }`;
 const FS = `precision mediump float; varying vec2 v; uniform vec2 u_h; void main(){ if (!gl_FrontFacing) discard; float k = clamp((v.x - u_h.x) / (u_h.y - u_h.x), 0., 1.); vec3 c = mix(vec3(.13,.17,.22), vec3(.42,.47,.52), k); gl_FragColor = vec4(c * v.y, 1.); }`;
-function paredes(anillos){
+function paredes(anillos, fondo, tramos){
   let O, U, n = 0, sucio = true, ult = -1e9; const T = [], MC = maplibregl.MercatorCoordinate;
-  const xs = anillos.flat().map(p => p[0]), ys = anillos.flat().map(p => p[1]), ancho = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)), paso = ancho / 260, grosor = Math.min(5000, Math.max(700, ancho * 111000 * .03));
+  const xs = anillos.flat().map(p => p[0]), ys = anillos.flat().map(p => p[1]), ancho = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)), paso = ancho / tramos, grosor = Math.min(5000, Math.max(700, ancho * 111000 * .03));
   for (const r of anillos) { const q = []; for (let i = 0; i + 1 < r.length; i++) { const [a, b] = [r[i], r[i + 1]], k = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / paso)); for (let j = 0; j < k; j++) q.push([a[0] + (b[0] - a[0]) * j / k, a[1] + (b[1] - a[1]) * j / k]); } q.push(r[r.length - 1]);
     const A = r.reduce((s, p, i) => { const o = r[(i + 1) % r.length]; return s + p[0] * o[1] - o[0] * p[1]; }, 0); if (A < 0) q.reverse(); T.push(q); }   // todos en el mismo sentido: así solo se ven las caras de afuera
-  let base = null; rehacer = () => { sucio = true; m.triggerRepaint(); };
+  let base = fondo; rehacer = () => { sucio = true; m.triggerRepaint(); };
   function armar(gl, L){
     const z = Math.max(6, Math.min(13, Math.round(m.getZoom()))), H = T.map(q => q.map(([x, y]) => m.terrain?.getElevationForLngLatZoom(new maplibregl.LngLat(x, y), z) || 0)), todas = H.flat(), mn = Math.min(...todas);
-    if (base == null || mn > 0) base = Math.min(base ?? Infinity, mn - grosor); const v = [];
+    if (fondo == null && (base == null || mn > 0)) base = Math.min(base ?? Infinity, mn - grosor); const v = [];
     T.forEach((q, a) => { for (let i = 0; i + 1 < q.length; i++) { if (hueco && enAnillo((q[i][0] + q[i + 1][0]) / 2, (q[i][1] + q[i + 1][1]) / 2, hueco)) continue; const p = [q[i], q[i + 1]].map(([x, y]) => { const c = MC.fromLngLat([x, y]); return [c.x - O[0], c.y - O[1]]; }), l = Math.hypot(p[1][0] - p[0][0], p[1][1] - p[0][1]) || 1, luz = .78 + .3 * ((p[1][1] - p[0][1]) * -.6 + (p[1][0] - p[0][0]) * -.35) / l;
       const [h0, h1] = [H[a][i], H[a][i + 1]], V = (k, h) => v.push(p[k][0], p[k][1], h, luz); V(0, h0); V(0, base); V(1, h1); V(1, h1); V(0, base); V(1, base); } });
-    n = v.length / 4; gl.bindBuffer(gl.ARRAY_BUFFER, L.b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.DYNAMIC_DRAW); L.h = [base, Math.max(...todas)];
+    n = v.length / 4; gl.bindBuffer(gl.ARRAY_BUFFER, L.b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.DYNAMIC_DRAW); L.h = [base, Math.max(...todas)]; piel?.armar(gl, {T, H, O, base, hueco, xy:p => { const c = MC.fromLngLat(p); return [c.x - O[0], c.y - O[1]]; }});
   }
   return {id:"paredes", type:"custom", renderingMode:"3d", layout:{visibility:"none"},
     onAdd(_, gl){ const c = MC.fromLngLat(T[0][0]); O = [c.x, c.y]; U = c.meterInMercatorCoordinateUnits();
@@ -153,6 +156,7 @@ function paredes(anillos){
       if (!suelto) return; const a = performance.now(); if (sucio && a - ult > 250) { sucio = false; ult = a; armar(gl, this); } if (!n) return;
       const M = o.defaultProjectionData.mainMatrix, W = new Float32Array(16); for (let i = 0; i < 12; i++) W[i] = M[i] * (i > 7 ? U : 1);   // altura en metros
       for (let r = 0; r < 4; r++) W[12 + r] = M[r] * O[0] + M[4 + r] * O[1] + M[12 + r];
+      if (piel?.pinta(gl, W)) { if (sucio) m.triggerRepaint(); return; }
       gl.useProgram(this.p); gl.uniformMatrix4fv(this.um, false, W); gl.uniform2f(this.uh, ...this.h); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.disable(gl.STENCIL_TEST); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true);
       gl.bindBuffer(gl.ARRAY_BUFFER, this.b); gl.enableVertexAttribArray(this.a); gl.vertexAttribPointer(this.a, 4, gl.FLOAT, false, 16, 0); gl.drawArrays(gl.TRIANGLES, 0, n); gl.disableVertexAttribArray(this.a); gl.enable(gl.BLEND);
       if (sucio) m.triggerRepaint();
@@ -214,5 +218,5 @@ function botones({ev, titulo, en, estado, alQuitar}){
 // barra de la pantalla de carga
 function carga(e){ e.insertAdjacentHTML("beforeend", '<span class="pc"><i></i></span>'); const i = e.querySelector(".pc i"); dice = v => i.style.width = Math.round(v * 100) + "%"; }
 
-return {solo, params, tajo, pedido:q => params.has("bloque") ? params.get("bloque") === "1" : q, corte:c => corte = c, relieve, fuente, cuadros, tesela, paraMapa, foto, vestir, cielo, noche, poner, vistaBloque, marca, dentro, visible, alCambiar, quieto, adelantar, botones, carga, alAvanzar:f => dice = f, get suelto(){ return suelto; }, TIERRA};
+return {solo, params, tajo, forro, pedido:q => params.has("bloque") ? params.get("bloque") === "1" : q, corte:c => corte = c, relieve, fuente, cuadros, tesela, paraMapa, foto, vestir, cielo, noche, poner, vistaBloque, marca, dentro, visible, alCambiar, quieto, adelantar, botones, carga, alAvanzar:f => dice = f, get suelto(){ return suelto; }, TIERRA};
 })();

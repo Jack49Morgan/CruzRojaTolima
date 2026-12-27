@@ -7,6 +7,7 @@
                         medio, misma clase de roca). Si así una roca más joven quedara debajo de una más vieja, se deja «?»
      rocas macizas      se suponen iguales hacia abajo
      fallas             con la inclinación de la base de fallas activas del SGC, o verticales y a trazos si no la publica
+   Los bordes del bloque («Quitar alrededores») llevan la misma geología, ya calculada: data/geologia/borde.png (tools/geologia_borde.py)
    Geologia.cargar() · Geologia.en(lo, la) → unidad en un punto · Geologia.crear(V) → la herramienta del visor (V: lo que presta visor-lluvia.js) */
 "use strict";
 const Geologia = (() => {
@@ -97,6 +98,76 @@ const INFO = `<p>Qué roca o depósito hay en la superficie, según el mapa geol
 const leyenda = () => `<div class="seg geo-m"><button type="button" data-gq="roca" aria-pressed="${modo === "roca"}">Tipo de roca</button><button type="button" data-gq="mm" aria-pressed="${modo === "mm"}">Deslizamientos</button></div>` + (modo === "mm" ? `<div class="ley">${["mucho", "mas", "igual", "menos", ""].map(k => `<span><i style="background:${COMP[k][0]}"></i>${COMP[k][1]}</span>`).join("")}</div><div>Deslizamientos registrados por el SGC por cada 100 km² de cada roca</div>`
   : `<div class="ley"><span><i style="background:#c5b2d6"></i>metamórficas</span><span><i style="background:#edc5c2"></i>ígneas</span><span><i style="background:#ffee00"></i>sedimentarias</span><span><i style="background:#d4d4d4"></i>depósitos sueltos</span><span><i style="background:#fce9dc"></i>volcánicas</span><span><i class="geo-fl"></i>falla</span></div><div>Hay más tonos: toque el mapa para ver cada unidad</div>`);
 
+// ---------- los bordes del bloque del Tolima: borde.png dice qué hay en cada celda de las paredes (tools/geologia_borde.py) ----------
+const FONDO = -2820, KXB = 111320 * Math.cos(4.1 * RAD), GRIS = "#cbd0d3";   // FONDO = z0 de borde.json
+const VB = `#version 300 es
+precision highp float; uniform mat4 u_m; in vec3 a; in vec4 t; out vec4 v; void main(){ v = t; gl_Position = u_m * vec4(a, 1.); }`;
+// u_k 0: la pared (v: metros por el contorno, altura, altura del terreno, luz) · 1: una falla (v: a lo ancho, metros hacia abajo, a trazos, luz) · 2: un nombre (v: foto, -, luz)
+const FB = `#version 300 es
+precision highp float; precision highp sampler2D; in vec4 v; out vec4 o; uniform int u_k; uniform sampler2D u_t, u_p, u_q; uniform vec4 u_f; uniform vec3 u_g; uniform float u_e;
+int celda(float s, float z){ int c = clamp(int(s / u_g.x), 0, int(u_g.y) - 1), r = clamp(int((u_f.x - z) / u_f.y), 0, int(u_f.z) - 1), w = int(u_f.w); return int(texelFetch(u_t, ivec2(c % w, c / w * int(u_f.z) + r), 0).r * 255. + .5); }
+int que(vec2 p, float h){ return h - p.y < max(130., min(5. * u_e, 900.)) ? celda(p.x, 1e5) : celda(p.x, p.y); }
+int clase(int q){ return q >= 128 ? -1 : q & 63; }
+void main(){ if (!gl_FrontFacing) discard;
+  if (u_k == 1) { if (v.z > .5 && fract(v.y / (u_e * 11.)) > .62) discard; float x = abs(v.x); o = vec4(mix(vec3(.69, 0., .125), vec3(1.), step(.5, x)) * v.w, 1.); return; }
+  if (u_k == 2) { vec4 c = texture(u_q, v.xy); if (c.a < .02) discard; o = c; return; }
+  vec2 p = v.xy, dx = dFdx(p), dy = dFdy(p); int q = que(p, v.z), k = clase(q); vec3 c = k < 0 ? vec3(.796, .816, .827) : texelFetch(u_p, ivec2(k, 0), 0).rgb * .95; vec2 w = fwidth(p);
+  if (k >= 0 && q >= 64) { float f = (p.x - p.y) / (u_e * 9.); c = mix(c, vec3(1.), (fract(f) < .24 ? .42 : 0.) * (1. - smoothstep(.25, .5, (w.x + w.y) / (u_e * 9.)))); }
+  if (k < 0) c = mix(c, vec3(.47, .51, .54), texture(u_q, vec2(p.x, -p.y) / (u_e * vec2(64., 32.)), 0.).a * u_g.z * (1. - smoothstep(3., 6., (w.x + w.y) / u_e)));
+  if (clase(que(p + dx, v.z)) != k || clase(que(p + dy, v.z)) != k) c = mix(c, vec3(.2, .18, .16), u_e > 120. ? .3 : .75);
+  o = vec4(c * v.w, 1.); }`;
+function bordes(V){
+  const {m, esc, num} = V; let B = null, pide = null, q = null, G = null, mat = null, E = 100; const strip = () => Math.max(130, Math.min(5 * E, 900));   // la franja de la superficie se engrosa al alejarse, para que se vea
+  const act = () => !!V.on.borde && !!B && !!G;
+  const cargarB = () => pide ||= Promise.all([J("borde"), fetch(`${DIR}borde.png?v=${VER}`).then(r => { if (!r.ok) throw new Error("borde " + r.status); return r.blob(); }).then(b => createImageBitmap(b, {colorSpaceConversion:"none", premultiplyAlpha:"none"})), cargar()]).then(([j, im]) => { B = {...j, im}; SimMapa.forro(piel); m.triggerRepaint(); }).catch(e => { pide = null; console.warn("Geología de los bordes", e); });
+  const lz = (gl, t, x) => { const o = gl.createShader(t); gl.shaderSource(o, x); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
+  const LH = 34, LW = 1024;
+  function preparar(gl){ const p = gl.createProgram(); gl.attachShader(p, lz(gl, gl.VERTEX_SHADER, VB)); gl.attachShader(p, lz(gl, gl.FRAGMENT_SHADER, FB)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    const tex = (f, filtro, wrap) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, filtro !== gl.NEAREST); f(); for (const [k, x] of [[gl.TEXTURE_MIN_FILTER, filtro], [gl.TEXTURE_MAG_FILTER, filtro === gl.NEAREST ? filtro : gl.LINEAR], [gl.TEXTURE_WRAP_S, wrap], [gl.TEXTURE_WRAP_T, wrap]]) gl.texParameteri(gl.TEXTURE_2D, k, x); return t; };
+    const pal = new Uint8Array(64 * 4).fill(255); [D.uni.u[""], ...B.sim.map(k => D.uni.u[k])].forEach((u, i) => pal.set(rgb(u?.c || "#cccccc"), i * 4));
+    // los nombres (completo y símbolo) en un solo lienzo, y el «?» de lo que no se sabe
+    const c = document.createElement("canvas"), g = c.getContext("2d"), fu = `600 24px "IBM Plex Sans",system-ui,sans-serif`; g.font = fu; const L = {}, filas = []; let x = 0, y = 0;
+    for (const n of new Set(B.sim.flatMap(k => [D.uni.u[k].n, k]))) { const w = Math.ceil(g.measureText(n).width) + 12; if (x + w > LW) { x = 0; y++; } L[n] = [x, y, w]; filas.push(n); x += w + 2; } c.width = LW; c.height = (y + 1) * LH; g.font = fu; g.textBaseline = "middle"; g.lineJoin = "round"; g.lineWidth = 6; g.strokeStyle = "#ffffffe6"; g.fillStyle = "#1c2430"; for (const n of filas) { const [a, b] = L[n]; g.strokeText(n, a + 6, b * LH + LH / 2); g.fillText(n, a + 6, b * LH + LH / 2); }
+    const d = document.createElement("canvas"); d.width = 128; d.height = 64; const h = d.getContext("2d"); h.font = `700 26px "IBM Plex Sans",system-ui,sans-serif`; h.textAlign = "center"; h.textBaseline = "middle"; h.fillText("?", 32, 16); h.fillText("?", 96, 48);
+    const u = Object.fromEntries(["u_m", "u_k", "u_t", "u_p", "u_q", "u_f", "u_g", "u_e"].map(k => [k, gl.getUniformLocation(p, k)]));
+    G = {gl, p, u, a:gl.getAttribLocation(p, "a"), t:gl.getAttribLocation(p, "t"), b:gl.createBuffer(), L, alto:c.height, n:[],
+      celdas:tex(() => gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, B.im), gl.NEAREST, gl.CLAMP_TO_EDGE), pal:tex(() => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 64, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, pal), gl.NEAREST, gl.CLAMP_TO_EDGE),
+      nom:tex(() => { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.generateMipmap(gl.TEXTURE_2D); }, gl.LINEAR_MIPMAP_LINEAR, gl.CLAMP_TO_EDGE), duda:tex(() => { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, d); gl.generateMipmap(gl.TEXTURE_2D); }, gl.LINEAR_MIPMAP_LINEAR, gl.REPEAT)}; }
+  function armarB(gl, o){ if (!(gl instanceof WebGL2RenderingContext)) return; if (!G || G.gl !== gl) preparar(gl);
+    E = 40075016 * Math.cos(4.1 * RAD) / (512 * 2 ** Math.round(m.getZoom())); const v = [[], [], []];   // E: metros por pixel, a saltos con el zoom
+    q = o.T.map((r, k) => { const A = B.anillos[k], s = [0]; for (let i = 1; i < r.length; i++) s.push(s[i - 1] + Math.hypot((r[i][0] - r[i - 1][0]) * KXB, (r[i][1] - r[i - 1][1]) * KY)); const f = A ? A.largo / s.at(-1) : 1, P = r.map(o.xy);
+      return {A, s:s.map(x => x * f), P, H:o.H[k], base:o.base, ve:P.slice(1).map((p, i) => !(o.hueco && enAnillo((r[i][0] + r[i + 1][0]) / 2, (r[i][1] + r[i + 1][1]) / 2, o.hueco))), luz:P.slice(1).map((p, i) => { const x = p[0] - P[i][0], y = p[1] - P[i][1], l = Math.hypot(x, y) || 1; return Math.min(1, .88 + .14 * (y * -.6 + x * -.35) / l); })}; });
+    for (const w of q) { if (!w.A) continue; const c0 = w.A.col * B.paso;
+      // una tira de la pared entre dos puntos del contorno: arriba y abajo dan la altura; val, lo que recibe el sombreador
+      const tira = (d, a, b, arr, aba, val) => { a = Math.max(0, a); b = Math.min(w.s.at(-1), b); let i = busca(w.s, a); for (let x = a; x < b - .01 && i + 1 < w.s.length; i++) { const y = Math.min(b, w.s[i + 1]); if (w.ve[i] && y > x) { const pt = s => { const f = (s - w.s[i]) / (w.s[i + 1] - w.s[i] || 1); return {s, x:w.P[i][0] + (w.P[i + 1][0] - w.P[i][0]) * f, y:w.P[i][1] + (w.P[i + 1][1] - w.P[i][1]) * f, h:w.H[i] + (w.H[i + 1] - w.H[i]) * f}; }, A_ = pt(x), B_ = pt(y);
+          const V_ = (p, e) => { const z = e ? arr(p) : aba(p); d.push(p.x, p.y, z, ...val(p, z, e, w.luz[i])); }; V_(A_, 1); V_(A_, 0); V_(B_, 1); V_(B_, 1); V_(A_, 0); V_(B_, 0); } x = y; } };
+      tira(v[0], 0, w.s.at(-1), p => p.h, () => w.base, (p, z, e, l) => [c0 + p.s, z, p.h, l]);
+      for (const [s, k, sg] of w.A.fallas) { const h = altoEn(w, s), an = 1.7 * E, n = k ? 24 : 1; for (let j = 0; j < n; j++) { const za = h - (h - w.base) * j / n, zb = h - (h - w.base) * (j + 1) / n, x = s + k * (h - (za + zb) / 2); if (h - w.base > 0) tira(v[1], x - an, x + an, p => Math.min(za, p.h), () => zb, (p, z, e, l) => [(p.s - x) / an, h - z, sg ? 0 : 1, l]); } }
+      if (6000 / E > 45) for (const [a, b, u] of w.A.tramos) { const k = B.sim[u - 1], esc_ = .55 * E, L_ = (b - a) / esc_, n = [D.uni.u[k].n, k].find(x => G.L[x][2] < L_ - 8); if (!n) continue; const [x, y, an] = G.L[n], cu = Math.max(1, Math.floor((b - a) / (E * 700)));
+        for (let j = 0; j < cu; j++) { const c = a + (b - a) * (j + .5) / cu, s0 = c - an * esc_ / 2, y0 = strip() + 2 * E; tira(v[2], s0, s0 + an * esc_, p => p.h - y0, p => p.h - y0 - LH * esc_, (p, z, e, l) => [(x + (p.s - s0) / esc_) / LW, (y + (e ? 0 : 1)) * LH / G.alto, 0, l]); } } }
+    G.n = v.map(x => x.length / 7); gl.bindBuffer(gl.ARRAY_BUFFER, G.b); const F = new Float32Array(v[0].length + v[1].length + v[2].length); F.set(v[0]); F.set(v[1], v[0].length); F.set(v[2], v[0].length + v[1].length); gl.bufferData(gl.ARRAY_BUFFER, F, gl.DYNAMIC_DRAW); }
+  const busca = (s, x) => { let a = 0, b = s.length - 1; while (b - a > 1) { const c = a + b >> 1; s[c] <= x ? a = c : b = c; } return a; }, altoEn = (w, s) => { const i = busca(w.s, s), f = (s - w.s[i]) / (w.s[i + 1] - w.s[i] || 1); return w.H[i] + (w.H[i + 1] - w.H[i]) * f; };
+  function pintaB(gl, W){ mat = W; if (!act() || !G.n[0]) return false; const {u} = G; gl.useProgram(G.p); gl.uniformMatrix4fv(u.u_m, false, W); gl.uniform4f(u.u_f, B.z1, (B.z1 - B.z0) / B.filas, B.filas, B.ancho); gl.uniform3f(u.u_g, B.paso, B.anillos.reduce((s, a) => s + a.n, 0), 5000 / E > 30 ? 1 : 0); gl.uniform1f(u.u_e, E);
+    gl.disable(gl.CULL_FACE); gl.disable(gl.STENCIL_TEST); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.BLEND);
+    [["u_t", G.celdas], ["u_p", G.pal], ["u_q", G.duda]].forEach(([k, t], i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(u[k], i); }); gl.bindBuffer(gl.ARRAY_BUFFER, G.b); gl.enableVertexAttribArray(G.a); gl.enableVertexAttribArray(G.t); gl.vertexAttribPointer(G.a, 3, gl.FLOAT, false, 28, 0); gl.vertexAttribPointer(G.t, 4, gl.FLOAT, false, 28, 12);
+    gl.uniform1i(u.u_k, 0); gl.drawArrays(gl.TRIANGLES, 0, G.n[0]); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-1, -2); gl.uniform1i(u.u_k, 1); gl.drawArrays(gl.TRIANGLES, G.n[0], G.n[1]);
+    gl.bindTexture(gl.TEXTURE_2D, G.nom); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.polygonOffset(-2, -4); gl.uniform1i(u.u_k, 2); gl.drawArrays(gl.TRIANGLES, G.n[0] + G.n[1], G.n[2]); gl.disable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(0, 0); gl.activeTexture(gl.TEXTURE0); gl.disableVertexAttribArray(G.a); gl.disableVertexAttribArray(G.t); return true; }
+  const piel = {armar:(gl, o) => { try { armarB(gl, o); } catch (e) { console.warn("Geología de los bordes", e); G = null; } }, pinta:pintaB};
+  // qué punto de la pared hay bajo el dedo: se cruza el rayo con cada tramo que mira hacia acá
+  function toco(p){ if (!act() || !mat || !q) return null; const c = m.getContainer(), nx = p.x / c.clientWidth * 2 - 1, ny = 1 - p.y / c.clientHeight * 2, M = (x, y, z, w) => [0, 1, 3].map(r => mat[r] * x + mat[4 + r] * y + mat[8 + r] * z + mat[12 + r] * w); let mejor = null;
+    for (const w of q) if (w.A) for (let i = 0; i + 1 < w.P.length; i++) { if (!w.ve[i]) continue; const a = w.P[i], b = w.P[i + 1], C0 = M(a[0], a[1], 0, 1), C1 = M(b[0] - a[0], b[1] - a[1], 0, 0), C2 = M(0, 0, 1, 0), e = [0, 1].map(k => { const n = k ? ny : nx; return [C1[k] - n * C1[2], C2[k] - n * C2[2], n * C0[2] - C0[k]]; }), d = e[0][0] * e[1][1] - e[0][1] * e[1][0]; if (!d) continue;
+      const f = (e[0][2] * e[1][1] - e[0][1] * e[1][2]) / d, z = (e[0][0] * e[1][2] - e[0][2] * e[1][0]) / d, h = w.H[i] + (w.H[i + 1] - w.H[i]) * f; if (f < 0 || f > 1 || z > h || z < w.base) continue; const W_ = C0[2] + C1[2] * f + C2[2] * z; if (W_ <= 0 || mejor && mejor.W <= W_) continue;
+      const S_ = (f, z) => { const o = [0, 1, 2].map(k => C0[k] + C1[k] * f + C2[k] * z); return [o[0] / o[2], o[1] / o[2]]; }, t = S_(0, h), l = S_(0, w.base), r = S_(1, h); if ((l[0] - t[0]) * (r[1] - t[1]) - (l[1] - t[1]) * (r[0] - t[0]) <= 0) continue; mejor = {W:W_, w, s:w.s[i] + (w.s[i + 1] - w.s[i]) * f, z, h}; }
+    return mejor; }
+  let datos = null; function celda(w, s, z){ if (!datos) { const c = document.createElement("canvas"); c.width = B.im.width; c.height = B.im.height; const g = c.getContext("2d", {willReadFrequently:true}); g.drawImage(B.im, 0, 0); datos = g; } const c = w.A.col + Math.min(w.A.n - 1, Math.floor(s / B.paso)), r = Math.max(0, Math.min(B.filas - 1, Math.floor((B.z1 - z) / (B.z1 - B.z0) * B.filas))); return datos.getImageData(c % B.ancho, Math.floor(c / B.ancho) * B.filas + r, 1, 1).data[0]; }
+  function toca(e){ const x = toco(e.point); if (!x) return false; const d = x.h - x.z, v = d < strip() ? celda(x.w, x.s, 1e5) : celda(x.w, x.s, x.z), k = (v & 63) ? B.sim[(v & 63) - 1] : "", u = D.uni.u[k], a = `A unos ${num(Math.max(10, Math.round(d / 50) * 50))} m bajo la superficie`; if (!u) return false;
+    V.globo(e.lngLat.lng, e.lngLat.lat, v >= 128 ? `<h2>No se sabe</h2><p>${a}. En la superficie hay ${esc(u.n)}. ${u.g === "dep" || u.g === "vol" ? "Tapa la roca de abajo, y no hay cómo deducirla con lo que sale a los lados." : "No hay una inclinación medida cerca para seguir las capas hacia abajo, o las corta una falla o un pliegue."}</p>` : `<h2>${esc(u.n)}</h2><p class="sub">${a}. ${v < 64 ? "Es lo que el SGC dibujó en la superficie." : u.g === "ign" ? "Deducido: se supone que esta roca maciza sigue igual hacia abajo." : "Deducido: las capas se prolongan con la inclinación medida más cercana."}</p>${ficha({...u, k}, true)}<p class="sub">Fuente: SGC. Conteo con SIMMA.</p>`, {q:"geo"}); return true; }
+  const ver = () => { if (V.on.borde) cargarB(); m.triggerRepaint(); }; document.querySelector("#capas").addEventListener("change", e => { if (e.target.dataset.c === "borde") setTimeout(ver); }); ver();
+  return {toca, act}; }
+const leyendaB = () => `<div class="ley"><span><i style="background:repeating-linear-gradient(135deg,#c5b2d6 0 4px,#efe7f5 4px 6px)"></i>deducido</span><span><i style="background:${GRIS}"></i>? no se sabe</span><span><i class="geo-fl"></i>falla</span></div><div>Cada color es una roca. Toque el borde para ver cuál es. Se ve con «Quitar alrededores»</div>`;
+const INFOB = `<p>Las paredes del bloque del Tolima muestran qué rocas hay bajo el límite del departamento, hasta unos 3.000 m por debajo del punto más bajo.</p><p><b>Es una interpretación, no una medición.</b> La franja de arriba es el mapa del Servicio Geológico Colombiano (SGC); se dibuja más gruesa al alejarse, para que se vea. Lo de abajo se deduce con las inclinaciones que el SGC midió en el Tolima, el Huila y el Valle, a menos de 8 km y sin cruzar fallas ni pliegues. Las rocas macizas se suponen iguales hacia abajo.</p>
+  <p><b>Cerca de dos tercios quedan en gris con «?»</b>, sobre todo en el oriente: allí no hay inclinaciones medidas cerca, o el río Magdalena tapa la roca con sus depósitos.</p><p>Las fallas van en rojo; a trazos y verticales cuando el SGC no publica su inclinación. Las alturas están a escala real.</p><p>Fuente: ${FUENTE} y los de sus vecinos.</p>`;
+
 // ---------- la herramienta ----------
 const VS = `precision highp float; uniform mat4 u_m; attribute vec3 a; attribute vec2 t; varying vec2 v; void main(){ v = t; gl_Position = u_m * vec4(a, 1.); }`;
 const FS = `precision mediump float; varying vec2 v; uniform sampler2D u_t; uniform float u_l; void main(){ if (!gl_FrontFacing) discard; vec4 c = u_l > 0. ? texture2D(u_t, v) : vec4(.36, .39, .42, 1.); gl_FragColor = vec4(c.rgb * abs(u_l), 1.); }`;
@@ -170,7 +241,7 @@ function crear(V){
   async function corta(e){ try { await cargar(); } catch { V.dice("No se pudo leer el mapa geológico. Intente de nuevo."); return; } if (!R.pide) return; if (cod(e.lngLat.lng, e.lngLat.lat) == null) { V.dice("Toque dentro del Tolima: el mapa geológico es solo del departamento."); return; } R.pide = false; R.base = null; R.sel = null; R.corte = {c:[e.lngLat.lng, e.lngLat.lat], L:R.corte?.L || 8000, az:90}; pon(); R.mal = "Cortando…"; V.lado(true); V.hoja("der", innerWidth > 900); armar(true); }
   function abrir(){ V.alAbrir(); R.abierto = true; R.pide = true; R.mal = ""; pon(); cargar().catch(() => {}); if (!VS_.d3) V.dice("En 2D el corte sale en el panel. Pase a 3D para ver el terreno abierto."); V.lado(true); }
   function cerrar(){ if (!R.abierto) return; turno++; R.abierto = R.pide = false; R.corte = R.sel = null; K = null; mk.forEach(k => k.remove()); mk = []; refresca(); pon(); V.lado(true); V.hoja("der", false); }
-  function toca(e){ if (R.pide) { corta(e); return true; } if (!capa() || !D) return false; const u = en(e.lngLat.lng, e.lngLat.lat); if (!u) return false; V.globo(e.lngLat.lng, e.lngLat.lat, `<h2>${esc(u.n)}</h2>${ficha(u, true)}<p class="sub">Fuente: SGC. Conteo con SIMMA.</p>`, {q:"geo"}); return true; }
+  function toca(e){ if (R.pide) { corta(e); return true; } if (VS_.d3 && SimMapa.suelto && !SimMapa.dentro(e.lngLat.lng, e.lngLat.lat) && bor.toca(e)) return true; if (!capa() || !D) return false; const u = en(e.lngLat.lng, e.lngLat.lat); if (!u) return false; V.globo(e.lngLat.lng, e.lngLat.lat, `<h2>${esc(u.n)}</h2>${ficha(u, true)}<p class="sub">Fuente: SGC. Conteo con SIMMA.</p>`, {q:"geo"}); return true; }
 
   // ---------- panel ----------
   const EJ = [["Dolores: capas inclinadas", -74.84, 3.445, 100, 10000], ["Chaparral: cinco formaciones", -75.425, 3.535, 100, 10000], ["Líbano: esquistos y cuarcitas", -75.02, 4.975, 100, 9000], ["Cajamarca: esquistos", -75.43, 4.44, 100, 10000], ["Ibagué: falla, batolito y abanico", -75.22, 4.46, 150, 10000]];
@@ -211,7 +282,7 @@ function crear(V){
     let t = 0; e.querySelectorAll(".geo-c input").forEach(i => { i.oninput = () => { const v = +i.value, k = i.dataset.k; R.sel = null; if (k === "mov") { R.base ||= R.corte.c; const n = (R.corte.az + 90) * RAD, d = v / 100 * Math.max(6000, R.corte.L / 2); R.corte.c = mueve(R.base, Math.sin(n) * d, Math.cos(n) * d); } else if (k === "gir") R.corte.az = v; else if (k === "lar") R.corte.L = v * 1000; else R.prof = v; clearTimeout(t); t = setTimeout(() => armar(), 120); };
       i.onchange = () => setTimeout(() => { if (R.abierto && K) V.lado(true); }, 700); });
     const cv = g("#geocv"); if (cv) cv.onclick = x => { const b = cv.getBoundingClientRect(), f = (x.clientX - b.left) / b.width, z = vista.z1 - (x.clientY - b.top) / b.height * (vista.z1 - vista.z0); R.sel = {f:Math.max(0, Math.min(1, f)), z}; dibuja(e); }; }
-  if (capa()) ver();
+  const bor = bordes(V); if (capa()) ver();
   return Object.assign(R, {lado, toca, cerrar, abrir, corta, refresca, armar, ver}); }
-return {cargar, en, crear, leyenda, INFO, seccion, que, get datos(){ return D; }};
+return {cargar, en, crear, leyenda, leyendaB, INFO, INFOB, FONDO, seccion, que, get datos(){ return D; }};
 })();
