@@ -120,10 +120,10 @@ window.VientoTerreno = (() => {
   }
 
   // abre el panel del evento: lee el resultado (si hay) y lo dibuja
-  async function abrir(inc, ll){
+  async function abrir(inc, ll, opc = {}){
     if (!map) return;
     cerrar();
-    actual = {inc, ll, r:null, aviso:"", centro:ll ? [+ll[0], +ll[1]] : null};
+    actual = {inc, ll, opc, r:null, aviso:"", centro:ll ? [+ll[0], +ll[1]] : null};
     panel(); setMsg("Cargando…");
     if (ll) map.setView(ll, Math.max(map.getZoom(), 13));
     try { actual.r = await leer(inc.id); } catch (e) { setMsg(e.message, true); return; }
@@ -147,7 +147,7 @@ window.VientoTerreno = (() => {
       if (!actual) return clearInterval(sondeo);
       try { const f = await leer(actual.inc.id, false);
         if (f && f.estado !== actual.r.estado) {
-          if (f.estado === "listo") { actual.r = await leer(actual.inc.id); hora = horaInicial(actual.r); dibujar(); }
+          if (f.estado === "listo") { window.FuegoSimula?.cerrar(); actual.r = await leer(actual.inc.id); hora = horaInicial(actual.r); dibujar(); }
           else actual.r = {...actual.r, ...f};
           panel(); vigilar(); }
       } catch {}
@@ -155,7 +155,7 @@ window.VientoTerreno = (() => {
   }
 
   function cerrar(){
-    clearInterval(sondeo); if (actual?.mk) map.removeLayer(actual.mk);
+    window.FuegoSimula?.cerrar(); clearInterval(sondeo); if (actual?.mk) map.removeLayer(actual.mk);
     if (capa) { map.removeLayer(capa); capa = null; }
     if (ctl) { ctl.remove(); ctl = null; }
     actual = null; gwisCapas();
@@ -246,6 +246,15 @@ window.VientoTerreno = (() => {
       ${(() => { const ix = R.cffdrs?.[H.t.slice(0, 10)]; return ix ? `<div class="sub">Sequía profunda (DC): ${valTxt("dc", ix.dc)}<br>Combustible disponible (BUI): ${valTxt("bui", ix.bui)}</div>` : ""; })()}</div>`).openOn(map);
   }
 
+  // ▶ fire spread from this analysis (fuego-simula.js). Its colours take the place of the risk colours, and the wind arrows follow its hour
+  function simular(){
+    const R = actual?.r?.resultado; if (!R || !window.FuegoSimula) return; const antes = {riesgo:ver.riesgo, mini}; ver.riesgo = false; mini = true; dibujar(); panel();
+    if (map.getZoom() < 12) map.fitBounds([[R.grilla.s, R.grilla.w], [R.grilla.n, R.grilla.e]]);
+    FuegoSimula.abrir(map, {R, titulo:actual.inc.titulo, perim:actual.opc.perim?.() || null,
+      onHora:i => { if (actual && i !== hora && R.horas[i]) { hora = i; dibujar(); panel(); } },
+      onCerrar:() => { ver.riesgo = antes.riesgo; mini = antes.mini; if (actual) { dibujar(); panel(); } }}); panel();
+  }
+
   // ---------- panel ----------
   function setMsg(t, bad){ const m = ctl?.getContainer().querySelector(".vtmsg"); if (m) { m.textContent = t; m.classList.toggle("bad", !!bad); } }
   function panel(){
@@ -264,6 +273,7 @@ window.VientoTerreno = (() => {
         const b = e.target.closest("button"); if (!b) return;
         if (b.dataset.vt === "x") { cerrar(); return; }
         if (b.dataset.vt === "min") { mini = !mini; panel(); return; }
+        if (b.dataset.vt === "sim") return simular();
         if (b.dataset.vt === "centro") {   // elegir el centro del área tocando el mapa
           map.getContainer().style.cursor = "crosshair"; setMsg("Toque en el mapa el centro del área a analizar.");
           map.once("click", ev => { map.getContainer().style.cursor = ""; actual.centro = [+ev.latlng.lat.toFixed(5), +ev.latlng.lng.toFixed(5)];
@@ -304,6 +314,7 @@ window.VientoTerreno = (() => {
         <div class="vtclima">Viento general ${Math.round(H.vel0)} km/h del ${card(H.dir0)} · en el terreno hasta <b>${Math.round(H.vmax)} km/h</b><br>
           ${H.temp} °C · humedad ${H.hr} % · nubes ${H.nubes} % · ${R.sin_lluvia} día(s) sin llover · ${R.lluvia7} mm en 7 días
           <br><span class="sub">Fuente del tiempo (temperatura, humedad, nubes, lluvia y viento general): pronóstico Open-Meteo (${esc(R.fuente_viento || "modelos meteorológicos")}); viento en el terreno: ${esc(R.modelo || "WindNinja")}.</span></div>
+        ${window.FuegoSimula && !FuegoSimula.abierto() ? `<div class="vtbtns fsabre"><button type="button" class="btn sm red redbtn" data-vt="sim">▶ Simular propagación</button></div>` : ""}
         ${CAPAS_HTML}
         ${ver.flechas ? `<div class="vtleg"><b>Viento</b> ${VEL.map(([m, c], i) => `<span><i style="background:${c}"></i>${i ? VEL[i - 1][0] : 0}${m === Infinity ? "+" : "–" + m}</span>`).join("")} <span class="sub">km/h</span></div>` : ""}
         ${ver.riesgo ? `<div class="vtleg"><b>Riesgo</b> ${RIESGO.slice(1).map(([n, c]) => `<span><i style="background:${c}"></i>${n}</span>`).join("")}</div>` : ""}
@@ -329,7 +340,7 @@ window.VientoTerreno = (() => {
     if (!actual) return [];
     const R = actual.r?.resultado, out = [], f = "Análisis de incendio · ";
     if (R) {
-      if (ver.flechas) out.push({sym:chips(VEL.map(v => v[1])), n:f + "Viento en el terreno (WindNinja), km/h: " + VEL.map(([m], i) => `${i ? VEL[i - 1][0] : 0}${m === Infinity ? "+" : "–" + m}`).join(", ") + " (de azul a rojo)"});
+      if (ver.flechas) out.push({sym:chips(VEL.map(v => v[1])), n:f + "Viento en el terreno (WindNinja), km/h: " + VEL.map(([m], i) => `${i ? VEL[i - 1][0] : 0}${m === Infinity ? "+" : "–" + m}`).join(", ") + ` (de azul a rojo); ${R.horas[hora].t.replace(/^\d+-(\d+)-(\d+)T/, "$2/$1 ")}`});
       if (ver.riesgo) out.push({sym:chips(RIESGO.slice(1).map(r => r[1])), n:f + "Riesgo de propagación: " + RIESGO.slice(1).map(r => r[0]).join(", ") + " (de verde a vino)"});
       if (ver.pend) out.push({sym:chips(PEND.map(p => p[1])), n:f + "Pendiente: " + PEND.map(([m], i) => `${i ? PEND[i - 1][0] : 0}${m === Infinity ? "+" : "–" + m}°`).join(", ")});
       if (ver.sol) out.push({sym:chips(["#e8590c", "#f59f00", "#ffe8a3", "#9ec5e8", "#4a78b5", "#3d4b6b"]), n:f + "Sol en cada ladera: de frente (naranja), de lado (amarillo claro), de espaldas (azul), noche (gris azul)"});
@@ -338,6 +349,7 @@ window.VientoTerreno = (() => {
     }
     if (ver.dc) out.push({sym:chips(PAL.dc), n:"Sequía profunda (DC, Copernicus GWIS), en cafés: " + CL_N.join(", ")});
     if (ver.bui) out.push({sym:chips(PAL.bui), n:"Combustible disponible (BUI, Copernicus GWIS), en morados: " + CL_N.join(", ")});
+    out.push(...(window.FuegoSimula?.leyenda() || []));
     return out;
   }
   // the GWIS DC/BUI layers for the 3D view: MapLibre raster tile URLs (recoloured through the gwisrecol protocol)

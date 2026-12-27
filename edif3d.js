@@ -213,7 +213,7 @@
   function cuencas3d(){ if (!m || !window.Cuencas) return null;
     return cuen ||= Cuencas.ml(m, el.querySelector(".e3m"), {onToggle:v => el.querySelector(".e3cu").classList.toggle("on", v),
       onEstado:t => { el.querySelector(".e3n").textContent = t; }, ocupado:e => m.queryRenderedFeatures(e.point, {layers:["edif"].filter(id => m.getLayer(id))}).length > 0}); }
-  function close(){ sol3?.pause(); if (modelo()) { Modelo3D.apagar(m); el.querySelector(".e3m3d").classList.remove("on"); relModelo(false); } if (el) el.hidden = true; document.documentElement.style.overflow = pending || ""; pending = null; }
+  function close(){ window.FuegoSimula?.soltar3D(); sol3?.pause(); if (modelo()) { Modelo3D.apagar(m); el.querySelector(".e3m3d").classList.remove("on"); relModelo(false); } if (el) el.hidden = true; document.documentElement.style.overflow = pending || ""; pending = null; }
 
   async function open(lmap, baseId, extra, opts){
     if (!el) build();
@@ -252,6 +252,7 @@
       if (m.isStyleLoaded()) extras(); else m.once("idle", layers); }
     if (!tab && window.L && typeof CapasTablero !== "undefined") tab = CapasTablero.ml(m, el.querySelector(".e3m"), {clave:"edif3d", sin:["pomca"]});   // 🗺️ layers of the tablero on the relief
     marcadores(); leyenda();
+    if (X && window.FuegoSimula?.hay()) FuegoSimula.ml(m, el.querySelector(".e3m"));   // ▶ fire spread simulation, with its player
     el.querySelector(".e3cu").hidden = !window.Cuencas;
     // first load: the area the 2D map shows (a margin around it so tilting does not show an empty edge), or the cut
     const dy = (v.getNorth() - v.getSouth()) * .25, dx = (v.getEast() - v.getWest()) * .25;

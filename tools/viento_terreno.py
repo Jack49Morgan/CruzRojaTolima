@@ -29,6 +29,7 @@ DEM_URL = os.environ.get("VIENTO_DEM_URL", "").strip()
 TZ = dt.timezone(dt.timedelta(hours=-5))            # Colombia, sin horario de verano
 HORAS = 13                                           # hora actual + 12 siguientes
 MALLA = 100                                          # m, malla de WindNinja y de la grilla de riesgo
+FINA = 3                                             # la cobertura para simular el avance del fuego va 3 veces más fina (~33 m)
 FLECHAS = 30                                         # flechas por lado
 REFRESCO_H = 3                                       # incendios activos: se recalcula cada 3 h
 
@@ -185,7 +186,7 @@ def calcular(lat, lon, radio_km=5.0, trabajo=None):
     nx, ny = int(round((e - w) / cell)), int(round((n - s) / cell))
     ext = ["-te", w, s, w + nx * cell, s + ny * cell, "-ts", nx, ny, "-t_srs", "EPSG:4326"]
 
-    def a_grilla(src, nombre, rs="average", extra=()):
+    def a_grilla(src, nombre, rs="average", extra=(), ext=ext):
         out = os.path.join(tmp, nombre + ".asc")
         tif = os.path.join(tmp, nombre + "_g.tif")
         sh("gdalwarp", "-q", "-overwrite", *ext, "-r", rs, *extra, src, tif)
@@ -207,6 +208,7 @@ def calcular(lat, lon, radio_km=5.0, trabajo=None):
     wc_vrt = os.path.join(tmp, "wc.vrt")
     sh("gdalbuildvrt", "-q", "-overwrite", wc_vrt, *worldcover_tiles(w, s, e, n))
     cob = a_grilla(wc_vrt, "cob", rs="mode")
+    fina = a_grilla(wc_vrt, "cobfina", rs="mode", ext=ext[:6] + [nx * FINA, ny * FINA] + ext[8:])
     comb = np.zeros_like(cob)
     for k, (_, f) in COB.items():
         comb[cob == k] = f
@@ -283,7 +285,7 @@ def calcular(lat, lon, radio_km=5.0, trabajo=None):
         # flechas: promedio de u, v por bloque
         ub = u[:fy * by, :fx * bx].reshape(fy, by, fx, bx).mean(axis=(1, 3))
         vb = v[:fy * by, :fx * bx].reshape(fy, by, fx, bx).mean(axis=(1, 3))
-        salida.append({"t": h["time"], "temp": round(temp, 1), "hr": round(hr), "nubes": round(nub), "vel0": round(vel0, 1), "dir0": round(dir0),
+        salida.append({"t": h["time"], "temp": round(temp, 1), "hr": round(hr), "nubes": round(nub), "lluvia": round(float(h["precipitation"] or 0), 1), "vel0": round(vel0, 1), "dir0": round(dir0),
                        "sol": round(el, 1),
                        "vmax": round(float(np.nanmax(vel)), 1), "vmed": round(float(np.nanmean(vel)), 1),
                        "fv": [round(float(x)) for x in np.hypot(ub, vb).ravel()],                      # km/h
@@ -303,8 +305,14 @@ def calcular(lat, lon, radio_km=5.0, trabajo=None):
             "orient": [round(float(x)) for x in np.nan_to_num(orient).ravel()],
             "elev": [round(float(x)) for x in np.nan_to_num(elev).ravel()],
             "cob": "".join(COB_CHR.get(int(k), "z") for k in np.nan_to_num(cob).ravel()),
+            "cobfina": {"n": FINA, "c": rle("".join(COB_CHR.get(int(k), "z") for k in np.nan_to_num(fina).ravel()))},   # la usa fuego-simula.js
             "cob_leyenda": {COB_CHR[k]: [COB[k][0], COB[k][1]] for k in COB},
             "horas": salida}
+
+
+def rle(t):
+    """letras repetidas con su cuenta: aaab -> a3b"""
+    return re.sub(r"(.)\1+", lambda m: m.group(1) + str(len(m.group(0))), t)
 
 
 def version_wn():
