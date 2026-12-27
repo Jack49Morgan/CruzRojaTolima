@@ -154,6 +154,7 @@ details summary{cursor:pointer;font-weight:600}
           <option value="30" selected>1 h en 2 s</option>
           <option value="90">1 h en 0,7 s</option>
         </select>
+        <button class="btn sm on" id="cine" type="button" aria-pressed="true" hidden title="La cámara acompaña a la creciente. Se apaga cuando usted mueve el mapa.">🎥 Cámara automática</button>
         <span class="now" id="now">—</span>
         <span class="flag" id="flag"></span>
       </div>
@@ -186,7 +187,7 @@ details summary{cursor:pointer;font-weight:600}
     <div class="card">
       <h2>Bitácora del evento</h2>
       <ol class="bit" id="bit"></ol>
-      <div class="hint"><span class="tag sat">🔔 Alerta</span> = alerta que se habría dado con los umbrales actuales (nivel: IDEAM; lluvia: 50 mm en 24 h o 100 mm en 72 h). Lo demás está documentado (fuente en cada línea).</div>
+      <div class="hint"><span class="tag sat">🔔 Alerta</span> = alerta que se habría dado con los umbrales actuales (nivel: IDEAM; lluvia: 50 mm en 24 h o 100 mm en 72 h). <span class="tag">Supuesto</span> = parte del ejercicio, no pasó. Lo demás está documentado (fuente en cada línea).</div>
     </div>
     <div class="card capas" id="capas">
       <h2>Capas</h2>
@@ -205,6 +206,7 @@ details summary{cursor:pointer;font-weight:600}
       <label><input type="checkbox" id="cNivel" checked><span>🌊 Nivel de los ríos IDEAM<small>color = alerta FEWS de IDEAM</small></span></label>
       <label><input type="checkbox" id="cRayos" checked><span>⚡ Rayos (GOES-16 GLM, últimos 30 min)<small>NOAA · cada destello detectado desde el espacio</small></span></label>
       <label><input type="checkbox" id="cCuencas" checked><span>🏞️ Cuenca del Combeima: POMCA, microcuencas y quebradas<small>Cortolima, 1:25.000 · también en la vista 3D</small></span></label>
+      <label><input type="checkbox" id="cSirenas" checked><span>📢 Sirenas operativas<small>12 sirenas de hoy, al occidente del cañón · que suenen a las 4:00 es un supuesto, no pasó en 2021</small></span></label>
       <label><input type="checkbox" id="cBarrios" checked><span>🏘️ Barrios afectados (prensa)<small>aparecen cuando el río se desborda · límites MIVUC</small></span></label>
       <label><input type="checkbox" id="cAmenaza"><span>💧 Amenaza por inundación del POT + ronda hídrica<small>Alcaldía de Ibagué, MIVUC</small></span></label>
       <div style="margin:6px 0 2px;font-size:13px;font-weight:600">🛰️ Sentinel-2 (mosaico sin nubes)</div>
@@ -226,7 +228,8 @@ details summary{cursor:pointer;font-weight:600}
 </div>
 <script src="relieve.js?v=3"></script>
 <script src="simulacion-mapa.js?v=5"></script>
-<script src="simulacro3d.js?v=7"></script>
+<script src="sirenas.js?v=1"></script>
+<script src="simulacro3d.js?v=8"></script>
 <script src="mapas-igac.js?v=4"></script>
 <script src="capas-tablero.js?v=1"></script>
 <script src="goes-productos.js?v=10"></script>
@@ -416,6 +419,16 @@ function crearCuencas(){
       onEachFeature:(f, l) => l.bindPopup(`<b>${esc(f.properties.n || "Drenaje sin nombre")}</b><br>${f.properties.n === "Río Combeima" ? "Cauce principal del río Combeima" : f.properties.o === 1 ? "Cauce principal de su microcuenca" : "Tributario"}<div class="hint">Cortolima, drenajes 1:25.000</div>`)}),
     L.geoJSON(CU.pomca, {pane:"cuencas", interactive:false, style:{color:"#f9a825", weight:3, dashArray:"8 5", fill:false}})]);
 }
+// 📢 Sirens (sirenas.js). Jack's idea, not a record: they are today's sirens and sound from 04:00 of 23 sep, the first reading over
+// the red threshold, until the river goes below it.
+const capaSirenas = L.layerGroup(), T_SIRENAS = 4560;
+const NOTA_SIRENAS = "Sirena de hoy, en su posición real. Que suene a las 4:00 es un supuesto de esta simulación: no hay registro de que sonara en 2021.";
+const suenan = t => t >= T_SIRENAS && nivelAlerta(nivelAt("21217180", t), UMB["21217180"]) === "roja";
+function crearSirenas(){
+  Sirenas.lista.forEach((s, i) => capaSirenas.addLayer(L.marker([s.lat, s.lon], {zIndexOffset:300, icon:L.divIcon({className:"", html:Sirenas.icono(s, i), iconSize:[26, 26]})})
+    .bindPopup(() => Sirenas.popup(s, suenan(st.t), NOTA_SIRENAS), {maxWidth:260})));
+  const nm = () => map.getContainer().classList.toggle("sin-nombres", map.getZoom() < 12); map.on("zoomend", nm); nm();
+}
 // GOES-16 GLM lightning (minutes since 20 sep 00:00 local, lat, lon)
 const capaRayos = L.layerGroup();
 const CUENCA_BOX = [4.30, 4.68, -75.40, -75.13];   // microcuencas bbox + ~1 km
@@ -465,6 +478,7 @@ function calcularAlertas(){
     {t:4390, txt:"Empieza a llover en Cerros Noroccidentales (1.946 m), sobre el cañón.", src:"IDEAM, lluvia 10 min"},
     {t:4450, txt:"Aguacero: 55 mm en 100 minutos en Cerros Noroccidentales, hasta 7,2 mm cada 10 minutos.", src:"IDEAM, lluvia 10 min"},
     {t:4470, txt:"GOES-16 ve topes de nube a −76 °C sobre la cuenca alta del Combeima: tormenta profunda.", src:"NOAA GOES-16, banda 13"},
+    {t:T_SIRENAS, sup:true, txt:"📢 Suenan las 12 sirenas del mapa, con la primera lectura por encima del umbral rojo. Están al occidente del cañón, no en él.", src:"Supuesto de esta simulación: no hay registro de que sonaran"},
     {t:4620, txt:"Pico del río: 2,84 m en Montezuma, 0,64 m por encima del umbral rojo.", src:"IDEAM, nivel Montezuma"},
     {t:4740, txt:"Segundo pico: 2,81 m. El río se desborda en barrios de Ibagué (Industrial, Baltazar, Santofimio, Uribe Uribe, La Isla, Matallana, Yuldaima…) y afecta vías en Ramos y Astilleros, El Retiro y La María. Hora exacta del desborde no publicada.", src:"RCN", url:RCN2, aprox:true},
     {t:5129, txt:"Reporte preliminar: unos siete barrios inundados y 23 viviendas arrastradas; solo en el barrio Industrial, al menos 50 casas inundadas.", src:"Noticias RCN 13:29", url:RCN1},
@@ -477,7 +491,7 @@ function calcularAlertas(){
   eventos.sort((a, b) => a.t - b.t);
 }
 function bitacora(){
-  $("#bit").innerHTML = eventos.map((e, i) => `<li data-i="${i}" data-t="${e.t}"><span class="h">${e.aprox ? "≈ " : ""}${esc(fecha(e.t))}</span><span>${e.sat ? `<span class="tag sat">🔔 Alerta</span> ` : ""}${esc(e.txt)}${e.src ? `<br><span class="src">${e.url ? `<a href="${esc(e.url)}" target="_blank" rel="noopener">${esc(e.src)}</a>` : esc(e.src)}</span>` : ""}</span></li>`).join("");
+  $("#bit").innerHTML = eventos.map((e, i) => `<li data-i="${i}" data-t="${e.t}"><span class="h">${e.aprox ? "≈ " : ""}${esc(fecha(e.t))}</span><span>${e.sat ? `<span class="tag sat">🔔 Alerta</span> ` : e.sup ? `<span class="tag">Supuesto</span> ` : ""}${esc(e.txt)}${e.src ? `<br><span class="src">${e.url ? `<a href="${esc(e.url)}" target="_blank" rel="noopener">${esc(e.src)}</a>` : esc(e.src)}</span>` : ""}</span></li>`).join("");
   $("#bit").onclick = ev => { const li = ev.target.closest("li"); if (li && !ev.target.closest("a")) ir(+li.dataset.t); };
 }
 
@@ -641,6 +655,8 @@ function render(){
   if ($("#cBarrios").checked && desborde) capaBarrios.addTo(map); else map.removeLayer(capaBarrios);
   if ($("#cAmenaza").checked) capaAmenaza.addTo(map); else map.removeLayer(capaAmenaza);
   if ($("#cCuencas").checked) capaCuencas.addTo(map); else map.removeLayer(capaCuencas);
+  if ($("#cSirenas").checked) capaSirenas.addTo(map); else map.removeLayer(capaSirenas);
+  Sirenas.sonar(suenan(t));
   if ($("#cRayos").checked) { capaRayos.addTo(map); pintarRayos(); } else map.removeLayer(capaRayos);
   if (window.Sim3D) Sim3D.render(t);
   // bitácora
@@ -648,12 +664,13 @@ function render(){
   document.querySelectorAll("#bit li").forEach(li => { const i = +li.dataset.i; li.classList.toggle("fut", eventos[i].t > t); li.classList.toggle("cur", i === cur); });
   estado(); chart(); suelo(); gpRender(st.t);
 }
-function ir(t){ st.t = Math.max(T_INI, Math.min(T_FIN, t)); render(); }
+function ir(t){ st.t = Math.max(T_INI, Math.min(T_FIN, t)); render(); if (Sim3D.abierto() && !st.play) Sim3D.encuadrar(); }
 
 // ---------- playback ----------
 let raf = 0, lastTs = 0, acc = 0;
 function tick(ts){
   if (!st.play) return;
+  if (lastTs && Sim3D.abierto()) Sim3D.camara(Math.min(.5, (ts - lastTs) / 1000));
   if (lastTs) { acc += (ts - lastTs) / 1000 * +$("#speed").value * 1; }   // simulated minutes per real second
   lastTs = ts;
   if (acc >= 10) { const n = Math.floor(acc / 10) * 10; acc -= n; st.t += n; if (st.t >= T_FIN) { st.t = T_FIN; pausar(); } render(); }
@@ -668,8 +685,9 @@ $("#slider").oninput = e => ir(+e.target.value);
 document.addEventListener("keydown", e => { if (e.target.matches("input,select,textarea")) return;
   if (e.code === "Space") { e.preventDefault(); st.play ? pausar() : reproducir(); }
   else if (e.key === "ArrowRight") ir(st.t + 10); else if (e.key === "ArrowLeft") ir(st.t - 10); });
+$("#cine").onclick = () => Sim3D.cine(!Sim3D.cine());
 $("#gpProd").onchange = () => render();
-for (const id of ["cGoes", "cImerg", "cLluvia", "cNivel", "cBarrios", "cAmenaza", "cRayos", "cCuencas", "cNub"]) $("#" + id).onchange = () => { leyenda(); render(); };
+for (const id of ["cGoes", "cImerg", "cLluvia", "cNivel", "cBarrios", "cAmenaza", "cRayos", "cCuencas", "cNub", "cSirenas"]) $("#" + id).onchange = () => { leyenda(); render(); };
 $("#nubD").oninput = e => window.Sim3D?.nubes?.opacidad(+e.target.value);
 $("#ventana").onchange = e => { st.win = +e.target.value; leyenda(); render(); };
 document.querySelectorAll('input[name="s2"]').forEach(r => r.onchange = () => {
@@ -683,13 +701,16 @@ addEventListener("resize", () => { if (IDEAM && ERA) { chart(); suelo(); } });
 const ctx3d = () => ({el:$("#map3d"), D, CU, RAYOS, IDEAM, GOES, IBG, UMB, esc, fmt, nombre, popup, lluvia, nivelAt, nivelAlerta, colLluvia, goesFrame,
   t:() => st.t, win:() => st.win,
   ms:t => T0 + t * 60000, andando:() => st.play, horaMs:v => hora((v - T0) / 60000), densidad:() => +$("#nubD").value, sinNubes:() => { const c = $("#cNub"); c.checked = false; c.disabled = true; },
-  capas:() => ({nubes:$("#cNub").checked, goes:$("#cGoes").checked, lluvia:$("#cLluvia").checked, nivel:$("#cNivel").checked, barrios:$("#cBarrios").checked, rayos:$("#cRayos").checked})});
-function vista(tres){
-  $("#b3d").classList.toggle("on", tres); $("#b2d").classList.toggle("on", !tres);
-  const u = new URL(location.href); if (tres) u.searchParams.set("vista", "3d"); else u.searchParams.delete("vista"); history.replaceState(null, "", u);
+  capas:() => ({nubes:$("#cNub").checked, goes:$("#cGoes").checked, lluvia:$("#cLluvia").checked, nivel:$("#cNivel").checked, barrios:$("#cBarrios").checked, rayos:$("#cRayos").checked, sirenas:$("#cSirenas").checked}),
+  alCine:v => { $("#cine").classList.toggle("on", v); $("#cine").setAttribute("aria-pressed", v); },
+  sirena:s => Sirenas.popup(s, suenan(st.t), NOTA_SIRENAS)});
+// The page opens in 3D (Jack, 2026-12-27); ?vista=2d opens the flat map. solo = opened by the page itself: if 3D fails, stay on the map quietly
+function vista(tres, solo){
+  $("#b3d").classList.toggle("on", tres); $("#b2d").classList.toggle("on", !tres); $("#cine").hidden = !tres;
+  const u = new URL(location.href); u.searchParams.set("vista", tres ? "3d" : "2d"); history.replaceState(null, "", u);
   if (!tres) { Sim3D.cerrar(); map.invalidateSize(); return; }
   const b = $("#b3d"), x = b.textContent; b.disabled = true; SimMapa.alAvanzar(v => { b.textContent = `🏔️ Cargando 3D ${Math.round(v * 100)} %`; });
-  return Sim3D.abrir(ctx3d()).catch(e => { alert("No se pudo abrir la vista 3D: " + e.message); vista(false); }).finally(() => { SimMapa.alAvanzar(null); b.textContent = x; b.disabled = false; });
+  return Sim3D.abrir(ctx3d()).catch(e => { if (solo) console.warn("3D", e); else alert("No se pudo abrir la vista 3D: " + e.message); vista(false); }).finally(() => { SimMapa.alAvanzar(null); b.textContent = x; b.disabled = false; });
 }
 $("#b2d").onclick = () => vista(false);
 $("#b3d").onclick = () => vista(true);
@@ -717,6 +738,7 @@ function fuentes(){
     `<b>Suelo y atmósfera</b>: ERA5 (ECMWF/Copernicus) por hora, celda de 0,25° (unos 28 km), copia de NSF NCAR en AWS: humedad del suelo en 3 capas y CAPE.`,
     `<b>Relieve 3D</b>: Copernicus DEM GLO-30 (30 m, ESA/Airbus), a su altura real (sin exagerar). Poblados: OpenStreetMap.`,
     `<b>Impacto</b>: UNGRD (consolidado de emergencias) y Noticias RCN.`,
+    `<b>Sirenas</b>: posición de ${Sirenas.lista.length} sirenas operativas, archivo entregado en diciembre de 2026. Están en los valles al occidente del cañón del Combeima. Que suenen el 23 de septiembre a las 4:00 es un supuesto de esta simulación.`,
     `<b>Límites</b>: IDEAM publica nivel, no caudal. Las estaciones del cañón alto (Juntas, El Silencio) no tienen datos de esa noche y Batallón Rooke marcó 0 todo el tiempo (sensor dañado, en gris). No hay imágenes de radar (SAR) libres sin cuenta para esas fechas. Los radares meteorológicos de IDEAM con datos esa noche (Barrancabermeja, Guaviare, Munchique) están a más de 290 km: no ven el cañón. ERA5 es demasiado gruesa para la lluvia de una tormenta local, por eso aquí solo se usa para el suelo y la inestabilidad.`].map(s => `<li>${s}</li>`).join("");
   $("#impacto").innerHTML = [["Personas afectadas", "2.000 (UNGRD)"], ["Viviendas destruidas o averiadas", "259 (UNGRD)"], ["Viviendas arrastradas", "23 (reporte preliminar, RCN)"],
     ["Familias a reubicar", "25 (Alcaldía, RCN)"], ["Fallecidos", "0"], ["Medidas", "Alerta amarilla, calamidad pública y estado de emergencia"]].map(([k, v]) => `<b>${k}</b><span>${v}</span>`).join("");
@@ -724,17 +746,19 @@ function fuentes(){
   $("#s2a").textContent = `Antes (${a.desde} – ${a.hasta})`; $("#s2d").textContent = `Después (${d.desde} – ${d.hasta})`;
 }
 
-Promise.all(["ideam.json", "goes.json", "s2.json", "ibague.json", "cuencas.json", "rayos.json", "era5.json"].map(f => fetch(D + f).then(r => { if (!r.ok) throw new Error(f + " " + r.status); return r.json(); })))
+Promise.all(["ideam.json", "goes.json", "s2.json", "ibague.json", "cuencas.json", "rayos.json", "era5.json"].map(f => fetch(D + f).then(r => { if (!r.ok) throw new Error(f + " " + r.status); return r.json(); })).concat(
+  Sirenas.cargar().catch(e => { console.warn("Sirenas", e); const c = $("#cSirenas"); c.checked = false; c.disabled = true; })))
   .then(([i, g, s, b, cu, ry, er]) => {
     IDEAM = i; GOES = g; S2 = s; IBG = b; CU = cu; RAYOS = ry; ERA = er;
     goesFrames = GOES.frames.map(f => ({t:f.t, m:utcToMin(f.t), c:f.tmin_cuenca_c}));
     goesFrames.forEach((f, k) => f.dur = k + 1 < goesFrames.length ? goesFrames[k + 1].m - f.m : 60);
-    prepLluvia(); crearEstaciones(); crearIbague(); crearCuencas(); calcularAlertas(); bitacora(); ticks(); fuentes(); leyenda();
-    SimMapa.botones({ev:"combeima-2021", titulo:"Avenida torrencial del Combeima, septiembre de 2021", en:$("#tl .row"), estado:() => ({t:st.t, ...(Sim3D.abierto() && {vista:"3d"})}), alQuitar:async () => { if (!Sim3D.abierto()) await vista(true); }});
+    prepLluvia(); crearEstaciones(); crearIbague(); crearCuencas(); crearSirenas(); calcularAlertas(); bitacora(); ticks(); fuentes(); leyenda();
+    SimMapa.botones({ev:"combeima-2021", titulo:"Avenida torrencial del Combeima, septiembre de 2021", en:$("#tl .row"), estado:() => ({t:st.t, vista:Sim3D.abierto() ? "3d" : "2d"}), alQuitar:async () => { if (!Sim3D.abierto()) await vista(true); Sim3D.cine(false); }});
     primero.then(() => $("#loading").remove());
     const q = new URLSearchParams(location.search).get("t");
     ir(q ? +q : 4320);   // 23 sep 00:00
-    if (new URLSearchParams(location.search).get("vista") === "3d" || SimMapa.pedido(false)) vista(true);
+    if (new URLSearchParams(location.search).get("vista") !== "2d" || SimMapa.pedido(false)) vista(true, true).then(() => {   // like the other simulations: it starts by itself unless the link names an hour
+      if (!q && !st.play && st.t === 4320 && Sim3D.abierto() && !matchMedia("(prefers-reduced-motion:reduce)").matches) reproducir(); });
   })
   .catch(e => { $("#loading").textContent = "No se pudieron cargar los datos: " + e.message; });
 })();
