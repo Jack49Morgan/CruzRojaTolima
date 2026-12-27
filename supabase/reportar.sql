@@ -1,6 +1,6 @@
 -- SAT Tolima: 📍 Reportar (reportar.html). Los voluntarios eligen su nombre y entran con su número de voluntario, sin correo,
 -- (o con la cuenta del tablero, si la tienen) y envían un reporte rápido (lluvia, incendio, accidente…) que sale en el tablero durante 6 horas y luego queda archivado.
--- Requiere calendario-personas.sql (public.personas) y ubicaciones.sql (public.es_admin).
+-- Requiere calendario-personas.sql (public.personas), ubicaciones.sql (public.es_admin) y permisos.sql (public.puede_permisos).
 -- Pegue todo este archivo en Supabase > SQL Editor > New query y pulse "Run". Se puede correr más de una vez.
 
 -- 1. Opciones. Para cambiarlas, por ejemplo:
@@ -201,6 +201,18 @@ begin
   return found;
 end $$;
 
+-- Eliminar del todo, también del archivo: solo el administrador principal (el de 🔑 Permisos). No se puede deshacer.
+-- La foto la borra antes el tablero (política "eliminar fotos de reportes").
+create or replace function public.reportes_eliminar(p_id uuid) returns boolean
+language plpgsql volatile security definer set search_path = public as $$
+begin
+  if not public.puede_permisos() then raise exception 'Solo el administrador principal puede eliminar reportes'; end if;
+  delete from public.reportes where id = p_id;
+  return found;
+end $$;
+revoke all on function public.reportes_eliminar(uuid) from public, anon;
+grant execute on function public.reportes_eliminar(uuid) to authenticated;
+
 revoke all on function public.reportar_nombres(text), public.reportar_entrar(uuid, text), public.reportar_salir(text),
   public.reportar_enviar(text, uuid, text, jsonb, text, double precision, double precision, real, boolean),
   public.reportar_retirar(text, uuid), public.reportes_ver(boolean, timestamptz), public.reportes_archivar(uuid, boolean) from public, anon;
@@ -232,5 +244,8 @@ create policy "voluntarios suben foto de reporte" on storage.objects for insert 
 drop policy if exists "ver fotos de reportes" on storage.objects;
 create policy "ver fotos de reportes" on storage.objects for select to anon, authenticated
   using (bucket_id = 'reportes' and public.reportes_foto_ver(name));
+drop policy if exists "eliminar fotos de reportes" on storage.objects;
+create policy "eliminar fotos de reportes" on storage.objects for delete to authenticated
+  using (bucket_id = 'reportes' and public.puede_permisos());
 
 notify pgrst, 'reload schema';
