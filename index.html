@@ -719,7 +719,7 @@ body.sprint #shbar{display:flex} #shbar b{margin-right:auto} #shbar .btn[aria-pr
   #archdlg input[type=search]{min-width:0}
 }
 </style>
-<link rel="stylesheet" href="tablero.css?v=1">
+<link rel="stylesheet" href="tablero.css?v=2">
 </head>
 <body>
 <div class="wrap">
@@ -853,7 +853,7 @@ body.sprint #shbar{display:flex} #shbar b{margin-right:auto} #shbar .btn[aria-pr
       <div class="legend" id="bosqueinfo" hidden></div>
     </div>
     <div class="panel" id="estaciones">
-      <h2>Estaciones <span class="sub" id="stcount"></span></h2>
+      <h2>Estaciones <span class="sub" id="stcount"></span> <button type="button" class="info" data-info="normal" aria-label="Qué es la lluvia frente a lo normal">i</button></h2>
       <div class="stfil"><input type="search" id="stq" placeholder="Buscar estación o municipio" aria-label="Buscar estación o municipio" autocomplete="off">
         <div class="chips" id="stchips" role="group" aria-label="Qué estaciones mostrar"></div></div>
       <div class="tablewrap" tabindex="0" role="region" aria-label="Tabla de estaciones">
@@ -861,6 +861,7 @@ body.sprint #shbar{display:flex} #shbar b{margin-right:auto} #shbar .btn[aria-pr
           <thead><tr>
             <th><button type="button" data-k="name">Estación</button> <button type="button" data-k="mun">Municipio</button></th>
             <th><button type="button" data-k="rain"><svg class="ic rain"><use href="#i-rain"/></svg>Lluvia<small>mm</small></button></th>
+            <th><button type="button" data-k="nor">30 días<small>% de lo normal</small></button></th>
             <th><button type="button" data-k="temp"><svg class="ic temp"><use href="#i-temp"/></svg>Temp.<small>°C</small></button></th>
             <th><button type="button" data-k="hum"><svg class="ic hum"><use href="#i-hum"/></svg>Humedad<small>%</small></button></th>
             <th><button type="button" data-k="wind"><svg class="ic wind"><use href="#i-wind"/></svg>Viento<small>m/s</small></button></th>
@@ -881,6 +882,7 @@ body.sprint #shbar{display:flex} #shbar b{margin-right:auto} #shbar .btn[aria-pr
       <h2 id="dtitle">Seleccione una estación en el mapa o la tabla</h2>
       <span class="sub" id="dsub"></span>
     </div>
+    <div id="dnormal"></div>
     <div class="charts">
       <div><div class="sub"><svg class="ic rain"><use href="#i-rain"/></svg>Precipitación horaria (mm)</div><div class="chart"><canvas id="cRain"></canvas></div></div>
       <div><div class="sub"><svg class="ic temp"><use href="#i-temp"/></svg>Temperatura del aire (°C)</div><div class="chart"><canvas id="cTemp"></canvas></div></div>
@@ -963,7 +965,8 @@ body.sprint #shbar{display:flex} #shbar b{margin-right:auto} #shbar .btn[aria-pr
     El histórico de la estación se agrupa por día (por mes si el periodo supera 400 días) y solo usa los conjuntos históricos.
     Solo aparecen estaciones automáticas con transmisión; las convencionales (como El Silencio 21210260, Ibagué) no publican en tiempo real.
     Estado de las estaciones: “Sin transmisión” (✕) = estación automática activa del IDEAM según su catálogo (hp9r-jxuu) que no tiene ningún dato en las últimas 6 horas antes del dato más reciente;
-    “Datos incompletos” = menos de la mitad de los registros de lluvia que la estación típica en la ventana; “Valores dudosos” = humedad fuera de 0–100 % o temperatura fuera de −10 a 45 °C.
+    “Datos incompletos” = menos de la mitad de los registros de lluvia que la estación típica en la ventana; “Valores dudosos” = humedad fuera de 0–100 % o temperatura fuera de −10 a 45 °C. “Pluviómetro dudoso” (?) = transmite, pero en 30 días marcó menos del 10 % de lo que midieron las estaciones más cercanas; su lluvia no se cuenta (revisión de este tablero, no del IDEAM).
+    Lo normal = promedios 1991–2020 por estación del IDEAM (datos.gov.co, <a href="https://www.datos.gov.co/d/nsz2-kzcq" target="_blank" rel="noopener">nsz2-kzcq</a>).
     Los íconos indican qué variables ha reportado cada estación en las últimas 6 horas.
     La ventana se cuenta hacia atrás desde el último dato publicado. Lecturas de temperatura exactamente en 0 °C se descartan como errores de sensor.
     La página consulta la API en vivo cada 15 minutos.
@@ -1040,6 +1043,7 @@ const fmtPeople = n => n == null ? "sin dato" : n < 10 ? "menos de 10" : "~" + (
 <script src="calaviso.js?v=1"></script>
 <script src="swipe.js?v=1"></script>
 <script src="leyendas.js?v=1"></script>
+<script src="normal-estaciones.js?v=1"></script>
 <script src="mapacaptura.js?v=2"></script>
 <script>window.CalAviso?.iniciar();
 // ▾ every panel of the tablero folds to its title (phone and tablet: less scrolling); remembered on this device (Jack 2026-12-17)
@@ -1584,6 +1588,7 @@ async function load(){
     renderStatus(); renderKpis(); renderMap(); renderTable(); momentoDeNuevo();
     if (SHARE) return;
     loadDry().then(renderKpis);
+    cargarNormal().then(() => { renderKpis(); renderMap(); renderTable(); pintarNormal(); });
     if (sel && byId[sel]) loadDetail(sel); else if (topRain()) loadDetail(topRain().id);
   } catch (e) {
     const down = e instanceof TypeError || /respondió 5\d\d|no respondió/.test(e.message);
@@ -1635,7 +1640,8 @@ function alertSummary(){
   }
   return out;
 }
-const reporting = () => stations.filter(s => s.rain != null);
+const {NORMAL, cargarNormal, nrmClase, nrmDe, lluviaDudosa, dudaTexto, normalHtml} = NormalEstaciones({both, DEP, estaciones:() => stations, ultimo:() => latest, soqlTime, tolSt, fmt, esc:x => esc(x), stName:x => stName(x)});   // normal-estaciones.js
+const reporting = () => stations.filter(s => s.rain != null && !lluviaDudosa(s));   // stuck gauges are left out
 const topRain = () => reporting().reduce((a,b) => !a || b.rain > a.rain ? b : a, null);
 
 // Dry spells: for each transmitting station with rain data going back 30 days, the last 10-minute reading above 0 mm.
@@ -1662,7 +1668,7 @@ async function loadDry(){
     DRY.n = ev.length; DRY.ok = true; DRY.at = Date.now(); DRY.err = "";
   } catch (e) { DRY.err = "no se pudo calcular"; }
 }
-const CON_LLUVIA = s => s.rain != null && s.rain >= 1;
+const CON_LLUVIA = s => s.rain != null && s.rain >= 1 && !lluviaDudosa(s);
 function renderKpis(){
   const lbl = hours === 168 ? "7 días" : hours + " h";
   const tr = topRain(), rep = reporting();
@@ -1671,6 +1677,7 @@ function renderKpis(){
   const tmin = withT.reduce((a,b) => !a || b.temp < a.temp ? b : a, null);
   const rainy = rep.filter(CON_LLUVIA).length;
   const off = tolSt().filter(s => s.status === "off").length;
+  const seca = DRY.n - stations.filter(s => DRY.ev?.has(s.id) && lluviaDudosa(s)).length, d15 = DRY.d15.filter(s => !lluviaDudosa(s)), d30 = DRY.d30.filter(s => !lluviaDudosa(s));
   const inc = window.INC_ABIERTAS, drop = hours === 24 && tr ? triSvg(rbin(tr.rain).color, 20, tr.rain ? "#0b2a5b" : "#8a97a8", 1.2) : "";
   // [label, value, detail, where a tap leads: "id:<station>" or "f:<table filter>", class]
   const k = [
@@ -1678,10 +1685,10 @@ function renderKpis(){
     ["Lluvia máxima " + lbl, `${drop}${fmt(tr?.rain)} <small>mm</small>`, tr ? tr.rain > 0 ? `${stName(tr.name)}, ${stName(tr.mun)}` : "ninguna estación registró lluvia" : "", tr?.rain > 0 ? "id:" + tr.id : ""],
     ["Estaciones con lluvia", `${rainy} <small>de ${rep.length}</small>`, "1 mm o más en la ventana", "f:lluvia"],
     ["Sin transmisión", `${off} <small>de ${tolSt().length}</small>`, `sin datos en las últimas ${OFF_H} h`, "f:off"],
-    ["Sin lluvia 15 días o más " + infoBtn("secas", "días sin lluvia"), DRY.ok ? `${DRY.d15.length} <small>de ${DRY.n}</small>` : DRY.err ? "—" : "…",
-      DRY.ok ? dryNames(DRY.d15) : DRY.err || "calculando…", DRY.ok && DRY.d15.length ? "f:d15" : ""],
-    ["Sin lluvia 30 días o más " + infoBtn("secas", "días sin lluvia"), DRY.ok ? `${DRY.d30.length} <small>de ${DRY.n}</small>` : DRY.err ? "—" : "…",
-      DRY.ok ? dryNames(DRY.d30) : DRY.err || "calculando…", DRY.ok && DRY.d30.length ? "f:d30" : ""],
+    ["Sin lluvia 15 días o más " + infoBtn("secas", "días sin lluvia"), DRY.ok ? `${d15.length} <small>de ${seca}</small>` : DRY.err ? "—" : "…",
+      DRY.ok ? dryNames(d15) : DRY.err || "calculando…", DRY.ok && d15.length ? "f:d15" : ""],
+    ["Sin lluvia 30 días o más " + infoBtn("secas", "días sin lluvia"), DRY.ok ? `${d30.length} <small>de ${seca}</small>` : DRY.err ? "—" : "…",
+      DRY.ok ? dryNames(d30) : DRY.err || "calculando…", DRY.ok && d30.length ? "f:d30" : ""],
     ["Temp. más alta, último dato", tmax ? `${fmt(tmax.temp)} <small>°C</small>` : "—", tmax ? `${stName(tmax.name)}, ${stName(tmax.mun)}` : "", tmax ? "id:" + tmax.id : ""],
     ["Temp. más baja, último dato", tmin ? `${fmt(tmin.temp)} <small>°C</small>` : "—", tmin ? `${stName(tmin.name)}, ${stName(tmin.mun)}` : "", tmin ? "id:" + tmin.id : ""],
   ];
@@ -4959,7 +4966,14 @@ const INFO = {
     `<p>Estación automática que el IDEAM tiene como activa en su catálogo, pero que no ha enviado ningún dato en las 6 horas anteriores al último dato publicado. Puede ser una falla de la estación, de la comunicación o de la publicación.</p>`],
   dudosos: ["Datos dudosos o incompletos",
     `<p>Borde naranja en la gota. <b>Incompletos</b>: la estación envió menos de la mitad de los registros de lluvia que una estación típica en la ventana elegida, así que su total puede quedarse corto.</p>
-     <p><b>Dudosos</b>: humedad fuera de 0–100 % o temperatura fuera de −10 a 45 °C, señal de un sensor con problemas.</p>`],
+     <p><b>Dudosos</b>: humedad fuera de 0–100 % o temperatura fuera de −10 a 45 °C, señal de un sensor con problemas.</p>
+     <p><b>Pluviómetro dudoso (?)</b>: la estación transmite, pero en 30 días marcó menos del 10 % de lo que midieron las estaciones más cercanas (la del medio entre las 5 más cercanas, y solo si esta pasa de 20 mm). Suele ser un pluviómetro tapado o dañado que sigue enviando ceros. Su lluvia no entra en la lluvia máxima, en las estaciones con lluvia, en los días sin lluvia ni en la comparación con lo normal. Vuelve sola cuando marca lluvia de nuevo.</p>
+     <p>Es una revisión hecha por este tablero, no del IDEAM. Nunca se descarta una lluvia alta. Los niveles de río de esas estaciones no cambian.</p>`],
+  normal: ["Lluvia frente a lo normal",
+    `<p>Compara la lluvia de los últimos 30 días completos de cada estación con <b>su propio promedio 1991–2020</b>, publicado por el IDEAM (“Normales Climatológicas de Colombia”, datos.gov.co). 100 % = igual a lo normal.</p>
+     <p>Categorías del IDEAM: menos de 40 %, muy por debajo de lo normal · 40 a 80 %, por debajo · 80 a 120 %, normal · 120 a 160 %, por encima · más de 160 %, muy por encima.</p>
+     <p>El promedio es mensual: cuando los 30 días tocan dos meses, se suma la parte de cada uno según sus días. Solo se comparan los días con al menos el 80 % de los registros, y se necesitan 24 o más.</p>
+     <p>Muchas estaciones automáticas son recientes y el IDEAM no publica un promedio para ellas: ahí aparece “—”. En Puerto Lleras y Piedras de Cobre se usa el de la estación del mismo nombre a menos de 1 km.</p>`],
   umbrales: ["Umbrales de alerta por nivel del río",
     `<p>El IDEAM define, para algunas estaciones de nivel, tres alturas del río: <b>amarilla</b> (estar atentos), <b>naranja</b> (prepararse) y <b>roja</b> (actuar). Están publicados en su sistema de alertas FEWS.</p>
      <p>Los rombos comparan el último nivel publicado con esos umbrales. En el Tolima solo 8 estaciones tienen umbrales. Es un cálculo de esta página: el boletín oficial del IDEAM manda.</p>`],
@@ -5168,6 +5182,7 @@ dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
 function dryText(s){
   if (!DRY.ok) return "calculando…";
   if (s.status === "off" || !s.has?.rain) return "sin dato";
+  if (lluviaDudosa(s)) return "no se sabe";
   const t = DRY.lastWet?.[s.id];
   if (t) { const d = Math.floor((latest - t) / 864e5); return d < 1 ? "llovió en las últimas 24 h" : d === 1 ? "1 día" : d + " días"; }
   return DRY.ev?.has(s.id) ? "más de 30 días" : "sin dato (registro incompleto)";
@@ -5185,7 +5200,7 @@ function openStationPop(s, extra){
     + (s.level != null ? row("Nivel del río", fmt(s.level,2) + " m" + (s.levelT ? `<span class="rtm">${s.levelFews ? "⚡ FEWS · " : ""}${fmtDMY(s.levelT).slice(0, 5)} ${fmtDMY(s.levelT).slice(11)}</span>` : "")) : "")
     + (s.fews?.maxhis != null ? row("Máximo histórico", fmt(s.fews.maxhis,2) + " m") : "")
     + row("Último dato", s.last ? `${fmtDMY(s.last).slice(0, 5)} ${fmtDMY(s.last).slice(11)}` : "sin datos recientes")
-    + `</table>${extra ? `<div class="al">${extra}</div>` : ""}<div class="mu">Gráficas de esta estación más abajo.</div></div>`;
+    + `</table><div class="nrmpop">${normalHtml(s, true)}</div>${extra ? `<div class="al">${extra}</div>` : ""}<div class="mu">Gráficas de esta estación más abajo.</div></div>`;
   L.popup({maxWidth: Math.min(280, innerWidth - 60), autoPanPadding:[12,12]}).setLatLng([s.lat, s.lon]).setContent(html).openOn(map);
   loadDetail(s.id);
 }
@@ -5249,7 +5264,7 @@ function initLluvia3D(map, capa){
     a.title = "Tablero en 3D: estaciones, lluvia por satélite, pronóstico y cuencas sobre el relieve"; a.setAttribute("aria-label", a.title);
     L.DomEvent.disableClickPropagation(d);
     L.DomEvent.on(a, "click", e => { L.DomEvent.preventDefault(e);
-      Lluvia3D.open({map, capas:capas(), goes:GOESCTL, estaciones:() => stations.filter(s => !s.vec).map(s => MOM.t != null ? {...s, rain:s.today, ventana:`las 24 h hasta las ${horaCO(MOM.t)} (hora de la imagen GOES)`} : s), colorMm:v => rbin(v).color, mun:TOLIMA_GEO.mun, pob:n => MUNPOP[n]?.[2],
+      Lluvia3D.open({map, capas:capas(), goes:GOESCTL, estaciones:() => stations.filter(s => !s.vec && !lluviaDudosa(s)).map(s => MOM.t != null ? {...s, rain:s.today, ventana:`las 24 h hasta las ${horaCO(MOM.t)} (hora de la imagen GOES)`} : s), colorMm:v => rbin(v).color, mun:TOLIMA_GEO.mun, pob:n => MUNPOP[n]?.[2],
         satinfo:() => txt("satinfo"), idfinfo:() => txt("idfinfo"), visor:() => IncStore.user() ? IncStore.puede("lluvia") : false}); });
     return d; };
   ctl.addTo(map);
@@ -5546,7 +5561,7 @@ function renderMap(){
       lg.addTo(map); }
     if (SHARE) shareAfterMap({ctrl, hl:shHl, adds:shAdd});
     document.getElementById("legend").innerHTML = `<span>${triSvg("#fff", 14, "#9e9e9e", 1.5, "2 2")}Sin dato de lluvia en 24 h</span>`
-      + `<span><span class="xmark">✕</span>Sin transmisión${infoBtn("offline")}</span><span>${triSvg("#fff", 14, css("--warn"), 3)}Datos dudosos o incompletos (borde naranja)${infoBtn("dudosos")}</span>`
+      + `<span><span class="xmark">✕</span>Sin transmisión${infoBtn("offline")}</span><span>${triSvg("#fff", 14, css("--warn"), 3)}Datos dudosos o incompletos (borde naranja)${infoBtn("dudosos")}</span><span><span class="tri dudo">${triSvg("#fff", 17, css("--warn"), 2.4, "2.5 1.5")}<b>?</b></span>Pluviómetro dudoso, no se cuenta</span>`
       + `<span style="flex-basis:100%;height:0"></span><span>Nivel del río vs. umbral IDEAM${infoBtn("umbrales")}:</span>`
       + ["verde","amarilla","naranja","roja","na"].map(k => `<span><span class="al-dot al-${k}"></span>${k === "verde" ? "Verde (sin alerta)" : k === "na" ? "Sin dato" : ALERTS[k]}</span>`).join("");
   }
@@ -5557,7 +5572,7 @@ function renderMap(){
     const tip = s.vec ? `<b>${esc(s.name)}</b><br>${esc(s.mun)}<br>Estación fuera del Tolima`
       + `<br>${lbl24()}: <b>${s.today != null ? fmt(s.today) + " mm" : "sin dato"}</b>` + (MOM?.t != null && s.momHora != null ? `<br>Lluvia en la hora hasta las ${horaCO(MOM.t)}: <b>${fmt(s.momHora)} mm</b>` : "")
       + `<br>Nivel: <b>${s.level != null ? fmt(s.level,2) + " m" : "sin dato"}</b>${s.levelFews ? " ⚡" : ""}` + (s.levelT ? `<br>Último nivel: ${fmtDMY(s.levelT)}` : "")
-      : `<b>${esc(s.name)}</b><br>${esc(s.mun)}` + (s.status !== "ok" ? `<br><b>${STATUS[s.status][1]}</b>` : "")
+      : `<b>${esc(s.name)}</b><br>${esc(s.mun)}` + (s.status !== "ok" ? `<br><b>${STATUS[s.status][1]}</b>` : "") + (lluviaDudosa(s) ? "<br><b>Pluviómetro dudoso: su lluvia no se cuenta</b>" : "")
       + `<br>${VARS.map(([v,l]) => icon(v, s.has[v], l)).join(" ")}`
       + `<br>${lbl24()}: <b>${s.today != null ? fmt(s.today) + " mm" : "sin dato"}</b>` + (MOM?.t != null && s.momHora != null ? `<br>Lluvia en la hora hasta las ${horaCO(MOM.t)}: <b>${fmt(s.momHora)} mm</b>` : "")
       + (s.rain != null ? `<br>Lluvia en la ventana (${hours === 168 ? "7 días" : hours + " h"}): ${fmt(s.rain)} mm<br>Temp: ${fmt(s.temp)} °C · HR: ${fmt(s.hum,0)} %` : "")
@@ -5565,6 +5580,8 @@ function renderMap(){
     let m;
     if (s.status === "off") {
       m = L.marker([s.lat, s.lon], {icon: L.divIcon({className:"", html:`<span class="xmark big${s.id===sel?" sel":""}">✕</span>`, iconSize:[20,20], iconAnchor:[10,10]})});
+    } else if (lluviaDudosa(s)) {
+      m = L.marker([s.lat, s.lon], {icon: L.divIcon({className:"", html:`<span class="tri dudo${s.id===sel ? " sel" : ""}">${triSvg("#fff", 19, css("--warn"), 2.4, "2.5 1.5")}<b>?</b></span>`, iconSize:[19,19], iconAnchor:[9.5,13]})});
     } else {
       const b = s.today != null ? rbin(s.today) : null;
       const sz = b ? b.size + 3 : 16;
@@ -5605,11 +5622,12 @@ function renderMap(){
   document.getElementById("maptitle").textContent = `Lluvia acumulada en las últimas 24 h (hasta el último dato: ${latest ? fmtDMY(latest) : "…"} hora Colombia)`;
 }
 
-const sortVal = (s, k) => k === "src" ? (s.src || "IDEAM") : s[k];
+const sortVal = (s, k) => k === "src" ? (s.src || "IDEAM") : k === "nor" ? nrmDe(s)?.pct ?? null : k === "rain" && lluviaDudosa(s) ? null : s[k];
 // what the station table shows: a filter (chips, or a tap on a figure of the "Estado" panel) plus the search box
 let stF = "todas", stQ = "";
 const ST_FIL = {todas:["Todas", () => true], lluvia:["Con lluvia", CON_LLUVIA], rio:["Nivel de río", s => s.level != null], off:["Sin transmisión", s => s.status === "off" && !s.vec && !s.davis],
-  d15:["15 días sin lluvia", s => DRY.d15.some(x => x.id === s.id)], d30:["30 días sin lluvia", s => DRY.d30.some(x => x.id === s.id)]};
+  normal:["Frente a lo normal", s => nrmDe(s)?.pct != null], duda:["Lluvia dudosa", lluviaDudosa],
+  d15:["15 días sin lluvia", s => DRY.d15.some(x => x.id === s.id) && !lluviaDudosa(s)], d30:["30 días sin lluvia", s => DRY.d30.some(x => x.id === s.id) && !lluviaDudosa(s)]};
 const sinTilde = s => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 function setStFilter(k){ stF = k; stQ = ""; document.getElementById("stq").value = ""; renderTable(); }
 document.getElementById("stq").addEventListener("input", e => { stQ = sinTilde(e.target.value.trim()); renderTable(); });
@@ -5633,7 +5651,7 @@ function renderTable(){
   tb.innerHTML = "";
   document.getElementById("tbl").dataset.f = stF;
   document.getElementById("stcount").textContent = all.length ? (rows.length === all.length ? `${all.length}` : `${rows.length} de ${all.length}`) : "";
-  if (!rows.length) { tb.innerHTML = `<tr class="vacio"><td colspan="9">${all.length ? "Ninguna estación coincide. Cambie la búsqueda o elija “Todas”." : "Cargando estaciones…"}</td></tr>`; return; }
+  if (!rows.length) { tb.innerHTML = `<tr class="vacio"><td colspan="10">${all.length ? "Ninguna estación coincide. Cambie la búsqueda o elija “Todas”." : "Cargando estaciones…"}</td></tr>`; return; }
   for (const s of rows) {
     const tr = document.createElement("tr");
     if (s.id === sel) tr.className = "sel";
@@ -5649,9 +5667,14 @@ function renderTable(){
     const cells = [fmt(s.rain), fmt(s.temp), fmt(s.hum,0), fmt(s.wind), fmt(s.level,2)];
     cells.forEach((c,i) => {
       const td = document.createElement("td"); td.textContent = c; td.className = "num";
+      if (i===0 && lluviaDudosa(s)) { td.className = "num dudar"; td.innerHTML = `<b class="dq">?</b>${c}`; td.title = dudaTexto(s); }
       if (i===4 && s.alert) { const d = document.createElement("span"); d.className = "al-dot al-" + s.alert; d.title = ALERTS[s.alert]; td.prepend(d); }
       if (i===4 && s.levelFews) { const b = document.createElement("sup"); b.className = "rt"; b.textContent = "⚡"; td.title = `Tiempo real IDEAM FEWS: ${fmtDMY(s.levelT)}`; td.appendChild(b); }
       tr.appendChild(td);
+      if (i===0) { const e = nrmDe(s), n = document.createElement("td"); n.className = "num nor";
+        if (e?.pct != null) { n.innerHTML = `<i style="--c:var(${nrmClase(e.pct)[2]})"></i>${fmt(e.pct, 0)}<small>${fmt(e.mm, 0)} de ${fmt(e.nor, 0)} mm</small>`; n.title = nrmClase(e.pct)[1]; }
+        else { n.textContent = "—"; if (e?.duda) n.title = "Pluviómetro dudoso"; else if (e && !e.ref) n.title = "El IDEAM no publica un promedio para esta estación"; }
+        tr.appendChild(n); }
     });
     tr.append(tdL, tdI);
     const tdP = document.createElement("td"); tdP.innerHTML = srcTag(s.src || "IDEAM"); tr.appendChild(tdP);
@@ -5664,12 +5687,19 @@ document.querySelectorAll("#tbl th [data-k]").forEach(th => th.addEventListener(
   renderTable();
 }));
 
+// the comparison arrives after the charts (its query is slower): fill the open popup and the station panel
+function pintarNormal(){
+  const s = stations.find(x => x.id === sel), h = s ? normalHtml(s) : "";
+  document.getElementById("dnormal").innerHTML = h;
+  const p = document.querySelector(".leaflet-popup .nrmpop"); if (p && s) p.innerHTML = normalHtml(s, true);
+}
 async function loadDetail(id){
   sel = id; renderTable(); if (layer) renderMap();
   const s = stations.find(x => x.id === id); if (!s) return;
   document.documentElement.classList.add("conest");   // the charts have a station to show
   document.getElementById("dtitle").textContent = `${stName(s.name)}, ${stName(s.mun)}`;
   document.getElementById("dsub").textContent = `Código ${id.replace(/^0+/,"")} · cargando series…`;
+  pintarNormal();
   loadHist(id);
   loadStationForecast(s);
   const start = new Date(latest.getTime() - hours*3600e3);
@@ -5831,7 +5861,9 @@ async function loadHist(id){
   const expected = d => monthly ? 144 * new Date(+d.slice(0,4), +d.slice(5,7), 0).getDate() : 144;
   const rc = css("--rain");
   const rr = ok(r).map(x => ({x:X(x.d), y:Math.round(+x.s*10)/10, c:+x.n/expected(x.d)}));
-  draw("hRain", "bar", rr, rc, "mm", {period, barColors: rr.map(p => p.c >= 0.8 ? rc : rc + "55"),
+  // IDEAM's monthly normals over the monthly bars, where the station has them
+  const nor = monthly && rr.length ? NORMAL.ref?.lluvia?.[sid(id)] : null;
+  draw("hRain", "bar", rr, rc, "mm", {period, label:"Lluvia", extra: nor ? [{label:"Lo normal (IDEAM 1991–2020)", data:rr.map(p => ({x:p.x, y:nor.mm[+fmtLocal(new Date(p.x)).slice(5,7) - 1]})), color:css("--warn")}] : [], barColors: rr.map(p => p.c >= 0.8 ? rc : rc + "55"),
     tipExtra: it => it.datasetIndex === 0 ? ` · ${Math.round(Math.min(1, rr[it.dataIndex].c)*100)} % de registros` : ""});
   const ser = (rows, k) => ok(rows).map(x => ({x:X(x.d), y:+x[k]}));
   draw("hTemp", "line", ser(t,"m"), css("--temp"), "°C", {period, label:"Media", noFill:true,

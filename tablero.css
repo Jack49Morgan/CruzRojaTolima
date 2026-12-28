@@ -127,7 +127,7 @@ header .controls .btn.new:hover,header .controls .btn.loginbtn:hover{background:
 .chips button[aria-pressed=true]{background:var(--navy-dk);border-color:var(--navy-dk);color:#fff}
 #tbl{font-size:14px}
 #tbl :is(th,td){padding:7px 6px}
-#tbl :is(th,td):nth-child(n){text-align:right}#tbl :is(th,td):is(:first-child,:nth-child(n+8)){text-align:left}
+#tbl :is(th,td):nth-child(n){text-align:right}#tbl :is(th,td):is(:first-child,:nth-child(n+9)){text-align:left}
 #tbl th{z-index:1;vertical-align:bottom;cursor:default;box-shadow:0 1px 0 var(--line)}
 #tbl th button{border:0;background:none;color:var(--muted);font:500 12.5px/1.25 var(--sans);padding:2px 0;cursor:pointer;text-align:inherit}
 #tbl th button:hover,#tbl th button.ord{color:var(--fg)}#tbl th button.ord::after{content:" " attr(data-dir);font-size:9px}
@@ -139,6 +139,14 @@ header .controls .btn.new:hover,header .controls .btn.loginbtn:hover{background:
 #tbl .badge{display:table;margin:0 0 2px}
 #tbl td:nth-child(2){max-width:none;overflow:visible}
 #tbl td.num{font:500 15px var(--cond)}
+#tbl td.nor{white-space:nowrap}#tbl td.nor i{display:inline-block;width:9px;height:9px;border-radius:2px;background:var(--c);margin-right:5px}#tbl td.nor small{display:block;font:400 11.5px var(--sans);color:var(--muted)}
+#tbl td.dudar{color:var(--muted)}.dq{color:var(--warn);margin-right:4px}
+/* rain against IDEAM's normal: dry (brown) to wet (blue), grey = normal */
+:root{--nr1:#8c510a;--nr2:#d0913a;--nr3:#8a97a8;--nr4:#4a90c8;--nr5:#1d4e8f}
+.nrmb{font-size:13px;line-height:1.4;margin:8px 0;color:var(--fg)}.nrmb small{color:var(--muted);font-size:12px}.nrmb.duda{border-left:3px solid var(--warn);padding-left:8px}
+.nrm{display:inline-block;font-size:12px;font-weight:600;margin-left:4px}.nrm::before{content:"";display:inline-block;width:9px;height:9px;border-radius:2px;background:var(--c);margin-right:5px}
+.nrmbar{position:relative;height:10px;max-width:420px;margin:6px 0 4px;background:var(--line);border-radius:3px}.nrmbar i{position:absolute;inset:0 auto 0 0;background:var(--rain);border-radius:3px}.nrmbar u{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--fg)}
+.tri.dudo{position:relative;display:inline-block}.tri.dudo b{position:absolute;inset:0;display:grid;place-items:center;font:700 11px/1 var(--sans);color:#7a4300;padding-top:3px}
 #tbl tr.vacio td{text-align:left;color:var(--muted);font-weight:400;padding:18px 6px;cursor:default}
 
 html:not(.conest) :is(#detail,#hist) .charts{display:none}
@@ -186,7 +194,7 @@ footer.copyright{padding:10px 16px!important;color:var(--fg)!important}
   .kpi{padding:9px 12px 10px}.kpi .l{min-height:0;font-size:12.5px;display:block}.kpi .v{font-size:25px;margin-top:1px}.kpi .d{font-size:12px;-webkit-line-clamp:1}
   .miras{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 2px}.regla{height:64px}
   /* looking for river levels: the river column comes into view */
-  #tbl[data-f=rio] tr>:nth-child(n+3):nth-child(-n+5){display:none}#tbl .badge{display:inline-block;margin:0 4px 0 0}
+  #tbl[data-f=rio] tr>:nth-child(n+3):nth-child(-n+6){display:none}#tbl .badge{display:inline-block;margin:0 4px 0 0}
   .detail-head{position:relative}.detail-head h2{padding-right:50px}.detail-head>.plg{position:absolute;top:-5px;right:0}
   .incexport{flex-wrap:nowrap}.incexport select{flex:1;min-width:0}.incexport .btn{white-space:nowrap}
   #incidents .hist-controls{margin:6px 0 0;width:100%}#incidents .hist-controls .redbtn{margin-left:auto}.incexport{order:3;width:100%}
