@@ -69,6 +69,22 @@ async function cargarNormal(){
     try { localStorage.setItem(NRM_KEY, JSON.stringify({at:NORMAL.at, est:NORMAL.est, dias:NORMAL.dias, ref:NORMAL.ref})); } catch (e) {}
   } catch (e) { NORMAL.err = "no se pudo calcular"; console.warn("normal:", e.message); }
 }
+// River level against the 1991-2020 levels of the same time of year (data/niveles-normales.json, tools/niveles_normales.py). Only the
+// few stations whose gauge kept its zero have one: in the others an old average says nothing about today's reading.
+const NIV = {est:null};
+async function cargarNiveles(){ try { NIV.est ||= (await fetch("data/niveles-normales.json").then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })).est; } catch (e) { console.warn("niveles normales:", e.message); } }
+const NIV_NO = {cero:"La referencia de medida de este río cambió con los años (se movió la regla o cambió el cauce), así que su promedio histórico no sirve para comparar.",
+  vivo:"El archivo histórico del IDEAM no coincide con la lectura en vivo, o no hay lectura reciente con qué comprobarlo.", historia:"No hay 15 años de historia entre 1991 y 2020."};
+function nivelHtml(s, corto){
+  const e = NIV.est?.[String(s.id).replace(/^0+/, "")]; if (!e || s.level == null) return "";
+  if (!e.m) return corto ? "" : `<div class="nrmb"><b>Nivel frente a lo normal</b> Sin comparación. ${NIV_NO[e.no]}</div>`;
+  const t = s.levelT || s.last; if (!t || Date.now() - t > 864e5) return "";
+  const f = soqlTime(t), k = Math.min(364, Math.round((Date.parse(f.slice(0, 10)) - Date.UTC(+f.slice(0, 4), 0, 1)) / 864e5)), [m, lo, hi] = [e.m[k] / 100, e.lo[k] / 100, e.hi[k] / 100];
+  const c = s.level < lo ? ["Más bajo de lo usual", "--nr2"] : s.level > hi ? ["Más alto de lo usual", "--nr4"] : ["Dentro de lo usual", "--nr3"], chip = `<span class="nrm" style="--c:var(${c[1]})">${c[0]}</span>`;
+  if (corto) return `<div class="nrmb"><b>Río:</b> ${fmt(s.level, 2)} m; lo normal en esta fecha es ${fmt(m, 2)} m<br>${chip}</div>`;
+  return `<div class="nrmb"><b>Nivel frente a lo normal</b> ${chip}<div>${fmt(s.level, 2)} m; el promedio en esta fecha es ${fmt(m, 2)} m y lo usual va de ${fmt(lo, 2)} a ${fmt(hi, 2)} m</div>`
+    + `<small>IDEAM 1991–2020, ${e.anios} años, los 15 días alrededor de la fecha. No es un umbral de alerta.</small></div>`;
+}
 const nrmDe = s => NORMAL.ok && !s.davis && !s.vec ? NORMAL.est[s.id] : null;
 const lluviaDudosa = s => !!nrmDe(s)?.duda;
 const nrmNombre = id => { const s = estaciones().find(x => x.id === id); return s ? stName(s.name) : id.replace(/^0+/, ""); };
@@ -93,6 +109,6 @@ function normalHtml(s, corto){
     + `<div>${fmt(e.mm, 0)} mm en ${e.dias} días; lo normal es ${fmt(e.nor, 0)} mm <b>(${fmt(e.pct, 0)} %)</b></div>`
     + `<small>${nrmPeriodo()} · promedio IDEAM 1991–2020${e.ref.de ? ` de la estación ${esc(e.ref.n)} (${esc(e.ref.de)}), a ${String(e.ref.km).replace(".", ",")} km` : ""}</small></div>`;
 }
-return {NORMAL, cargarNormal, nrmCalcular, nrmClase, nrmDe, lluviaDudosa, dudaTexto, normalHtml};
+return {NORMAL, cargarNormal, nrmCalcular, nrmClase, nrmDe, lluviaDudosa, dudaTexto, normalHtml, nivelHtml, cargarNiveles};
 }
 if (typeof module !== "undefined") module.exports = NormalEstaciones;

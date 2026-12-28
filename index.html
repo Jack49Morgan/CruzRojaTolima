@@ -967,7 +967,7 @@ body.sprint #shbar{display:flex} #shbar b{margin-right:auto} #shbar .btn[aria-pr
     Solo aparecen estaciones automáticas con transmisión; las convencionales (como El Silencio 21210260, Ibagué) no publican en tiempo real.
     Estado de las estaciones: “Sin transmisión” (✕) = estación automática activa del IDEAM según su catálogo (hp9r-jxuu) que no tiene ningún dato en las últimas 6 horas antes del dato más reciente;
     “Datos incompletos” = menos de la mitad de los registros de lluvia que la estación típica en la ventana; “Valores dudosos” = humedad fuera de 0–100 % o temperatura fuera de −10 a 45 °C. “Pluviómetro dudoso” (?) = transmite, pero en 30 días marcó menos del 10 % de lo que midieron las estaciones más cercanas; su lluvia no se cuenta (revisión de este tablero, no del IDEAM).
-    Lo normal = promedios 1991–2020 por estación del IDEAM (datos.gov.co, <a href="https://www.datos.gov.co/d/nsz2-kzcq" target="_blank" rel="noopener">nsz2-kzcq</a>).
+    Lo normal = promedios 1991–2020 por estación del IDEAM (datos.gov.co, <a href="https://www.datos.gov.co/d/nsz2-kzcq" target="_blank" rel="noopener">nsz2-kzcq</a>). Nivel normal de los ríos = niveles medios diarios 1991–2020 del IDEAM (<a href="https://datos.ideam.gov.co/" target="_blank" rel="noopener">datos.ideam.gov.co</a>), cálculo de este tablero.
     Los íconos indican qué variables ha reportado cada estación en las últimas 6 horas.
     La ventana se cuenta hacia atrás desde el último dato publicado. Lecturas de temperatura exactamente en 0 °C se descartan como errores de sensor.
     La página consulta la API en vivo cada 15 minutos.
@@ -1589,6 +1589,7 @@ async function load(){
     renderStatus(); renderKpis(); renderMap(); renderTable(); momentoDeNuevo();
     if (SHARE) return;
     loadDry().then(renderKpis);
+    cargarNiveles().then(pintarNormal);
     cargarNormal().then(() => { renderKpis(); renderMap(); renderTable(); pintarNormal(); });
     if (sel && byId[sel]) loadDetail(sel); else if (topRain()) loadDetail(topRain().id);
   } catch (e) {
@@ -1641,7 +1642,7 @@ function alertSummary(){
   }
   return out;
 }
-const {NORMAL, cargarNormal, nrmClase, nrmDe, lluviaDudosa, dudaTexto, normalHtml} = NormalEstaciones({both, DEP, estaciones:() => stations, ultimo:() => latest, soqlTime, tolSt, fmt, esc:x => esc(x), stName:x => stName(x)});   // normal-estaciones.js
+const {NORMAL, cargarNormal, nrmClase, nrmDe, lluviaDudosa, dudaTexto, normalHtml, nivelHtml, cargarNiveles} = NormalEstaciones({both, DEP, estaciones:() => stations, ultimo:() => latest, soqlTime, tolSt, fmt, esc:x => esc(x), stName:x => stName(x)});   // normal-estaciones.js
 const reporting = () => stations.filter(s => s.rain != null && !lluviaDudosa(s));   // stuck gauges are left out
 const topRain = () => reporting().reduce((a,b) => !a || b.rain > a.rain ? b : a, null);
 
@@ -4974,7 +4975,8 @@ const INFO = {
     `<p>Compara la lluvia de los últimos 30 días completos de cada estación con <b>su propio promedio 1991–2020</b>, publicado por el IDEAM (“Normales Climatológicas de Colombia”, datos.gov.co). 100 % = igual a lo normal.</p>
      <p>Categorías del IDEAM: menos de 40 %, muy por debajo de lo normal · 40 a 80 %, por debajo · 80 a 120 %, normal · 120 a 160 %, por encima · más de 160 %, muy por encima.</p>
      <p>El promedio es mensual: cuando los 30 días tocan dos meses, se suma la parte de cada uno según sus días. Solo se comparan los días con al menos el 80 % de los registros, y se necesitan 24 o más.</p>
-     <p>Muchas estaciones automáticas son recientes y el IDEAM no publica un promedio para ellas: ahí aparece “—”. En Puerto Lleras y Piedras de Cobre se usa el de la estación del mismo nombre a menos de 1 km.</p>`],
+     <p>Muchas estaciones automáticas son recientes y el IDEAM no publica un promedio para ellas: ahí aparece “—”. En Puerto Lleras y Piedras de Cobre se usa el de la estación del mismo nombre a menos de 1 km.</p>
+     <p><b>Nivel de los ríos:</b> se compara con los niveles diarios 1991–2020 del IDEAM en los 15 días alrededor de la fecha; “lo usual” deja por fuera el 10 % más bajo y el 10 % más alto. Solo San Pablo, La Mora y El Profundo (río Sumapaz, Cundinamarca) la tienen: en casi todas las demás la referencia de medida cambió con los años. No reemplaza los umbrales de alerta.</p>`],
   umbrales: ["Umbrales de alerta por nivel del río",
     `<p>El IDEAM define, para algunas estaciones de nivel, tres alturas del río: <b>amarilla</b> (estar atentos), <b>naranja</b> (prepararse) y <b>roja</b> (actuar). Están publicados en su sistema de alertas FEWS.</p>
      <p>Los rombos comparan el último nivel publicado con esos umbrales. En el Tolima solo 8 estaciones tienen umbrales. Es un cálculo de esta página: el boletín oficial del IDEAM manda.</p>`],
@@ -5201,7 +5203,7 @@ function openStationPop(s, extra){
     + (s.level != null ? row("Nivel del río", fmt(s.level,2) + " m" + (s.levelT ? `<span class="rtm">${s.levelFews ? "⚡ FEWS · " : ""}${fmtDMY(s.levelT).slice(0, 5)} ${fmtDMY(s.levelT).slice(11)}</span>` : "")) : "")
     + (s.fews?.maxhis != null ? row("Máximo histórico", fmt(s.fews.maxhis,2) + " m") : "")
     + row("Último dato", s.last ? `${fmtDMY(s.last).slice(0, 5)} ${fmtDMY(s.last).slice(11)}` : "sin datos recientes")
-    + `</table><div class="nrmpop">${normalHtml(s, true)}</div>${extra ? `<div class="al">${extra}</div>` : ""}<div class="mu">Gráficas de esta estación más abajo.</div></div>`;
+    + `</table><div class="nrmpop">${normalHtml(s, true) + nivelHtml(s, true)}</div>${extra ? `<div class="al">${extra}</div>` : ""}<div class="mu">Gráficas de esta estación más abajo.</div></div>`;
   L.popup({maxWidth: Math.min(280, innerWidth - 60), autoPanPadding:[12,12]}).setLatLng([s.lat, s.lon]).setContent(html).openOn(map);
   loadDetail(s.id);
 }
@@ -5690,9 +5692,9 @@ document.querySelectorAll("#tbl th [data-k]").forEach(th => th.addEventListener(
 
 // the comparison arrives after the charts (its query is slower): fill the open popup and the station panel
 function pintarNormal(){
-  const s = stations.find(x => x.id === sel), h = s ? normalHtml(s) : "";
+  const s = stations.find(x => x.id === sel), h = s ? normalHtml(s) + nivelHtml(s) : "";
   document.getElementById("dnormal").innerHTML = h;
-  const p = document.querySelector(".leaflet-popup .nrmpop"); if (p && s) p.innerHTML = normalHtml(s, true);
+  const p = document.querySelector(".leaflet-popup .nrmpop"); if (p && s) p.innerHTML = normalHtml(s, true) + nivelHtml(s, true);
 }
 async function loadDetail(id){
   sel = id; renderTable(); if (layer) renderMap();
