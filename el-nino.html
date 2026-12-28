@@ -18,7 +18,7 @@
 <!--
   🌡️ El Niño por municipio. Code and texts: el-nino.js (map, panel), el-nino-calculo.js (maths), era-agua.js (Cortolima water evaluation,
   data/era-cortolima.json, tools/era_cortolima.py). Data (all static files, no login, no Supabase):
-  data/historico-lluvia.json (CHIRPS + ONI, tools/chirps_historico.py), data/el-nino/fldas.json (soil moisture, temperature, tools/fldas.py), data/el-nino/clima.json (NDVI,
+  data/historico-lluvia.json (CHIRPS + ONI, tools/chirps_historico.py), data/el-nino/fldas.json (soil moisture, temperature, tools/fldas.py), data/el-nino/terraclimate.json (water deficit, tools/terraclimate.py), data/el-nino/clima.json (NDVI,
   tools/el_nino.py), data/analisis/abiertos.json (crops and cattle, tools/analisis_abiertos.py), data/historico-eventos.json (UNGRD),
   data/municipios-tolima.json (shapes). Layout and styles follow simulacion-incendio.html.
 -->
@@ -126,7 +126,7 @@ tr.sel td{background:#fff3e6}
 .ley i.q{width:10px;height:10px;vertical-align:-1px}
 #det .cab{display:flex;gap:8px;align-items:baseline;justify-content:space-between}
 #det .cab h2{font-size:18px}
-details summary{cursor:pointer;font-weight:600;padding:4px 0}
+details summary{cursor:pointer;font-weight:600;padding:4px 0}summary h2{display:inline}
 details li{margin:4px 0}
 details ul{padding-left:18px;margin:6px 0;font-size:13px}
 #carga{position:absolute;inset:0;z-index:9;background:var(--noche);color:#fff;display:grid;place-items:center;text-align:center;font-weight:600;padding:20px;transition:opacity .6s}
@@ -190,6 +190,7 @@ details ul{padding-left:18px;margin:6px 0;font-size:13px}
     <section id="intro"></section>
     <section id="rank"></section>
     <section id="agua"></section>
+    <section id="defi"></section>
     <section id="ahora"></section>
     <section id="evs"></section>
     <section id="agro"></section>
@@ -203,9 +204,9 @@ details ul{padding-left:18px;margin:6px 0;font-size:13px}
 <script src="vendor/maplibre-gl-5.24.1/maplibre-gl.js"></script>
 <script src="limites-tolima.js"></script>
 <script src="relieve.js?v=3"></script>
-<script src="el-nino-calculo.js?v=2"></script>
+<script src="el-nino-calculo.js?v=3"></script>
 <script src="era-agua.js?v=1"></script>
 <script src="capas-tablero.js?v=1"></script>
-<script src="el-nino.js?v=7"></script>
+<script src="el-nino.js?v=8"></script>
 </body>
 </html>

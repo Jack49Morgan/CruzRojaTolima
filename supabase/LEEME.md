@@ -331,12 +331,14 @@ Sin este paso el botón muestra el enlace a GitHub para pulsar *Run workflow*. P
 1. Si todavía no existe el secreto `GITHUB_TOKEN_VIENTO`, créelo como dice el paso 3 de 🌬 Viento en el terreno (es el mismo token).
 2. **Edge Functions** > **Deploy a new function** > **Via Editor**. Nombre `actualizar-datos`, pegue [`functions/actualizar-datos/index.ts`](functions/actualizar-datos/index.ts), **Verify JWT activado**, y **Deploy function**.
 
-## 🔗 Pegar enlace (Monitoreo de incendios)
+## 🔗 Pegar enlace (Monitoreo de incendios y Registrar evento)
 
 Trae el texto, el autor, la fecha y las fotos de una publicación de X, Facebook, Instagram o de una noticia, y la agrega a un incendio con su fuente y el enlace. Las fotos se copian a un bucket **público** (`enlaces`) para que no se pierdan si borran la publicación.
 
 1. SQL Editor: correr [`enlaces.sql`](enlaces.sql) (crea el bucket público `enlaces`).
 2. Edge Functions > Deploy a new function > nombre `enlace-publicacion`, pegar `functions/enlace-publicacion/index.ts`, **Verify JWT activado**. No necesita secretos.
+
+En **Registrar evento** (`incidente.html`) usa la misma función: llena la actualización o el evento nuevo para revisarlo antes de guardar, y las fotos quedan como adjuntos **privados** del evento (la copia pública se borra).
 
 Facebook e Instagram a veces solo dejan leer la primera foto y parte del texto (lo que muestran en la vista previa de WhatsApp).
 

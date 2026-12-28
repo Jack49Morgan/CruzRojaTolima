@@ -48,7 +48,8 @@ const Laminas = (() => {
 
   // ---------- fuentes ----------
   const fin = S => "Datos hasta el " + corto(S.fin);
-  const fLugar = (S, c) => VD.est(c) ? `Fuente: estación ${VD.est(c).n} del IDEAM, ${VD.est(c).municipio}, a ${num(VD.est(c).alt)} m de altura (datos.gov.co, sin validar). ${S.k === "lluvia" ? "Lluvia medida" : "Temperatura leída cada hora"}; los días incompletos o dudosos no se usan. ${fin(S)}.`
+  const fLugar = (S, c) => S.k === "deficit" ? `Fuente: TerraClimate 1.1 (Universidad de California en Merced), balance de agua calculado con ERA5, promedio de ${c === "tolima" ? "todo el departamento" : "todo el municipio"}. ${fin(S)}. Un año suelto puede fallar y no sirve para medir si el clima se está secando.`
+    : VD.est(c) ? `Fuente: estación ${VD.est(c).n} del IDEAM, ${VD.est(c).municipio}, a ${num(VD.est(c).alt)} m de altura (datos.gov.co, sin validar). ${S.k === "lluvia" ? "Lluvia medida" : "Temperatura leída cada hora"}; los días incompletos o dudosos no se usan. ${fin(S)}.`
     : c === "perales" ? `Fuente: aeropuerto Perales, GHCN-Daily (NOAA), medido en tierra. Hay años y días sin dato; no se rellenan. ${fin(S)}.`
     : S.k === "lluvia" ? `Fuente: CHIRPS v3 (Climate Hazards Center, UCSB), lluvia estimada con satélite y pluviómetros, promedio de ${c === "tolima" ? "todo el departamento" : "todo el municipio"}. ${fin(S)}.`
       : `Fuente: ERA5-Land (Copernicus, ECMWF), temperatura calculada con observaciones y modelo, promedio de ${c === "tolima" ? "todo el departamento" : "todo el municipio"}. ${fin(S)}.`;
@@ -59,11 +60,11 @@ const Laminas = (() => {
   const ejeAnios = (P, X, a0, a1, y, paso) => { for (let a = Math.ceil(a0 / paso) * paso; a <= a1; a += paso) P.t(a, X(a), y, {s:19, c:P.T.mut, a:"center"}); };
   const ejeMeses = (P, x0, x1, y) => MES3.forEach((m, i) => P.t(m, x0 + (x1 - x0) * (i + .5) / 12, y, {s:19, c:P.T.mut, a:"center"}));
   const sinDatos = m => { const e = new Error(m); e.suave = true; throw e; };
-  const cEscala = (T, k) => rampa(k === "lluvia" ? T.lluvia : T.temp), cDif = (T, k) => rampa(k === "lluvia" ? T.seco : T.calor);
+  const cEscala = (T, k) => rampa(k === "lluvia" ? T.lluvia : T.temp), cDif = (T, k) => rampa(k === "lluvia" ? T.seco : k === "deficit" ? [...T.seco].reverse() : T.calor);
 
   const de47 = n => n === 47 ? "los 47 municipios" : `${n} de los 47 municipios`;
   // cada título dice con palabras qué se midió: la tarde (máxima), la noche (mínima) o el promedio de día y noche (media)
-  const QUE = {lluvia:"Lluvia", media:"Temperatura media de día y noche", max:"Temperatura de las tardes (máxima)", min:"Temperatura de las noches (mínima)"};
+  const QUE = {lluvia:"Lluvia", media:"Temperatura media de día y noche", max:"Temperatura de las tardes (máxima)", min:"Temperatura de las noches (mínima)", deficit:"Déficit hídrico: el agua que les faltó a las plantas"};
   const TUVO = {lluvia:["más lluvia", "menos lluvia"], media:["un promedio de día y noche más cálido", "un promedio de día y noche más frío"], max:["una tarde más calurosa", "una tarde más fresca"], min:["una noche más cálida", "una noche más fría"]};     // [arriba, abajo]
   const DE = {lluvia:["más lluvioso", "más seco"], media:["más cálido (promedio de día y noche)", "más frío (promedio de día y noche)"], max:["de tardes más calurosas", "de tardes más frescas"], min:["de noches más cálidas", "de noches más frías"]};
   const FUE = {media:["El promedio de día y noche fue", "más cálido", "más frío"], max:["Las tardes fueron", "más calurosas", "más frescas"], min:["Las noches fueron", "más cálidas", "más frías"]};
@@ -221,24 +222,27 @@ const Laminas = (() => {
 
   // cada año completo frente al promedio: en grados, o en % si es lluvia
   async function anomalias(o){
-    const S = await VD.serie(o.lugar, o.var), k = o.var, A = VD.porAnio(S, dia(2001, 1, 1), dia(2001, 12, 31)), B = VD.base(S), N = A.filter(q => B.esta(q.a)); if (A.length < (B.propia ? 8 : 15) || N.length < (B.propia ? 8 : 10)) sinDatos(`${May(VD.en(o.lugar))} no tiene suficientes años completos para este estilo.`); const nor = N.reduce((s, q) => s + q.v, 0) / N.length, D = A.map(q => ({a:q.a, v:q.v, d:k === "lluvia" ? (q.v / nor - 1) * 100 : q.v - nor})), O = [...D].sort((x, y) => y.d - x.d), al = O[0], ba = O.at(-1), mit = D.slice(-Math.ceil(D.length / 2))[0].a, rec = O.slice(0, 10).filter(q => q.a >= mit).length, en = VD.en(o.lugar), u = k === "lluvia" ? "%" : "°C", sg = d => (d > 0 ? "+" : "") + num(d, k === "lluvia" ? 0 : 1) + " " + u;
+    const S = await VD.serie(o.lugar, o.var), k = o.var, A = VD.porAnio(S, dia(2001, 1, 1), dia(2001, 12, 31)), B = VD.base(S), N = A.filter(q => B.esta(q.a)); if (A.length < (B.propia ? 8 : 15) || N.length < (B.propia ? 8 : 10)) sinDatos(`${May(VD.en(o.lugar))} no tiene suficientes años completos para este estilo.`); const nor = N.reduce((s, q) => s + q.v, 0) / N.length, D = A.map(q => ({a:q.a, v:q.v, d:k === "lluvia" ? (q.v / nor - 1) * 100 : q.v - nor})), O = [...D].sort((x, y) => y.d - x.d), al = O[0], ba = O.at(-1), mit = D.slice(-Math.ceil(D.length / 2))[0].a, rec = O.slice(0, 10).filter(q => q.a >= mit).length, en = VD.en(o.lugar), u = k === "lluvia" ? "%" : k === "deficit" ? "mm" : "°C", sg = d => (d > 0 ? "+" : "") + num(d, k === "lluvia" || k === "deficit" ? 0 : 1) + " " + u;
     return {S, k, B, nor, D, O, al, ba, mit, rec, en, u, sg}; }
 
+  // el puesto exacto de un año no es seguro con TerraClimate: el título nombra los tres de más déficit, sin orden
+  const tDef = (D, en) => `${lista([...D].sort((x, y) => y.v - x.v).slice(0, 3).map(q => q.a).sort())}, los años en que más agua les faltó a las plantas en ${en}, según TerraClimate`;
+
   // 8 ---------- franjas
-  E.franjas = {pide:[3, 8], n:"Franjas del clima", d:"Una franja por año: más seco o más lluvioso, más frío o más cálido", campos:["fuente", "lugar", "var"], async prep(o){
+  E.franjas = {deficit:true, pide:[3, 8], n:"Franjas del clima", d:"Una franja por año: más seco o más lluvioso, más frío o más cálido", campos:["fuente", "lugar", "var"], async prep(o){
     const {S, k, B, nor, D, al, ba, mit, rec, en, sg} = await anomalias(o);
-    return {titulo:k === "lluvia" ? `${ba.a} fue el año más seco y ${al.a} el más lluvioso en ${en}` : `${rec} de los 10 años ${plural(DE[k][0])} en ${en} son de ${mit} en adelante`, sub:`Una franja por año completo desde ${D[0].a}: ${VARS[k].n.toLowerCase()} frente al promedio ${B.t} (${con(nor, k)}${k === "lluvia" ? " al año" : ""}).`, fuente:fLugar(S, o.lugar), dibuja(P, b){
+    return {titulo:k === "deficit" ? tDef(D, en) : k === "lluvia" ? `${ba.a} fue el año más seco y ${al.a} el más lluvioso en ${en}` : `${rec} de los 10 años ${plural(DE[k][0])} en ${en} son de ${mit} en adelante`, sub:`Una franja por año completo desde ${D[0].a}: ${VARS[k].n.toLowerCase()} frente al promedio ${B.t} (${con(nor, k)}${VARS[k].suma ? " al año" : ""}).${k === "deficit" ? " Café: faltó más agua. Azul: faltó menos." : ""}`, fuente:fLugar(S, o.lugar), dibuja(P, b){
       const {c, T} = P, m = Math.max(...D.map(q => Math.abs(q.d))), r = cDif(T, k), a0 = D[0].a, a1 = D.at(-1).a, w = (P.W) / (a1 - a0 + 1), y0 = b.y0 + 20, y1 = b.y1 - 76; for (const q of D) P.r((q.a - a0) * w, y0, w + .7, y1 - y0, r(.5 + q.d / m / 2)); ejeAnios(P, a => (a - a0 + .5) * w, a0 + 1, a1 - 1, y1 + 30, P.W > 1300 ? 5 : 10);
       const Y = d => (y0 + y1) / 2 - d / m * (y1 - y0) * .4; c.beginPath(); let prev = null; for (const q of D) { const x = (q.a - a0 + .5) * w; prev === q.a - 1 ? c.lineTo(x, Y(q.d)) : c.moveTo(x, Y(q.d)); prev = q.a; } c.lineJoin = "round"; c.strokeStyle = T.bg; c.lineWidth = 9; c.globalAlpha = .55; c.stroke(); c.globalAlpha = 1; c.strokeStyle = T.fuerte; c.lineWidth = 4; c.stroke();
       for (const q of [al, ba]) { const x = (q.a - a0 + .5) * w, a = x < 170 ? "left" : x > P.W - 170 ? "right" : "center", up = q === al; P.o(x, Y(q.d), 8, T.fuerte, T.bg, 3); P.t(`${q.a}  ${sg(q.d)}`, a === "left" ? x - 6 : a === "right" ? x + 6 : x, Y(q.d) + (up ? -22 : 42), {s:27, w:700, a, halo:8}); }
       leyenda(P, b.x0, b.y1 - 6, 460, r, [[0, sg(-m)], [.5, "normal"], [1, sg(m)]], null); }}; }};
 
   // 8b --------- barras sobre y bajo el promedio
-  E.barras = {pide:[3, 8], n:"Barras frente al promedio", d:"Una barra por año: hacia arriba si pasó el promedio, hacia abajo si no llegó", campos:["fuente", "lugar", "var"], async prep(o){
+  E.barras = {deficit:true, pide:[3, 8], n:"Barras frente al promedio", d:"Una barra por año: hacia arriba si pasó el promedio, hacia abajo si no llegó", campos:["fuente", "lugar", "var"], async prep(o){
     const {S, k, B, nor, D, al, ba, mit, en, sg} = await anomalias(o), ll = k === "lluvia", R = D.filter(q => q.a >= mit), ar = R.filter(q => q.d > 0).length, V = VARS[k].n.toLowerCase();
-    return {titulo:ll ? `En ${en} llovió más que el promedio en ${ar} de los últimos ${R.length} años` : `En ${en}, ${FUE[k][0].toLowerCase()} ${FUE[k][1]} de lo normal en ${ar} de los últimos ${R.length} años`, sub:`Cada barra es un año completo: ${ll ? "lluvia total, en % por encima o por debajo d" : V + ", en °C por encima o por debajo d"}el promedio ${B.t} (${con(nor, k)}${ll ? " al año" : ""}).`, fuente:fLugar(S, o.lugar), dibuja(P, b){
+    return {titulo:k === "deficit" ? tDef(D, en) : ll ? `En ${en} llovió más que el promedio en ${ar} de los últimos ${R.length} años` : `En ${en}, ${FUE[k][0].toLowerCase()} ${FUE[k][1]} de lo normal en ${ar} de los últimos ${R.length} años`, sub:`Cada barra es un año completo: ${ll ? "lluvia total, en % por encima o por debajo d" : V + `, en ${k === "deficit" ? "mm" : "°C"} por encima o por debajo d`}el promedio ${B.t} (${con(nor, k)}${VARS[k].suma ? " al año" : ""}).${k === "deficit" ? " Hacia arriba: faltó más agua." : ""}`, fuente:fLugar(S, o.lugar), dibuja(P, b){
       const {T} = P, r = cDif(T, k), a0 = D[0].a, a1 = D.at(-1).a, x0 = b.x0 + 84, w = (b.x1 - x0) / (a1 - a0 + 1), y0 = b.y0 + 34, y1 = b.y1 - 62, tp = Math.max(0, al.d), bj = Math.min(0, ba.d), e = (tp - bj) * .09 || 1, hi = tp + e, lo = bj - e, Y = d => y1 - (d - lo) / (hi - lo) * (y1 - y0), X = a => x0 + (a - a0 + .5) * w;
-      for (const v of marcas(lo, hi, 6)) { P.l(x0, Y(v), b.x1, Y(v)); P.t((v > 0 ? "+" : "") + num(v, ll || hi - lo > 6 ? 0 : 1) + (ll ? " %" : "°"), x0 - 12, Y(v) + 6, {s:20, c:T.mut, a:"right"}); }
+      for (const v of marcas(lo, hi, 6)) { P.l(x0, Y(v), b.x1, Y(v)); P.t((v > 0 ? "+" : "") + num(v, ll || hi - lo > 6 ? 0 : 1) + (ll ? " %" : k === "deficit" ? "" : "°"), x0 - 12, Y(v) + 6, {s:20, c:T.mut, a:"right"}); }
       for (const q of D) { const g = Math.max(1.5, w * .74), y = Math.min(Y(0), Y(q.d)), h = Math.max(1.5, Math.abs(Y(q.d) - Y(0))); P.r(X(q.a) - g / 2, y, g, h, r(q.d > 0 ? .86 : .14), Math.min(4, g / 4, h / 2)); }
       P.l(x0, Y(0), b.x1, Y(0), T.fg, 2.2); ejeAnios(P, X, a0, a1, y1 + 32, a1 - a0 < 25 ? 2 : P.W > 1300 ? 5 : 10);
       for (const q of [al, ba]) { const up = q.d > 0, x = X(q.a), a = x < x0 + 110 ? "left" : x > b.x1 - 110 ? "right" : "center"; P.t(`${q.a}  ${sg(q.d)}`, a === "left" ? x - w / 2 : a === "right" ? x + w / 2 : x, Y(q.d) + (up ? -12 : 30), {s:24, w:700, a, halo:8}); } }}; }};
@@ -343,7 +347,7 @@ const Laminas = (() => {
       let cu = ""; if (c.includes("periodo")) cu = cuando(o.desde, o.hasta).replace(/^(en|el|del|de) /, ""); else if (e === "estaciones") cu = corto(o.fechaest); else if (["reloj", "circulos", "calendario", "carrera", "mosaico"].includes(e)) cu = `${o.anio}`; else if (e !== "emergencias" && c.includes("lugar")) { const S = await VD.serie(l, k); cu = `${partes(S.ini).a} a ${partes(S.fin).a}`; }
       L.que = [que, donde, cu].filter(Boolean).join("  ·  "); }
     // la temperatura de una zona es un promedio: que nadie la lea como la de un sitio
-    const ca = E[o.estilo].campos, temp = o.estilo === "reloj" || (ca.includes("var") && o.var !== "lluvia"), z = ca.includes("lugares") ? o.lugares.filter(c => !VD.medido(c)) : ca.includes("lugar") ? [o.lugar].filter(c => !VD.medido(c)) : [];
+    const ca = E[o.estilo].campos, temp = o.estilo === "reloj" || (ca.includes("var") && !["lluvia", "deficit"].includes(o.var)), z = ca.includes("lugares") ? o.lugares.filter(c => !VD.medido(c)) : ca.includes("lugar") ? [o.lugar].filter(c => !VD.medido(c)) : [];
     if (temp && z.length) L.sub += ` ${z.length > 1 ? "Son promedios de todo el municipio" : ca.includes("lugares") && o.lugares.length > 1 ? `${May(VD.en(z[0]))} es un promedio de toda la zona, montañas incluidas` : z[0] === "tolima" ? "Es el promedio de todo el departamento, montañas incluidas" : `Es el promedio de todo ${VD.nombre(z[0])}, montañas incluidas`}: en las zonas bajas hace más calor.`; return L; }
   // dibuja la lámina en el canvas a la escala pedida (2 = descarga)
   async function pinta(cv, L, o, esc){ const [W, H] = FORMATOS[o.formato], c = cv.getContext("2d"); cv.width = Math.round(W * esc); cv.height = Math.round(H * esc); c.setTransform(esc, 0, 0, esc, 0, 0); const P = pincel(c, W, H, TEMAS[o.tema]), b = marco(P, {que:L.que, titulo:o.titulo || L.titulo, sub:o.sub || L.sub, fuente:L.fuente}, await emblema()); L.dibuja(P, b, esc); }

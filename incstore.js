@@ -35,7 +35,7 @@ const INC_MAX_MB = 50;
 // administrator has them until they are turned on for an account (Jack 2026-12-24). A new trial page = one key here, one in permisos.sql
 // (permisos_cambiar), one line in permisos.html, its menu button (index.html, EN_PRUEBA) and acceso.js in the page.
 const INC_EN_PRUEBA = new Set(["simulacion", "aguas", "nino", "machin", "sismos", "ubicar", "pronosticos", "calor", "vivo", "ortofotos", "lluvia", "situacion", "datos"]);
-const INC_VERSION = 42;   // bump with each change to the incident pages, so phones load the new page instead of a cached copy   // Supabase free plan: 50 MB per file
+const INC_VERSION = 43;   // bump with each change to the incident pages, so phones load the new page instead of a cached copy   // Supabase free plan: 50 MB per file
 
 // Common interface (both stores):
 //   remote, ready(), user(), handle(), setHandle(name), signIn(email, pw), signOut(), onAuth(fn), sendAlert({title, body, url, tag}), smsInfo(), sendSms({texto, prueba}), smsStatus(jobId)
@@ -93,6 +93,9 @@ const IncUtil = {
   // "Respuesta Cruz Roja: Sí — …" line, or "" when not answered
   respCR: inc => inc?.respcr === "si" ? "Respuesta Cruz Roja: Sí" + (inc.respcrdesc ? " — " + inc.respcrdesc : "") : inc?.respcr === "no" ? "Respuesta Cruz Roja: No" : "",
   esc: s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])),
+  // escaped text with its web addresses as links
+  conEnlaces: s => String(s ?? "").split(/(https?:\/\/[^\s<>"]*[^\s<>".,;:!?)\]])/i).map((x, i) => i % 2
+    ? `<a href="${IncUtil.esc(x)}" target="_blank" rel="noopener">${IncUtil.esc(x.length > 60 ? IncUtil.sitio(x) + "/…" : x)}</a>` : IncUtil.esc(x)).join(""),
   // "hace 5 min", "hace 3 h", else a Colombian date and time
   ago: iso => { if (!iso) return ""; const d = new Date(iso), s = (Date.now() - d) / 1000;
     if (s < 60) return "hace un momento"; if (s < 3600) return `hace ${Math.round(s / 60)} min`;

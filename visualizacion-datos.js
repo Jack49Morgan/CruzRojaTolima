@@ -16,7 +16,9 @@ const VD = (() => {
     lluvia:{n:"Lluvia", u:"mm", suma:true, d:0, mas:"más lluvioso", menos:"más seco", capa:0},
     media:{n:"Temperatura media", u:"°C", d:1, mas:"más cálido", menos:"más frío", capa:0},
     max:{n:"Temperatura máxima", u:"°C", d:1, mas:"más caluroso", menos:"con la máxima más baja", capa:1},
-    min:{n:"Temperatura mínima", u:"°C", d:1, mas:"con la mínima más alta", menos:"con la mínima más fría", capa:2}};
+    min:{n:"Temperatura mínima", u:"°C", d:1, mas:"con la mínima más alta", menos:"con la mínima más fría", capa:2},
+    // TerraClimate: un total por mes, solo de zonas y solo en los estilos que comparan años (deficit:true en visualizacion-dibujos.js)
+    deficit:{n:"Déficit hídrico", u:"mm", suma:true, d:0, mas:"con más déficit hídrico", menos:"con menos déficit hídrico"}};
   const con = (v, k, signo) => `${signo && v > 0 ? "+" : ""}${num(v, k === "lluvia" && Math.abs(v) < 10 ? 1 : VARS[k].d)} ${VARS[k].u}`;
 
   let I = null; const cache = new Map();
@@ -38,8 +40,10 @@ const VD = (() => {
   const en = c => c === "tolima" ? "el Tolima" : c === "perales" ? "el aeropuerto Perales" : est(c) ? `la estación ${est(c).n} (${est(c).municipio.replace(/ \(.*/, "")})` : nombre(c);
   // la zona calculada donde queda un sitio medido
   const zonaDe = c => c === "perales" ? "ibague" : est(c) ? I.lugares.find(l => l[0] === est(c).municipio)?.[1] || "tolima" : c;
+  // el total del mes se reparte por igual entre sus días para usar las mismas cuentas; solo se muestran años completos
+  const deficit = c => una(`s/${c}/deficit`, async () => { const q = await json("data/el-nino/terraclimate.json"), m = q.mun[nombre(c)].def, a0 = +q.inicio.slice(0, 4), v = []; m.forEach((x, i) => { const n = diasMes(a0 + Math.floor(i / 12), i % 12 + 1); for (let d = 0; d < n; d++) v.push(x === null ? NaN : x / n); }); const ini = dia(a0, 1, 1); return {ini, fin:ini + v.length - 1, v:new Float32Array(v), hay:v.filter(x => !isNaN(x)).length, c, k:"deficit"}; });
   async function serie(c, k){
-    await indice(); const e = c === "perales" ? I.perales : est(c), ini = deISO(e ? e.inicio : I.inicio), n = c === "perales" ? e.n : e ? e.n_dias : I.n;
+    await indice(); if (k === "deficit") return deficit(zonaDe(c)); const e = c === "perales" ? I.perales : est(c), ini = deISO(e ? e.inicio : I.inicio), n = c === "perales" ? e.n : e ? e.n_dias : I.n;
     return una(`s/${c}/${k}`, async () => { const q = await abre(c === "perales" ? "perales" : e ? "estacion/" + c.slice(1) : "lugar/" + c); let v = reales(q, ["lluvia", "media", "max", "min"].indexOf(k) * n, n), z = n; while (z && isNaN(v[z - 1])) z--; let a = 0; while (a < z && isNaN(v[a])) a++;
       v = v.slice(a, z); let hay = 0; for (const x of v) if (!isNaN(x)) hay++; if (!hay) { const x = new Error(`${en(c)[0].toUpperCase() + en(c).slice(1)} no mide ${k === "lluvia" ? "lluvia" : "temperatura"}.`); x.suave = true; throw x; } return {ini:ini + a, fin:ini + z - 1, v, hay, c, k}; }); }
   const val = (S, n) => n < S.ini || n > S.fin ? NaN : S.v[n - S.ini];

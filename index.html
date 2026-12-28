@@ -1021,7 +1021,7 @@ const fmtPeople = n => n == null ? "sin dato" : n < 10 ? "menos de 10" : "~" + (
   </form>
 </dialog>
 <script src="vendor/supabase-2.118.0.min.js"></script>
-<script src="incstore.js?v=48"></script>
+<script src="incstore.js?v=49"></script>
 <script src="sgc-sismos.js?v=1"></script>
 <script src="relieve.js?v=3"></script>
 <script src="wa.js?v=1"></script>
@@ -1180,7 +1180,7 @@ function initIncidents(map, ctrl){
       const upThumbs = u => { const t = items.map((x, i) => x.upd === u.id ? thumb(x, i, "incth sm") : "").join(""); return t ? `<span class="uth">${t}</span>` : ""; };
       const iu = upsBy[inc.id] || [], last = iu[0];
       const upItem = u => `<li><time datetime="${escI(u.creado)}" title="${escI(IncUtil.when(u.creado))}">${escI(IncUtil.hora(u.creado))}</time>
-        <span class="ut">${u.texto ? escI(u.texto) : u.estado ? "Estado: " + escI(INC_ESTADOS[u.estado] || u.estado) : u.afectados ? escI(IncUtil.afect(u.afectados)) : ""}</span>
+        <span class="ut">${u.texto ? IncUtil.conEnlaces(u.texto) : u.estado ? "Estado: " + escI(INC_ESTADOS[u.estado] || u.estado) : u.afectados ? escI(IncUtil.afect(u.afectados)) : ""}</span>
         ${u.autor || (u.texto && (u.estado || u.afectados)) ? `<span class="um">${[u.autor ? escI(IncUtil.autor(u.autor)) : "", u.texto && u.estado ? escI(INC_ESTADOS[u.estado] || u.estado) : "", u.texto && u.afectados ? escI(IncUtil.afect(u.afectados)) : ""].filter(Boolean).join(" · ")}</span>` : ""}${upThumbs(u)}</li>`;
       byId[inc.id] = {inc, items, ups:iu};
       // map: boundary, then a pin at the chosen point or the middle of the boundary
@@ -1203,7 +1203,7 @@ function initIncidents(map, ctrl){
         ${inc.practica ? `<div class="pracbar">🧪 PRÁCTICA · solo equipo</div>` : ""}<div class="inchead"><h3>${escI(inc.titulo)}</h3><span class="incst st-${escI(inc.estado)}">${escI(INC_ESTADOS[inc.estado] || inc.estado)}</span></div>
         <div class="sub"><b class="inctype">${escI(tname)}</b> · ${escI(inc.municipio)}${inc.lugar ? " · " + escI(inc.lugar) : ""}<br>${escI(IncUtil.fechaEv(inc))}${IncUtil.registra(inc) ? ` · ${escI(IncUtil.registra(inc))}` : ""}</div>
         ${aff.length ? `<div class="incemo">${aff.map(a => `<span title="${escI(a.t)}${a.n != null ? ": " + a.n : ""}">${a.e}${a.n != null ? `<b>${a.n}</b>` : ""}</span>`).join("")}</div>` : ""}
-        ${inc.descripcion ? `<p class="incdesc">${escI(inc.descripcion)}</p>` : ""}
+        ${inc.descripcion ? `<p class="incdesc">${IncUtil.conEnlaces(inc.descripcion)}</p>` : ""}
         <div class="incmore"${open ? "" : " hidden"}>
           ${IncUtil.impacto(inc).length || inc.respcr ? `<div class="incimp">${IncUtil.impacto(inc).map(t => `<span class="incst st-imp">${escI(t)}</span>`).join("")}${inc.respcr ? `<span class="incst ${inc.respcr === "si" ? "st-activo" : "st-cerrado"}">Respuesta Cruz Roja: ${inc.respcr === "si" ? "Sí" : "No"}</span>` : ""}</div>${inc.respcr === "si" && inc.respcrdesc ? `<div class="sub"><b>Respuesta Cruz Roja:</b> ${escI(inc.respcrdesc)}</div>` : ""}` : ""}
           ${IncUtil.noticias(inc).length ? `<div class="sub">📰 Fuente: ${IncUtil.noticias(inc).map(u => `<a href="${escI(u)}" target="_blank" rel="noopener">${escI(IncUtil.sitio(u))} ↗</a>`).join(" · ")}</div>` : ""}
