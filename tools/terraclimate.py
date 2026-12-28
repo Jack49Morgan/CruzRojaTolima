@@ -5,8 +5,12 @@ TerraClimate v1.1 (Universidad de California en Merced; Abatzoglou y otros, 2018
 promedio 1981-2010 de CHELSA 2.1 con los cambios de mes a mes de ERA5. Licencia CC BY 4.0. Sale una vez al año, así que no sirve para
 ver la sequía en curso.
   def   déficit hídrico: agua que las plantas pedían y el suelo no tenía (evapotranspiración de referencia menos la real), mm
-  pdsi  índice de sequía de Palmer: negativo es seco, −2 moderada, −3 severa, −4 extrema
-  ppt   lluvia, mm (solo para revisarlo contra CHIRPS)
+
+Revisión del 28 de diciembre de 2026 (1981-2025). La lluvia de TerraClimate sigue poco a la medida: correlación mediana de las diferencias
+mensuales con 10 estaciones, 0,37, contra 0,72 de CHIRPS; desde 2013 la da más seca que CHIRPS. Por eso no se usan su lluvia ni su
+índice de Palmer (−2 en promedio desde 2000, aun en años de La Niña). El déficit se revisó rehaciendo el balance con la lluvia de CHIRPS: el orden de los
+municipios con El Niño sale casi igual (correlación de rangos 0,90) y el total de cada año se parece (0,77 en el Tolima), pero un mes o un evento
+suelto puede fallar. Tampoco sirve para medir tendencias: así lo dicen los autores.
 
 El servidor recorta la caja del Tolima (OPeNDAP), por décadas. Si no hay meses nuevos no se baja nada. Cuando sale un año se vuelve a leer toda la
 serie: los autores piden no mezclar versiones.
@@ -22,7 +26,7 @@ RAIZ = Path(__file__).resolve().parent.parent
 SAL = RAIZ / "data/el-nino/terraclimate.json"
 SERV = ["http://thredds.northwestknowledge.net:8080", "https://tds-proxy.nkn.uidaho.edu"]
 RUTA = "/thredds/dodsC/agg_terraclimate_{}_1950_CurrentYear_GLOBE.nc"
-VARS = {"def": ("def", 1), "pdsi": ("PDSI", 1), "ppt": ("ppt", 0), "pet": ("pet", 1), "soil": ("soil", 1)}          # clave: nombre en el servidor, decimales
+VARS = {"def": ("def", 1)}          # clave: nombre en el servidor, decimales
 INI = 1950
 UA = {"User-Agent": "sat-tolima-dashboard (GitHub Actions)"}
 
@@ -73,12 +77,8 @@ def main():
     out = {q: {k: [None if np.isnan(z) else round(float(z), d) if d else round(float(z)) for z in media(G[k], p)] for k, (_, d) in VARS.items()} for q, p in W.items()}
     SAL.write_text(json.dumps({"fuente": "TerraClimate v1.1 (Universidad de California en Merced), 1/30°; promedios de CHELSA 2.1 y cambios de mes a mes de ERA5. Licencia CC BY 4.0",
         "doi": "10.5281/zenodo.23961197", "actualizado": f"{dt.datetime.now(dt.timezone.utc):%Y-%m-%dT%H:%MZ}", "inicio": f"{INI}-01", "fin": fin,
-        "unidades": {"def": "mm por mes", "pdsi": "índice de Palmer, sin unidad", "ppt": "mm por mes"}, "mun": out}, ensure_ascii=False, separators=(",", ":")))
+        "unidades": {"def": "mm por mes"}, "mun": out}, ensure_ascii=False, separators=(",", ":")))
     print(fin, {k: a.shape for k, a in G.items()}, SAL.stat().st_size)
-    if "--puntos" in sys.argv:      # PRUEBA
-        E = json.loads((RAIZ / "data/visualizacion/indice.json").read_text())["estaciones"] + [{"c": "perales", "lat": 4.422, "lon": -75.133}]
-        P = {q["c"]: [round(float(z), 1) for z in G["ppt"][:, np.abs(lat[y] - q["lat"]).argmin(), np.abs(lon[x] - q["lon"]).argmin()]] for q in E}
-        (RAIZ / "data/el-nino/_puntos.json").write_text(json.dumps(P))
 
 
 if __name__ == "__main__": main()
