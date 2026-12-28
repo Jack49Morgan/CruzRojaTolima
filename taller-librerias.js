@@ -3,7 +3,8 @@ self.TALLER_LIBRERIAS = {
   first:"pandas",
   no:"Most libraries written only in Python can be added. Those with parts written for a computer can't, unless somebody has prepared them for browsers. PyTorch and TensorFlow, for example, don't work here. Some can be added and still fail when you use them, because they need another program on the computer.",
   files:[["rain-montezuma.csv", "Rain of each day of November 2026, Montezuma station, Ibagué (columns date, mm)"], ["rain-tolima.csv", "Average rain of Tolima, each day since 1981 (date, mm)"], ["temp-tolima.csv", "Average temperature of Tolima, each day since 1981 (date, temp)"],
-    ["rain-grid.nc", "Rain of each month of 2026 in squares of 5.5 km (month, lat, lon)"], ["municipios.geojson", "The 47 municipios with their rain of November 2026 (name, rain_nov)"]],
+    ["rain-grid.nc", "Rain of each month of 2026 in squares of 5.5 km (month, lat, lon)"], ["municipios.geojson", "The 47 municipios with their rain of November 2026 (name, rain_nov)"],
+    ["tree-cover.nc", "Tree cover of Tolima in % of each square of 280 m: in 2000, and the same without what was lost by 2025 (cover_2000, cover_left, lat, lon)"], ["rivers-tolima.geojson", "Streams that drain 2 km² or more (name, basin, km2)"]],
   groups:[
     ["The three basic ones", [
       {n:"pandas", t:"tables", d:"Like Excel, but written. It reads files, filters, groups and adds up. Almost every graph starts here.", code:`import pandas as pd
