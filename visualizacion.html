@@ -33,7 +33,7 @@ main{max-width:1500px;margin:0 auto;padding:12px;display:grid;grid-template-colu
 .hoja.espera canvas{opacity:.45}
 #aviso{position:absolute;inset:auto 0 0;margin:auto;top:0;height:fit-content;width:min(92%,460px);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;text-align:center;box-shadow:0 6px 24px #0003}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;display:grid;gap:12px;position:sticky;top:72px;max-height:calc(100dvh - 84px);overflow:auto}
-.panel h2{font-size:17px;margin:0}.panel h2+p{margin:-8px 0 0;color:var(--muted);font-size:14px}
+.panel h2{font-size:17px;margin:0}.panel h2 button{font:inherit;color:inherit;background:none;border:0;padding:0;width:100%;min-height:32px;display:flex;justify-content:space-between;align-items:center;text-align:left;cursor:pointer}.panel h2 button::after{content:"▴";color:var(--muted)}.panel.plegado h2 button::after{content:"▾"}.panel.plegado>:not(h2,.fin),.panel.plegado .fin>:not(.pri){display:none}.panel h2+p{margin:-8px 0 0;color:var(--muted);font-size:14px}
 .c{display:grid;gap:4px;font-size:13.5px;font-weight:600;border:0;margin:0;padding:0;min-width:0}.c legend{padding:0 0 4px}
 .c .chico{font-weight:400;color:var(--muted);font-size:13px}
 input,select,textarea{font:inherit;font-size:15px;font-weight:400;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 9px;width:100%;min-width:0}
@@ -66,6 +66,6 @@ details summary{cursor:pointer;font-weight:600;font-size:14px}details>*+*{margin
 <script src="visualizacion-datos.js?v=1"></script>
 <script src="visualizacion-relieve.js?v=1"></script>
 <script src="visualizacion-dibujos.js?v=1"></script>
-<script src="visualizacion.js?v=1"></script>
+<script src="visualizacion.js?v=2"></script>
 </body>
 </html>
