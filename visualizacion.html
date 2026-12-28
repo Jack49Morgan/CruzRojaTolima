@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="copyright" content="© 2026 Cruz Roja Colombiana, Seccional Tolima. Todos los derechos reservados.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Visualización de datos · SAT Tolima</title>
+<meta name="theme-color" content="#c8102e">
+<meta name="robots" content="noindex">
+<script src="acceso.js?v=4" data-pagina="datos" data-nombre="Visualización de datos"></script>
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@600;700&display=swap">
+<script src="vendor/supabase-2.118.0.min.js"></script>
+<script src="incstore.js?v=48"></script>
+<style>
+:root{--bg:#eef1f4;--panel:#fff;--fg:#142033;--muted:#55627a;--line:#d5dbe4;--red:#c8102e;--navy:#0b2a5b;--sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
+@media (prefers-color-scheme:dark){:root{--bg:#0f141d;--panel:#182030;--fg:#e8ecf4;--muted:#a0abbe;--line:#2d384b;--navy:#8fb0e8;color-scheme:dark}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 var(--sans)}
+header{background:var(--red);color:#fff;padding:max(8px,env(safe-area-inset-top)) 12px 8px;display:flex;gap:10px;align-items:center;position:sticky;top:0;z-index:10}
+header .t{flex:1;min-width:0}header h1{margin:0;font-size:17px;font-weight:600}header .sub{font-size:12.5px}
+.btn{font:inherit;font-size:15px;font-weight:600;border:1px solid var(--line);background:var(--panel);color:var(--fg);border-radius:8px;padding:9px 14px;cursor:pointer;text-decoration:none}
+.btn.pri{background:var(--red);border-color:var(--red);color:#fff}.btn:disabled{opacity:.55;cursor:default}
+main{max-width:1500px;margin:0 auto;padding:12px;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px;align-items:start}
+.estilos{grid-column:1/-1;display:flex;align-items:flex-start;gap:8px;overflow-x:auto;padding:2px 2px 8px;scroll-snap-type:x proximity;overscroll-behavior-x:contain}
+.estilos button{flex:0 0 112px;scroll-snap-align:start;font:inherit;font-size:13px;line-height:1.25;color:var(--fg);background:none;border:0;padding:0;text-align:left;cursor:pointer}
+.estilos img{display:block;width:112px;height:112px;object-fit:cover;border-radius:8px;background:#0a0f1b;margin-bottom:5px}
+.estilos button[aria-pressed=true] img{outline:3px solid var(--red);outline-offset:-1px}.estilos button[aria-pressed=true]{font-weight:600}
+.hoja{position:relative;display:grid;place-items:center;min-height:320px}
+.hoja canvas{display:block;max-width:100%;max-height:calc(100dvh - 90px);border-radius:6px;box-shadow:0 1px 3px #0003,0 10px 34px #0002}
+.hoja canvas.gira{cursor:grab;touch-action:pan-y}.hoja canvas.gira:active{cursor:grabbing}
+.hoja.espera canvas{opacity:.45}
+#aviso{position:absolute;inset:auto 0 0;margin:auto;top:0;height:fit-content;width:min(92%,460px);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;text-align:center;box-shadow:0 6px 24px #0003}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;display:grid;gap:12px;position:sticky;top:72px;max-height:calc(100dvh - 84px);overflow:auto}
+.panel h2{font-size:17px;margin:0}.panel h2+p{margin:-8px 0 0;color:var(--muted);font-size:14px}
+.c{display:grid;gap:4px;font-size:13.5px;font-weight:600;border:0;margin:0;padding:0;min-width:0}.c legend{padding:0 0 4px}
+.c .chico{font-weight:400;color:var(--muted);font-size:13px}
+input,select,textarea{font:inherit;font-size:15px;font-weight:400;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 9px;width:100%;min-width:0}
+textarea{resize:vertical}
+.op{display:flex;flex-wrap:wrap;gap:6px}.op button{font:inherit;font-size:14px;padding:7px 11px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--fg);cursor:pointer}
+.op button[aria-pressed=true]{background:#0b2a5b;border-color:#0b2a5b;color:#fff}
+.dos{display:grid;grid-template-columns:1fr 1fr;gap:8px}.lug{display:grid;gap:6px}
+.fin{display:grid;gap:8px;border-top:1px solid var(--line);padding-top:12px}.fin .pri{padding:12px;font-size:16px}
+details summary{cursor:pointer;font-weight:600;font-size:14px}details>*+*{margin-top:8px}
+.notas{grid-column:1/-1;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;font-size:14px}.notas p{max-width:80ch;margin:8px 0}
+@media (max-width:900px){main{grid-template-columns:minmax(0,1fr)}.panel{position:static;max-height:none}.hoja canvas{max-height:none}.op button{min-height:42px}.estilos{margin-right:-12px}}
+@media (prefers-reduced-motion:no-preference){.hoja canvas{transition:opacity .15s}}
+</style>
+<link rel="stylesheet" href="barra.css?v=1">
+</head>
+<body>
+<header><div class="t"><h1>🎨 Visualización de datos</h1><div class="sub">Lluvia, temperatura y emergencias del Tolima en láminas para compartir · en prueba</div></div><a class="btn" href="index.html">← Tablero</a></header>
+<main>
+  <div class="estilos" id="estilos" role="group" aria-label="Forma de ver los datos"></div>
+  <div class="hoja" id="hoja"><canvas id="cv" role="img" aria-label="Lámina" width="1200" height="1500"></canvas><div id="aviso" role="status">Leyendo los datos…</div></div>
+  <div class="panel" id="panel"></div>
+  <details class="notas"><summary>De dónde salen los datos y qué tan seguros son</summary>
+    <p><b>Lluvia desde 1981.</b> CHIRPS v3, del Climate Hazards Center (Universidad de California). Combina satélite y pluviómetros en celdas de 5,5 km. El total de cada cinco días se reparte entre los días con otro modelo, así que un mes o un año es más seguro que un día suelto. No es el dato oficial del IDEAM.</p>
+    <p><b>Temperatura desde 1981.</b> ERA5-Land, del programa europeo Copernicus. Es un cálculo con observaciones y modelo en celdas de 11 km. En municipios con mucha montaña es el promedio de zonas altas y bajas, no la temperatura del casco urbano. En la sequía de 2026 se quedó corto frente a las estaciones.</p>
+    <p><b>Aeropuerto Perales.</b> Medido en tierra desde 1973 y publicado por NOAA. Faltan años completos y muchos días.</p>
+    <p><b>Hora por hora.</b> Estaciones automáticas del IDEAM en datos.gov.co, sin validar, desde el 1 de noviembre de 2026.</p>
+    <p><b>Lo normal</b> es siempre el promedio de 1991 a 2020. Los días sin dato no se rellenan. La lluvia y la temperatura se actualizan una vez al mes.</p></details>
+</main>
+<script src="relieve.js"></script>
+<script src="visualizacion-datos.js?v=1"></script>
+<script src="visualizacion-relieve.js?v=1"></script>
+<script src="visualizacion-dibujos.js?v=1"></script>
+<script src="visualizacion.js?v=1"></script>
+</body>
+</html>
