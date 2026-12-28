@@ -2,7 +2,7 @@
 // Python is Pyodide (CPython compiled to WebAssembly), downloaded from jsDelivr the first time something is run and kept by the browser.
 // Messages in: {id, code, extras, base} runs code; {id, add, extras, base} adds a library. Out: {id, status} while working, then {id, done:{...}}.
 const VERSION = "314.0.8", CDN = `https://cdn.jsdelivr.net/pyodide/v${VERSION}/full/`;
-const FILES = ["rain-montezuma.csv", "rain-tolima.csv", "temp-tolima.csv", "rain-grid.nc", "municipios.geojson"];
+const FILES = ["rain-montezuma.csv", "rain-tolima.csv", "temp-tolima.csv", "rain-grid.nc", "tree-cover.nc", "rivers-tolima.geojson", "municipios.geojson"];
 // libraries that are not part of Pyodide but install from PyPI; the key is the name used in "import"
 const FROM_PYPI = {seaborn:"seaborn", plotly:"plotly", folium:"folium", metpy:"metpy", h5netcdf:"h5netcdf"};
 

@@ -177,4 +177,138 @@ ax.set_ylim(-6, 6)""")], "text": "The data is the same, but now it looks as if n
     {"label": "Use one colour", "edits": [("""np.where(difference > 0, "#d65a4a", "#4389d8")""", """np.where(difference > 0, "#a3adbf", "#a3adbf")""")], "text": "It is still correct, but slower to read. Compare how long you need to find the warm years. Colour is worth using when it answers the main question of the graph."}],
    "challenge": {"ask": "Make the same graph for rain. Rain is added up, not averaged, and the difference is better in %.", "hint": "The file is `rain-tolima.csv` and its column is `mm`. For the percentage: divide by the normal, subtract 1 and multiply by 100. Change the red and blue too: does more rain look red to you?",
      "edits": [("temp-tolima.csv", "rain-tolima.csv"), ("""["temp"].mean()""", """["mm"].sum()"""), ("difference = yearly - normal", "difference = (yearly / normal - 1) * 100"), ("\"°C\")", "\"mm a year\")"), ("\"#d65a4a\", \"#4389d8\"", "\"#74e0ee\", \"#f0a24a\""), ("{x:+.1f}°", "{x:+.0f} %"), ("(0.03 if up else -0.03)", "(1 if up else -1)"), ("{value:+.1f} °C", "{value:+.0f} %"), ("Average temperature of all", "Rain in all"), ("ERA5-Land (Copernicus, ECMWF)", "CHIRPS v3 (Climate Hazards Center, UCSB)")], "text": "Now 2015 stands out as the driest year (-32 %) and 2022 as the wettest (+39 %). More rain is in blue-green and less in orange, because that is what most people expect. Red for «more rain» would be confusing."}},
+  {"id": "forest", "title": "A forest map", "sub": "Like the map of South American forests you sent, for Tolima.",
+   "data": "How much of the ground was under trees in the **year 2000**, measured from satellite pictures by Hansen and others (2013), the same source as the map you sent. Trees means plants taller than 5 m, so plantations and shade trees count too. The file has squares of about 280 m. The first Run downloads about 55 MB, because maps need more libraries; reading the steps doesn't.", "steps": [
+    {"title": "Bring the tools and the towns", "code": """
+import geopandas as gpd
+import matplotlib.pyplot as plt
+import numpy as np
+import shapely
+import xarray as xr
+
+towns = gpd.read_file("municipios.geojson")
+tolima = towns.union_all()
+print(len(towns), "towns joined into one", tolima.geom_type)
+""", "text": "Two new tools carry the map. **geopandas** reads shapes, such as the border of a town. **xarray** reads grids, such as a satellite picture.\n\nThis step reads the 47 towns and joins them into one shape, the outline of Tolima. Almost every map is this pair: a grid and a shape."},
+    {"title": "Open the grid", "code": """
+grid = xr.open_dataset("tree-cover.nc")
+cover = grid["cover_2000"]
+print(cover.shape)
+print(cover.sel(lat=4.44, lon=-75.24, method="nearest").item(), "% in the centre of Ibagué")
+""", "text": "A grid is a table where the rows are latitudes and the columns are longitudes. This one has 1,020 rows and 690 columns, about 700,000 numbers from 0 to 100.\n\n`sel` asks for the number at one place. There are no colours yet, only numbers."},
+    {"title": "Look at it raw", "code": """
+fig, ax = plt.subplots(figsize=(8, 10), facecolor="black")
+picture = ax.pcolormesh(cover.lon, cover.lat, cover,
+                        cmap="viridis", vmin=0, vmax=100)
+""", "text": "`pcolormesh` paints one small square per number. **viridis** is the list of colours of the map you sent: 0 is purple, 100 is yellow.\n\nThat is already most of the map. What is left is deciding what to take away. Notice that the data is a rectangle and doesn't know where Tolima is."},
+    {"title": "Cut out the shape of Tolima", "code": """
+lon, lat = np.meshgrid(cover.lon, cover.lat)
+inside = shapely.contains_xy(tolima, lon, lat)
+cover = cover.where(inside)
+picture.set_array(cover)
+ax.set_facecolor("black")
+print("Average inside Tolima:", round(cover.mean().item()), "%")
+""", "text": "`contains_xy` asks every square the same question: are you inside Tolima? `where` keeps the yes and empties the no. Empty squares aren't painted, so the black behind them shows.\n\nThis is the trick behind the glowing silhouette. Nobody drew that border: it is where the data stops."},
+    {"title": "Take away everything else", "code": """
+ax.set_axis_off()
+ax.set_aspect("equal")
+ax.set_position([0.02, 0.02, 0.96, 0.96])
+""", "text": "No axes, no box, no numbers. People recognise Tolima by its shape, so the coordinates add nothing here.\n\n`set_aspect(\"equal\")` gives a degree the same size in both directions, so Tolima isn't stretched. `set_position` lets the map fill the sheet: left, bottom, width and height, from 0 to 1."},
+    {"title": "Add a thin colour bar", "code": """
+bar = fig.add_axes([0.62, 0.085, 0.32, 0.010])
+fig.colorbar(picture, cax=bar, orientation="horizontal",
+             ticks=[0, 25, 50, 75, 100], format="{x:.0f}%")
+bar.tick_params(colors="white", labelsize=9, length=0)
+bar.spines[:].set_visible(False)
+""", "text": "A colour means nothing until something says what it is worth. `add_axes` makes a tiny second graph just for the bar, in the empty corner.\n\nThe picture you sent does the same: a thin bar and five numbers. Enough to read it, and small enough not to compete with the map."},
+    {"title": "Title and source", "code": """
+fig.text(0.62, 0.152, "Tolima Forests", color="white",
+         fontsize=22, family="serif")
+fig.text(0.62, 0.105, "Percentage of the ground\\nunder trees, year 2000",
+         color="white", fontsize=10, family="serif", linespacing=1.4)
+fig.text(0.62, 0.025, "Source: Hansen et al. 2013\\n(University of Maryland)",
+         color="#9a9a9a", fontsize=8, family="serif", linespacing=1.4)
+""", "text": "One big line, one line that says what was measured and when, and a small grey one with the source. Three sizes, so the eye knows the order.\n\nThe year matters: this is the forest of 2000, not of today. Try the map up to 2025 below."}],
+   "tries": [
+    {"label": "Leave out the cut", "edits": [("cover = cover.where(inside)\n", "")], "text": "The mountains continue into the neighbouring departments and Tolima disappears. The average changes too, because it now counts squares outside. One line of code made the silhouette."},
+    {"label": "Change to a rainbow", "trap": True, "edits": [("cmap=\"viridis\"", "cmap=\"jet\"")], "text": "It is brighter, but the rainbow invents borders: the bands of light blue and yellow jump out in the middle of the scale, although nothing special happens there. In viridis more always looks lighter, and it also works in black and white and for most colour-blind people."},
+    {"label": "Start the colours at 60 %", "trap": True, "edits": [("vmin=0, vmax=100", "vmin=60, vmax=100"), ("ticks=[0, 25, 50, 75, 100]", "ticks=[60, 80, 100]")], "text": "Everything under 60 % is now the same purple, so half-covered land looks as empty as a rice field. No number changed. Before you believe a map, look at where its colour bar starts and ends."},
+    {"label": "Use greens", "edits": [("cmap=\"viridis\"", "cmap=\"Greens_r\""), ], "text": "Green says «forest» without a legend. But `Greens_r` puts the forest in white and the bare land in dark green, which most people read backwards. Remove the `_r` and see if you prefer it on black."},
+    {"label": "Use bigger squares", "edits": [("cover = grid[\"cover_2000\"]", "cover = grid[\"cover_2000\"].coarsen(lat=15, lon=15).mean()")], "text": "`coarsen` averages blocks of 15 by 15, so each square is now about 4 km. This is how the rain data looks. The fine detail is what makes the first map beautiful, and it comes from the data, not from the drawing."},
+    {"label": "Take away the forest lost up to 2025", "edits": [("grid[\"cover_2000\"]", "grid[\"cover_left\"]"), ("Percentage of the ground\\nunder trees, year 2000", "Percentage under trees in 2000,\\nwithout what was lost by 2025"), ("Hansen et al. 2013\\n(University of Maryland)", "Hansen et al. 2013, v1.13\\n(University of Maryland)")], "text": "The average drops from 50 % to 47 %. Changes of 3 points hardly show on a map of the whole department, so this isn't the best way to show loss. This file also doesn't count forest that grew back, so don't call it «the forest today»."}],
+   "challenge": {"ask": "Map only the forest that was lost between 2001 and 2025. Where is it?", "hint": "Subtract one grid from the other: `grid[\"cover_2000\"] - grid[\"cover_left\"]`. Most squares lost little, so lower `vmax` and the ticks. A palette such as `inferno` starts in black, which suits a loss.",
+     "edits": [("cover = grid[\"cover_2000\"]", "cover = grid[\"cover_2000\"] - grid[\"cover_left\"]"), ("cmap=\"viridis\", vmin=0, vmax=100", "cmap=\"inferno\", vmin=0, vmax=40"), ("ticks=[0, 25, 50, 75, 100]", "ticks=[0, 10, 20, 30, 40]"), ("Tolima Forests", "Forest lost"), ("Percentage of the ground\\nunder trees, year 2000", "Percentage of the ground\\nthat lost its trees, 2001-2025"), ("Hansen et al. 2013\\n(University of Maryland)", "Hansen et al. 2013, v1.13\\n(University of Maryland)")], "text": "It isn't spread evenly. Palocabildo, Líbano, Fresno and Cunday lost the largest share, 9 to 12 points of their ground. We cut the scale at 40 because only 1 square in 100 lost about that much or more. The satellite sees that trees disappeared, not why: harvested plantations, fires and landslides count too."}},
+
+  {"id": "rivers", "title": "A river map", "sub": "Like the map of South American rivers you sent, for Tolima.",
+   "data": "The rivers of Tolima drawn by CORTOLIMA at 1:25,000. For each line, SAT calculated the basin it belongs to and the area that drains into it, in km². Only streams that drain 2 km² or more are here. The first Run downloads about 40 MB, because maps need more libraries; reading the steps doesn't.", "steps": [
+    {"title": "Read the lines", "code": """
+import geopandas as gpd
+import matplotlib.pyplot as plt
+from matplotlib.patches import Patch
+
+rivers = gpd.read_file("rivers-tolima.geojson")
+print(len(rivers), "lines")
+print(rivers[["name", "basin", "km2"]].iloc[[0, 4857, 3557]])
+""", "text": "The forest was a grid. This is the other kind of map data: **lines**. Each row of the table is a piece of river, with its shape and what we know about it.\n\nAbout one line in eight has no name in the data, but all of them have a basin and an area. The area is measured where each piece ends, so the same river has a bigger number further down."},
+    {"title": "Look at them raw", "code": """
+fig, ax = plt.subplots(figsize=(8, 10), facecolor="#f4efe1")
+rivers.plot(ax=ax, linewidth=0.5)
+""", "text": "`plot` draws every line. You can already see the shape of the country, but a small stream weighs the same as the Magdalena, and you can't tell which water goes where.\n\nThe map you sent solves both: **colour** says where the water goes and **thickness** says how big the river is."},
+    {"title": "One colour per basin", "code": """
+colours = {"Saldaña": "#c8473d", "Coello": "#2f7f79", "Totaré": "#e08a2e",
+           "Prado": "#6b4c9a", "Cabrera": "#3f8f4f", "Sumapaz": "#b8568f",
+           "Recio": "#8a6a3b", "Lagunilla": "#4a7fc1", "Gualí": "#a3a02c",
+           "Others": "#9a958a", "Magdalena": "#1d3557"}
+line_colour = rivers["basin"].map(colours)
+print(line_colour.value_counts().head(3))
+""", "text": "A **basin** is all the land whose water ends in the same river. Your example uses one colour per ocean. All of Tolima drains to the Magdalena, so here the colours are the rivers that reach it.\n\n`map` looks up each name in the dictionary and returns its colour. The small basins share a quiet grey, because a strong colour for each one would be too many."},
+    {"title": "Thickness from the area", "code": """
+width = 0.35 + rivers["km2"] ** 0.5 / 28
+width = width.clip(upper=3.5)
+print(width.describe()[["min", "50%", "max"]].round(2))
+""", "text": "`** 0.5` is the square root. The areas go from 2 to more than 37,000 km², far too much for a line. The root shrinks the big numbers more than the small ones, so everything fits.\n\n`clip` sets a maximum for the Magdalena. Its real area is larger, because part of its water comes from outside this data."},
+    {"title": "Draw it for real", "code": """
+ax.clear()
+rivers.plot(ax=ax, color=line_colour, linewidth=width, capstyle="round")
+ax.set_axis_off()
+ax.set_position([0.02, 0.02, 0.96, 0.96])
+""", "text": "`ax.clear()` wipes the sheet and we draw again, now with one colour and one thickness per line.\n\nIt is the same `plot` as before. The change came from the two columns we prepared. In most maps the work is in the data, and the drawing is one line."},
+    {"title": "Add the outline", "code": """
+towns = gpd.read_file("municipios.geojson")
+outline = gpd.GeoSeries([towns.union_all().exterior])
+outline.plot(ax=ax, color="black", linewidth=0.6, zorder=0)
+ax.set_xlim(-76.25, -74.40)
+ax.set_ylim(2.80, 5.42)
+""", "text": "The same shape as in the forest map, but drawn this time. `exterior` keeps only the outer edge, because the towns don't fit together perfectly and leave tiny gaps inside. `zorder=0` puts it behind the rivers.\n\nIn several places the line and a river are the same, because the river **is** the border: the Cabrera in the south, the Sumapaz in the east, the Guarinó in the north."},
+    {"title": "Make the legend", "code": """
+patches = [Patch(color=c, label=name) for name, c in colours.items()]
+ax.legend(handles=patches, loc="upper left", bbox_to_anchor=(0.02, 0.80),
+          frameon=False, prop={"family": "serif", "size": 10},
+          handlelength=1.2, handleheight=1.0)
+""", "text": "`Patch` is a small coloured square. The line with `for` makes one for each entry of the dictionary, so the legend can't disagree with the map.\n\nIt goes in the empty corner, without a frame."},
+    {"title": "Title and source", "code": """
+fig.text(0.05, 0.92, "Tolima Rivers", fontsize=28, family="serif")
+fig.text(0.05, 0.855, "Colour: the river that collects the water\\n"
+         "Thickness: the area that drains into it",
+         fontsize=10, family="serif", linespacing=1.5)
+fig.text(0.62, 0.05, "Source: CORTOLIMA 1:25,000\\nAreas calculated by SAT Tolima",
+         fontsize=8, family="serif", color="#6b665a", linespacing=1.4)
+""", "text": "Two things are coded, colour and thickness, so the text explains two things.\n\nCompare it with the picture you sent. The parts are the same: light paper, thin lines, few colours, a big quiet title. Only the place changed."}],
+   "tries": [
+    {"label": "Make all the lines the same", "edits": [("width = width.clip(upper=3.5)", "width = width.clip(upper=0.45)")], "text": "Now the pattern of the streams stands out, like the veins of a leaf, but the big rivers are lost. Thickness was doing half of the work."},
+    {"label": "Don't take the square root", "trap": True, "edits": [("rivers[\"km2\"] ** 0.5 / 28", "rivers[\"km2\"] / 5000")], "text": "It sounds more honest: twice the area, twice the thickness. But only the Magdalena and the Saldaña stand out, and rivers like the Coello become almost as thin as a stream. With numbers that go from 2 to 37,000, a root or a logarithm is normal. Just say so if somebody has to measure with it."},
+    {"label": "Use one colour", "edits": [("rivers[\"basin\"].map(colours)", "rivers[\"basin\"].map(lambda b: \"#1d5f8a\")"), ("""patches = [Patch(color=c, label=name) for name, c in colours.items()]
+ax.legend(handles=patches, loc="upper left", bbox_to_anchor=(0.02, 0.80),
+          frameon=False, prop={"family": "serif", "size": 10},
+          handlelength=1.2, handleheight=1.0)
+""", ""), ("Colour: the river that collects the water\\n\"\n         \"Thickness", "Thickness")], "text": "Quiet and elegant, and it needs no legend. But it no longer answers where the water goes. Choose the version by the question that you want the map to answer."},
+    {"label": "Draw it on black", "edits": [("facecolor=\"#f4efe1\"", "facecolor=\"black\""), ("color=\"black\", linewidth=0.6", "color=\"#555555\", linewidth=0.6"), ("\"Magdalena\": \"#1d3557\"", "\"Magdalena\": \"#e8f1ff\""), ("handlelength=1.2,", "labelcolor=\"white\", handlelength=1.2,"), ("fontsize=28, family=\"serif\"", "fontsize=28, family=\"serif\", color=\"white\""), ("fontsize=10, family=\"serif\", linespacing=1.5", "fontsize=10, family=\"serif\", linespacing=1.5, color=\"white\"")], "text": "The background asks for other changes: the texts, the outline and the Magdalena had to become light, or they would disappear. Changing a background is never only one line."}],
+   "challenge": {"ask": "Draw only the basin of the Coello, the river of Ibagué and Cajamarca, filling the sheet.", "hint": "Right after `read_file`, keep only its rows: `rivers = rivers[rivers[\"basin\"] == \"Coello\"]`. Then the example rows have to change, the limits have to be those of the basin, and the lines can be thicker.",
+     "edits": [("rivers = gpd.read_file(\"rivers-tolima.geojson\")", "rivers = gpd.read_file(\"rivers-tolima.geojson\")\nrivers = rivers[rivers[\"basin\"] == \"Coello\"]"), (".iloc[[0, 4857, 3557]]", ".tail(3)"), ("** 0.5 / 28", "** 0.5 / 12"),
+      ("ax.set_xlim(-76.25, -74.40)\nax.set_ylim(2.80, 5.42)", "west, south, east, north = rivers.total_bounds\nax.set_xlim(west - 0.03, east + 0.03)\nax.set_ylim(south - 0.05, north + 0.12)"),
+      ("""patches = [Patch(color=c, label=name) for name, c in colours.items()]
+ax.legend(handles=patches, loc="upper left", bbox_to_anchor=(0.02, 0.80),
+          frameon=False, prop={"family": "serif", "size": 10},
+          handlelength=1.2, handleheight=1.0)
+""", ""), ("Tolima Rivers", "Coello River"), ("Colour: the river that collects the water\\n\"\n         \"Thickness", "Thickness")], "text": "`total_bounds` gives the four edges of the shapes, so you don't have to look for coordinates. Change «Coello» for another basin and the map finds its own place."}},
 ]
