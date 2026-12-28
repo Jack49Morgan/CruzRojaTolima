@@ -12,7 +12,7 @@
 const Gotas3D = (() => {
 "use strict";
 const CIRC = 40075016.68, MIN = .5, SIN_NUBE = 5;   // mm/h from which rain is drawn; km
-const LIGERO = navigator.maxTouchPoints > 0 && matchMedia("(hover: none)").matches;
+const LIGERO = navigator.maxTouchPoints > 0 && (matchMedia("(hover: none)").matches || /iPad|iPhone|Macintosh/.test(navigator.userAgent));
 const MAX = LIGERO ? 7000 : 22000, FPS = LIGERO ? 30 : 60;   // drops in all
 const QUIETO = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const CLASES = [[.5, "#9bd3ff", "0,5 a 2"], [2, "#58b0ff", "2 a 5"], [5, "#2f84ff", "5 a 10"], [10, "#5a5cff", "10 a 20"], [20, "#a04dff", "20 a 40"], [40, "#e04bd0", "40 o más"]];

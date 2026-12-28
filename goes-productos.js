@@ -115,7 +115,7 @@
   }
   const paint = (idx, prod, f) => lienzo(idx, prod, f).toDataURL();
   // tablets and phones (touch, no mouse) have far less memory: fewer images kept (Jack 2026-12-22: the iPad page restarted)
-  const LIGERO = navigator.maxTouchPoints > 0 && matchMedia("(hover: none)").matches;
+  const LIGERO = navigator.maxTouchPoints > 0 && (matchMedia("(hover: none)").matches || /iPad|iPhone|Macintosh/.test(navigator.userAgent));
   const bounds = idx => [[idx.bbox[1], idx.bbox[0]], [idx.bbox[3], idx.bbox[2]]];
   const WVSW = [["linear-gradient(90deg,#003c82,#1e8cc8,#f5f5f5)", "húmedo / nubes altas"], ["linear-gradient(90deg,#aaa,#d77828,#783200)", "aire seco"]];
   const swatches = prod => { const d = P[prod];

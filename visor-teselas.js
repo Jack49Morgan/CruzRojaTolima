@@ -6,7 +6,7 @@
      .cortar(map, on) · .adelantar(list, {hasta, tope}) · .traer(url) → ArrayBuffer · .guardada(url) → Response, for goes-productos.js */
 const Teselas = (() => {
 "use strict";
-const REL = "2" /* VER of relieve.js */, CAJON = "visor-teselas-1", CAJON_G = "visor-goes-1", DIAS = 14, LIGERO = navigator.maxTouchPoints > 0 && matchMedia("(hover: none)").matches, TOPE = LIGERO ? 500 : 2500;
+const REL = "2" /* VER of relieve.js */, CAJON = "visor-teselas-1", CAJON_G = "visor-goes-1", DIAS = 14, LIGERO = navigator.maxTouchPoints > 0 && (matchMedia("(hover: none)").matches || /iPad|iPhone|Macintosh/.test(navigator.userAgent)), TOPE = LIGERO ? 500 : 2500;
 const abre = n => typeof caches === "undefined" ? Promise.resolve(null) : caches.open(n).catch(() => null), cajon = abre(CAJON);
 const MEM = new Map(), VAN = new Map(); let anillos = [], corte = true;
 const lonT = (x, z) => x / 2 ** z * 360 - 180, latT = (y, z) => Math.atan(Math.sinh(Math.PI * (1 - 2 * y / 2 ** z))) * 180 / Math.PI;

@@ -5,7 +5,7 @@
    rojo: a red sundown (Jack 2026-12-26), estimated from NOAA's cloud heights by tools/cielo_rojo.py; the colours are only drawing. */
 const Cielo = (() => {
 "use strict";
-const CALMA = matchMedia("(prefers-reduced-motion:reduce)").matches, LIGERO = navigator.maxTouchPoints > 0 && matchMedia("(hover: none)").matches;
+const CALMA = matchMedia("(prefers-reduced-motion:reduce)").matches, LIGERO = navigator.maxTouchPoints > 0 && (matchMedia("(hover: none)").matches || /iPad|iPhone|Macintosh/.test(navigator.userAgent));
 const CSS = `.cielo{position:absolute;inset:0;overflow:hidden;background:#dbe5ec;contain:strict}.cielo>*{position:absolute;inset:0;transition:opacity 1.6s}
 .ci-dia{background:linear-gradient(180deg,#3f8fd6 0%,#7db9ea 42%,#cfe6f6 78%,#e9f3f8 100%)}.ci-tarde{background:linear-gradient(180deg,#46659c 0%,#9a93b8 42%,#eeb48c 74%,#f7d9b0 100%)}
 .ci-rojo{background:linear-gradient(180deg,#3a3563 0%,#7d3f72 26%,#c9485a 50%,#f2703f 72%,#ffb35c 92%,#ffd08a 100%)}
@@ -14,7 +14,7 @@ const CSS = `.cielo{position:absolute;inset:0;overflow:hidden;background:#dbe5ec
 .ci-sol{inset:auto!important;right:9%;top:9%;width:150px;height:150px;border-radius:50%;background:radial-gradient(circle,#fffdf0 0 22%,#ffeeb0aa 30%,#ffe08a33 52%,#ffe08a00 70%)}
 .ci-luna{inset:auto!important;right:12%;top:11%;width:46px;height:46px;border-radius:50%;background:radial-gradient(circle at 38% 40%,#f7f4e6,#d6d6cf);box-shadow:0 0 34px #dfe8ff66}
 .ci-nub{inset:0 auto auto 0!important;width:200%;height:78%;background-size:50% 100%;will-change:transform;animation:ci-va 150s linear infinite;-webkit-mask:linear-gradient(#000 45%,#0000);mask:linear-gradient(#000 45%,#0000)}.ci-n2{animation-duration:95s;height:62%}
-.cielo.no .ci-nub{animation:none}@keyframes ci-va{to{transform:translateX(-50%)}}.cielo canvas{width:100%;height:100%}`;
+.cielo.no .ci-nub{animation:none}.cielo.li .ci-nub{animation:none;will-change:auto;width:100%;background-size:100% 100%}.cielo.li>*{transition:none}.cielo>.va{display:none}@keyframes ci-va{to{transform:translateX(-50%)}}.cielo canvas{width:100%;height:100%}`;
 // smooth noise that repeats sideways → a strip of clouds. corte: how much of the sky stays blue
 function tira(corte, claro, rojo){
   const W = 512, H = 192, c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d"), im = g.createImageData(W, H), S = new Float32Array(W * H), s = t => t * t * (3 - 2 * t);
@@ -25,7 +25,8 @@ function rayo(W, H){ const x = W * (.12 + .76 * Math.random()), parte = (a, b, d
 
 function crear(e){
   if (!document.getElementById("ci-css")) document.head.insertAdjacentHTML("beforeend", `<style id="ci-css">${CSS}</style>`);
-  e.classList.add("cielo"); e.classList.toggle("no", CALMA); e.setAttribute("aria-hidden", "true");
+  e.classList.add("cielo"); e.classList.toggle("no", CALMA); e.classList.toggle("li", LIGERO);   // moving strips cost a tablet several full-screen layers of graphics memory
+  e.setAttribute("aria-hidden", "true");
   const c = {}; for (const k of ["noche", "dia", "tarde", "sol", "luna", "gris", "osc", "rojo", "nub n1", "nub n2", "nub r1"]) { const d = document.createElement("div"); d.className = k.split(" ").map(x => "ci-" + x).join(" "); d.style.opacity = 0; e.append(d); c[k.split(" ").at(-1)] = d; }
   c.n1.style.backgroundImage = tira(.5, 252); c.n2.style.backgroundImage = tira(.36, 236); let tr1 = false; const cv = document.createElement("canvas"), g = cv.getContext("2d"); cv.style.opacity = 0; e.append(cv);
   let anim = 0, G = null, t0 = 0, R = null, tr = 0, prox = 0, D = [];
@@ -35,7 +36,7 @@ function crear(e){
       g.strokeStyle = "rgba(235,243,252,.5)"; g.lineWidth = 1; g.beginPath(); for (const d of D) { const l = 9 + 8 * d[2]; g.moveTo(d[0], d[1]); g.lineTo(d[0] - l * .16, d[1] + l); d[1] += dt * (.35 + .3 * d[2]); d[0] -= dt * .07; if (d[1] > H) { d[1] = -20; d[0] = Math.random() * (W + 60); } } g.stroke(); }
     if (!CALMA) anim = requestAnimationFrame(paso); };
   const medir = () => { const w = e.clientWidth, h = e.clientHeight; if (cv.width === w && cv.height === h) return; cv.width = w; cv.height = h; if (G) gotas(); }, gotas = () => { const n = Math.round([0, 90, 190, 320][G.lluvia] * Math.min(1.6, cv.width * cv.height / 7e5) * (LIGERO ? .6 : 1)); D = Array.from({length:n}, () => [Math.random() * (cv.width + 60), Math.random() * cv.height, Math.random()]); };
-  new ResizeObserver(medir).observe(e); const op = (k, v) => c[k].style.opacity = Math.max(0, Math.min(1, v)).toFixed(2); let ult = "";
+  new ResizeObserver(medir).observe(e); const op = (k, v) => { v = Math.max(0, Math.min(1, v)).toFixed(2); c[k].style.opacity = v; if (LIGERO) c[k].classList.toggle("va", +v === 0); }; let ult = "";
   function poner(x){ const k = JSON.stringify(x); if (k === ult) return; ult = k; if (!x) { for (const q in c) op(q, 0); G = null; cv.style.opacity = 0; return; }
     const ro = (x.rojo || 0) * (x.tormenta ? .5 : 1); if (ro && !tr1) { tr1 = true; c.r1.style.backgroundImage = tira(.42, 248, true); }   // the red strip is only made if it is needed
     const n = x.nubes / 100, dia = Math.max(0, Math.min(1, (x.sol + 6) / 14)), tarde = Math.max(0, 1 - Math.abs(x.sol - 1) / 9), cub = Math.max(0, (n - .55) / .45), osc = x.tormenta ? .85 : [0, .18, .4, .6][x.lluvia];   // cub: how overcast
