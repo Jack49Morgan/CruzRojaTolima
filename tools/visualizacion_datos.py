@@ -7,6 +7,9 @@
   temp    ERA5-Land (ECMWF, Copernicus), 0,1°, por hora, copia abierta de Open-Meteo en AWS: media, máxima y mínima de cada día de
           Colombia (UTC-5).
   perales aeropuerto Perales de Ibagué (GHCN-Daily de NOAA, 1973 en adelante, con años sin datos): medido en tierra.
+  ideam   estaciones automáticas del IDEAM (datos.gov.co, sin validar): temperatura leída cada hora y lluvia de cada 10 minutos. Un día vale
+          con 20 horas o más. Entre el 29 de octubre de 2024 y el 24 de julio de 2026 la hora viene en UTC y aquí se corre. Quedan sin dato las lecturas imposibles y
+          los pluviómetros que casi no marcan mientras llueve alrededor, o que marcan muchísimo más que toda la zona.
 
 Los días que faltan quedan sin dato: nada se rellena. El promedio de un municipio pesa cada celda por la parte de su área que cae en él,
 igual que tools/chirps_historico.py. Lo normal es el promedio 1991-2020 de cada día del año (xarray); el 29 de febrero, solo de los bisiestos.
@@ -18,8 +21,9 @@ Salida, data/visualizacion/ (.bin.gz = gzip de enteros de 16 bits little endian;
   temp/<año>.bin.gz           3 planos (media, máxima, mínima) de días × filas × columnas, 0,1 °C
   normal.bin.gz               366 × celdas de lluvia (0,01 mm) y 3 × 366 × celdas de temperatura (0,01 °C)
   perales.bin.gz              4 planos como «lugar», desde 1973-01-01
+  estacion/<código>.bin.gz    4 planos como «lugar», desde el primer día con dato de la estación (en el índice)
 
-Uso: python3 tools/visualizacion_datos.py lluvia temp arma [--todo]     (lo ya leído queda en VISUAL_TMP; en GitHub: visualizacion.yml)
+Uso: python3 tools/visualizacion_datos.py lluvia temp ideam arma [--todo]     (lo ya leído queda en VISUAL_TMP; en GitHub: visualizacion.yml)
 Necesita numpy, xarray, h5netcdf, requests, omfiles, fsspec, s3fs y rasterio."""
 import asyncio, calendar, csv, datetime as dt, gzip, io, json, multiprocessing, os, re, sys, time, unicodedata
 from concurrent.futures import ProcessPoolExecutor
@@ -138,6 +142,139 @@ def temp(todo):
     with ProcessPoolExecutor(4, mp_context=multiprocessing.get_context("spawn")) as ex: list(ex.map(era, A))
 
 
+# ---------- estaciones del IDEAM (medido): datos.gov.co ----------
+SODA = "https://www.datos.gov.co/resource/%s.json"
+TEMPE, LLUVI, CATAL = "sbwg-7ju4", "s54a-sgyg", "hp9r-jxuu"
+UTC0, CAMBIO = ((d - INI).days for d in (dt.date(2024, 10, 29), dt.date(2026, 7, 25)))      # entre esos días datos.gov.co trae la hora en UTC (visto en la hora del calor de todas las estaciones); antes y después, la de Colombia
+
+
+def soda(ds, q, t=100, veces=4):
+    import requests
+    for i in range(veces):
+        try:
+            r = requests.get(SODA % ds, params={"$query": q}, timeout=t)
+            if r.ok: return r.json()
+            e = r.status_code
+        except Exception as x: e = type(x).__name__  # noqa: BLE001
+        if i < veces - 1: time.sleep(4 * (i + 1))
+    print("sin respuesta", ds, e, q[-120:], flush=True); return None
+
+
+def ideam(todo):
+    """Por hora y estación: lo mínimo para el día (el servidor agrupa). Con --todo, la historia; si no, los últimos tres meses, y «arma» conserva lo ya publicado."""
+    from concurrent.futures import ThreadPoolExecutor
+    (TMP / "ideam").mkdir(parents=True, exist_ok=True); viejo = json.loads((SAL / "indice.json").read_text()) if (SAL / "indice.json").exists() else {}
+    desde = dt.date(1981, 1, 1) if todo else (hoy - dt.timedelta(75)).replace(day=1)
+    DON = "departamento in('Tolima','TOLIMA')"; prim = {TEMPE: {}, LLUVI: {}}
+    dias = [dt.date(a, m, 10) for a in (range(2005, hoy.year + 1) if todo else [hoy.year]) for m in (3, 10)] + [hoy - dt.timedelta(k) for k in (4, 20, 40)]
+    def hay(x):
+        ds, d = x; return ds, d.year, soda(ds, f"select distinct codigoestacion where {DON} and fechaobservacion between '{d}' and '{d + dt.timedelta(2)}' limit 500", 60) or []
+    with ThreadPoolExecutor(6) as ex:
+        for ds, a, q in ex.map(hay, [(ds, d) for ds in prim for d in dias if d <= hoy]):
+            for r in q: prim[ds][r["codigoestacion"]] = min(a, prim[ds].get(r["codigoestacion"], 9999))
+    for e in viejo.get("estaciones", []): prim[TEMPE].setdefault(e["c"][1:], hoy.year); prim[LLUVI].setdefault(e["c"][1:], hoy.year)
+    def baja(x):
+        ds, c, a, s = x; p = TMP / f"ideam/{ds[:4]}_{c}_{a}_{s}{'' if todo else '_r'}.json"; ini, fin = max(dt.date(a, 1 + 6 * s, 1), desde), min(hoy, dt.date(a, 6 + 6 * s, 30 + s))
+        if ini > fin or (p.exists() and a < hoy.year and todo): return
+        que = "max(valorobservado) as x,min(valorobservado) as n,avg(valorobservado) as m" if ds == TEMPE else "sum(valorobservado) as s,max(valorobservado) as x"
+        def trae(i, z):                              # si el servidor no alcanza, se parte el período en dos
+            if ds == LLUVI and i.year >= 2018 and (z - i).days > 45: q = None      # lecturas cada 10 minutos o menos: medio año nunca alcanza
+            else: q = soda(ds, f"select date_trunc_ymd(fechaobservacion) as d,date_extract_hh(fechaobservacion) as h,{que},count(*) as c where codigoestacion='{c}'{' and valorobservado!=0' if ds == TEMPE else ''} and fechaobservacion between '{i}T00:00:00' and '{z}T23:59:59' group by d,h limit 50000", 40, 1 if (z - i).days > 20 else 4)
+            if q is not None or (z - i).days <= 20: return q
+            k = i + (z - i) // 2; u, v = trae(i, k), trae(k + dt.timedelta(1), z); return None if u is None or v is None else u + v
+        q = trae(ini, fin)
+        if q is not None: p.write_text(json.dumps(q))
+    with ThreadPoolExecutor(6) as ex: list(ex.map(baja, [(ds, c, a, s) for ds in prim for c, a0 in prim[ds].items() for a in range(desde.year if not todo else a0 - 1, hoy.year + 1) for s in (0, 1) if dt.date(a, 1 + 6 * s, 1) <= hoy]))
+
+
+def horas(ds, c, col):
+    """Lecturas por hora desde 1981: {columna: serie de horas}, con la hora tal como viene."""
+    N = ((hoy - INI).days + 2) * 24; o = {k: np.full(N, np.nan) for k in col}
+    for p in sorted((TMP / "ideam").glob(f"{ds[:4]}_{c}_*.json")):
+        for r in json.loads(p.read_text()):
+            i = (dt.date.fromisoformat(r["d"][:10]) - INI).days * 24 + int(r["h"])
+            if 0 <= i < N:
+                for k in col: o[k][i] = float(r[k])
+    return o
+
+
+def a_local(m):
+    """Días en que la hora viene en UTC. Después del cambio de 2026 algunas estaciones siguieron en UTC unos meses: ahí decide la hora media del calor (cerca de las 14 h es local, cerca de las 19 h es UTC)."""
+    g = m.reshape(-1, 24); mes = np.array([(INI + dt.timedelta(i)).year * 12 + (INI + dt.timedelta(i)).month for i in range(len(g))]); d = np.arange(len(g)); utc = (d >= UTC0) & (d < CAMBIO)
+    for k in np.unique(mes[np.isfinite(g).any(1) & (d >= CAMBIO)]):
+        b = g[mes == k]
+        if (np.isfinite(b).sum(0) < 8).any(): continue
+        t = np.nanmean(b, 0); f = (np.angle((t * np.exp(2j * np.pi * np.arange(24) / 24)).sum()) * 12 / np.pi) % 24
+        if 11 <= f <= 22: utc[(mes == k) & (d >= CAMBIO)] = f > 16.7
+    return utc
+
+
+def corre(v, utc):
+    """Pasa a hora de Colombia los días que vienen en UTC."""
+    i = np.arange(len(v)); d = np.where(utc[i // 24], i - 5, i); s = np.full(len(v), np.nan); ok = np.isfinite(v) & (d >= 0); s[d[ok]] = v[ok]; return s
+
+
+def resumen(w, falta, ini=INI):
+    """[días con dato, primer año, último año, años completos, años con 300 días o más, meses completos]: la página ofrece solo los sitios que alcanzan para cada estilo."""
+    j = np.nonzero(np.isfinite(w))[0]
+    if not len(j): return [0]
+    F = [ini + dt.timedelta(int(i)) for i in j]; a, m = np.unique([d.year for d in F], return_counts=True), np.unique([d.year * 12 + d.month - 1 for d in F], return_counts=True)
+    return [len(j), F[0].year, F[-1].year, sum(int(k >= (366 if calendar.isleap(y) else 365) * (1 - falta)) for y, k in zip(*a)), int((a[1] >= 300).sum()), sum(int(k >= calendar.monthrange(q // 12, q % 12 + 1)[1] * (1 - falta)) for q, k in zip(*m))]
+
+
+def nombre(s):
+    """Nombre del catálogo, legible: «PARAMO DE YERBABUENA» → «Páramo de Yerbabuena», «ESPERANZA LA» → «La Esperanza»."""
+    s = re.sub(r"[^\w\s.()-]", "", " ".join(s.split())).strip(" -").title(); s = re.sub(r"^(.*) (El|La|Las|Los)$", r"\2 \1", s); s = re.sub(r"(?<=\s)(De|Del)(?=\s)", lambda m: m[0].lower(), s); s = re.sub(r"(?<!del) Tolima$", "", s)
+    for a, b in (("Jabalcon", "Jabalcón"), ("Pena ", "Peña "), ("Paramo", "Páramo"), ("Ibague", "Ibagué"), ("Villarica", "Villarrica"), ("Purificacion", "Purificación"), ("Batallon", "Batallón"), ("Demostracion", "Demostración"), ("Montezuma Aut", "Montezuma")): s = s.replace(a, b)
+    return s
+
+
+def estaciones(viejo, CH):
+    """Lluvia, media, máxima y mínima de cada día y estación. Lo dudoso queda sin dato, nunca se corrige."""
+    cat = {r["codigo"]: r for r in soda(CATAL, "select codigo,nombre,municipio,latitud,longitud,altitud where departamento in('Tolima','TOLIMA') limit 3000") or []}
+    E = {e["c"][1:]: e for e in (viejo or {}).get("estaciones", [])}; cod = sorted({p.stem.split("_")[1] for p in (TMP / "ideam").glob("*.json")} | set(E)); nd = (hoy - INI).days + 2; D, UT = {}, {}; MU = {llano(k): k for k in CH}
+    for c in cod:
+        h = horas(TEMPE, c, "xnm"); UT[c] = a_local(h["m"]); x, n, m = (corre(h[k], UT[c]).reshape(-1, 24) for k in "xnm")
+        mal = (x > 45) | (n < -10); vec = np.fmax(np.roll(x.ravel(), 1), np.roll(x.ravel(), -1)).reshape(-1, 24); mal |= x - vec > 10
+        with np.errstate(all="ignore"): md = np.nanmedian(np.where(mal, np.nan, m), 0)      # cada hora contra la mediana de esa hora en la misma estación
+        mal |= (x > md + 12) | (n < md - 9); x[mal] = n[mal] = m[mal] = np.nan
+        with np.errstate(all="ignore"): Mx, Mn, Md = np.nanmax(np.where(np.isfinite(x), x, -99), 1), np.nanmin(np.where(np.isfinite(n), n, 99), 1), np.nanmean(np.where(np.isfinite(m).any(1)[:, None], m, 0), 1)
+        ok = (np.isfinite(x).sum(1) >= 20) & (np.isfinite(x[:, 11:17]).sum(1) >= 5) & (np.isfinite(x[:, 3:8]).sum(1) >= 4) & (Mx - Mn > .5)
+        r = horas(LLUVI, c, "sx"); s, mx = corre(r["s"], UT[c]).reshape(-1, 24), corre(r["x"], UT[c]).reshape(-1, 24); s[(s < 0) | (s > 150)] = np.nan
+        L = np.where(np.isfinite(s).sum(1) >= 20, np.nansum(s, 1), np.nan); L[L > 300] = np.nan
+        D[c] = np.stack([L, *(np.where(ok, q, np.nan) for q in (Md, Mx, Mn))])
+    # lo ya publicado se conserva donde no hay lecturas nuevas; la revisión de pluviómetros solo toca los días leídos ahora (repetirla sobre lo ya revisado lo iría borrando)
+    f0 = min((int(np.nonzero(np.isfinite(d[0]))[0][0]) for d in D.values() if np.isfinite(d[0]).any()), default=0)
+    for c, e in E.items():
+        p = SAL / f"estacion/{c}.bin.gz"
+        if p.exists(): v = real(abre(p, (4, -1))); i = (dt.date.fromisoformat(e["inicio"]) - INI).days; q = D[c][:, i:i + v.shape[1]]; D[c][:, i:i + v.shape[1]] = np.where(np.isnan(q), v, q)
+    # pluviómetro tapado o dañado: en 30 días suma menos del 10 % de la mediana de los cinco más cercanos (o de CHIRPS si no hay vecinos)
+    pos = {c: (float(cat[c]["latitud"]), float(cat[c]["longitud"])) if c in cat and "latitud" in cat[c] else (E[c]["lat"], E[c]["lon"]) if c in E else None for c in cod}; V = np.ones(30); crudo = {c: D[c][0].copy() for c in cod}
+    def suma(v): return np.convolve(np.nan_to_num(v), V)[29:nd], np.convolve(np.isfinite(v), V)[29:nd]
+    S30 = {c: suma(crudo[c]) for c in cod}
+    for c in cod:
+        if pos[c] is None or not np.isfinite(crudo[c]).any(): continue
+        s, k = S30[c]; cer = sorted((a for a in cod if a != c and pos[a]), key=lambda a: np.hypot(pos[a][0] - pos[c][0], pos[a][1] - pos[c][1])); A = np.array([np.where(S30[a][1] >= 27, S30[a][0] * 30 / np.maximum(S30[a][1], 1), np.nan) for a in cer]); m = np.full(len(s), np.nan)
+        for i in np.nonzero(k >= 15)[0]:
+            b = A[:, i]; b = b[np.isfinite(b)][:5]
+            if len(b) >= 3: m[i] = np.median(b) * k[i] / 30
+        ch = CH.get(MU.get(llano(cat.get(c, E.get(c, {})).get("municipio") or "")))
+        if ch is not None:      # más de 150 mm en un día en que CHIRPS casi no ve lluvia en el municipio (ni la víspera ni al otro día): lectura mala
+            u = np.nan_to_num(np.pad(ch, (0, max(0, nd - len(ch))), constant_values=np.nan)[:nd], nan=999); w = np.nonzero((crudo[c][:nd] > 150) & (np.maximum(u, np.maximum(np.roll(u, 1), np.roll(u, -1))) < 20))[0]; D[c][0, w[w >= f0]] = np.nan
+        if ch is not None: cs, ck = suma(np.where(np.isfinite(crudo[c]), np.pad(ch, (0, max(0, nd - len(ch))), constant_values=np.nan)[:nd], np.nan)); m = np.where(np.isnan(m) & (ck >= 15) & (cs >= 60), cs, m)
+        loco = (ck >= 15) & (s > cs + 400) & (s > 3 * cs) if ch is not None else np.zeros(len(s), bool)      # aparato disparado: 30 días con mucha más lluvia de la que cayó en la zona
+        for i in np.nonzero(((k >= 15) & (m >= 20) & (s < .1 * m)) | loco)[0]: D[c][0, max(i, f0):i + 30] = np.nan
+    S = []
+    for c in cod:
+        v = D[c]; ok = np.isfinite(v).any(0)
+        if max(np.isfinite(v[0]).sum(), np.isfinite(v[2]).sum()) < 300 or pos[c] is None:
+            print("  pocas lecturas, no se usa:", c, cat.get(c, {}).get("nombre")); continue
+        i, z = np.nonzero(ok)[0][[0, -1]]; guarda(SAL / f"estacion/{c}.bin.gz", entero(v[:, i:z + 1], 10)); q = cat.get(c, {}); ns = E[c]["n"] if c in E else nombre(re.sub(r"\s*-?\s*AUT\b.*|\s*\[.*", "", q["nombre"], flags=re.I))
+        S.append({"c": "e" + c, "n": ns, "municipio": MU.get(llano(q.get("municipio") or ""), q.get("municipio")) or E[c]["municipio"], "lat": round(pos[c][0], 4), "lon": round(pos[c][1], 4), "alt": int(float(q["altitud"])) if q.get("altitud") else E.get(c, {}).get("alt"), "inicio": str(INI + dt.timedelta(int(i))), "n_dias": int(z - i + 1), "t": resumen(v[2], .15), "r": resumen(v[0], .03)})
+        print("  estación", c, ns, S[-1]["municipio"], "temp", S[-1]["t"], "lluvia", S[-1]["r"], "máx", np.nanmax(v[2]) if S[-1]["t"][0] else "-", "mín", np.nanmin(v[3]) if S[-1]["t"][0] else "-", "lluvia máx", np.nanmax(v[0]) if S[-1]["r"][0] else "-")
+    return S
+
+
 # ---------- armar ----------
 def guarda(p, a):
     p.parent.mkdir(parents=True, exist_ok=True); b = np.ascontiguousarray(a, "<i2").tobytes()
@@ -187,9 +324,9 @@ def arma():
     W = {k: weights(CLON, CLAT, p) for k, p in municipios(RAIZ / "index.html").items()}; W = {"Tolima": np.minimum(sum(W.values()), 1), **W}
     V = {k: weights(TLON, TLAT, p) for k, p in municipios(RAIZ / "index.html").items()}; V = {"Tolima": np.minimum(sum(V.values()), 1), **V}
     media = lambda G, w: np.nansum(G * w, axis=(-1, -2)) / np.where(np.isfinite(G), w, 0).sum((-1, -2)).clip(1e-9) if w.any() else None
-    vacio = np.isnan(R).all((1, 2)), np.isnan(T[0]).all((1, 2))
+    vacio = np.isnan(R).all((1, 2)), np.isnan(T[0]).all((1, 2)); CH = {}
     for k in W:
-        r = np.where(vacio[0], np.nan, media(R, W[k])); t = np.where(vacio[1], np.nan, media(T, V[k]))
+        r = np.where(vacio[0], np.nan, media(R, W[k])); t = np.where(vacio[1], np.nan, media(T, V[k])); CH[k] = r
         guarda(SAL / f"lugar/{llano(k)}.bin.gz", np.concatenate([entero(r, 10), *entero(t, 10)]))
     # en los mapas solo quedan las celdas del Tolima y dos alrededor, las que necesita el suavizado
     for G, w in ((R, W["Tolima"]), (T, V["Tolima"])):
@@ -218,10 +355,14 @@ def arma():
         guarda(SAL / "perales.bin.gz", P[:, :pn])
     except Exception as e:  # noqa: BLE001 - la estación puede faltar: queda la copia anterior
         print("perales:", e); pn = viejo["perales"]["n"] if viejo else 0
+    try: EST = estaciones(viejo, CH)
+    except Exception as e:  # noqa: BLE001 - datos.gov.co puede fallar: quedan las estaciones ya publicadas
+        print("estaciones:", type(e).__name__, e); EST = (viejo or {}).get("estaciones", [])
+    pv = real(abre(SAL / "perales.bin.gz", (4, -1)))
     pesos = lambda P: [[[int(i), round(float(w), 2)] for i, w in enumerate(P[k].ravel()) if w > 0] for k in W]     # celdas de cada lugar: el navegador promedia con los mismos pesos
     red = lambda v: [round(float(x), 3) for x in v]
     (SAL / "indice.json").write_text(json.dumps({"actualizado": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%MZ"), "inicio": str(INI), "n": n, "lluvia": {"fin": fecha(nr), "lon0": red(CLON)[0], "lat0": red(CLAT)[0], "paso": .05, "nx": len(CLON), "ny": len(CLAT), "pesos": pesos(W)},
-        "temp": {"fin": fecha(nt), "lon0": red(TLON)[0], "lat0": red(TLAT)[0], "paso": .1, "nx": len(TLON), "ny": len(TLAT), "pesos": pesos(V)}, "perales": {"inicio": str(pi), "n": pn},
+        "temp": {"fin": fecha(nt), "lon0": red(TLON)[0], "lat0": red(TLAT)[0], "paso": .1, "nx": len(TLON), "ny": len(TLAT), "pesos": pesos(V)}, "perales": {"inicio": str(pi), "n": pn, "t": resumen(pv[2], .15, pi), "r": resumen(pv[0], .03, pi)}, "estaciones": EST,
         "lugares": [[k, llano(k)] for k in W]}, ensure_ascii=False, separators=(",", ":")))
 
 
@@ -229,4 +370,5 @@ if __name__ == "__main__":
     A = sys.argv[1:]; todo = "--todo" in A or not (SAL / "indice.json").exists()
     if "lluvia" in A: lluvia(todo)
     if "temp" in A: temp(todo)
+    if "ideam" in A: ideam(todo)
     if "arma" in A: arma()

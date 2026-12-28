@@ -29,19 +29,28 @@ const VD = (() => {
   const reales = (q, i, n, e = 10) => { const s = new Float32Array(n); for (let k = 0; k < n; k++) { const v = q[i + k]; s[k] = v === NADA ? NaN : v / e; } return s; };
 
   // ---------- una serie de días: {ini, v} ----------
-  const lugares = () => [...I.lugares.map(([n, c]) => ({c, n})), {c:"perales", n:"Aeropuerto Perales, Ibagué (medido)"}];
-  const nombre = c => c === "perales" ? "aeropuerto Perales" : I.lugares.find(l => l[1] === c)?.[0] || c;
-  const en = c => c === "tolima" ? "el Tolima" : c === "perales" ? "el aeropuerto Perales" : nombre(c);
+  // un lugar es una zona calculada (el Tolima o un municipio) o un sitio medido (estación del IDEAM «e…» o el aeropuerto Perales)
+  const medido = c => c === "perales" || /^e\d/.test(c), est = c => I.estaciones?.find(e => e.c === c);
+  const zonas = () => I.lugares.map(([n, c]) => ({c, n}));
+  const sitios = () => [...(I.estaciones || []).map(e => ({...e, mun:e.municipio.replace(/ \(.*/, "")})), {c:"perales", n:"Aeropuerto Perales", mun:"Ibagué", alt:949, inicio:I.perales.inicio, n_dias:I.perales.n, t:I.perales.t, r:I.perales.r}].sort((a, b) => a.mun.localeCompare(b.mun, "es") || a.n.localeCompare(b.n, "es"));
+  const lugares = () => [...zonas(), ...sitios()];
+  const nombre = c => c === "perales" ? "aeropuerto Perales" : est(c)?.n || I.lugares.find(l => l[1] === c)?.[0] || c;
+  const en = c => c === "tolima" ? "el Tolima" : c === "perales" ? "el aeropuerto Perales" : est(c) ? `la estación ${est(c).n} (${est(c).municipio.replace(/ \(.*/, "")})` : nombre(c);
+  // la zona calculada donde queda un sitio medido
+  const zonaDe = c => c === "perales" ? "ibague" : est(c) ? I.lugares.find(l => l[0] === est(c).municipio)?.[1] || "tolima" : c;
   async function serie(c, k){
-    await indice(); const per = c === "perales", ini = deISO(per ? I.perales.inicio : I.inicio), n = per ? I.perales.n : I.n;
-    return una(`s/${c}/${k}`, async () => { const q = await abre(per ? "perales" : "lugar/" + c); let v = reales(q, ["lluvia", "media", "max", "min"].indexOf(k) * n, n), z = n; while (z && isNaN(v[z - 1])) z--; let a = 0; while (a < z && isNaN(v[a])) a++;
-      v = v.slice(a, z); let hay = 0; for (const x of v) if (!isNaN(x)) hay++; return {ini:ini + a, fin:ini + z - 1, v, hay, c, k}; }); }
+    await indice(); const e = c === "perales" ? I.perales : est(c), ini = deISO(e ? e.inicio : I.inicio), n = c === "perales" ? e.n : e ? e.n_dias : I.n;
+    return una(`s/${c}/${k}`, async () => { const q = await abre(c === "perales" ? "perales" : e ? "estacion/" + c.slice(1) : "lugar/" + c); let v = reales(q, ["lluvia", "media", "max", "min"].indexOf(k) * n, n), z = n; while (z && isNaN(v[z - 1])) z--; let a = 0; while (a < z && isNaN(v[a])) a++;
+      v = v.slice(a, z); let hay = 0; for (const x of v) if (!isNaN(x)) hay++; if (!hay) { const x = new Error(`${en(c)[0].toUpperCase() + en(c).slice(1)} no mide ${k === "lluvia" ? "lluvia" : "temperatura"}.`); x.suave = true; throw x; } return {ini:ini + a, fin:ini + z - 1, v, hay, c, k}; }); }
   const val = (S, n) => n < S.ini || n > S.fin ? NaN : S.v[n - S.ini];
   // suma (lluvia) o promedio (temperatura) de un período; NaN si faltan más días de los que se aceptan (3 % en lluvia, 15 % en temperatura)
   function junta(S, a, b){ let s = 0, n = 0; for (let i = a; i <= b; i++) { const x = val(S, i); if (!isNaN(x)) { s += x; n++; } }
     const T = b - a + 1, suma = VARS[S.k].suma; return n < T * (suma ? .97 : .85) ? NaN : suma ? s : s / n; }
+  // contra qué años se compara: 1991-2020 si el sitio tiene por lo menos 15 años de esos; si no, contra todos los suyos, y la lámina lo dice
+  function base(S){ return S.base ||= (() => { const n = {}; for (let i = 0; i < S.v.length; i++) if (!isNaN(S.v[i])) { const a = partes(S.ini + i).a; n[a] = (n[a] || 0) + 1; } const A = Object.keys(n).map(Number).filter(a => n[a] >= 200);
+    if (A.filter(a => a >= 1991 && a <= 2020).length >= 15) return {a:1991, b:2020, t:"1991-2020", nor:"Lo normal (1991-2020)", esta:a => a >= 1991 && a <= 2020}; const a = partes(S.ini).a, b = partes(S.fin).a; return {a, b, t:`${a}-${b}`, nor:`Su promedio (${a}-${b})`, propia:true, esta:() => true}; })(); }
   // de cada día del año, con los 15 días antes y después (1991-2020): promedio y percentiles 10 y 90
-  function normal(S, anios = [1991, 2020]){
+  function normal(S, anios = [base(S).a, base(S).b]){
     return S["n" + anios] ||= (() => { const G = Array.from({length:366}, () => []); for (let i = 0; i < S.v.length; i++) { const n = S.ini + i, a = partes(n).a; if (a >= anios[0] && a <= anios[1] && !isNaN(S.v[i])) G[md(n)].push(S.v[i]); }
       const m = new Float32Array(366), p10 = new Float32Array(366), p90 = new Float32Array(366);
       for (let q = 0; q < 366; q++) { const t = []; for (let w = -15; w <= 15; w++) t.push(...G[(q + w + 366) % 366]); t.sort((x, y) => x - y); m[q] = t.length ? t.reduce((x, y) => x + y, 0) / t.length : NaN; p10[q] = t[Math.floor(t.length * .1)] ?? NaN; p90[q] = t[Math.floor(t.length * .9)] ?? NaN; }
@@ -80,5 +89,5 @@ const VD = (() => {
     return Object.values(E).map(e => { let s = 0; const p = [...e.t].sort((a, b) => a[0] - b[0]).map(([t, v]) => [t, s += v]); return {n:e.n, mun:e.mun, p, s, lect:p.length, ult:p.at(-1)[0]}; }).sort((a, b) => b.s - a.s); });
 
   const geo = async () => { const d = await json("data/municipios-tolima.json"); return {puntos:d.puntos, features:d.geo.features}; }, eventos = () => json("data/historico-eventos.json"), oni = () => json("data/historico-lluvia.json");
-  return {dia, deISO, iso, partes, largo, corto, diasMes, md, num, con, MES, MES3, VARS, EST0, indice, lugares, nombre, en, serie, val, junta, normal, porAnio, reja, malla, deMun, suave, estaciones, geo, eventos, oni, get I(){ return I; }};
+  return {dia, deISO, iso, partes, largo, corto, diasMes, md, num, con, MES, MES3, VARS, EST0, indice, lugares, zonas, sitios, medido, est, zonaDe, base, nombre, en, serie, val, junta, normal, porAnio, reja, malla, deMun, suave, estaciones, geo, eventos, oni, get I(){ return I; }};
 })();
