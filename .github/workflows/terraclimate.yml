@@ -1,12 +1,27 @@
-name: Prueba TerraClimate
+name: Actualizar TerraClimate (déficit hídrico e índice de Palmer)
+# TerraClimate adds a full year about once a year, with no fixed date, so this asks once a month and reads nothing if there is no new year.
 on:
+  schedule:
+    - cron: "41 10 12 * *"
+  workflow_dispatch:
   push:
     branches: [claude/project-thread-7jy2xi]
-    paths: [tools/terraclimate_prueba.py]
+    paths: [tools/terraclimate.py]
+permissions:
+  contents: write
 jobs:
-  prueba:
+  update:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - run: pip install requests && python3 tools/terraclimate_prueba.py
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install --no-cache-dir numpy==2.5.3 rasterio==1.5.2 requests==2.34.2
+      - run: python3 tools/terraclimate.py --todo --puntos
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/el-nino
+          git diff --cached --quiet || (git commit -m "Actualizar TerraClimate" && git pull --rebase && git push)
