@@ -22,7 +22,7 @@ RAIZ = Path(__file__).resolve().parent.parent
 SAL = RAIZ / "data/el-nino/terraclimate.json"
 SERV = ["http://thredds.northwestknowledge.net:8080", "https://tds-proxy.nkn.uidaho.edu"]
 RUTA = "/thredds/dodsC/agg_terraclimate_{}_1950_CurrentYear_GLOBE.nc"
-VARS = {"def": ("def", 1), "pdsi": ("PDSI", 1), "ppt": ("ppt", 0)}          # clave: nombre en el servidor, decimales
+VARS = {"def": ("def", 1), "pdsi": ("PDSI", 1), "ppt": ("ppt", 0), "pet": ("pet", 1), "soil": ("soil", 1)}          # clave: nombre en el servidor, decimales
 INI = 1950
 UA = {"User-Agent": "sat-tolima-dashboard (GitHub Actions)"}
 
