@@ -197,7 +197,7 @@ function dib(){
   g.fillStyle = "#7fd1ff"; for (const [x, v] of I.est[RIO].s) if (x >= 0 && x <= FIN) { g.beginPath(); g.arc(X(x), yn(v), 2.6, 0, 7); g.fill(); }
   g.fillStyle = "#ffb27a"; g.fillRect(X(T_PEAJE) - 1, 0, 2, y1);
   const cada = w < 520 ? 180 : 120; for (let x = 0; x < FIN; x += cada) { g.fillStyle = "#3a4456"; g.fillRect(X(x), 0, 1, y1 + 4); g.fillStyle = "#c5ccd8"; g.textAlign = "left"; g.textBaseline = "bottom"; g.fillText(hh(fecha(x)).replace(":00", ""), X(x) + 3, h); }
-  g.textAlign = "right"; g.textBaseline = "top"; g.fillStyle = "rgba(16,21,31,.75)"; g.fillRect(w - 96, 2, 96, 30); g.fillStyle = "#9fdcff"; g.fillText(`máx. ${nf(maxNiv, 2)} m`, w - 4, 4); g.fillStyle = "#9db9ec"; g.fillText(`máx. ${nf(mx, 1)} mm`, w - 4, 18);
+  if (h > 60) { g.textAlign = "right"; g.textBaseline = "top"; g.fillStyle = "rgba(16,21,31,.75)"; g.fillRect(w - 96, 2, 96, 30); g.fillStyle = "#9fdcff"; g.fillText(`máx. ${nf(maxNiv, 2)} m`, w - 4, 4); g.fillStyle = "#9db9ec"; g.fillText(`máx. ${nf(mx, 1)} mm`, w - 4, 18); }   // not in the folded time bar (sim-cajas.js)
   fondo = document.createElement("canvas"); fondo.width = c.width; fondo.height = c.height; fondo.getContext("2d").drawImage(c, 0, 0); cursor();
 }
 function cursor(){
