@@ -245,9 +245,9 @@ function pintar(t){
 function panel(el){
   const tr = Object.values(TRAMOS).map(v => `<div><span class="sw" style="background:${v.c}"></span>${v.n}</div>`).join("");
   el.insertAdjacentHTML("beforeend", `<div class="s3ui">
-    <div class="s3vis"><b>Vista</b> <button data-v="canon">Cañón</button><button data-v="alta">Cuenca alta</button><button data-v="ciudad">Ibagué</button><button data-v="arriba">Desde arriba</button><button data-v="nubes">☁️ Nubes</button><button data-v="sirenas">📢 Sirenas</button></div>
-    <div class="s3vis"><b>Fondo</b> <button data-b="sat" class="on">Satélite</button><button data-b="osm">Mapa</button></div>
-    <details class="s3ley"${innerWidth > 760 ? " open" : ""}><summary>Convenciones</summary>
+    <div class="s3vis" data-caja="vista"><button type="button" class="cjt">Vista</button><button data-v="canon">Cañón</button><button data-v="alta">Cuenca alta</button><button data-v="ciudad">Ibagué</button><button data-v="arriba">Desde arriba</button><button data-v="nubes">☁️ Nubes</button><button data-v="sirenas">📢 Sirenas</button></div>
+    <div class="s3vis" data-caja="fondo"><button type="button" class="cjt">Fondo</button><button data-b="sat" class="on">Satélite</button><button data-b="osm">Mapa</button></div>
+    <div class="s3ley" data-caja="conv"><button type="button" class="cjt">Convenciones</button>
       <div><span class="ln" style="border-top:3px dashed #ffeb3b"></span>POMCA río Coello (límite oficial, Cortolima)</div>
       ${tr}
       <div><span class="ln" style="border-top:5px solid #0d47a1"></span>Río Combeima (color = alerta en Montezuma)</div>
@@ -258,7 +258,7 @@ function panel(el){
       <div>☁️ Nubes en 3D: altura de la cima, NOAA GOES-16. Se borran al acercar el mapa; use la vista ☁️ Nubes. Toque una nube para ver su altura.</div>
       <div>🌧️ Gotas: lluvia que estima NOAA con GOES-16. Las gotas son dibujo.</div>
       <div class="s3n">El relieve está a su altura real. Arrastre para mover; clic derecho o dos dedos para girar e inclinar. Toque una quebrada o microcuenca para ver su nombre.</div>
-    </details></div>`);
+    </div></div>`);
   el.querySelectorAll("[data-v]").forEach(b => b.onclick = () => { ponCine(false); el.querySelectorAll("[data-v]").forEach(x => x.classList.toggle("on", x === b)); SimNubes.vista(b.dataset.v === "nubes"); m.flyTo({...vista(b.dataset.v), duration:2200, essential:true}); });
   el.querySelectorAll("[data-b]").forEach(b => b.onclick = () => { base = b.dataset.b; el.querySelectorAll("[data-b]").forEach(x => x.classList.toggle("on", x === b));
     m.setLayoutProperty("sat", "visibility", base === "sat" ? "visible" : "none"); m.setLayoutProperty("osm", "visibility", base === "osm" ? "visible" : "none"); });

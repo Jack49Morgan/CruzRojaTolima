@@ -360,7 +360,7 @@ function dibT(){
   g.fillStyle = "#ffe08a"; for (const x of new Set(J.pasos)) { g.beginPath(); g.arc(X(x), 6, J.fin > 3e4 ? 1.3 : 2.2, 0, 7); g.fill(); }
   g.fillStyle = "#aeb8c8"; g.textBaseline = "bottom"; const dias = J.fin / 1440, off = ((T0 % 864e5) / 6e4), sal = Math.ceil(46 / (w / dias));
   for (let x = off ? 1440 - off : 0, i = 0; x < J.fin; x += 1440, i++) { g.fillStyle = "#3a4456"; if (dias < 16 || i % sal === 0) g.fillRect(X(x), 0, 1, y1 + 4); if (i % sal === 0 && X(x) < w - 34) { g.fillStyle = "#c5ccd8"; g.textAlign = "left"; g.fillText(dia(fecha(x)), X(x) + 3, h); } }
-  g.textAlign = "right"; g.textBaseline = "top"; g.fillStyle = "rgba(16,21,31,.72)"; g.fillRect(w - 112, 23, 112, 32); g.fillStyle = "#ffb27a"; g.fillText(`máx. ${nf(mx)} MW`, w - 4, 26); g.fillStyle = "#9fdcff"; g.fillText(`${nf(ht)} ha en total`, w - 4, 39);
+  if (h > 60) { g.textAlign = "right"; g.textBaseline = "top"; g.fillStyle = "rgba(16,21,31,.72)"; g.fillRect(w - 112, 23, 112, 32); g.fillStyle = "#ffb27a"; g.fillText(`máx. ${nf(mx)} MW`, w - 4, 26); g.fillStyle = "#9fdcff"; g.fillText(`${nf(ht)} ha en total`, w - 4, 39); }   // not in the folded time bar (sim-cajas.js)
   if (J.sismo) { const x = X(min(SISMO.t)); g.fillStyle = "#d9a6ff"; g.fillRect(x - 1, 0, 2, y1); g.textAlign = "left"; g.fillText("Sismo M 7,4", x + 5, 12); }
   fondoT = copia(c); cursor();
 }
