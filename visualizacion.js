@@ -1,0 +1,72 @@
+// 🎨 Visualización de datos (visualizacion.html, en prueba): elegir estilo, dato, lugar y fechas; ver la lámina y bajarla en JPG.
+// Lo elegido queda en la dirección (#…), así que un favorito abre la misma lámina.
+(async () => {
+  "use strict";
+  const $ = s => document.querySelector(s), esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"}[c]));
+  const {E, FORMATOS, TEMAS} = Laminas, cv = $("#cv"), hoja = $("#hoja"), aviso = $("#aviso"), panel = $("#panel"), {partes, dia, iso, deISO} = VD;
+  const dice = t => { aviso.hidden = !t; aviso.textContent = t || ""; };
+  let I; try { I = await VD.indice(); } catch { dice("No se pudieron leer los datos. Revise la conexión y vuelva a cargar la página."); return; }
+  const finL = deISO(I.lluvia.fin), finT = deISO(I.temp.fin), ini = deISO(I.inicio), hoy = Math.floor((Date.now() - 5 * 36e5) / 864e5), fL = partes(finL);
+  // el día de más lluvia de los últimos doce meses con datos: un buen punto de partida
+  const mes0 = dia(fL.a, fL.m, 1), S0 = await VD.serie("tolima", "lluvia").catch(() => null); let pico = finL; if (S0) for (let n = finL - 364; n <= finL; n++) if (VD.val(S0, n) > VD.val(S0, pico)) pico = n;
+  const o = {estilo:"puntos", lugar:"tolima", lugares:["ibague", "honda", "planadas"], zona:"tolima", var:"lluvia", fecha:pico, fechaest:Math.max(VD.EST0, hoy - 2), anio:fL.a, desde:mes0, hasta:finL, modo:"valor", agrupa:"mes", lado:"mas", formato:"vertical", tema:"noche", az:-10, el:50, titulo:"", sub:""};
+  const NUM = ["fecha", "fechaest", "desde", "hasta"], ENT = ["anio", "az", "el"];
+  const lee = () => { for (const [k, v] of new URLSearchParams(location.hash.slice(1))) if (k in o && v) { if (NUM.includes(k)) { const n = deISO(v); if (!isNaN(n)) o[k] = n; } else if (ENT.includes(k)) { if (!isNaN(+v)) o[k] = +v; } else if (k === "lugares") o[k] = v.split(".").filter(c => VD.lugares().some(l => l.c === c)); else o[k] = v; }
+    const L = VD.lugares().map(l => l.c); if (!E[o.estilo]) o.estilo = "puntos"; if (!VD.VARS[o.var]) o.var = "lluvia"; if (!L.includes(o.lugar)) o.lugar = "tolima"; if (!L.includes(o.zona) || o.zona === "perales") o.zona = "tolima"; if (!FORMATOS[o.formato]) o.formato = "vertical"; if (!TEMAS[o.tema]) o.tema = "noche"; if (!o.lugares.length) o.lugares = ["ibague"]; };
+  const guarda = () => { const q = new URLSearchParams({estilo:o.estilo, formato:o.formato, tema:o.tema}), c = E[o.estilo].campos, pon = (k, v) => q.set(k, v); for (const k of c) { if (k === "periodo") { pon("desde", iso(o.desde)); pon("hasta", iso(o.hasta)); } else if (k === "giro") { pon("az", Math.round(o.az)); pon("el", Math.round(o.el)); } else if (k === "lugarmun") pon("lugar", o.lugar); else if (k === "lugares") pon(k, o.lugares.join(".")); else pon(k, NUM.includes(k) ? iso(o[k]) : o[k]); } history.replaceState(null, "", "#" + q); };
+
+  // ---------- controles ----------
+  const opl = (sel, per = true, resto = VD.lugares()) => resto.filter(l => per || l.c !== "perales").map(l => `<option value="${l.c}"${l.c === sel ? " selected" : ""}>${l.c === "tolima" ? "Todo el Tolima" : esc(l.n)}</option>`).join("");
+  const bot = (k, L) => `<fieldset class="c"><legend>${L[0]}</legend><div class="op">${L[1].map(([v, t]) => `<button type="button" data-k="${k}" data-v="${v}" aria-pressed="${o[k] === v}">${t}</button>`).join("")}</div></fieldset>`;
+  const dma = n => `<span class="chico">${iso(n).split("-").reverse().join("/")}</span>`;     // el navegador puede mostrar mes/día según el idioma del equipo
+  const fch = (k, t, min, max) => `<label class="c"><span>${t} ${dma(o[k])}</span><input type="date" data-f="${k}" value="${iso(o[k])}" min="${iso(min)}" max="${iso(max)}"></label>`;
+  const tope = () => o.var === "lluvia" ? finL : finT;
+  const CAMPO = {
+    lugar:() => `<label class="c">Lugar<select data-s="lugar">${opl(o.lugar)}</select></label>`, lugarmun:() => `<label class="c">Lugar<select data-s="lugar">${opl(o.lugar, false)}</select></label>`,
+    lugares:() => `<fieldset class="c"><legend>Lugares (hasta cuatro)</legend><div class="lug">${[0, 1, 2, 3].slice(0, Math.min(4, o.lugares.length + 1)).map(i => `<select data-l="${i}" aria-label="Lugar ${i + 1}">${i ? `<option value="">Ninguno</option>` : ""}${opl(o.lugares[i])}</select>`).join("")}</div></fieldset>`,
+    zona:() => `<label class="c">Zona<select data-s="zona">${opl(o.zona, false)}</select></label>`,
+    var:() => { const v = o.estilo === "circulos" ? [["lluvia", "Lluvia"], ["media", "Temperatura"]] : [["lluvia", "Lluvia"], ["media", "Temp. media"], ["max", "Temp. máxima"], ["min", "Temp. mínima"]]; return bot("var", ["Dato", v]); },
+    fecha:() => `<label class="c"><span>${o.estilo === "ranking" ? "Fecha que se compara" : "Día que se resalta"} ${dma(o.fecha)}</span><input type="date" data-f="fecha" value="${iso(o.fecha)}" min="${o.lugar === "perales" ? I.perales.inicio : I.inicio}" max="${iso(tope())}"></label>`,
+    fechaest:() => fch("fechaest", "Día", VD.EST0, hoy) + `<div class="op"><button type="button" data-dia="0">Hoy</button><button type="button" data-dia="1">Ayer</button></div>`,
+    anio:() => { const a1 = Math.max(fL.a, partes(finT).a), a0 = o.estilo === "emergencias" ? 2019 : o.lugar === "perales" && !["mosaico"].includes(o.estilo) ? 1973 : 1981; let s = ""; for (let a = a1; a >= a0; a--) s += `<option${a === o.anio ? " selected" : ""}>${a}</option>`; return `<label class="c">Año<select data-s="anio">${s}</select></label>`; },
+    periodo:() => `<fieldset class="c"><legend>Período</legend><div class="op"><button type="button" data-p="mes">Último mes</button><button type="button" data-p="tri">Últimos 3 meses</button><button type="button" data-p="anio">En ${partes(tope()).a}</button><button type="button" data-p="pico">Día de más lluvia</button></div><div class="dos">${fch("desde", "Desde", ini, tope())}${fch("hasta", "Hasta", ini, tope())}</div></fieldset>`,
+    modo:() => bot("modo", ["Mostrar", [["valor", "El valor"], ["dif", "Frente a lo normal"]]]), agrupa:() => bot("agrupa", ["Comparar", [["dia", "Ese día"], ["mes", "Ese mes"], ["anio", "El año"]]]),
+    lado:() => { const t = o.var === "lluvia" ? ["Más lluviosos", o.estilo === "puntos" ? "Menos lluviosos" : "Más secos"] : ["Más altos", "Más bajos"]; return bot("lado", ["Buscar los", [["mas", t[0]], ["menos", t[1]]]]); },
+    giro:() => `<div class="dos"><label class="c">Girar<input type="range" data-g="az" min="-180" max="180" value="${o.az}"></label><label class="c">Inclinar<input type="range" data-g="el" min="15" max="85" value="${o.el}"></label></div><div class="chico" style="color:var(--muted);font-size:13px">También puede arrastrar el dibujo.</div>`};
+  function pintaPanel(){
+    const e = E[o.estilo], ab = panel.querySelector("details")?.open; panel.innerHTML = `<h2>${e.n}</h2><p>${esc(e.d)}.</p>` + e.campos.map(k => CAMPO[k]()).join("") +
+      `<details${ab ? " open" : ""}><summary>Cambiar los textos</summary><label class="c">Título<textarea rows="3" data-t="titulo" maxlength="160"></textarea></label><label class="c">Texto de abajo<textarea rows="3" data-t="sub" maxlength="320"></textarea></label><button type="button" class="btn" data-auto>Volver a los automáticos</button></details>` +
+      `<div class="fin">${bot("formato", ["Tamaño", Object.entries(FORMATOS).map(([k, f]) => [k, f[2]])])}${bot("tema", ["Fondo", Object.entries(TEMAS).map(([k, t]) => [k, t.n])])}<button type="button" class="btn pri" data-baja>Descargar JPG</button>${navigator.canShare ? `<button type="button" class="btn" data-comparte>Compartir</button>` : ""}</div>`; textos(); }
+  const textos = () => panel.querySelectorAll("[data-t]").forEach(t => { if (document.activeElement !== t) t.value = o[t.dataset.t] || L?.[t.dataset.t] || ""; });
+  const mini = () => { $("#estilos").innerHTML = Object.entries(E).map(([k, e]) => `<button type="button" data-e="${k}" aria-pressed="${k === o.estilo}"><img src="data/visualizacion/mini/${k}.webp?v=1" alt="" width="112" height="112" loading="lazy">${e.n}</button>`).join(""); };
+
+  // ---------- dibujar ----------
+  let L = null, vez = 0, cola = Promise.resolve();
+  const escala = () => Math.min(2, Math.max(.8, (cv.clientWidth || 700) * (devicePixelRatio || 1) / FORMATOS[o.formato][0]));
+  const fila = f => cola = cola.catch(() => {}).then(f);
+  async function rehace(){
+    const v = ++vez; guarda(); hoja.classList.add("espera"); panel.querySelectorAll("[data-baja],[data-comparte]").forEach(b => b.disabled = true); const t = setTimeout(() => v === vez && dice(o.estilo === "estaciones" ? "Pidiendo las lecturas al IDEAM…" : "Leyendo los datos…"), 250);
+    try { const q = {...o}, n = await Laminas.prepara(q); if (v !== vez) return; L = n; textos(); await redibuja(); if (v !== vez) return; dice(""); hoja.classList.remove("espera"); panel.querySelectorAll("[data-baja],[data-comparte]").forEach(b => b.disabled = false); cv.setAttribute("aria-label", `${o.titulo || L.titulo}. ${o.sub || L.sub}`); }
+    catch (e) { if (v !== vez) return; if (!e.suave) console.error(e); L = null; dice(e.suave ? e.message : o.estilo === "estaciones" ? "datos.gov.co no contestó. Intente otra vez en unos minutos." : "No se pudo hacer esta lámina. Revise la conexión e intente otra vez."); }
+    finally { clearTimeout(t); } }
+  const redibuja = () => fila(async () => { if (!L) return; cv.classList.toggle("gira", !!E[o.estilo].gira); const [W, H] = FORMATOS[o.formato]; cv.style.aspectRatio = `${W}/${H}`; await Laminas.pinta(cv, L, o, escala()); });
+  // al girar solo cambia la cámara
+  let giro = 0; const gira = () => { if (!giro) giro = requestAnimationFrame(async () => { giro = 0; if (L?.camara) L.camara(o.az, o.el); await redibuja(); guarda(); }); };
+
+  async function archivo(){ const q = {...o}, l = L, c = document.createElement("canvas"); await fila(() => Laminas.pinta(c, l, q, 2)); const b = await new Promise(r => c.toBlob(r, "image/jpeg", .93)); c.width = c.height = 1; if (!b) throw new Error("sin imagen"); const lug = E[q.estilo].campos.includes("zona") ? q.zona : E[q.estilo].campos.some(k => /^lugar/.test(k)) ? (E[q.estilo].campos.includes("lugares") ? q.lugares.join("-") : q.lugar) : "tolima"; return new File([b], `cruz-roja-tolima-${q.estilo}-${lug}-${iso(hoy)}.jpg`, {type:"image/jpeg"}); }
+  async function saca(b, f){ if (!L) return; const t = b.textContent; b.disabled = true; b.textContent = "Preparando…"; try { await f(await archivo()); } catch (e) { if (e.name !== "AbortError") { console.error(e); dice("No se pudo crear la imagen. Pruebe con otro tamaño."); setTimeout(() => dice(""), 5000); } } finally { b.disabled = false; b.textContent = t; } }
+
+  // ---------- eventos ----------
+  $("#estilos").onclick = e => { const b = e.target.closest("[data-e]"); if (!b) return; o.estilo = b.dataset.e; o.titulo = o.sub = ""; if (o.estilo === "circulos" && o.var !== "lluvia") o.var = "media"; document.querySelectorAll("#estilos button").forEach(x => x.setAttribute("aria-pressed", x === b)); pintaPanel(); rehace(); };
+  const cambia = (k, v) => { o[k] = v; if (k !== "formato" && k !== "tema") o.titulo = o.sub = ""; if (k === "var") { const t = tope(); for (const f of ["fecha", "desde", "hasta"]) if (o[f] > t) o[f] = t; } if (k === "lugar" && v !== "perales" && o.fecha < ini) o.fecha = pico; pintaPanel(); if (k === "formato") redibuja().then(guarda); else rehace(); };
+  panel.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
+    if (d.k) return cambia(d.k, d.v); if (d.dia) return cambia("fechaest", hoy - +d.dia); if ("auto" in d) { o.titulo = o.sub = ""; document.activeElement.blur(); textos(); return redibuja(); }
+    if (d.p) { const t = tope(), p = partes(t); let m = dia(p.a, p.m, 1); if (t - m + 1 < VD.diasMes(p.a, p.m) && d.p !== "anio") { m = dia(p.m === 1 ? p.a - 1 : p.a, p.m === 1 ? 12 : p.m - 1, 1); } const q = partes(m), f = m + VD.diasMes(q.a, q.m) - 1; if (d.p === "mes") [o.desde, o.hasta] = [m, f]; if (d.p === "tri") { const i = q.a * 12 + q.m - 3; [o.desde, o.hasta] = [dia(Math.floor(i / 12), i % 12 + 1, 1), f]; } if (d.p === "anio") [o.desde, o.hasta] = [dia(p.a, 1, 1), t]; if (d.p === "pico") o.desde = o.hasta = pico; return cambia("hasta", o.hasta); }
+    if ("baja" in d) return saca(b, f => { const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60e3); }); if ("comparte" in d) return saca(b, f => navigator.canShare({files:[f]}) ? navigator.share({files:[f]}) : Promise.reject(new Error("no se puede compartir"))); });
+  panel.addEventListener("change", e => { const t = e.target, d = t.dataset; if (d.s) return cambia(d.s, d.s === "anio" ? +t.value : t.value); if (d.f) { const n = deISO(t.value); if (!isNaN(n) && n >= deISO(t.min) && n <= deISO(t.max)) { o[d.f] = n; if (d.f === "desde" && o.hasta < n) o.hasta = n; if (d.f === "hasta" && o.desde > n) o.desde = n; cambia(d.f, n); } } if (d.l) { const a = [...o.lugares]; a[+d.l] = t.value; cambia("lugares", [...new Set(a.filter(Boolean))]); } });
+  let esp; panel.addEventListener("input", e => { const d = e.target.dataset; if (d.g) { o[d.g] = +e.target.value; gira(); } if (d.t) { o[d.t] = e.target.value.trim() === (L?.[d.t] || "") ? "" : e.target.value.trim(); clearTimeout(esp); esp = setTimeout(redibuja, 250); } });
+  let arr = null; cv.addEventListener("pointerdown", e => { if (!E[o.estilo].gira || !L) return; arr = [e.clientX, e.clientY, o.az, o.el]; cv.setPointerCapture(e.pointerId); }); cv.addEventListener("pointermove", e => { if (!arr) return; o.az = ((arr[2] - (e.clientX - arr[0]) * .35 + 540) % 360) - 180; if (e.pointerType === "mouse") o.el = Math.max(15, Math.min(85, arr[3] + (e.clientY - arr[1]) * .25)); for (const k of ["az", "el"]) { const r = panel.querySelector(`[data-g=${k}]`); if (r) r.value = o[k]; } gira(); }); for (const k of ["pointerup", "pointercancel"]) cv.addEventListener(k, () => arr = null);
+  let an = innerWidth; addEventListener("resize", () => { if (innerWidth === an) return; an = innerWidth; clearTimeout(esp); esp = setTimeout(redibuja, 250); }); addEventListener("hashchange", () => { lee(); mini(); pintaPanel(); rehace(); });
+  lee(); mini(); pintaPanel(); await rehace(); $(`#estilos [data-e=${o.estilo}]`)?.scrollIntoView({block:"nearest", inline:"center"});
+  window.visualizacionLista = true;
+})();
