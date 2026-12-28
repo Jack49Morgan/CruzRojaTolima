@@ -326,6 +326,11 @@ Uso: en **Planificación de operativo**, botón **⛰️** del mapa (o Capas > *
 1. SQL Editor: correr [`edif-alturas.sql`](edif-alturas.sql) (tabla `edif_alturas`).
 Uso: en la vista 3D de Planificación toque una edificación > *Corregir la altura* (pisos o metros) > Guardar. Todos la ven; solo el equipo con sesión corrige.
 
+## 🎨 Botón ↻ Actualizar datos (Visualización de datos)
+Sin este paso el botón muestra el enlace a GitHub para pulsar *Run workflow*. Para que arranque desde la página:
+1. Si todavía no existe el secreto `GITHUB_TOKEN_VIENTO`, créelo como dice el paso 3 de 🌬 Viento en el terreno (es el mismo token).
+2. **Edge Functions** > **Deploy a new function** > **Via Editor**. Nombre `actualizar-datos`, pegue [`functions/actualizar-datos/index.ts`](functions/actualizar-datos/index.ts), **Verify JWT activado**, y **Deploy function**.
+
 ## 🔗 Pegar enlace (Monitoreo de incendios)
 
 Trae el texto, el autor, la fecha y las fotos de una publicación de X, Facebook, Instagram o de una noticia, y la agrega a un incendio con su fuente y el enlace. Las fotos se copian a un bucket **público** (`enlaces`) para que no se pierdan si borran la publicación.
