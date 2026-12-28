@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Everything the page «How the graphs are made» (taller.html) needs, in data/taller/:
 
+  tree-cover.nc                             tree cover (Hansen / UMD)
+  rivers-tolima.geojson                     streams, from data/cuencas/red
   *.csv, rain-grid.nc, municipios.geojson   small copies of the data already published in data/visualizacion/, in formats that Python reads directly
   lecciones.json                            the lessons (written in tools/taller_lecciones.py) with what each step prints
   vistas/*.webp                             the picture after each step and after each suggested change, so the page works before Python is downloaded
 
 The lessons really run here: a step or a suggested change that fails stops this script.
-Use (needs numpy, pandas, matplotlib, xarray, scipy, pillow):  python3 tools/taller.py            (--datos also rebuilds the data files)"""
+Use (needs numpy, pandas, matplotlib, xarray, scipy, pillow):  python3 tools/taller.py            (--datos also rebuilds the tables, --mapas the forest and the rivers; --mapas needs rasterio, shapely and geopandas too)"""
 import contextlib, gzip, hashlib, io, json, os, sys
 from pathlib import Path
 import matplotlib
@@ -52,6 +54,62 @@ def datos():
     (SAL / "municipios.geojson").write_text(json.dumps(g, ensure_ascii=False, separators=(",", ":")))
 
 
+def bosque():
+    """tree-cover.nc: tree cover of Tolima in squares of about 280 m (the average of 10 x 10 pixels of 30 m), Hansen / UMD Global Forest Change.
+    cover_2000 = % of the square under trees in 2000; cover_left = the same without the pixels where the forest was lost up to 2025 (regrowth isn't counted)."""
+    import rasterio, xarray as xr
+    from rasterio.windows import from_bounds
+    os.environ.update(GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR", CPL_VSIL_CURL_CHUNK_SIZE=str(8 << 20), GDAL_HTTP_MERGE_CONSECUTIVE_RANGES="YES", GDAL_HTTP_MAX_RETRY="5")
+    K, (w, su, e, n) = 10, (-76.15, 2.825, -74.425, 5.375)
+    def lee_capa(c):
+        with rasterio.open(f"/vsicurl/https://storage.googleapis.com/earthenginepartners-hansen/GFC-2025-v1.13/Hansen_GFC-2025-v1.13_{c}_10N_080W.tif") as d:
+            return d.read(1, window=from_bounds(w, su, e, n, d.transform).round_offsets().round_lengths()).astype("f4")
+    junta = lambda a: a.reshape(a.shape[0] // K, K, a.shape[1] // K, K).mean((1, 3)).round().astype("i1")[::-1]     # from south to north
+    c, p = lee_capa("treecover2000"), lee_capa("lossyear"); A, B = junta(c), junta(np.where(p > 0, 0, c)); paso = .00025 * K
+    ds = xr.Dataset({"cover_2000": (("lat", "lon"), A), "cover_left": (("lat", "lon"), B)}, {"lat": (su + paso * (np.arange(A.shape[0]) + .5)).round(5), "lon": (w + paso * (np.arange(A.shape[1]) + .5)).round(5)})
+    for k in ds.data_vars: ds[k].attrs["units"] = "%"
+    ds.attrs["source"] = "Hansen et al. 2013, Science 342:850-853. Global Forest Change v1.13"
+    ds.to_netcdf(SAL / "tree-cover.nc", engine="scipy")
+
+
+def rios(minimo=200):
+    """rivers-tolima.geojson: the streams of data/cuencas/red (CORTOLIMA 1:25,000) that drain `minimo` hectares or more, one line from fork to fork,
+    with their name, the area they drain in km² and the basin they belong to."""
+    import shapely
+    R = RAIZ / "data/cuencas/red"; I = json.loads((R / "indice.json").read_text()); T = [json.loads((R / f"t{b}.json").read_text()) for b in range((I["tramos"] - 1) // I["bloque"] + 1)]
+    nx, sub, ha, n = (np.array([v for t in T for v in t[k]]) for k in ("nx", "sub", "ha", "n")); G = [g for t in T for g in t["g"]]; ids = np.arange(len(nx)); baja = np.where(nx > 0, ids - nx, -1); nombre = np.array(["", *I["nombres"]])[n]
+    if nombre[0] != "Río Magdalena": nombre = np.array(I["nombres"])[n]
+    def linea(s):
+        o, i, x, y = [], 0, 0, 0
+        def lee1():
+            nonlocal i
+            r = sh = 0
+            while True:
+                b = ord(s[i]) - 63; i += 1; r |= (b & 31) << sh; sh += 5
+                if b < 32: return ~(r >> 1) if r & 1 else r >> 1
+        while i < len(s): y += lee1(); x += lee1(); o.append((x / 1e5, y / 1e5))
+        return o
+    cuenca = np.full(len(nx), "Others", object); cuenca[nombre == "Río Magdalena"] = "Magdalena"; print("river basins, km²:", end=" ")
+    for b in ("Saldaña", "Cabrera", "Sumapaz", "Coello", "Prado", "Totaré", "Lagunilla", "Gualí", "Recio"):
+        q = ids[nombre == "Río " + b]
+        if not len(q): sys.exit(f"no river called {b}")
+        i = q[np.argmax(ha[q])]
+        while baja[i] >= 0 and nombre[baja[i]] == "" and ha[baja[i]] < 1.1 * ha[i]: i = baja[i]
+        z = slice(i, i + sub[i]); cuenca[z] = np.where(cuenca[z] == "Magdalena", "Magdalena", b); print(b, ha[i] // 100, end="; ")
+    cuenca[(cuenca == "Others") & (ha > 300000)] = "Magdalena"     # its stretches without a name: no other river here drains so much
+    va = ha >= minimo; llegan = np.bincount(baja[va & (baja >= 0)], minlength=len(nx)); hechos = np.zeros(len(nx), bool); F = []
+    for i in ids[va]:                                    # each line starts at a source or a fork
+        if llegan[i] == 1: continue
+        c, j = [i], baja[i]
+        while j >= 0 and va[j] and llegan[j] == 1: c.append(j); j = baja[j]
+        p = [];
+        for k in c: q = linea(G[k]); p += q if not p or q[0] != p[-1] else q[1:]
+        if len(p) < 2: continue
+        g = shapely.LineString(p).simplify(.0005); u = [nombre[k] for k in c if nombre[k]]
+        F.append({"type": "Feature", "properties": {"name": max(set(u), key=u.count) if u else None, "basin": cuenca[c[len(c) // 2]], "km2": round(int(ha[c[-1]]) / 100, 1)}, "geometry": {"type": "LineString", "coordinates": [[round(x, 4), round(y, 4)] for x, y in g.coords]}})
+    (SAL / "rivers-tolima.geojson").write_text(json.dumps({"type": "FeatureCollection", "features": F}, ensure_ascii=False, separators=(",", ":"))); print(f"\n{len(F)} lines")
+
+
 def corre(codigo, ns):
     """Runs the code and returns what it printed."""
     b = io.StringIO()
@@ -92,4 +150,5 @@ def lecciones():
 
 
 if "--datos" in sys.argv: datos()
+if "--mapas" in sys.argv: bosque(); rios()
 lecciones()

@@ -15,7 +15,7 @@
   const Py = (() => {
     let w = null, n = 0, wait = null; const extras = [];
     const end = r => { const q = wait; wait = null; q?.ok(r); };
-    const open = () => { w = new Worker("taller-python.js?v=1", {type:"module"}); w.onmessage = ({data}) => { if (!wait || data.id !== wait.id) return; data.status ? wait.say(data.status) : end(data.done); }; w.onerror = e => { e.preventDefault?.(); w?.terminate(); w = null; end({fail:"This browser could not start Python.", offline:true}); }; };
+    const open = () => { w = new Worker("taller-python.js?v=2", {type:"module"}); w.onmessage = ({data}) => { if (!wait || data.id !== wait.id) return; data.status ? wait.say(data.status) : end(data.done); }; w.onerror = e => { e.preventDefault?.(); w?.terminate(); w = null; end({fail:"This browser could not start Python.", offline:true}); }; };
     const ask = (m, say) => { if (wait) stop(); if (!w) open(); const id = ++n; say("Starting…"); return new Promise(ok => { wait = {id, ok, say}; w.postMessage({...m, id, extras, base:new URL(D, location.href).href}); }); };
     const stop = () => { w?.terminate(); w = null; end({stopped:true}); };
     return {run:(code, say) => ask({code}, say), add:async (lib, say) => { const r = await ask({add:lib}, say); if (r.version && !extras.includes(lib)) extras.push(lib); return r; }, stop, get busy(){ return !!wait; }};
