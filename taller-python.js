@@ -61,7 +61,7 @@ let py = null; const have = new Set();
 const say = (id, status) => postMessage({id, status});
 async function start(id){
   if (py) return py;
-  say(id, "Downloading Python (only the first time)…");
+  say(id, "Downloading Python, about 23 MB, only the first time…");
   const {loadPyodide} = await import(CDN + "pyodide.mjs"), p = await loadPyodide({indexURL:CDN, env:{MPLBACKEND:"agg", HOME:"/home/pyodide"}});
   p.runPython(RUNNER); py = p; return p; }
 // adds a library: first from Pyodide's own collection, then from PyPI
