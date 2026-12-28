@@ -773,6 +773,7 @@ body.sprint #shbar{display:flex} #shbar b{margin-right:auto} #shbar .btn[aria-pr
         <a data-d="Una emergencia en otro departamento: lluvia, ríos, alertas y reportes" class="btn" id="sitbtn" href="situacion.html" hidden title="Todo lo publicado sobre un lugar de Colombia y unas fechas (en prueba: se da en 🔑 Permisos)">🇨🇴 Situación Colombia</a>
         <a data-d="Modelos de lluvia comparados" class="btn" id="pronbtn" href="pronosticos.html" hidden title="En prueba: se da en 🔑 Permisos">🔮 Pronósticos</a>
         <a data-d="Láminas de lluvia y temperatura para compartir" class="btn" id="datosbtn" href="visualizacion.html" hidden title="Quince formas de ver la lluvia, la temperatura y las emergencias, en JPG (en prueba: se da en 🔑 Permisos)">🎨 Visualización de datos</a>
+        <a data-d="Python y diseño de gráficas, paso a paso (en inglés)" class="btn" id="tallerbtn" href="taller.html" hidden title="Lecciones para entender cómo se hacen las gráficas, con datos del Tolima (en prueba: la ve quien tenga Visualización de datos en 🔑 Permisos)">🐍 Cómo se hacen las gráficas</a>
         <a data-d="Qué barrios se calientan más y por qué" class="btn" id="calurbtn" href="calor-urbano.html" hidden title="En prueba: se da en 🔑 Permisos">🌆 Islas de calor</a>
         <a data-d="Municipios más expuestos a la sequía" class="btn" id="ninobtn" href="el-nino.html" hidden title="Qué municipios se secan más con El Niño: lluvia, SPI, temperatura, humedad del suelo, NDVI y agricultura desde 1981 (en prueba: se da en 🔑 Permisos)">🌡️ El Niño</a>
         <a data-d="Mapa oficial del SGC, 2026" class="btn" id="machbtn" href="mapa-machin.html" hidden title="Mapa de amenaza volcánica del volcán Cerro Machín, segunda versión (SGC, 2026), con su memoria (en prueba: se da en 🔑 Permisos)">🌋 Amenaza Machín</a>
@@ -3693,7 +3694,7 @@ function shareBuilder(){
       .then(({data, error}) => { cb.hidden = !!error || data !== true; }, () => {});
   if (cb) { IncStore.ready().then(showConv, () => {}); IncStore.onAuth(showConv); }
   // Pages in trial: only the main administrator, and the accounts given each page in 🔑 Permisos (IncStore.puede; each page checks again)
-  const EN_PRUEBA = {fuegobtn:"ubicar", simbtn:"simulacion", ninobtn:"nino", sis3dbtn:"sismos", machbtn:"machin", aguasbtn:"aguas", pronbtn:"pronosticos", lluviabtn:"lluvia", sitbtn:"situacion", datosbtn:"datos", calurbtn:"calor", vivobtn:"vivo"};
+  const EN_PRUEBA = {fuegobtn:"ubicar", simbtn:"simulacion", ninobtn:"nino", sis3dbtn:"sismos", machbtn:"machin", aguasbtn:"aguas", pronbtn:"pronosticos", lluviabtn:"lluvia", sitbtn:"situacion", datosbtn:"datos", tallerbtn:"datos", calurbtn:"calor", vivobtn:"vivo"};
   const showPrueba = () => { for (const [id, p] of Object.entries(EN_PRUEBA)) { const b = document.getElementById(id); if (!b) continue;
     if (!IncStore.user()) b.hidden = true; else IncStore.puede(p).then(v => { b.hidden = !v; }, () => { b.hidden = true; }); } };
   IncStore.ready().then(showPrueba, () => {}); IncStore.onAuth(showPrueba);
