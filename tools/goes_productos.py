@@ -296,7 +296,7 @@ def live(out):
             nuevos += 1
         fr = frames.get(key, {"t": key, "p": [], "r": None})
         old = now - t > timedelta(minutes=40)
-        relleno = [p for p in BACKFILL if old and key in frames and p not in fr["p"] and p not in fr.get("rev", [])]
+        relleno = [p for p in BACKFILL if (p != "dsr" or de_dia(t)) and old and key in frames and p not in fr["p"] and p not in fr.get("rev", [])]
         if relleno and nuevos < NEW_MAX:
             nuevos += 1
             for p in relleno:

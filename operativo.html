@@ -33,13 +33,14 @@
 <script src="fuego-simula.js?v=1" data-export="drop"></script>
 <script src="deslizatrigrs.js?v=2" data-export="drop"></script>
 <script src="firms.js?v=12" data-export="drop"></script>
+<script src="goes-productos.js?v=14" data-export="drop"></script>
 <script src="quema.js?v=6" data-export="drop" defer></script>
 <script src="lugar-osm.js?v=4" data-export="drop"></script>
 <script src="mapas-igac.js?v=4" data-export="drop"></script>
 <script src="igac-catastro.js?v=1" data-export="drop"></script>
 <script src="capas-tablero.js?v=1" data-export="drop"></script>
 <script src="relieve.js?v=3" data-export="drop" defer></script>
-<script src="sol3d.js?v=5" data-export="drop" defer></script>
+<script src="sol3d.js?v=6" data-export="drop" defer></script>
 <script src="mivuc.js?v=5" data-export="drop" defer></script>
 <script src="modelo3d.js?v=1" data-export="drop" defer></script>
 <script src="cuencas.js?v=11" data-export="drop" defer></script>
@@ -303,6 +304,8 @@ dialog .ft{display:flex;gap:8px;justify-content:flex-end;padding:10px 14px;borde
 #evbox .incconteo{font-size:12.5px;margin:2px 0 4px;text-transform:none;letter-spacing:0;font-weight:400;color:var(--fg)}#evbox .incconteo b{font-size:14px}
 .fwictl{background:var(--panel);color:var(--fg);border-radius:8px;box-shadow:0 1px 6px #0004;padding:7px 9px;width:230px;max-width:calc(100vw - 80px);font-size:12.5px}
 .fwictl.min .fwir,.fwictl.min label,.fwictl.min .fwinota{display:none!important}.fwictl.min{width:200px}.fwictl .fwih span{white-space:nowrap;flex:none}
+.fwictl.min .solcu{display:none}.fwictl.solctl:not(.min){width:290px}.solctl .solcu{overflow:auto}.solctl .gpwhen .sub,.solctl .gpleyenda .sub,.solctl .gpleyenda .gpleg>b,.solctl .gpmarcas span:nth-child(even){display:none}
+.solctl .gpwhen .gpbig{color:inherit}.solctl .gpmarcas{color:inherit;opacity:.8}.solctl select{width:auto;margin:0;max-width:112px;padding:2px 4px;min-height:0;height:28px}.solctl .solbox .gp>.gprow:first-child,.solctl .gpincl{display:none}
 .fwictl .fwih{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px}.fwictl select{width:100%;margin-bottom:4px}.fwictl .fwir{margin:1px 0}
 #evbox .incal,.incal{color:var(--fg);border-left:3px solid #e3001b;padding:2px 8px;margin-top:6px;font-size:12.5px}
 .incmk{display:inline-flex;align-items:center;gap:3px;height:34px;padding:0 10px 0 6px;border-radius:17px;background:#e3001b;color:#fff;border:3px solid #fff;font:800 16px/1 system-ui,sans-serif;box-shadow:0 2px 8px #000a;cursor:pointer;animation:incpulso 1.6s ease-out infinite;white-space:nowrap;box-sizing:border-box}
@@ -3459,6 +3462,7 @@ function incDraw(){
       ${s?.n3 ? `<div class="incal">🔔 <b>${s.n3} ${s.n3 === 1 ? "detección" : "detecciones"} en las últimas 3 h</b> (última ${esc(F.fmt(s.ult3).slice(11))})</div>` : ""}
       ${incLugarTxt(f) ? `<div class="small" style="margin-top:3px">📍 ${esc(incLugarTxt(f))}</div>` : ""}
       ${incFwiHtml(f)}
+      ${incSolHtml(f)}
       ${f.est === "extinguido" ? `<div class="small${f.ext ? "" : " incal"}" style="margin-top:3px">⚫ ${f.ext ? `Extinguido: <b>${esc(incExtTxt(f))}</b>${incDurTxt(f, s) ? ` · duró unas ${esc(incDurTxt(f, s))}` : ""}` : "<b>Sin fecha de extinción</b>"}${ed ? ` <button class="btn sm" type="button" data-i="ext" title="Poner o corregir la fecha y la hora en que se extinguió">✏️ ${f.ext ? "Cambiar fecha" : "Poner fecha"}</button>` : ""}</div>` : ""}
       ${incQmHtml(f, ed)}
       ${cerr ? "" : `<div class="evcb">
@@ -3506,7 +3510,7 @@ function incDraw(){
       ${min || !lista.length ? "" : `<div class="incconteo">🔴 <b>${nEst("activo")}</b> ${nEst("activo") === 1 ? "activo" : "activos"} · 🟠 <b>${nEst("controlado")}</b> ${nEst("controlado") === 1 ? "controlado" : "controlados"} · ⚫ <b>${nEst("extinguido")}</b> ${nEst("extinguido") === 1 ? "extinguido" : "extinguidos"}</div>`}
       <div class="small muted">${v ? `Focos del ${esc(F.fmt(v.from))} al ${esc(F.fmt(v.to))}${v.live ? " (en vivo)" : ""}. Cambie el periodo abajo a la izquierda.` : "Cargando focos de calor de NASA FIRMS…"}</div>
       ${al.length ? `<div class="incaltop">🔔 <b>Con detección en las últimas 3 h:</b> ${al.map(({f, i}) => { const s = S.get(f.id); return `<a href="#" data-i="ir" data-f="${esc(f.id)}" style="--k:${incColor(i)}"><span class="incnum">${i + 1}</span>${esc(f.n)}</a> <span class="small">(${s.n3}, última ${esc(F.fmt(s.ult3).slice(11, 16))})</span>`; }).join(" ")}</div>` : ""}
-      ${solo ? "" : `<div class="evbt incacc" style="margin-top:6px">${ed ? `<button class="btn sm red" type="button" data-i="nfoco" title="Nuevo incendio: toque cualquier foco (VIIRS, MODIS o GOES) en el mapa; se juntan los focos a menos de 1 km">🎯 Nuevo desde foco</button><button class="btn sm" type="button" data-i="nman" title="Nuevo incendio dibujando su perímetro">✏️ Dibujar</button>` : ""}<button class="btn sm" type="button" data-i="rect" title="Dibuje un recuadro en el mapa y vea todos sus focos con hora y FRP">▭ Recuadro</button><button class="btn sm" type="button" data-i="res" title="Resumen diario o semanal en PDF y Excel">📊 Resumen</button><button class="btn sm${fwiL && map.hasLayer(fwiL) ? " on" : ""}" type="button" data-i="fwi" aria-pressed="${!!(fwiL && map.hasLayer(fwiL))}" title="Capa de clima de incendio: índice meteorológico de peligro de incendio (FWI) de Copernicus GWIS, hoy, días anteriores y pronóstico">🌡️ Clima de incendio</button></div>
+      ${solo ? "" : `<div class="evbt incacc" style="margin-top:6px">${ed ? `<button class="btn sm red" type="button" data-i="nfoco" title="Nuevo incendio: toque cualquier foco (VIIRS, MODIS o GOES) en el mapa; se juntan los focos a menos de 1 km">🎯 Nuevo desde foco</button><button class="btn sm" type="button" data-i="nman" title="Nuevo incendio dibujando su perímetro">✏️ Dibujar</button>` : ""}<button class="btn sm" type="button" data-i="rect" title="Dibuje un recuadro en el mapa y vea todos sus focos con hora y FRP">▭ Recuadro</button><button class="btn sm" type="button" data-i="res" title="Resumen diario o semanal en PDF y Excel">📊 Resumen</button><button class="btn sm${fwiL && map.hasLayer(fwiL) ? " on" : ""}" type="button" data-i="fwi" aria-pressed="${!!(fwiL && map.hasLayer(fwiL))}" title="Capa de clima de incendio: índice meteorológico de peligro de incendio (FWI) de Copernicus GWIS, hoy, días anteriores y pronóstico">🌡️ Clima de incendio</button>${window.GoesProd ? `<button class="btn sm${solPuesta() ? " on" : ""}" type="button" data-i="sol" aria-pressed="${solPuesta()}" title="Capa de radiación solar en el suelo (W/m²) del satélite GOES-19 de NOAA, cada 10 minutos, últimas 24 horas">🌞 Radiación solar</button>` : ""}</div>
       <div class="incver small"><span class="muted">Ver:</span>${chk("activo", "🔴 Activos")}${chk("controlado", "🟠 Controlados")}${chk("extinguido", "⚫ Extinguidos")}${chk("mapa", "Nombres en el mapa")}${vis.length ? `<button class="btn sm" type="button" data-i="todos" title="Recoger o abrir todas las tarjetas">${vis.every(({f}) => incCerr.has(f.id)) ? "▸ Abrir todos" : "▾ Recoger todos"}</button>` : ""}</div>`}</div>
     <div class="evb">${vis.length ? cards : lista.length ? `<div class="small muted">${ocultos} ${ocultos === 1 ? "incendio oculto" : "incendios ocultos"} por el filtro de estado (arriba).</div>` : `<div class="small muted">Todavía no hay incendios. Mire los focos en el mapa y pulse <b>🎯 Nuevo incendio desde foco</b> (y toque un foco) o <b>✏️ Nuevo dibujando</b>.</div>`}${vis.length && ocultos ? `<div class="small muted">Y ${ocultos} ${ocultos === 1 ? "oculto" : "ocultos"} por el filtro de estado.</div>` : ""}</div>
     <div class="evpie"><a href="?modo=incendios&lista=1">📂 Otros periodos de monitoreo</a></div>`;
@@ -3604,6 +3608,7 @@ function incStart(){
     if (a === "rect") return incRecuadro();
     if (a === "res") return incResumen();
     if (a === "fwi") return fwiToggle();
+    if (a === "sol") return solToggle();
     if (a === "ir") return incIr(incFuego(b.dataset.f));
     if (a === "todos") { const vis = incLista().filter(incVisible), cerrar = !vis.every(x => incCerr.has(x.id)); vis.forEach(x => cerrar ? incCerr.add(x.id) : incCerr.delete(x.id)); incLS("cerr", [...incCerr]); return incDraw(); }
     if (!f) return;
@@ -3696,6 +3701,7 @@ function incStart(){
     f.est = s.value; (f.ups ||= []).unshift({t:new Date().toISOString(), autor:OpStore.who(), txt:"Estado: " + INC_EST[s.value][1] + (f.ext ? ` (extinguido el ${incExtTxt(f)})` : ""), s:incStatsTxt(incStats(f))}); save(); drawElems(); incDraw(); });
   box.addEventListener("submit", e => { e.preventDefault(); const fm = e.target, f = incFuego(fm.dataset.inc), t = fm.t.value.trim(); if (!f || !t) return;
     (f.ups ||= []).unshift({t:new Date().toISOString(), autor:OpStore.who(), txt:t, s:incStatsTxt(incStats(f))}); fm.t.value = ""; document.activeElement?.blur(); save(); incDraw(); });
+  if (incLS("sol") && window.GoesProd) setTimeout(() => solToggle(true), 0);
   if (incLS("fwi")) setTimeout(() => fwiToggle(true), 0);   // the fire weather layer stays on between visits (this device)
   if (window.FocosFirms) {
     focosL ||= FocosFirms.layer(map, {position:"bottomleft", win:48, separar:true, onlyIn:(lat, lon) => map.getBounds().contains([lat, lon]),
@@ -3742,6 +3748,7 @@ async function fwiClick(e){
   const r = await fwiPunto(lat, lng, fwiDia);
   pop.setContent(!r ? "GWIS no devolvió el índice para este punto y día." : `<div style="font-size:13px"><b>Clima de incendio</b> · ${esc(fwiDiaTxt(fwiDia))}<div style="margin:5px 0">${fwiTxt(r)}</div>
     <div class="small muted">Propagación inicial (ISI) ${fwiNum(r.isi)} · Combustible disponible (BUI) ${fwiNum(r.bui, 0)}<br>Humedad del combustible: fino (FFMC) ${fwiNum(r.ffmc, 0)} · capa orgánica (DMC) ${fwiNum(r.dmc, 0)} · sequía (DC) ${fwiNum(r.dc, 0)}</div></div>`);
+  solAgregar(pop);
 }
 // any other popup opened on the map (municipio/vereda, hotspot, fire) gets the fire weather at its foot while the layer is on
 async function fwiAgregar(op){
@@ -3773,6 +3780,59 @@ function fwiToggle(on = !fwiL || !map.hasLayer(fwiL)){
     <label class="small" style="display:flex;gap:6px;align-items:center;margin-top:4px">Transparencia <input id="fwiop" type="range" min="0.2" max="1" step="0.05" value="${fwiOp}" style="width:90px"></label>
     <div class="small muted fwinota" style="margin-top:3px">Índice meteorológico de incendio (FWI) de Copernicus GWIS / ECMWF, celdas de ~9 km, un valor por día. Mide el tiempo (calor, sequedad, viento, lluvia), no la vegetación. Toque el mapa para ver el valor.</div>`;
   incDraw();
+}
+// 🌞 Radiación solar en el suelo (Jack 2026-12-29 "include it on incendios"): NOAA's GOES-19 product DSR, the same layer and 24 h time bar
+// as the tablero (goes-productos.js), W/m² in every popup and on tap, and the newest value on the card of each fire not yet extinguished.
+let solG = null, solCtl = null, solPopT = 0, solIdx = null, solAt = 0, solP = null;
+const solPuesta = () => !!(solG && map.hasLayer(solG.capas.dsr));
+const solNum = v => `<b>${Math.round(v / 10) * 10} W/m²</b>`;
+async function solValor(idx, fr, lat, lon){ const i = GoesProd.cellOf(idx, lat, lon); if (i < 0) return null; const v = (await GoesProd.field(idx, fr.t, "dsr"))?.[i]; return v >= 0 ? v : null; }
+async function solLinea(lat, lon){
+  const idx = solG?.indice(), fr = solG?.cur(); if (!idx || !fr) return "";
+  const h = GoesProd.bog(fr.ms); if (!GoesProd.deDia(fr.ms)) return `🌞 Radiación solar (${h}): de noche no hay`;
+  const v = await solValor(idx, fr, lat, lon); return `🌞 Radiación solar (${h}): ${v == null ? "sin dato" : solNum(v)}`;
+}
+async function solAgregar(op){
+  if (!solPuesta() || op.options.className === "fwipop" && /Consultando/.test(op.getContent()) || typeof op.getContent() !== "string" || !op.getLatLng()) return;
+  const {lat, lng} = op.getLatLng(), t = await solLinea(lat, lng), c = op.getContent();
+  if (t && map.hasLayer(op) && typeof c === "string" && !c.includes("soladd")) op.setContent(c + `<div class="soladd small" style="margin-top:5px;border-top:1px solid #8884;padding-top:4px">${t}</div>`);
+}
+async function solClick(e){
+  if (drawing) return; const t0 = Date.now(); await new Promise(r => setTimeout(r, 260));   // after the popups of the map and of the fire weather
+  if (solPopT >= t0) return;
+  const t = await solLinea(e.latlng.lat, e.latlng.lng); if (t && solPuesta()) L.popup({maxWidth:Math.min(270, innerWidth - 80), className:"solpop"}).setLatLng(e.latlng).setContent(`<div class="soladd" style="font-size:13px">${t}</div>`).openOn(map);
+}
+function solToggle(on = !solPuesta()){
+  if (!window.GoesProd) return;
+  if (!on) { if (solG) { solG.play(false); map.removeLayer(solG.capas.dsr); } solCtl?.remove(); map.off("click", solClick); incLS("sol", false); incDraw(); return; }
+  if (!solG) {
+    // above the fire weather, below borders, perimeters and hotspots
+    const pn = map.createPane("goespimg"); pn.style.zIndex = 301; pn.style.pointerEvents = "none"; pn.style.opacity = .6;
+    map.on("popupopen", e => { solPopT = Date.now(); solAgregar(e.popup); });
+    const d = L.DomUtil.create("div", "fwictl solctl"); L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d);
+    const min = matchMedia(APILADO + ", (max-height:500px)").matches; if (min) d.classList.add("min");   // phone: only the title, the rest on demand
+    d.innerHTML = `<div class="fwih"><b>🌞 Radiación solar</b><span><button type="button" class="btn sm" data-m title="Mostrar u ocultar la hora y la leyenda">${min ? "▸" : "▾"}</button> <button type="button" class="btn sm" data-x title="Quitar la capa">✕</button></span></div><div class="solcu"><div class="solbar"></div><div class="solbox"></div><details class="small muted" style="margin-top:3px"><summary>Qué muestra</summary>${esc(GoesProd.P.dsr.txt)} Fuente: NOAA, ${esc(GoesProd.P.dsr.prod)}.</details></div>`;
+    d.querySelector("[data-x]").onclick = () => solToggle(false);
+    d.querySelector("[data-m]").onclick = e => { d.classList.toggle("min"); e.currentTarget.textContent = d.classList.contains("min") ? "▸" : "▾"; };
+    // never taller than the map leaves free under the tool row, so its title and ✕ stay in view
+    const alto = () => { d.querySelector(".solcu").style.maxHeight = Math.max(90, Math.min(330, map.getSize().y - 165)) + "px"; }; alto(); map.on("resize", alto);
+    solCtl = Object.assign(L.control({position:"bottomright"}), {onAdd:() => d});
+    solG = GoesProd.grupo(map, {box:d.querySelector(".solbox"), barra:d.querySelector(".solbar"), clic:false});
+  }
+  solCtl.addTo(map); solG.capas.dsr.addTo(map); map.off("click", solClick).on("click", solClick); incLS("sol", true); incDraw();
+  // both panels do not fit side by side on a narrow map: the hotspot panel folds to its title (its own button opens it again)
+  setTimeout(() => { const f = $(".firmsctl"), s = solCtl.getContainer(); if (f && s && f.getBoundingClientRect().right > s.getBoundingClientRect().left) f.classList.add("fmin"); }, 50);
+}
+// card line: the newest NOAA value at the fire (up to 45 min old); nothing at night
+const solCard = {};
+function incSolHtml(f){
+  if (f.est === "extinguido" || !window.GoesProd || !GoesProd.deDia(Date.now())) return ""; const c = incCentro(f); if (!c) return "";
+  if (!solP && Date.now() - solAt > 5 * 6e4) { solAt = Date.now();
+    solP = GoesProd.loadIndex(GoesProd.LIVE, true).then(n => { solIdx = n; clearTimeout(incT); incT = setTimeout(incDraw, 250); }).catch(() => {}).finally(() => { solP = null; }); }
+  const fr = solIdx?.frames.filter(x => x.p.includes("dsr")).at(-1); if (!fr || Date.now() - fr.ms > 45 * 6e4) return "";
+  const k = `${f.id}|${fr.t}|${c[0].toFixed(2)}|${c[1].toFixed(2)}`;
+  if (!(k in solCard)) { solCard[k] = null; solValor(solIdx, fr, c[0], c[1]).then(v => { if (v == null) return; solCard[k] = v; clearTimeout(incT); incT = setTimeout(incDraw, 250); }); }
+  return solCard[k] == null ? "" : `<div class="small" style="margin-top:3px" title="Luz del sol que llega al suelo en este sitio, estimada por NOAA desde el satélite GOES-19 (producto DSR, celda de ~2 km). Con más sol, el combustible fino se seca más rápido.">🌞 Radiación solar a las ${GoesProd.bog(fr.ms).slice(6)}: ${solNum(solCard[k])}</div>`;
 }
 // hotspots in the image legend: sensors with their counts in the picture, the period and the age colours
 function incLeyenda(){
