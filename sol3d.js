@@ -158,7 +158,7 @@ const Sol3D = (() => {
     if (goP && Date.now() - goAt < 5 * 6e4) return goP;
     goAt = Date.now();
     return goP = (async () => {
-      if (!window.GoesProd) await new Promise((ok, mal) => { const s = document.createElement("script"); s.src = "goes-productos.js?v=13"; s.onload = ok; s.onerror = mal; document.head.appendChild(s); });
+      if (!window.GoesProd) await new Promise((ok, mal) => { const s = document.createElement("script"); s.src = "goes-productos.js?v=14"; s.onload = ok; s.onerror = mal; document.head.appendChild(s); });
       const n = await GoesProd.loadIndex(GoesProd.LIVE, true); if (GO) n.cache = GO.cache; GO = n;
     })().catch(e => { console.warn("sol3d satélite", e); });
   }
