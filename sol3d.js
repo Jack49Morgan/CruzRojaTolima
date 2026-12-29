@@ -6,6 +6,9 @@
 //  · color del cielo y de la luz según la hora (amanecer, día, atardecer, noche) y el sol dibujado en el cielo;
 //  · rosa con la trayectoria del sol del día y la dirección de donde viene ahora;
 //  · amanecer y atardecer, y a qué hora el sol sale y se oculta detrás de las montañas en el centro del mapa.
+//  · índice UV y radiación solar (W/m²) en el centro del mapa a la hora elegida (Jack 2026-12-29): UV = pronóstico por hora de
+//    Open-Meteo con las clases de la OMS; W/m² = satélite GOES-19 de NOAA (DSR, rama goes-datos, últimas 24 h, leído con
+//    goes-productos.js) o, para las horas que siguen, el pronóstico de Open-Meteo. Siempre se dice cuál de los dos es.
 // Posición del sol: fórmulas de SunCalc (V. Agafonkin, BSD-2), basadas en las de Astronomy Answers; error < 0,5°.
 // Uso: const s = Sol3D.attach(mapLibreMap, contenedor, {edif: () => FeatureCollection | null, pos: "top" | "bottom"});
 //      s.toggle(), s.refresh() cuando cambien las edificaciones, s.pause().
@@ -135,6 +138,35 @@ const Sol3D = (() => {
     return {type:"FeatureCollection", features:feats};
   }
 
+  // ---------- índice UV y W/m² ----------
+  const UVC = [[11, "#6b49c8", "extremo", "#fff"], [8, "#d8001d", "muy alto", "#fff"], [6, "#f85900", "alto", "#fff"], [3, "#f7e400", "moderado", "#222"], [0, "#289500", "bajo", "#fff"]];   // OMS
+  const uvClase = v => UVC.find(c => Math.round(v) >= c[0]);
+  const PRON = new Map();   // celda de 0,1° -> {at, p: promesa, d: {hora UTC en ms: [uv, w]}}
+  function pronostico(lat, lon){
+    const la = lat.toFixed(1), lo = lon.toFixed(1), k = la + "/" + lo, v = PRON.get(k);
+    if (v && Date.now() - v.at < (v.mal ? 2 : 55) * 6e4) return v;
+    const n = {at:Date.now(), d:v?.d || null};
+    n.p = fetch(`https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&hourly=uv_index,shortwave_radiation_instant&past_days=1&forecast_days=7&timeformat=unixtime&timezone=GMT`)
+      .then(r => r.json()).then(j => { const h = j.hourly; if (!h?.time) throw new Error(j.reason || "sin pronóstico");
+        n.d = Object.fromEntries(h.time.map((s, i) => [s * 1000, [h.uv_index[i], h.shortwave_radiation_instant[i]]])); })
+      .catch(e => { n.mal = true; console.warn("sol3d pronóstico", e); });
+    PRON.set(k, n); return n;
+  }
+  // el satélite: goes-productos.js se carga solo cuando se usa (la Planificación no lo trae)
+  let GO = null, goAt = 0, goP = null;
+  function goes(){
+    if (goP && Date.now() - goAt < 5 * 6e4) return goP;
+    goAt = Date.now();
+    return goP = (async () => {
+      if (!window.GoesProd) await new Promise((ok, mal) => { const s = document.createElement("script"); s.src = "goes-productos.js?v=13"; s.onload = ok; s.onerror = mal; document.head.appendChild(s); });
+      const n = await GoesProd.loadIndex(GoesProd.LIVE, true); if (GO) n.cache = GO.cache; GO = n;
+    })().catch(e => { console.warn("sol3d satélite", e); });
+  }
+  // la imagen de NOAA de ese momento: la última antes de la hora elegida, de hasta 20 minutos antes (45 si es la más nueva:
+  // NOAA la publica con retraso). El panel dice de qué hora es.
+  const cuadro = ms => { const fs = (GO?.frames || []).filter(f => f.p.includes("dsr")), b = fs.filter(f => f.ms <= ms).at(-1);
+    return b && ms - b.ms <= (b === fs.at(-1) ? 45 : 20) * 6e4 ? b : null; };
+
   // ---------- la vista ----------
   const CSS = `
 .s3p{position:absolute;left:50%;transform:translateX(-50%);z-index:4;width:min(600px,calc(100% - 20px));background:#0d1a33ee;color:#fff;border-radius:12px;box-shadow:0 4px 18px #0006;font:13px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:8px 10px;backdrop-filter:blur(6px)}
@@ -156,6 +188,8 @@ const Sol3D = (() => {
 .s3sl input::-moz-range-thumb{width:24px;height:24px;border-radius:50%;border:0;background:radial-gradient(circle,#fff6c8 0,#ffd24a 55%,#ff9d1e 100%);box-shadow:0 0 0 3px #fff,0 0 14px 4px #ffcc55aa}
 .s3marks{display:flex;justify-content:space-between;color:#b9c3dc;font-size:10.5px;margin-top:1px}
 .s3st{margin-top:6px;color:#dfe6f5;line-height:1.45;font-size:12.5px}.s3st b{color:#fff}
+.s3rad{display:flex;gap:6px 12px;flex-wrap:wrap;align-items:center;margin-top:6px;font-size:12.5px;color:#dfe6f5}.s3rad b{color:#fff}.s3rad small{color:#b9c3dc;font-size:11px}
+.s3rad .uv{border-radius:6px;padding:1px 7px;font-weight:700}
 .s3p.min .s3body{display:none}
 .s3c{position:absolute;right:10px;z-index:3;width:92px;height:92px;pointer-events:none;filter:drop-shadow(0 2px 6px #0005)}
 .s3c.bottom{top:118px}.s3c.top{top:118px}
@@ -178,6 +212,7 @@ const Sol3D = (() => {
 <div class="s3body"><div class="s3row"><button type="button" data-d="-1" title="Día anterior">◀</button><span class="s3f"><button type="button" class="s3fecha"></button><input type="date" aria-label="Fecha"></span><button type="button" data-d="1" title="Día siguiente">▶</button>
 <span class="s3hora"></span><button type="button" class="s3play" title="Ver pasar el día, del amanecer al anochecer">▶<span class="tx"> Ver el día</span></button><button type="button" class="s3now">Ahora</button></div>
 <div class="s3sl"><div class="s3bar"></div><input type="range" min="0" max="1439" step="1" aria-label="Hora del día"></div><div class="s3marks"><span>0:00</span><span>6:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div>
+<div class="s3rad" aria-live="off"></div>
 <div class="s3st"></div>
 <div class="s3row"><button type="button" class="s3mira" title="Girar la cámara para mirar hacia el sol (contraluz, sombras hacia usted)">🎥<span class="tx"> Mirar al sol</span></button><button type="button" class="s3esp" title="Girar la cámara con el sol a la espalda (todo iluminado)">🌄<span class="tx"> Sol a la espalda</span></button>
 <button type="button" class="s3be on" title="Sombras de las edificaciones">🏠<span class="tx"> Sombras</span></button><button type="button" class="s3br on" title="Sombras de las montañas">⛰️<span class="tx"> Relieve</span></button><span class="s3opt">Hora de Colombia</span></div></div>`;
@@ -216,7 +251,7 @@ const Sol3D = (() => {
     function aplicar(){
       if (!on) return;
       const c = centro(), s = sol(t, c.lat, c.lon), k = tono(s.alt);
-      textos(s); dibujarRosa(s); ubicarSol();
+      textos(s); radiacion(); dibujarRosa(s); ubicarSol();
       if (!capas()) return;
       m.setLight({anchor:"map", position:[1.5, s.az, clamp(90 - Math.max(s.alt, 4), 5, 86)], color:k.luz, intensity:k.int});
       m.setPaintProperty("hs", "hillshade-illumination-anchor", "map");
@@ -289,6 +324,27 @@ const Sol3D = (() => {
         + (H && I.ve0 ? `<br>⛰️ En el centro del mapa (${Math.round(h0).toLocaleString("es-CO")} m) el sol se asoma sobre las montañas a las <b>${hhmm(I.ve0)}</b> y se oculta tras ellas a las <b>${hhmm(I.ve1)}</b>: ${dur(I.min)} de sol directo.` : H ? "" : "");
       $(".s3bar").style.background = `linear-gradient(90deg,${I.pts.filter((_, i) => i % 15 === 0).map((p, i, a) => `${barColor(p.alt)} ${(100 * i / (a.length - 1)).toFixed(1)}%`).join(",")})`;
       $(".s3mira").disabled = $(".s3esp").disabled = s.alt < -2;
+    }
+    // índice UV y W/m² a la hora elegida, en el centro del mapa
+    const campos = new Map();
+    function radiacion(){
+      const el = $(".s3rad"), c = centro(), s = sol(t, c.lat, c.lon);
+      if (s.alt <= 0) { const h = "🌙 Sin sol: índice UV 0 y 0 W/m²."; if (el._h !== h) el.innerHTML = el._h = h; return; }
+      const P = pronostico(c.lat, c.lon), k = Math.round(t / 36e5) * 36e5, de = P.d?.[k];
+      if (!P.oye) { P.oye = true; P.p.then(() => { if (on) radiacion(); }); }
+      const G = goes(); if (!G.oye) { G.oye = true; G.then(() => { if (on) radiacion(); }); }
+      // UV: la hora en punto más cercana. W/m²: primero el satélite; si esa hora aún no ha pasado, el pronóstico
+      const uv = de?.[0], u = uv != null && uvClase(uv);
+      let w = null, f = t <= Date.now() + 6e4 ? cuadro(t) : null, i = f ? GoesProd.cellOf(GO, c.lat, c.lon) : -1;
+      if (f && i >= 0) { const v = campos.get(f.t);
+        if (v === undefined) { campos.set(f.t, null); GoesProd.field(GO, f.t, "dsr").then(a => { if (a) campos.set(f.t, a); else campos.delete(f.t); if (a && on) radiacion(); }); }
+        else if (v && v[i] >= 0) w = `🛰️ <b>${Math.round(v[i] / 10) * 10} W/m²</b> <small>satélite NOAA, ${hhmm(f.ms)}</small>`; }
+      if (!w && de?.[1] != null) w = `🌞 <b>${Math.round(de[1] / 10) * 10} W/m²</b> <small>pronóstico, ${hhmm(k)}</small>`;
+      const tras = H && s.alt <= horiz(H, s.az);
+      const h = u || w ? (u ? `<span>Índice UV <span class="uv" style="background:${u[1]};color:${u[3]}">${Math.round(uv)} ${u[2]}</span> <small>pronóstico, ${hhmm(k)}</small></span>` : "") + (w ? `<span>${w}</span>` : "")
+          + (tras ? `<small>En la sombra de la montaña llega menos.</small>` : "")
+        : P.d ? "<small>Índice UV y W/m²: solo desde ayer y hasta 6 días adelante.</small>" : P.mal ? "<small>No se pudo cargar el índice UV ni los W/m².</small>" : "<small>Cargando índice UV y W/m²…</small>";
+      if (el._h !== h) { el.innerHTML = el._h = h; altoPanel(); }
     }
     function dibujarRosa(s){
       const dpr = Math.min(devicePixelRatio || 1, 2), w = rosa.clientWidth || 92; rosa.width = rosa.height = w * dpr;

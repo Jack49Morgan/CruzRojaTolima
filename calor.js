@@ -6,7 +6,9 @@
 //  · Check against the nearest IDEAM / Davis station that reports temperature and humidity now.
 //  · Bulbo húmedo (layer "bulbo", Jack 2026-12-24): daily maximum of Open-Meteo's own hourly wet bulb temperature. It comes in the
 //    same request as the heat index, so it adds none. No official danger classes exist for it: the colours are plain temperature bands.
-// Used by index.html (Clima actual > Calor / Bulbo húmedo).
+//  · Índice UV (layer "uv", Jack 2026-12-29): daily maximum of Open-Meteo's hourly UV index with the WHO classes, colours and
+//    advice. Also in the same request.
+// Used by index.html (Clima actual > Calor / Bulbo húmedo, Pronósticos > Índice UV).
 (function(){
   "use strict";
   const OM = "https://api.open-meteo.com/v1/forecast";
@@ -49,14 +51,15 @@
     const mun = await sedes(), names = Object.keys(mun), WB = "wet_bulb_temperature_2m";
     const u = `${OM}?latitude=${names.map(n => mun[n][0]).join(",")}&longitude=${names.map(n => mun[n][1]).join(",")}`
       + "&forecast_days=7&timezone=America%2FBogota&hourly=temperature_2m,relative_humidity_2m,apparent_temperature";
-    let j = [].concat(await (await fetch(`${u},${WB}`)).json());
-    // if Open-Meteo ever drops the wet bulb variable, the heat index keeps working
-    if (j[0]?.error && /wet_?bulb/i.test(j[0].reason || "")) j = [].concat(await (await fetch(u)).json());
+    let j = [].concat(await (await fetch(`${u},${WB},uv_index,uv_index_clear_sky`)).json());
+    // if Open-Meteo ever drops one of these variables, the heat index keeps working
+    if (j[0]?.error && /wet_?bulb|uv_?index/i.test(j[0].reason || "")) j = [].concat(await (await fetch(u)).json());
     if (!j[0]?.hourly) throw new Error("sin pronóstico");
     const fc = {};
     j.forEach((o, i) => { const h = o.hourly, days = {};
       h.time.forEach((t, k) => { const d = t.slice(0, 10), hi = heatIndex(h.temperature_2m[k], h.relative_humidity_2m[k]), wb = h[WB]?.[k];
-        const x = days[d] ||= {hi:-99, t:-99, at:-99, wb:null}; if (hi > x.hi) Object.assign(x, {hi, hora:t.slice(11, 16), tAt:h.temperature_2m[k], rh:h.relative_humidity_2m[k]});
+        const x = days[d] ||= {hi:-99, t:-99, at:-99, wb:null, uv:[]};
+        if (h.uv_index?.[k] != null) x.uv.push([+t.slice(11, 13), h.uv_index[k], h.uv_index_clear_sky?.[k]]); if (hi > x.hi) Object.assign(x, {hi, hora:t.slice(11, 16), tAt:h.temperature_2m[k], rh:h.relative_humidity_2m[k]});
         if (wb != null && (x.wb == null || wb > x.wb)) Object.assign(x, {wb, wbHora:t.slice(11, 16), wbT:h.temperature_2m[k], wbRh:h.relative_humidity_2m[k]});
         x.t = Math.max(x.t, h.temperature_2m[k] ?? -99); x.at = Math.max(x.at, h.apparent_temperature[k] ?? -99); });
       fc[names[i]] = days; });
@@ -174,9 +177,68 @@
     g.on("remove", () => { clearInterval(timer); box.hidden = true; });
     return g;
   }
-  // both paint the municipios: turning one on turns the other off (after the click, so the layer list stays in step)
-  function alternar(map, a, b){
-    for (const [x, y] of [[a, b], [b, a]]) x.on("add", () => setTimeout(() => { if (map.hasLayer(x) && map.hasLayer(y)) map.removeLayer(y); }, 0));
+  // ---- Índice UV: classes and colours of the WHO (Global Solar UV Index); the index is read as a whole number
+  const UVC = [[11, "#6b49c8", "Extremo"], [8, "#d8001d", "Muy alto"], [6, "#f85900", "Alto"], [3, "#f7e400", "Moderado"], [0, "#289500", "Bajo"]];
+  const uvClase = v => UVC.find(c => Math.round(v) >= c[0]);
+  // the WHO's advice has three steps: 0-2, 3-7 and 8 or more
+  const uvConsejo = v => { const n = Math.round(v);
+    return n >= 8 ? "Evite estar afuera al mediodía. Busque sombra; camisa, protector solar y sombrero son indispensables." : n >= 3 ? "Busque sombra al mediodía y use camisa, protector solar y sombrero." : "No se necesita protección."; };
+  const uvMax = x => x?.uv?.length ? x.uv.reduce((a, b) => b[1] > a[1] ? b : a) : null;
+  // hours of the forecast at or above a class, as text: "de 9:00 a 15:00"
+  const uvHoras = (x, min) => { const h = x.uv.filter(u => Math.round(u[1]) >= min).map(u => u[0]); if (!h.length) return "";
+    const tr = []; for (const v of h) { const u = tr.at(-1); if (u && v === u[1] + 1) u[1] = v; else tr.push([v, v]); }
+    return tr.map(([a, b]) => a === b ? `hacia las ${a}:00` : `de ${a}:00 a ${b}:00`).join(" y "); };
+
+  // opt: box, munFeatures, infoBtn
+  function uv(map, opt = {}){
+    GoesProd.css();
+    const g = L.layerGroup(), box = opt.box, st = {day:0};
+    const munL = L.geoJSON({type:"FeatureCollection", features:opt.munFeatures}, {style:{color:"#555", weight:.6, opacity:.5, fillOpacity:0}}).addTo(g);
+    let timer = null;
+    const ley = [...UVC].reverse().map(([v, c, t], i, a) => `<span class="gpk"><i style="background:${c}"></i>${t} (${a[i + 1] ? `${v}–${a[i + 1][0] - 1}` : `${v} o más`})</span>`).join("");
+    function ui(){
+      box.innerHTML = `<div class="gp">
+        <div class="gprow"><span><b>🕶️ Índice UV · pronóstico del máximo del día por municipio</b> ${opt.infoBtn || ""}</span>${GoesProd.PLEGAR}</div>
+        <div class="gprow"><span>Día:</span>${dayKeys().map((d, k) => `<button type="button" class="gpb" data-d="${k}" aria-pressed="${k === st.day}">${dayLabel(d, k)}</button>`).join("")}</div>
+        <div class="gprow gpleg">${ley}</div>
+        <div class="gprow gpsum">Cargando…</div></div>`;
+      GoesProd.plegable(box);
+      box.querySelectorAll("[data-d]").forEach(b => b.onclick = () => { st.day = +b.dataset.d; box.querySelectorAll("[data-d]").forEach(x => x.setAttribute("aria-pressed", String(x === b))); paint(); });
+    }
+    async function paint(){
+      const sum = box.querySelector(".gpsum");
+      try {
+        const fc = await forecast(), d = dayKeys()[st.day], vs = [];
+        munL.eachLayer(l => { const n = l.feature.properties.n, x = fc[n]?.[d], m = uvMax(x), c = m && uvClase(m[1]);
+          l.setStyle({fillColor:c?.[1] || "#ccc", fillOpacity:c ? .55 : .05, color:"#555", weight:.8});
+          l.bindPopup(() => popup(n, fc[n], d), {maxWidth:Math.min(300, map.getSize().x - 120), autoPanPaddingTopLeft:[56, 62]});
+          if (m) vs.push([n, m]); });
+        if (!vs.length) { sum.textContent = "Open-Meteo no entregó el índice UV para ese día."; return; }
+        vs.sort((a, b) => b[1][1] - a[1][1]);
+        const top = vs[0][1][1], alto = vs.filter(([, m]) => Math.round(m[1]) >= 8);
+        sum.innerHTML = `<span>Los más altos: ${vs.slice(0, 5).map(([n, m]) => `<b>${esc(n)}</b> ${Math.round(m[1])} (${m[0]}:00)`).join(", ")}.<br>`
+          + (alto.length ? `<b>${alto.length} de ${vs.length} municipios llegan a 8 o más.</b> ` : "Ningún municipio llega a 8. ") + `${uvConsejo(top)}<br>`
+          + `<span class="sub">Pronóstico de Open-Meteo en la cabecera de cada municipio, no una medición (${p2(new Date(FC_AT).getHours())}:${p2(new Date(FC_AT).getMinutes())}). Clases y consejos de la OMS. Toque un municipio para ver las horas.</span></span>`;
+      } catch (e) { sum.textContent = "No se pudo cargar el pronóstico de índice UV de Open-Meteo."; }
+    }
+    function popup(n, days, d){
+      const x = days?.[d], m = uvMax(x); if (!m) return `<b>${esc(n)}</b><br>Sin pronóstico de índice UV.`;
+      const c = uvClase(m[1]), cs = Math.max(...x.uv.map(u => u[2] ?? -1)), h3 = uvHoras(x, 3), h8 = uvHoras(x, 8);
+      const barras = x.uv.filter(u => u[0] >= 6 && u[0] <= 18).map(u => `<span style="flex:1;text-align:center;font-size:10px;line-height:1.2"><span style="display:flex;height:48px;align-items:flex-end"><i style="display:block;width:100%;height:${Math.max(2, Math.min(100, u[1] / 14 * 100))}%;background:${uvClase(u[1])[1]};border-radius:2px 2px 0 0"></i></span>${Math.round(u[1])}<br><span class="sub">${u[0] % 3 ? "&nbsp;" : u[0]}</span></span>`).join("");
+      return `<div class="gppop"><b>${esc(n)}</b> · ${dayLabel(d, Object.keys(days).indexOf(d))}<br>`
+        + `Índice UV máximo: <b><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${c[1]};border:1px solid #0004"></i> ${Math.round(m[1])} · ${c[2]}</b> hacia las ${m[0]}:00<br>`
+        + `<span style="display:flex;gap:1px;margin:4px 0 2px" role="img" aria-label="Índice UV por hora, de 6:00 a 18:00">${barras}</span>`
+        + (h3 ? `Protéjase <b>${h3}</b> (3 o más).<br>` : "") + (h8 ? `Evite el sol <b>${h8}</b> (8 o más).<br>` : "") + `${uvConsejo(m[1])}<br>`
+        + (Math.round(cs) > Math.round(m[1]) ? `Si el cielo se despeja puede llegar a <b>${Math.round(cs)}</b>.<br>` : "")
+        + `<span class="sub">Máximo por día: ${Object.entries(days).slice(0, 7).map(([k, v]) => [k, uvMax(v)]).filter(e => e[1]).map(([k, v]) => `${k.slice(8)}: ${Math.round(v[1])}`).join(" · ")}<br>Pronóstico Open-Meteo en la cabecera.</span></div>`;
+    }
+    g.on("add", () => { ui(); paint(); box.hidden = false; timer = setInterval(() => { if (!document.hidden) paint(); }, 30 * 6e4); });
+    g.on("remove", () => { clearInterval(timer); box.hidden = true; });
+    return g;
   }
-  window.Calor = {heatIndex, nivel, NIV, layer, bulbo, alternar};
+  // all of them paint the municipios: turning one on turns the others off (after the click, so the layer list stays in step)
+  function alternar(map, ...ls){
+    for (const x of ls) x.on("add", () => setTimeout(() => { if (map.hasLayer(x)) for (const y of ls) if (y !== x && map.hasLayer(y)) map.removeLayer(y); }, 0));
+  }
+  window.Calor = {heatIndex, nivel, NIV, layer, bulbo, uv, uvClase, alternar};
 })();
