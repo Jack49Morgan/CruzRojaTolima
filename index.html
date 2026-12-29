@@ -765,7 +765,7 @@ body.sprint #shbar{display:flex} #shbar b{margin-right:auto} #shbar .btn[aria-pr
       <div class="mg"><button type="button" class="mgt" aria-expanded="false">Mapas</button><div class="mgp">
         <button data-d="Crear un mapa y enviarlo por enlace" class="btn" id="sharebtn" type="button" aria-haspopup="dialog" hidden>🗺️ Mapa para compartir</button>
         <button data-d="Mapas que ya creó el equipo" class="btn" id="archbtn" type="button" aria-haspopup="dialog" hidden>📁 Mapas guardados</button>
-        <a data-d="La ciudad en 3D" class="btn" id="vivobtn" href="ibague-vivo.html?v=2026-12-25i" hidden title="En prueba: se da en 🔑 Permisos">🏙️ Ibagué Vivo</a>
+        <a data-d="La ciudad en 3D" class="btn" id="vivobtn" href="ibague-vivo.html?v=2026-12-29a" hidden title="En prueba: se da en 🔑 Permisos">🏙️ Ibagué Vivo</a>
       </div></div>
       <div class="mg"><button type="button" class="mgt" aria-expanded="false">Amenazas y análisis</button><div class="mgp">
         <a data-d="Población y edificaciones por área" class="btn" id="anbtn" href="analisis.html?v=8" hidden title="En prueba: solo cuentas autorizadas">📊 Análisis</a>
@@ -1020,7 +1020,7 @@ const fmtPeople = n => n == null ? "sin dato" : n < 10 ? "menos de 10" : "~" + (
 <script src="vendor/supabase-2.118.0.min.js"></script>
 <script src="incstore.js?v=49"></script>
 <script src="sgc-sismos.js?v=1"></script>
-<script src="relieve.js?v=3"></script>
+<script src="relieve.js?v=4"></script>
 <script src="wa.js?v=1"></script>
 <script src="incexport.js?v=42"></script>
 <script src="mapexport.js?v=rot1"></script>
@@ -2332,7 +2332,7 @@ async function copyCoord(b){
     try { const ta = document.createElement("textarea"); ta.value = t; ta.style.position = "fixed"; ta.style.opacity = "0"; document.body.appendChild(ta); ta.select(); ok = document.execCommand("copy"); ta.remove(); } catch (e2) {} }
   b.textContent = ok ? "✓ Copiado" : "Seleccione y copie"; setTimeout(() => { b.textContent = "📋 Copiar"; }, 2000);
 }
-// ---- Altitude: relieve.js, the best DEM available at each place (IGAC, Copernicus GLO-30), up to zoom 13–14.
+// ---- Altitude: relieve.js, the best DEM available at each place (IGAC, GEM-15, Copernicus GLO-30), up to zoom 13–14.
 const demTile = Relieve.tile, altAt = Relieve.altura;
 const fmtAlt = h => `${Math.round(h).toLocaleString("es-CO")} m s. n. m.`;
 // a slot "Altitud: …" in any popup or panel; fillAlt() puts the value in
@@ -5084,10 +5084,11 @@ const INFO = {
      <p>Fuentes: IGAC; © colaboradores de OpenStreetMap (ODbL); OpenTopoMap (CC-BY-SA); <a href="https://cloudless.eox.at" target="_blank" rel="noopener">EOxCloudless</a> de EOX IT Services GmbH, con datos Copernicus Sentinel 2025 modificados (<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.es" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a>, uso no comercial)${GOOGLE_TILES_KEY ? "; Google" : ""}.</p>`],
   altitud: ["Altitud y relieve",
     `<p>La altitud sale del mejor <b>modelo digital de elevación</b> (DEM) libre que hay en cada sitio; junto a cada altitud se dice cuál es:</p>
-     <p><b>MDT del IGAC</b> (<a href="https://www.colombiaenmapas.gov.co/" target="_blank" rel="noopener">Colombia en Mapas</a>, CC BY 4.0): terreno <i>desnudo</i>, sin árboles ni edificios. Celdas de 5 m (2026) en Armero, Carmen de Apicalá, Cunday, Falan, Flandes, Fresno, Honda, Icononzo, Mariquita, Palocabildo y Suárez; de 10 m en Ataco y Planadas (2019), Chaparral (2020), Coyaima y Ortega (2025). En Villarrica, solo la cabecera y algunos centros poblados. Aquí se usa a unos 10 m. En el occidente de Planadas se dejó por fuera una parte que no concuerda con el terreno: allí se usa Copernicus.</p>
-     <p><b>Copernicus DEM GLO-30</b> (ESA / Airbus), celdas de 30 m, medido por radar entre 2011 y 2015: todo el Tolima y unos 15 km alrededor. Es un modelo de <i>superficie</i>: en bosque o ciudad puede incluir parte de la altura de los árboles o edificios.</p>
+     <p><b>MDT del IGAC</b> (<a href="https://www.colombiaenmapas.gov.co/" target="_blank" rel="noopener">Colombia en Mapas</a>, CC BY 4.0): terreno <i>desnudo</i>, sin árboles ni edificios. Celdas de 5 m (2026) en Armero, Carmen de Apicalá, Cunday, Falan, Flandes, Fresno, Honda, Icononzo, Mariquita, Palocabildo y Suárez; de 10 m en Ataco y Planadas (2019), Chaparral (2020), Coyaima y Ortega (2025). En Villarrica, solo la cabecera y algunos centros poblados. Aquí se usa a unos 10 m. En el occidente de Planadas se dejó por fuera una parte que no concuerda con el terreno: allí se usan los dos modelos siguientes.</p>
+     <p><b>GEM-15</b> (Google, versión 1.1, diciembre de 2026, CC BY 4.0), celdas de 15 m: donde no hay IGAC, incluida Ibagué, y hasta unos 15 km alrededor del Tolima. Calcula el terreno <i>desnudo</i> a partir de imágenes de satélite y radar. Aquí se usa a unos 19 m. Es <b>experimental</b>. Comparado con el IGAC en 16 municipios del Tolima, su error típico fue de unos 5 m (el de Copernicus, unos 9 m); en laderas de más de 25°, unos 6 m.</p>
+     <p><b>Copernicus DEM GLO-30</b> (ESA / Airbus), celdas de 30 m, medido por radar entre 2011 y 2015: solo donde GEM-15 no tiene datos, sobre todo en la cordillera Central por encima de 2.500 m, casi todo Rioblanco, y los ríos y embalses. Es un modelo de <i>superficie</i>: en bosque puede quedar varios metros por encima del suelo. Cerca de donde empieza GEM-15 se ajusta para que no quede un escalón.</p>
      <p><b>Mapzen/AWS Terrain Tiles</b> (sobre todo SRTM de la NASA), unos 30 m: solo más lejos.</p>
-     <p>Los mismos datos dan el relieve de todas las vistas 3D, las sombras del ☀️ sol y la línea de vista de 🔭 Ubicar a distancia. El viento (WindNinja) y los deslizamientos (TRIGRS) también usan el IGAC donde lo hay y Copernicus en el resto; TRIGRS trabaja en celdas de 30 m.</p>
+     <p>Los mismos datos dan el relieve de todas las vistas 3D, las sombras del ☀️ sol y la línea de vista de 🔭 Ubicar a distancia. El viento (WindNinja) y los deslizamientos (TRIGRS) también usan estas alturas dentro del Tolima y Copernicus afuera; TRIGRS trabaja en celdas de 30 m.</p>
      <p>Aparece en <b>Ubicar coordenadas</b>, en <b>Medir → Coordenadas</b>, al mantener presionado el mapa y en las fichas de municipios y veredas. En <b>Medir</b> muestra también cuánto sube y baja el recorrido. Es orientativa: el error crece en laderas empinadas y cañones, y no sirve para obras ni deslindes.</p>
      <p>La capa <b>Relieve (sombreado)</b> dibuja las montañas con luz desde el noroeste, a partir de los mismos datos.</p>
      <p class="sub">${Relieve.creditoLargo()}.</p>`],

@@ -29,7 +29,7 @@ function trama(s){
   return g.getImageData(0, 0, n, n); }
 // el relieve de las vistas de la historia viene en un solo archivo (tools/machin_relieve3d.py), para que el terreno no aparezca por pedazos;
 // fuera de él, los cuadros de siempre de relieve.js
-const VER = "1"; let relP = null, registrado = false;
+const VER = "2"; let relP = null, registrado = false;
 const oyen = new Set(); let R = null;   // R: {idx, b: bytes que ya llegaron, n: cuántos, prim: hasta dónde va lo que usa la primera vista}
 // el archivo va de lo general a lo fino y se usa mientras baja: cada cuadro espera solo a que lleguen sus propios bytes
 const relieve = () => relP ||= new Promise(ok => (async () => {

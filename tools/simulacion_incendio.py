@@ -690,7 +690,7 @@ def clima(ev, T0, n_min):
 
 
 def altura(xs, ys, z=12):
-    """Altura (m) de las teselas del mapa 3D (data/relieve: IGAC y Copernicus; fuera de ellas, Terrarium de AWS) en puntos Web Mercator (x, y del mismo largo)."""
+    """Altura (m) de las teselas del mapa 3D (data/relieve: IGAC, GEM-15 y Copernicus; fuera de ellas, Terrarium de AWS) en puntos Web Mercator (x, y del mismo largo)."""
     from PIL import Image
     R = 20037508.342789244
     res = 2 * R / (256 * 2 ** z)

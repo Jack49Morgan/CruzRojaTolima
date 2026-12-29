@@ -1,6 +1,6 @@
 // ▶ Simular propagación: where a fire would go in the next hours, over the 🔥 fire analysis (vientoterreno.js).
 // It uses what that analysis already has for the place: WindNinja wind of each hour, temperature, humidity, clouds and rain
-// (Open-Meteo), land cover (ESA WorldCover) and the relief (relieve.js: IGAC / Copernicus). The arithmetic is fuego-modelo.js
+// (Open-Meteo), land cover (ESA WorldCover) and the relief (relieve.js: IGAC / GEM-15 / Copernicus). The arithmetic is fuego-modelo.js
 // (Rothermel, Scott & Burgan, minimum travel time) in a Web Worker. Here: the panel, the player, the map in 2D and in 3D.
 // Colours as in 🎬 Simulación: the ground by the hours since the fire arrived; no smoke, sparks or glow (Jack).
 // Needs Leaflet, relieve.js and vientoterreno.js. Used by operativo.html (Planificación and Monitoreo de incendios).

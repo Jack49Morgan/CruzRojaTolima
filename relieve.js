@@ -1,15 +1,17 @@
 // Relief (elevation) for every tool of the site, always from the best DEM available at each place:
 //   1. IGAC terrain model (MDT, 5–10 m, bare ground) where a municipio has one;
-//   2. Copernicus DEM GLO-30 (30 m) for the rest of Tolima and ~15 km around;
-//   3. Mapzen/AWS Terrain Tiles (SRTM, ~30 m) farther out.
-// 1 and 2 are our own tiles in data/relieve/ (tools/relieve_tiles.py); indice.json says which exist. Where a zoom has no tile of
+//   2. GEM-15 of Google (15 m, bare ground) for the rest of Tolima and ~15 km around;
+//   3. Copernicus DEM GLO-30 (30 m) only where GEM-15 has no data (cloudy high mountain, some forest, water);
+//   4. Mapzen/AWS Terrain Tiles (SRTM, ~30 m) farther out.
+// 1 to 3 are our own tiles in data/relieve/ (tools/relieve_tiles.py); indice.json says which exist. Where a zoom has no tile of
 // its own, the next coarser one is interpolated, so heights stay continuous.
 // For MapLibre: sources: {dem: Relieve.fuente(13)} (registers the relieve:// protocol). For calculations: Relieve.tile(z, x, y)
 // → Float32Array(256×256) in metres, Relieve.altura(lat, lon), Relieve.origen(lat, lon) → which DEM that point uses.
 const Relieve = (() => {
-  const BASE = new URL("data/relieve/", document.currentScript?.src || location.href).href, VER = "2";
+  const BASE = new URL("data/relieve/", document.currentScript?.src || location.href).href, VER = "3";
   const MAPZEN = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/";
   const A_COP = '<a href="https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM" target="_blank" rel="noopener">Copernicus DEM GLO-30</a> © DLR e.V. 2010-2014 y © Airbus Defence and Space GmbH 2014-2018, suministrado por la Unión Europea y la ESA';
+  const A_GEM = '<a href="https://developers.google.com/earth-engine/datasets/catalog/projects_climate-and-sustainability_assets_gem-15_v1_1" target="_blank" rel="noopener">GEM-15</a> (Google)';
   const A_IGAC = '<a href="https://www.colombiaenmapas.gov.co/" target="_blank" rel="noopener">IGAC</a> (MDT)';
   const A_MZ = '<a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Mapzen/AWS Terrain Tiles</a>';
   const rad = Math.PI / 180;
@@ -83,11 +85,23 @@ const Relieve = (() => {
   }
   const dentro = (x, y, r) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++)
     if ((r[i][1] > y) !== (r[j][1] > y) && x < (r[j][0] - r[i][0]) * (y - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; return c; };
+  // data/relieve/gem.png: white where the heights are GEM-15 (over the box I.gem.caja)
+  let mascP = null;
+  const mascara = () => mascP ||= fetch(BASE + "gem.png?v=" + VER).then(r => { if (!r.ok) throw new Error("gem " + r.status); return r.blob(); }).then(b => createImageBitmap(b)).then(im => {
+    const c = document.createElement("canvas"); c.width = im.width; c.height = im.height; const g = c.getContext("2d", {willReadFrequently:true}); g.drawImage(im, 0, 0);
+    const d = g.getImageData(0, 0, c.width, c.height).data, b = new Uint8Array(c.width * c.height); for (let i = 0; i < b.length; i++) b[i] = d[4 * i] > 127 ? 1 : 0;
+    return {w:c.width, h:c.height, b}; }).catch(() => { mascP = null; return null; });
+  async function esGem(I, lat, lon){
+    const c = I.gem?.caja; if (!c || lon < c[0] || lat < c[1] || lon >= c[2] || lat > c[3]) return false;
+    const m = await mascara(); if (!m) return false;
+    return !!m.b[Math.min(m.h - 1, Math.floor((c[3] - lat) / (c[3] - c[1]) * m.h)) * m.w + Math.floor((lon - c[0]) / (c[2] - c[0]) * m.w)];
+  }
   // which DEM a point comes from: {n: name, celda: metres as used here (our tiles are ~10 m at the finest), modelo: original cell, tipo}
   async function origen(lat, lon){
     const I = await indice();
     for (const h of I.igac || []) for (const P of h.g.type === "Polygon" ? [h.g.coordinates] : h.g.coordinates)
       if (P.reduce((c, r) => c !== dentro(lon, lat, r), false)) return {n:"MDT del IGAC" + (h.mun ? `, ${h.mun}` : ""), celda:Math.max(10, h.celda), modelo:h.celda, tipo:"igac", fecha:h.fecha};
+    if (await esGem(I, lat, lon)) return {n:"GEM-15 (Google)", celda:19, modelo:15, tipo:"gem"};
     const c = I.copernicus?.caja; if (c && lon >= c[0] && lat >= c[1] && lon <= c[2] && lat <= c[3]) return {n:"Copernicus GLO-30", celda:30, tipo:"copernicus"};
     return {n:"Mapzen/AWS (SRTM)", celda:30, tipo:"mapzen"};
   }
@@ -108,13 +122,13 @@ const Relieve = (() => {
     const h = await tile(z, x, y); if (!h) throw new Error("Relieve sin datos"); return codifica(h);
   }
   // short credit for the map corner; the full Copernicus notice (creditoLargo) is in ℹ️ Altitud y relieve
-  const credito = () => "Relieve: " + (IGAC ? A_IGAC + ", " : "") + A_COP.replace(/<\/a>.*/, "</a> (© DLR, Airbus; UE, ESA), ") + A_MZ.replace("/AWS Terrain Tiles", "");
-  const creditoLargo = () => "Relieve: " + (IGAC ? A_IGAC + ", CC BY 4.0; " : "") + A_COP + "; fuera del Tolima " + A_MZ;
-  const corto = () => "Relieve: " + (IGAC ? "IGAC, " : "") + "Copernicus GLO-30";
+  const credito = () => "Relieve: " + (IGAC ? A_IGAC + ", " : "") + A_GEM + ", " + A_COP.replace(/<\/a>.*/, "</a> (© DLR, Airbus; UE, ESA), ") + A_MZ.replace("/AWS Terrain Tiles", "");
+  const creditoLargo = () => "Relieve: " + (IGAC ? A_IGAC + ", CC BY 4.0; " : "") + A_GEM + " v1.1, CC BY 4.0: «This dataset is produced by Google», adaptado por el SAT; " + A_COP + "; fuera del Tolima " + A_MZ;
+  const corto = () => "Relieve: " + (IGAC ? "IGAC, " : "") + "GEM-15 (Google), Copernicus GLO-30";
   // a raster-dem source; maxzoom 13 ≈ 19 m per pixel
   // finest level with tiles of our own (14 where IGAC data exist)
   const zmax = () => ZP();
   const fuente = (maxzoom = 13) => { registrar(); return {type:"raster-dem", tiles:["relieve://{z}/{x}/{y}"], encoding:"terrarium", tileSize:256, maxzoom, attribution:credito()}; };
   indice();
-  return {tile, cuadro, propio, deriva, codifica, decodifica, zmax, altura, origen, fuente, direccion, credito, creditoLargo, corto, indice, A_COP, A_IGAC, A_MZ};
+  return {tile, cuadro, propio, deriva, codifica, decodifica, zmax, altura, origen, fuente, direccion, credito, creditoLargo, corto, indice, A_COP, A_GEM, A_IGAC, A_MZ};
 })();
