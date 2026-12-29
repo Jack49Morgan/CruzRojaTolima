@@ -1047,7 +1047,7 @@ const fmtPeople = n => n == null ? "sin dato" : n < 10 ? "menos de 10" : "~" + (
 <script src="swipe.js?v=1"></script>
 <script src="leyendas.js?v=2"></script>
 <script src="normal-estaciones.js?v=1"></script>
-<script src="mapacaptura.js?v=2"></script>
+<script src="lamina-tablero.js?v=1"></script>
 <script>window.CalAviso?.iniciar();
 // ▾ every panel of the tablero folds to its title (phone and tablet: less scrolling); remembered on this device (Jack 2026-12-17)
 (() => {
@@ -5545,7 +5545,15 @@ function renderMap(){
     };
     map.on("baselayerchange", e => { const b = baseLayer.get(e.layer); if (b && typeof Swipe !== "undefined") Swipe.izquierda(map, b.short || b.name); });
     buildMeasureTool(map);
-    if (!SHARE && typeof MapaCaptura !== "undefined") MapaCaptura.iniciar(map);   // 📷 image with title, legends, north and scale (signed in)
+    // «Bajar imagen» (lamina-tablero.js, signed in): a designed picture of the map; the person chooses title, layers, legends and figures
+    if (!SHARE && typeof LaminaTablero !== "undefined") LaminaTablero.iniciar(map, {
+      estaciones:() => stations, dudosa:lluviaDudosa, clases:RBINS, geo:() => TOLIMA_GEO, pueblos:() => MUNPOP, limites:() => [mun, dep, munCase, depCase],
+      hasta:() => MOM.t ?? latest ?? Date.now(), goes:() => GOESCTL?.cur()?.ms, nombre:s => stName(s.name), mun:s => { const n = sinTildes(s.mun); return TOLIMA_GEO.mun.features.find(f => sinTildes(f.properties.n) === n)?.properties.n || stName(s.mun); },
+      capas:() => ctrl._layers.filter(q => q.overlay && map.hasLayer(q.layer) && q.layer !== mun && q.layer !== dep).map(q => { const nombre = plainLabel(q.name);
+        return {id:q.layer._shId || (/^Reportes/.test(nombre) ? "rep" : /^Equipo/.test(nombre) ? "ubic" : nombre), nombre, layer:q.layer}; }),
+      fuente:id => id === "inc" ? "Emergencias: Cruz Roja Colombiana, Seccional Tolima" : id === "rep" ? "Reportes de voluntarios de la Cruz Roja" : SH_SRC[id] || SH_SRC[id.replace(/^sat-/, "")] || "",
+      base:() => { const b = baseOf(CUR_BASE); return {layer:b.layer, src:b.src, oscuro:!!b.dark}; },
+      rios:() => { const a = alertSummary(), q = [...a.roja, ...a.naranja, ...a.amarilla]; return {total:q.length + a.verde.length, alerta:q.map(u => u.rio)}; }, emergencias:() => window.INC_ABIERTAS});
     { // top of the open layers panel: 🔎 search (tablero only) and the close button; both stay in view while the list scrolls
       const top = L.DomUtil.create("div", "ltop");
       top.innerHTML = (SHARE ? "" : `<input type="search" class="lbus" placeholder="🔎 Buscar capa…" aria-label="Buscar capa" autocomplete="off" spellcheck="false">`)
