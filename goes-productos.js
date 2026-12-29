@@ -371,7 +371,10 @@
         if (act.has("dsr") && !deDia(frP.ms)) s += `<span>🌙 A las ${hora(frP.ms)} es de noche: no hay luz del sol. Mueva la barra de hora para ver el día.</span><br>`;
         if (act.has("rayos")) s += `⚡ ${capas.rayos._leido ? `${capas.rayos._n} rayos GLM` : "Rayos GLM aún sin leer"} en los 30 min hasta esta imagen.<br>`;
         if (act.has("lst")) { const l = lstAt(idx, frP.ms); s += l ? `Temperatura de la superficie: imagen horaria de las ${bog(l.ms).slice(6)}.<br>` : ""; }
-        if (falta.length) s += `<span style="color:#b35900">Sin dato de NOAA en esta imagen: ${falta.map(esc).join(", ")}${falta.some(n => /TPW|CAPE|LI|LST/.test(n)) ? " (TPW, CAPE, LI y LST solo se calculan donde no hay nubes)" : ""}.</span><br>`;
+        // not in our copy yet (frames kept from before the product was added are filled in little by little) is not the same as "NOAA has none"
+        const copiando = act.has("dsr") && deDia(frP.ms) && !frP.p.includes("dsr") && !(frP.rev || []).includes("dsr") && idx.frames.at(-1).ms - frP.ms > 60 * 6e4;
+        if (copiando) s += `<span style="color:#b35900">⏳ La radiación solar de las ${hora(frP.ms)} todavía se está copiando de NOAA. Se completa sola.</span><br>`;
+        else if (falta.length) s += `<span style="color:#b35900">Sin dato de NOAA en esta imagen: ${falta.map(esc).join(", ")}${falta.some(n => /TPW|CAPE|LI|LST/.test(n)) ? " (TPW, CAPE, LI y LST solo se calculan donde no hay nubes)" : ""}.</span><br>`;
         const gen = idx.gen ? Date.parse(idx.gen) : null;
         s += `<span class="sub">Copia de NOAA actualizada ${gen ? ago(gen) : "—"}. Toque el mapa para ver los valores en un punto.</span>`
           + (gen && Date.now() - gen > 40 * 6e4 ? `<br><span style="color:#b35900;font-weight:600">⚠ Los datos GOES llevan ${ago(gen).replace("hace ", "")} sin actualizarse.</span>` : "");
@@ -394,7 +397,7 @@
       if (timer) { ui(true); draw(); return; }
       if (box) box.innerHTML = "Cargando productos GOES…";
       refresh(); timer = setInterval(() => { if (!document.hidden) refresh(); }, 5 * 6e4);
-      map.on("click", click); map.on("contextmenu", click);
+      if (opt.clic !== false) { map.on("click", click); map.on("contextmenu", click); }   // clic:false = the page shows the values itself
     }
     function parar(){ if (reloj || pide) { if (box) box.hidden = true; ui(true); draw(); return; }
       if (barra) barra.hidden = true; clearInterval(timer); timer = null; if (play || st.cargando) setPlay(false); map.off("click", click); map.off("contextmenu", click); if (box) box.hidden = true; subs.forEach(f => f("parar")); }
