@@ -1047,7 +1047,7 @@ const fmtPeople = n => n == null ? "sin dato" : n < 10 ? "menos de 10" : "~" + (
 <script src="swipe.js?v=1"></script>
 <script src="leyendas.js?v=2"></script>
 <script src="normal-estaciones.js?v=1"></script>
-<script src="lamina-tablero.js?v=1"></script>
+<script src="lamina-tablero.js?v=2"></script>
 <script>window.CalAviso?.iniciar();
 // ▾ every panel of the tablero folds to its title (phone and tablet: less scrolling); remembered on this device (Jack 2026-12-17)
 (() => {
@@ -4190,6 +4190,7 @@ function buildCapLayer(){
       <div class="sub">${!D ? "No se pudo leer el archivo de alertas." : al.length ? `${al.length === 1 ? "1 alerta vigente que toca" : al.length + " alertas vigentes que tocan"} el Tolima · revisado ${esc(capHora(D.updated.replace("Z", ":00Z")))}` : `Sin alertas vigentes para el Tolima · revisado ${esc(capHora(D.updated.replace("Z", ":00Z")))}`}</div>`;
     if (!SHARE) Leyendas.vestir(legend._container, "Alertas IDEAM");
   }
+  g.alertas = () => (D?.alerts || []).filter(a => !a.exp || new Date(a.exp) > Date.now());      // «Bajar imagen» escribe el tipo junto a cada municipio
   g.on("add", () => {
     legend = L.control({position:"bottomright"});
     legend.onAdd = () => { const d = L.DomUtil.create("div", "maplegend caplg"); L.DomEvent.disableClickPropagation(d); return d; };
