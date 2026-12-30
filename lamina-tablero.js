@@ -79,9 +79,9 @@ const LaminaTablero = (() => {
   // ---------- lo elegido ----------
   const INFO = [["fecha", "De cuándo son los datos"], ["fuente", "Fuente"], ["mun", "Límites de los municipios"], ["norte", "Flecha del norte"], ["escala", "Escala"], ["emblema", "Emblema de la Seccional"]];
   const CIFRAS = {lluviaMax:"Mayor lluvia en 24 horas", conLluvia:"Estaciones con lluvia", rios:"Ríos sobre el umbral de alerta", tempMax:"Temperatura más alta", tempMin:"Temperatura más baja", emerg:"Emergencias abiertas"};
-  const GUARDA = "satTolima.lamina", o = {formato:"vertical", tema:"noche", fondo:"sencillo", zona:"tolima", nombres:"principales", est:"numero", secas:true, estNombres:"altas", ley:"lado",
+  const GUARDA = "satTolima.lamina", o = {formato:"vertical", tema:"noche", fondo:"sencillo", zona:"tolima", nombres:"principales", est:"numero", secas:true, estNombres:"altas", alertas:true, ley:"lado",
     info:{fecha:true, fuente:true, mun:true, norte:false, escala:false, emblema:true}, cifras:{}, capas:{}, leyendas:{}, leyT:{}, titulo:null, sub:null, que:null, fuente:null};
-  const FIJOS = ["formato", "tema", "fondo", "nombres", "est", "secas", "estNombres", "ley", "info"];   // se recuerdan de una vez a otra; los textos y capas no
+  const FIJOS = ["formato", "tema", "fondo", "nombres", "est", "secas", "estNombres", "alertas", "ley", "info"];   // se recuerdan de una vez a otra; los textos y capas no
   try { const g = JSON.parse(localStorage.getItem(GUARDA) || "{}"); for (const k of FIJOS) if (typeof g[k] === typeof o[k]) o[k] = k === "info" ? {...o.info, ...g.info} : g[k]; if (!FORMATOS[o.formato]) o.formato = "vertical"; if (!TEMAS[o.tema]) o.tema = "noche"; } catch { /* sin memoria */ }
   const guarda = () => { try { localStorage.setItem(GUARDA, JSON.stringify(Object.fromEntries(FIJOS.map(k => [k, o[k]])))); } catch { /* sin memoria */ } };
   let CA = [], LE = {}, vista0 = null, donde = null;      // capas encendidas, sus leyendas y lo que se veía al abrir
@@ -115,6 +115,20 @@ const LaminaTablero = (() => {
       if (c.id === "est") { const T = TEMAS[o.tema], hay = new Set(lluvias().map(s => clase(s.today))); l = {t:"Lluvia en 24 horas, mm", filas:X.clases.map((b, i) => ({m:{g:[T.lluvia[i]], borde:i ? null : T.borde, punto:true}, t:i ? b.short : "0", i})).filter(f => f.i || (o.secas && (hay.has(0) || o.zona !== "tolima"))), notas:[]};
         if (o.secas && X.estaciones().some(s => enZona(s) && !X.dudosa(s) && (s.status === "off" || s.today == null) && !s.soloRio)) l.filas.push({m:{g:["transparent"], borde:T.tenue, raya:true, punto:true}, t:"Sin dato"}); }
       if (l) L.push({id:c.id, ...l, t:o.leyT[c.id] ?? l.t}); } return L; }
+  // Alertas del IDEAM: el tipo va escrito junto a cada municipio (Jack 2026-12-30). Las que vienen por zonas (cuencas) lo llevan en la zona
+  const TIPO = {inc:"Incendios"}, ORDEN = {roja:0, naranja:1, amarilla:2}, tipoDe = a => TIPO[a.tipo] || a.ev, conTipo = () => o.alertas && !!o.capas.cap;
+  function alertasMapa(){
+    const al = conTipo() && CA.find(c => c.id === "cap")?.layer.alertas?.() || [], por = new Map(), Z = [];
+    for (const a of al) { if (a.zona) { if (a.poly?.length) Z.push(a); } else for (const m of a.mun) (por.get(m) || por.set(m, []).get(m)).push(a); }
+    const M_ = X.geo().mun.features.filter(f => por.has(f.properties.n)).map(f => { const as = por.get(f.properties.n), var_ = new Set(as.map(a => a.nivel)).size > 1;
+      return {n:f.properties.n, g:f.geometry, rk:Math.min(...as.map(a => ORDEN[a.nivel] ?? 3)), L:[...new Set(as.map(a => tipoDe(a) + (var_ ? ` (${a.nivel})` : "")))]}; });
+    return M_.concat(Z.map(a => ({n:"", poly:a.poly, rk:ORDEN[a.nivel] ?? 3, L:[tipoDe(a)]}))); }
+  // el punto de adentro más lejos del borde: ahí se lee mejor de qué municipio es el texto
+  const enAnillos = (x, y, A) => { let d = false; for (const r of A) for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [a, b] = r[i], [p, q] = r[j]; if ((b > y) !== (q > y) && x < (p - a) * (y - b) / (q - b) + a) d = !d; } return d; };
+  function centro(A, D){      // D: además, dentro del Tolima (las zonas siguen en otros departamentos)
+    const V = A.flat(), xs = V.map(v => v[0]), ys = V.map(v => v[1]), x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0, h = Math.max(...ys) - y0; let m = [x0 + w / 2, y0 + h / 2], md = -1;
+    for (let i = 1; i < 16; i++) for (let j = 1; j < 16; j++) { const x = x0 + w * i / 16, y = y0 + h * j / 16; if (!enAnillos(x, y, A) || D && !enAnillos(x, y, D)) continue; let d = 1e9; for (const [a, b] of V) d = Math.min(d, (a - x) ** 2 + ((b - y) * 1.6) ** 2); if (d > md) { md = d; m = [x, y]; } }
+    return D && md < 0 ? null : m; }
   const clase = v => X.clases.findIndex(b => v <= b.max);
 
   // ---------- pincel ----------
@@ -219,8 +233,29 @@ const LaminaTablero = (() => {
       for (const q of [...S].reverse()) if (q.gr) { const [x, y] = q.p, col = T.lluvia[clase(q.v)], g = [1, 3, 5].map(i => parseInt(col.slice(i, i + 2), 16)), os = g[0] * .3 + g[1] * .59 + g[2] * .11 < 140, t = num(q.v, q.v < 99.5 ? 1 : 0); c.beginPath(); c.arc(x, y, R - 1, 0, TAU); c.fillStyle = col; c.fill(); c.strokeStyle = mapa ? "#fff" : T.bg; c.lineWidth = 2.5; c.stroke(); P.t(t, x, y + 7.5, {s:t.length > 3 ? 21 : 24, w:600, f:FC, a:"center", c:os ? "#fff" : "#0d1524"}); }
       pu.push(...cajas.splice(0));      // los nombres esquivan los símbolos; los números de lluvia no se pierden por ellos
       if (o.estNombres !== "no") for (const q of S.filter(q => q.v > 0 || o.estNombres === "todas").slice(0, o.estNombres === "altas" ? 5 : 99)) if (q.gr || q.v != null && (o.secas || q.v > 0)) nom.push({t:sitioDe(q.s), p:q.p, r:q.gr ? R : 9}); }
-    pu.push(...cajas); for (const q of nom) { const [x, y] = q.p, w = P.an(q.t, {s:18, w:600}), r = q.r, op = [[x - w / 2, y + r + 1], [x + r + 6, y - 11], [x - r - 6 - w, y - 11], [x - w / 2, y - r - 24]].find(p => p[0] > b.x0 + 4 && p[0] + w < b.x1 - 4 && !cho(p[0], p[1], w, 23)); if (!op) continue; pu.push([op[0], op[1], w, 23]); P.t(q.t, op[0], op[1] + 18, {s:18, w:600, halo:4, hc:tint.halo, c:tint.fg}); }
-    if (o.nombres !== "no") { const N = Object.entries(X.pueblos()).map(([n, q]) => ({n, q, pr:PRINCIPALES.includes(n) || n === o.zona})).filter(q => o.nombres === "todos" || q.pr).sort((p, q) => q.pr - p.pr);
+    pu.push(...cajas); const conAl = new Set(), sinSitio = [];
+    { const anillos = g => (g.type === "Polygon" ? [g.coordinates] : g.coordinates).flatMap(p => p.map(q => q.map(([x, y]) => XY(y, x)))), D = dep.flatMap(f => anillos(f.geometry || f)), marco = [[b.x0, b.y0], [b.x1, b.y0], [b.x1, b.y1], [b.x0, b.y1]];
+      const E = alertasMapa().map(q => { const A = q.g ? anillos(q.g) : (Array.isArray(q.poly[0][0]) ? q.poly : [q.poly]).map(r => r.map(([la, lo]) => XY(la, lo))), V = A.flat(), xs = V.map(v => v[0]), ys = V.map(v => v[1]); return {...q, A, p:centro(A, q.g ? null : D), ar:(Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys))}; })
+        .filter(q => q.p && enAnillos(...q.p, [marco])).sort((p, q) => p.rk - q.rk || p.ar - q.ar);      // primero las más graves y, entre iguales, los municipios pequeños, que tienen menos espacio
+      const pasa = (x, y, X2, Y2) => Array.from({length:Math.max(2, Math.ceil(Math.hypot(X2 - x, Y2 - y) / 6))}, (_, i, n = Math.max(2, Math.ceil(Math.hypot(X2 - x, Y2 - y) / 6)) - 1) => [x + (X2 - x) * i / n - 3, y + (Y2 - y) * i / n - 3, 6, 6]);
+      // la línea va del borde del texto al punto del municipio
+      const linea = (q, cx, cy, w, h) => { const dx = q.p[0] - cx, dy = q.p[1] - cy, k = Math.min(1, (w / 2 + 3) / Math.max(1, Math.abs(dx)), (h / 2 + 2) / Math.max(1, Math.abs(dy))); return [cx + dx * k, cy + dy * k, ...q.p]; };
+      const ANG = Array.from({length:24}, (_, k) => k * TAU / 24), pon = (q, s, radios, vale) => { const w = Math.max(...q.R.map(([t, g]) => P.an(t, {s, w:g}))), h = q.R.length * s * 1.14;
+        for (const r of radios) for (const an of r ? ANG : [0]) { const cx = q.p[0] + Math.cos(an) * r * 1.3, cy = q.p[1] + Math.sin(an) * r; if (cx - w / 2 < b.x0 + 4 || cx + w / 2 > b.x1 - 4 || cy - h / 2 < b.y0 + 4 || cy + h / 2 > b.y1 - 4 || cho(cx - w / 2 - 3, cy - h / 2 - 1, w + 6, h + 2)) continue;
+          const li = vale(cx, cy, w, h); if (!li) continue; pu.push([cx - w / 2 - 2, cy - h / 2, w + 4, h]); if (li !== true) pu.push(...pasa(...li)); return q.v = {cx, cy, s, h, li:li === true ? null : li}; } return null; };
+      for (const q of E) q.R = [...(q.n && o.nombres !== "no" ? [[q.n, 600]] : []), ...q.L.map(t => [t, 500])];
+      const CERCA = [0, 8, 16, 26, 38, 50, 64, 80], LEJOS = [40, 55, 70, 90, 115, 145, 180, 220, 265, 320];
+      // 1) los que caben enteros en su municipio; 2) los que quedan casi enteros o centrados en él; 3) los demás, al lado y con una línea, que no cruza otros textos si se puede
+      for (const s of [20, 18, 16, 14]) for (const q of E) if (!q.v) pon(q, s, CERCA, (x, y, w, h) => [-1, 0, 1].every(i => [-1, 1].every(j => enAnillos(x + i * w * .46, y + j * h * .42, q.A))) && (!!q.g || enAnillos(x, y, D)));
+      for (const s of [20, 18, 16, 14]) for (const q of E) if (!q.v) pon(q, s, CERCA, (x, y, w, h) => [-1, 0, 1].every(i => [-.7, .7].every(j => enAnillos(x + i * w * .27, y + j * h * .42, q.A))) && (!!q.g || enAnillos(x, y, D)));
+      for (const s of [18, 16, 14]) for (const q of E) if (!q.v) pon(q, s, [0, 8, 16], (x, y) => enAnillos(x, y, q.A) && enAnillos(x, y, D));
+      for (const libre of [true, false]) for (const q of E) if (!q.v) pon(q, 15, LEJOS, (x, y, w, h) => { const l = linea(q, x, y, w, h); return libre && pasa(...l).some(z => cho(...z)) ? null : l; });
+      const tl = claro || mapa ? tint.fg : T.fg; for (const ancho of [4, 1.5]) for (const q of E) if (q.v?.li) { const [x, y, X2, Y2] = q.v.li; c.beginPath(); c.moveTo(x, y); c.lineTo(X2, Y2); c.strokeStyle = ancho > 2 ? tint.halo : tl; c.lineWidth = ancho; c.stroke(); if (ancho < 2) { c.beginPath(); c.arc(X2, Y2, 3.5, 0, TAU); c.fillStyle = tl; c.fill(); } }
+      for (const q of E) { if (!q.v) { sinSitio.push(q.n || q.L[0]); continue; } if (q.n) conAl.add(q.n); const {cx, cy, s, h} = q.v, fuera = !mapa && !enAnillos(cx, cy, D);
+        q.R.forEach(([t, g], i) => P.t(t, cx, cy - h / 2 + s * (.88 + i * 1.14), {s, w:g, a:"center", halo:4, hc:fuera ? T.bg : tint.halo, c:fuera ? T.fg : tint.fg})); } }
+    b.sinSitio = sinSitio;
+    for (const q of nom) { const [x, y] = q.p, w = P.an(q.t, {s:18, w:600}), r = q.r, op = [[x - w / 2, y + r + 1], [x + r + 6, y - 11], [x - r - 6 - w, y - 11], [x - w / 2, y - r - 24]].find(p => p[0] > b.x0 + 4 && p[0] + w < b.x1 - 4 && !cho(p[0], p[1], w, 23)); if (!op) continue; pu.push([op[0], op[1], w, 23]); P.t(q.t, op[0], op[1] + 18, {s:18, w:600, halo:4, hc:tint.halo, c:tint.fg}); }
+    if (o.nombres !== "no") { const N = Object.entries(X.pueblos()).map(([n, q]) => ({n, q, pr:PRINCIPALES.includes(n) || n === o.zona})).filter(q => !conAl.has(q.n) && (o.nombres === "todos" || q.pr)).sort((p, q) => q.pr - p.pr);
       for (const {n, q, pr} of N) { const [x, y] = XY(q[0], q[1]), s = pr ? 20 : 17, w = P.an(n, {s, w:500}); for (const dy of [0, 30, -30, 52, -52]) { const yy = y + dy; if (!dentro(x - w / 2, yy) || !dentro(x + w / 2, yy + s) || cho(x - w / 2 - 3, yy - 2, w + 6, s + 5)) continue; pu.push([x - w / 2, yy, w, s + 3]); P.t(n, x, yy + s * .85, {s, w:500, a:"center", halo:4, hc:tint.halo, c:mapa || claro ? tint.fg : T.mut}); break; } } }
     c.restore(); if (mapa) { c.beginPath(); c.roundRect(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0, 10); c.strokeStyle = T.linea; c.lineWidth = 1.5; c.stroke(); }
     // norte y escala: al pie de la columna de leyendas o en la esquina del mapa
@@ -258,6 +293,7 @@ const LaminaTablero = (() => {
       + sec("capas", "Capas y leyendas", (CA.length ? `<table><thead><tr><th scope="col">Encendidas en el tablero</th><th scope="col">En el mapa</th><th scope="col">Leyenda</th></tr></thead><tbody>${CA.map(c => { const n = nombreDe(c) + (/^seg/.test(c.id) ? ` ${c.nombre.match(/AT \S+/)?.[0] || ""}` : ""), hay = c.id === "est" || !LE._lista || LE[c.id]; return `<tr><td>${esc(n)}</td><td><label><input type="checkbox" data-g="capas" data-c="${esc(c.id)}" aria-label="${esc(n)}: en el mapa"${o.capas[c.id] ? " checked" : ""}></label></td><td>${hay ? `<label><input type="checkbox" data-g="leyendas" data-c="${esc(c.id)}" aria-label="${esc(n)}: leyenda"${o.leyendas[c.id] !== false ? " checked" : ""}${o.capas[c.id] ? "" : " disabled"}></label>` : ""}</td></tr>`; }).join("")}</tbody></table>` : `<p class="nt">No hay capas encendidas en el tablero.</p>`)
         + `<p class="nt">Para agregar otra capa, cierre esta ventana, enciéndala en el botón de capas del mapa y vuelva a abrir.</p>`
         + (lista.length ? (o.formato === "horizontal" ? "" : bot("ley", "Lugar de las leyendas", [["lado", "Al lado"], ["abajo", "Debajo"]])) + lista.map(l => `<label class="c">Nombre de la leyenda<input type="text" data-l="${esc(l.id)}" maxlength="80" value="${esc(l.t)}"></label>`).join("") : "")
+        + (o.capas.cap ? chk("raiz", "alertas", "Escribir el tipo de alerta junto a cada municipio", o.alertas) : "")
         + (est ? bot("est", "Estaciones de lluvia", [["numero", "Con su número"], ["punto", "Solo el color"]]) + bot("estNombres", "Nombres de estaciones", [["altas", "Las 5 de más lluvia"], ["todas", "Todas"], ["no", "Ninguna"]]) + chk("raiz", "secas", "Mostrar estaciones sin lluvia o sin dato", o.secas) : ""))
       + sec("info", "Información", `<div>${INFO.map(([k, t]) => chk("info", k, t, o.info[k])).join("")}</div>` + bot("nombres", "Nombres de municipios", [["principales", "Principales"], ["todos", "Todos"], ["no", "Ninguno"]]) + `<fieldset><legend>Cifras destacadas</legend><div>${Object.entries(CIFRAS).map(([k, t]) => chk("cifras", k, t, o.cifras[k] && D[k], !D[k])).join("")}</div></fieldset>`)
       + sec("forma", "Zona, tamaño y fondo", `<label class="c">Zona<select data-z><option value="tolima">Todo el Tolima</option><option value="vista">Lo que se ve en el tablero</option><optgroup label="Municipio">${X.geo().mun.features.map(f => f.properties.n).sort((a, b) => a.localeCompare(b, "es")).map(n => `<option>${esc(n)}</option>`).join("")}</optgroup></select></label>` + bot("formato", "Tamaño", Object.entries(FORMATOS).map(([k, f]) => [k, f[2]])) + bot("tema", "Color", Object.entries(TEMAS).map(([k, t]) => [k, t.n])) + bot("fondo", "Mapa de fondo", [["sencillo", "Sencillo"], ["mapa", "El del tablero"]]));
@@ -273,7 +309,7 @@ const LaminaTablero = (() => {
       if (r === "mal" || !r) { dice("No se pudieron dibujar las capas del mapa. Cierre esta ventana e intente otra vez."); return; } cap = {k, k0:zonaCap(), G0:G, r};
       if (r.ley) { panel(); return rehace(); }
       dice(r.falta ? `Faltan ${r.falta} cuadros del mapa: su servidor no los entregó. Pruebe otra vez o use el fondo Sencillo.` : "", 9000); aviso = r.vacia && tema().length ? "No hay nada dibujado de esta capa. Puede que no haya datos hoy o que todavía no hayan cargado." : ""; } else { q$(".hoja").classList.remove("espera"); dice(""); }
-    pinta(); if (b.falta) dice("No caben todas las leyendas. Quite alguna, o cambie su lugar o el tamaño de la imagen."); else if (faltaFecha().length) dice(`Todavía no han cargado los datos de: ${uno(faltaFecha())}.`); else if (aviso) dice(aviso);
+    pinta(); if (b.sinSitio?.length) dice(`No cupo el tipo de alerta de: ${b.sinSitio.join(", ")}. Pruebe otro tamaño o ponga la leyenda debajo.`); else if (b.falta) dice("No caben todas las leyendas. Quite alguna, o cambie su lugar o el tamaño de la imagen."); else if (faltaFecha().length) dice(`Todavía no han cargado los datos de: ${uno(faltaFecha())}.`); else if (aviso) dice(aviso);
     llena(); listo = true; botones(); clearTimeout(espera); if ((faltaFecha().length || aviso) && veces++ < 4) espera = setTimeout(() => { if (sig()) { cap = null; LE = {}; rehace(); } }, 2500); }
   const faltaFecha = () => tema().filter(c => CAPAS[c.id]?.c && !CAPAS[c.id].c());
   const zonaCap = () => JSON.stringify([o.zona, o.fondo, visibles().map(c => c.id)]);      // la captura sirve de adelanto si solo cambió el tamaño
