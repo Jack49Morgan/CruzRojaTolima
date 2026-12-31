@@ -1,5 +1,5 @@
 // 🎨 Visualización de datos: el relieve pintado con un dato (estilo «Sobre las montañas»). WebGL directo, a escala real: la altura no se
-// exagera (regla del sitio); solo el sombreado se refuerza un poco para que se lean las laderas. Alturas: relieve.js (IGAC y Copernicus).
+// exagera (regla del sitio); solo el sombreado se refuerza un poco para que se lean las laderas. Alturas: relieve.js (IGAC, GEM-15 y Copernicus).
 const RelieveGL = (() => {
   const anillos = g => (g.type === "Polygon" ? [g.coordinates] : g.coordinates), RAD = Math.PI / 180, cache = new Map();
   const dentro = (f, x, y) => anillos(f.geometry).some(p => p.reduce((c, r) => { for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > y) !== (r[j][1] > y) && x < (r[j][0] - r[i][0]) * (y - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; return c; }, false));

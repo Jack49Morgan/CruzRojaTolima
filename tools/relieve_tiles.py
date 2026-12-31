@@ -1,18 +1,27 @@
 """Elevation tiles of the whole site (relieve.js), from the best DEM that is free to use in each place.
 
   1. Where there is an IGAC terrain model (MDT, 5 to 10 m, bare ground): that one, passed with --igac.
-  2. Everywhere else: Copernicus DEM GLO-30 (ESA / Airbus, TanDEM-X 2011-2015, 30 m, AWS open data, no key).
+  2. Then GEM-15 v1.1, the bare-ground model (DTM, 15 m) of Google, passed with --gem (CC BY 4.0, public bucket, no key).
+  3. Where GEM-15 has no data (cloudy high mountain, some forest, water): Copernicus DEM GLO-30 (ESA / Airbus, TanDEM-X 2011-2015,
+     30 m, AWS open data, no key). It is a surface model, ~4 to 10 m above the ground, so near the edge of a gap it is shifted by the
+     difference measured there with GEM-15, and that shift fades with distance (base()).
+Checked 2026-12-29 against IGAC in 16 municipios: GEM-15 wins in all of them (RMSE 4.6 m, Copernicus 9.4 m; slopes over 25 degrees 6.1 and
+12.2 m). In the real gaps of GEM-15 inside Chaparral, Ataco and Ortega the shift lowers the error of Copernicus from ~14 to ~10-11 m.
 Outside this box relieve.js falls back to the Mapzen/AWS Terrain Tiles (SRTM), which the site used for everything before.
 
 Writes data/relieve/:
   {z}/{x}/{y}.webp   256 px Web Mercator tiles, "terrarium" encoding (metres = R*256 + G + B/256 - 32768), lossless, steps of 0.5 m.
                      z 7-12 for Tolima and ~15 km around, z 13 for Tolima and 2 km around, z 14 only where there is IGAC data
   indice.json        which tiles exist (per zoom: x -> list of y ranges), the sources, and the IGAC footprints
+  gem.png            1 bit, ~110 m cells over the box "gem.caja" of indice.json: white where the heights are GEM-15
+z 13 (19 m) is enough for GEM-15: against IGAC, z 13 and z 14 tiles have the same error.
 
   pip install rasterio numpy pillow shapely scipy
-  python3 tools/relieve_tiles.py --copernicus DIR [--igac DIR]     # tools/igac_mdt.py downloads the IGAC ones. DIR: folder with the GeoTIFFs (Copernicus: Copernicus_DSM_COG_10_*.tif)
+  python3 tools/relieve_tiles.py --bajar DIR                       # downloads Copernicus and GEM-15 to DIR/copernicus and DIR/gem (~2.6 GB)
+  python3 tools/relieve_tiles.py --copernicus DIR/copernicus --gem DIR/gem [--igac DIR]     # IGAC: tools/igac_mdt.py downloads them
+  python3 tools/simulacion_relieve.py --base                       # z 7-8: fills what is outside these GeoTIFFs. Then raise VER in relieve.js
 """
-import argparse, glob, json, math, os, re, shutil, tempfile
+import argparse, glob, json, math, os, re, shutil, tempfile, urllib.request
 from multiprocessing import Pool
 import numpy as np, rasterio, shapely
 from rasterio.enums import Resampling
@@ -143,6 +152,56 @@ def limpia(a):
     return f, float((malo & np.isfinite(g)).sum() / max(1, n)), float(np.nanmedian(np.where(malo, np.nan, e))) if (~malo & np.isfinite(e)).any() else None
 
 
+GEM = "https://storage.googleapis.com/climate-and-sustainability/gem-15_v1.1.0/p0_m80/"      # wm76s4 = the cell 76-75 W, 4-5 N
+COP = "https://copernicus-dem-30m.s3.amazonaws.com/"
+CELDAS = [(lo, la) for lo in (77, 76, 75) for la in (2, 3, 4, 5)]                              # 1 x 1 degree cells around Tolima
+SUAVE, LEJOS = 120, 3000         # m: smoothing of the GEM-15 - Copernicus difference, and distance over which the shift fades
+
+
+def bajar(d):
+    from concurrent.futures import ThreadPoolExecutor
+    L = []
+    for lo, la in CELDAS:
+        n = f"Copernicus_DSM_COG_10_N{la:02d}_00_W{lo:03d}_00_DEM"
+        L += [(COP + f"{n}/{n}.tif", f"{d}/copernicus/{n}.tif"), (GEM + f"wm{lo}s{la}/dtm/zall/mosaic.tif", f"{d}/gem/wm{lo}s{la}.tif")]
+    def uno(a):
+        if not os.path.exists(a[1]):
+            os.makedirs(os.path.dirname(a[1]), exist_ok=True); urllib.request.urlretrieve(a[0], a[1] + ".parte"); os.replace(a[1] + ".parte", a[1])
+    with ThreadPoolExecutor(6) as ex:
+        list(ex.map(uno, L))
+
+
+def base(cop, gem, caja_ll, out):
+    """One 15 m GeoTIFF (UTM 18N) of the box: GEM-15, and Copernicus in its gaps, shifted to meet it. Also the mask of GEM-15 (lon/lat)."""
+    from scipy.ndimage import distance_transform_edt, gaussian_filter
+    crs, c = "EPSG:32618", 15.0
+    w, s, e, n = transform_bounds("EPSG:4326", crs, *caja_ll, densify_pts=21)
+    x0, y1 = w // c * c, n // c * c + c; W, H = int((e - x0) / c) // 2 * 2 + 2, int((y1 - s) / c) // 2 * 2 + 2
+    def une(srcs, k, rs, t=None, wh=None, sis=crs):
+        T = t or from_bounds(x0, y1 - H * c, x0 + W * c, y1, W // k, H // k); wh = wh or (W // k, H // k)
+        o = np.full(wh[::-1], np.nan, "float32")
+        for q, _, _ in srcs:
+            with rasterio.open(q) as d, WarpedVRT(d, crs=sis, transform=T, width=wh[0], height=wh[1], resampling=rs, src_nodata=d.nodata, nodata=-32768, dtype="float32") as v:
+                a = v.read(1)
+            a[~np.isfinite(a) | (a <= -500) | (a > 6500)] = np.nan
+            np.copyto(o, a, where=np.isnan(o))
+        return o
+    # the shift, on a 30 m grid
+    d = une(gem, 2, Resampling.average) - une(cop, 2, Resampling.bilinear); ok = np.isfinite(d); g = SUAVE / (2 * c)
+    peso = gaussian_filter(ok.astype("float32"), g)
+    f = np.where(peso > 1e-3, gaussian_filter(np.where(ok, np.clip(d, -40, 40), 0).astype("float32"), g) / np.maximum(peso, 1e-3), 0).astype("float32"); del d, peso
+    dist, ix = distance_transform_edt(~ok, return_indices=True); f = gaussian_filter(f[ix[0], ix[1]], g * .75) * np.exp(-dist * 2 * c / LEJOS).astype("float32"); del ix, dist, ok
+    f = np.repeat(np.repeat(f, 2, 0), 2, 1)
+    h = une(cop, 1, Resampling.cubic) + f; del f
+    z = une(gem, 1, Resampling.nearest); ok = np.isfinite(z); p = np.minimum(distance_transform_edt(ok) * c / BLEND, 1).astype("float32")
+    h = np.where(ok, np.where(np.isnan(h), z, np.nan_to_num(z) * p + np.nan_to_num(h) * (1 - p)), h)
+    with rasterio.open(out, "w", driver="GTiff", width=W, height=H, count=1, dtype="float32", nodata=-32768, crs=crs, transform=from_bounds(x0, y1 - H * c, x0 + W * c, y1, W, H), tiled=True, compress="lzw", bigtiff="yes") as o:
+        o.write(np.where(np.isnan(h), -32768, h).astype("float32"), 1)
+    mw, mh = round((caja_ll[2] - caja_ll[0]) / .001), round((caja_ll[3] - caja_ll[1]) / .001)
+    m = une(gem, 1, Resampling.nearest, from_bounds(*caja_ll, mw, mh), (mw, mh), "EPSG:4326")
+    return Image.fromarray(np.isfinite(m))
+
+
 def fuente(path):
     with rasterio.open(path) as d:
         b = transform_bounds(d.crs, "EPSG:3857", *d.bounds, densify_pts=21)
@@ -159,7 +218,9 @@ def huella(path):
 
 
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser(); ap.add_argument("--copernicus", required=True); ap.add_argument("--igac"); o = ap.parse_args()
+    ap = argparse.ArgumentParser(); ap.add_argument("--bajar"); ap.add_argument("--copernicus"); ap.add_argument("--gem"); ap.add_argument("--igac"); o = ap.parse_args()
+    if o.bajar:
+        bajar(o.bajar); raise SystemExit
     cop = [fuente(f) for f in sorted(glob.glob(os.path.join(o.copernicus, "*.tif")))]
     ig = []
     if o.igac:
@@ -170,8 +231,12 @@ if __name__ == "__main__":
                 if malo < .95:
                     ig.append(fuente(f))
         ig.sort(key=lambda s: s[2])
-    shutil.rmtree(OUT, ignore_errors=True)
-    dep = tolima(); m = merc(dep)
+    dep = tolima(); m = merc(dep); caja_ll = [round(v, 3) for v in dep.buffer(MARGEN).bounds]; mascara = None; fondo = cop
+    if o.gem:
+        f = os.path.join(tempfile.mkdtemp(prefix="gem-"), "base.tif")
+        mascara = base(cop, [fuente(q) for q in sorted(glob.glob(os.path.join(o.gem, "*.tif")))], caja_ll, f)
+        fondo = [fuente(f)] + cop; print("GEM-15 cubre", f"{np.asarray(mascara).mean():.0%} de la caja", flush=True)
+    shutil.rmtree(OUT, ignore_errors=True); os.makedirs(OUT)
     lejos, cerca = merc(box(*dep.buffer(MARGEN).bounds)), m.buffer(2000)
     T = [t for z in range(ZMIN, ZCOP) for t in tiles_de(lejos, z)] + tiles_de(cerca, ZCOP)
     hu = []
@@ -181,14 +246,16 @@ if __name__ == "__main__":
             hu.append({"id": n, **(json.load(open(meta)) if os.path.exists(meta) else {}), "g": huella(p)})
         T += tiles_de(merc(unary_union([h["g"] for h in hu])), ZIGAC)
     with Pool(os.cpu_count()) as pool:
-        res = [r for r in pool.imap_unordered(hacer, [(t, cop, ig) for t in T], chunksize=8) if r]
+        res = [r for r in pool.imap_unordered(hacer, [(t, fondo, ig) for t in T], chunksize=8) if r]
     idx = {}
     for z, x, y, _ in sorted(res):
         L = idx.setdefault(str(z), {}).setdefault(str(x), [])
         if L and L[-1][1] == y - 1: L[-1][1] = y
         else: L.append([y, y])
     red = lambda g: json.loads(json.dumps(mapping(g)), parse_float=lambda v: round(float(v), 4))
-    json.dump({"z": idx, "copernicus": {"celda": 30, "caja": [round(v, 3) for v in dep.buffer(MARGEN).bounds]},
+    if mascara:
+        mascara.save(os.path.join(OUT, "gem.png"), optimize=True)
+    json.dump({"z": idx, "copernicus": {"celda": 30, "caja": caja_ll}, **({"gem": {"celda": 15, "caja": caja_ll}} if mascara else {}),
                "igac": [{**h, "g": red(h["g"])} for h in hu]}, open(os.path.join(OUT, "indice.json"), "w"), separators=(",", ":"), ensure_ascii=False)
     for z in idx:
         q = [r[3] for r in res if str(r[0]) == z]; print("z" + z, len(q), "tiles", round(sum(q) / 1e6, 1), "MB")

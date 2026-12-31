@@ -6,7 +6,7 @@ relieve3d.bin  cuadros de altura que usan las vistas, en un solo archivo (el mis
                de lo general a lo fino. Mismas fuentes que relieve.js; las alturas solo se redondean según el zoom (PASO).
 corte.json     {n: nombre, p: [anillo [lon, lat], ...]}: el contorno del bloque que queda al quitar los alrededores.
 
-Alturas: data/relieve donde existe (IGAC y Copernicus, Tolima); en lo demás Copernicus DEM GLO-30, leído de su bucket abierto en AWS.
+Alturas: data/relieve donde existe (IGAC, GEM-15 y Copernicus, Tolima); en lo demás Copernicus DEM GLO-30, leído de su bucket abierto en AWS.
 Mapzen/AWS (SRTM) queda solo para el zoom 4 a 6: de cerca tenía agujas de cientos de metros, sobre todo en los embalses (Jack 2026-12-24).
 Al final se revisa que ningún cuadro tenga agujas: una celda muy por encima o por debajo de las de al lado.
 

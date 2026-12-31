@@ -2,7 +2,7 @@
 """Relieve del Mapa de Amenaza Volcán Machín en 3D, en un solo archivo: data/machin/relieve3d.bin
 
 Junta los cuadros de altura que usan las vistas de la historia, para que el 3D aparezca completo de una vez y no por pedazos.
-Mismas fuentes que relieve.js: data/relieve (IGAC, Copernicus) y Mapzen/AWS donde no hay cuadros propios. Las alturas solo se
+Mismas fuentes que relieve.js: data/relieve (IGAC, GEM-15, Copernicus) y Mapzen/AWS donde no hay cuadros propios. Las alturas solo se
 redondean según el zoom (PASO), para que pese menos. Volver a correrlo si cambia data/relieve, y subir VER en mapa-machin-3d.js.
 
 Los cuadros van de lo general a lo fino, y la página los usa a medida que llegan.
