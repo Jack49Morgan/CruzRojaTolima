@@ -35,8 +35,8 @@ const Laminas = (() => {
     let sq = 24; while (P.an(L.que, {s:sq, w:600}) > ancho && sq > 15) sq -= .5; P.t(L.que, M, M + 8, {s:sq, w:600, c:T.bg === "#ffffff" ? "#c8102e" : T.otro});
     let y = M + 40 + s * .78; for (const l of q) { P.t(l, M, y, {s, w:700}); y += s * 1.16; }
     y += -s * .5 + 24; for (const l of P.parte(L.sub, ancho - 20, {s:25})) { P.t(l, M, y, {s:25, c:T.mut}); y += 34; }
-    // emblema de la Seccional, siempre sobre blanco
-    const eh = 128, ew = eh * lg.width / lg.height, px = 12, ex = W - M - ew - 2 * px + (T.bg === "#ffffff" ? px : 0), ey = H - 50 - eh - 2 * px; if (T.bg !== "#ffffff") P.r(ex, ey, ew + 2 * px, eh + 2 * px, "#fff", 10); c.drawImage(lg, ex + px, ey + px, ew, eh);
+    // emblema de la Seccional, siempre sobre blanco; sin él (o.emblema = "no") el pie ocupa todo el ancho
+    const eh = lg ? 128 : 0, ew = lg ? eh * lg.width / lg.height : -40, px = 12, ex = W - M - ew - 2 * px + (T.bg === "#ffffff" ? px : 0), ey = H - 50 - eh - 2 * px; if (lg) { if (T.bg !== "#ffffff") P.r(ex, ey, ew + 2 * px, eh + 2 * px, "#fff", 10); c.drawImage(lg, ex + px, ey + px, ew, eh); }
     const fl = P.parte(L.fuente, ex - M - 40, {s:18}); let fy = H - 50 - (fl.length - 1) * 25; const f0 = fy; for (const l of fl) { P.t(l, M, fy, {s:18, c:T.tenue}); fy += 25; }
     return {x0:M, y0:y + 6, x1:W - M, y1:Math.min(ey, f0 - 20) - 34, pie:f0 - 20, ex}; }
   // barra de colores: ps = posiciones 0..1 con su texto
@@ -415,6 +415,6 @@ const Laminas = (() => {
     const ca = E[o.estilo].campos, temp = o.estilo === "reloj" || (ca.includes("var") && !["lluvia", "deficit"].includes(o.var)), z = ca.includes("lugares") ? o.lugares.filter(c => !VD.medido(c)) : ca.includes("lugar") ? [o.lugar].filter(c => !VD.medido(c)) : [];
     if (temp && z.length) L.sub += ` ${z.length > 1 ? "Son promedios de todo el municipio" : ca.includes("lugares") && o.lugares.length > 1 ? `${May(VD.en(z[0]))} es un promedio de toda la zona, montañas incluidas` : z[0] === "tolima" ? "Es el promedio de todo el departamento, montañas incluidas" : `Es el promedio de todo ${VD.nombre(z[0])}, montañas incluidas`}: en las zonas bajas hace más calor.`; return L; }
   // dibuja la lámina en el canvas a la escala pedida (2 = descarga)
-  async function pinta(cv, L, o, esc){ const [W, H] = FORMATOS[o.formato], c = cv.getContext("2d"); cv.width = Math.round(W * esc); cv.height = Math.round(H * esc); c.setTransform(esc, 0, 0, esc, 0, 0); const P = pincel(c, W, H, TEMAS[o.tema]), b = marco(P, {que:L.que, titulo:o.titulo || L.titulo, sub:o.sub || L.sub, fuente:L.fuente}, await emblema()); L.dibuja(P, b, esc); }
+  async function pinta(cv, L, o, esc){ const [W, H] = FORMATOS[o.formato], c = cv.getContext("2d"); cv.width = Math.round(W * esc); cv.height = Math.round(H * esc); c.setTransform(esc, 0, 0, esc, 0, 0); const P = pincel(c, W, H, TEMAS[o.tema]), b = marco(P, {que:L.que, titulo:o.titulo || L.titulo, sub:o.sub || L.sub, fuente:L.fuente}, o.emblema === "no" ? null : await emblema()); L.dibuja(P, b, esc); }
   return {E, FORMATOS, TEMAS, prepara, pinta};
 })();

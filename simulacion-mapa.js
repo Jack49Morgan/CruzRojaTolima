@@ -4,7 +4,7 @@
    2. «Quitar alrededores»: queda solo el bloque de corte.json, con sus paredes y sobre un fondo liso. El relieve sigue a altura
       real (1×). Las paredes son un corte liso, salvo que la página dé un forro con la geología (SimMapa.forro, geologia3d.js).
    3. «Compartir»: el enlace de solo lectura de mapas/<evento>/, sin tablero ni las otras simulaciones (la página abierta con ?solo=1).
-   Uso: SimMapa.relieve(carpeta) · .fuente(z) · .foto([...]) → SimMapa.vestir(mapa, {...}) · .botones({...}). Va después de relieve.js. */
+   Uso: SimMapa.relieve(carpeta) · .fuente(z) · .foto([...]) → SimMapa.vestir(mapa, {...}) · .botones({...}). Va después de relieve.js; sinlogos.js, en el <head>. */
 "use strict";
 const SimMapa = (() => {
 const VER = "3", ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile", TIERRA = "#56604a";
@@ -198,6 +198,7 @@ const EST = `.suelto,.suelto #map3d{background:radial-gradient(75% 75% at 50% 42
 #comp h2{font-size:17px;margin:0 0 6px}#comp p{margin:0 0 10px}#comp label{display:flex;gap:8px;align-items:center;padding:3px 0;cursor:pointer}#comp input[type=text]{width:100%;font:13px ui-monospace,monospace;padding:9px;border:1px solid #c9ced6;border-radius:8px;margin:10px 0}
 #comp .fila{display:flex;gap:8px;flex-wrap:wrap}#comp button,#comp a.b{border:1px solid #c9ced6;background:#fff;color:#1d2430;border-radius:8px;padding:8px 12px;font:inherit;font-weight:600;cursor:pointer;text-decoration:none}#comp .p{background:#c8102e;border-color:#c8102e;color:#fff}#comp details{margin-top:12px}#comp summary{cursor:pointer;font-weight:600}`;
 const est = document.createElement("style"); est.textContent = EST; document.head.append(est); document.documentElement.classList.toggle("solo", solo);
+if (SinLogos.on) document.querySelector(".mapwrap .emb")?.remove();   // ?neutro=1: el enlace sin logos (sinlogos.js)
 // ev: carpeta en mapas/; titulo; estado() → parámetros del enlace (t, si se pide abrir en el mismo momento); alQuitar(v): lo que la página hace antes de cambiar
 function botones({ev, titulo, en, estado, alQuitar}){
   const b = document.createElement("button"); b.type = "button"; b.className = "btn"; b.dataset.suelto = ""; b.setAttribute("aria-pressed", suelto); b.classList.toggle("on", suelto); b.title = "Deja solo el bloque de terreno, sin lo de alrededor"; b.textContent = "🧊 Quitar alrededores";
@@ -206,11 +207,11 @@ function botones({ev, titulo, en, estado, alQuitar}){
   const c = document.createElement("button"); c.type = "button"; c.className = "btn"; c.textContent = "🔗 Compartir"; en.append(c);
   const d = document.createElement("dialog"); d.id = "comp"; d.setAttribute("aria-labelledby", "compT"); document.body.append(d);
   d.innerHTML = `<h2 id="compT">Compartir esta simulación</h2><p>Quien abra el enlace ve solo este mapa, sin el tablero ni las otras simulaciones. No necesita cuenta y no puede cambiar nada.</p>
-    <label><input type="checkbox" data-o="t"> Abrir en este mismo momento</label><label><input type="checkbox" data-o="bloque"> Mostrar solo el terreno, sin alrededores</label>
+    <label><input type="checkbox" data-o="t"> Abrir en este mismo momento</label><label><input type="checkbox" data-o="bloque"> Mostrar solo el terreno, sin alrededores</label><label><input type="checkbox" data-o="sin"> ${SinLogos.CASILLA}</label><p class="n" hidden style="color:#5b6574;font-size:12.5px;margin:4px 0 0">${SinLogos.AVISO}</p>
     <input type="text" readonly aria-label="Enlace"><div class="fila"><button type="button" class="p" data-a="copiar">Copiar enlace</button><button type="button" data-a="enviar">Enviar…</button><a class="b" target="_blank" rel="noopener">Abrir</a><button type="button" data-a="cerrar">Cerrar</button></div>
     <details><summary>Ponerlo dentro de otra página web</summary><input type="text" readonly aria-label="Código para otra página"><button type="button" data-a="codigo">Copiar código</button></details>`;
   const [url, cod] = d.querySelectorAll("input[type=text]"), o = k => d.querySelector(`[data-o=${k}]`), copiar = async (i, q) => { try { await navigator.clipboard.writeText(i.value); } catch { i.select(); document.execCommand("copy"); } const x = q.textContent; q.textContent = "Copiado"; setTimeout(() => q.textContent = x, 1500); };
-  const arma = () => { const u = new URL(`mapas/${ev}/`, location.href); u.search = ""; u.hash = ""; const e = estado(); for (const k in e) if (k !== "t" || o("t").checked) u.searchParams.set(k, k === "t" ? Math.round(e.t) : e[k]); u.searchParams.set("bloque", o("bloque").checked ? 1 : 0); url.value = u.href; d.querySelector("a.b").href = u.href; cod.value = `<iframe src="${u.href}" title="${titulo}" width="100%" height="640" style="border:0" allow="fullscreen" loading="lazy"></iframe>`; };
+  const arma = () => { const u = new URL(`mapas/${ev}/${o("sin").checked ? "ver/" : ""}`, location.href); u.search = ""; u.hash = ""; const e = estado(); for (const k in e) if (k !== "t" || o("t").checked) u.searchParams.set(k, k === "t" ? Math.round(e.t) : e[k]); u.searchParams.set("bloque", o("bloque").checked ? 1 : 0); d.querySelector(".n").hidden = !o("sin").checked; url.value = u.href; d.querySelector("a.b").href = u.href; cod.value = `<iframe src="${u.href}" title="${titulo}" width="100%" height="640" style="border:0" allow="fullscreen" loading="lazy"></iframe>`; };
   d.onchange = arma; d.querySelector("[data-a=enviar]").hidden = !navigator.share;
   d.onclick = e => { const q = e.target.closest("[data-a]")?.dataset.a; if (e.target === d || q === "cerrar") d.close(); else if (q === "copiar") copiar(url, e.target); else if (q === "codigo") copiar(cod, e.target); else if (q === "enviar") navigator.share({title:titulo, url:url.value}).catch(() => {}); };
   c.onclick = () => { o("bloque").checked = suelto; arma(); d.showModal(); };
