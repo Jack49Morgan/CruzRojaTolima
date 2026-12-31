@@ -35,7 +35,7 @@ const INC_MAX_MB = 50;
 // administrator has them until they are turned on for an account (Jack 2026-12-24). A new trial page = one key here, one in permisos.sql
 // (permisos_cambiar), one line in permisos.html, its menu button (index.html, EN_PRUEBA) and acceso.js in the page.
 const INC_EN_PRUEBA = new Set(["simulacion", "aguas", "nino", "machin", "sismos", "ubicar", "pronosticos", "calor", "vivo", "ortofotos", "lluvia", "situacion", "datos"]);
-const INC_VERSION = 43;   // bump with each change to the incident pages, so phones load the new page instead of a cached copy   // Supabase free plan: 50 MB per file
+const INC_VERSION = 44;   // bump with each change to the incident pages, so phones load the new page instead of a cached copy   // Supabase free plan: 50 MB per file
 
 // Common interface (both stores):
 //   remote, ready(), user(), handle(), setHandle(name), signIn(email, pw), signOut(), onAuth(fn), sendAlert({title, body, url, tag}), smsInfo(), sendSms({texto, prueba}), smsStatus(jobId)
@@ -60,9 +60,16 @@ const INC_FRANJAS = {manana:{t:"Mañana (AM)", h:"09:00"}, tarde:{t:"Tarde (PM)"
 const INC_TIPO_EMOJI = {inundacion:"🌊", avenida:"🌊", deslizamiento:"⛰️", vendaval:"🌪️", incendio:"🔥", incendio_estructural:"🏚️", colapso:"🏚️", volcan:"🌋",
   sismo:"🫨", accidente:"🚗", desaparecido:"🔎", conflicto:"⚠️", otro:"❗"};
 const IncUtil = {
+  // "Carmen de Apicalá" → "carmen-de-apicala" (addresses of the preview pages, tools/eventos_vista.mjs)
+  slug: s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""),
   // emoji for the event type and status (WhatsApp message, ficha)
   tipoEmoji: t => INC_TIPO_EMOJI[t] || "❗",
   estadoEmoji: e => ({activo:"🔴", controlado:"🟠", cerrado:"⚪", atencion:"🟡"})[e] || "🔴",
+  // short text of what happened, for the WhatsApp message and its preview: without links, and in pasted radio reports only the account itself
+  resumen: (inc, n = 280) => {
+    let t = String(inc?.descripcion || ""); const m = /DESARROLLO DE (?:LA )?ATENCI[ÓO]N[^:]*:([\s\S]*)/i.exec(t); if (m && m[1].trim()) t = m[1];
+    t = t.replace(/\n\s*(Radio ?Operador|Estado \(Activo)[\s\S]*$/i, "").replace(/https?:\/\/\S+/g, "").replace(/\s+/g, " ").trim();
+    return t.length > n ? t.slice(0, n).replace(/\s+\S*$/, "") + "…" : t; },
   // date of the event, day before month: "07/12/2026 14:30", or "07/12/2026 · Tarde (PM)" when only the part of the day is known.
   // fecha is "YYYY-MM-DDTHH:MM" in Colombia time; anio:false leaves out the year
   fechaEv: (inc, anio = true) => { const f = String(inc?.fecha || ""); if (!f) return "";

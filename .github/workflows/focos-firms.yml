@@ -65,6 +65,12 @@ jobs:
               gh workflow run viento-terreno.yml --repo "$GITHUB_REPOSITORY" --ref main && echo "  análisis de incendio pedido: viento-terreno.yml iniciado"
             fi
             rm -f "$W/vt.txt"
+            # emergencias: when one is registered or changed, publish the site so its link preview (e/<id>/) has the new details
+            K=$(grep -o 'sb_publishable_[A-Za-z0-9_-]*' incstore.js | head -1); SB=$(grep -o 'https://[a-z]*\.supabase\.co' incstore.js | head -1)
+            EV=$(curl -sf -m 20 "$SB/rest/v1/incidentes?select=id,actualizado&order=actualizado.desc&limit=1" -H "apikey: $K" || true)
+            if [ -n "$EV" ] && [ "$EV" != "$(cat "$W/evento.txt" 2>/dev/null)" ]; then
+              gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main && echo "$EV" > "$W/evento.txt" && echo "  emergencia nueva o cambiada: publicando su vista previa"
+            fi
             N=$(( N + 1 ))
             sleep 300
           done
