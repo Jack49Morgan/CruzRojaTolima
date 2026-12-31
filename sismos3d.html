@@ -42,6 +42,7 @@ header .sp{flex:1;pointer-events:none}
 h1{font-size:21px;line-height:1.2;margin:0 0 3px;text-wrap:balance}
 #izq .sub{color:var(--muted);margin:0 0 10px;font-size:13px}
 #cap h2{font-size:15.5px;margin:0 0 4px;text-wrap:balance}#cap p{margin:0 0 8px}
+#bPleg{float:right;min-width:40px;min-height:36px;margin:-3px -4px 4px 8px;padding:4px}#izq.pleg :is(.sub,#cap p,h1){display:none}#izq.pleg #cap h2{padding-top:3px}
 .pasos{display:flex;align-items:center;gap:8px}
 .pasos span{flex:1;text-align:center;color:var(--muted);font-size:12.5px;font-variant-numeric:tabular-nums}
 .bt{background:#1e2b39;border:1px solid #37495b;border-radius:8px;padding:7px 11px;font-weight:600}
@@ -94,6 +95,7 @@ dialog::backdrop{background:#000a}dialog h2{margin:0 0 8px}dialog a{color:#8fd0f
 <div id="carga" role="status">Cargando…</div>
 
 <section id="izq" class="caja" aria-label="Recorrido y sismo elegido">
+  <button type="button" class="bt" id="bPleg" aria-expanded="true" aria-label="Plegar o abrir el texto">▴</button>
   <h1>Sismos bajo el Tolima</h1><p class="sub" id="sub"></p>
   <div id="cap" aria-live="polite"><h2></h2><p></p></div>
   <nav class="pasos" aria-label="Recorrido"><button type="button" class="bt" id="cAnt" aria-label="Paso anterior">←</button><span></span><button type="button" class="bt" id="cSig" aria-label="Paso siguiente">→</button></nav>
@@ -126,6 +128,6 @@ dialog::backdrop{background:#000a}dialog h2{margin:0 0 8px}dialog a{color:#8fd0f
 <script src="vendor/supabase-2.118.0.min.js"></script>
 <script src="incstore.js?v=48"></script>
 <script src="sgc-sismos.js?v=1"></script>
-<script type="module" src="sismos3d.js?v=4"></script>
+<script type="module" src="sismos3d.js?v=5"></script>
 </body>
 </html>

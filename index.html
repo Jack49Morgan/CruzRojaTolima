@@ -726,7 +726,7 @@ body.sprint #shbar{display:flex} #shbar b{margin-right:auto} #shbar .btn[aria-pr
   #archdlg input[type=search]{min-width:0}
 }
 </style>
-<link rel="stylesheet" href="tablero.css?v=3">
+<link rel="stylesheet" href="tablero.css?v=4">
 </head>
 <body>
 <div class="wrap">
@@ -1031,13 +1031,14 @@ const fmtPeople = n => n == null ? "sin dato" : n < 10 ? "menos de 10" : "~" + (
 <script src="sgc-sismos.js?v=1"></script>
 <script src="relieve.js?v=4"></script>
 <script src="wa.js?v=1"></script>
-<script src="incexport.js?v=42"></script>
+<script src="fecha-dmy.js?v=1"></script>
+<script src="incexport.js?v=43"></script>
 <script src="mapexport.js?v=rot1"></script>
 <script src="mapadd.js?v=1"></script>
 <script src="alertas.js?v=4" defer></script>
 <script src="enviar-alerta.js?v=4" defer></script>
-<script src="informe-vehiculos.js?v=1"></script>
-<script src="ubicaciones.js?v=28"></script>
+<script src="informe-vehiculos.js?v=2"></script>
+<script src="ubicaciones.js?v=29"></script>
 <script src="reportar-tipos.js?v=1"></script>
 <script src="reportes-mapa.js?v=3"></script>
 <script src="mivehiculo.js?v=7"></script>
@@ -1181,7 +1182,7 @@ function initIncidents(map, ctrl){
     for (const [n, inc] of show.entries()) {
       const [tname, tcolor] = INC_TIPOS[inc.tipo] || INC_TIPOS.otro;
       const color = inc.estado === "cerrado" ? "#8a8f8d" : tcolor;   // closed events turn grey on the map and card
-      const items = medias[n].map(m => ({u:m.url, video:(m.type || "").startsWith("video"), name:m.name, upd:m.updId || null}));
+      const items = medias[n].filter(m => m.url).map(m => ({u:m.url, video:(m.type || "").startsWith("video"), name:m.name, upd:m.updId || null}));
       const thumb = (x, i, cls = "incth") => `<button type="button" class="${cls}" data-g="${escI(inc.id)}" data-i="${i}" aria-label="Ver ${x.video ? "video" : "foto"}">${x.video ? `<video src="${x.u}#t=0.1" muted preload="metadata" playsinline></video><span class="play">▶</span>` : `<img src="${x.u}" alt="" loading="lazy">`}</button>`;
       // message board: each update carries its own photos and videos, under its time
       const upThumbs = u => { const t = items.map((x, i) => x.upd === u.id ? thumb(x, i, "incth sm") : "").join(""); return t ? `<span class="uth">${t}</span>` : ""; };
@@ -1604,6 +1605,7 @@ async function load(){
         : s.n < medN/2 ? "incomplete" : "ok";
     }
     stations = Object.values(byId);
+    for (const s of stations) if (s.mun) s.mun = s.mun.replace(/ (De|Del|La|Las|Los|El|Y)(?= )/g, m => m.toLowerCase());   // the catalog writes "Valle De San Juan"
     DG_ERR = ""; clearTimeout(dgRetry); saveStations();
     renderStatus(); renderKpis(); renderMap(); renderTable(); momentoDeNuevo();
     if (SHARE) return;
@@ -2721,13 +2723,19 @@ function buildEqLayer(){
 }
 // ---- Forecasts (Open-Meteo, no key): rain per municipality on the map, and hourly rain and temperature per station
 const OM = "https://api.open-meteo.com/v1/forecast";
+// a refused request (429 = the day's limit) comes back as {error, reason}: that is an error, never an empty forecast
+async function omPide(u){
+  const r = await fetch(u), j = await r.json().catch(() => null);
+  if (!r.ok || !j || [].concat(j)[0]?.error) throw new Error(r.status === 429 ? "Open-Meteo llegó a su límite de consultas; intente más tarde." : "Open-Meteo no respondió; intente en unos minutos.");
+  return j;
+}
 const MUNS_FC = Object.entries(MUNPOP);              // [name, [lat, lon, people]]
 const FC = {data:null, at:0};
 async function loadMunForecast(){
   if (FC.data && Date.now() - FC.at < 55*60e3) return FC.data;
   const u = `${OM}?latitude=${MUNS_FC.map(m => m[1][0]).join(",")}&longitude=${MUNS_FC.map(m => m[1][1]).join(",")}`
     + "&hourly=precipitation,precipitation_probability&forecast_days=7&timezone=UTC";
-  const j = [].concat(await (await fetch(u)).json());
+  const j = [].concat(await omPide(u));
   const now = Math.floor(Date.now() / 3600e3) * 3600e3;
   FC.data = {}; FC.at = Date.now();
   j.forEach((o, i) => { const t = o.hourly.time.map(s => Date.parse(s + "Z")), p = o.hourly.precipitation, pr = o.hourly.precipitation_probability;
@@ -2885,7 +2893,7 @@ async function loadMunSoil(){
   if (SM.data && Date.now() - SM.at < 55*60e3) return SM.data;
   const u = `${OM}?latitude=${MUNS_FC.map(m => m[1][0]).join(",")}&longitude=${MUNS_FC.map(m => m[1][1]).join(",")}`
     + "&hourly=soil_moisture_3_to_9cm,soil_moisture_9_to_27cm,soil_moisture_27_to_81cm&past_days=92&forecast_days=4&temporal_resolution=hourly_6&timezone=UTC";
-  const [j, fc] = await Promise.all([(async () => [].concat(await (await fetch(u)).json()))(), loadMunForecast().catch(() => ({}))]);
+  const [j, fc] = await Promise.all([(async () => [].concat(await omPide(u)))(), loadMunForecast().catch(() => ({}))]);
   const now = Date.now();
   SM.data = {}; SM.at = now;
   j.forEach((o, i) => { const h = o.hourly, t = h.time.map(s => Date.parse(s + "Z"));
@@ -2955,7 +2963,7 @@ async function loadStationForecast(s){
   const el = document.getElementById("fcsub");
   el.textContent = "Cargando pronóstico…";
   try {
-    const o = await (await fetch(`${OM}?latitude=${s.lat}&longitude=${s.lon}&hourly=precipitation,precipitation_probability,temperature_2m&forecast_days=3&timezone=UTC`)).json();
+    const o = await omPide(`${OM}?latitude=${s.lat}&longitude=${s.lon}&hourly=precipitation,precipitation_probability,temperature_2m&forecast_days=3&timezone=UTC`);
     if (sel !== s.id) return;
     const t = o.hourly.time.map(x => Date.parse(x + "Z")), now = Math.floor(Date.now() / 3600e3) * 3600e3;
     const k0 = Math.max(0, t.findIndex(x => x >= now)), T = t.slice(k0, k0 + 72);

@@ -85,7 +85,7 @@ const IncExport = (() => {
     const incs = (await IncStore.list()).filter(i => { const f = String(i.fecha || i.creado || "").slice(0, 10); return f >= desde && f <= hasta; })
       .sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
     const blob = xlsx([COLS.map(c => c[0]), ...incs.map(i => COLS.map(c => { const v = c[2](i); return v ?? ""; }))], COLS.map(c => c[1]));
-    const a = Object.assign(document.createElement("a"), {href:URL.createObjectURL(blob), download:`eventos-cruz-roja-tolima_${desde}_a_${hasta}.xlsx`});
+    const a = Object.assign(document.createElement("a"), {href:URL.createObjectURL(blob), download:`eventos-cruz-roja-tolima_${desde.split("-").reverse().join("-")}_a_${hasta.split("-").reverse().join("-")}.xlsx`});
     document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 30000);
     return incs.length;
   }

@@ -25,8 +25,9 @@
 <script src="vendor/supabase-2.118.0.min.js"></script>
 <script src="incstore.js?v=50"></script>
 <script src="wa.js?v=1"></script>
+<script src="fecha-dmy.js?v=1"></script>
 <script src="voluntario-cr.js?v=2"></script>
-<script src="incexport.js?v=42"></script>
+<script src="incexport.js?v=43"></script>
 <script src="calpersonas.js?v=8"></script>
 <script src="lugar-osm.js?v=4"></script>
 <script src="mapas-igac.js?v=4"></script>
@@ -167,6 +168,7 @@ label.chk{display:flex;gap:8px;align-items:flex-start;font-size:14px}
 .vquick,.vvehs{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.vvehs label{display:flex;align-items:center;gap:6px;border:1px solid #c9d1de;border-radius:99px;padding:5px 11px;font-size:14px;cursor:pointer}.vvehs input{width:auto;margin:0}.vrow input{flex:1}.vrow input:invalid{border-color:#c8102e}.vcount{font-size:13px;font-weight:600;opacity:.75}
 /* iPhone Safari: keep map tiles clipped inside the map box (otherwise they can paint over the page after scrolling or zooming) */
 .leaflet-container{isolation:isolate;contain:paint;-webkit-transform:translateZ(0);transform:translateZ(0)}
+@media (pointer:coarse){input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]),select,textarea{font-size:16px!important}}   /* smaller fields make iPhone and iPad zoom the page in */
 </style>
 </head>
 <body>
