@@ -13,7 +13,7 @@ const $ = s => document.querySelector(s), esc = s => String(s ?? "").replace(/[&
 const nf = (v, d = 0) => v == null || !isFinite(v) ? "—" : Number(v).toLocaleString("es-CO", {minimumFractionDigits:d, maximumFractionDigits:d});
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), mez = (a, b, k) => a + (b - a) * k, sua = (a, b, x) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
 const MOVIL = () => innerWidth <= 820, CALMA = matchMedia("(prefers-reduced-motion:reduce)").matches;
-const DIR = "data/simulacion/rosas-2023/", VER = "?v=2", FIN = 21600, T0 = Date.UTC(2023, 0, 4), CENTRO = [-76.7768, 2.2425];
+const DIR = "data/simulacion/rosas-2023/", VER = "?v=3", FIN = 21600, T0 = Date.UTC(2023, 0, 4), CENTRO = [-76.7768, 2.2425];
 const utc = x => T0 + (x + 300) * 6e4;   // real UTC of a minute: Colombia is UTC−5
 
 const VISTAS = {
@@ -30,7 +30,7 @@ const DAN = {1:["#e31a1c", "Edificios destruidos"], 0:["#ffd92f", "Edificios pos
 const LUG = [["Popayán", -76.6063, 2.4419, "g"], ["Rosas", -76.7403, 2.2609, "g"], ["El Bordo", -76.9839, 2.1147, "g"], ["Quebrada Chontaduro", -76.7797, 2.2292, "r"]];
 const CONT = {s10:["#2fd3b0", "10 de enero", "10"], s13:["#ffb02e", "13 de enero", "13"], s18:["#ff4b3e", "18 de enero", "18"], feb:["#f5ca7b", "3 de febrero", ""]};
 
-const U = {sgc:"https://www2.sgc.gov.co/Noticias/tpaginas/Concepto_Tecnico_SGC_Rosas_Cauca_20220124.pdf", carta:"https://disasterscharter.org/activations/landslide-in-colombia-activation-794-", mapa:"https://disasterscharter.org/cos-api/api/file/public/article-image/28554633",
+const U = {manual:"https://ideam.gov.co/file-download/download/public/12673", sgc:"https://www2.sgc.gov.co/Noticias/tpaginas/Concepto_Tecnico_SGC_Rosas_Cauca_20220124.pdf", carta:"https://disasterscharter.org/activations/landslide-in-colombia-activation-794-", mapa:"https://disasterscharter.org/cos-api/api/file/public/article-image/28554633",
   esp:"https://www.elespectador.com/colombia/mas-regiones/emergencia-en-cauca-por-deslizamiento-de-tierra/", semana:"https://www.semana.com/nacion/cali/articulo/cierre-total-en-la-via-panamericana-por-derrumbe-en-rosas-cauca-estas-son-las-rutas-alternas/202315/", flood:"https://floodlist.com/america/colombia-landslide-cauca-january-2023",
   goes:"https://registry.opendata.aws/noaa-goes/", cmorph:"https://www.ncei.noaa.gov/products/climate-data-records/precipitation-cmorph"};
 const SGC = "Servicio Geológico Colombiano", dia = (d, h = 0, mi = 0) => (d - 4) * 1440 + h * 60 + mi;
@@ -41,8 +41,10 @@ const BIT = [
   [dia(9, 4), "Según los testigos, se marcan la corona y los flancos y se mueve toda la ladera, empezando por el borde de la quebrada Chontaduro.", SGC, U.sgc, "", 1],
   [dia(9, 9, 34), "La prensa informa siete casas destruidas y la vía Panamericana cerrada en el kilómetro 75.", "El Espectador", U.esp],
   [dia(9, 13, 20), "Una fotografía muestra el lodo que quedó en el cauce, aguas abajo de la escuela de Chontaduro.", SGC, U.sgc],
-  [dia(9, 23, 30), "La estación de Párraga registra 94,8 mm de lluvia ese día.", SGC + ", con datos del IDEAM", U.sgc, "9 ene"],
+  [dia(9, 18, 31), "Se publica el video en que caen la escuela y cuatro casas de La Soledad.", "El Tiempo, en X", "https://x.com/ELTIEMPO/status/1612592955994390529"],
+  [dia(9, 23, 30), "El pluviómetro de Párraga registra 94,8 mm en el día. El satélite solo calcula 6,7 mm.", SGC + ", con datos del IDEAM, y NOAA", U.sgc, "9 ene"],
   [dia(10, 8, 11), "Van 163 familias evacuadas y ninguna persona muerta.", "Semana", U.semana],
+  [dia(10, 9, 59), "Se publica el video de seis personas rescatadas con grúa desde un helicóptero.", "Ministerio de Defensa, en X", "https://x.com/mindefensa/status/1612826404567015424"],
   [dia(10, 12), "El terreno afectado mide 64,72 hectáreas.", SGC, U.sgc, "10 ene"],
   [dia(11, 18, 30), "El agua de la lluvia provoca otro movimiento importante en el cuerpo del deslizamiento.", SGC, U.sgc],
   [dia(13, 12), "Ya son 87,16 hectáreas. En dos días el flujo avanzó unos 16 m más sobre la vía.", SGC, U.sgc],
@@ -51,15 +53,32 @@ const BIT = [
   [FIN - 1, "El satélite Pléiades toma la imagen con la que ICube-SERTIT cuenta los edificios y las vías destruidos.", "ICube-SERTIT", U.mapa, "3 feb"]]
   .map(([t, x, f, u, q, g]) => ({t, x, f, u, q, g}));
 
-let I, DI, S2, K, C, TR, A, RU, NB, m, t = 0, play = false, cine = true, vel = 360, va = 0, seg = 0, EDI, CMH = [];
-const capas = {masa:"anim", nub:true, ir:false, danos:true, via:true, ver:true, est:true, s2:""};
+let I, DI, PA, S2, K, C, TR, A, RU, NB, m, t = 0, play = false, cine = true, vel = 360, va = 0, seg = 0, EDI, CMH = [];
+const capas = {masa:"anim", nub:true, ir:false, danos:true, via:true, ver:true, est:true, vid:true, s2:""};
 const DIA = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"], MES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 const fecha = x => new Date(T0 + x * 6e4), hh = d => { const h = d.getUTCHours(); return `${h % 12 || 12}:${String(d.getUTCMinutes()).padStart(2, "0")} ${h < 12 ? "a. m." : "p. m."}`; };
 const dm = d => `${d.getUTCDate()} ${MES[d.getUTCMonth()]}`, cuando = x => `${dm(fecha(x))}, ${hh(fecha(x))}`;
 
+// ---------- videos of the FloodList article: they play from the original post, nothing is copied ----------
+// Each place was found by comparing the video with Esri's satellite image, the SGC outlines and the figures of its report. fr: scenes [second, place or null, what is seen]
+const X_ = (u, id) => ({url:`https://x.com/${u}/status/${id}`, marco:`https://platform.twitter.com/embed/Tweet.html?id=${id}&lang=es&dnt=true&theme=light`, en:"X"});
+const LUGV = {
+  soledad:{n:"Escuela de La Soledad, en la corona", c:[-76.7762, 2.2516], t:dia(9, 18, 31), z:16.2, b:-10, k:"Probable", p:"El video dice que es la escuela de La Soledad. En la imagen de satélite, el grupo de edificios más grande de la vereda queda justo sobre el borde que el SGC dibujó el 10 de enero."},
+  via:{n:"Vía Panamericana, lado occidental de la quebrada", c:[-76.7784, 2.2417], t:dia(9, 13, 20), z:16.3, b:10, k:"Segura", p:"Es la misma escena de la figura 39 del informe del SGC, que da el lugar y la fecha: 9 de enero."},
+  chontaduro:{n:"Escuela de Chontaduro", c:[-76.7772, 2.2421], t:dia(10, 12), z:16.4, b:-15, k:"Segura", p:"Coinciden el edificio de techo azul, la cancha y la vía con la imagen de satélite y con la figura 41 del informe del SGC."},
+  oriente:{n:"Borde oriental, camino a La Soledad", c:[-76.77305, 2.2484], t:dia(10, 18, 59), z:16.2, b:-22, k:"Probable", p:"Coinciden la casa junto al borde, la curva del camino, el potrero de arriba y la corona al fondo. No hay un texto que lo confirme."}};
+const VID = [
+  {f:"El Tiempo", q:"Publicado el 9 ene, 6:31 p. m. Imágenes de @juanfotosadn", ...X_("ELTIEMPO", "1612592955994390529"), fr:[["0:00", "soledad", "Caen la escuela y las casas del borde"]]},
+  {f:"Erika Sánchez", q:"Publicado el 10 ene, 1:22 p. m. Une videos de varios lugares", ...X_("ErikaTatianaSn2", "1612877481685487617"), fr:[["0:00", "via", "El lodo tapa la vía"], ["0:18", null, "Lodo y árboles caídos, de cerca"], ["0:40", "soledad", "Caen las casas del borde, vistas de lejos"]]},
+  {f:"Gobernación del Cauca", q:"Sin fecha visible. Enero de 2023", url:"https://www.facebook.com/GobCauca/videos/977875200014438/", marco:"https://www.facebook.com/plugins/video.php?href=" + encodeURIComponent("https://www.facebook.com/GobCauca/videos/977875200014438/") + "&show_text=false", en:"Facebook", ancho:1, fr:[["0:00", "via", "El lodo tapa la vía, en el centro de la pantalla"], ["0:12", "chontaduro", "La escuela y la vía desde el aire"], ["0:14", null, "Visita del gobernador y albergue"]]},
+  {f:"Ministerio de Defensa: Ejército", q:"Publicado el 10 ene, 6:59 p. m.", ...X_("mindefensa", "1612962273328259072"), fr:[["0:00", null, "Un filo agrietado, con gente caminando"], ["0:22", "oriente", "El borde oriental y la corona, desde un dron"], ["0:30", null, "Reparto de ayudas en una calle"]]},
+  {f:"Ministerio de Defensa: Fuerza Aérea", q:"Publicado el 10 ene, 9:59 a. m.", ...X_("mindefensa", "1612826404567015424"), fr:[["0:00", null, "Rescate con grúa. El deslizamiento se ve a lo lejos y ninguna fuente dice dónde fue"]]}];
+
 // ---------- data access ----------
 const lluvia = (c, x, w) => I.est[c].s.reduce((s, [h, v]) => (h + 1) * 60 > x - w && (h + 1) * 60 <= x ? s + v : s, 0);   // gauge: sums of each hour
-const sat = (x, w) => CMH.reduce((s, v, i) => (i + 1) * 60 > x - w && (i + 1) * 60 <= x ? s + v : s, 0);   // CMORPH in the cell of the landslide
+const sat = (a, b) => CMH.slice(a, b).reduce((s, v) => s + v, 0);   // CMORPH in the cell of the landslide, from hour a to hour b since 4 January
+// rain of a whole day of January: the gauge of Párraga (its published data end on the 9th) and the satellite
+const enTierra = n => PA.mm[n + 20] ?? null, enSat = n => DI.mm[n + 30], mm = v => v == null ? "sin dato" : nf(v, 1) + " mm";
 const cuenta = x => { const n = [0, 0]; for (const e of EDI) if (e.t <= x) n[e.d]++; return n; };
 // minute when a place is already inside the moving ground, null outside the outline of 18 January. On the slope there is no hour for each
 // point: it is the end of its stage. In the channel, when the flow gets there
@@ -170,13 +189,13 @@ function marcarVista(k){ document.querySelectorAll("#vistas button").forEach(b =
 // ---------- panels ----------
 let marcas = {}, rotV = [];
 function tablero(){
-  const d = fecha(t), [po, ds] = cuenta(t), q = hectareas(t), r = CMH.length ? nf(sat(t, 1440), 1) + " mm" : "—";
+  const d = fecha(t), [po, ds] = cuenta(t), q = hectareas(t), n = d.getUTCDate();
   $("#rd").textContent = `${DIA[d.getUTCDay()]} ${dm(d)} 2023`; $("#rh").textContent = hh(d);
-  $("#rllu").textContent = r; $("#rha").textContent = nf(q) + " ha"; $("#redi").textContent = nf(ds);
+  $("#rpaD").textContent = $("#rllD").textContent = dm(d); $("#rpa").textContent = mm(enTierra(n)); $("#rllu").textContent = mm(enSat(n)); $("#rha").textContent = nf(q) + " ha"; $("#redi").textContent = nf(ds);
   const v = tramoRoto(t);
   $("#met").innerHTML = [["Terreno en movimiento", nf(q) + " ha", q > 0], ["Edificios destruidos", nf(ds), ds > 0], ["Vía Panamericana", v ? "Cortada" : "Abierta", v],
-    ["Lluvia por satélite, 24 h", r], ["Lluvia por satélite, desde el 4 ene", CMH.length ? nf(sat(t, FIN)) + " mm" : "—"], ["Días desde las primeras grietas", nf(Math.floor(t / 1440))]].map(([a, b, r]) => `<div${r ? ' class="al"' : ""}><b>${b}</b>${a}</div>`).join("");
-  for (const [c, k] of Object.entries(marcas)) { const el = k.getElement(); el.style.display = capas.est ? "" : "none"; el.textContent = `🌧️ ${nf(lluvia(c, t, 1440), 1)} mm`; }
+    [`Pluviómetro, todo el ${dm(d)}`, mm(enTierra(n))], [`Satélite, todo el ${dm(d)}`, mm(enSat(n))], ["Días desde las primeras grietas", nf(Math.floor(t / 1440))]].map(([a, b, r]) => `<div${r ? ' class="al"' : ""}><b>${b}</b>${a}</div>`).join("");
+  for (const [c, k] of Object.entries(marcas)) { const el = k.getElement(); el.style.display = capas.est ? "" : "none"; el.textContent = c === "parraga" ? `🌧️ ${mm(enTierra(n))}` : `🌧️ ${nf(lluvia(c, t, 1440), 1)} mm`; }
 }
 const tramoRoto = x => x >= C.t_via;
 let bitI = -2, subT = 0;
@@ -188,30 +207,50 @@ function bitacora(){
   $("#sub").innerHTML = `${esc(b.x)}<small>${esc(b.q || cuando(b.t))} · ${esc(b.f)}</small>`; $("#sub").classList.toggle("gr", !!b.g); $("#sub").classList.add("on"); subT = b.g ? 9 : 5.5;
 }
 
+// ---------- videos ----------
+let pines = [];
+function verVideo(i){
+  const v = VID[i], d = $("#vid"); $("#vidT").textContent = v.f; $("#vidQ").textContent = v.q; $("#vidM").innerHTML = `<iframe src="${esc(v.marco)}" title="Video de ${esc(v.f)}" class="${v.ancho ? "ancho" : ""}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
+  $("#vidO").href = v.url; $("#vidO").textContent = `Abrir la publicación original en ${v.en} ↗`; reproducir(false); d.showModal();
+}
+function irLugar(k){ const l = LUGV[k]; reproducir(false); ponCine(false); marcarVista(null); capas.vid = $("#cVid").checked = true; if (capas.s2) $('#s2 [data-s=""]').click(); ir(l.t); verPines(); m.flyTo({...pose({c:l.c, z:l.z, b:l.b, p:60}), duration:CALMA ? 0 : 1800}); if (MOVIL()) $(".mapwrap").scrollIntoView({behavior:"smooth"}); }
+function verPines(){ for (const p of pines) p.getElement().style.display = capas.vid && !capas.s2 && m.getZoom() >= 12.6 ? "" : "none"; }
+function videos(){
+  $("#vids").innerHTML = VID.map((v, i) => `<li><b>${esc(v.f)}</b><small>${esc(v.q)}</small>${v.fr.map(([s, k, x]) => `<div class="frm"><span>${s}</span><span>${esc(x)}${k ? `<br><button type="button" class="lk" data-l="${k}">📍 ${esc(LUGV[k].n)}</button> <em>${LUGV[k].k.toLowerCase()}</em>` : "<br><em>sin ubicar</em>"}</span></div>`).join("")}<button type="button" class="btn" data-v="${i}">▶ Ver el video</button></li>`).join("");
+  $("#vids").onclick = e => { const b = e.target.closest("button"); if (!b) return; b.dataset.l ? irLugar(b.dataset.l) : verVideo(+b.dataset.v); };
+  $("#vid").addEventListener("close", () => $("#vidM").innerHTML = ""); $("#vidX").onclick = () => $("#vid").close(); $("#vid").onclick = e => { if (e.target === $("#vid")) $("#vid").close(); };
+  pines = Object.entries(LUGV).map(([k, l]) => {
+    const el = document.createElement("button"), mk = new maplibregl.Marker({element:el, anchor:"bottom", opacityWhenCovered:.9}).setLngLat(l.c).addTo(m), V = VID.flatMap((v, i) => v.fr.filter(f => f[1] === k).map(f => [i, v.f, f[0]])); el.type = "button"; el.className = "pvid"; el.textContent = "🎥"; el.setAttribute("aria-label", "Videos: " + l.n); SimMapa.marca(mk);
+    el.onclick = ev => { ev.stopPropagation(); const c = document.createElement("div"); c.innerHTML = `<b>${esc(l.n)}</b><p style="margin:4px 0 6px"><b>Ubicación ${l.k.toLowerCase()}.</b> ${esc(l.p)}</p>${V.map(([i, f, s]) => `<button type="button" class="btn" data-v="${i}" style="display:block;width:100%;margin-top:5px;text-align:left">▶ ${esc(f)}, desde ${s}</button>`).join("")}`; c.onclick = e => { const b = e.target.closest("button"); if (b) verVideo(+b.dataset.v); }; new maplibregl.Popup({maxWidth:"270px", ...(MOVIL() ? {anchor:"top", offset:[0, 4]} : {offset:[0, -30]})}).setLngLat(l.c).setDOMContent(c).addTo(m); };
+    return mk; }); m.on("zoom", verPines); verPines();
+}
+
 // ---------- charts ----------
 let fondo;
 function dib(){
   const c = $("#cg"), r = c.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1), w = Math.max(50, r.width), h = Math.max(30, r.height); c.width = w * d; c.height = h * d;
-  const g = c.getContext("2d"); g.scale(d, d); g.font = "11px system-ui,sans-serif"; const X = x => x / FIN * w, y1 = h - 17, al = y1 - 14, B = []; for (let i = 0; i < CMH.length; i += 6) B.push(CMH.slice(i, i + 6).reduce((a, b) => a + b, 0));
-  const mx = Math.max(...B, 1); g.fillStyle = "#4a78c9"; B.forEach((v, i) => { const q = v / mx * al * .85; g.fillRect(X(i * 360) + .5, y1 - q, Math.max(1, X(360) - 1), q); });
+  const g = c.getContext("2d"); g.scale(d, d); g.font = "11px system-ui,sans-serif"; const X = x => x / FIN * w, y1 = h - 17, al = y1 - 14;
+  // the two rains of each day on the same scale, 0 to 100 mm, like the hectares
+  for (let n = 4; n < 19; n++) { const x = X((n - 4) * 1440), a = X(1440) * .4; [[enTierra(n), "#8fe0ff"], [enSat(n), "#4a78c9"]].forEach(([v, k], i) => { if (v) { g.fillStyle = k; g.fillRect(x + X(1440) * .08 + i * a, y1 - v / 100 * al, a - 1, v / 100 * al); } }); }
   g.strokeStyle = "#ffb27a"; g.lineWidth = 2; g.beginPath(); for (let x = 0; x <= FIN; x += 30) { const y = y1 - hectareas(x) / 100 * al; x ? g.lineTo(X(x), y) : g.moveTo(X(x), y); } g.stroke();
   g.fillStyle = "#ffb27a"; for (const [x, v] of K.ha_sgc.slice(1)) { g.beginPath(); g.arc(X(x), y1 - v / 100 * al, 3.5, 0, 7); g.fill(); }
   const cada = w < 520 ? 3 : 1; for (let n = 0; n < 15; n += cada) { const x = X(n * 1440); g.fillStyle = "#3a4456"; g.fillRect(x, 0, 1, y1 + 4); g.fillStyle = "#c5ccd8"; g.textAlign = "left"; g.textBaseline = "bottom"; g.fillText(`${n + 4}${n % 3 && w < 900 ? "" : " ene"}`, x + 3, h); }
-  g.textAlign = "left"; g.textBaseline = "top"; g.fillStyle = "#9db9ec"; if (CMH.length) g.fillText(`máx. ${nf(mx, 1)} mm en 6 h`, 5, 3);
+  g.textAlign = "left"; g.textBaseline = "top"; g.fillStyle = "#9db9ec"; g.fillText("100 mm · 100 ha", 5, 3);
   fondo = document.createElement("canvas"); fondo.width = c.width; fondo.height = c.height; fondo.getContext("2d").drawImage(c, 0, 0); cursor(); diaria();
 }
 function cursor(){
   if (!fondo) return; const c = $("#cg"), g = c.getContext("2d"); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height); g.drawImage(fondo, 0, 0);
   const d = c.width / c.clientWidth || 1, x = t / FIN * c.width; g.fillStyle = "rgba(255,255,255,.10)"; g.fillRect(0, 0, x, c.height - 17 * d); g.fillStyle = "#fff"; g.fillRect(x - d, 0, 2 * d, c.height - 15 * d); g.beginPath(); g.arc(x, c.height - 15 * d, 4.5 * d, 0, 7); g.fill();
 }
-// satellite rain per day since 1 December
+// rain of each day since 11 December, gauge and satellite on the same scale
 function diaria(){
-  const c = $("#ca"), w = c.clientWidth, h = c.clientHeight, d = Math.min(2, devicePixelRatio || 1); if (!w) return; c.width = w * d; c.height = h * d; const g = c.getContext("2d"), n = DI.mm.length, X = i => 24 + i / n * (w - 28), Y = v => h - 18 - v / 40 * (h - 34);
+  const c = $("#ca"), w = c.clientWidth, h = c.clientHeight, d = Math.min(2, devicePixelRatio || 1); if (!w) return; c.width = w * d; c.height = h * d; const g = c.getContext("2d"), N = 39, X = i => 28 + i / N * (w - 32), Y = v => h - 18 - v / 100 * (h - 34), a = (X(1) - X(0)) * .45;
   g.scale(d, d); g.font = "11px system-ui,sans-serif"; g.strokeStyle = "#e6e9ee"; g.textBaseline = "middle"; g.textAlign = "right";
-  for (const v of [0, 20, 40]) { g.beginPath(); g.moveTo(24, Y(v)); g.lineTo(w - 4, Y(v)); g.stroke(); g.fillStyle = "#5b6574"; g.fillText(v, 20, Y(v)); }
-  DI.mm.forEach((v, i) => { g.fillStyle = i < 39 ? "#8fb6dd" : "#1f6fb8"; g.fillRect(X(i) + .5, Y(v), Math.max(1, X(1) - X(0) - 1), Y(0) - Y(v)); });
-  g.fillStyle = "#b3261e"; g.fillRect(X(39), 14, 1.5, Y(0) - 14); g.textAlign = "right"; g.textBaseline = "top"; g.fillText("9 ene, 4:00 a. m.", X(39) - 4, 0);
-  g.fillStyle = "#5b6574"; g.textBaseline = "bottom"; g.textAlign = "left"; for (const [i, x] of [[0, "1 dic"], [15, "16 dic"], [31, "1 ene"]]) g.fillText(x, X(i), h);
+  for (const v of [0, 50, 100]) { g.beginPath(); g.moveTo(28, Y(v)); g.lineTo(w - 4, Y(v)); g.stroke(); g.fillStyle = "#5b6574"; g.fillText(v, 24, Y(v)); }
+  g.fillStyle = "#f1f3f6"; g.fillRect(X(30), Y(100), X(N) - X(30), Y(0) - Y(100)); g.fillStyle = "#5b6574"; g.textAlign = "center"; g.fillText("Pluviómetro", (X(30) + X(N)) / 2, Y(88)); g.fillText("sin dato", (X(30) + X(N)) / 2, Y(74));
+  for (let i = 0; i < N; i++) [[PA.mm[i], "#0b7fab"], [DI.mm[i + 10], "#a9b9d6"]].forEach(([v, k], j) => { if (v) { g.fillStyle = k; g.fillRect(X(i) + j * a, Y(v), Math.max(1, a), Y(0) - Y(v)); } });
+  g.textAlign = "right"; g.textBaseline = "bottom"; g.fillStyle = "#0b7fab"; g.font = "600 11px system-ui,sans-serif"; g.fillText("9 ene: 94,8", X(29) + a, Y(95)); g.font = "11px system-ui,sans-serif";
+  g.fillStyle = "#5b6574"; g.textAlign = "left"; for (const [i, x] of [[0, "11 dic"], [14, "25 dic"], [29, "9 ene"]]) g.fillText(x, X(i), h);
 }
 
 // ---------- static texts ----------
@@ -224,9 +263,11 @@ function ayudas(){
 }
 function textos(){
   const f2 = s => `${+s.slice(6)} ${MES[+s.slice(4, 6) - 1]} ${s.slice(0, 4)}`, S = TR.sertit, a = (u, x) => `<a href="${u}" target="_blank" rel="noopener">${x}</a>`, [AR, BA] = [I.est["26015040"], I.est["52015501"]];
-  $("#llh").innerHTML = `El satélite calculó muy poca lluvia en esta montaña: suma ${nf(DI.mm.slice(0, 39).reduce((q, v) => q + v, 0))} mm del 1 de diciembre al 8 de enero. El IDEAM informó unos 445 mm en los 38 días anteriores (${a(U.flood, "FloodList")}).`;
-  $("#par").innerHTML = `<table>${[["9 de enero", "94,8 mm"], ["15 días", "282 mm"], ["30 días", "416 mm"], ["Todo 2022", "cerca de 3.600 mm"]].map(([x, y]) => `<tr><td>${x}</td><td>${y}</td></tr>`).join("")}</table>
-    <p class="hint">Estación Párraga del IDEAM, la más cercana, según el ${a(U.sgc, "informe del SGC")}. Sus datos por hora no están publicados.</p>`;
+  const suma = i => DI.mm.slice(i + 10, 40).reduce((q, v) => q + v, 0), horas = CMH.length ? ` No es por las horas: de 7 a 7, el satélite da ${nf(sat(103, 127))} mm hasta el 9 y ${nf(sat(127, 151))} mm hasta el 10.` : "";
+  $("#par").innerHTML = `<table class="dos"><tr><th></th><th>Pluviómetro<small>medido en tierra</small></th><th>Satélite<small>calculado</small></th></tr>${[["9 de enero", "", 94.8, DI.mm[39]], ["15 días", "25 dic a 9 ene", PA.d15, suma(14)], ["30 días", "11 dic a 9 ene", PA.d30, suma(0)]].map(([x, q, a, b]) => `<tr><td>${x}${q ? `<small>${q}</small>` : ""}</td><td><b>${nf(a, 1)} mm</b></td><td>${nf(b, 1)} mm</td></tr>`).join("")}</table>
+    <p><b>Para saber cuánto llovió aquí, vale el pluviómetro.</b> Es la estación Párraga del IDEAM, a 1,6 km del deslizamiento.</p>`;
+  $("#llh").innerHTML = `<b>¿Por qué el satélite da tan poco?</b> No mide el agua que cae: la calcula desde el espacio y saca un promedio de un cuadro de unos 27 km de lado. Un aguacero fuerte sobre una sola montaña casi se pierde en ese promedio.${horas}`;
+  $("#llq").innerHTML = `<b>¿Cuánto cayó antes de las 4:00 a. m.?</b> No se sabe. El IDEAM cuenta el día de lluvia ${a(U.manual, "de 7:00 a 7:00")} y el informe del SGC no dice qué horas cubren los 94,8 mm. Una parte pudo caer después del deslizamiento. Sin ese día, el pluviómetro ya sumaba ${nf(PA.d15 - 94.8)} mm desde el 25 de diciembre.`;
   $("#s2h").textContent = `Antes: ${S2.antes.map(f2).join(", ")}. Después: ${S2.despues.map(f2).join(", ")}, con algunas nubes. Al verlas se ocultan el deslizamiento y las nubes de GOES.`;
   $("#dan").innerHTML = `<div class="dan"><i style="background:${DAN[1][0]}"></i><b>${S.destruidos.length}</b><span>${DAN[1][1]}</span><i style="background:${DAN[0][0]}"></i><b>${S.posibles.length}</b><span>${DAN[0][1]}</span><i style="background:#ff5a1f"></i><b>${nf(VD / 1000, 1)} km</b><span>Vías destruidas</span></div>
     <p>Son los puntos y las líneas que se alcanzan a separar en la imagen del mapa. ICube-SERTIT habla de <b>unos 100 edificios destruidos</b> y más de 90 hectáreas.</p>
@@ -238,7 +279,9 @@ function textos(){
     <li><b>Contornos del 10, 13 y 18 de enero</b>, hora del movimiento, velocidad del flujo, lluvia de Párraga y hogares por vereda: ${a(U.sgc, "Servicio Geológico Colombiano")}, informe de la visita de emergencia (CC BY 4.0). Los contornos se calcaron de la figura 45. Miden ${["10", "13", "18"].map(k => nf(TR.sgc[k].ha, 1)).join(", ")} ha; el informe publica 64,72, 87,16 y 89,12.</li>
     <li><b>Contorno, edificios y vías del 3 de febrero</b>: ${a(U.mapa, "ICube-SERTIT")} para la Carta Internacional. Se calcaron de la imagen del mapa: ${nf(S.ha, 1)} ha. UNOSAT no hizo ningún mapa de Rosas.</li>
     <li><b>Nubes y lluvia en 3D</b>: ${a(U.goes, "GOES-16 de NOAA")}, una imagen por hora. Falta la de las 6:00 a. m. del 7 de enero. En esa fecha NOAA publicaba la altura de las nubes en celdas de 10 km.</li>
-    <li><b>Lluvia en el suelo</b>: ${a(U.cmorph, "NOAA CMORPH")}, cada 30 minutos.</li>
+    <li><b>Pluviómetro de Párraga</b> (IDEAM 52010050): los totales de 15 y 30 días y los 94,8 mm están escritos en el ${a(U.sgc, "informe del SGC")}. La lluvia de los demás días se leyó de sus gráficas, con un error de unos 2 mm. El informe llega hasta el 9 de enero. Todo 2022 sumó cerca de 3.600 mm.</li>
+    <li><b>Videos</b>: los cinco que reúne ${a(U.flood, "FloodList")}. Se ven desde la publicación original y son de sus autores; aquí no se guarda ninguna copia. El punto se buscó comparando cada escena con la imagen de satélite, los contornos y las fotos del informe del SGC. "Segura" quiere decir que el informe o varios detalles fijos lo confirman; "probable", que el parecido es bueno pero nadie lo confirma. El punto marca lo que se ve, no dónde estaba la cámara.</li>
+    <li><b>Lluvia por satélite</b>: ${a(U.cmorph, "NOAA CMORPH")}. En las cifras y las gráficas, el total de cada día, de 7 p. m. a 7 p. m., en un cuadro de unos 27 km. En el mapa, cada 30 minutos, en cuadros de 8 km.</li>
     <li><b>Estaciones automáticas del IDEAM</b> (${a("https://www.datos.gov.co", "datos.gov.co")}): Arrayanales, a ${AR.km} km, con ${nf(lluvia("26015040", FIN, FIN))} mm en los 15 días, y Balboa, a ${BA.km} km, con ${nf(lluvia("52015501", FIN, FIN))} mm. Otras dos más cercanas casi no transmitieron.</li>
     <li><b>Veredas</b>: DANE 2024. <b>Trazado anterior de la vía</b>: © colaboradores de OpenStreetMap. <b>Antes y después</b>: Sentinel-2 (Copernicus). <b>Relieve</b>: Copernicus DEM, 30 m, a altura real y anterior al deslizamiento. <b>Fondo</b>: Esri World Imagery, de otra fecha.</li></ul>
     <p><b>Qué es estimado</b></p><ul>
@@ -306,13 +349,15 @@ function mapa(laminas, corte){
   rotV = C.veredas.filter(v => v.hogares > 2).map(v => { const el = rotulo("Vereda " + v.n, ...(ROT[v.n] || v.c), "v"); el.onclick = ev => { ev.stopPropagation(); new maplibregl.Popup({maxWidth:"250px"}).setLngLat(ROT[v.n] || v.c).setHTML(`<b>Vereda ${esc(v.n)}</b><br>${v.hogares} hogares y ${v.personas} personas afectadas<br>Censo de la UNGRD, en el informe del SGC`).addTo(m); }; return el; }); verVeredas(); m.on("zoom", verVeredas);
   for (const c of ["26015040", "52015501"]) { const e = I.est[c], el = document.createElement("div"); el.className = "est"; marcas[c] = new maplibregl.Marker({element:el, anchor:"top", offset:[0, 2], opacityWhenCovered:.9}).setLngLat([e.lon, e.lat]).addTo(m); SimMapa.marca(marcas[c]);
     el.onclick = ev => { ev.stopPropagation(); new maplibregl.Popup({maxWidth:"250px"}).setLngLat([e.lon, e.lat]).setHTML(`<b>${esc(e.n)}</b><br>IDEAM ${esc(c)}, a ${e.km} km del deslizamiento · ${cuando(t)}<br>Lluvia: ${nf(lluvia(c, t, 180), 1)} mm en 3 horas, ${nf(lluvia(c, t, 1440), 1)} en 24 horas y ${nf(lluvia(c, t, FIN), 1)} desde el 4 de enero`).addTo(m); }; }
+  { const el = document.createElement("div"); el.className = "est par"; marcas.parraga = new maplibregl.Marker({element:el, anchor:"top", offset:[0, 2], opacityWhenCovered:.9}).setLngLat([PA.lon, PA.lat]).addTo(m); SimMapa.marca(marcas.parraga);
+    el.onclick = ev => { ev.stopPropagation(); const d = fecha(t), n = d.getUTCDate(); new maplibregl.Popup({maxWidth:"250px"}).setLngLat([PA.lon, PA.lat]).setHTML(`<b>Pluviómetro de Párraga</b><br>IDEAM 52010050, a 1,6 km del deslizamiento<br>Lluvia de todo el ${dm(d)}: ${mm(enTierra(n))}${n > 9 ? ". El informe del SGC llega hasta el 9 de enero" : ""}`).addTo(m); }; }
   for (const ev of ["dragstart", "zoomstart", "rotatestart", "pitchstart"]) m.on(ev, e => { if (e.originalEvent) { ponCine(false); marcarVista(null); } });
   return vestido.then(() => { m.addLayer(capaAgua); capasDanos(); nubes3(); SimMapa.poner(suelto0); verCapas(); SimMapa.quieto(6000).then(() => { const a = $(".maplibregl-ctrl-attrib"); a?.classList.remove("maplibregl-compact-show"); a?.removeAttribute("open"); }); });
 }
 // where the names of the veredas are written, so they don't cover the landslide
 const ROT = {"La Soledad":[-76.7755, 2.2565], "Santa Clara":[-76.7842, 2.2565], "Párraga Viejo":[-76.7868, 2.2448], "Chontaduro":[-76.7735, 2.2345]};
 const verVeredas = () => { const z = m.getZoom(); for (const el of rotV) el.style.display = capas.ver && z >= 13 ? "" : "none"; };
-function verCapas(){ const v = (id, s) => m.setLayoutProperty(id, "visibility", s ? "visible" : "none");   // nothing covers the before/after images
+function verCapas(){ verPines(); const v = (id, s) => m.setLayoutProperty(id, "visibility", s ? "visible" : "none");   // nothing covers the before/after images
   for (const k of Object.keys(CONT)) for (const id of [k, k + "-l"]) v(id, capas.masa === k && !capas.s2); v("ver", capas.ver); for (const k of ["antes", "despues"]) v(k, capas.s2 === k);
   NB?.ver({nubes:capas.nub && !capas.s2, ir:capas.ir && !capas.s2 && !SimMapa.suelto, oculta:!!capas.s2}); ayudas(); verVeredas(); }
 // ☁️🌧️ clouds in 3D, GOES rain, infrared and CMORPH (simulacion-nubes.js)
@@ -352,7 +397,7 @@ function controles(){
   const volar = (k, ms = 1800) => { ponCine(false); marcarVista(k); m.flyTo({...pose(VISTAS[k]), duration:CALMA ? 0 : ms}); };
   $("#vistas").onclick = e => { const b = e.target.closest("button"); if (!b) return; const k = b.dataset.v; if (k === "nubes" && SimMapa.suelto) SimMapa.poner(false); SimNubes.vista(k === "nubes"); volar(k); };
   SimNubes.controles($("#lluvias"), {sat:"GOES-16", al:() => { if (SimNubes.quiere.cmorph && SimMapa.suelto) SimMapa.poner(false); if (SimNubes.quiere.cmorph && m.getZoom() > 11.5) volar("region", 1500); pintar(true); }});
-  for (const [id, k] of [["cNub", "nub"], ["cIr", "ir"], ["cDanos", "danos"], ["cVia", "via"], ["cVer", "ver"], ["cEst", "est"]]) { const c = $("#" + id); capas[k] = c.checked; c.onchange = () => { capas[k] = c.checked; if (k === "ir" && c.checked) { if (SimMapa.suelto) SimMapa.poner(false); if (m.getZoom() > 11.5) volar("region", 1500); } verCapas(); pintar(true); }; }
+  for (const [id, k] of [["cNub", "nub"], ["cIr", "ir"], ["cDanos", "danos"], ["cVia", "via"], ["cVer", "ver"], ["cEst", "est"], ["cVid", "vid"]]) { const c = $("#" + id); capas[k] = c.checked; c.onchange = () => { capas[k] = c.checked; if (k === "ir" && c.checked) { if (SimMapa.suelto) SimMapa.poner(false); if (m.getZoom() > 11.5) volar("region", 1500); } verCapas(); pintar(true); }; }
   const elige = (id, f) => $("#" + id).onclick = e => { const b = e.target.closest("button"); if (!b) return; $("#" + id).querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); f(b.dataset.s); verCapas(); pintar(true); };
   elige("masa", s => { capas.masa = s; if (capas.s2) $('#s2 [data-s=""]').click(); if (CONT[s]) { reproducir(false); volar("ladera", 1500); } });
   elige("s2", s => { capas.s2 = s; if (s && (m.getZoom() < 12.5 || m.getZoom() > 14.6)) volar("ladera", 1500); });
@@ -365,12 +410,12 @@ function controles(){
   const js = n => fetch(DIR + n + ".json" + VER).then(r => { if (!r.ok) throw new Error(n + " " + r.status); return r.json(); });
   SimMapa.carga($("#carga")); SimMapa.relieve(DIR); const [laminas, corte] = [SimMapa.foto(LAMINAS()), js("corte")];
   const nub = SimNubes.cargar(DIR).then(n => NB = n).catch(e => console.warn("Nubes", e));
-  let Z; [I, DI, S2, K, C, TR, A, RU, Z] = await Promise.all([js("ideam"), js("diaria"), js("s2"), js("masa"), js("contexto"), js("trazo"), png(DIR + "masa.png" + VER), png(DIR + "ruta.png" + VER), png(DIR + "relieve.png" + VER)]); await nub;
+  let Z; [I, DI, PA, S2, K, C, TR, A, RU, Z] = await Promise.all([js("ideam"), js("diaria"), js("parraga"), js("s2"), js("masa"), js("contexto"), js("trazo"), png(DIR + "masa.png" + VER), png(DIR + "ruta.png" + VER), png(DIR + "relieve.png" + VER)]); await nub;
   const o = maplibregl.MercatorCoordinate.fromLngLat(CENTRO); O = [o.x, o.y]; UZ = o.meterInMercatorCoordinateUnits(); armarMalla(Z);
   EDI = [["destruidos", 1], ["posibles", 0]].flatMap(([k, d]) => TR.sertit[k].map(([x, y]) => { const h = llega(x, y); return {x, y, d, t:h ?? FIN, s:h == null}; }));
   if (NB?.cm) for (let h = 0; h < FIN / 60; h++) CMH.push([0, 30].reduce((s, q) => s + (NB.cm.mm(NB.cm.cual(utc(h * 60 + q)), CENTRO[1], CENTRO[0]) || 0) / 2, 0));
   for (const l of lineas(TR.sertit.vias_destruidas)) for (let i = 1; i < l.length; i++) VD += metros(l[i - 1], l[i]);
-  textos(); controles(); await mapa(await laminas, SimMapa.corte(await corte)); dib(); const p = new URLSearchParams(location.search); ir(clamp(+p.get("t") || 0, 0, FIN));
+  textos(); controles(); await mapa(await laminas, SimMapa.corte(await corte)); videos(); dib(); const p = new URLSearchParams(location.search); ir(clamp(+p.get("t") || 0, 0, FIN));
   SimMapa.alCambiar(() => { verCapas(); pintar(true); });
   SimMapa.botones({ev:"rosas-2023", titulo:"Deslizamiento de Rosas, Cauca, enero de 2023", en:$("#tl .row"), estado:() => ({t}), alQuitar:() => { ponCine(false); marcarVista(null); }});
   await SimMapa.quieto(); $("#carga").classList.add("fin"); SimMapa.adelantar([VISTAS.ladera, VISTAS.quebrada, VISTAS.corona].map(pose));
