@@ -62,11 +62,28 @@ def rows(ds):
         if len(page) < 5000: return out
 
 
+def sin_copias(rs):
+    """wwkg-r6te holds the whole of 2022 three times over (the country too: 13,665 rows for 4,555 emergencies). The copies differ only
+    in the aid columns, so rows are grouped by date, municipio, event and harm. A year is cut to a third only while EVERY group in it
+    comes in threes; six equal rows are then two real emergencies. If the UNGRD repairs its table, this stops acting by itself."""
+    grupos = {}
+    for r in rs:
+        dano = [num(r, a, b) for a, b in (("personas",) * 2, ("viviendas_destruidas", "viv_destru"), ("viviendas_averiadas", "viv_aver"), ("fallecidos", "muertos"))]
+        fecha = r.get("fecha") or ""
+        grupos.setdefault(fecha[:4], {}).setdefault((fecha, r.get("municipio"), r.get("evento"), *dano), []).append(r)
+    out = []
+    for anio, g in sorted(grupos.items()):
+        veces = 3 if len(g) >= 20 and all(len(v) % 3 == 0 for v in g.values()) else 1
+        if veces > 1: print(f"{anio}: cada fila viene {veces} veces, {sum(map(len, g.values()))} filas quedan en {sum(map(len, g.values())) // veces}", file=sys.stderr)
+        for v in g.values(): out += v[:len(v) // veces]
+    return out
+
+
 def main():
     dst = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else "data/historico-eventos.json")
     mun, unknown = {}, {}
     for ds in SETS:
-        for r in rows(ds):
+        for r in sin_copias(rows(ds)):
             name = ALIAS.get(key(r.get("municipio")))
             if not name: unknown[r.get("municipio")] = unknown.get(r.get("municipio"), 0) + 1; continue
             fecha = (r.get("fecha") or "")[:10]
@@ -74,7 +91,7 @@ def main():
             tipo = TIPO_OF.get(key(r.get("evento")), len(TIPOS) - 1)
             ev = [fecha, tipo, num(r, "personas"), num(r, "viviendas_destruidas", "viv_destru") + num(r, "viviendas_averiadas", "viv_aver"),
                   num(r, "fallecidos", "muertos")]
-            # no de-duplication: rows that look alike (several forest fires on the same day with no damage) are separate events,
+            # rows that look alike (several forest fires on the same day with no damage) are separate events and stay,
             # and the yearly sets do not overlap (2019-2022, 2023-2024, 2025)
             mun.setdefault(name, []).append(ev)
     if unknown: print("municipios sin emparejar:", unknown, file=sys.stderr)
