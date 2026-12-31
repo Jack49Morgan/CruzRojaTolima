@@ -1,0 +1,57 @@
+name: Sondeos del aire (GFS de NOAA y globo de Bogotá)
+# 🎈 Sondeo del Visor de lluvia 3D: tools/sondeos.py reads the newest GFS run from NOAA's open copy on AWS (four a day, complete about
+# 4 h 30 min after 00, 06, 12 and 18 UTC) and the balloon of Bogotá, and publishes one small file per 0.25° square on the branch
+# "datos-sondeos" (one commit, replaced each time). No key or secret.
+# GitHub's own schedule is not reliable here, so each run lives about 5 h 40 min, looks every 20 minutes and starts the next one, as
+# focos-firms.yml does. The hourly cron only restarts a broken chain.
+on:
+  schedule:
+    - cron: "41 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/sondeos.yml
+      - tools/sondeos.py
+      - tools/sondeo-normal.json.gz
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: sondeos
+  cancel-in-progress: false
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install --no-cache-dir numpy==2.6.0 eccodes==2.51.0 eccodeslib==2.50.2.38 metpy==1.7.1
+      - name: Leer NOAA y el globo cada 20 minutos y publicar en la rama datos-sondeos
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          W="$RUNNER_TEMP"; mkdir -p "$W/antes"
+          git fetch --depth=1 origin datos-sondeos 2>/dev/null && git archive FETCH_HEAD | tar -x -C "$W/antes" || true
+          END=$(( $(date +%s) + 335*60 ))
+          while [ "$(date +%s)" -lt "$END" ]; do
+            rm -rf "$W/salida"; C=0
+            timeout 25m python3 -u tools/sondeos.py hacer "$W/salida" "$W/antes" || C=$?
+            if [ "$C" = 0 ]; then
+              rm -rf "$W/antes"; cp -r "$W/salida" "$W/antes"
+              ( cd "$W/salida" && git init -q -b datos-sondeos && git config user.name "github-actions[bot]" \
+                && git config user.email "41898282+github-actions[bot]@users.noreply.github.com" && git add . \
+                && git commit -qm "Sondeos $(date -u +%FT%RZ)" \
+                && git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" datos-sondeos ) \
+                && echo "publicado $(date -u +%T)" || { echo "::warning::no se pudo publicar"; rm -rf "$W/antes"; mkdir -p "$W/antes"; }
+            elif [ "$C" != 3 ]; then echo "::warning::falló la lectura $(date -u +%T)"; fi
+            sleep 1200
+          done
+      - name: Encadenar la siguiente ejecución
+        if: success() || failure()   # not when someone cancels it by hand
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run sondeos.yml --repo "${{ github.repository }}" --ref main
