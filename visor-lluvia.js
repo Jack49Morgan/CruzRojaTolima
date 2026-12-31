@@ -3,6 +3,7 @@
      Últimas 24 horas · NOAA's GOES-19 products every 10 minutes (goes-productos.js, branch goes-datos), IDEAM's rain gauges (list on the branch
                         datos-estaciones, 10-minute readings from datos.gov.co) and river levels (FEWS, branch datos-fews), all at the time of the bar;
                         IDEAM's radar pictures (tools/radar_ideam.py) and the rain of each cuenca since January (lluvia-cuencas.js)
+     Sondeo           · NOAA GFS and the Bogotá balloon at the marked point (sondeo-lluvia.js, branch datos-sondeos)
      Pronóstico       · IDEAM's WRF model hour by hour, cell by cell (lluvia-ideam.json, tools/horas_ideam.py, branch datos-pronosticos), IDEAM's
                         official 24 h map, other models by rain day (pronosticos.json), IDEAM's months ahead (clima-ideam.json), and Open-Meteo at the point
    visor-teselas.js keeps the map tiles; cielo-lluvia.js draws the weather behind the map, from the same NOAA and IDEAM data
@@ -99,7 +100,7 @@ for (const c of CAPAS) on[c.k] ??= !!c.on;
 const S = {modo:"pas", d3:LS("vista") !== "2", cut:true, base:["igact", "igach", "igacs", "osm"].includes(LS("base")) ? LS("base") : "igact", hAc:24, hPd:24, hPr:24, op:.75, ex:1, nop:.35, ncol:"ir", vel:+LS("vel") || 4, t:null, vivo:true, hp:0, pt:null, irm:LS("irm") === "c" ? "c" : "s", otro:"ecmwf9", mesp:0, mesv:"cambio", marcar:false, zona:"t", cup:"24", cuc:-1, cuo:["t", "0", "1", "2", "a", "n"].includes(LS("cuo")) ? LS("cuo") : "t", cud:"", cuh:"", gcol:LS("gcol") !== "0", rad:LS("rad") === "mun" ? "mun" : "tab"};
 const VUELVE = Reinicio.vuelta(); if (VUELVE) Object.assign(S, VUELVE.S); if (Reinicio.suave > 1) S.d3 = false;   // the page started again after the computer reset its graphics (visor-reinicio.js)
 const act = k => k === "irs" ? act("ir") && S.irm === "s" : on[k] && (!CP[k].s || CP[k].s === S.modo) && (!CP[k].d3 || S.d3);
-let geo = null, m = null, lim = null, idx = null, W = null, est = null, sumas = null, play = 0, turno = 0, n3 = null, g3 = null, pluv = null, cuen = null, pin = null, cielo = null, NIV = null, LEC = null, PRO = null, REJ = null, CLI = null, HID = null, marcas = [], celMun = null, fueraM = null, igac = false, rio = null, des = null;
+let geo = null, m = null, lim = null, idx = null, W = null, est = null, sumas = null, play = 0, turno = 0, n3 = null, g3 = null, pluv = null, cuen = null, pin = null, cielo = null, NIV = null, LEC = null, PRO = null, REJ = null, CLI = null, HID = null, marcas = [], celMun = null, fueraM = null, igac = false, rio = null, des = null, son = null;
 
 // ---------- geometry ----------
 const enAnillo = (x, y, r) => { let d = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > y) !== (r[j][1] > y) && x < (r[j][0] - r[i][0]) * (y - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) d = !d; return d; };
@@ -492,7 +493,7 @@ function barras(d, uni, cada, tope_ = 0){
 const tabla = (t, f) => `<table><thead><tr>${t.map(x => `<th>${x}</th>`).join("")}</tr></thead><tbody>${f.map(r => `<tr>${r.map(x => `<td>${x}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
 const km = (a, b, c, d) => Math.hypot((a - c) * 110.6, (b - d) * 111.3 * Math.cos(a * Math.PI / 180));
 let ladoT = 0, ladoY = 0;
-function lado(ya){ clearTimeout(ladoT); const f = () => { ladoY = performance.now(); escribirLado().then(() => geo?.abierto || rio?.abierto || des?.lado($("#punto"))).catch(e => console.warn(e)); }; ya ? f() : ladoT = setTimeout(f, Math.max(40, 400 - (performance.now() - ladoY))); }
+function lado(ya){ clearTimeout(ladoT); const f = () => { ladoY = performance.now(); escribirLado().then(() => { if (geo?.abierto || rio?.abierto) return; des?.lado($("#punto")); son?.lado($("#punto")); }).catch(e => console.warn(e)); }; ya ? f() : ladoT = setTimeout(f, Math.max(40, 400 - (performance.now() - ladoY))); }
 async function escribirLado(){
   const e = $("#punto"), pas = S.modo === "pas"; if (geo?.abierto) return geo.lado(e); if (rio?.abierto) return rio.lado(e); if (pas ? !sumas : W === null) { e.innerHTML = `<p class="sub">Cargando los datos…</p>`; return; } if (!pas && !W) { e.innerHTML = `<h2>Pronóstico</h2><p>El mapa por horas del IDEAM no está disponible ahora. El mapa oficial de 24 horas sí se puede prender en las capas.</p>`; if (!S.pt) return; }
   if (!S.pt && act("cup")) return ladoCup(e); if (!S.pt) return ranking(e, pas);
@@ -518,7 +519,7 @@ async function escribirLado(){
     h += `<div class="gran"><b>${mmT(wrfS(c, H1))}</b><span>pronostica el modelo del IDEAM en las próximas ${H1} h</span></div><div class="tot">${hs.map(q => `<div><small>${q} h</small><b>${num(wrfS(c, q), wrfS(c, q) < 9.95 && wrfS(c, q) >= .05 ? 1 : 0)}</b></div>`).join("")}</div><h3>Hora por hora, modelo del IDEAM, tres días</h3>${barras(D, "Lluvia pronosticada en cada hora, en mm", 24)}`; const q = D.reduce((x, y) => y.v > x.v ? y : x);
     h += `<p class="sub">${q.v >= .1 ? `La hora con más lluvia: ${dia(q.t)}, ${hora(q.t)} a ${hora(q.t + H)}, ${mmT(q.v)}.` : "El modelo no pronostica lluvia en estas horas."}</p>`; }
   else if (W) h += `<p>El modelo del IDEAM no tiene datos para este punto.</p>`;
-  h += `<h3>Qué dicen las tres fuentes</h3><div id="tres"></div><p class="sub">Cada pronóstico cubre un área, no el punto exacto. Si difieren mucho, la lluvia es incierta.</p>${TABLAS()}`; e.innerHTML = h; tablas();
+  h += `<h3>Qué dicen las tres fuentes</h3><div id="tres"></div><p class="sub">Cada pronóstico cubre un área, no el punto exacto. Si difieren mucho, la lluvia es incierta.</p><div id="aqsond"></div>${TABLAS()}`; e.innerHTML = h; tablas();
   const pt = S.pt, f = {w:c >= 0 && n >= 24 ? mmT(wrfS(c, 24)) : "sin dato", i:"…", o:"…"}, esc3 = () => { const q = $("#tres"); if (q && S.pt === pt) q.innerHTML = tabla(["Fuente", "Lluvia 24 h"], [[`IDEAM, modelo WRF<small>próximas 24 h, cuadro de 10 km</small>`, f.w], [`IDEAM, mapa oficial<small>${f.iv || "de 07:00 a 06:00"}</small>`, f.i], [`Open-Meteo, varios modelos<small>próximas 24 h${f.op || ""}</small>`, f.o]]); }; esc3();
   pt.ofi ||= Promise.all([oficialPunto(la, lo), oficial().catch(() => null)]); pt.ofi.then(([v, o]) => { f.i = mmT(v); if (o) f.iv = `${Date.now() > o.a ? "ya venció: " : ""}del ${dia(o.de)}, 07:00, al ${dia(o.a)}, 06:00`; esc3(); }, () => { pt.ofi = null; f.i = "no respondió"; esc3(); });
   pt.om ||= fetch(`https://api.open-meteo.com/v1/forecast?latitude=${la.toFixed(4)}&longitude=${lo.toFixed(4)}&hourly=precipitation,precipitation_probability&forecast_days=3&timeformat=unixtime`).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
@@ -569,7 +570,7 @@ function elegir(la, lo, volar){
   if (!pin) { const d = document.createElement("div"), x = document.createElement("div"); x.className = "pin"; d.append(x); d.title = "Toque para quitar el punto"; d.style.cursor = "pointer"; d.onclick = e => { e.stopPropagation(); soltar(); }; pin = new maplibregl.Marker({element:d, anchor:"bottom", offset:[0, -4], opacityWhenCovered:"1"}); } pin.setLngLat([lo, la]).addTo(m); marcar(false); clima(turno); lado(true); $("#der").scrollTop = 0; hoja("der", true);
   const pt = S.pt; Relieve.altura(la, lo).then(a => { if (a != null && S.pt === pt) { pt.alt = Math.round(a); const q = $("#alt"); if (q) q.textContent = ` · ${num(pt.alt)} m de altitud`; } }, () => {});
   if (volar) m.easeTo({center:[lo, la], zoom:Math.max(m.getZoom(), 9.6), duration:CALMA ? 0 : 1200}); }
-const soltar = () => { S.pt = null; if (S.zona === "p") S.zona = "t"; pin?.remove(); marcar(false); clima(turno); hoja("der", false); lado(true); };
+const soltar = () => { S.pt = null; son?.olvida(); if (S.zona === "p") S.zona = "t"; pin?.remove(); marcar(false); clima(turno); hoja("der", false); lado(true); };
 
 // ---------- map ----------
 const OSM = {t:"https://tile.openstreetmap.org/{z}/{x}/{y}.png", a:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>', z:19};
@@ -673,7 +674,7 @@ function controles(){
 const leerSuelo = async ya => { await Promise.all([leerEst().then(() => leerLec(ya)).catch(e => { console.warn("Estaciones", e); LEC ??= false; }), leerNiv().catch(e => { console.warn("Niveles", e); NIV ??= false; })]); estaciones(); lado(); };
 async function renovarGoes(){ const n = await GoesProd.loadIndex(GoesProd.LIVE, true); if (idx) n.cache = idx.cache; if (idx && JSON.stringify([n.frames.at(-1).t, n.frames.map(f => f.p.length)]) === JSON.stringify([idx.frames.at(-1).t, idx.frames.map(f => f.p.length)])) return false;
   const s = await sumar(n), corre = play; idx = n; REC = null; sumas = s; if (!S.vivo && !n.frames.some(f => f.t === S.t)) S.vivo = true; if (!corre) pintar(); lado(); return true; }
-async function renovar(){ if (document.hidden) return; leerSuelo(); LluviaCuencas.renovar(); des?.renovar(); if (act("pard")) leerPard(true).catch(() => {}).then(() => { pintar(); lado(); }); if (act("radar")) leerRad(true).catch(() => {}).then(() => pintar()); try { await renovarGoes(); } catch (e) { console.warn("GOES", e); } alDia(); if (!W || Date.now() - W.t0 > 29 * H) leerWrf().catch(() => {}); }
+async function renovar(){ if (document.hidden) return; leerSuelo(); LluviaCuencas.renovar(); des?.renovar(); son?.renovar(); if (act("pard")) leerPard(true).catch(() => {}).then(() => { pintar(); lado(); }); if (act("radar")) leerRad(true).catch(() => {}).then(() => pintar()); try { await renovarGoes(); } catch (e) { console.warn("GOES", e); } alDia(); if (!W || Date.now() - W.t0 > 29 * H) leerWrf().catch(() => {}); }
 const alDia = t => { const f = cuadros().at(-1), e = $("#aldia"); if (t) e.dataset.d = t; const q = f && Math.round((Date.now() - f.ms) / 6e4); e.innerHTML = f ? `${e.dataset.d ? `<b>${e.dataset.d}</b> ` : ""}Última imagen de NOAA: ${hora(f.ms)}, hace ${q < 90 ? `${q} min` : `${num(q / 60, 1)} h`}` : ""; };
 // everything again, right now: NOAA, NASA, stations, rivers and the forecasts. It cannot bring what they have not published
 async function actualizar(){ const b = $("#act"); if (b.disabled) return; b.disabled = true; b.textContent = "⟳ Actualizando…"; const wa = W?.corrida; for (const k in TOPE) delete TOPE[k]; OFI = null; PRO = CLI = HID = MESL = CMU = null; if (S.pt) S.pt.ofi = S.pt.om = null; reproducir(false); S.vivo = S.modo === "pas" ? true : S.vivo;
@@ -704,6 +705,8 @@ async function actualizar(){ const b = $("#act"); if (b.disabled) return; b.disa
   // ⛰️ where the rain can bring slopes down (deslizamientos-lluvia.js). At the forecast the bar marks the end of the hour shown
   des = window.visorDesliza = DeslizaLluvia.crear({m, S, act, notas, poner, lienzo, caja, vacio:VACIO, esc, num, mmT, hora, dia, barras, tabla, enGeo, munEn, lim, km, veredas, hoja, calma:CALMA, globo, cierra:cerrarGlobo, esGlobo:x => POP.x === x, escribir:escribirNotas,
     pinta:pintar, ahora:() => S.modo === "pas" ? ahoraVe() : W ? W.t0 + (wrfH() + S.hp + 1) * H : Date.now(), refresca:() => { lado(true); if (POP.x?.q === "des") des.globo(POP.x, true); }});
+  // 🎈 the air from the ground up at the marked point, and what it means (sondeo-lluvia.js)
+  son = window.visorSondeo = Sondeo.crear({S, esc, num, hora, dia, km, hoja, marcar, tiempo:() => S.modo === "pas" ? ahoraVe() : W ? W.t0 + (wrfH() + S.hp) * H : Date.now()}); $("#bsond").onclick = () => { reproducir(false); son.abrir(); };
   controles(); if (VUELVE?.pt) { elegir(...VUELVE.pt); S.zona = VUELVE.S.zona; }
   // the cover goes when the whole first view is here; then the rest of the Tolima comes ahead, from far to near
   // The map goes first: clouds, sums and stations start when it is whole, so they do not slow it down
