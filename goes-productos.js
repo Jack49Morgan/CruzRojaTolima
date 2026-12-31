@@ -1,5 +1,5 @@
 // GOES-19 (GOES East) products over Tolima from NOAA, shown as NOAA publishes them: cloud-top height (ACHA) and phase
-// (ACTP), water vapour bands 8/9/10 (CMIP), total precipitable water (TPW), CAPE and lifted index (DSI), land surface
+// (ACTP), sunlight at the ground (DSR), water vapour bands 8/9/10 (CMIP), total precipitable water (TPW), CAPE and lifted index (DSI), land surface
 // temperature (LST, hourly), rain rate (Enterprise Rainfall Rate) and GLM lightning. Only official products: nothing is estimated or combined here
 // (Jack 2026-12-20: "we have to always show official info, we can't make things up or improvise models").
 // Data: grayscale PNGs on a 0.02° lat/lon grid + index.json, made by tools/goes_productos.py:
@@ -28,6 +28,10 @@
     // drops of the 3D view (gotas3d.js CLASES), in stronger colours: the light blues there look like rivers on the IGAC base map.
     tasa:{n:"🌧️ Lluvia por satélite cada 10 min", u:"mm/h", src:["rr2"], bins:bins([[0.5, "#3d9bff", "0,5–2"], [2, "#1764e0", "2–5"], [5, "#2b2bb0", "5–10"], [10, "#7a1fc2", "10–20"], [20, "#c2189a", "20–40"], [40, "#e8262a", "40 o más"]]),
       prod:"ABI-L2-FLDK-RRQPE-AWIPS (Enterprise Rainfall Rate)", txt:"Qué tan fuerte llueve en cada punto, en mm por hora, según la estimación de NOAA desde el satélite (píxel de 2 km, cada 10 min). Sin color = menos de 0,5 mm/h. No es una medición en el suelo: puede fallar o correrse unos kilómetros, sobre todo en la montaña y con nubes bajas. Compárela con las estaciones."},
+    // Sunlight reaching the ground (Jack 2026-12-29). By day only: at night NOAA has no value and the picture is taken off.
+    // The ranges are only colours: there are no official classes for W/m².
+    dsr:{n:"🌞 Radiación solar en el suelo", u:"W/m²", src:["dsr"], dia:true, bins:bins([[0, "#5b6b8c", "menos de 100"], [100, "#93a9c9", "100–200"], [200, "#fff0a8", "200–400"], [400, "#ffd23f", "400–600"], [600, "#ffa21f", "600–800"], [800, "#ec5a13", "800–1000"], [1000, "#a8121b", "1000 o más"]]),
+      prod:"ABI-L2-DSRF (Downward Shortwave Radiation: Surface)", txt:"Cuánta luz del sol llega al suelo en ese momento, en vatios por metro cuadrado, según NOAA (píxel de 2 km, cada 10 min, solo de día). Las nubes la bajan. Es una estimación desde el satélite, no una medición en el suelo, y no es el índice UV."},
     // RRQPE: NOAA's older rain-rate product, retired on 2 Nov 2026. Only for GOES-16 in 2021 (Simulación).
     lluvia:{n:"🌧️ Tasa de lluvia (RRQPE)", u:"mm/h", src:["rr"], bins:bins([[0.5, "#bfe3ff", "0,5–2"], [2, "#6fb6f2", "2–5"], [5, "#2f7fd0", "5–10"], [10, "#1b3fa0", "10–20"], [20, "#7a2aa8", "20–40"], [40, "#d01c8b", "> 40"]]),
       prod:"ABI-L2-RRQPEF", txt:"Tasa de lluvia por hora del producto RRQPE de NOAA (píxel de 2 km), tal como lo publicó NOAA."},
@@ -53,7 +57,9 @@
       txt:"Destellos de rayo detectados por el sensor GLM del GOES-19 en los 30 minutos hasta la hora elegida (más tenue = más antiguo)."},
   };
   // the tablero's GOES layers, in this order
-  const ORDER = ["tasa", "ht", "ph", "w8", "w9", "w10", "tpw", "cape", "li", "lst", "rayos"];
+  const ORDER = ["tasa", "dsr", "ht", "ph", "w8", "w9", "w10", "tpw", "cape", "li", "lst", "rayos"];
+  // can there be sunlight in the Tolima at this moment? Same hours as de_dia() in tools/goes_productos.py
+  const deDia = ms => { const d = new Date(ms - 5 * 36e5), m = d.getUTCHours() * 60 + d.getUTCMinutes(); return m >= 330 && m <= 1120; };
   const WV_STOPS = [[195, [0, 60, 130]], [215, [30, 140, 200]], [228, [120, 200, 230]], [238, [245, 245, 245]], [246, [170, 170, 170]], [252, [140, 100, 60]], [262, [215, 120, 40]], [275, [120, 50, 0]]];
   function wvColor(tb){ if (tb <= WV_STOPS[0][0]) return WV_STOPS[0][1];
     for (let i = 1; i < WV_STOPS.length; i++) if (tb <= WV_STOPS[i][0]) { const [t0, c0] = WV_STOPS[i - 1], [t1, c1] = WV_STOPS[i], f = (tb - t0) / (t1 - t0); return c0.map((c, k) => Math.round(c + (c1[k] - c) * f)); }
@@ -141,6 +147,7 @@
     const o = {}; for (const p of ["tb", "rr", "ht", "ph", "tpw", "cape", "li", "w8", "w9", "w10"]) o[p] = await near(p);
     // rain: NOAA's value of this very cell, not the strongest around it (undefined = this copy does not have the product)
     if (idx.enc.rr2) { const v = (await field(idx, t, "rr2"))?.[i]; o.rr2 = v >= 0 ? v : null; }
+    if (idx.enc.dsr) { const v = deDia(fr.ms) ? (await field(idx, t, "dsr"))?.[i] : NaN; o.dsr = v >= 0 ? v : null; o.noche = !deDia(fr.ms); }
     const l = lstAt(idx, fr.ms); o.lst = l ? await near("lst", l.t) : null; o.lstT = l?.ms;
     o.rayos = flashesUpTo(idx, fr.ms).filter(([la, lo]) => Math.abs(la - lat) < .09 && Math.abs(lo - lon) < .09).length;
     o.glm = idx.frames.some(f => f.ms <= fr.ms && f.ms > fr.ms - 30 * 6e4 && f.r);
@@ -154,6 +161,7 @@
     return `<div class="gppop"><b>🛰️ ${esc(sat)} en este punto</b><br>`
       + (o.rr != null ? ln("Tasa de lluvia (RRQPE)", fmt(o.rr, o.rr < 10 ? 1 : 0) + " mm/h") : "")
       + (o.rr2 !== undefined ? ln("🌧️ Lluvia que estima NOAA", o.rr2 == null ? "sin dato en esta imagen" : o.rr2 < P.tasa.bins[0].min ? "menos de 0,5 mm/h" : `unos ${fmt(o.rr2, o.rr2 < 10 ? 1 : 0)} mm/h`) : "")
+      + (o.dsr !== undefined ? ln("🌞 Radiación solar en el suelo", o.noche ? "de noche no hay" : o.dsr == null ? "sin dato en esta imagen" : `unos ${fmt(Math.round(o.dsr / 10) * 10)} W/m²`) : "")
       + ln("Temperatura de la cima, banda 13", o.tb != null ? C(o.tb) : "")
       + (corto ? "</div>" : ""
       + ln("Altura de la cima (ACHA)", o.ht != null ? fmt(o.ht, 1) + " km" : "")
@@ -171,7 +179,14 @@
 .gp .sub{opacity:.8}.gpk{display:inline-flex;align-items:center;gap:3px;margin-right:6px;white-space:nowrap}.gpk i{display:inline-block;width:14px;height:10px;border-radius:2px;border:1px solid rgba(0,0,0,.25)}
 .leaflet-goesp-pane img.leaflet-image-layer{image-rendering:pixelated}.gp .gpwhen{font-weight:600}.gp .gpbig{font-size:15px;font-weight:700;color:#0b2a5b}.gp .gpplay{min-width:118px;font-weight:600}
 .gp .gptl{position:relative;padding-bottom:16px}.gp .gptl .gprange{width:100%;margin:0}.gp .gpmarcas{position:absolute;left:8px;right:8px;bottom:0;height:14px;font-size:10.5px;color:#555}
-.gp .gpmarcas span{position:absolute;transform:translateX(-50%);white-space:nowrap}.gp .gpmarcas span::before{content:"";position:absolute;left:50%;top:-5px;height:4px;border-left:1px solid #999}.gp select{font:inherit;font-size:12px}.gppop{font-size:12px;line-height:1.35}.gp .gpleyenda > .gpleg{margin-top:4px}`;
+.gp .gpmarcas span{position:absolute;transform:translateX(-50%);white-space:nowrap}.gp .gpmarcas span::before{content:"";position:absolute;left:50%;top:-5px;height:4px;border-left:1px solid #999}.gp select{font:inherit;font-size:12px}.gppop{font-size:12px;line-height:1.35}.gp .gpleyenda > .gpleg{margin-top:4px}.gp .gpfold{margin-left:auto}.gp.plegado > :not(:first-child){display:none}`;
+  // ▾ button that folds a box under the map to its title (Jack: every box must be collapsible); remembered while the page is open
+  const PLEGAR = `<button type="button" class="gpb gpfold" title="Plegar o abrir" aria-label="Plegar o abrir este cuadro">▾</button>`;
+  function plegable(box){
+    const b = box?.querySelector(".gpfold"), gp = box?.querySelector(".gp"); if (!b) return;
+    const pon = () => { gp.classList.toggle("plegado", !!box._plegado); b.textContent = box._plegado ? "▸" : "▾"; b.setAttribute("aria-expanded", String(!box._plegado)); };
+    b.onclick = () => { box._plegado = !box._plegado; pon(); }; pon();
+  }
   let cssDone = false;
   const css = () => { if (cssDone) return; cssDone = true; const s = document.createElement("style"); s.textContent = CSS; document.head.append(s); };
   const LS = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
@@ -191,6 +206,7 @@
     // fields another view needs without a layer here (3D clouds, lluvia3d.js): groups of alternatives, e.g. [["ht2", "ht"], ["tb"]]
     let pide = null;
     const falta = f => (pide || []).some(g => !g.some(p => f.p.includes(p)));
+    const tiene = (f, p) => f.p.includes(p) || p === "dsr" && !deDia(f.ms);   // at night there is no sunlight to wait for
     const pideDe = f => (pide || []).map(g => g.find(p => f.p.includes(p))).filter(Boolean);
     const act = new Set(), capas = {}, img = {}, subs = new Set();
     const pintadas = new Map(), MAXP = LIGERO ? 48 : 160;   // painted images (blob: addresses) by product and time, so a replay does not paint them again
@@ -214,11 +230,11 @@
       const fs = frames(); if (!fs.length) return null;
       if (!st.live) { const f = fs.find(x => x.t === st.t); if (f) return f; }
       const need = [...act].map(k => P[k].src[0]).filter(p => p && p !== "lst");
-      return [...fs].reverse().find(f => need.every(p => f.p.includes(p)) && !falta(f)) || fs.at(-1);
+      return [...fs].reverse().find(f => need.every(p => tiene(f, p)) && !falta(f)) || fs.at(-1);
     }
     const pickLive = () => { const fs = frames(); if (!fs.length) return null;
       const need = [...act].map(k => P[k].src[0]).filter(p => p && p !== "lst");
-      return [...fs].reverse().find(f => need.every(p => f.p.includes(p)) && !falta(f)) || fs.at(-1); };
+      return [...fs].reverse().find(f => need.every(p => tiene(f, p)) && !falta(f)) || fs.at(-1); };
     // replay like the Simulación: speed (how many seconds one hour of images takes), −10 / +10 min, hour marks under the bar,
     // and every image of the period is loaded before the replay starts, so it runs smoothly
     // at most 3 images a second, each one blended into the next (Jack 2026-12-20: the replay must not flash)
@@ -251,7 +267,7 @@
           <div class="gprow gpwhen"></div>
           <div class="gptl"><input type="range" class="gprange" min="0" max="0" step="1" value="0" aria-label="Hora de la imagen GOES"><div class="gpmarcas"></div></div>
           <div class="gprow gpcob sub"></div>`;
-        const tit = `<div class="gprow"><b>🛰️ GOES-19 · productos oficiales de NOAA</b>${opt.infoBtn || ""}</div>`, resto = `<div class="gpleyenda"></div><div class="gprow gpsum"></div>`;
+        const tit = `<div class="gprow"><b>🛰️ GOES-19 · productos oficiales de NOAA</b>${opt.infoBtn || ""}${PLEGAR}</div>`, resto = `<div class="gpleyenda"></div><div class="gprow gpsum"></div>`;
         if (barra) { barra.innerHTML = `<div class="gp">${opt.titulo || ""}${ctl}<div class="gprow gpincl"></div></div>`; if (box) box.innerHTML = `<div class="gp">${tit}${resto}</div>`; }
         else box.innerHTML = `<div class="gp">${tit}${ctl}${resto}</div>`;
         q("[data-a=horas]").onchange = e => setHoras(+e.target.value);
@@ -261,6 +277,7 @@
         q("[data-a=now]").onclick = () => { setPlay(false); st.live = true; draw(); };
         q("[data-a=play]").onclick = () => setPlay(!(play || st.cargando));
         q("[data-a=m10]").onclick = () => paso(-1); q("[data-a=p10]").onclick = () => paso(1);
+        plegable(box);
         subs.forEach(f => f("ui"));
       }
       const ley = q(".gpleyenda"); if (ley) ley.innerHTML = ORDER.filter(k => act.has(k)).map(k => legendHtml(k)).join("");
@@ -322,6 +339,7 @@
           capas[k]._n = fl.length; capas[k]._leido = idx.frames.some(f => f.ms <= frP.ms && f.ms > frP.ms - 30 * 6e4 && f.r);
           return; }
         const f = await productField(idx, frP.t, k); if (my !== run) return;
+        if (!f && d.dia && !deDia(frP.ms)) { if (img[k]) g.removeLayer(img[k]); return; }   // the sunlight of the afternoon must not stay on at night
         // no NOAA value in this image: the last image stays (and the note says from when), so the replay does not blink
         if (!f) { falta.push(d.n + (img[k] && g.hasLayer(img[k]) ? ` (se deja la imagen de las ${hora(img[k]._ms)})` : "")); return; }
         const ck = k + "|" + frP.t; let url = pintadas.get(ck);
@@ -350,9 +368,13 @@
           if (f) { let mx = -1; for (const v of f) if (v > mx) mx = v;
             if (mx >= 0) s += mx < P.tasa.bins[0].min ? `🌧️ En esta imagen NOAA no estima lluvia de 0,5 mm/h o más en el Tolima ni alrededor.<br>`
               : `<span>🌧️ Lo más fuerte en el Tolima y alrededores: unos <b>${fmt(mx, mx < 10 ? 1 : 0)} mm/h</b>.</span><br>`; } }
+        if (act.has("dsr") && !deDia(frP.ms)) s += `<span>🌙 A las ${hora(frP.ms)} es de noche: no hay luz del sol. Mueva la barra de hora para ver el día.</span><br>`;
         if (act.has("rayos")) s += `⚡ ${capas.rayos._leido ? `${capas.rayos._n} rayos GLM` : "Rayos GLM aún sin leer"} en los 30 min hasta esta imagen.<br>`;
         if (act.has("lst")) { const l = lstAt(idx, frP.ms); s += l ? `Temperatura de la superficie: imagen horaria de las ${bog(l.ms).slice(6)}.<br>` : ""; }
-        if (falta.length) s += `<span style="color:#b35900">Sin dato de NOAA en esta imagen: ${falta.map(esc).join(", ")}${falta.some(n => /TPW|CAPE|LI|LST/.test(n)) ? " (TPW, CAPE, LI y LST solo se calculan donde no hay nubes)" : ""}.</span><br>`;
+        // not in our copy yet (frames kept from before the product was added are filled in little by little) is not the same as "NOAA has none"
+        const copiando = act.has("dsr") && deDia(frP.ms) && !frP.p.includes("dsr") && !(frP.rev || []).includes("dsr") && idx.frames.at(-1).ms - frP.ms > 60 * 6e4;
+        if (copiando) s += `<span style="color:#b35900">⏳ La radiación solar de las ${hora(frP.ms)} todavía se está copiando de NOAA. Se completa sola.</span><br>`;
+        else if (falta.length) s += `<span style="color:#b35900">Sin dato de NOAA en esta imagen: ${falta.map(esc).join(", ")}${falta.some(n => /TPW|CAPE|LI|LST/.test(n)) ? " (TPW, CAPE, LI y LST solo se calculan donde no hay nubes)" : ""}.</span><br>`;
         const gen = idx.gen ? Date.parse(idx.gen) : null;
         s += `<span class="sub">Copia de NOAA actualizada ${gen ? ago(gen) : "—"}. Toque el mapa para ver los valores en un punto.</span>`
           + (gen && Date.now() - gen > 40 * 6e4 ? `<br><span style="color:#b35900;font-weight:600">⚠ Los datos GOES llevan ${ago(gen).replace("hace ", "")} sin actualizarse.</span>` : "");
@@ -375,7 +397,7 @@
       if (timer) { ui(true); draw(); return; }
       if (box) box.innerHTML = "Cargando productos GOES…";
       refresh(); timer = setInterval(() => { if (!document.hidden) refresh(); }, 5 * 6e4);
-      map.on("click", click); map.on("contextmenu", click);
+      if (opt.clic !== false) { map.on("click", click); map.on("contextmenu", click); }   // clic:false = the page shows the values itself
     }
     function parar(){ if (reloj || pide) { if (box) box.hidden = true; ui(true); draw(); return; }
       if (barra) barra.hidden = true; clearInterval(timer); timer = null; if (play || st.cargando) setPlay(false); map.off("click", click); map.off("contextmenu", click); if (box) box.hidden = true; subs.forEach(f => f("parar")); }
@@ -389,5 +411,5 @@
       incluir(on){ st.incl = on; draw(); }, incluido:() => st.incl !== false};
   }
 
-  window.GoesProd = {LIVE, P, ORDER, PERIODOS, grupo, lienzo, keyMs, bog, loadIndex, field, productField, paint, bounds, legendHtml, ley3d, valuesAt, valuesHtml, cellOf, css};
+  window.GoesProd = {LIVE, P, ORDER, PERIODOS, grupo, lienzo, keyMs, bog, loadIndex, field, productField, paint, bounds, legendHtml, ley3d, valuesAt, valuesHtml, cellOf, css, deDia, PLEGAR, plegable};
 })();
