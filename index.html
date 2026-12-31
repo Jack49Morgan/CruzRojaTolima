@@ -722,7 +722,7 @@ body.sprint #shbar{display:flex} #shbar b{margin-right:auto} #shbar .btn[aria-pr
   #archdlg input[type=search]{min-width:0}
 }
 </style>
-<link rel="stylesheet" href="tablero.css?v=2">
+<link rel="stylesheet" href="tablero.css?v=3">
 </head>
 <body>
 <div class="wrap">
@@ -1050,6 +1050,7 @@ const fmtPeople = n => n == null ? "sin dato" : n < 10 ? "menos de 10" : "~" + (
 <script src="swipe.js?v=1"></script>
 <script src="leyendas.js?v=2"></script>
 <script src="normal-estaciones.js?v=1"></script>
+<script src="lluvia-retorno.js?v=1"></script>
 <script src="lamina-tablero.js?v=3"></script>
 <script>window.CalAviso?.iniciar();
 // ▾ every panel of the tablero folds to its title (phone and tablet: less scrolling); remembered on this device (Jack 2026-12-17)
@@ -1603,6 +1604,7 @@ async function load(){
     if (SHARE) return;
     loadDry().then(renderKpis);
     cargarNiveles().then(pintarNormal);
+    cargarRetorno().then(pintarNormal);
     cargarNormal().then(() => { renderKpis(); renderMap(); renderTable(); pintarNormal(); });
     if (sel && byId[sel]) loadDetail(sel); else if (topRain()) loadDetail(topRain().id);
   } catch (e) {
@@ -1656,6 +1658,7 @@ function alertSummary(){
   return out;
 }
 const {NORMAL, cargarNormal, nrmClase, nrmDe, lluviaDudosa, dudaTexto, normalHtml, nivelHtml, cargarNiveles} = NormalEstaciones({both, DEP, estaciones:() => stations, ultimo:() => latest, soqlTime, tolSt, fmt, esc:x => esc(x), stName:x => stName(x)});   // normal-estaciones.js
+const {cargarRetorno, retornoHtml} = LluviaRetorno({fmt, dudosa:s => lluviaDudosa(s), periodo:() => lbl24()});   // lluvia-retorno.js
 const reporting = () => stations.filter(s => s.rain != null && !lluviaDudosa(s));   // stuck gauges are left out
 const topRain = () => reporting().reduce((a,b) => !a || b.rain > a.rain ? b : a, null);
 
@@ -5233,7 +5236,7 @@ function openStationPop(s, extra){
     + (s.level != null ? row("Nivel del río", fmt(s.level,2) + " m" + (s.levelT ? `<span class="rtm">${s.levelFews ? "⚡ FEWS · " : ""}${fmtDMY(s.levelT).slice(0, 5)} ${fmtDMY(s.levelT).slice(11)}</span>` : "")) : "")
     + (s.fews?.maxhis != null ? row("Máximo histórico", fmt(s.fews.maxhis,2) + " m") : "")
     + row("Último dato", s.last ? `${fmtDMY(s.last).slice(0, 5)} ${fmtDMY(s.last).slice(11)}` : "sin datos recientes")
-    + `</table><div class="nrmpop">${normalHtml(s, true) + nivelHtml(s, true)}</div>${extra ? `<div class="al">${extra}</div>` : ""}<div class="mu">Gráficas de esta estación más abajo.</div></div>`;
+    + `</table><div class="nrmpop">${retornoHtml(s, true) + normalHtml(s, true) + nivelHtml(s, true)}</div>${extra ? `<div class="al">${extra}</div>` : ""}<div class="mu">Gráficas de esta estación más abajo.</div></div>`;
   L.popup({maxWidth: Math.min(280, innerWidth - 60), autoPanPadding:[12,12]}).setLatLng([s.lat, s.lon]).setContent(html).openOn(map);
   loadDetail(s.id);
 }
@@ -5733,9 +5736,9 @@ document.querySelectorAll("#tbl th [data-k]").forEach(th => th.addEventListener(
 
 // the comparison arrives after the charts (its query is slower): fill the open popup and the station panel
 function pintarNormal(){
-  const s = stations.find(x => x.id === sel), h = s ? normalHtml(s) + nivelHtml(s) : "";
+  const s = stations.find(x => x.id === sel), h = s ? retornoHtml(s) + normalHtml(s) + nivelHtml(s) : "";
   document.getElementById("dnormal").innerHTML = h;
-  const p = document.querySelector(".leaflet-popup .nrmpop"); if (p && s) p.innerHTML = normalHtml(s, true) + nivelHtml(s, true);
+  const p = document.querySelector(".leaflet-popup .nrmpop"); if (p && s) p.innerHTML = retornoHtml(s, true) + normalHtml(s, true) + nivelHtml(s, true);
 }
 async function loadDetail(id){
   sel = id; renderTable(); if (layer) renderMap();
