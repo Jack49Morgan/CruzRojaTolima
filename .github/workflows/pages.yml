@@ -41,7 +41,8 @@ jobs:
         env:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: |
-          npm i --no-save --no-audit --no-fund html-minifier-terser@7.2.0 terser@5.31.0
+          npm i --no-save --no-audit --no-fund html-minifier-terser@7.2.0 terser@5.31.0 puppeteer-core@24.10.0
+          fc-list | grep -qi 'color.*emoji' || { sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-color-emoji; } || true   # emojis of the preview cards
           node tools/build_site.mjs
       - uses: actions/configure-pages@v5
         if: github.event_name != 'schedule' || steps.build.outputs.mapas_recientes == 'true'

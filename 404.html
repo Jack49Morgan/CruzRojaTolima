@@ -20,6 +20,9 @@ main{max-width:420px;padding:24px;text-align:center} a{color:#0b2a5b;font-weight
   var p = location.pathname, m = /^(.*\/)m\/([0-9a-f-]{36})\/?$/i.exec(p);
   var base = m ? m[1] : p.replace(/[^/]*$/, "");
   var say = function(t){ var e = document.getElementById("msg"); if (e) e.innerHTML = t; else document.addEventListener("DOMContentLoaded", function(){ say(t); }); };
+  // …/e/<id>/ = preview page of an emergencia (tools/eventos_vista.mjs) that is not published (yet): open the event itself
+  var ev = /^(.*\/)e\/(?:[^?#]*\/)?([a-z0-9-]{6,40})\/?$/i.exec(p), idEv = new URLSearchParams(location.search).get("id");
+  if (!m && ev) { location.replace(ev[1].replace(/\/e\/.*$/, "/") + "incidente.html?id=" + encodeURIComponent(idEv || ev[2])); return; }
   if (!m) { location.replace(base); return; }
   fetch(URL_ + "/rest/v1/rpc/mapa_enlace", {method:"POST", headers:{"apikey":KEY, "Content-Type":"application/json"}, body:JSON.stringify({p_id:m[2]})})
     .then(function(r){ return r.ok ? r.json() : null; })
