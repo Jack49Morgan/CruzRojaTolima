@@ -26,7 +26,7 @@ const VISTAS = {
 const DAN = {total:["#e31a1c", "Viviendas dentro de la zona inundada"], parcial:["#ffe83b", "Viviendas con una parte dentro"], edificio:["#ff7f00", "Otros edificios dentro (peaje)"], no:["#4daf4a", "Edificios fuera de la zona"]}, SIN = "#e9e4da";
 const FOTOS = [["mapa-cruz-roja.webp", "Mapa de daños, Cruz Roja Colombiana. Base: Google; edificios: OpenStreetMap; inundación: Sentinel-2.", "Mapa de la Cruz Roja Colombiana con los edificios afectados por la creciente súbita de Quetame"],
   ["foto-naranjal-1.webp", "Vereda Naranjal después del flujo. Foto: Noticias Caracol.", "Rescatistas entre casas destruidas y lodo en la vereda Naranjal, vista desde el aire"],
-  ["foto-naranjal-2.webp", "La quebrada y las casas que quedaron en pie. Autor de la foto por confirmar.", "Cauce de la quebrada Naranjal lleno de rocas y lodo junto a varias casas en pie"]];
+  ["foto-naranjal-2.webp", "La quebrada y las casas que quedaron en pie. Autor de la foto por confirmar.", "Cauce de la quebrada Naranjal lleno de rocas y lodo junto a varias casas en pie"]].slice(SinLogos.on ? 1 : 0);   // the first picture carries the emblem; its numbers and credit stay
 const BLOQUE = {c:[-73.84, 4.28], z:11.3, b:-18, p:52};
 const LUG = [["Quetame", -73.8642, 4.3306, "g"], ["Guayabetal", -73.8150, 4.2153, "g"], ["Cáqueza", -73.9469, 4.4053], ["Bogotá", -74.0836, 4.6097, "g"], ["Villavicencio", -73.6266, 4.1420, "g"],
   ["Peaje Naranjal", ...PEAJE, "f"], ["Quebrada Naranjal", null, null, "r"], ["Río Negro", -73.8438, 4.2894, "r"]];
