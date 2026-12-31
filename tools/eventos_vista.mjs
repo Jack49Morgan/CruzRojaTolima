@@ -1,7 +1,7 @@
 // Link previews (WhatsApp, Telegram, Facebook…) of the emergencias. WhatsApp does not run scripts: it only reads the Open Graph
 // tags of the address it gets, so each emergencia needs its own small page with its title, details and picture:
 //   e/<id>/                     one per public event: title, type, place, date, status, affected + a map card (<hash>.jpg)
-//   e/<tipo>/<municipio>/?id=…  always there: used in the first minutes, until the event's own page is published
+//   e/<tipo>/<municipio>/?id=…  always there, with a picture naming and marking the municipio: used in the first minutes, until the event's own page is published
 //   e/practica/?id=…            practice events (they are not public, so they never get their own page)
 // All of them open incidente.html?id=… . build_site.mjs calls vistasEventos(); focos-firms.yml starts pages.yml when an event changes.
 // Only what the public can already read is used (publishable key, supabase/publico.sql): no photos, no e-mails, no practice events.
@@ -70,7 +70,7 @@ async function silueta(){
   const k = 540 / (Math.max(...la) - Math.min(...la)), lo0 = (Math.max(...lo) + Math.min(...lo)) / 2, la1 = Math.max(...la);
   const xy = p => [(MAPA_W / 2 + (p[1] - lo0) * k).toFixed(1), (45 + (la1 - p[0]) * k).toFixed(1)], d = anillos.map(a => "M" + a.map(p => xy(p).join()).join("L") + "Z").join("");
   return (color, p, nombre) => `<svg width="${MAPA_W}" height="${H}"><path d="${d}" fill="${color}" fill-opacity=".16" stroke="${color}" stroke-width="4" stroke-linejoin="round"/>${p ? `<circle cx="${xy(p)[0]}" cy="${xy(p)[1]}" r="17" fill="${color}" stroke="#fff" stroke-width="5"/>
-    <text x="${Math.min(MAPA_W - 130, Math.max(130, xy(p)[0]))}" y="${+xy(p)[1] - 32}" text-anchor="middle" font-size="36" font-weight="700" fill="#17221f" stroke="#fff" stroke-width="7" paint-order="stroke">${x(nombre)}</text>` : ""}</svg>`;
+    <text x="${Math.min(MAPA_W - 15 - nombre.length * 10, Math.max(15 + nombre.length * 10, xy(p)[0]))}" y="${+xy(p)[1] - 32}" text-anchor="middle" font-size="36" font-weight="700" fill="#17221f" stroke="#fff" stroke-width="7" paint-order="stroke">${x(nombre)}</text>` : ""}</svg>`;
 }
 const tarjeta = (c, logo, sil) => `<!doctype html><meta charset="utf-8">${FUENTE}<style>${CSS}</style><div class="izq"><div class="tipo" style="background:${c.color}"><i>${c.emoji}</i><span>${x(c.tipo)}</span></div>
 <div class="cuerpo"><h1${c.titulo.length > 42 ? ' class="l"' : ""}>${x(c.titulo)}</h1><div class="d"><i>📍</i><span>${x(c.sitio)}</span></div>${c.fecha ? `<div class="d"><i>📅</i><span>${x(c.fecha)}</span></div>` : ""}
@@ -94,23 +94,45 @@ async function navegador(){
 }
 const logoData = async () => "data:image/png;base64," + (await fs.readFile(path.join(SRC, "emblema-seccional-hd.png"))).toString("base64");
 
+// picture of a type; with a municipio (m, p = its point) it says and marks where
+const tarjetaTipo = ({n, c, e, practica, m, p}, logo, sil) => `<!doctype html><meta charset="utf-8">${FUENTE}<style>${CSS}
+.g{flex:1;color:#fff;padding:40px 40px 0;display:flex;flex-direction:column;justify-content:center;gap:22px}.g i{font-style:normal;font-size:${m ? 104 : 130}px;line-height:1}.g h1{font-size:${n.length > 24 ? 46 : m ? 54 : 66}px}.g p{font-size:30px;line-height:1.3}
+.g .m{font-size:${m?.length > 14 ? 58 : 76}px;font-weight:700;line-height:1.05}</style>
+<div class="izq"><div class="g" style="background:${c}"><i>${e}</i><h1>${x(n)}</h1>${m ? `<div class="m">${x(m)}</div>` : `<p>${practica ? "No es una emergencia real" : "Alerta y seguimiento en el Tolima"}</p>`}</div>${pie(logo, "")}</div>
+<div class="map" style="background:#eef1ef">${sil(c, p, m)}${m ? "" : `<div style="position:absolute;inset:0;display:grid;place-items:center;font-size:44px;font-weight:700;color:${c}">Tolima</div>`}</div>`;
+
 export async function vistasEventos({OUT, SITE}){
   const {INC_CONFIG, INC_TIPOS, INC_ESTADOS, IncUtil} = await store();
   const puntos = JSON.parse(await fs.readFile(path.join(SRC, "data/municipios-tolima.json"), "utf8")).puntos;
   const escribe = async (rel, html) => { await fs.mkdir(path.join(OUT, rel), {recursive:true}); await fs.writeFile(path.join(OUT, rel, "index.html"), html); };
   const general = "Cruz Roja Colombiana · Seccional Tolima. Toque para ver el lugar, los afectados y las actualizaciones.";
-  for (const [t, [nombre]] of Object.entries(INC_TIPOS)) {
+  // one picture per type and municipio (about 600): drawn once and kept in TARJETAS_CACHE between publications (pages.yml)
+  const cache = process.env.TARJETAS_CACHE || path.join(SRC, "node_modules", ".tarjetas"), logo = await logoData(), sil = await silueta();
+  let nav = null, falla = 0, dib = 0;
+  await fs.mkdir(cache, {recursive:true});
+  const fotoMun = async (d, dir) => {
+    const h = createHash("sha1").update(JSON.stringify([VER, d])).digest("hex").slice(0, 12) + ".jpg", f = path.join(cache, h);
+    let b = await fs.readFile(f).catch(() => null);
+    if (!b && falla < 3) try { nav ??= await navegador(); b = await nav.foto(tarjetaTipo(d, logo, sil)); await fs.writeFile(f, b); dib++; }
+      catch (er) { falla++; console.log(`::warning::tarjeta ${dir}: ${er.message}`); }
+    if (!b) return null;
+    await fs.mkdir(path.join(OUT, dir), {recursive:true}); await fs.writeFile(path.join(OUT, dir, h), b);
+    return `${SITE}${dir}/${h}`;
+  };
+  try { for (const [t, [nombre, color]] of Object.entries(INC_TIPOS)) {
     const e = t === "otro" ? "🚨" : IncUtil.tipoEmoji(t), n = t === "otro" ? "Emergencia" : nombre, img = `${SITE}tarjetas/${t}.jpg`;
     await escribe(`e/${t}`, pagina({titulo:`${e} ${n} · Tolima`, desc:general, img, destino:`"../../incidente.html"+location.search`}));
-    for (const m of Object.keys(puntos)) await escribe(`e/${t}/${IncUtil.slug(m)}`, pagina({titulo:`${e} ${n} en ${m}`, desc:`📍 ${m}, Tolima · ${general}`, img, destino:`"../../../incidente.html"+location.search`}));
-  }
+    for (const [m, p] of Object.entries(puntos)) { const dir = `e/${t}/${IncUtil.slug(m)}`;
+      await escribe(dir, pagina({titulo:`${e} ${n} en ${m}`, desc:`📍 ${m}, Tolima · ${general}`, img:await fotoMun({n, c:t === "otro" ? "#c8102e" : color, e, m, p}, dir) || img, destino:`"../../../incidente.html"+location.search`})); }
+  } } catch (er) { await nav?.cerrar(); throw er; }
+  console.log(`tarjetas por municipio: ${dib} nuevas${falla ? `, ${falla} fallas` : ""}`);
   await escribe("e/practica", pagina({titulo:"🧪 PRÁCTICA / SIMULACRO (no es real)", desc:"Ejercicio de práctica del equipo. Cruz Roja Colombiana · Seccional Tolima.", img:`${SITE}tarjetas/practica.jpg`, destino:`"../../incidente.html"+location.search`}));
 
+  try {
   const r = await fetch(`${INC_CONFIG.url}/rest/v1/incidentes?select=id,datos,estado,afectados,fecha,actualizado&order=actualizado.desc&limit=300`, {headers:{apikey:INC_CONFIG.key}, signal:AbortSignal.timeout(20000)});
   if (!r.ok) throw new Error(`eventos: ${r.status}`);
   const evs = (await r.json()).filter(e => /^[a-z0-9-]{6,40}$/i.test(e.id) && !e.datos?.practica && !INC_TIPOS[e.id]);
-  let nav = null, logo = null, sil = null, nuevas = 0, fallas = 0;
-  try {
+  let nuevas = 0, fallas = 0;
     for (const e of evs) {
       const inc = {...e.datos, id:e.id, estado:e.estado, afectados:e.afectados, fecha:e.datos?.fecha || e.fecha}, tipo = INC_TIPOS[inc.tipo] ? inc.tipo : "otro", [nombre, color] = INC_TIPOS[tipo];
       const p = Array.isArray(inc.punto) && inc.punto.length === 2 && inc.punto.every(Number.isFinite) ? inc.punto : null;
@@ -120,16 +142,16 @@ export async function vistasEventos({OUT, SITE}){
       let img = `${SITE}e/${e.id}/${hash}.jpg`, jpg = null;
       // the name depends on the content: if the published site already has this card it is copied, not drawn again
       try { const v = await fetch(img, {signal:AbortSignal.timeout(15000)}); if (v.ok && /jpeg/.test(v.headers.get("content-type"))) jpg = Buffer.from(await v.arrayBuffer()); } catch {}
-      if (!jpg && fallas < 3) try { logo ??= await logoData(); sil ??= await silueta(); nav ??= await navegador(); jpg = await nav.foto(tarjeta(c, logo, sil)); nuevas++; }
+      if (!jpg && fallas < 3) try { nav ??= await navegador(); jpg = await nav.foto(tarjeta(c, logo, sil)); nuevas++; }
         catch (er) { fallas++; console.log(`::warning::tarjeta e/${e.id}: ${er.message}`); }
       await fs.mkdir(dir, {recursive:true});
       if (jpg) await fs.writeFile(path.join(dir, hash + ".jpg"), jpg); else img = `${SITE}tarjetas/${tipo}.jpg`;
       const desc = [`${c.emoji} ${nombre}`, `📍 ${c.sitio}`, c.fecha && `📅 ${c.fecha}`, `${IncUtil.estadoEmoji(inc.estado)} ${c.estado}`, ...c.afect, corta(c.resumen, 160)].filter(Boolean).join(" · ");
       await escribe(`e/${e.id}`, pagina({titulo:`🚨 ${c.titulo}`, desc, url:`${SITE}e/${e.id}/`, img, destino:`"../../incidente.html?id=${encodeURIComponent(e.id)}"`}));
     }
-  } finally { await nav?.cerrar(); }
   console.log(`emergencias: ${evs.length} vistas previas, ${nuevas} tarjetas nuevas${fallas ? `, ${fallas} fallas` : ""}`);
   return nuevas;   // more than 0 = something changed since the last publication
+  } finally { await nav?.cerrar(); }
 }
 
 // node tools/eventos_vista.mjs tarjetas → the pictures per type kept in the repository
@@ -137,10 +159,6 @@ if (process.argv[2] === "tarjetas" && import.meta.url === pathToFileURL(process.
   const {INC_TIPOS, IncUtil} = await store(), logo = await logoData(), sil = await silueta();
   const nav = await navegador(); await fs.mkdir("tarjetas", {recursive:true});
   const lista = [...Object.entries(INC_TIPOS).map(([t, [n, c]]) => [t, t === "otro" ? "Emergencia" : n, t === "otro" ? "#c8102e" : c, t === "otro" ? "🚨" : IncUtil.tipoEmoji(t)]), ["practica", "Práctica / simulacro", "#0b2a5b", "🧪"]];
-  for (const [t, n, c, e] of lista) await fs.writeFile(`tarjetas/${t}.jpg`, await nav.foto(`<!doctype html><meta charset="utf-8">${FUENTE}<style>${CSS}
-    .g{flex:1;color:#fff;padding:40px 40px 0;display:flex;flex-direction:column;justify-content:center;gap:22px}.g i{font-style:normal;font-size:130px;line-height:1}.g h1{font-size:${n.length > 24 ? 54 : 66}px}.g p{font-size:30px;line-height:1.3}</style>
-    <div class="izq"><div class="g" style="background:${c}"><i>${e}</i><h1>${x(n)}</h1><p>${t === "practica" ? "No es una emergencia real" : "Alerta y seguimiento en el Tolima"}</p></div>${pie(logo, "")}</div>
-    <div class="map" style="background:#eef1ef">${sil(c)}
-    <div style="position:absolute;inset:0;display:grid;place-items:center;font-size:44px;font-weight:700;color:${c}">Tolima</div></div>`));
+  for (const [t, n, c, e] of lista) await fs.writeFile(`tarjetas/${t}.jpg`, await nav.foto(tarjetaTipo({n, c, e, practica:t === "practica"}, logo, sil)));
   await nav.cerrar();
 }
