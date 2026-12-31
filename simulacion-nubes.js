@@ -14,7 +14,7 @@
 const SimNubes = (() => {
 "use strict";
 const VER = "?v=2", RITMO = 350, HUECO = 100 * 6e4;   // HUECO: an image is used up to 100 min after its hour
-const LIGERO = navigator.maxTouchPoints > 0 && matchMedia("(hover: none)").matches;
+const LIGERO = navigator.maxTouchPoints > 0 && (matchMedia("(hover: none)").matches || /iPad|iPhone|Macintosh/.test(navigator.userAgent));
 // colours of the infrared image, the same as tools/simulacro_goes.py: grey = low or thin cloud, from −23 °C in colour
 const PAL = [[160, 255, 255, 255], [180, 200, 40, 200], [195, 220, 20, 30], [205, 245, 120, 20], [215, 250, 230, 40], [225, 40, 200, 80], [235, 40, 90, 230], [250, 120, 200, 255]];
 function color(k){
