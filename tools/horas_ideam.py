@@ -8,7 +8,7 @@ hundreds of metres higher or lower than the town, so 0.65 °C are added or taken
 stations (16 to 22 December 2026) that takes the mean error from 2.7 to 2.0 °C.
 
 The rain of the same run is also saved cell by cell over the Tolima (lluvia-ideam.json): the forecast map of the Visor de lluvia 3D
-(visor-lluvia.js).
+(visor-lluvia.js). And, for the whole country, the rain of each municipio by day (lluvia-ideam-municipios.json: situacion.js).
 
     python3 tools/horas_ideam.py DIR            downloads the run of today, or the one of yesterday if DIR has nothing newer
     python3 tools/horas_ideam.py --lugares      measures the heights of data/horas-ideam-lugares.json again (needs numpy and pillow)
@@ -21,6 +21,7 @@ VARS = {"t": ("temp", "TEMP1H"), "mm": ("prec", "PREC1H"), "h": ("humedad", "RH1
         "v": ("viento", "VIENTO1H"), "u": ("UH", "U1H"), "w": ("VH", "V1H")}
 HORAS, GRADO = 168, .0065                         # °C per metre
 LUGARES = os.path.join(P.RAIZ, "data/horas-ideam-lugares.json")      # {town: [lat, lon, height, mean height of its cell]}
+CAJA_COL = (-79.1, -4.3, -66.8, 12.6)            # the mainland of Colombia
 CAJA, HORAS_MAPA = (-76.3, 2.7, -73.8, 5.5), 167      # west, south, east, north and hours of the rain map
 X0, Y0, D = -85.38615, 15.7489, .0903             # corner and cell of the grid; checked against every download
 
@@ -75,10 +76,10 @@ def armar(dia, lug, r):
     return {"corrida": dia.isoformat(), "t0": int(dt.datetime.combine(dia, dt.time(0), P.CO).timestamp()), "mun": mun}
 
 
-def mapa(dia, bajar=bajar):
+def mapa(dia, bajar=bajar, caja=CAJA):
     """rain of every cell of the model over the Tolima: d = uint16 in tenths of mm (65535 = no data), hour by hour, rows from the north.
     Hour k starts at t0 + k (IDEAM's file hh is the rain of the hour that ends at hh). lat: edges of the rows, which are Mercator rows"""
-    o, s, e, n = CAJA
+    o, s, e, n = caja
     (i0, j0), (i1, j1) = P.celda_wrf(n, o, X0, Y0, D), P.celda_wrf(s, e, X0, Y0, D)
     ny, nx, z, d, hay = i1 - i0 + 1, j1 - j0 + 1, bajar("prec", dia), [], 0
     for h in range(1, HORAS_MAPA + 1):
@@ -100,8 +101,50 @@ def mapa(dia, bajar=bajar):
             "d": base64.b64encode(struct.pack(f"<{len(d)}H", *d)).decode()}
 
 
+def dentro(x, y, polis):
+    c = False
+    for r in (r for p in polis for r in p):
+        for (x1, y1), (x2, y2) in zip(r, r[1:]):
+            if (y1 > y) != (y2 > y) and x < (x2 - x1) * (y - y1) / (y2 - y1) + x1:
+                c = not c
+    return c
+
+
+def municipios(dia, bajar=bajar):
+    """rain of each rain day (07:00 to 07:00) in every municipio of Colombia: mean and highest of the cells whose centre is inside it, or
+    the cell of the town if there is none. {code: [mean, highest, mean, highest…]}; a day with a missing hour is None"""
+    g = json.load(open(os.path.join(P.RAIZ, "data/colombia-municipios.json"), encoding="utf8"))["features"]
+    m = mapa(dia, bajar, CAJA_COL); nx, ny, lon, lat = m["nx"], m["ny"], m["lon"], m["lat"]
+    v = struct.unpack(f"<{nx * ny * m['horas']}H", base64.b64decode(m["d"])); dias = (m["horas"] - 7) // 24
+    suma = []
+    for k in range(dias):
+        h = [v[t * nx * ny:(t + 1) * nx * ny] for t in range(7 + 24 * k, 31 + 24 * k)]
+        suma.append([None if 65535 in c else sum(c) / 10 for c in zip(*h)])
+    out = {}
+    for f in g:
+        q = f["geometry"]["coordinates"]; q = [q] if f["geometry"]["type"] == "Polygon" else q
+        xs, ys = [x for p in q for x, _ in p[0]], [y for p in q for _, y in p[0]]
+        c = [i * nx + j for i in range(ny) if min(ys) < (la := (lat[i] + lat[i + 1]) / 2) < max(ys)
+             for j in range(nx) if min(xs) < (lo := (lon[j] + lon[j + 1]) / 2) < max(xs) and dentro(lo, la, q)]
+        if not c:
+            a = f["properties"]; i = next((i for i in range(ny) if lat[i] >= a["la"] > lat[i + 1]), None); j = int((a["lo"] - lon[0]) / D)
+            if i is None or not 0 <= j < nx:
+                continue                                  # San Andrés is outside the box
+            c = [i * nx + j]
+        fila = []
+        for s in suma:
+            w = [s[k] for k in c if s[k] is not None]
+            fila += [round(sum(w) / len(w), 1), round(max(w), 1)] if w else [None, None]
+        out[f["properties"]["c"]] = fila
+    return {"corrida": m["corrida"], "dia0": dia.isoformat(), "dias": dias, "mun": out}
+
+
 def main(carpeta):
     guardar_mapa(carpeta)
+    try:
+        guardar_mapa(carpeta, "lluvia-ideam-municipios.json", municipios, "Lluvia por municipio, Colombia")
+    except Exception as e:                                # the tablero's hours below must not wait for it
+        print(f"::warning::Lluvia por municipio, Colombia: {e!r}")
     ruta, hoy = os.path.join(carpeta, "horas-ideam.json"), dt.datetime.now(P.CO).date()
     tengo = P.leer(ruta, {}).get("corrida", "")
     lug = json.load(open(LUGARES, encoding="utf8"))
@@ -117,18 +160,18 @@ def main(carpeta):
     return 0
 
 
-def guardar_mapa(carpeta):
-    ruta, hoy = os.path.join(carpeta, "lluvia-ideam.json"), dt.datetime.now(P.CO).date()
+def guardar_mapa(carpeta, archivo="lluvia-ideam.json", hacer=mapa, que="Mapa de lluvia"):
+    ruta, hoy = os.path.join(carpeta, archivo), dt.datetime.now(P.CO).date()
     viejo = P.leer(ruta, {})
-    tengo = viejo.get("corrida", "") if viejo.get("horas") == HORAS_MAPA else ""
+    tengo = viejo.get("corrida", "") if viejo.get("horas", HORAS_MAPA) == HORAS_MAPA else ""
     for dia in (hoy, hoy - dt.timedelta(days=1)):
         if tengo >= dia.isoformat():
-            print(f"Mapa de lluvia: ya está la corrida del {tengo}"); return
+            print(f"{que}: ya está la corrida del {tengo}"); return
         try:
-            P.escribir(ruta, mapa(dia)); print(f"Mapa de lluvia: corrida del {dia}"); return
+            P.escribir(ruta, hacer(dia)); print(f"{que}: corrida del {dia}"); return
         except (OSError, zipfile.BadZipFile, RuntimeError) as e:
-            print(f"Mapa de lluvia, corrida del {dia}: {e}")
-    print("::warning::Mapa de lluvia: no hay corrida nueva del WRF del IDEAM")
+            print(f"{que}, corrida del {dia}: {e}")
+    print(f"::warning::{que}: no hay corrida nueva del WRF del IDEAM")
 
 
 def lugares():

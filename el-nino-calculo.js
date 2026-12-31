@@ -42,9 +42,10 @@ const normal = (v, b) => Array.from({length:12}, (_, m) => prom(v.filter((x, i) 
 function sinTendencia(v, hasta){ let k = 0, sx = 0, sy = 0, xx = 0, xy = 0; v.forEach((y, x) => { if (num(y) && x <= hasta) { k++; sx += x; sy += y; xx += x * x; xy += x * y; } });
   const b = (k * xy - sx * sy) / (k * xx - sx * sx), a = (sy - b * sx) / k; return v.map((y, x) => num(y) ? y - a - b * x : null); }
 
-// fldas: data/el-nino/fldas.json (suelo y temperatura media, desde fldas.inicio); clima: data/el-nino/clima.json (temperatura máxima y NDVI)
-function preparar(lluvia, clima, agro, geo, fldas){
-  const antes = Array((+fldas.inicio.slice(0, 4) - INI) * 12).fill(null); L = lluvia; A = agro; C = {mun:Object.fromEntries(Object.entries(clima.mun).map(([q, c]) => [q, {tx:c.tx, ndvi:c.ndvi, dias:c.dias, ...Object.fromEntries(["t", "hs"].map(k => [k, [...antes, ...fldas.mun[q][k]]]))}]))}; nombres = geo.features.map(f => f.properties.n);
+// fldas: data/el-nino/fldas.json (suelo y temperatura media, desde fldas.inicio); clima: data/el-nino/clima.json (temperatura máxima y NDVI);
+// tc (opcional): data/el-nino/terraclimate.json (déficit hídrico desde 1950; aquí se usa desde INI)
+function preparar(lluvia, clima, agro, geo, fldas, tc){
+  const antes = Array((+fldas.inicio.slice(0, 4) - INI) * 12).fill(null); L = lluvia; A = agro; C = {mun:Object.fromEntries(Object.entries(clima.mun).map(([q, c]) => [q, {tx:c.tx, ndvi:c.ndvi, dias:c.dias, def:tc?.mun[q]?.def.slice((INI - +tc.inicio.slice(0, 4)) * 12), ...Object.fromEntries(["t", "hs"].map(k => [k, [...antes, ...fldas.mun[q][k]]]))}]))}; nombres = geo.features.map(f => f.properties.n);
   n = Math.max(L.mun.Tolima.length, C.mun.Tolima.t.length); const lleno = v => Array.from({length:n}, (_, i) => num(v?.[i]) ? v[i] : null);
   oni = lleno(L.oni); fase = fases(oni); EV = []; M = {};
   for (let i = 0; i < n;) { let j = i; while (j < n && fase[j] === fase[i]) j++; if (fase[i] === "N") EV.push({i, j:j - 1, max:Math.max(...oni.slice(i, j).filter(num)), abierto:j === n}); i = j; }
@@ -52,9 +53,9 @@ function preparar(lluvia, clima, agro, geo, fldas){
     const c = C.mun[q], v = lleno(L.mun[q]), o = {n:q, v, clim:normal(v), spi:{}, x:{}, med:{lluvia:v}};
     for (const k of [1, 3, 6, 12]) o.spi[k] = spi(v, k);
     o.x.lluvia = v.map((x, i) => num(x) ? 100 * (x / o.clim[i % 12] - 1) : null);
-    // temperatura en °C de diferencia; suelo y NDVI en % de lo normal
-    for (const [k, rel, b] of [["t", 0, BASE], ["tx", 0, BASE], ["hs", 1, BASE], ["ndvi", 1, BASE_NDVI]]) { const y = lleno(c[k]), z = normal(y, b); o.med[k] = y; o["clim_" + k] = z; o.x[k] = y.map((w, i) => num(w) && num(z[i % 12]) ? rel ? 100 * (w / z[i % 12] - 1) : w - z[i % 12] : null); }
-    const fin = finPasados(); o.sin = {t:sinTendencia(o.x.t, fin), tx:sinTendencia(o.x.tx, fin), hs:sinTendencia(o.x.hs, fin), ndvi:sinTendencia(o.x.ndvi, fin)};
+    // temperatura en °C y déficit en mm de diferencia; suelo y NDVI en % de lo normal
+    for (const [k, rel, b] of [["t", 0, BASE], ["tx", 0, BASE], ["hs", 1, BASE], ["def", 0, BASE], ["ndvi", 1, BASE_NDVI]]) { const y = lleno(c[k]), z = normal(y, b); o.med[k] = y; o["clim_" + k] = z; o.x[k] = y.map((w, i) => num(w) && num(z[i % 12]) ? rel ? 100 * (w / z[i % 12] - 1) : w - z[i % 12] : null); }
+    const fin = finPasados(); o.sin = {t:sinTendencia(o.x.t, fin), tx:sinTendencia(o.x.tx, fin), hs:sinTendencia(o.x.hs, fin), def:sinTendencia(o.x.def, fin), ndvi:sinTendencia(o.x.ndvi, fin)};
     M[q] = o; }
   // NDVI: solo donde el satélite ve el suelo bastantes días al mes; en la montaña las nubes dañan el dato. El del Tolima es el de esa zona
   const dias = q => prom((C.mun[q].dias || []).filter(num)) || 0; verdes = nombres.filter(q => dias(q) >= DIAS_NDVI);
@@ -71,7 +72,7 @@ function area(g){ let s = 0; const R = 6371.0088, r = Math.PI / 180; for (const 
 function deficit(m, I){ let a = 0, b = 0; for (const i of I) if (num(m.v[i])) { a += m.v[i]; b += m.clim[i % 12]; } return b ? 100 * (a / b - 1) : null; }
 function efecto(m, e){ const I = meses(e), fin = finPasados(), dentro = new Set(meses("todo")), s = EPOCAS[e], fuera = []; for (let i = 0; i <= fin; i++) if (!dentro.has(i) && (!s || s.includes(i % 12))) fuera.push(i);
   const sec = J => { const z = J.map(i => m.spi[3][i]).filter(num); return z.length ? 100 * z.filter(x => x <= -1).length / z.length : null; };
-  return {lluvia:deficit(m, I), spi:prom(I.map(i => m.spi[3][i])), seco:sec(I), secoNo:sec(fuera), t:prom(I.map(i => m.sin.t[i])), tx:prom(I.map(i => m.sin.tx[i])), hs:prom(I.map(i => m.sin.hs[i])), ndvi:prom(I.map(i => m.sin.ndvi[i])), meses:I.length}; }
+  return {lluvia:deficit(m, I), spi:prom(I.map(i => m.spi[3][i])), seco:sec(I), secoNo:sec(fuera), t:prom(I.map(i => m.sin.t[i])), tx:prom(I.map(i => m.sin.tx[i])), hs:prom(I.map(i => m.sin.hs[i])), def:prom(I.map(i => m.sin.def[i])), ndvi:prom(I.map(i => m.sin.ndvi[i])), meses:I.length}; }
 function evento(m, e){ const I = []; for (let i = e.i; i <= e.j; i++) I.push(i); const p = v => prom(I.map(i => v[i])), z = I.map(i => m.spi[3][i]).filter(num);
   return {lluvia:deficit(m, I), spi:z.length ? Math.min(...z) : null, t:p(m.x.t), hs:p(m.x.hs), ndvi:p(m.x.ndvi)}; }
 

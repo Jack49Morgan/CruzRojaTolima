@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="copyright" content="© 2026 Cruz Roja Colombiana, Seccional Tolima. Todos los derechos reservados.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Situación Colombia · SAT Tolima</title>
+<meta name="theme-color" content="#c8102e">
+<meta name="robots" content="noindex">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<script src="acceso.js?v=4" data-pagina="situacion" data-nombre="🇨🇴 Situación Colombia"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="vendor/maplibre-gl-5.24.1/maplibre-gl.css">
+<!-- 🇨🇴 Situación Colombia (Jack 2026-12-27): what is happening, or happened, in any departamento, from published data. Code and sources: situacion.js -->
+<style>
+:root{--navy:#0b2a5b;--fg:#17221f;--muted:#56645f;--line:#d6dcda;--bg:#f4f6f5;--panel:#fff;--azul:#2a63b0;--roja:#c62828;--naranja:#e07b00;--amarilla:#e8c100;--sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--cond:"IBM Plex Sans Condensed",var(--sans);color-scheme:light}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{margin:0;height:100%}body{display:flex;flex-direction:column;height:100dvh;background:var(--bg);color:var(--fg);font:14.5px/1.45 var(--sans);overflow:hidden}
+button,select,input,textarea{font:inherit;color:inherit}button{cursor:pointer}a{color:var(--navy)}
+header{display:flex;align-items:center;flex-wrap:wrap;padding:max(8px,env(safe-area-inset-top)) 12px 8px;flex:none}header h1{font-size:17px;margin:0;font-weight:600;flex:1;min-width:0}
+.b{border:1px solid #b9c2bf;background:#fff;border-radius:8px;padding:7px 11px;font-weight:600;white-space:nowrap}.b.p{background:var(--navy);border-color:var(--navy);color:#fff}.b:disabled{opacity:.5;cursor:default}
+select,input[type=text],textarea{border:1px solid #b9c2bf;border-radius:8px;background:#fff;padding:7px 8px;min-width:0}
+.elige{display:flex;gap:8px;align-items:center;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line);flex:none}.elige select{flex:0 1 440px;font-weight:600}.elige .de{color:var(--muted);font-size:13px;margin-left:auto}
+.cuerpo{flex:1;min-height:0;display:flex}.mapcol{flex:1;min-width:0;display:flex;flex-direction:column}.mapwrap{position:relative;flex:1;min-height:0;background:#dde5ea}#map{position:absolute;inset:0}
+#panel{width:440px;flex:none;background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.tabs{display:flex;border-bottom:1px solid var(--line);flex:none;overflow-x:auto}.tabs button{flex:1;border:0;background:none;padding:11px 5px 9px;font-size:13px;font-weight:600;color:var(--muted);border-bottom:3px solid transparent;white-space:nowrap}.tabs button[aria-selected=true]{color:var(--navy);border-color:var(--navy)}
+#hoja{flex:1;overflow:auto;padding:14px 16px 40px;overscroll-behavior:contain}
+#hoja h2{font-size:19px;line-height:1.25;margin:0 0 3px}#hoja h3{font-size:14.5px;color:var(--navy);margin:20px 0 5px}#hoja p{margin:6px 0}.sub{color:var(--muted);font-size:13px}
+.vivo{display:inline-block;background:#fde8e8;color:#8e1515;border-radius:99px;padding:1px 9px;font-size:12.5px;font-weight:600}.vivo.fin{background:#e8edec;color:var(--muted)}
+.datos{display:grid;gap:0;margin:12px 0 4px;border-top:1px solid var(--line)}.datos button,.datos div.d{border:0;border-bottom:1px solid var(--line);background:none;text-align:left;padding:9px 0;display:grid;grid-template-columns:104px 1fr;gap:12px;align-items:center;width:100%}
+.datos b{font:600 25px/1.05 var(--cond);font-variant-numeric:tabular-nums;color:var(--navy);text-align:right}.datos b small{font-size:14px;font-weight:600}.datos button:hover{background:#f3f6fa}
+.al{border-left:5px solid var(--k);padding:3px 0 3px 10px;margin:9px 0}.al b{display:block}
+.hecho{padding:8px 0;border-bottom:1px solid var(--line)}.hecho time{font-weight:600;margin-right:4px}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th{font-size:12.5px;font-weight:600;color:var(--muted);text-align:right;padding:4px 0 4px 8px;border-bottom:1px solid var(--line);vertical-align:bottom;line-height:1.2}td{padding:6px 0 6px 8px;border-bottom:1px solid #e9edec;text-align:right;vertical-align:top}th:first-child,td:first-child{text-align:left;padding-left:0}
+td button{border:0;background:none;padding:0;text-align:left;font-weight:600;color:var(--navy);text-decoration:underline;text-underline-offset:2px}td .sub{display:block;font-size:12.5px;line-height:1.25}
+.bar{display:block;height:6px;border-radius:3px;background:var(--azul);margin-top:3px;min-width:1px}
+tr.g td{padding:2px 0 12px;border-bottom:1px solid var(--line);text-align:left}
+.graf{position:relative;margin-top:6px}.graf canvas{position:absolute;inset:0}
+.ojo{background:#fff4d6;border-left:4px solid #d99a00;border-radius:6px;padding:8px 10px;margin:10px 0;font-size:13.5px}
+.mal{color:#9a3d00;font-weight:600}
+.pt{width:11px;height:11px;border-radius:50%;background:var(--k);display:inline-block;margin-right:3px;border:1px solid #0003}
+/* over the map */
+#capas{position:absolute;z-index:4;left:10px;top:10px;width:278px;font-size:14px;max-height:calc(100% - 20px);overflow:auto;background:#fffffff5;border-radius:11px;box-shadow:0 2px 9px #0003;padding:4px 12px}
+#capas>summary{font-weight:700;color:var(--navy);padding:7px 0;cursor:pointer}#capas label{display:flex;gap:8px;padding:3px 0;line-height:1.3;cursor:pointer}#capas input{accent-color:var(--navy);width:16px;height:16px;margin:1px 0 0;flex:none}#capas .n{margin:1px 0 5px 24px;font-size:12.5px;line-height:1.35;color:var(--muted)}#capas .no{color:#7b8783;cursor:default}
+.ley{display:flex;flex-wrap:wrap;gap:1px 9px;color:var(--fg)}.ley span{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}.ley i{width:15px;height:11px;border-radius:3px;border:1px solid #0003}
+.mv{position:absolute;z-index:3;right:10px;bottom:78px}.mv .b[aria-pressed=true]{background:var(--navy);color:#fff}
+/* symbols, cards and legends of the tablero (index.html) */
+.sim{border:0;background:none;padding:0;line-height:0}.sim svg{display:block;filter:drop-shadow(0 1px 1.5px #0007)}.sim.imp{border-radius:50%;box-shadow:0 0 0 3px #0b2a5b,0 0 0 4.5px #fff;background:#ffffffb0;padding:3px;z-index:2}.sim i{position:absolute;left:100%;top:50%;transform:translateY(-50%);margin-left:4px;font:700 11px/1 var(--sans);color:#0b2a5b;text-shadow:0 0 2px #fff,0 0 3px #fff,0 0 3px #fff}
+.xmark{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:#8a8f8d;color:#fff;font:700 12px/1 var(--sans);border:2px solid #fff;box-shadow:0 0 0 1px #0006}
+.dia{display:block;width:14px;height:14px;transform:rotate(45deg);border:2px solid #fff;box-shadow:0 0 0 1px #0007;border-radius:2px}.al-verde{background:#2e9b4f}.al-roja{background:#d0312d}.al-na{background:#0f7f8c}.aro{width:12px;height:12px;border-radius:50%;box-shadow:0 0 0 2.5px #0b2a5b;margin:3px}
+.stpop{min-width:200px}.stpop .nm{font-size:14px;display:block;padding-right:16px}.stpop .mu{color:#5b6b7d;font-size:12px;margin:1px 0 5px}.ft2{margin-top:6px;font-size:12.5px}.ft2 td{padding:3px 0;border:0;border-top:1px solid #e3e8ee}.ft2 td+td{padding-left:10px}.rtm{display:block;font-weight:400;font-size:11px;color:#5b6b7d;white-space:nowrap}.al2{margin-top:6px;padding-top:5px;border-top:1px solid #e3e8ee;font-size:12.5px}.vlvl{display:inline-block;padding:2px 8px;border-radius:9px;font:700 12px/1.4 var(--sans);margin:3px 0}
+#dock{position:absolute;z-index:3;right:10px;top:112px;max-height:calc(100% - 240px);display:flex;flex-direction:column;align-items:flex-end;gap:6px;overflow:auto;scrollbar-width:thin;padding:1px}#dock:empty{display:none}#lbase{position:absolute;z-index:3;left:298px;bottom:10px;max-width:min(340px,calc(100% - 420px))}
+.irleg,.maplegend{position:relative;background:#fffffff2;border-radius:10px;box-shadow:0 1px 6px #0004;font:11.5px/1.3 var(--sans);padding:7px 9px;border-left:4px solid var(--navy);max-width:200px;flex:none}.maplegend{border-left-color:#c8102e;max-width:none}
+.irleg .hd,.maplegend .hd{font-weight:600;font-size:12px;color:var(--navy);margin-bottom:4px;padding-right:18px}.maplegend .hd span,.iropen span{font-weight:400;color:#5c6b80;font-size:11px}
+.irx{position:absolute;top:2px;right:3px;border:0;background:none;color:#5c6b80;font-size:14px;line-height:1;padding:5px;border-radius:4px}.irx:hover{background:#0001}.iropen{display:none;border:0;background:none;font:600 12px var(--sans);color:var(--navy);padding:2px 0;text-align:left}.min>*:not(.iropen){display:none!important}.min .iropen{display:block}.irleg.min,.maplegend.min{padding:5px 9px}
+.irleg .r,.lbp .r{display:flex;gap:7px;align-items:center;margin:3px 0}.sw{flex:none;width:26px;height:12px;border-radius:3px;border:1px solid #0003}.ico{flex:none;min-width:22px;display:inline-flex;justify-content:center}.irleg .ft{color:#5c6b80;font-size:11px;margin-top:4px;border-top:1px solid #dde3e0;padding-top:3px}
+.scale{display:grid;grid-template-columns:repeat(5,auto);gap:0 10px;align-items:end;justify-content:start}.st{display:grid;justify-items:center;gap:2px}.dr{height:24px;display:flex;align-items:flex-end}.st b{font:500 11px var(--sans);white-space:nowrap}.lg-l{font-size:10.5px;color:#5c6b80;white-space:nowrap}.lbp{display:flex;flex-wrap:wrap;gap:0 14px;margin-top:4px}.lbp .dia{width:10px;height:10px}.lbp .xmark{width:14px;height:14px;font-size:9px;border-width:1px}
+.lgrp{font:600 11px/1.2 var(--sans);text-transform:uppercase;letter-spacing:.04em;color:#c8102e;margin:8px 0 3px;padding-top:7px;border-top:1px solid #0002}#lista select{padding:4px 6px;max-width:100%}
+/* importar */
+.im-c{border-top:1px solid var(--line);padding:12px 0 6px;margin-top:10px}.im-h{display:flex;align-items:center;gap:8px}.im-h label{flex:1;display:flex;gap:8px;align-items:center;font-size:15px;color:var(--navy)}.im-h input{width:17px;height:17px;accent-color:var(--navy);flex:none}.im-h button{border:0;background:none;padding:6px 9px;color:var(--muted);border-radius:6px}.im-h button:hover{background:#0001}.im-c select{width:100%;margin-top:3px}.im-e+.im-e{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}.im-c .chips{margin:9px 0 6px}.chips .b[aria-pressed=true]{background:var(--navy);border-color:var(--navy);color:#fff}.im-l{max-height:340px;overflow:auto}
+#dimp{width:min(560px,calc(100vw - 24px));height:min(640px,calc(100dvh - 40px));padding:0}#dimp[open]{display:flex;flex-direction:column}#dimp .ih{padding:16px 18px 10px;border-bottom:1px solid var(--line)}#dimp .ih h2{display:flex;justify-content:space-between;align-items:center;margin:0 0 6px}#dimp .ih h2 button{border:0;background:none;padding:4px 8px;font-size:18px;color:var(--muted)}#dimp input,#dimp .ih select{width:100%}#ibus{border:1px solid #b9c2bf;border-radius:8px;padding:9px 10px;margin-top:8px}#ires{overflow:auto;padding:4px 18px 18px;flex:1}#ires .lgrp:first-child{border-top:0}
+.im-op{display:grid;grid-template-columns:28px 1fr auto;gap:9px;align-items:center;width:100%;text-align:left;border:0;background:none;border-radius:8px;padding:8px 6px}.im-op:hover:not(:disabled){background:#eef3f9}.im-op .em{font-size:19px}.im-op b{display:block;font-weight:600;line-height:1.25}.im-op small{color:var(--muted);font-size:12.5px}.im-op .es{font-size:13px;font-weight:600;color:var(--azul);white-space:nowrap}.im-op:disabled{cursor:default;color:#7b8783}.im-op:disabled .em{filter:grayscale(1);opacity:.6}.im-op:disabled .es{color:#7b8783;font-weight:400}
+.maplibregl-popup{z-index:5}.maplibregl-popup-close-button{font-size:18px;padding:4px 9px;border-radius:0 11px 0 0}.maplibregl-popup-content{padding:11px 14px;border-radius:11px;font:13.5px/1.42 var(--sans);max-height:46vh;overflow:auto}.maplibregl-popup-content h4{margin:0 20px 4px 0;font-size:15px}.maplibregl-popup-content p{margin:4px 0}
+.tiempo{flex:none;background:var(--panel);border-top:1px solid var(--line);padding:8px 14px max(9px,env(safe-area-inset-bottom));display:flex;gap:9px;align-items:center}
+.tiempo .c{font:600 19px/1.12 var(--cond);color:var(--navy);min-width:148px;font-variant-numeric:tabular-nums}.tiempo .c small{display:block;font:12.5px/1.25 var(--sans);color:var(--muted)}.tiempo .l{flex:1;min-width:0;position:relative;padding-bottom:15px}.tiempo input{width:100%;margin:0;accent-color:var(--navy);display:block;height:22px}
+.dias{position:absolute;left:8px;right:8px;bottom:0;height:14px;font-size:11.5px;color:var(--muted)}.dias span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+#carga{position:absolute;z-index:5;left:50%;bottom:14px;transform:translateX(-50%);background:#17221fee;color:#fff;border-radius:9px;padding:7px 13px;font-size:13.5px;max-width:92%;text-align:center}
+dialog{border:0;border-radius:14px;padding:18px 20px;width:min(480px,calc(100vw - 24px));color:var(--fg)}dialog::backdrop{background:#0008}dialog h2{margin:0 0 10px;font-size:18px}dialog label{display:block;font-weight:600;margin:10px 0 3px}dialog select,dialog input[type=text]{width:100%}.dos{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pie{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.chips .b{padding:4px 10px;font-size:13px}
+textarea{width:100%;min-height:170px;resize:vertical}
+#impreso{display:none}
+@media (max-width:900px){
+  .elige{flex-wrap:wrap;gap:6px;padding:7px 10px}.elige .b{padding:8px 7px;font-size:13px;flex:1 1 auto}.elige select{flex:1 1 60%}.elige .de{display:none}
+  body{overflow:auto;height:auto;display:block}.cuerpo{display:block}.mapwrap{flex:none;height:52dvh}#panel{width:auto;border:0}#hoja{overflow:visible;padding-bottom:60px}.tabs{position:sticky;top:0;background:#fff;z-index:6}
+  #capas{width:min(278px,calc(100% - 64px))}#lbase{left:10px;max-width:calc(100% - 80px)}#dock{max-height:calc(100% - 200px)}.lg-l,.irleg .ft{display:none}.scale{gap:0 6px}.tiempo{flex-wrap:wrap;gap:5px 8px}.tiempo .c{flex:1;order:-1}.tiempo .l{flex-basis:100%;order:3}
+}
+@media (pointer:coarse){#capas label{padding:6px 0}.b{padding:9px 12px}}
+@media print{@page{size:A4;margin:11mm}body{display:block;height:auto;overflow:visible;background:#fff;font-size:9pt;line-height:1.35}body>*:not(#impreso){display:none!important}#impreso{display:block}#impreso h1{font-size:17pt;margin:0}#impreso h2{font-size:10.5pt;margin:6pt 0 1pt;color:#0b2a5b}#impreso img{width:100%;max-height:64mm;object-fit:cover;border:1px solid #bbb;margin:6pt 0 2pt}#impreso p,#impreso li{margin:1pt 0}#impreso ul{margin:2pt 0;padding-left:14pt}#impreso .sub{font-size:7.5pt}#impreso a{color:inherit;text-decoration:none}}
+</style>
+<link rel="stylesheet" href="barra.css?v=1">
+</head>
+<body>
+<header><a href="index.html">← Tablero</a><h1>🇨🇴 Situación Colombia</h1></header>
+<div class="elige"><select id="cual" aria-label="Situación"></select><button type="button" class="b p" id="imp">📥 Importar datos</button><button type="button" class="b" id="nueva">＋ Otra situación</button><button type="button" class="b" id="resumir">📄 Una página</button><span class="de" id="leido"></span></div>
+<div class="cuerpo">
+  <div class="mapcol">
+    <div class="mapwrap"><div id="map"></div><details id="capas" open><summary>Capas del mapa</summary><div id="lista"></div></details><div id="dock"></div><div id="lbase"></div>
+      <div class="mv"><button type="button" class="b" id="tres" aria-pressed="false">Ver en 3D</button></div><div id="carga" role="status">Cargando el mapa…</div></div>
+    <div class="tiempo"><div class="c" id="cuando"></div><button type="button" class="b" id="men" aria-label="Una hora antes">−1 h</button><button type="button" class="b" id="mas" aria-label="Una hora después">+1 h</button><div class="l"><input type="range" id="reloj" min="0" step="1" aria-label="Fecha y hora"><div class="dias" id="dias"></div></div></div>
+  </div>
+  <section id="panel" aria-label="Datos de la situación"><div class="tabs" role="tablist" id="tabs"></div><div id="hoja" role="tabpanel" tabindex="-1"></div></section>
+</div>
+<dialog id="dlg"><form method="dialog" id="forma"><h2>Otra situación</h2>
+  <label for="fdep">Departamento</label><select id="fdep"></select>
+  <label for="fmun">Municipio (opcional)</label><select id="fmun"></select>
+  <div class="dos"><div><label for="fde">Desde</label><input type="text" id="fde" inputmode="numeric" placeholder="dd/mm/aaaa" required></div><div><label for="fha">Hasta</label><input type="text" id="fha" inputmode="numeric" placeholder="vacío = sigue en curso"></div></div>
+  <div class="chips"><button type="button" class="b" data-d="3">Últimos 3 días</button><button type="button" class="b" data-d="7">Últimos 7 días</button><button type="button" class="b" data-d="15">Últimos 15 días</button></div>
+  <label for="ftit">Nombre (opcional)</label><input type="text" id="ftit" maxlength="90" placeholder="p. ej. Deslizamientos en Cauca">
+  <p class="mal" id="ferr" hidden></p>
+  <div class="pie"><button type="button" class="b" id="fno">Cancelar</button><button type="submit" class="b p">Ver la situación</button></div></form></dialog>
+<dialog id="dimp" aria-labelledby="dimpt"><div class="ih"><h2 id="dimpt">Importar datos<button type="button" id="icer" aria-label="Cerrar">✕</button></h2>
+  <label for="imun" style="margin-top:0">Municipio</label><select id="imun"></select>
+  <input type="search" id="ibus" aria-label="Buscar una fuente de datos" placeholder="Buscar: estaciones, Sentinel, incendio…" autocomplete="off"></div><div id="ires"></div></dialog>
+<div id="impreso"></div>
+<script src="vendor/supabase-2.118.0.min.js"></script>
+<script src="incstore.js?v=48"></script>
+<script src="vendor/maplibre-gl-5.24.1/maplibre-gl.js"></script>
+<script src="relieve.js?v=3"></script>
+<script src="mapas-igac.js?v=4"></script>
+<script src="vendor/chart.js-4.4.1/chart.umd.min.js"></script>
+<script src="situacion-importar.js?v=1"></script>
+<script src="situacion.js?v=2"></script>
+</body>
+</html>

@@ -6,6 +6,7 @@ import {minify as minHtml} from "html-minifier-terser";
 import {minify as minJs} from "terser";
 import fs from "node:fs/promises";
 import path from "node:path";
+import {vistasEventos} from "./eventos_vista.mjs";
 
 const SRC = process.cwd(), OUT = path.join(SRC, "_site");
 const SKIP = new Set([".git", ".github", "_site", "node_modules", "tools", "supabase"]);
@@ -44,6 +45,10 @@ for await (const file of walk(SRC)) {
 // the site's address as Pages serves it (the repository's exact name), so og:url does not point at another path
 const [OWNER, REPO] = (process.env.GITHUB_REPOSITORY || "Jack49Morgan/CruzRojaTolima").split("/");
 const SB = "https://hxwntvubhxahzsfhxgav.supabase.co", SITE = `https://${OWNER.toLowerCase()}.github.io/${REPO}/`;
+// ---- preview pages of the emergencias (…/e/<id>/): details and map card for WhatsApp
+let eventosNuevos = 0;
+try { eventosNuevos = await vistasEventos({OUT, SITE}); } catch (e) { console.log(`::warning::emergencias preview pages: ${e.message}`); }   // the site still publishes
+let recent = false;
 const svc = process.env.SUPABASE_SERVICE_ROLE_KEY;
 if (svc) try {
   const r = await fetch(`${SB}/rest/v1/mapas?select=id,titulo,para,miniatura,actualizado`, {headers:{apikey:svc, Authorization:`Bearer ${svc}`}});
@@ -61,9 +66,8 @@ if (svc) try {
     await fs.mkdir(path.join(OUT, "m", mp.id), {recursive:true});
     await fs.writeFile(path.join(OUT, "m", mp.id, "index.html"), html);
   }
-  // scheduled runs only publish when a map changed since the last run (about 15 minutes)
-  const recent = maps.some(mp => Date.now() - new Date(mp.actualizado) < 20 * 60e3);
-  if (process.env.GITHUB_OUTPUT) await fs.appendFile(process.env.GITHUB_OUTPUT, `mapas_recientes=${recent}\n`);
+  // scheduled runs only publish when an emergencia or a map changed since the last run (about 15 minutes)
+  recent = maps.some(mp => Date.now() - new Date(mp.actualizado) < 20 * 60e3);
   // one line per map, without its title (the log is public): whether its picture is there and small enough for WhatsApp
   for (const mp of maps) { let st = "sin miniatura";
     if (mp.miniatura) try { const h = await fetch(`${SB}/storage/v1/object/public/mapas/${mp.miniatura}`, {method:"HEAD"});
@@ -72,4 +76,5 @@ if (svc) try {
   console.log(`preview pages: ${maps.length} maps at ${SITE}m/`);
 } catch (e) { console.log(`::warning::preview pages skipped: ${e.message}`); }   // the site still publishes
 else console.log("preview pages: skipped (no SUPABASE_SERVICE_ROLE_KEY)");
+if (process.env.GITHUB_OUTPUT) await fs.appendFile(process.env.GITHUB_OUTPUT, `mapas_recientes=${recent || eventosNuevos > 0}\n`);
 console.log(`minified ${n} files: ${(before / 1024).toFixed(0)} KB -> ${(after / 1024).toFixed(0)} KB`);

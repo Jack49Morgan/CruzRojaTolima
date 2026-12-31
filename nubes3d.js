@@ -14,7 +14,7 @@ const Nubes3D = (() => {
 "use strict";
 const SALTO = 2;        // km: cells farther apart than this in height are different clouds
 const CAPAS = 2, GUARDA = 8;   // texture layers per image; images kept on the graphics card
-const LIGERO = navigator.maxTouchPoints > 0 && matchMedia("(hover: none)").matches;
+const LIGERO = navigator.maxTouchPoints > 0 && (matchMedia("(hover: none)").matches || /iPad|iPhone|Macintosh/.test(navigator.userAgent));
 const K = LIGERO ? 1 : 2;      // puffs per cell side
 const CIRC = 40075016.68;
 const VS = `#version 300 es

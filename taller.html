@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="copyright" content="© 2026 Cruz Roja Colombiana, Seccional Tolima. Todos los derechos reservados.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>How the graphs are made · SAT Tolima</title>
+<meta name="theme-color" content="#c8102e">
+<meta name="robots" content="noindex">
+<script src="acceso.js?v=4" data-pagina="datos" data-nombre="How the graphs are made"></script>
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@600;700&display=swap">
+<script src="vendor/supabase-2.118.0.min.js"></script>
+<script src="incstore.js?v=48"></script>
+<style>
+:root{--bg:#eef1f4;--panel:#fff;--fg:#142033;--muted:#55627a;--line:#d5dbe4;--red:#c8102e;--on:#0b2a5b;--sel:#e6eefb;--edge:#2f6fd0;--warn:#8a4b00;--warnbg:#fff3df;--err:#a3182f;--errbg:#fdecee;
+  --k:#8b2fa8;--s:#1c7a43;--n:#b0470b;--c:#6b7688;--f:#1a5fb4;--sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+@media (prefers-color-scheme:dark){:root{--bg:#0f141d;--panel:#182030;--fg:#e8ecf4;--muted:#a0abbe;--line:#2d384b;--on:#3d6fc4;--sel:#1f2d47;--edge:#6fa3ee;--warn:#ffc978;--warnbg:#33260f;--err:#ff9aa8;--errbg:#3a1820;--k:#d79bf0;--s:#86d9a4;--n:#ffb27d;--c:#8f9bb0;--f:#8fbdff;color-scheme:dark}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 var(--sans)}
+header{background:var(--red);color:#fff;padding:max(8px,env(safe-area-inset-top)) 12px 8px;display:flex;gap:10px;align-items:center}
+header .t{flex:1;min-width:0}header h1{margin:0;font-size:17px;font-weight:600}header .sub{font-size:12.5px}
+.btn{font:inherit;font-size:15px;font-weight:600;border:1px solid var(--line);background:var(--panel);color:var(--fg);border-radius:8px;padding:8px 14px;cursor:pointer;text-decoration:none;min-height:40px}
+.btn.pri{background:var(--on);border-color:var(--on);color:#fff}.btn:disabled{opacity:.5;cursor:default}
+nav{display:flex;gap:6px;overflow-x:auto;padding:10px 12px;background:var(--panel);border-bottom:1px solid var(--line);scrollbar-width:none}
+nav button{flex:none;font:inherit;font-size:15px;font-weight:500;color:var(--fg);background:none;border:1px solid transparent;border-radius:8px;padding:7px 12px;min-height:40px;cursor:pointer}
+nav button[aria-current]{background:var(--on);color:#fff;font-weight:600}
+main{max-width:1360px;margin:0 auto;padding:16px 14px 60px}
+h2{font-size:24px;line-height:1.2;margin:0}h2+p{margin:4px 0 0;color:var(--muted)}h3{font-size:17px;margin:0}
+p{max-width:68ch}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:10px}
+details.box>summary{cursor:pointer;font-weight:600;padding:10px 14px;min-height:44px;display:flex;align-items:center;gap:8px;list-style:none}details.box>summary::-webkit-details-marker{display:none}
+details.box>summary::after{content:"▾";color:var(--muted);margin-left:auto}details.box[open]>summary::after{content:"▴"}
+details.box>.in{padding:0 14px 14px}.in>:first-child{margin-top:0}.in>:last-child{margin-bottom:0}
+.lesson{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:14px;align-items:start}
+.right{position:sticky;top:12px;display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.left{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0}
+.shot{padding:0 10px 10px}.shot img{display:block;width:100%;height:auto;max-height:62dvh;object-fit:contain;border-radius:6px}.shot img+img{margin-top:8px}.shot iframe{width:100%;height:460px;border:0;background:#fff;border-radius:6px}
+.none{min-height:120px;display:grid;place-items:center;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:14px}
+.cap{font-size:14px;color:var(--muted);margin:8px 0 0}
+pre{margin:0;font:14px/1.55 var(--mono);white-space:pre;overflow-x:auto;tab-size:4}
+.out{background:#0d1320;color:#dbe4f3;border-radius:6px;padding:10px 12px;max-height:260px;overflow:auto;font-size:13px}
+.steps{display:flex;align-items:center;gap:8px;padding:0 10px 10px}.steps b{flex:1;text-align:center;font-weight:500;font-size:15px}
+.mode{display:flex;gap:6px;flex-wrap:wrap}.mode button[aria-pressed=true]{background:var(--on);border-color:var(--on);color:#fff}
+.code{list-style:none;margin:0;padding:6px 0;overflow:hidden}
+.code li>button{display:block;width:100%;text-align:left;font:inherit;color:inherit;background:none;border:0;border-left:4px solid transparent;padding:6px 12px;cursor:pointer}
+.code li>button:hover{background:var(--sel)}.code li.later>button{opacity:.5}
+.code li.now>button{background:var(--sel);border-left-color:var(--edge)}
+.why{padding:10px 16px 14px;border-left:4px solid var(--edge);background:var(--sel)}.why h3{margin-bottom:4px}.why p{margin:0 0 8px}.why p:last-child{margin:0}
+code{font-family:var(--mono);font-size:.92em;background:color-mix(in srgb,var(--fg) 8%,transparent);border-radius:4px;padding:1px 4px}
+.k{color:var(--k)}.s{color:var(--s)}.n{color:var(--n)}.c{color:var(--c)}.f{color:var(--f)}
+.ed{display:grid;grid-template-columns:auto minmax(0,1fr);overflow:hidden}.ed .ln{padding:12px 8px 12px 10px;text-align:right;color:var(--c);user-select:none;border-right:1px solid var(--line);overflow:hidden}
+.ed .ln i{font-style:normal;display:block}.ed .ln i.bad{background:var(--err);color:var(--panel);border-radius:3px}
+.sc{overflow-x:auto}.pila{display:grid;min-width:100%;width:max-content}.pila>*{grid-area:1/1;margin:0;padding:12px;font:16px/1.5 var(--mono);white-space:pre;overflow:hidden;border:0;letter-spacing:0;tab-size:4}
+.ed .ln{font:16px/1.5 var(--mono)}.pila textarea{color:transparent;caret-color:var(--fg);background:none;resize:none;outline:0;width:100%;-webkit-text-fill-color:transparent}
+.ed:focus-within{outline:3px solid #2f7de1;outline-offset:1px}.ed textarea:focus-visible{outline:0}
+@media (pointer:fine){.pila>*,.ed .ln{font-size:14px}}
+.run{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.run span{font-size:14px;color:var(--muted);flex:1 1 160px}
+.tries{display:flex;flex-wrap:wrap;gap:8px}.tries .btn{font-weight:500;text-align:left}.tries .btn[aria-pressed=true]{border-color:var(--edge);background:var(--sel);box-shadow:inset 0 0 0 1px var(--edge)}
+.note{border-radius:8px;padding:10px 14px;background:var(--sel);margin:0;max-width:none}.note.trap{background:var(--warnbg)}.note.trap b{color:var(--warn)}
+.note.err{background:var(--errbg)}.note.err b{color:var(--err)}
+.made{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-top:14px;max-width:1000px}.duo{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}.duo>div{min-width:0}.duo small{display:block;color:var(--muted);font-weight:600;margin-bottom:4px}
+.duo pre,.src{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px;font-size:13px}
+.draw{display:grid;grid-template-columns:minmax(0,440px) minmax(0,1fr);gap:16px;align-items:start}.draw canvas{width:100%;height:auto;border-radius:6px;background:#0a0f1b;display:block}
+.draw input{width:100%;min-height:36px;accent-color:var(--red)}
+.nums{border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}.nums td,.nums th{padding:4px 14px 4px 0;text-align:right;border-bottom:1px solid var(--line)}.nums :first-child{text-align:left}
+.libs{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}.libs h3{margin-top:8px}.libs .box>summary b{font-family:var(--mono);font-weight:600}.libs .box>summary span{font-weight:400;color:var(--muted);font-size:15px}
+.addlib{display:flex;gap:8px;flex-wrap:wrap}.addlib input{font:16px var(--mono);color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;flex:1 1 180px;min-width:0}
+@media (max-width:860px){.lesson{grid-template-columns:minmax(0,1fr);gap:12px}.right{display:contents}.right>.box{order:-1;margin:0 -14px;border-radius:0;border-width:1px 0}.right>.box:first-child{position:sticky;top:0;z-index:5}.right>.outbox{margin-top:-13px}
+  .right .shot img{max-height:36dvh}.none{min-height:0;padding:8px}.outbox .out{max-height:26dvh}.right .cap{display:none}.right .steps{padding-bottom:8px}main{padding-top:12px}.duo,.draw{grid-template-columns:minmax(0,1fr)}h2{font-size:21px}}
+@media (max-height:520px){.right,.right>.box:first-child{position:static}}
+</style>
+<link rel="stylesheet" href="barra.css?v=1">
+</head>
+<body>
+<header><div class="t"><h1>🐍 How the graphs are made</h1><div class="sub">Python and graph design with data from Tolima · in trial</div></div><a class="btn" href="index.html">← Tablero</a></header>
+<nav id="tabs" aria-label="Sections"></nav>
+<main id="main"><p>Opening the lessons…</p></main>
+<script src="visualizacion-datos.js?v=4"></script>
+<script src="visualizacion-dibujos.js?v=5"></script>
+<script src="taller-librerias.js?v=2"></script>
+<script src="taller.js?v=2"></script>
+</body>
+</html>

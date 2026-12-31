@@ -1,0 +1,41 @@
+name: Actualizar empleos
+# Every 6 hours (Remotive asks for at most 4 readings a day): reads the open vacancies of the Servicio Público de Empleo
+# (Tolima + telework), TrabajoHumanitario.org and remote job boards, and publishes empleos.json on the branch datos-empleos
+# (one commit, replaced each time). The 💼 Empleo tab of convocatorias.html reads it. Only public listings: what each person
+# looks for stays in Supabase (supabase/empleo.sql) and is matched in the browser.
+# Optional repository secret RELIEFWEB_APPNAME (name approved by ReliefWeb): adds ReliefWeb.
+on:
+  schedule:
+    - cron: "17 4,10,16,22 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/empleos.yml
+      - tools/empleos.py
+permissions:
+  contents: write
+concurrency:
+  group: empleos
+  cancel-in-progress: false
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Leer las vacantes
+        env:
+          RELIEFWEB_APPNAME: ${{ secrets.RELIEFWEB_APPNAME }}
+        run: |
+          mkdir -p /tmp/pub
+          git fetch -q --depth 1 origin datos-empleos && git show FETCH_HEAD:empleos.json > /tmp/antes.json || rm -f /tmp/antes.json
+          python3 tools/empleos.py /tmp/pub/empleos.json /tmp/antes.json
+      - name: Publicar en la rama datos-empleos
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          cd /tmp/pub && git init -q -b datos-empleos && git add empleos.json
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Vacantes $(date -u +%FT%RZ)"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" datos-empleos

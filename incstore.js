@@ -34,8 +34,8 @@ const INC_MAX_MB = 50;
 // Pages and layers still in trial, each with its own switch in 🔑 Permisos (public.acceso_paginas, supabase/permisos.sql): only the main
 // administrator has them until they are turned on for an account (Jack 2026-12-24). A new trial page = one key here, one in permisos.sql
 // (permisos_cambiar), one line in permisos.html, its menu button (index.html, EN_PRUEBA) and acceso.js in the page.
-const INC_EN_PRUEBA = new Set(["simulacion", "aguas", "nino", "machin", "sismos", "ubicar", "pronosticos", "calor", "vivo", "ortofotos", "lluvia"]);
-const INC_VERSION = 42;   // bump with each change to the incident pages, so phones load the new page instead of a cached copy   // Supabase free plan: 50 MB per file
+const INC_EN_PRUEBA = new Set(["simulacion", "aguas", "nino", "machin", "sismos", "ubicar", "pronosticos", "calor", "vivo", "ortofotos", "lluvia", "situacion", "datos"]);
+const INC_VERSION = 44;   // bump with each change to the incident pages, so phones load the new page instead of a cached copy   // Supabase free plan: 50 MB per file
 
 // Common interface (both stores):
 //   remote, ready(), user(), handle(), setHandle(name), signIn(email, pw), signOut(), onAuth(fn), sendAlert({title, body, url, tag}), smsInfo(), sendSms({texto, prueba}), smsStatus(jobId)
@@ -60,9 +60,16 @@ const INC_FRANJAS = {manana:{t:"Mañana (AM)", h:"09:00"}, tarde:{t:"Tarde (PM)"
 const INC_TIPO_EMOJI = {inundacion:"🌊", avenida:"🌊", deslizamiento:"⛰️", vendaval:"🌪️", incendio:"🔥", incendio_estructural:"🏚️", colapso:"🏚️", volcan:"🌋",
   sismo:"🫨", accidente:"🚗", desaparecido:"🔎", conflicto:"⚠️", otro:"❗"};
 const IncUtil = {
+  // "Carmen de Apicalá" → "carmen-de-apicala" (addresses of the preview pages, tools/eventos_vista.mjs)
+  slug: s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""),
   // emoji for the event type and status (WhatsApp message, ficha)
   tipoEmoji: t => INC_TIPO_EMOJI[t] || "❗",
   estadoEmoji: e => ({activo:"🔴", controlado:"🟠", cerrado:"⚪", atencion:"🟡"})[e] || "🔴",
+  // short text of what happened, for the WhatsApp message and its preview: without links, and in pasted radio reports only the account itself
+  resumen: (inc, n = 280) => {
+    let t = String(inc?.descripcion || ""); const m = /DESARROLLO DE (?:LA )?ATENCI[ÓO]N[^:]*:([\s\S]*)/i.exec(t); if (m && m[1].trim()) t = m[1];
+    t = t.replace(/\n\s*(Radio ?Operador|Estado \(Activo)[\s\S]*$/i, "").replace(/https?:\/\/\S+/g, "").replace(/\s+/g, " ").trim();
+    return t.length > n ? t.slice(0, n).replace(/\s+\S*$/, "") + "…" : t; },
   // date of the event, day before month: "07/12/2026 14:30", or "07/12/2026 · Tarde (PM)" when only the part of the day is known.
   // fecha is "YYYY-MM-DDTHH:MM" in Colombia time; anio:false leaves out the year
   fechaEv: (inc, anio = true) => { const f = String(inc?.fecha || ""); if (!f) return "";
@@ -93,6 +100,9 @@ const IncUtil = {
   // "Respuesta Cruz Roja: Sí — …" line, or "" when not answered
   respCR: inc => inc?.respcr === "si" ? "Respuesta Cruz Roja: Sí" + (inc.respcrdesc ? " — " + inc.respcrdesc : "") : inc?.respcr === "no" ? "Respuesta Cruz Roja: No" : "",
   esc: s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])),
+  // escaped text with its web addresses as links
+  conEnlaces: s => String(s ?? "").split(/(https?:\/\/[^\s<>"]*[^\s<>".,;:!?)\]])/i).map((x, i) => i % 2
+    ? `<a href="${IncUtil.esc(x)}" target="_blank" rel="noopener">${IncUtil.esc(x.length > 60 ? IncUtil.sitio(x) + "/…" : x)}</a>` : IncUtil.esc(x)).join(""),
   // "hace 5 min", "hace 3 h", else a Colombian date and time
   ago: iso => { if (!iso) return ""; const d = new Date(iso), s = (Date.now() - d) / 1000;
     if (s < 60) return "hace un momento"; if (s < 3600) return `hace ${Math.round(s / 60)} min`;

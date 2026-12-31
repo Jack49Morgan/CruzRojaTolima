@@ -1,0 +1,35 @@
+name: Actualizar datos de Visualización (CHIRPS, ERA5-Land, IDEAM)
+# CHIRPS v3 publishes the final daily rain of a month around the third week of the next month; ERA5-Land runs about a week behind. The IDEAM stations come from datos.gov.co.
+# The ↻ Actualizar datos button of visualizacion.html starts it too (supabase/functions/actualizar-datos).
+# Only the current year is read again (and the last one until March); the older years come from the files already in the repo.
+on:
+  schedule:
+    - cron: "17 10 4,20,25 * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: visualizacion
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install --no-cache-dir numpy==2.5.3 rasterio==1.5.2 xarray==2026.12.0 h5netcdf==1.9.0 h5py==3.16.0 omfiles==1.2.0 fsspec==2026.9.0 s3fs==2026.9.0 requests==2.34.2
+      # each source may fail on its own (site down); the other one still updates and the published days stay
+      - run: python3 tools/visualizacion_datos.py lluvia
+        continue-on-error: true
+      - run: python3 tools/visualizacion_datos.py temp
+        continue-on-error: true
+      - run: python3 tools/visualizacion_datos.py ideam
+        continue-on-error: true
+      - run: python3 tools/visualizacion_datos.py arma
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/visualizacion
+          git diff --cached --quiet || (git commit -m "Actualizar datos de Visualización (CHIRPS, ERA5-Land y estaciones)" && git pull --rebase && git push)

@@ -9,7 +9,8 @@
 <title>🚨 Alerta Nuevo Evento</title>
 <meta property="og:title" content="🚨 Alerta Nuevo Evento">
 <meta property="og:description" content="Cruz Roja Colombiana · Seccional Tolima · Seguimiento del evento">
-<meta property="og:image" content="https://jack49morgan.github.io/CruzRojaTolima/icon-512.png">
+<meta property="og:image" content="https://jack49morgan.github.io/CruzRojaTolima/tarjetas/otro.jpg">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="theme-color" content="#c8102e">
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -22,7 +23,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://unpkg.com/shpjs@4.0.4/dist/shp.min.js"></script>
 <script src="vendor/supabase-2.118.0.min.js"></script>
-<script src="incstore.js?v=46"></script>
+<script src="incstore.js?v=50"></script>
 <script src="wa.js?v=1"></script>
 <script src="voluntario-cr.js?v=2"></script>
 <script src="incexport.js?v=42"></script>
@@ -154,6 +155,11 @@ label.chk{display:flex;gap:8px;align-items:flex-start;font-size:14px}
   .thumb:has(video)::after{content:"▶";position:absolute;inset:0;display:grid;place-items:center;font-size:22px;color:#555}
 }
 #uf textarea{min-height:110px}
+.pegar{border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.pegar>summary{cursor:pointer;font-weight:600;color:var(--navy)}
+.pegar[open]>summary{margin-bottom:8px}
+.pegar .hint{margin-top:6px}
+.tl .txt a{color:var(--navy)}
 /* iOS/iPadOS 26+ pinta una franja difuminada bajo la barra de estado en apps de pantalla de inicio: bajar los controles */
 .ios-app .wrap{padding-top:max(calc(env(safe-area-inset-top) + 22px),64px)}
 #volcrbox{margin-top:10px}#volcrbox .vlab{display:block;font-size:13px;font-weight:600;margin-bottom:4px}
@@ -203,6 +209,9 @@ label.chk{display:flex;gap:8px;align-items:flex-start;font-size:14px}
     </div>
     <form class="card" id="uf" novalidate>
       <b>Nueva actualización</b>
+      <details class="pegar" id="upegar"><summary>🔗 Pegar enlace de una noticia o publicación</summary>
+        <div class="sel"><label><span>Noticia, X, Facebook o Instagram</span><input type="url" inputmode="url" autocomplete="off" placeholder="https://…"></label><button type="button" class="btn navy" style="color:#fff">Traer</button></div>
+        <div class="hint">Trae el título, el texto, la fecha y las fotos con su fuente a esta actualización. Revise y corrija antes de publicar.</div><span class="msg" role="status"></span></details>
       <label><span>¿Qué hay de nuevo?</span><textarea name="texto" maxlength="4000" placeholder="Ej.: El río bajó 40 cm. 12 familias evacuadas al coliseo. Llegaron 2 vehículos de la Defensa Civil."></textarea></label>
       <div class="row">
         <label><span>Estado del evento</span><select name="estado"><option value="">Sin cambio</option></select></label>
@@ -231,6 +240,9 @@ label.chk{display:flex;gap:8px;align-items:flex-start;font-size:14px}
     <fieldset>
       <legend>Datos del evento</legend>
       <label class="chk practbox" id="practbox" hidden><input type="checkbox" name="practica"> <span>🧪 <b>Evento de práctica (simulacro)</b><br><span class="hint">Solo lo ve el equipo con sesión iniciada: no aparece en la vista pública y no envía alertas. Solo administradores.</span></span></label>
+      <details class="pegar" id="fpegar"><summary>🔗 Pegar enlace de una noticia o publicación</summary>
+        <div class="sel"><label><span>Noticia, X, Facebook o Instagram</span><input type="url" inputmode="url" autocomplete="off" placeholder="https://…"></label><button type="button" class="btn navy" style="color:#fff">Traer</button></div>
+        <div class="hint">Llena el título, la descripción, la fuente y las fotos con lo que dice la publicación. La fecha, el municipio y el tipo de evento los elige usted.</div><span class="msg" role="status"></span></details>
       <div class="row">
         <label class="req"><span>Tipo de evento</span><select name="tipo" required></select></label>
         <label class="req"><span>Estado</span><select name="estado" required></select></label>
@@ -599,6 +611,64 @@ for (const [zone, fn] of [["#bdrop", takeBoundary], ["#mdrop", fl => { takeFiles
 
 // ---- follow-up: summary, timeline and the quick update form
 let cur = null;
+// ---- 🔗 Pegar enlace: the function enlace-publicacion (also used by Monitoreo de incendios) reads the post or news page and
+// copies its photos to the public bucket "enlaces". Here the text goes into the form, to be checked before saving, and the
+// photos become normal attachments (private, like the team's own), so the public copies are deleted.
+const PEGAR_MAX = 1200;   // characters of the article kept; the link leads to the rest
+async function leerEnlace(url){
+  const {data, error} = await IncStore.client.functions.invoke("enlace-publicacion", {body:{url}});
+  if (error) { let m = error.message; try { m = (await error.context.json()).error || m; } catch {} throw new Error(m); }
+  if (data?.error) throw new Error(data.error);
+  return data;
+}
+async function fotosEnlace(p){
+  const urls = (p.fotos || []).slice(0, 4), out = [];
+  await Promise.all(urls.map(async (u, i) => { try { const r = await fetch(u); if (!r.ok) return; const b = await r.blob();
+    if (/^image\//.test(b.type)) out[i] = new File([b], `Foto ${p.fuente || "enlace"} ${i + 1}.${b.type.split("/")[1].replace("jpeg", "jpg")}`, {type:b.type}); } catch {} }));
+  const rutas = urls.filter((u, i) => out[i]).map(u => u.split("/object/public/enlaces/")[1]).filter(Boolean).map(decodeURIComponent);
+  if (rutas.length) IncStore.client.storage.from("enlaces").remove(rutas).catch(() => {});
+  return out.filter(Boolean);
+}
+// "📰 Fuente · autor · fecha", title, text and link
+function textoEnlace(p, conTitulo){
+  const tit = (p.titulo || "").trim(), t = (p.texto || "").trim();
+  const autor = (p.autor || "").trim(), sinAutor = !autor || tit.startsWith(autor) || autor === p.fuente;   // pages without an author return their title
+  const cuerpo = t.length > PEGAR_MAX ? t.slice(0, PEGAR_MAX).replace(/\s+\S*$/, "") + "…" : t;
+  return ["📰 " + [p.fuente, sinAutor ? "" : autor, p.fecha ? IncUtil.dma(p.fecha) : ""].filter(Boolean).join(" · "),
+    conTitulo && !t.startsWith(tit) ? tit : "", cuerpo, p.url].filter(Boolean).join("\n");
+}
+function pegarEnlace(box, usar){
+  const inp = box.querySelector("input"), btn = box.querySelector("button"), msg = box.querySelector(".msg");
+  const traer = async () => {
+    let url = inp.value.trim(); if (url && !/^https?:\/\//i.test(url)) url = "https://" + url;
+    try { if (!/\./.test(new URL(url).hostname)) throw 0; } catch { return setMsg(msg, "Pegue el enlace completo (https://…).", "bad"); }
+    const ev = cur?.id; btn.disabled = true; setMsg(msg, "Leyendo la publicación…");
+    let p, fotos = [], falla = "";
+    try { p = await leerEnlace(url); fotos = await fotosEnlace(p); }
+    catch (e) { falla = e.message || String(e); p = {url, fuente:IncUtil.sitio(url)}; }
+    btn.disabled = false;
+    if (cur?.id !== ev) return setMsg(msg, "");   // another event was opened meanwhile
+    if (!/^https?:\/\//i.test(p.url || "")) p.url = url;
+    usar(p, fotos); inp.value = "";
+    setMsg(msg, falla ? `No se pudo leer la publicación (${falla}). Quedó solo el enlace: escriba usted el resumen.`
+      : `Listo${fotos.length ? `, con ${fotos.length} foto${fotos.length === 1 ? "" : "s"}` : ", sin fotos"}. Revise el texto antes de guardar.`, falla ? "bad" : "ok");
+  };
+  btn.onclick = traer;
+  inp.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); if (!btn.disabled) traer(); } });
+}
+const sumarTexto = (el, t) => { el.value = [el.value.trim(), t].filter(Boolean).join("\n\n").slice(0, 4000); el.dispatchEvent(new Event("input")); };
+pegarEnlace($("#upegar"), (p, fotos) => {
+  sumarTexto(uf.texto, textoEnlace(p, true));
+  if (fotos.length) { takeFiles(fotos, umedia, $("#ummsg")); drawUThumbs(); }
+});
+pegarEnlace($("#fpegar"), (p, fotos) => {
+  // on Facebook and Instagram the page title is the account's name, not a headline
+  const titular = /^(Facebook|Instagram)$/.test(p.fuente) ? "" : (p.titulo || "").trim(), usa = titular && !f.titulo.value.trim();
+  if (usa) f.titulo.value = titular.slice(0, 120);
+  sumarTexto(f.descripcion, textoEnlace(p, !usa));
+  f.noticias.value = [...new Set([...noticiasForm(), p.url])].join("\n");
+  if (fotos.length) { takeFiles(fotos, media, $("#mmsg")); drawThumbs(); }
+});
 const draftKey = () => "sat-tolima-borrador-" + cur?.id;
 function drawSummary(){
   const [tname] = INC_TIPOS[cur.tipo] || INC_TIPOS.otro;
@@ -618,7 +688,9 @@ function drawSummary(){
     ${IncStore.remote && IncStore.user() ? `<button type="button" class="btn" id="m3dbtn">🧊 Modelos 3D</button>` : ""}
     ${IncStore.remote && IncStore.user() && !cur.practica ? `<button type="button" class="btn red" id="alertsum">📣 Enviar como alerta</button>` : ""}
     ${!IncStore.remote || IncStore.user() ? `<span class="delrow"><button type="button" class="btn danger" id="delsum">Eliminar evento</button> <span class="msg" id="dmsg" role="status"></span></span>` : ""}</div>
+    <div class="hint" id="vistamsg" hidden>🖼️ La miniatura de WhatsApp con el mapa y los detalles se publica unos minutos después de registrar. Mientras tanto, el enlace muestra el tipo y el municipio.</div>
     <div class="printnote"></div>`;
+  verVista();
   if ($("#alertsum")) $("#alertsum").onclick = () => openAlertBox();
   if ($("#m3dbtn")) $("#m3dbtn").onclick = () => goModels(true);
   const b = $("#delsum"); if (b) b.onclick = () => delEvent(b, "Eliminar evento", $("#dmsg"), true);
@@ -633,7 +705,7 @@ function drawSummary(){
   $("#sum .backtop").addEventListener("click", toBoard);
   if ($("#sharebtn")) $("#sharebtn").onclick = () => compartirConFoto();
   if (navigator.canShare) prepararFoto();
-  if ($("#copybtn")) $("#copybtn").onclick = async () => { try { await navigator.clipboard.writeText(pubLink()); $("#copybtn").textContent = "Enlace copiado"; } catch { prompt("Copie el enlace:", pubLink()); } };
+  if ($("#copybtn")) $("#copybtn").onclick = async () => { try { await navigator.clipboard.writeText(shareLink()); $("#copybtn").textContent = "Enlace copiado"; } catch { prompt("Copie el enlace:", shareLink()); } };
 }
 // "📣 Enviar como alerta" checkboxes on the event and update forms: after saving, the alert box opens
 // prefilled (title, place, status, the new update) so the message can be checked and sent
@@ -661,11 +733,31 @@ function openAlertBox(note = ""){
 }
 // sharing: the public follow-up link (readable without signing in) plus a one-line summary
 const pubLink = () => location.origin + location.pathname + "?id=" + encodeURIComponent(cur.id);
+// the link that is shared: a small page with the event's title, details and map card, which WhatsApp shows as the preview and which
+// opens this one (tools/eventos_vista.mjs). It is published a few minutes after registering; until then, the page of its type and municipio
+let vistaLista = null, vistaT = 0;
+const enSitio = () => IncStore.remote && !/^(localhost|127\.|\[)/.test(location.hostname);
+function shareLink(){
+  if (!enSitio()) return pubLink();
+  const b = new URL("e/", location.href).href.split("?")[0], q = "?id=" + encodeURIComponent(cur.id);
+  if (cur.practica) return b + "practica/" + q;
+  if (vistaLista === cur.id) return b + encodeURIComponent(cur.id) + "/";
+  return b + (INC_TIPOS[cur.tipo] ? cur.tipo : "otro") + "/" + (MUNS.includes(cur.municipio) ? IncUtil.slug(cur.municipio) + "/" : "") + q;
+}
+async function verVista(n = 0){
+  clearTimeout(vistaT); const id = cur?.id; if (!id || cur.practica || vistaLista === id || !enSitio()) return;
+  let ok = false; try { ok = (await fetch("e/" + encodeURIComponent(id) + "/", {method:"HEAD", cache:"no-store"})).ok; } catch {}
+  if (cur?.id !== id) return;
+  if (ok) { vistaLista = id; if ($("#wabtn")) $("#wabtn").href = waLink(); if ($("#vistamsg")) $("#vistamsg").hidden = true; return; }
+  if ($("#vistamsg")) $("#vistamsg").hidden = !IncStore.user();
+  if (n < 20) vistaT = setTimeout(() => verVista(n + 1), 30000);
+}
 function shareText(){
   const [tname] = INC_TIPOS[cur.tipo] || INC_TIPOS.otro, P = cur.personal_cr || (cur.voluntarios_cr || []).map(nombre => ({rol:"Voluntario", nombre})), V = cur.vehiculos_cr || [];
   const L = [cur.practica ? "🧪 *PRÁCTICA / SIMULACRO (no es real)*" : "", "🚨 *Alerta Nuevo Evento*", `*${cur.titulo}*`,
     `${IncUtil.tipoEmoji(cur.tipo)} ${tname}`, `📍 ${cur.municipio}${cur.lugar ? " · " + cur.lugar : ""}`, `📅 Fecha: ${IncUtil.fechaEv(cur)}`,
     `${IncUtil.estadoEmoji(cur.estado)} Estado: ${INC_ESTADOS[cur.estado] || cur.estado}`, ...IncUtil.afectLineas(cur),
+    IncUtil.resumen(cur) ? `📝 ${IncUtil.resumen(cur)}` : "",
     cur.respcr === "si" ? `⛑️ Respuesta Cruz Roja: Sí${P.length ? ` · ${P.length} persona${P.length === 1 ? "" : "s"}` : ""}${V.length ? ` · ${V.map(v => (VEHEMO[v.clase] || (/ambulan/i.test(v.nombre) ? "🚑" : "🚙")) + " " + v.nombre).join(", ")}` : ""}` : "",
     ...IncUtil.noticias(cur).slice(0, 2).map(u => `📰 Fuente: ${u}`),
     IncUtil.registra(cur) ? `✍️ Registrado por: ${IncUtil.registra(cur)}` : "", "🔗 Seguimiento en línea:"];
@@ -678,13 +770,13 @@ function prepararFoto(){ const id = cur?.id; if (!id || !navigator.canShare) ret
   return fotoShare = IncStore.media(id).then(async l => { const m = l.find(x => /^image\//.test(x.type || "") || /\.(jpe?g|png|webp)$/i.test(x.name || ""));
     if (!m) return null; const b = await (await fetch(m.url)).blob(); return new File([b], "evento.jpg", {type:b.type || "image/jpeg"}); }).catch(() => null); }
 async function compartirConFoto(){
-  const text = shareText() + " " + pubLink();
+  const text = shareText() + " " + shareLink();
   let files = [];
   try { const f = await (fotoShare || prepararFoto()); if (f && navigator.canShare?.({files:[f], text})) files = [f]; } catch {}
   try { await navigator.share(files.length ? {files, text} : {title:"🚨 Alerta Nuevo Evento", text}); }
   catch (e) { if (e.name !== "AbortError") open(waLink(), "_blank", "noopener"); }
 }
-const waLink = () => "https://wa.me/?text=" + encodeURIComponent(shareText() + " " + pubLink());
+const waLink = () => "https://wa.me/?text=" + encodeURIComponent(shareText() + " " + shareLink());
 // "Guardar en PDF": the browser's print dialog, where "Guardar como PDF" is a destination (on iPhone: Compartir > Imprimir > Compartir > Guardar en Archivos)
 async function savePdf(){
   if (!cur) return;
@@ -708,9 +800,9 @@ async function drawTimeline(medP, updP){
       <div class="meta"><b style="color:var(--red)">${esc(IncUtil.hora(u.creado))}</b> · ${esc(IncUtil.ago(u.creado))}${u.autor ? " · " + esc(IncUtil.autor(u.autor)) : ""}
         <button type="button" class="linkbtn" data-delu="${esc(u.id)}">${delu === u.id ? "Toque otra vez para borrar" : "Borrar"}</button></div>
       ${u.estado || u.afectados ? `<div style="margin-top:3px">${u.estado ? `<span class="chip st-${esc(u.estado)}">${esc(INC_ESTADOS[u.estado] || u.estado)}</span>` : ""}${u.afectados ? `<span class="chip af">${esc(IncUtil.afect(u.afectados))}</span>` : ""}</div>` : ""}
-      ${u.texto ? `<p class="txt">${esc(u.texto)}</p>` : ""}${thumbs(byUpd[u.id])}</li>`);
+      ${u.texto ? `<p class="txt">${IncUtil.conEnlaces(u.texto)}</p>` : ""}${thumbs(byUpd[u.id])}</li>`);
   items.push(`<li class="reg"><div class="meta">${esc(IncUtil.when(cur.creado))}${cur.autor ? " · " + esc(IncUtil.autor(cur.autor)) : ""}</div>
-    <p class="txt"><b>Evento registrado.</b>${cur.descripcion ? " " + esc(cur.descripcion) : ""}</p>${thumbs(med.filter(m => !m.updId))}</li>`);
+    <p class="txt"><b>Evento registrado.</b>${cur.descripcion ? " " + IncUtil.conEnlaces(cur.descripcion) : ""}</p>${thumbs(med.filter(m => !m.updId))}</li>`);
   $("#tl").innerHTML = items.join("");
   lastUps = ups;
 }
@@ -731,7 +823,7 @@ uf.addEventListener("submit", async e => {
   try {
     await IncStore.addUpdate(cur.id, {texto, estado, afectados:Object.keys(af).length ? af : null},
       umedia.map(({id, name, type, blob}) => ({id, name, type, blob})));
-    umedia.forEach(m => URL.revokeObjectURL(m.url)); umedia = []; drawUThumbs(); setMsg($("#ummsg"), "");
+    umedia.forEach(m => URL.revokeObjectURL(m.url)); umedia = []; drawUThumbs(); setMsg($("#ummsg"), ""); setMsg($("#upegar .msg"), "");
     uf.reset(); $("#ufaf").open = false; try { localStorage.removeItem(draftKey()); } catch {}
     await refreshCur(); alertAfterSave($("#ualert"), wantAlert);
     f.estado.value = INC_ESTADO_OPT(cur.estado); for (const k of INC_AFECT_KEYS) f[k].value = cur.afectados?.[k] ?? "";
@@ -820,7 +912,7 @@ async function load(id, pre){
   medP?.catch(() => {}); updP?.catch(() => {});
   cur = id ? (pre || await IncStore.get(id)) : null;
   f.reset(); uf.reset(); delu = null; $("#volcr").innerHTML = ""; vehSel = []; pintarVehCR(); volCuenta();
-  for (const el of ["#smsg", "#mmsg", "#bmsg", "#umsg", "#ummsg"]) setMsg($(el), "");
+  for (const el of ["#smsg", "#mmsg", "#bmsg", "#umsg", "#ummsg", "#upegar .msg", "#fpegar .msg"]) setMsg($(el), "");
   if (cur) {
     for (const k of ["tipo", "estado", "titulo", "municipio", "descripcion", "acciones"]) f[k].value = cur[k] ?? "";
     f.fecha.value = String(cur.fecha || "").slice(0, 10); f.franja.value = INC_FRANJAS[cur.franja] ? cur.franja : "";
