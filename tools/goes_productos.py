@@ -19,6 +19,8 @@ decodes back to physical values with the scale in index.json:  value = b + (byte
   tpw   Total precipitable water, ABI-L2-TPWF, 10 km, clear sky only (mm)
   cape  CAPE, ABI-L2-DSIF, 10 km, clear sky only (J/kg)
   li    Lifted index, ABI-L2-DSIF (K)
+  dsr   Sunlight reaching the ground (downward shortwave radiation at the surface), ABI-L2-DSRF, 2 km, every 10 min, by day only (W/m²):
+        the layer "Radiación solar" of the tablero and the ☀️ Sol of the 3D views (sol3d.js)
   lst   Land surface temperature, ABI-L2-LSTF, 10 km, hourly, clear sky only (K)
 plus GLM lightning flashes (GLM-L2-LCFA, 20 s files) in each 10-minute frame, as points in index.json.
 
@@ -52,6 +54,7 @@ ENC = {   # value = b + (byte - 1) * a
     "tpw": {"a": 1 / 3, "b": 0, "u": "mm"},
     "cape": {"a": 20, "b": 0, "u": "J/kg"},
     "li": {"a": 0.2, "b": -20, "u": "K"},
+    "dsr": {"a": 5, "b": 0, "u": "W/m²"},   # up to 1270
     "lst": {"a": 0.5, "b": 250, "u": "K"},
 }
 # product -> (S3 folder, variable, extra file-name filter)
@@ -68,11 +71,12 @@ SRC = {
     "tpw": ("ABI-L2-TPWF", "TPW", ""),
     "cape": ("ABI-L2-DSIF", "CAPE", ""),
     "li": ("ABI-L2-DSIF", "LI", ""),
+    "dsr": ("ABI-L2-DSRF", "DSR", ""),
     "lst": ("ABI-L2-LSTF", "LST", ""),
 }
 OTRO_BUCKET = {"rr2": "https://noaa-enterprise-rainrate-pds.s3.amazonaws.com"}   # products outside the satellite's own bucket
-LIVE_PRODUCTS = ["tb", "w8", "w9", "w10", "ht", "ht2", "rr2", "ph", "tpw", "cape", "li"]   # no "rr": RRQPE retired on AWS (Nov 2026)
-BACKFILL = ["ht2", "rr2"]   # products added later: also read for the frames already kept, once each, so the 24 h replay is complete soon
+LIVE_PRODUCTS = ["tb", "w8", "w9", "w10", "ht", "ht2", "rr2", "ph", "tpw", "cape", "li", "dsr"]   # no "rr": RRQPE retired on AWS (Nov 2026)
+BACKFILL = ["ht2", "rr2", "dsr"]   # products added later: also read for the frames already kept, once each, so the 24 h replay is complete soon
 KEEP_H = float(os.environ.get("GOES_KEEP_H", "24"))   # Jack 2026-12-20: GOES over a 24 h period
 NEW_MAX = int(os.environ.get("GOES_NEW_MAX", "18"))
 LST_KEEP_H = 24
@@ -134,7 +138,15 @@ def fkey(t):
     return f"{t:%Y%m%dT%H%M}"
 
 
+def de_dia(t):
+    """Can there be sunlight in the box? 05:30 to 18:40 in Colombia (UTC-5) covers sunrise and sunset all year."""
+    m = ((t.hour - 5) % 24) * 60 + t.minute
+    return 330 <= m <= 1120
+
+
 def find_key(bucket, prod, t):
+    if prod == "dsr" and not de_dia(t):   # no need to read 30 MB to find the night
+        return None
     folder, _, filt = SRC[prod]
     for k in listar(bucket, folder, t):
         if k.endswith(".nc") and filt in k and frame_of(key_time(k)) == t:
@@ -182,10 +194,10 @@ def read_field(data, var, lat=GRID_LAT, lon=GRID_LON):
         v = d[var]
         v.set_auto_maskandscale(True)
         a = np.ma.filled(v[r0:r1, c0:c1].astype("f8"), np.nan)
-        if "DQF" in d.variables and var in ("HT", "Phase", "LST", "CMI", "RRQPE"):
+        if "DQF" in d.variables and var in ("HT", "Phase", "LST", "CMI", "RRQPE", "DSR"):
             q = np.ma.filled(d["DQF"][r0:r1, c0:c1], 255)
             # keep good data (0); ACHA/LST also flag 1 = degraded/marginal, still useful over the mountains
-            a[q > (0 if var in ("CMI", "RRQPE") else 1)] = np.nan
+            a[q > (0 if var in ("CMI", "RRQPE", "DSR") else 1)] = np.nan
         elif "DQF_Overall" in d.variables:
             q = np.ma.filled(d["DQF_Overall"][r0:r1, c0:c1], 255)
             a[q > 1] = np.nan
@@ -284,7 +296,7 @@ def live(out):
             nuevos += 1
         fr = frames.get(key, {"t": key, "p": [], "r": None})
         old = now - t > timedelta(minutes=40)
-        relleno = [p for p in BACKFILL if old and key in frames and p not in fr["p"] and p not in fr.get("rev", [])]
+        relleno = [p for p in BACKFILL if (p != "dsr" or de_dia(t)) and old and key in frames and p not in fr["p"] and p not in fr.get("rev", [])]
         if relleno and nuevos < NEW_MAX:
             nuevos += 1
             for p in relleno:
@@ -294,7 +306,7 @@ def live(out):
                     fr.setdefault("rev", []).append(p)   # looked for once: not in the bucket = not asked again
                 except Exception as e:  # noqa: BLE001
                     print(f"{p} {key}: {e}", file=sys.stderr)
-        todo = [p for p in LIVE_PRODUCTS if p not in fr["p"] and not (p == "rr" and fr.get("sinrr"))]
+        todo = [p for p in LIVE_PRODUCTS if p not in fr["p"] and (p != "dsr" or de_dia(t)) and not (p == "rr" and fr.get("sinrr"))]
         if (not todo or old and fr["p"]) and fr["r"] is not None:
             continue
         for p in todo:

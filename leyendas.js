@@ -63,6 +63,8 @@ const Leyendas = (() => {
     mo.observe(dock, {childList:true});
     revisar();
     map.on("resize", () => ajustar());
+    // on a phone the column would cover the text of an open popup (and its ✕): it steps aside until the popup is closed
+    map.on("popupopen popupclose", e => { dock.hidden = e.type === "popupopen" && map.getSize().x < 600; });
   }
 
   // cards for the layers without a legend of their own; capas = [[id, layer], ...]
@@ -105,7 +107,7 @@ const Leyendas = (() => {
 
   const css = document.createElement("style");
   css.textContent = `.leydock{display:flex;flex-direction:column;align-items:flex-end;gap:6px;overflow-y:auto;overflow-x:hidden;pointer-events:none!important;scrollbar-width:thin;padding:1px 1px 6px 6px}
-.leydock:empty{display:none}
+.leydock:empty,.leydock[hidden]{display:none}
 .leydock>*{float:none!important;clear:none!important;margin:0!important;flex:none;pointer-events:auto}
 .leydock .maplegend{position:relative}.leydock .maplegend .hd{padding-right:20px}
 .leydock .maplegend.min,.leybase.min{padding:5px 9px}

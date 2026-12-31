@@ -27,7 +27,7 @@ const LS = (k, v) => { try { if (v === undefined) return localStorage.getItem(k)
 
 let mlP = null, m = null, el = null, O = null, cuen = null, timer = 0, sigs = {}, base = "topo", IG = null, pop = null, mks = [], pluv = null;
 // tablets and phones (touch, no mouse) have far less memory: smaller pictures and fewer kept (Jack 2026-12-22: the iPad page restarted)
-const LIGERO = navigator.maxTouchPoints > 0 && matchMedia("(hover: none)").matches;
+const LIGERO = navigator.maxTouchPoints > 0 && (matchMedia("(hover: none)").matches || /iPad|iPhone|Macintosh/.test(navigator.userAgent));
 const DEM_Z = 11;   // relief detail up to zoom 11 (~75 m): enough for this view, and the terrain stops reshaping once loaded
 const EXAG = 1;   // relief always at true height (Jack 2026-12-20: no exaggeration slider)
 const loadML = () => mlP ||= new Promise((ok, ko) => {
@@ -384,6 +384,8 @@ async function open(opts){
     m.addControl(new maplibregl.NavigationControl({visualizePitch:true}), "top-right");
     m.addControl(new maplibregl.ScaleControl({unit:"metric"}), "bottom-right");
     m.on("click", clic);
+    // the tablet or the computer reset its graphics: MapLibre cannot bring back our layers, and the view would stay black
+    m.on("webglcontextlost", () => { const b = el.querySelector(".l3i"), r = document.createElement("button"); r.type = "button"; r.textContent = "Volver a cargar"; r.onclick = () => location.reload(); b.textContent = "El equipo reinició los gráficos de la vista 3D. "; b.append(r); b.hidden = false; });
     m.on("mousemove", e => { const on = estEn(e.point) || munEn(e.lngLat); m.getCanvas().style.cursor = on ? "pointer" : ""; });
     await new Promise(ok => m.style?._loaded ? ok() : m.once("style.load", ok));
     fino(); mosaico(); m.on("moveend", detalle);

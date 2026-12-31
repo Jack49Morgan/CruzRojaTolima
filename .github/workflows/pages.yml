@@ -7,7 +7,7 @@ on:
     branches: [main]
   # the data jobs commit with the workflow token, which does not start other workflows, so redeploy after them
   workflow_run:
-    workflows: ["Actualizar embalses (XM)", "Actualizar imágenes satelitales de emergencia (Vantor, Planet)", "Actualizar alertas CAP (IDEAM)", "Actualizar convocatorias", "Actualizar histórico climático (CHIRPS, ONI, UNGRD)", "Actualizar El Niño por municipio (ERA5-Land, NDVI)", "Actualizar humedad del suelo FLDAS", "Actualizar datos de Visualización (CHIRPS, ERA5-Land, IDEAM)", "Actualizar TerraClimate (déficit hídrico)"]
+    workflows: ["Actualizar embalses (XM)", "Actualizar imágenes satelitales de emergencia (Vantor, Planet)", "Actualizar alertas CAP (IDEAM)", "Actualizar convocatorias", "Actualizar histórico climático (CHIRPS, ONI, UNGRD)", "Actualizar El Niño por municipio (ERA5-Land, NDVI)", "Actualizar humedad del suelo FLDAS", "Actualizar datos de Visualización (CHIRPS, ERA5-Land, IDEAM)", "Actualizar TerraClimate (déficit hídrico)", "Actualizar pronóstico de temperatura (GFS)"]
     types: [completed]
   workflow_dispatch:
   # a map saved in the archive (supabase/functions/publicar-mapa) publishes its preview page right away;
@@ -36,12 +36,19 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+      # link-preview pictures per type and municipio (tools/eventos_vista.mjs): drawn once, then reused
+      - uses: actions/cache@v4
+        with:
+          path: ~/tarjetas
+          key: tarjetas-${{ hashFiles('tools/eventos_vista.mjs', 'incstore.js', 'data/municipios-tolima.json', 'limites-tolima.js') }}
       - name: Minify into _site
         id: build
         env:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          TARJETAS_CACHE: /home/runner/tarjetas
         run: |
-          npm i --no-save --no-audit --no-fund html-minifier-terser@7.2.0 terser@5.31.0
+          npm i --no-save --no-audit --no-fund html-minifier-terser@7.2.0 terser@5.31.0 puppeteer-core@24.10.0
+          fc-list | grep -qi 'color.*emoji' || { sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-color-emoji; } || true   # emojis of the preview cards
           node tools/build_site.mjs
       - uses: actions/configure-pages@v5
         if: github.event_name != 'schedule' || steps.build.outputs.mapas_recientes == 'true'

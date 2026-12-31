@@ -36,6 +36,7 @@ aside{background:var(--panel);overflow:auto;flex:none;overscroll-behavior:contai
 .info{flex:none;width:21px;height:21px;border-radius:50%;border:1.5px solid var(--navy);background:#fff;color:var(--navy);font:italic 700 13px/1 Georgia,serif;padding:0;position:relative}.info::after{content:"";position:absolute;inset:-7px}
 .c .m{margin:3px 0 5px 25px;font-size:12.5px;color:var(--muted)}.c.no label{color:var(--muted);cursor:default}
 .ley{display:flex;flex-wrap:wrap;gap:2px 9px;color:var(--fg)}.ley span{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}.ley i{width:16px;height:11px;border-radius:3px;border:1px solid #0003;flex:none}
+.ord{background:none;border:0;padding:6px 0;margin:0;font:inherit;color:inherit;white-space:nowrap}.ord[aria-pressed=true]{color:var(--navy);font-weight:700}
 .op{display:grid;grid-template-columns:70px 1fr;gap:5px 8px;align-items:center;margin:5px 0}.op input,.op select{width:100%;min-width:0;margin:0;accent-color:var(--navy)}
 select{border:1px solid #b9c2bf;border-radius:7px;background:#fff;padding:4px 6px}
 .mal{color:#9a3d00;font-weight:600}
@@ -115,7 +116,7 @@ dialog{border:0;border-radius:14px;padding:18px 20px;width:min(560px,calc(100vw 
   <div class="mapcol">
     <div class="mapwrap"><svg width="0" height="0" style="position:absolute" aria-hidden="true"><pattern id="raya" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="#eef1f0"/><path d="M0 0V5" stroke="#b9c2bf" stroke-width="2"/></pattern></svg><div id="cielo"></div><div id="map"></div>
       <button type="button" class="lat" id="lizq" data-pl="izq">Capas ▸</button><button type="button" class="lat" id="lder" data-pl="der">◂ Lluvia</button>
-      <div class="flota"><button type="button" class="b" id="llena" aria-pressed="false">⛶<span> Pantalla completa</span></button><button type="button" class="plb" data-pl="bot"></button><select id="base" aria-label="Mapa base"></select><button type="button" class="b" id="cut">🧊 Quitar alrededores</button><button type="button" class="b" id="norte">⬆ Norte</button><button type="button" class="b" id="marcar" aria-pressed="false" title="Ver la lluvia en un punto del mapa">📍 Marcar un punto</button><button type="button" class="b" id="rio" aria-pressed="false" title="Ver por dónde baja el agua de un río o quebrada y qué lluvia le llega">💧 ¿A dónde va el agua?</button><button type="button" class="b" id="lcomp" title="Descargar un mapa o un video corto de la lluvia en una zona, para WhatsApp">📤 Mapa o video</button><button type="button" class="b" id="quitar" hidden>✕ Quitar punto</button><div id="clima" role="status" hidden><span></span><button type="button" class="info" data-i="clima" aria-label="Qué es el fondo">i</button><button type="button" class="plc" data-pl="cli"></button></div></div>
+      <div class="flota"><button type="button" class="b" id="llena" aria-pressed="false">⛶<span> Pantalla completa</span></button><button type="button" class="plb" data-pl="bot"></button><select id="base" aria-label="Mapa base"></select><button type="button" class="b" id="cut">🧊 Quitar alrededores</button><button type="button" class="b" id="norte">⬆ Norte</button><button type="button" class="b" id="marcar" aria-pressed="false" title="Ver la lluvia en un punto del mapa">📍 Marcar un punto</button><button type="button" class="b" id="rio" aria-pressed="false" title="Ver por dónde baja el agua de un río o quebrada y qué lluvia le llega">💧 ¿A dónde va el agua?</button><button type="button" class="b" id="limg" title="Descargar una imagen de este mapa y elegir título, capas, leyendas y tamaño">📷 Bajar imagen</button><button type="button" class="b" id="lcomp" title="Descargar un mapa o un video corto de la lluvia en una zona, para WhatsApp">📤 Mapa o video</button><button type="button" class="b" id="quitar" hidden>✕ Quitar punto</button><div id="clima" role="status" hidden><span></span><button type="button" class="info" data-i="clima" aria-label="Qué es el fondo">i</button><button type="button" class="plc" data-pl="cli"></button></div></div>
       <div id="aviso" role="status" hidden><span></span><button type="button" class="plc" data-pl="avi"></button></div><div id="carga">Cargando el mapa…</div></div>
     <div class="hojas"><button type="button" class="b" data-h="izq" aria-expanded="false">Capas</button><button type="button" class="b" data-h="der" aria-expanded="false">Punto o cuenca</button></div>
     <div class="barra"><div class="f1"><div id="cuando" aria-live="off">…</div><button type="button" class="b p" id="play">▶ Reproducir</button><button type="button" class="b" id="men"></button><button type="button" class="b" id="mas"></button><button type="button" class="b" id="ya">Ahora</button>
@@ -131,20 +132,22 @@ dialog{border:0;border-radius:14px;padding:18px 20px;width:min(560px,calc(100vw 
 <script src="relieve.js?v=4"></script>
 <script src="mapas-igac.js?v=4"></script>
 <script src="simulacion-mapa.js?v=9"></script>
-<script src="goes-productos.js?v=12"></script>
-<script src="nubes3d.js?v=3"></script>
-<script src="gotas3d.js?v=3"></script>
+<script src="goes-productos.js?v=15"></script>
+<script src="nubes3d.js?v=4"></script>
+<script src="gotas3d.js?v=4"></script>
 <script src="pluviometro3d.js?v=1"></script>
 <script src="cuencas.js?v=11"></script>
-<script src="visor-teselas.js?v=2"></script>
-<script src="cielo-lluvia.js?v=2"></script>
+<script src="visor-teselas.js?v=3"></script>
+<script src="cielo-lluvia.js?v=4"></script>
 <script src="lluvia-cuencas.js?v=3"></script>
 <script src="rio-abajo.js?v=3"></script>
 <script src="lluvia-compartir.js?v=3"></script>
+<script src="lamina-tablero.js?v=3"></script>
+<script src="lamina-visor.js?v=1"></script>
 <script src="geologia3d.js?v=3"></script>
-<script src="visor-reinicio.js?v=1"></script>
+<script src="visor-reinicio.js?v=2"></script>
 <script src="visor-cajas.js?v=1"></script>
 <script src="deslizamientos-lluvia.js?v=3"></script>
-<script src="visor-lluvia.js?v=14"></script>
+<script src="visor-lluvia.js?v=16"></script>
 </body>
 </html>
