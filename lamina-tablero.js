@@ -82,7 +82,7 @@ const LaminaTablero = (() => {
     return L; }
 
   // ---------- lo elegido ----------
-  const INFO = [["fecha", "De cuándo son los datos"], ["fuente", "Fuente"], ["mun", "Límites de los municipios"], ["norte", "Flecha del norte"], ["escala", "Escala"], ["emblema", "Emblema de la Seccional"]];
+  const INFO = [["fecha", "De cuándo son los datos"], ["fuente", "Fuente"], ["mun", "Límites de los municipios"], ["norte", "Flecha del norte"], ["escala", "Escala"], ["emblema", "Emblema y nombre de la Cruz Roja Seccional Tolima"]].filter(q => q[0] !== "emblema" || !SinLogos.on);
   const CIFRAS = {lluviaMax:"Mayor lluvia en 24 horas", conLluvia:"Estaciones con lluvia", rios:"Ríos sobre el umbral de alerta", tempMax:"Temperatura más alta", tempMin:"Temperatura más baja", emerg:"Emergencias abiertas"};
   let GUARDA = "satTolima.lamina"; const o = {formato:"vertical", tema:"noche", fondo:"sencillo", zona:"tolima", nombres:"principales", est:"numero", secas:true, estNombres:"altas", alertas:true, ley:"lado",
     info:{fecha:true, fuente:true, mun:true, norte:false, escala:false, emblema:true}, lejos:"1", cifras:{}, capas:{}, leyendas:{}, leyT:{}, titulo:null, sub:null, que:null, fuente:null};
@@ -106,7 +106,7 @@ const LaminaTablero = (() => {
     const que = !P.length ? fecha(Date.now(), DIA) : !cu.length ? P.some(c => dato(c).c) ? "" : `Consultado el ${conHora(Date.now())}` : dis.length === 1 && cu.length === P.length ? dis[0][0].toUpperCase() + dis[0].slice(1) : cu.map(([c, q]) => `${nombreDe(c)}: ${q}`).join(" · ");
     let sub = ""; if (P.length === 1 && P[0].id === "est" && !o.cifras.conLluvia || visibles().some(c => c.id === "est") && T.length) { const L = lluvias(), n = L.filter(s => s.today >= 1).length;
       sub = !L.length ? "Ninguna estación tiene dato de lluvia en esta zona." : `${T.length ? "Estaciones del IDEAM: " : ""}${n ? `${n} de ${L.length} ${L.length === 1 ? "estación midió" : "estaciones midieron"} 1 mm o más` : L.length === 1 ? "la estación midió menos de 1 mm" : `ninguna de las ${L.length} estaciones midió 1 mm o más`}${T.length ? ` en ${hE()}` : ""}.`; sub = sub[0].toUpperCase() + sub.slice(1); }
-    const fu = [...new Set([...visibles().map(c => X.propio ? c.f || "" : X.fuente(c.id) || CAPAS[c.id]?.f || ""), o.fondo === "mapa" || X.en3d?.() ? "Mapa base: " + X.base().src : "", X.propio ? X.dibujo(visibles().map(c => c.id)) : ""].filter(Boolean))].join(". ");
+    const fu = [...new Set([...visibles().map(c => X.propio ? c.f || "" : X.fuente(c.id, o.info.emblema && !SinLogos.on) || CAPAS[c.id]?.f || ""), o.fondo === "mapa" || X.en3d?.() ? "Mapa base: " + X.base().src : "", X.propio ? X.dibujo(visibles().map(c => c.id)) : ""].filter(Boolean))].join(". ");
     return {titulo:t ? t + (/Tolima/.test(t) ? "" : lugarT()) : "Tolima", sub, que, fuente:fu ? `Fuente · ${fu}.` : ""}; }
   const textos = () => { const a = automaticos(); return Object.fromEntries(["titulo", "sub", "que", "fuente"].map(k => [k, o[k] ?? a[k]])); };
   function cifras(){
@@ -170,7 +170,7 @@ const LaminaTablero = (() => {
     if (K.length) { y += 14; const n = Math.min(K.length, 3), cw = (an + 24) / n, z = K.length > n ? 2 : 1; for (let i = 0; i < K.length; i++) { const [v, u, t, d] = D[K[i]], cx = M + (i % n) * cw, cy = y + Math.floor(i / n) * 146; if (!pinta) continue;
         c.fillStyle = T.linea; c.fillRect(cx, cy, cw - 24, 2); P.t(t, cx, cy + 30, {s:19, c:T.mut}); P.t(v, cx, cy + 86, {s:56, w:600, f:FC}); P.t(u, cx + P.an(v, {s:56, w:600, f:FC}) + 8, cy + 86, {s:24, c:T.mut}); P.parte(d, cw - 34, {s:18}).slice(0, 1).forEach(s => P.t(s, cx, cy + 114, {s:18, c:T.mut})); } y += 146 * z - 12; }
     // pie: fuente a la izquierda, emblema a la derecha
-    const eh = 118, ew = lg ? eh * lg.width / lg.height : 0, con = o.info.emblema && lg, osc = T.bg !== "#ffffff", ex = hz ? M : W - M - ew - (osc ? 24 : 0), ey = H - 46 - eh - (osc ? 20 : 0); if (con && pinta) { if (osc) P.r(ex, ey, ew + 24, eh + 20, "#fff", 10); c.drawImage(lg, ex + (osc ? 12 : 0), ey + (osc ? 10 : 0), ew, eh); }
+    const eh = 118, ew = lg ? eh * lg.width / lg.height : 0, con = o.info.emblema && !SinLogos.on && lg, osc = T.bg !== "#ffffff", ex = hz ? M : W - M - ew - (osc ? 24 : 0), ey = H - 46 - eh - (osc ? 20 : 0); if (con && pinta) { if (osc) P.r(ex, ey, ew + 24, eh + 20, "#fff", 10); c.drawImage(lg, ex + (osc ? 12 : 0), ey + (osc ? 10 : 0), ew, eh); }
     const fl = o.info.fuente && X_.fuente ? P.parte(junto(X_.fuente), hz ? an - (con ? ew + 60 : 0) : (con ? ex - 36 : W - M) - M, {s:17}) : [], fx = hz && con ? M + ew + 60 : M, f0 = H - 50 - (fl.length - 1) * 23; if (pinta) fl.forEach((l, i) => P.t(l, fx, f0 + i * 23, {s:17, c:T.tenue}));
     const b = {x0:M, y0:y + 20, x1:W - M, y1:Math.min(con ? ey : H - 40, fl.length ? f0 - 18 : H - 40) - 22}, L = leyendas(), reg = o.info.norte || o.info.escala; let falta = false;
     if (hz) { const alto = b.y1 - b.y0; let f = 1.15; while (renglones(P, L, M, 0, an, f, false) > alto && f > .6) f -= .04; if (renglones(P, L, M, 0, an, f, false) > alto) falta = true; if (pinta) { c.save(); c.beginPath(); c.rect(0, b.y0, M + an, alto + 10); c.clip(); renglones(P, L, M, b.y0 + 4, an, f, true); c.restore(); } return {x0:M + an + 50, y0:M, x1:W - M, y1:H - M, falta}; }
@@ -337,7 +337,7 @@ const LaminaTablero = (() => {
   const zonaCap = () => JSON.stringify([o.zona, o.fondo, visibles().map(c => c.id)]);      // la captura sirve de adelanto si solo cambió el tamaño
   const botones = () => $$("[data-baja],[data-comparte]", dlg).forEach(b => b.disabled = !listo);
   async function archivo(tipo){ const c = document.createElement("canvas"), {lg, G, C, b} = hecho; dibuja(c, 2, lg, G, C, b); const bl = await new Promise(r => c.toBlob(r, tipo, .93)); c.width = c.height = 1; if (!bl) throw new Error("sin imagen");
-    const n = (textos().titulo || "mapa").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^\w]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60); return new File([bl], `cruz-roja-tolima-${n || "mapa"}-${new Date(Date.now() - 5 * 36e5).toISOString().slice(0, 10)}.${tipo === "image/png" ? "png" : "jpg"}`, {type:tipo}); }
+    const n = (textos().titulo || "mapa").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^\w]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60); return new File([bl], `${o.info.emblema && !SinLogos.on ? "cruz-roja-tolima-" : ""}${n || "mapa"}-${new Date(Date.now() - 5 * 36e5).toISOString().slice(0, 10)}.${tipo === "image/png" ? "png" : "jpg"}`, {type:tipo}); }
   async function saca(b, tipo, f){ const t = b.textContent; b.disabled = true; b.textContent = "Preparando…"; try { await f(await archivo(tipo)); } catch (e) { if (e.name !== "AbortError") { console.error(e); dice("No se pudo crear la imagen. Pruebe con otro tamaño o con el fondo Sencillo.", 6000); } } finally { b.textContent = t; b.disabled = !listo; } }
   const baja = f => { const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60e3); };
   function crea(){

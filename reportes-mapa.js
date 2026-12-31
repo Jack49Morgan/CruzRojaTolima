@@ -33,9 +33,9 @@ window.initReportes = (map, ctrl, {municipio}) => {
   const urlDe = r => r.foto && urls[r.foto]?.u;
 
   function popHtml(r){ const t = ReporteUtil.tipo(r.tipo), u = urlDe(r), tx = ReporteUtil.textos(r), vig = new Date(r.vence) > Date.now() && !r.retirado;
-    return `<div class="reppop"><b>${t.e} ${esc(t.n)}</b>${tx.length ? `<div>${esc(tx.join(" · "))}</div>` : ""}${r.nota ? `<div>«${esc(r.nota)}»</div>` : ""}`
+    return `<div class="reppop"><b>${t.e} ${esc(t.n)}</b>${tx.length ? `<div>${esc(tx.join(" · "))}</div>` : ""}${r.nota && !(typeof SinLogos !== "undefined" && SinLogos.on && SinLogos.NOMBRA.test(r.nota)) ? `<div>«${esc(r.nota)}»</div>` : ""}`
       + (u ? `<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="Foto del reporte"></a>` : "")
-      + `<div>${r.nombre ? `Reportó <b style="font-size:inherit">${esc(r.nombre)}</b>` : "Reportó un voluntario de la Cruz Roja"}</div>`
+      + `<div>${r.nombre ? `Reportó <b style="font-size:inherit">${esc(r.nombre)}</b>` : (typeof SinLogos !== "undefined" && SinLogos.on ? "Reportó un voluntario" : "Reportó un voluntario de la Cruz Roja")}</div>`
       + `<div class="sub">${esc(lugar(r))} · ${IncUtil.dma(r.creado)}${vig ? "" : " · archivado"}</div>`
       + (admin && vig ? `<button type="button" class="btn" data-reparch="${esc(r.id)}">Archivar</button> ` : "") + (jack ? `<button type="button" class="btn" data-repdel="${esc(r.id)}">Eliminar</button>` : "") + `</div>`; }
   const icono = r => { const t = ReporteUtil.tipo(r.tipo), v = Math.max(.6, 1 - (Date.now() - new Date(r.creado)) / 864e5 * 1.6);   // older = paler

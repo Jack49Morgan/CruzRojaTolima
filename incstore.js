@@ -222,7 +222,8 @@ const INC_LINK_A_CLAVE = !/\/clave\.html$/.test(location.pathname) &&
 if (INC_LINK_A_CLAVE) location.replace(new URL("clave.html", location.href).pathname + location.search + location.hash);
 
 function incSupabaseStore(cfg){
-  const sb = supabase.createClient(cfg.url, cfg.key, {auth:{persistSession:true, autoRefreshToken:true, storageKey:"sat-tolima-auth",
+  const neutro = typeof SinLogos !== "undefined" && SinLogos.on;   // the link without logos is always read as a visitor, also on a team member's device
+  const sb = supabase.createClient(cfg.url, cfg.key, {auth:{persistSession:!neutro, autoRefreshToken:!neutro, storageKey:neutro ? "sat-neutro" : "sat-tolima-auth",
     detectSessionInUrl:!INC_LINK_A_CLAVE,
     // supabase-js serialises auth calls across tabs with a browser lock; with the dashboard and the form open
     // at once that lock can stall every request for several seconds. A no-op lock avoids it.

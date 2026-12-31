@@ -56,7 +56,7 @@ if (svc) try {
   const maps = await r.json(), page = await fs.readFile(path.join(OUT, "404.html"), "utf8");
   const x = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;"}[c]));
   for (const mp of maps) {
-    const url = `${SITE}m/${mp.id}/`, img = mp.miniatura ? `${SB}/storage/v1/object/public/mapas/${mp.miniatura}` : `${SITE}icon-512.png`;
+    const url = `${SITE}m/${mp.id}/`, img = mp.miniatura ? `${SB}/storage/v1/object/public/mapas/${mp.miniatura}` : `${SITE}mapas/tablero/ver/portada.jpg`;   // no emblem: the map may have been made without it
     const desc = `${mp.para ? `Para: ${mp.para} · ` : ""}Mapa del Sistema de Monitoreo SAT Tolima. Tóquelo para abrirlo.`;
     const og = `<meta property="og:type" content="website"><meta property="og:title" content="${x(mp.titulo)}"><meta property="og:description" content="${x(desc)}">`
       + `<meta property="og:url" content="${url}"><meta property="og:image" content="${x(img)}">`
