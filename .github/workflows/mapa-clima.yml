@@ -1,0 +1,46 @@
+name: Actualizar mapas del clima (ECMWF, GFS)
+# Four times a day: reads the newest ECMWF and GFS runs and publishes the forecast and the monthly history on the branch datos-mapa
+# (one commit, replaced each time, so main does not grow). The page reads that branch and falls back to the copies in data/visualizacion/.
+# On the 2nd the corrections against ERA5-Land and CHIRPS are worked out again and saved to main; if that fails, the last ones stay.
+on:
+  schedule:
+    - cron: "24 0,6,12,18 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/mapa-clima.yml
+      - tools/mapa_clima.py
+permissions:
+  contents: write
+concurrency:
+  group: mapa-clima
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install --no-cache-dir numpy==2.5.3 omfiles==1.2.0 fsspec==2026.9.0 s3fs==2026.9.0
+      - run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+      - name: Corrección del mes
+        if: github.event.schedule
+        continue-on-error: true
+        run: |
+          if [ "$(date -u +%d%H)" -ge 0212 ] && [ "$(date -u +%d%H)" -lt 0218 ]; then
+            python3 -W ignore tools/mapa_clima.py correccion
+            git add data/visualizacion/region.npz
+            git diff --cached --quiet || { git commit -qm "Actualizar la corrección de los mapas del clima" && git pull -q --rebase && git push -q; }
+          fi
+      - run: python3 -W ignore tools/mapa_clima.py pronostico mensual --a /tmp/pub
+      - name: Publicar en la rama datos-mapa
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd /tmp/pub && git init -q -b datos-mapa && git add . && git commit -qm "Mapas del clima $(date -u +%FT%RZ)"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" datos-mapa
