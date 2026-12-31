@@ -72,6 +72,12 @@ const VD = (() => {
     const v = new Float32Array(N), T = b - a + 1, nor = new Float32Array(N), Q = await abre("normal"), z = k === "lluvia" ? 0 : 366 * (I.lluvia.nx * I.lluvia.ny + VARS[k].capa * N);
     for (let i = 0; i < N; i++) { v[i] = c[i] ? suma ? s[i] : s[i] / c[i] : NaN; let t = 0; for (let n = a; n <= b; n++) t += Q[z + md(n) * N + i]; nor[i] = suma ? t / 100 : t / 100 / T; }
     return {...G, k, v:dif ? v.map((x, i) => suma ? (x / nor[i] - 1) * 100 : x - nor[i]) : v, val:v, nor, falta:T - dias}; }
+  // pronóstico frente a lo normal (tools/pronostico_temperatura.py): anomalías en °C de unos días y viento a 700 hPa en m/s
+  const pronostico = () => una("pronostico", async () => { const r = await fetch(B + "pronostico.json", {cache:"no-cache"}); if (!r.ok) throw new Error("No se pudo leer el pronóstico"); const J = await r.json(), f = await fetch(`${B}pronostico.bin.gz?v=${encodeURIComponent(J.corrida + J.hoy)}`); if (!f.ok) throw new Error("No se pudo leer el pronóstico");
+    const q = new Int8Array(await new Response(f.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()), N = J.nx * J.ny, V = J.viento, M = V.nx * V.ny, ini = deISO(J.inicio), hoy = deISO(J.hoy), z = 3 * J.n * N, de = (i, n, e) => Float32Array.from(q.subarray(i, i + n), v => v === -128 ? NaN : v / e);
+    // promedio de cada lugar con los mismos pesos de la cuadrícula de temperatura
+    const t = I.temp, dx = Math.round((t.lon0 - J.lon0) / J.paso), dy = Math.round((t.lat0 - J.lat0) / J.paso), prom = v => I.lugares.map(([n, c], i) => { let s = 0, w = 0; for (const [k, p] of t.pesos[i]) { const x = v[(Math.floor(k / t.nx) + dy) * J.nx + k % t.nx + dx]; if (!isNaN(x)) { s += x * p; w += p; } } return {n, c, v:w ? s / w : NaN}; });
+    return {...J, ini, hoy, fin:ini + J.n - 1, finMax:deISO(J.hasta_max), dia(k, n){ const d = n - ini, v = de((VARS[k].capa * J.n + d) * N, N, 10); return {...J, k, v, lug:prom(v), viento:{...V, u:de(z + d * M, M, 2), v:de(z + (J.n + d) * M, M, 2)}}; }}; });
   // promedio de cada municipio, con el peso de cada celda
   const deMun = (M, arr) => I.lugares.map(([n, c], i) => { let s = 0, w = 0; for (const [q, p] of reja(M.k).pesos[i]) if (!isNaN(arr[q])) { s += arr[q] * p; w += p; } return {n, c, v:w ? s / w : NaN}; });
   // valor suave entre los centros de las celdas (Catmull-Rom sin pasarse de las cuatro celdas vecinas)
@@ -93,5 +99,5 @@ const VD = (() => {
     return Object.values(E).map(e => { let s = 0; const p = [...e.t].sort((a, b) => a[0] - b[0]).map(([t, v]) => [t, s += v]); return {n:e.n, mun:e.mun, p, s, lect:p.length, ult:p.at(-1)[0]}; }).sort((a, b) => b.s - a.s); });
 
   const geo = async () => { const d = await json("data/municipios-tolima.json"); return {puntos:d.puntos, features:d.geo.features}; }, eventos = () => json("data/historico-eventos.json"), oni = () => json("data/historico-lluvia.json");
-  return {dia, deISO, iso, partes, largo, corto, diasMes, md, num, con, MES, MES3, VARS, EST0, indice, lugares, zonas, sitios, medido, est, zonaDe, base, nombre, en, serie, val, junta, normal, porAnio, reja, malla, deMun, suave, estaciones, geo, eventos, oni, get I(){ return I; }};
+  return {dia, deISO, iso, partes, largo, corto, diasMes, md, num, con, MES, MES3, VARS, EST0, indice, lugares, zonas, sitios, medido, est, zonaDe, base, nombre, en, serie, val, junta, normal, porAnio, reja, malla, pronostico, deMun, suave, estaciones, geo, eventos, oni, get I(){ return I; }};
 })();
