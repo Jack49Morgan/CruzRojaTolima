@@ -101,7 +101,22 @@ details.dep summary::after{content:" ▾";color:var(--muted)}
 .toast.err{background:var(--bad);color:#fff}
 details.ayuda{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin-bottom:12px;font-size:13.5px}
 details.ayuda summary{cursor:pointer;font-weight:600}
+/* 💼 Empleo (empleo.js) */
+.e-c>summary{cursor:pointer;font-weight:600}
+.e-c[open]>summary{margin-bottom:10px}
+.e-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px 14px;margin-bottom:14px}
+#p-emp label:not(.ck){display:grid;gap:4px;font-size:13.5px}
+#p-emp textarea{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:7px 9px;width:100%}
+#e-hab h4{margin:14px 0 4px;font-size:14px}
+.e-h{border-top:1px solid var(--line)}
+.e-h>summary{display:flex;gap:10px;align-items:center;padding:8px 0;cursor:pointer;list-style:none}
+.e-h>summary::before{content:"▸";color:var(--muted)} .e-h[open]>summary::before{content:"▾"}
+.e-ht{flex:1;min-width:0;overflow-wrap:anywhere} .e-h.off .e-ht{opacity:.55}
+.e-hb{display:grid;gap:10px;justify-items:start;padding:2px 0 14px 18px} .e-hb label{width:100%} .e-hb p{margin:0}
+.e-tx{margin-top:6px;font-size:13px} .e-tx summary{cursor:pointer;color:var(--muted)}
+.e-ac{display:flex;gap:6px;margin-top:8px}
 @media (max-width:720px){
+  .e-ac .tg,.e-h .tg{padding:9px 13px}
   header .sub{display:none}
   .tabs button{flex:1;padding:10px 4px}
 }
@@ -120,6 +135,7 @@ details.ayuda summary{cursor:pointer;font-weight:600}
     <div id="aviso" class="note" hidden></div>
     <div class="tabs" role="tablist">
       <button class="on" data-tab="feed" role="tab">Convocatorias</button>
+      <button data-tab="emp" role="tab">💼 Empleo</button>
       <button data-tab="cfg" role="tab">⚙️ Fuentes y palabras clave</button>
     </div>
 
@@ -152,6 +168,8 @@ details.ayuda summary{cursor:pointer;font-weight:600}
       <button class="btn mas" id="mas" hidden>Ver más</button>
       <p class="muted small" id="pie"></p>
     </section>
+
+    <section id="p-emp" hidden></section>
 
     <section id="p-cfg" hidden>
       <details class="ayuda">
@@ -433,7 +451,8 @@ async function iniciar(){
 
 document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
   document.querySelectorAll(".tabs button").forEach(x => x.classList.toggle("on", x === b));
-  $("#p-feed").hidden = b.dataset.tab !== "feed"; $("#p-cfg").hidden = b.dataset.tab !== "cfg";
+  $("#p-feed").hidden = b.dataset.tab !== "feed"; $("#p-cfg").hidden = b.dataset.tab !== "cfg"; $("#p-emp").hidden = b.dataset.tab !== "emp";
+  if (b.dataset.tab === "emp") Empleo.abrir();
 });
 $("#chips").onclick = e => { const c = e.target.closest(".chip"); if (!c) return; selKw = c.dataset.kw; limite = 60; pintarChips(); pintar(); };
 ["#q", "#ff", "#fp", "#ord", "#solokw", "#abiertas", "#depnac"].forEach(s => $(s).addEventListener(s === "#q" ? "input" : "change", () => { limite = 60; pintarChips(); pintarDeps(); pintar(); }));
@@ -461,4 +480,5 @@ $("#ffu").onsubmit = async e => {
 };
 iniciar();
 </script>
+<script src="empleo.js?v=1"></script>
 </body>
