@@ -17,6 +17,7 @@ const VD = (() => {
     media:{n:"Temperatura media", u:"°C", d:1, mas:"más cálido", menos:"más frío", capa:0},
     max:{n:"Temperatura máxima", u:"°C", d:1, mas:"más caluroso", menos:"con la máxima más baja", capa:1},
     min:{n:"Temperatura mínima", u:"°C", d:1, mas:"con la mínima más alta", menos:"con la mínima más fría", capa:2},
+    humedad:{n:"Humedad mínima", u:"%", d:0, mas:"más húmedo", menos:"más seco"},     // solo en los pronósticos de los Mapas del clima
     // TerraClimate: un total por mes, solo de zonas y solo en los estilos que comparan años (deficit:true en visualizacion-dibujos.js)
     deficit:{n:"Déficit hídrico", u:"mm", suma:true, d:0, mas:"con más déficit hídrico", menos:"con menos déficit hídrico"}};
   const con = (v, k, signo) => `${signo && v > 0 ? "+" : ""}${num(v, k === "lluvia" && Math.abs(v) < 10 ? 1 : VARS[k].d)} ${VARS[k].u}`;
@@ -72,12 +73,18 @@ const VD = (() => {
     const v = new Float32Array(N), T = b - a + 1, nor = new Float32Array(N), Q = await abre("normal"), z = k === "lluvia" ? 0 : 366 * (I.lluvia.nx * I.lluvia.ny + VARS[k].capa * N);
     for (let i = 0; i < N; i++) { v[i] = c[i] ? suma ? s[i] : s[i] / c[i] : NaN; let t = 0; for (let n = a; n <= b; n++) t += Q[z + md(n) * N + i]; nor[i] = suma ? t / 100 : t / 100 / T; }
     return {...G, k, v:dif ? v.map((x, i) => suma ? (x / nor[i] - 1) * 100 : x - nor[i]) : v, val:v, nor, falta:T - dias}; }
-  // pronóstico frente a lo normal (tools/pronostico_temperatura.py): anomalías en °C de unos días y viento a 700 hPa en m/s
-  const pronostico = () => una("pronostico", async () => { const r = await fetch(B + "pronostico.json", {cache:"no-cache"}); if (!r.ok) throw new Error("No se pudo leer el pronóstico"); const J = await r.json(), f = await fetch(`${B}pronostico.bin.gz?v=${encodeURIComponent(J.corrida + J.hoy)}`); if (!f.ok) throw new Error("No se pudo leer el pronóstico");
-    const q = new Int8Array(await new Response(f.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()), N = J.nx * J.ny, V = J.viento, M = V.nx * V.ny, ini = deISO(J.inicio), hoy = deISO(J.hoy), z = 3 * J.n * N, de = (i, n, e) => Float32Array.from(q.subarray(i, i + n), v => v === -128 ? NaN : v / e);
-    // promedio de cada lugar con los mismos pesos de la cuadrícula de temperatura
-    const t = I.temp, dx = Math.round((t.lon0 - J.lon0) / J.paso), dy = Math.round((t.lat0 - J.lat0) / J.paso), prom = v => I.lugares.map(([n, c], i) => { let s = 0, w = 0; for (const [k, p] of t.pesos[i]) { const x = v[(Math.floor(k / t.nx) + dy) * J.nx + k % t.nx + dx]; if (!isNaN(x)) { s += x * p; w += p; } } return {n, c, v:w ? s / w : NaN}; });
-    return {...J, ini, hoy, fin:ini + J.n - 1, finMax:deISO(J.hasta_max), dia(k, n){ const d = n - ini, v = de((VARS[k].capa * J.n + d) * N, N, 10); return {...J, k, v, lug:prom(v), viento:{...V, u:de(z + d * M, M, 2), v:de(z + (J.n + d) * M, M, 2)}}; }}; });
+  // capas de los «Mapas del clima» (tools/mapa_clima.py): cada seis horas quedan en la rama datos-mapa; la copia del sitio es el respaldo
+  const RAMA = "https://raw.githubusercontent.com/Jack49Morgan/CruzRojaTolima/datos-mapa/";
+  async function capas(nombre){ const lee = async (u, v) => { const r = await fetch(`${u}${nombre}.json${v}`, {cache:"no-cache", signal:AbortSignal.timeout(12e3)}); if (!r.ok) throw new Error(`${nombre}: ${r.status}`); const J = await r.json(), f = await fetch(`${u}${nombre}.bin.gz${v}`, {signal:AbortSignal.timeout(90e3)}); if (!f.ok) throw new Error(`${nombre}: ${f.status}`);
+      const q = new Int16Array(await new Response(f.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()), ult = Object.values(J.capas).at(-1); if (q.length !== ult.o + ult.d.reduce((a, b) => a * b, 1) + 1 || q.at(-1) !== J.sello) throw new Error(`${nombre}: incompleto`); return {J, q}; };
+    const v = "?t=" + Math.floor(Date.now() / 6e5); return lee(RAMA, v).catch(() => lee(B, v)); }
+  // un plano de una capa; ij = posición en las dimensiones que van antes de filas y columnas
+  const plano = ({J, q}, c, ...ij) => { const C = J.capas[c], d = C.d, N = d.at(-1) * d.at(-2); let k = 0; ij.forEach((i, n) => k = k * d[n] + i); return reales(q, C.o + k * N, N, C.e); };
+  const pronostico = () => una("pronostico", async () => { const D = await capas("mapa"), J = D.J; return {...J, D, ini:deISO(J.inicio), hoy:deISO(J.hoy), fin:deISO(J.inicio) + J.n - 1}; });
+  // los meses completos desde 1981, por celda
+  const mensual = () => una("mensual", async () => { await indice(); const D = await capas("mensual"); return {n:{temp:D.J.capas.temp.d[1], lluvia:D.J.capas.lluvia.d[0]}, mes:(k, i) => k === "lluvia" ? plano(D, "lluvia", i) : plano(D, "temp", VARS[k].capa, i)}; });
+  // promedio de cada lugar sobre una cuadrícula cualquiera que contenga a la de los pesos
+  function porLugar(k, G, v){ const t = reja(k), dx = Math.round((t.lon0 - G.lon0) / G.paso), dy = Math.round((t.lat0 - G.lat0) / G.paso); return I.lugares.map(([n, c], i) => { let s = 0, w = 0; for (const [q, p] of t.pesos[i]) { const x = v[(Math.floor(q / t.nx) + dy) * G.nx + q % t.nx + dx]; if (!isNaN(x)) { s += x * p; w += p; } } return {n, c, v:w ? s / w : NaN}; }); }
   // promedio de cada municipio, con el peso de cada celda
   const deMun = (M, arr) => I.lugares.map(([n, c], i) => { let s = 0, w = 0; for (const [q, p] of reja(M.k).pesos[i]) if (!isNaN(arr[q])) { s += arr[q] * p; w += p; } return {n, c, v:w ? s / w : NaN}; });
   // valor suave entre los centros de las celdas (Catmull-Rom sin pasarse de las cuatro celdas vecinas)
@@ -99,5 +106,5 @@ const VD = (() => {
     return Object.values(E).map(e => { let s = 0; const p = [...e.t].sort((a, b) => a[0] - b[0]).map(([t, v]) => [t, s += v]); return {n:e.n, mun:e.mun, p, s, lect:p.length, ult:p.at(-1)[0]}; }).sort((a, b) => b.s - a.s); });
 
   const geo = async () => { const d = await json("data/municipios-tolima.json"); return {puntos:d.puntos, features:d.geo.features}; }, eventos = () => json("data/historico-eventos.json"), oni = () => json("data/historico-lluvia.json");
-  return {dia, deISO, iso, partes, largo, corto, diasMes, md, num, con, MES, MES3, VARS, EST0, indice, lugares, zonas, sitios, medido, est, zonaDe, base, nombre, en, serie, val, junta, normal, porAnio, reja, malla, pronostico, deMun, suave, estaciones, geo, eventos, oni, get I(){ return I; }};
+  return {dia, deISO, iso, partes, largo, corto, diasMes, md, num, con, MES, MES3, VARS, EST0, indice, lugares, zonas, sitios, medido, est, zonaDe, base, nombre, en, serie, val, junta, normal, porAnio, reja, malla, pronostico, mensual, plano, porLugar, deMun, suave, estaciones, geo, eventos, oni, get I(){ return I; }};
 })();
