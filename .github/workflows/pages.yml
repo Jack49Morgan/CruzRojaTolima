@@ -36,10 +36,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+      # link-preview pictures per type and municipio (tools/eventos_vista.mjs): drawn once, then reused
+      - uses: actions/cache@v4
+        with:
+          path: ~/tarjetas
+          key: tarjetas-${{ hashFiles('tools/eventos_vista.mjs', 'incstore.js', 'data/municipios-tolima.json', 'limites-tolima.js') }}
       - name: Minify into _site
         id: build
         env:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          TARJETAS_CACHE: /home/runner/tarjetas
         run: |
           npm i --no-save --no-audit --no-fund html-minifier-terser@7.2.0 terser@5.31.0 puppeteer-core@24.10.0
           fc-list | grep -qi 'color.*emoji' || { sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-color-emoji; } || true   # emojis of the preview cards
