@@ -3,9 +3,10 @@
 
 Tiempo: minutos desde t0 = 2023-01-04T00:00 hora Colombia (el día de las primeras grietas), hasta FIN = 21600 (19 ene 00:00).
 Pasos (uno o varios como argumentos; sin argumentos, todos):
-  ideam     lluvia de las estaciones automáticas de alrededor (datos.gov.co) → ideam.json. Ninguna está en Rosas; la de Párraga, a 3 km,
+  ideam     lluvia de las estaciones automáticas de alrededor (datos.gov.co) → ideam.json. Ninguna está en Rosas; la de Párraga, a 1,6 km,
             es convencional y no está en los datos abiertos: sus cifras son las que publica el informe del SGC
   diaria    lluvia diaria por satélite desde el 1 dic 2022 (NOAA CMORPH CDR, 0,25°) → diaria.json
+  parraga   lluvia de cada día en el pluviómetro de Párraga, calcada de las figuras 23 y 24 del informe del SGC (--sgc=pdf) → parraga.json
   s2        Sentinel-2 antes (3 oct 2022) y después (5 feb 2023) → antes.webp, despues.webp, s2.json
   masa      hora en que llega el movimiento a cada punto, con los contornos de trazo.json → masa.png, relieve.png, masa.json
             (--dem=carpeta, Copernicus GLO-30). Antes hay que correr tools/simulacion_rosas_trazo.py
@@ -78,6 +79,20 @@ def diaria():
     with cf.ThreadPoolExecutor(12) as ex: R = list(ex.map(uno, D))
     guardar("diaria.json", {"fuente": "NOAA CMORPH CDR V1.0 diario, 0,25°. Cada día va de 7 p. m. a 7 p. m. hora Colombia (00Z a 00Z)", "desde": str(D[0]), "celda": [round(v, 3) for v in R[0][1:]], "mm": [r[0] for r in R]})
     print([(str(d)[5:], r[0]) for d, r in zip(D, R)]); print("1 dic a 8 ene:", round(sum(r[0] or 0 for r in R[:39]), 1))
+
+# ---------- el pluviómetro de Párraga (IDEAM 52010050) ----------
+# Las figuras 23 y 24 son curvas acumuladas; los totales y el valor del 9 de enero están escritos. Lo demás se lee con un error de unos 2 mm.
+def parraga(pdf):
+    import subprocess, tempfile
+    with tempfile.TemporaryDirectory() as d:
+        subprocess.run(["pdfimages", "-f", "26", "-l", "26", "-png", pdf, d + "/h"], check=True); F = [np.asarray(Image.open(f).convert("RGB")).astype(float) for f in sorted(glob.glob(d + "/h*.png"))]
+    def curva(a, n, x0, x1, y0, px):       # x del primer y del último día, y del cero, píxeles por mm
+        w = np.clip((a[..., 2] - a[..., 0]) / 130, 0, 1); w[w < .35] = 0; Y = np.arange(len(w))
+        return [(y0 - np.mean([(w[:, q] * Y).sum() / w[:, q].sum() for q in (int(np.floor(x)), int(np.ceil(x)))])) / px for x in np.linspace(x0, x1, n)]
+    A, B = curva(F[0], 31, 86, 934, 282, 236 / 450), curva(F[1], 16, 68, 921, 350, 299 / 300)
+    A[0] = 0; A[14] = 416.2 - 282.4; B[14] = 282.4 - 94.8; B[15] = 282.4
+    v = [round(max(0, x)) for x in np.diff(A[:15])] + [round(B[0])] + [round(max(0, x)) for x in np.diff(B)]; v[-1] = 94.8
+    guardar("parraga.json", {"fuente": "IDEAM, estación Párraga [52010050]; figuras 23 y 24 y tabla 1 del informe del SGC", "lat": 2.23225, "lon": -76.787861, "desde": "2022-12-11", "d15": 282.4, "d30": 416.2, "mm": v}); print(v, round(sum(v), 1), round(sum(v[14:]), 1))
 
 # ---------- Sentinel-2 ----------
 A = "/vsicurl/https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/18/N/UH/"
@@ -183,11 +198,12 @@ def contexto(ver, osm):
     guardar("contexto.json", {"fuente": "Veredas: DANE CRVeredas 2024. Vía: © colaboradores de OpenStreetMap, copia de HOT, may 2026", "veredas": V, "via": s(ln), "tramo": s(tr), "tramo_m": round(km(tr) * 1000), "t_via": min(v for v in hs if v)})
 
 if __name__ == "__main__":
-    a = [x for x in sys.argv[1:] if not x.startswith("--")] or ["ideam", "diaria", "s2", "masa", "contexto"]
+    a = [x for x in sys.argv[1:] if not x.startswith("--")] or ["ideam", "diaria", "parraga", "s2", "masa", "contexto"]
     arg = lambda k, d: next((x[len(k) + 3:] for x in sys.argv if x.startswith(f"--{k}=")), d)
     for p in a:
         if p == "masa":
             v = masa(arg("dem", "dem"))
             if arg("ver", ""): Image.fromarray(v).save(arg("ver", ""))   # para revisar el trazado sobre la imagen
+        elif p == "parraga": parraga(arg("sgc", "sgc.pdf"))
         elif p == "contexto": contexto(arg("veredas", "shp_CRVeredas_2024"), arg("osm", "osm"))
         else: globals()[p]()

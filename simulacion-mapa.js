@@ -7,7 +7,7 @@
    Uso: SimMapa.relieve(carpeta) · .fuente(z) · .foto([...]) → SimMapa.vestir(mapa, {...}) · .botones({...}). Va después de relieve.js. */
 "use strict";
 const SimMapa = (() => {
-const VER = "2", ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile", TIERRA = "#56604a";
+const VER = "3", ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile", TIERRA = "#56604a";
 const params = new URLSearchParams(location.search), solo = params.has("solo"), CALMA = matchMedia("(prefers-reduced-motion:reduce)").matches;
 const movil = () => innerWidth <= 820, espera = ms => new Promise(ok => setTimeout(ok, ms));
 const xT = (lo, z) => (lo + 180) / 360 * 2 ** z, yT = (la, z) => { const s = Math.sin(la * Math.PI / 180); return (.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * 2 ** z; };
