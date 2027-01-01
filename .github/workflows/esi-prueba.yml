@@ -1,0 +1,19 @@
+name: Prueba del índice de estrés (ESI)
+# Temporary: reads the SERVIR copy of the Evaporative Stress Index from GitHub, because the cloud container can't connect to it.
+on:
+  push:
+    branches: [claude/project-thread-ito693]
+    paths: [.github/workflows/esi-prueba.yml, tools/esi_prueba.py]
+permissions:
+  contents: write
+jobs:
+  esi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install --no-cache-dir numpy==2.5.3 rasterio==1.5.2 requests==2.34.2
+      - run: python3 -u tools/esi_prueba.py
