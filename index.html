@@ -206,6 +206,8 @@ tbody tr.sel{background:var(--rain-soft);font-weight:600}
 .note a{color:var(--rain)}
 .err{color:var(--bad);font-weight:500}
 .leaflet-popup-content{font:13px/1.4 var(--sans)}
+/* phone: the open station box uses the whole map width, so the map buttons and legend step aside until it is closed */
+@media (max-width:760px){#map:has(.stpop) .leaflet-control-container>:is(.leaflet-top,.leaflet-bottom.leaflet-left){visibility:hidden}}
 .stpop{min-width:200px}.stpop .nm{font-size:14px;display:block}.stpop .mu{color:#5b6b7d;font-size:12px;margin:1px 0 5px}
 .stpop table{border-collapse:collapse;width:100%;margin-top:6px;font-size:12.5px}.stpop td{padding:2px 0;border-top:1px solid #e3e8ee;vertical-align:top}
 .stpop td+td{display:table-cell!important;text-align:right!important;padding-left:10px}
