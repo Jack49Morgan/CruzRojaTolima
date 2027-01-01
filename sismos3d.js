@@ -464,7 +464,7 @@ function barras() {
   const a0 = local(T0).getUTCFullYear(), a1 = local(T1).getUTCFullYear(), n = Array(a1 - a0 + 1).fill(0); for (const q of Q) if ((q.dentro || st.capas.vecinos) && q.mag >= st.min - 1e-3 && q.t <= T1) n[local(q.t).getUTCFullYear() - a0]++;
   const mx = Math.max(1, ...n), pos = a => (Date.UTC(a, 0, 1) / 1000 - T0) / (T1 - T0) * (w - 16) + 8, ya = local(tAct()).getUTCFullYear();
   n.forEach((v, i) => { const x0 = Math.max(8, pos(a0 + i)), x1 = Math.min(w - 8, pos(a0 + i + 1)); if (!v) return; x.fillStyle = (st.atras ? a0 + i >= ya : a0 + i <= ya) ? "#e9b04c" : "#3b4d5f"; const b = Math.max(2, v / mx * (h - 14)); x.fillRect(x0, h - b, Math.max(1, x1 - x0 - 1.5), b); });
-  x.fillStyle = "#a3b1bf"; x.font = "11px system-ui"; x.fillText(`Sismos registrados por año (máximo ${mx})`, 8, 10);
+  x.fillStyle = "#a3b1bf"; x.font = "11px 'IBM Plex Sans',system-ui"; x.fillText(`Sismos registrados por año (máximo ${mx})`, 8, 10);
   $("#anos").replaceChildren(...[0, .25, .5, .75, 1].map(k => el("span", {textContent: local(T0 + (T1 - T0) * k).getUTCFullYear()})));
 }
 

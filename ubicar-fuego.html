@@ -7,7 +7,7 @@
 <meta name="description" content="Ubicar un incendio, deslizamiento u otra emergencia vista a lo lejos: apunte el celular, SAT traza la línea de visión sobre el relieve y encuentra el punto.">
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<script src="acceso.js?v=4" data-pagina="ubicar" data-nombre="🔭 Ubicar a distancia"></script>
+<script src="acceso.js?v=5" data-pagina="ubicar" data-nombre="🔭 Ubicar a distancia"></script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="vendor/supabase-2.118.0.min.js"></script>
@@ -28,8 +28,9 @@
   Kept in localStorage (satFuego.*) and, when signed in, in the person's account: Supabase table public.ubicar_distancia
   (supabase/ubicar-distancia.sql; own rows only), so the phone and the computer show the same points and lines.
 -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
 <style>
-:root{--red:#c8102e;--ink:#1d2430;--muted:#5b6574;--line:#d9dee5;--bg:#f4f6f9;--sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+:root{--red:#c8102e;--ink:#1d2430;--muted:#5b6574;--line:#d9dee5;--bg:#f4f6f9;--sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;font:14px/1.4 var(--sans);color:var(--ink);background:var(--bg)}
 body{display:flex;flex-direction:column}

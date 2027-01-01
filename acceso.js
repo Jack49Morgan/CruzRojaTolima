@@ -11,12 +11,14 @@
   const raiz = document.documentElement, css = document.createElement("style");
   css.textContent = `html.acc-no{overflow:hidden!important}html.acc-no body{visibility:hidden!important}
 html.acc-no body *{pointer-events:none!important}
-#acceso{--line:#d6dcda;--bg:#fff;--fg:#17221f;--muted:#5c6b66;visibility:visible;position:fixed;inset:0;z-index:2147483647;overflow:auto;background:#f4f6f5;color:var(--fg);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:max(28px,env(safe-area-inset-top)) 18px;color-scheme:light}
-#acceso>div{max-width:420px;margin:0 auto;display:grid;gap:14px}#acceso h1{font-size:19px;margin:0}#acceso p{margin:0}
-#acceso a{color:#0b2a5b}#acceso button{font:inherit;font-weight:600;background:#c8102e;color:#fff;border:0;border-radius:8px;padding:9px 16px;cursor:pointer}`;
+#acceso{--line:#d6dcda;--bg:#fff;--fg:#17221f;--muted:#5c6b66;visibility:visible;position:fixed;inset:0;z-index:2147483647;overflow:auto;background:#f4f6f5;color:var(--fg);font:15px/1.45 "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color-scheme:light}
+#acceso>div{max-width:420px;margin:0 auto;padding:32px 16px;display:grid;gap:16px}#acceso p{margin:0}#acceso a{color:#0b2a5b}
+#acceso>header{display:flex;align-items:center;gap:12px;background:#c8102e;color:#fff;border:0;border-bottom:4px solid #0b2a5b;margin:0;padding:max(10px,env(safe-area-inset-top)) 12px 10px;position:static;min-height:60px}
+#acceso h1{font-size:18px;font-weight:600;margin:0;color:#fff}
+#acceso header a{display:inline-flex;align-items:center;flex:none;min-height:40px;padding:0 12px;border:1px solid #ffffff8c;border-radius:8px;background:#ffffff26;color:#fff;font-weight:600;text-decoration:none}#acceso button{font:inherit;font-weight:600;background:#c8102e;color:#fff;border:0;border-radius:8px;padding:9px 16px;cursor:pointer}`;
   document.head.append(css); raiz.classList.add("acc-no");
   const caja = document.createElement("div"); caja.id = "acceso";   // outside <body>, so the page behind can stay invisible
-  caja.innerHTML = `<div><h1></h1><div data-c>Revisando su cuenta…</div><a href="index.html">← Volver al tablero</a></div>`;
+  caja.innerHTML = `<header><a href="index.html">← Tablero</a><h1></h1></header><div><div data-c>Revisando su cuenta…</div></div>`;
   caja.querySelector("h1").textContent = nombre; raiz.append(caja);
   const c = caja.querySelector("[data-c]"), trae = src => new Promise((ok, no) => { const s = document.createElement("script"); s.src = src; s.onload = ok;
     s.onerror = () => no(new Error("sin conexión")); document.head.append(s); });

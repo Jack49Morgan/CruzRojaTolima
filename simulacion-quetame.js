@@ -189,7 +189,7 @@ function bitacora(){
 let fondo;
 function dib(){
   const c = $("#cg"), r = c.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1), w = Math.max(50, r.width), h = Math.max(30, r.height); c.width = w * d; c.height = h * d;
-  const g = c.getContext("2d"); g.scale(d, d); g.font = "11px system-ui,sans-serif"; const X = x => x / FIN * w, y1 = h - 17, al = y1 - 14;
+  const g = c.getContext("2d"); g.scale(d, d); g.font = "11px 'IBM Plex Sans',system-ui,sans-serif"; const X = x => x / FIN * w, y1 = h - 17, al = y1 - 14;
   for (let x = 0; x < FIN; x += 10) { const n = noche(x); if (n > .02) { g.fillStyle = `rgba(4,6,14,${.6 * n})`; g.fillRect(X(x), 0, X(10) + .6, y1); } }
   const L = I.est["35020300"].s.filter(p => p[0] >= 0 && p[0] <= FIN), mx = Math.max(...L.map(p => p[1]), 1); g.fillStyle = "#4a78c9"; for (const [x, v] of L) { const q = v / mx * al * .8; g.fillRect(X(x - 10), y1 - q, Math.max(1, X(10) - .8), q); }
   const yn = v => y1 - (v - 1) / (maxNiv - 1) * al; g.strokeStyle = "#7fd1ff"; g.lineWidth = 2; g.beginPath(); let ini = true;

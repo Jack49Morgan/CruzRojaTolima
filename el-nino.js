@@ -114,7 +114,7 @@ function barra(){
   for (const e of E.EV) { g.fillStyle = "#e8833a26"; g.fillRect(x(e.i), 0, x(e.j + 1) - x(e.i), H - 16); }
   E.oni.forEach((v, i) => { if (!E.num(v)) return; g.fillStyle = E.fase[i] === "N" ? "#e8833a" : E.fase[i] === "L" ? "#5aa2e6" : "#6b7688"; const z = v / 2.8 * 24; g.fillRect(x(i), Math.min(y0, y0 - z), a, Math.max(1, Math.abs(z))); });
   const d = V[vari]; s.forEach((v, i) => { if (v == null) return; const z = Math.max(-1, Math.min(1, v / tope)) * h2 / 2; g.fillStyle = d.col[clase(v, d.mes, d.inv)]; g.fillRect(x(i), Math.min(m0, m0 - z), a, Math.max(1, Math.abs(z))); });
-  g.fillStyle = "#3a4456"; g.fillRect(0, y0, W, 1); g.fillRect(0, m0, W, 1); g.font = "11px system-ui,sans-serif"; g.fillStyle = "#b9c1ce"; g.textAlign = "center";
+  g.fillStyle = "#3a4456"; g.fillRect(0, y0, W, 1); g.fillRect(0, m0, W, 1); g.font = "11px 'IBM Plex Sans',system-ui,sans-serif"; g.fillStyle = "#b9c1ce"; g.textAlign = "center";
   const paso = W < 520 ? 10 : 5; for (let y = 1985; y <= E.anio(E.n - 1); y += paso) { const X = x((y - E.INI) * 12); g.fillRect(X, H - 16, 1, 3); g.fillText(y, X, H - 3); }
   g.textAlign = "left"; const rot = (tx, y) => { g.fillStyle = "#10151fc9"; g.fillRect(0, y - 10, g.measureText(tx).width + 6, 13); g.fillStyle = "#dbe3ee"; g.fillText(tx, 3, y); }; rot("Índice ONI", 11); rot(`${vari === "spi" ? `SPI de ${spiK} ${spiK === 1 ? "mes" : "meses"}` : d.t}, ${sel || "Tolima"}`, h1 + 11);
   g.fillStyle = "#fff"; g.fillRect(x(t) + a / 2 - 1, 0, 2, H - 16); g.beginPath(); g.arc(x(t) + a / 2, H - 16, 4, 0, 7); g.fill(); $("#rango").value = t; $("#rango").setAttribute("aria-valuetext", mesL(t)); }
@@ -146,7 +146,7 @@ function cielo(){ const f = vista === "agua" ? (W.VAR[agv].anio && seco ? "N" : 
 // explicación de lo que se ve, encima del mapa
 const SPIQ = {1:"Muestra faltas de lluvia cortas, de unas semanas", 3:"Muestra la sequía de una temporada, la que sienten los pastos y los cultivos", 6:"Muestra la sequía de medio año, que ya puede bajar las quebradas y los ríos", 12:"Muestra la sequía larga, la que afecta ríos, embalses y agua subterránea"};
 const lapso = (i, k) => k === 1 ? `la lluvia de ${mesL(i)}` : `la lluvia sumada de ${k} meses, de ${mesL(i - k + 1)} a ${mesL(i)}`;
-let expH = "", expO = true;   // la explicación se pliega y así se queda al cambiar de dato o de mes
+let expH = "", expO = !matchMedia("(max-width:760px)").matches;   // en el celular empieza plegada, para que se vea el mapa; la explicación se pliega y así se queda al cambiar de dato o de mes
 function explica(){
   const X = $("#exp"); let h = "";
   if (vista === "rank") h = `<p><b>Cómo se calcula la vulnerabilidad.</b> Es un cálculo propio, no un índice oficial. Es el promedio de ${activos.length === 1 ? "este criterio" : `estos ${activos.length} criterios`}, y en cada uno los 47 municipios van de 0 (el menos expuesto) a 100 (el más expuesto):</p><ol>${activos.map(k => `<li><b>${E.CRIT[k].n}:</b> ${E.CRIT[k].d}.</li>`).join("")}</ol>`;

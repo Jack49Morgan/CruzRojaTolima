@@ -7,7 +7,7 @@
 <meta name="description" content="Río animado para enseñar rescate en aguas rápidas: remansos, línea de remanso, V, olas, huecos y técnicas de rescate, con caudal y velocidad que se pueden cambiar.">
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<script src="acceso.js?v=4" data-pagina="aguas" data-nombre="🛟 Aguas vivas"></script>
+<script src="acceso.js?v=5" data-pagina="aguas" data-nombre="🛟 Aguas vivas"></script>
 <!--
   🛟 Aguas rápidas (página para el instructor).
   · aguas-rapidas-motor.js: el río (ecuaciones de aguas someras 2D, en un Web Worker). Remansos, cojines, V y resaltos salen del cálculo.
@@ -17,8 +17,9 @@
   Lo que es ilustrativo y no calculado está dicho en «Qué es real y qué es dibujo».
 -->
 <script type="importmap">{"imports":{"three":"./vendor/three-0.170.0/three.module.min.js"}}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
 <style>
-:root{--red:#c8102e;--ink:#17212b;--muted:#566371;--line:#d5dce3;--panel:#fffffff5;--agua:#0b6b86;--sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+:root{--red:#c8102e;--ink:#17212b;--muted:#566371;--line:#d5dce3;--panel:#fffffff5;--agua:#0b6b86;--sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 *{box-sizing:border-box}[hidden]{display:none!important}
 html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#5d7a4b;color:var(--ink);font:15px/1.45 var(--sans)}
 button,input,select{font:inherit;color:inherit}button{cursor:pointer;touch-action:manipulation}
@@ -116,7 +117,7 @@ dialog h2{margin:0 0 8px;font-size:20px}dialog h3{font-size:16px;margin:16px 0 4
 </section>
 <div id="aviso" role="status" hidden></div>
 <dialog id="notas" aria-labelledby="nt"><form method="dialog" style="float:right"><button class="bt">Cerrar</button></form><h2 id="nt">Qué es real y qué es dibujo</h2><div id="notasTxt"></div></dialog>
-<script src="aguas-rapidas-corte.js?v=1"></script>
+<script src="aguas-rapidas-corte.js?v=2"></script>
 <script type="module" src="aguas-rapidas.js?v=1"></script>
 </body>
 </html>

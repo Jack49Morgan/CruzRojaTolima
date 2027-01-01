@@ -185,7 +185,7 @@ let fondo;
 const yn = (c, al, y1) => y1 - clamp((20 - c) / 105, 0, 1) * al;   // cloud tops: 20 °C at the bottom, −85 °C at the top
 function dib(){
   const c = $("#cg"), r = c.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1), w = Math.max(50, r.width), h = Math.max(30, r.height); c.width = w * d; c.height = h * d;
-  const g = c.getContext("2d"); g.scale(d, d); g.font = "11px system-ui,sans-serif"; const X = x => x / FIN * w, y1 = h - 17, al = y1 - 14;
+  const g = c.getContext("2d"); g.scale(d, d); g.font = "11px 'IBM Plex Sans',system-ui,sans-serif"; const X = x => x / FIN * w, y1 = h - 17, al = y1 - 14;
   for (let x = 0; x < FIN; x += 10) { const n = noche(x); if (n > .02) { g.fillStyle = `rgba(4,6,14,${.6 * n})`; g.fillRect(X(x), 0, X(10) + .6, y1); } }
   const P = I.est[ACU].s.filter(p => p[0] >= 0 && p[0] <= FIN), mx = Math.max(...P.map(p => p[1]), 1); g.fillStyle = "#4a78c9"; for (const [x, v] of P) { const q = v / mx * al * .85; g.fillRect(X(x - 10), y1 - q, Math.max(1, X(10) - .8), q); }
   g.strokeStyle = "#d9a6ff"; g.lineWidth = 2; g.beginPath(); G.f.forEach((f, i) => i ? g.lineTo(X(f.m), yn(f.c, al, y1)) : g.moveTo(X(f.m), yn(f.c, al, y1))); g.stroke();
@@ -202,7 +202,7 @@ function cursor(){
 // rain added up since noon: two gauges and the satellite
 function acumulada(){
   const c = $("#ca"), w = c.clientWidth, h = c.clientHeight, d = Math.min(2, devicePixelRatio || 1); if (!w) return; const X = x => 26 + x / FIN * (w - 32), Y = v => h - 18 - v / 120 * (h - 26), g = c.getContext("2d");
-  if (!ACUM) { c.width = w * d; c.height = h * d; ACUM = document.createElement("canvas"); ACUM.width = c.width; ACUM.height = c.height; const q = ACUM.getContext("2d"); q.scale(d, d); q.font = "11px system-ui,sans-serif"; q.fillStyle = "#5b6574"; q.strokeStyle = "#e6e9ee";
+  if (!ACUM) { c.width = w * d; c.height = h * d; ACUM = document.createElement("canvas"); ACUM.width = c.width; ACUM.height = c.height; const q = ACUM.getContext("2d"); q.scale(d, d); q.font = "11px 'IBM Plex Sans',system-ui,sans-serif"; q.fillStyle = "#5b6574"; q.strokeStyle = "#e6e9ee";
     for (const v of [0, 40, 80, 120]) { q.beginPath(); q.moveTo(26, Y(v)); q.lineTo(w - 6, Y(v)); q.stroke(); q.textAlign = "right"; q.textBaseline = "middle"; q.fillText(v, 21, Y(v)); }
     q.textBaseline = "bottom"; for (let x = 0; x <= FIN; x += 360) { q.textAlign = x ? x === FIN ? "right" : "center" : "left"; q.fillText(hh(fecha(x)).replace(":00", ""), X(x), h); }
     for (const [f, k] of [[x => sat(x), "#e07b2c"], [x => lluvia(PEP, x, x), "#9aa5b4"], [x => lluvia(ACU, x, x), "#1f6fb8"]]) { q.strokeStyle = k; q.lineWidth = 2; q.beginPath(); for (let x = 0; x <= FIN; x += 10) x ? q.lineTo(X(x), Y(f(x))) : q.moveTo(X(x), Y(f(x))); q.stroke(); } }

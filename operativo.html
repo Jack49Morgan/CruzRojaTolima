@@ -102,7 +102,7 @@ label.f input,label.f select{width:100%}
 .tabs button{flex:1;font:inherit;font-size:13.5px;font-weight:600;padding:10px 4px;border:0;background:none;color:var(--muted);cursor:pointer;border-bottom:3px solid transparent}
 .tabs button.on{color:var(--fg);border-bottom-color:var(--red)}
 .pane{overflow:auto;padding:12px;flex:1;-webkit-overflow-scrolling:touch}
-.pane h3{font-size:12.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--red);margin:14px 0 6px}
+.pane h3{font-size:12.5px;color:var(--navy);margin:14px 0 6px}
 .pane h3:first-child{margin-top:0}
 .pal{display:grid;grid-template-columns:1fr 1fr;gap:5px}
 .pal button{font:inherit;font-size:12.5px;text-align:left;display:flex;align-items:center;gap:6px;padding:6px 7px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);cursor:pointer;line-height:1.15}
@@ -126,7 +126,7 @@ label.f input,label.f select{width:100%}
 .photos figcaption{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .photos .nogps{position:absolute;top:3px;left:3px;background:#b83a3acc;color:#fff;font-size:10.5px;padding:1px 5px;border-radius:5px}
 dl.info{margin:0;display:grid;gap:8px}
-dl.info dt{font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
+dl.info dt{font-size:12px;font-weight:600;color:var(--muted);}
 dl.info dd{margin:0;white-space:pre-wrap}
 .bar{height:6px;background:var(--line);border-radius:4px;overflow:hidden;margin:8px 0}
 .bar i{display:block;height:100%;width:0;background:var(--red);transition:width .2s}
@@ -252,7 +252,7 @@ dialog .ft{display:flex;gap:8px;justify-content:flex-end;padding:10px 14px;borde
 /* evento vinculado: tarjeta a la izquierda del panel */
 #evbox{width:310px;flex:none;border-left:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0;--c:#616161}
 #evbox .evh{padding:9px 12px 10px;border-top:5px solid var(--c);border-bottom:1px solid var(--line);flex:none}
-#evbox .evk{display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--red);margin-bottom:4px}
+#evbox .evk{display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:700;color:var(--red);margin-bottom:4px}
 #evbox .evk span{flex:1}
 #evbox .evk .btn{padding:1px 8px;font-size:13px}
 #evbox .evn{display:flex;gap:8px;align-items:flex-start}
@@ -262,7 +262,7 @@ dialog .ft{display:flex;gap:8px;justify-content:flex-end;padding:10px 14px;borde
 #evbox .evt{color:var(--c);font-weight:700}
 #evbox .evemo{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px;font-size:15px}#evbox .evemo b{font-size:13px;margin-left:2px}
 #evbox .evb{overflow:auto;padding:10px 12px;flex:1;min-height:0;-webkit-overflow-scrolling:touch}
-#evbox .evb h4{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--red);margin:12px 0 6px}
+#evbox .evb h4{font-size:12px;color:var(--red);margin:12px 0 6px}
 #evbox .evb h4:first-child{margin-top:0}
 #evbox .evdesc{margin:0 0 8px;white-space:pre-wrap;font-size:13.5px}
 #evbox .evimp{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px}
@@ -409,7 +409,7 @@ body:not(.ro) .roonly{display:none!important}
 .org1{grid-template-columns:minmax(0,260px);justify-content:center}
 .org2{grid-template-columns:repeat(3,1fr)} .org3{grid-template-columns:repeat(2,1fr)}
 .ob{border:1.5px solid var(--navy);border-radius:6px;padding:4px 6px;text-align:center;background:var(--bg)}
-.ob span{display:block;font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.02em}
+.ob span{display:block;font-size:10.5px;color:var(--muted);}
 .ob.empty{border-style:dashed;opacity:.7}
 .org1 .ob{border-color:var(--red)}
 table.rec{width:100%;border-collapse:collapse;font-size:12px}
@@ -418,7 +418,7 @@ table.rec th{background:var(--bg)}
 .recrow{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:6px;border:1px solid var(--line);border-radius:8px;margin-bottom:6px}
 .recrow input,.recrow select{width:100%;font-size:13px;padding:5px 7px}
 dl.info>div{display:contents}
-#printinfo h3{font-size:13px;color:#c8102e;margin:12px 0 4px;text-transform:uppercase}
+#printinfo h3{font-size:13px;color:#0b2a5b;margin:12px 0 4px;}
 #printinfo{display:none;padding:10px 4px}
 /* iOS/iPadOS 26+ pinta una franja difuminada bajo la barra de estado en apps de pantalla de inicio: bajar los controles */
 .ios-app header{padding-top:max(calc(env(safe-area-inset-top) + 22px),64px)}
