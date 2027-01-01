@@ -1,7 +1,7 @@
-name: Actualizar sismos 3D (SGC vía ISC + USGS)
+name: Actualizar sismos 3D (SGC vía ISC)
 on:
   schedule:
-    - cron: "23 9 3 * *"   # monthly; the page itself reads the latest USGS earthquakes when it opens
+    - cron: "23 9 3 * *"   # monthly; only SGC locations. data/sismos3d/catalogo-sgc.json (exported by hand) is read, never written
   workflow_dispatch:
 permissions:
   contents: write

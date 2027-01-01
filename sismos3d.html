@@ -4,12 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Sismos bajo el Tolima · SAT Tolima</title>
-<meta name="description" content="Los sismos del Tolima en 3D, a la profundidad donde empezaron, sobre la placa que se hunde bajo los Andes, con las placas vecinas y las fallas activas en profundidad. Datos oficiales del SGC y del USGS.">
+<meta name="description" content="Los sismos del Tolima en 3D, a la profundidad donde empezaron, sobre la placa que se hunde bajo los Andes, con las placas vecinas y las fallas activas en profundidad. Sismos ubicados por el SGC.">
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<script src="sinlogos.js?v=1"></script>
 <script src="acceso.js?v=4" data-pagina="sismos" data-nombre="🌎 Sismos en 3D"></script>
 <!--
-  Sismos bajo el Tolima (sismos3d.js, three.js). Only official data: SGC locations (through the ISC Bulletin), USGS catalogue (saved copy + the latest from the FDSN service),
+  Sismos bajo el Tolima (sismos3d.js, three.js). Only official data. Earthquakes: only the ones located by SGC (ISC Bulletin + the catalogue the team exports by hand).
+  To send: mapas/sismos-3d/ (this page with ?solo=1: no account, no link to the tablero) and mapas/sismos-3d/ver/ (the same without the emblem, ?neutro=1).
+  Every box folds (.plg, sismos3d-cajas.js).
   USGS Slab2 (South America), SGC faults, active faults (dip and depth), GeoRED motion and volcano alert levels, USGS plate boundaries, NOAA/NASA heights around Tolima, Copernicus GLO-30 relief, DANE outline.
   Everything is at true scale (1 unit = 1 km, relief and depth 1:1). Data built by tools/sismos3d_relieve.py, tools/sismos3d_datos.py and tools/sismos3d_region.py.
 -->
@@ -39,7 +42,12 @@ header a,header button{color:var(--ink);background:var(--panel);border:1px solid
 header .sp{flex:1;pointer-events:none}
 .caja{position:fixed;background:var(--panel);border:1px solid var(--line);border-radius:12px;z-index:4}
 #izq{left:14px;top:calc(56px + env(safe-area-inset-top));width:318px;padding:13px 15px;max-height:calc(100% - 222px);overflow:auto}
-h1{font-size:21px;line-height:1.2;margin:0 0 3px;text-wrap:balance}
+h1{font-size:21px;line-height:1.2;margin:0;text-wrap:balance}
+.tit{display:flex;gap:11px;align-items:center;padding-right:34px;margin-bottom:5px}
+.emb{width:64px;height:64px;flex:none;border-radius:9px;background:#fff;display:block}.neutro .emb{display:none}
+.plg{position:absolute;right:8px;top:8px;width:32px;height:32px;padding:0;border:1px solid #37495b;border-radius:8px;background:#1e2b39;font-weight:600;line-height:1;z-index:1}
+.caja.pleg{overflow:hidden!important}#izq.pleg>:not(.tit,.plg),#der.pleg>:not(.ct,.plg),#abajo.pleg>:not(.fila,.plg){display:none!important}#izq.pleg .tit{margin:0}
+.ct{font-size:15px;margin:3px 34px 12px 0}#der.pleg{width:auto;min-width:132px}#der.pleg .ct{margin-bottom:3px}#abajo .fila{padding-right:36px}.solo #bComp,.solo #bTab{display:none}
 #izq .sub{color:var(--muted);margin:0 0 10px;font-size:13px}
 #cap h2{font-size:15.5px;margin:0 0 4px;text-wrap:balance}#cap p{margin:0 0 8px}
 .pasos{display:flex;align-items:center;gap:8px}
@@ -72,12 +80,13 @@ summary{cursor:pointer;font-weight:600;margin-top:10px;padding:3px 0}
 dialog{max-width:660px;width:calc(100% - 28px);max-height:86vh;background:#141e29;color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:18px 22px}
 dialog::backdrop{background:#000a}dialog h2{margin:0 0 8px}dialog a{color:#8fd0ff}dialog h3{margin:14px 0 2px;font-size:15px}dialog p{margin:0 0 8px}
 @media (max-width:860px){
-  #izq{width:auto;right:14px;top:auto;bottom:calc(186px + env(safe-area-inset-bottom));max-height:34vh;padding:10px 13px}
+  #izq{width:auto;right:14px;top:auto;bottom:calc(var(--ab,166px) + 20px + env(safe-area-inset-bottom));max-height:34vh;padding:10px 13px}
   #der{width:min(290px,calc(100% - 28px));max-height:calc(100% - 266px)}
   #der:not(.ab){display:none}
   h1{font-size:18px}header{gap:6px;padding-left:10px;padding-right:10px}header a,header button{font-size:13px;padding:7px 9px;white-space:nowrap}
+  header button span{display:none}
   #der{background:#141e29;z-index:6}.sel #cap p{display:none}
-  #izq .sub{display:none}
+  #izq .sub{display:none}.emb{width:44px;height:44px;border-radius:7px}#abajo .fila{gap:6px 8px;padding-right:38px}#abajo .bt{padding:6px 8px;font-size:13px}#cuenta{flex:1 0 100%;font-size:13px}#izq.pleg{padding:7px 11px}
   #barras{height:26px}#abajo{padding:7px 11px 4px}
   .cel{display:inline-block!important}
 }
@@ -88,20 +97,21 @@ dialog::backdrop{background:#000a}dialog h2{margin:0 0 8px}dialog a{color:#8fd0f
 <body>
 <div id="escena"><canvas tabindex="0" aria-label="Bloque en 3D del suelo bajo el Tolima con sus sismos. Arrastre para girar; use la rueda o dos dedos para acercar. Con el teclado: flechas para girar, más y menos para acercar, Inicio para volver."></canvas>
   <div id="rot" aria-hidden="true"></div><div id="pin" hidden></div></div>
-<header><a href="index.html">← Tablero</a><span class="sp"></span>
+<header><a href="index.html" id="bTab">← Tablero</a><span class="sp"></span>
   <button type="button" id="bPanel" class="cel" aria-expanded="false">Capas</button>
-  <button type="button" id="bInicio">Reiniciar</button><button type="button" id="bNotas">Datos y fuentes</button></header>
+  <button type="button" id="bInicio">Reiniciar</button><button type="button" id="bNotas">Datos<span> y fuentes</span></button><button type="button" id="bComp" aria-label="Compartir">🔗<span> Compartir</span></button></header>
 <div id="carga" role="status">Cargando…</div>
 
 <section id="izq" class="caja" aria-label="Recorrido y sismo elegido">
-  <h1>Sismos bajo el Tolima</h1><p class="sub" id="sub"></p>
+  <button type="button" class="plg"></button><div class="tit"><img class="emb" src="emblema-cr-tolima.jpg" alt="Cruz Roja Colombiana, Seccional Tolima" width="220" height="220"><h1>Sismos bajo el Tolima</h1></div><p class="sub" id="sub"></p>
   <div id="cap" aria-live="polite"><h2></h2><p></p></div>
   <nav class="pasos" aria-label="Recorrido"><button type="button" class="bt" id="cAnt" aria-label="Paso anterior">←</button><span></span><button type="button" class="bt" id="cSig" aria-label="Paso siguiente">→</button></nav>
   <article id="ficha" aria-live="polite" hidden><div class="fila"><time></time><span><button type="button" class="bt" id="qAnt" aria-label="Sismo grande anterior">←</button> <button type="button" class="bt" id="qSig" aria-label="Siguiente sismo grande">→</button></span></div>
-    <h3></h3><p></p><a target="_blank" rel="noopener">Ver en el USGS</a></article>
+    <h3></h3><p></p><a target="_blank" rel="noopener" hidden>Ver la fuente</a></article>
 </section>
 
 <section id="der" class="caja" aria-label="Controles">
+  <button type="button" class="plg"></button><h2 class="ct">Controles</h2>
   <div class="seg" role="group" aria-label="Vista"><button type="button" class="bt" data-v="3d" aria-pressed="true">3D</button><button type="button" class="bt" data-v="placas" aria-pressed="false">Placas</button><button type="button" class="bt" data-v="corte" aria-pressed="false">Corte</button><button type="button" class="bt" data-v="mapa" aria-pressed="false">Mapa</button></div>
   <div class="des"><div><label for="sub1">Levantar el relieve</label><output id="oSube"></output></div><input type="range" id="sub1" min="0" max="120" step="2" value="0" autocomplete="off"></div>
   <div class="des"><div><label for="corte">Corte</label><output id="oCorte"></output></div><input type="range" id="corte" min="-165" max="165" step="1" value="165" autocomplete="off"></div>
@@ -118,6 +128,7 @@ dialog::backdrop{background:#000a}dialog h2{margin:0 0 8px}dialog a{color:#8fd0f
 </section>
 
 <section id="abajo" class="caja" aria-label="Tiempo">
+  <button type="button" class="plg"></button>
   <div class="fila"><button type="button" class="bt" id="play">▶ Ver en el tiempo</button><button type="button" class="bt" id="orden" title="Cambiar el orden"></button><output id="cuenta"></output></div>
   <div id="pista"><canvas id="barras" aria-hidden="true"></canvas><input type="range" id="tiempo" min="0" max="1000" value="1000" autocomplete="off" aria-label="Fecha hasta donde llega el recorrido en el tiempo"></div>
   <div id="anos" aria-hidden="true"></div>
@@ -126,6 +137,7 @@ dialog::backdrop{background:#000a}dialog h2{margin:0 0 8px}dialog a{color:#8fd0f
 <script src="vendor/supabase-2.118.0.min.js"></script>
 <script src="incstore.js?v=48"></script>
 <script src="sgc-sismos.js?v=1"></script>
-<script type="module" src="sismos3d.js?v=4"></script>
+<script src="sismos3d-cajas.js?v=1"></script>
+<script type="module" src="sismos3d.js?v=5"></script>
 </body>
 </html>

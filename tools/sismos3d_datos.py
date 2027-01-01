@@ -1,10 +1,11 @@
 """Data for sismos3d.html (3D earthquakes beneath Tolima), from official sources only. Writes data/sismos3d/:
 
-  sismos.json  earthquakes of M 2.5+ in the box, one row each:
-               [id, lon, lat, depth km, magnitude, unix time, magnitude type, place, source, USGS id, USGS magnitude, USGS type]
-               source "S" = located by the Servicio Geologico Colombiano (network code RSNC), read from the Bulletin of the
-               International Seismological Centre, to which SGC sends its catalogue; "U" = USGS catalogue, only where SGC has
-               no location (before 1993, the last months not yet in the ISC, gaps).
+  sismos.json  earthquakes of M 2.5+ in the box located by the Servicio Geologico Colombiano, and only those (Jack, 2027-01-01), one row each:
+               [id, lon, lat, depth km, magnitude, unix time, magnitude type, place]
+               From 1993 they come from the Bulletin of the International Seismological Centre, to which SGC sends its catalogue (network
+               code RSNC). In the days covered by catalogo-sgc.json that file is used instead.
+  catalogo-sgc.json  what the team exported by hand from https://www.sgc.gov.co/catalogo. The monthly Action reads it and never writes it;
+               only the command "catalogo" does.
   placa.json   USGS Slab2 South America: top of the Nazca plate and its lower face (km below sea level)
   fallas.json  SGC "Mapa de fallas y estructuras geologicas asociadas de Colombia 2026" (their public ArcGIS layer)
 
@@ -18,7 +19,7 @@ import xml.etree.ElementTree as ET
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 OUT = os.path.join(ROOT, "data", "sismos3d")
 W, S, E, N = json.load(open(os.path.join(OUT, "base.json")))["caja"]
-MMIN, Y0 = 2.5, 1973
+MMIN, Y0 = 2.5, 1993                                            # SGC has nothing in the ISC before 1993
 UTC = dt.timezone.utc
 
 def get(url, params, tries=3):
@@ -30,15 +31,6 @@ def get(url, params, tries=3):
             if k == tries - 1: raise
 
 BOX = dict(minlatitude=S, maxlatitude=N, minlongitude=W, maxlongitude=E)
-def usgs():
-    g = json.loads(get("https://earthquake.usgs.gov/fdsnws/event/1/query", dict(format="geojson", starttime=f"{Y0}-01-01", minmagnitude=MMIN, eventtype="earthquake", limit=20000, **BOX)))
-    out = []
-    for f in g["features"]:
-        x, y, z = f["geometry"]["coordinates"]; p = f["properties"]
-        if z is None or p["mag"] is None: continue
-        out.append(dict(id=f["id"], lon=x, lat=y, d=z, m=p["mag"], t=p["time"] / 1000, k=p["magType"], place=p["place"], src="U"))
-    return out
-
 strip = lambda e: [setattr(x, "tag", x.tag.split("}")[-1]) for x in e.iter()]
 def isc_year(y, caja=None, mmin=MMIN):
     raw = get("https://www.isc.ac.uk/fdsnws/event/1/query", dict(format="xml", starttime=f"{y}-01-01", endtime=f"{y+1}-01-01", minmagnitude=mmin,
@@ -59,39 +51,38 @@ def isc_year(y, caja=None, mmin=MMIN):
                         d=float(o.findtext("depth/value")) / 1000, m=ms[k], t=t, k=k, place="", src="S"))
     return out
 
-def km(a, b): return math.hypot((a["lon"] - b["lon"]) * 110.9, (a["lat"] - b["lat"]) * 111.2)
-
 def sismos():
     from shapely.geometry import shape, Point
     from shapely.strtree import STRtree
     now = dt.datetime.now(UTC)
-    with cf.ThreadPoolExecutor(3) as ex:
-        fu = ex.submit(usgs); parts = list(ex.map(isc_year, range(1993, now.year + 1)))
-    U, Sg = fu.result(), [e for p in parts for e in p]
-    seen, uniq = set(), []
-    for e in sorted(Sg, key=lambda e: e["t"]):
-        k = (round(e["t"]), round(e["lon"], 2), round(e["lat"], 2))
-        if k not in seen: seen.add(k); uniq.append(e)
-    Sg = uniq; sueltos = []
-    for u in U:       # the same earthquake in both catalogues: keep SGC's location, remember the USGS event
-        c = [s for s in Sg if abs(s["t"] - u["t"]) < 25 and km(s, u) < 130 and "us" not in s]
-        if c: min(c, key=lambda s: abs(s["t"] - u["t"]))["us"] = u
-        else: sueltos.append(u)
-    # municipality names for the ones inside Tolima
+    with cf.ThreadPoolExecutor(3) as ex: Sg = [e for p in ex.map(isc_year, range(Y0, now.year + 1)) for e in p]
+    if len(Sg) < 3000: sys.exit(f"only {len(Sg)} earthquakes from the ISC: the saved copy stays")
+    f = os.path.join(OUT, "catalogo-sgc.json"); cat = json.load(open(f, encoding="utf8")) if os.path.exists(f) else None
+    if cat:          # inside its days the exported catalogue is complete and newer than what the ISC has
+        Sg = [e for e in Sg if not cat["desde"] <= e["t"] <= cat["hasta"]]
+        Sg += [dict(zip(("id", "lon", "lat", "d", "m", "t", "k", "place"), q)) for q in cat["q"]]
+    # municipality names: Tolima from index.html, the rest of the country from the map of Situacion Colombia
     geo = json.loads(re.search(r"const TOLIMA_GEO = (\{.*?\});\n", open(os.path.join(ROOT, "index.html"), encoding="utf8").read()).group(1))
     F = geo["mun"]["features"]; G = [shape(f["geometry"]) for f in F]; tree = STRtree(G)
     name = lambda f: next(v for k, v in f["properties"].items() if isinstance(v, str) and not v.isdigit())
-    rows = []
-    for e in sorted([e for e in Sg if e["m"] >= MMIN or e.get("us")] + sueltos, key=lambda e: e["t"]):
-        if not (W <= e["lon"] <= E and S <= e["lat"] <= N): continue
-        i = [j for j in tree.query(Point(e["lon"], e["lat"])) if G[j].contains(Point(e["lon"], e["lat"]))]
-        us = e.get("us"); place = name(F[i[0]]) if i else ""
-        rows.append([e["id"], round(e["lon"], 4), round(e["lat"], 4), round(e["d"], 1), round(e["m"], 1), round(e["t"]), e["k"], place or (us or e)["place"] or "", e["src"]]
-                    + ([us["id"], round(us["m"], 1), us["k"]] if us else []))
-    last = max(e["t"] for e in Sg)
-    json.dump(dict(desde=int(dt.datetime(Y0, 1, 1, tzinfo=UTC).timestamp()), hasta=int(now.timestamp()), sgc_hasta=int(last), mmin=MMIN, q=rows),
+    DEP = {"05": "Antioquia", "11": "", "15": "Boyacá", "17": "Caldas", "18": "Caquetá", "19": "Cauca", "25": "Cundinamarca", "27": "Chocó", "41": "Huila", "50": "Meta", "63": "Quindío", "66": "Risaralda", "73": "Tolima", "76": "Valle del Cauca"}
+    col = [f for f in json.load(open(os.path.join(ROOT, "data", "colombia-municipios.json"), encoding="utf8"))["features"] if W - 1 < f["properties"]["lo"] < E + 1 and S - 1 < f["properties"]["la"] < N + 1]
+    CG = [shape(f["geometry"]) for f in col]; ct = STRtree(CG)
+    def vecino(p):                                       # the closest outline: that map is simplified and leaves small gaps; never Tolima, whose own outline is exact
+        q = [j for j in ct.query(p.buffer(.2)) if col[j]["properties"]["c"][:2] != "73"]
+        if not q: return ""
+        f = col[min(q, key=lambda j: CG[j].distance(p))]["properties"]; d = DEP.get(f["c"][:2], ""); return f["n"] + (f", {d}" if d else "")
+    seen, rows = set(), []
+    for e in sorted(Sg, key=lambda e: e["t"]):
+        k = (round(e["t"]), round(e["lon"], 2), round(e["lat"], 2))
+        if k in seen or round(e["m"], 1) < MMIN or not (W <= e["lon"] <= E and S <= e["lat"] <= N): continue
+        seen.add(k); p = Point(e["lon"], e["lat"]); i = [j for j in tree.query(p) if G[j].contains(p)]
+        rows.append([e["id"], round(e["lon"], 4), round(e["lat"], 4), round(e["d"], 1), round(e["m"], 1), round(e["t"]), e["k"], name(F[i[0]]) if i else vecino(p)])
+    # the record ends where SGC's data ends; midnight in Colombia is 05:00 UTC
+    last = max(rows[-1][5], cat["hasta"] if cat else 0)
+    json.dump(dict(desde=int(dt.datetime(Y0, 1, 1, 5, tzinfo=UTC).timestamp()), hasta=int(last), mmin=MMIN, catalogo=[cat["desde"], cat["hasta"]] if cat else None, q=rows),
               open(os.path.join(OUT, "sismos.json"), "w", encoding="utf8"), ensure_ascii=False, separators=(",", ":"))
-    print(f"USGS {len(U)}, SGC via ISC {len(Sg)}, USGS only {len(sueltos)}, saved {len(rows)}; last SGC {dt.datetime.fromtimestamp(last, UTC)}")
+    print(f"saved {len(rows)}, {sum(bool(cat) and cat['desde'] <= r[5] <= cat['hasta'] for r in rows)} from the exported catalogue; last {dt.datetime.fromtimestamp(last, UTC)}")
 
 def tablero():
     """SGC earthquakes for the map of the tablero: Tolima and about 150 km around, M 3+ (the map shows 4+; the rest tells which USGS events SGC already has)."""

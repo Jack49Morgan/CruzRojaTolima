@@ -5,7 +5,7 @@
 
 - Simulaciones: copia mapas/<evento>/index.html con ?neutro=1 (sinlogos.js) y su portada sin el emblema. Si se cambia la portada o
   la página de un evento, o se agrega uno, se vuelve a correr.
-- Tablero y Visor de lluvia 3D: se escriben enteras aquí; su portada.jpg (sin emblema) se hace a mano.
+- Tablero, Visor de lluvia 3D y Sismos en 3D: se escriben enteras aquí; su portada.jpg (sin emblema) se hace a mano.
 Necesita Pillow y numpy."""
 import re
 from pathlib import Path
@@ -86,3 +86,6 @@ FOTO = "mapas/visor-lluvia/ver/portada.jpg"
 pagina("mapas/visor-lluvia", "visor-lluvia.html?solo=1", *VISOR, "icon-192.png", FOTO)
 pagina("mapas/visor-lluvia/ver", "visor-lluvia.html?solo=1&neutro=1", *VISOR, "icono-sin-logo.png", FOTO)
 pagina("mapas/tablero/ver", "index.html?neutro=1", "Sistema de Monitoreo del Tolima", "Lluvia, ríos, temperatura, viento y emergencias en el Tolima, casi en tiempo real.", "icono-sin-logo.png", "mapas/tablero/ver/portada.jpg")
+SISMOS = ("Sismos bajo el Tolima, en 3D", "Los sismos ubicados por el Servicio Geológico Colombiano desde 1993, a la profundidad donde empezaron.")
+pagina("mapas/sismos-3d", "sismos3d.html?solo=1", *SISMOS, "icon-192.png", "mapas/sismos-3d/portada.jpg")
+pagina("mapas/sismos-3d/ver", "sismos3d.html?solo=1&neutro=1", *SISMOS, "icono-sin-logo.png", "mapas/sismos-3d/ver/portada.jpg")

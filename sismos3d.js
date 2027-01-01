@@ -48,33 +48,18 @@ const dentro = (lon, lat) => borde.some(r => { let c = false;
     if ((yi > lat) !== (yj > lat) && lon < (xj - xi) * (lat - yi) / (yj - yi) + xi) c = !c; }
   return c; });
 
-// ---------------------------------------------------------------- earthquakes: saved copy + the latest from SGC (sgc-sismos.js) and USGS
-const fila = q => ({id: q[0], lon: q[1], lat: q[2], prof: q[3], mag: q[4], t: q[5], tipo: q[6], lugar: q[7], sgc: q[8] === "S",
-  us: q[8] === "S" ? q[9] : q[0], usMag: q[10], usTipo: q[11], dentro: dentro(q[1], q[2])});
+// ---------------------------------------------------------------- earthquakes: only the ones located by SGC (Jack, 2027-01-01). Saved copy, plus what the team loads through sgc-sismos.js when that is on
+const fila = q => ({id: q[0], lon: q[1], lat: q[2], prof: q[3], mag: q[4], t: q[5], tipo: q[6], lugar: q[7], dentro: dentro(q[1], q[2])});
 let Q = D.sis.q.map(fila).sort((a, b) => a.t - b.t);
-const T0 = D.sis.desde + 5 * 3600, ahora = () => Math.floor(Date.now() / 1000);
-let T1 = Math.max(ahora(), Q.at(-1)?.t || 0), enVivo = false, cargado = null;
-// what the team loaded from SGC's own feed: SGC's current solution replaces the saved row of the same earthquake, which keeps its USGS data
+// the record ends where SGC's data ends, not today: the quiet days after it would be missing data
+const T0 = D.sis.desde; let T1 = Math.max(D.sis.hasta, Q.at(-1)?.t || 0), cargado = null;
+const ANO0 = local(T0).getUTCFullYear();
 async function delSgc() {
-  const [v, c] = await Promise.all([SgcSismos.vivos(D.sis.desde, ahora() + 3600), SgcSismos.cargado()]);
-  const n = v.filter(q => q.mag >= D.sis.mmin && q.dep != null && q.lon >= W && q.lon <= E && q.lat >= S && q.lat <= N);
+  const [v, c] = await Promise.all([SgcSismos.vivos(T0, Math.floor(Date.now() / 1000) + 3600), SgcSismos.cargado()]); if (!c) return false;
   const viejo = SgcSismos.buscador(Q), usados = new Set();
-  const filas_ = n.map(q => { const o = viejo(q), us = o && !usados.has(o) ? o : null; if (o) usados.add(o);
-    return fila([q.id, q.lon, q.lat, q.dep, q.mag, q.t, q.mt, us?.dentro && us.lugar || q.place, "S", us?.us, us && (us.sgc ? us.usMag : us.mag), us && (us.sgc ? us.usTipo : us.tipo)]); });
-  Q = [...Q.filter(q => !usados.has(q)), ...filas_].sort((a, b) => a.t - b.t); cargado = c; T1 = ahora();
-}
-async function recientes() {
-  const ini = D.sis.hasta - 45 * 86400, u = "https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&eventtype=earthquake"
-    + `&minmagnitude=${D.sis.mmin}&minlatitude=${S}&maxlatitude=${N}&minlongitude=${W}&maxlongitude=${E}&starttime=${new Date(ini * 1000).toISOString().slice(0, 19)}`;
-  const g = await traer(u);
-  const lugares = new Map(Q.filter(q => q.dentro).map(q => [q.id, q.lugar]));     // municipality already worked out in the saved copy
-  const n = g.features.filter(f => f.properties.mag != null && f.geometry.coordinates[2] != null).map(f => { const p = f.properties, c = f.geometry.coordinates;
-    return fila([f.id, c[0], c[1], c[2], p.mag, Math.floor(p.time / 1000), p.magType, p.place, "U"]); });
-  // keep every SGC location; a USGS event enters only when SGC does not have that earthquake (same test as tools/sismos3d_datos.py)
-  const S_ = Q.filter(q => q.sgc && q.t > ini - 60), doble = u => S_.some(q => Math.abs(q.t - u.t) < 25 && Math.hypot((q.lon - u.lon) * KX, (q.lat - u.lat) * KM) < 130);
-  Q = [...Q.filter(q => q.sgc || q.t < ini), ...n.filter(u => !doble(u))].sort((a, b) => a.t - b.t);
-  for (const q of n) q.lugar = lugares.get(q.id) || q.lugar;
-  T1 = ahora(); enVivo = true;
+  const n = v.filter(q => q.mag >= D.sis.mmin && q.dep != null && q.lon >= W && q.lon <= E && q.lat >= S && q.lat <= N).map(q => { const o = viejo(q); if (o) usados.add(o);
+    return fila([q.id, q.lon, q.lat, q.dep, q.mag, q.t, q.mt, o?.lugar || q.place]); });
+  Q = [...Q.filter(q => !usados.has(q)), ...n].sort((a, b) => a.t - b.t); cargado = c; T1 = Math.max(T1, Math.floor(c / 1000)); return true;
 }
 
 // ---------------------------------------------------------------- scene
@@ -340,7 +325,7 @@ function aplicar() {
   contar(); pedir();
 }
 function contar() {
-  const v = Q.filter(visible), n = v.length; $("#cuenta").textContent = `${nf(n)} ${n === 1 ? "sismo" : "sismos"} ${st.atras ? `desde ${st.t >= 1 ? local(T0).getUTCFullYear() : `el ${fecha(tAct())}`} hasta hoy` : `hasta ${st.t >= 1 ? "hoy" : `el ${fecha(tAct())}`}`}`;
+  const v = Q.filter(visible), n = v.length; $("#cuenta").textContent = `${nf(n)} ${n === 1 ? "sismo" : "sismos"} ${`del ${fecha(st.atras ? tAct() : T0)} al ${fecha(st.atras ? T1 : tAct())}`}`;
   $$("#lProf button").forEach((b, k) => { b.setAttribute("aria-pressed", String(!!uS.uOn.value[k])); b.lastChild.textContent = nf(Q.filter(q => claseDe(q.prof) === k && (q.dentro || st.capas.vecinos) && q.mag >= st.min - 1e-3 && enTiempo(q)).length); });
 }
 
@@ -426,24 +411,20 @@ function buscarFalla(x, y) { if (!planos?.visible || st.vista === "mapa") return
   const g = rayo.intersectObject(planos).find(h => !cortado(h.point.x, h.point.z) && (st.capas.vecinos || dentro(LON0 + h.point.x / KX, LAT0 - h.point.z / KM))); return g ? carasFalla[g.faceIndex] : -1; }
 const RUM = {N: "norte", NNE: "nor-noreste", NE: "noreste", ENE: "este-noreste", E: "este", ESE: "este-sureste", SE: "sureste", SSE: "sur-sureste", S: "sur", SSW: "sur-suroeste", SW: "suroeste", WSW: "oeste-suroeste", W: "oeste", WNW: "oeste-noroeste", NW: "noroeste", NNW: "nor-noroeste"};
 function elegirFalla(k) {
-  elegir(-1); const q = FA[k], f = $("#ficha"), [a, b] = q.prof, l = f.querySelector("a"); uF.uFalla.value = k; f.hidden = false; f.classList.add("fa"); document.body.classList.add("sel");
+  elegir(-1); const q = FA[k], f = $("#ficha"), [a, b] = q.prof, l = f.querySelector("a"); uF.uFalla.value = k; f.hidden = false; window.Cajas3D?.abrir("izq"); f.classList.add("fa"); document.body.classList.add("sel");
   f.querySelector("time").textContent = "Falla activa, SGC"; f.querySelector("h3").textContent = `Falla ${q.n}`;
   f.querySelector("p").textContent = `Baja hacia el ${RUM[q.hacia]} con una inclinación de ${q.buz[1] === 90 ? `más de ${nf(q.buz[0])}°` : `${nf(q.buz[0])} a ${nf(q.buz[1])}°`} y llega hasta ${a === b ? `unos ${nf(a, a % 1 ? 1 : 0)}` : `entre ${nf(a, a % 1 ? 1 : 0)} y ${nf(b, b % 1 ? 1 : 0)}`} km de profundidad.${q.cin ? ` Movimiento: ${q.cin.toLowerCase()}.` : ""}${q.cer ? ` Certeza: ${q.cer.toLowerCase()}.` : ""} Se dibuja con el valor medio, ${nf(mitad(q), mitad(q) % 1 ? 1 : 0)}°.`;
   l.hidden = false; l.href = SGC_FA; l.textContent = "Ver la fuente"; if (chico.matches) f.scrollIntoView({block: "nearest"}); pedir();
 }
 const SGC_FA = "https://www.arcgis.com/home/item.html?id=118aaa15eb6b4a4c9ec4cac92d3c572e";
-const enLugar = s => (/^\d/.test(lugarEs(s)) ? "a " : "en ") + lugarEs(s);
-const lugarEs = s => { if (!s) return "Tolima"; const m = s.match(/^(\d+)\s*km\s+([NSEW]+)\s+of\s+(.+)$/i); const r = {N: "norte", S: "sur", E: "este", W: "oeste", NE: "noreste", NW: "noroeste", SE: "sureste", SW: "suroeste", NNE: "nor-noreste", ENE: "este-noreste", ESE: "este-sureste", SSE: "sur-sureste", SSW: "sur-suroeste", WSW: "oeste-suroeste", WNW: "oeste-noroeste", NNW: "nor-noroeste"};
-  return m ? `${m[1]} km al ${r[m[2].toUpperCase()] || m[2]} de ${m[3].replace(/, Colombia$/, "")}` : s.replace(/^near the /i, "").replace(/, Colombia$/, ""); };
+const lugarEs = q => q.lugar || (q.dentro ? "Tolima" : "cerca del Tolima");
 function elegir(i) {
-  eleg = i; uS.uEleg.value = i; uF.uFalla.value = -1; const f = $("#ficha"), q = Q[i]; f.classList.remove("fa"); f.querySelector("a").textContent = "Ver en el USGS"; f.hidden = !q; document.body.classList.toggle("sel", !!q); pedir(); if (!q) return;
-  f.querySelector("time").textContent = `${fecha(q.t)}, ${hora(q.t)}`; f.querySelector("h3").textContent = `Magnitud ${nf(q.mag, 1)} · ${lugarEs(q.lugar)}`;
-  const s = placaEn(q.lon, q.lat), dif = q.prof - s, cerca_ = Math.round(Math.abs(dif) / 5) * 5; let t = `Empezó a ${nf(q.prof)} km de profundidad, según el ${q.sgc ? "SGC" : "USGS"}.`;
-  if (q.sgc && q.prof < .05) t += " Un valor de 0 km suele indicar un sismo muy superficial cuya profundidad no se pudo precisar.";
-  else if (!q.sgc && [10, 33].includes(q.prof)) t += " El USGS suele poner ese valor cuando no puede calcular la profundidad.";
+  eleg = i; uS.uEleg.value = i; uF.uFalla.value = -1; const f = $("#ficha"), q = Q[i]; f.classList.remove("fa"); f.hidden = !q; document.body.classList.toggle("sel", !!q); pedir(); if (!q) return;
+  f.querySelector("time").textContent = `${fecha(q.t)}, ${hora(q.t)}`; f.querySelector("h3").textContent = `Magnitud ${nf(q.mag, 1)} · ${lugarEs(q)}`;
+  const s = placaEn(q.lon, q.lat), dif = q.prof - s, cerca_ = Math.round(Math.abs(dif) / 5) * 5; let t = `Empezó a ${nf(q.prof)} km de profundidad, según el SGC.`;
+  if (q.prof < .05) t += " Un valor de 0 km suele indicar un sismo muy superficial cuya profundidad no se pudo precisar.";
   else if (q.prof >= 60) t += cerca_ < 10 ? " Está junto al techo de la placa de Nazca (modelo Slab2)." : ` Está unos ${nf(cerca_)} km por ${dif < 0 ? "encima" : "debajo"} del techo de la placa de Nazca (modelo Slab2).`;
-  if (q.sgc && q.usMag != null) t += ` El USGS le dio magnitud ${nf(q.usMag, 1)}.`;
-  f.querySelector("p").textContent = t; const l = f.querySelector("a"); l.hidden = !q.us; if (q.us) l.href = `https://earthquake.usgs.gov/earthquakes/eventpage/${encodeURIComponent(q.us)}`;
+  f.querySelector("p").textContent = t; f.querySelector("a").hidden = true; window.Cajas3D?.abrir("izq");
   if (chico.matches) f.scrollIntoView({block: "nearest"});
 }
 function saltar(d) { const g = Q.map((q, i) => i).filter(i => visible(Q[i])).sort((a, b) => Q[b].mag - Q[a].mag).slice(0, 20).sort((a, b) => a - b); if (!g.length) return;
@@ -461,7 +442,7 @@ $("#tiempo").oninput = e => { if (jugando) parar(); st.t = e.target.value / 1000
 function barras() {
   const c = $("#barras"), w = c.clientWidth, h = c.clientHeight, r = Math.min(2, devicePixelRatio || 1); if (c.width !== Math.round(w * r)) { c.width = Math.round(w * r); c.height = Math.round(h * r); }
   const x = c.getContext("2d"); x.setTransform(r, 0, 0, r, 0, 0); x.clearRect(0, 0, w, h);
-  const a0 = local(T0).getUTCFullYear(), a1 = local(T1).getUTCFullYear(), n = Array(a1 - a0 + 1).fill(0); for (const q of Q) if ((q.dentro || st.capas.vecinos) && q.mag >= st.min - 1e-3 && q.t <= T1) n[local(q.t).getUTCFullYear() - a0]++;
+  const a0 = ANO0, a1 = local(T1).getUTCFullYear(), n = Array(a1 - a0 + 1).fill(0); for (const q of Q) if ((q.dentro || st.capas.vecinos) && q.mag >= st.min - 1e-3 && q.t <= T1) n[local(q.t).getUTCFullYear() - a0]++;
   const mx = Math.max(1, ...n), pos = a => (Date.UTC(a, 0, 1) / 1000 - T0) / (T1 - T0) * (w - 16) + 8, ya = local(tAct()).getUTCFullYear();
   n.forEach((v, i) => { const x0 = Math.max(8, pos(a0 + i)), x1 = Math.min(w - 8, pos(a0 + i + 1)); if (!v) return; x.fillStyle = (st.atras ? a0 + i >= ya : a0 + i <= ya) ? "#e9b04c" : "#3b4d5f"; const b = Math.max(2, v / mx * (h - 14)); x.fillRect(x0, h - b, Math.max(1, x1 - x0 - 1.5), b); });
   x.fillStyle = "#a3b1bf"; x.font = "11px system-ui"; x.fillText(`Sismos registrados por año (máximo ${mx})`, 8, 10);
@@ -470,17 +451,17 @@ function barras() {
 
 // ---------------------------------------------------------------- guided tour: every number comes from the loaded data
 function pasos() {
-  const v = Q.filter(q => q.dentro), sg = v.filter(q => q.sgc).length, sup = v.filter(q => q.prof < 30), hon = v.filter(q => q.prof >= 70), may = [...v].sort((a, b) => b.mag - a.mag)[0], ult = v.at(-1);
+  const v = Q.filter(q => q.dentro), sup = v.filter(q => q.prof < 30), hon = v.filter(q => q.prof >= 70), may = [...v].sort((a, b) => b.mag - a.mag)[0], ult = v.at(-1);
   const igual = v.filter(q => q !== may && Math.abs(q.mag - may.mag) < .05);
-  const pct = Math.round(sup.length / v.length * 100), a0 = local(T0).getUTCFullYear(), b = borde[0].map(([a, c]) => placaEn(a, c)), todo = () => { uS.uOn.value = [1, 1, 1, 1, 1]; };
-  return [["Un bloque del Tolima", `Cada bola es un sismo de magnitud ${nf(D.sis.mmin, 1)} o más, a la profundidad donde empezó. Hay ${nf(v.length)} dentro del departamento desde ${a0}; ${nf(sg)} los ubicó el Servicio Geológico Colombiano. El relieve está levantado para ver debajo, sin exagerar su altura.`, () => [tiro, {corte: 165, sube: 70}]],
+  const pct = Math.round(sup.length / v.length * 100), b = borde[0].map(([a, c]) => placaEn(a, c)), todo = () => { uS.uOn.value = [1, 1, 1, 1, 1]; };
+  return [["Un bloque del Tolima", `Cada bola es un sismo de magnitud ${nf(D.sis.mmin, 1)} o más, a la profundidad donde empezó. Hay ${nf(v.length)} dentro del departamento desde ${ANO0}, ubicados por el Servicio Geológico Colombiano. El relieve está levantado para ver debajo, sin exagerar su altura.`, () => [tiro, {corte: 165, sube: 70}]],
     ["La mayoría son superficiales", `${nf(sup.length)} de ${nf(v.length)} (${pct} %) empezaron a menos de 30 km, dentro de la corteza. A igual magnitud, un sismo superficial se siente más fuerte cerca del epicentro.`, () => [{az: 150, alt: 30, dist: 640, m: [0, -8, 0]}, {corte: 165, sube: 70}, () => { uS.uOn.value = [1, 1, 0, 0, 0]; }]],
     ["La placa que se hunde", `La superficie verde es el techo de la placa de Nazca. Entra por el Pacífico y baja hacia el oriente: bajo el Tolima va de unos ${nf(Math.round(Math.min(...b) / 10) * 10)} a ${nf(Math.round(Math.max(...b) / 10) * 10)} km de profundidad. ${nf(hon.length)} sismos del departamento empezaron a 70 km o más.`, () => [{az: 170, alt: 12, dist: 700, m: [0, -98, 0]}, {corte: 165, sube: 40}, () => { uS.uOn.value = [0, 0, 0, 1, 1]; }]],
     ["Donde se encuentran las placas", R ? `La línea blanca bajo el Pacífico es la fosa donde la placa de Nazca entra bajo Suramérica, a unos ${nf(Math.round((-75.2322 - fosa(4.4389)) * KX / 10) * 10)} km al occidente de Ibagué. Vista desde el Tolima, la isla Malpelo, que va sobre esa placa, se acerca ${nf(R.mov.este / 10, 1)} cm por año según el GPS del SGC. Al norte están la placa del Caribe y el bloque de Panamá.` : "Cargando el relieve y los límites de las placas…", () => [{az: 172, alt: 17, dist: 1620, m: [-190, -75, 0]}, {corte: 165, sube: 0}, () => prestar({region: true, placa: true, nombres: true})], "placas"],
     ["Las fallas en profundidad", FA.length ? `Una falla no es solo la línea del mapa: es una superficie que baja inclinada por la corteza. El SGC publica la inclinación y la profundidad de sus fallas activas; aquí llegan a entre ${nf(Math.min(...FA.map(f => f.prof[1])))} y ${nf(Math.max(...FA.map(f => f.prof[1])))} km. Toque una para ver sus datos. Las demás solo tienen línea, porque el SGC no da su profundidad.` : "Cargando las fallas…", () => [{az: 160, alt: 17, dist: 560, m: [0, -6, 0]}, {corte: 165, sube: 50}, () => { uS.uOn.value = [1, 1, 0, 0, 0]; prestar({fallas: true, placa: false, region: false}); }]],
     ["El bloque cortado", "El corte cruza el centro del departamento, de occidente a oriente. Se ven con todo su color los sismos que están a menos de 30 km detrás del corte. Mueva los controles para cortar por otro lado.", () => [tiroCorte(0, 110), {corte: 0, rumbo: 110, sube: 0}, todo]],
-    ["El mayor dentro del Tolima", `Magnitud ${nf(may.mag, 1)}, el ${fecha(may.t)}, ${enLugar(may.lugar)}.${igual.length ? ` Tuvo la misma magnitud el del ${igual.map(q => fecha(q.t)).join(" y el del ")}.` : ""}`, () => [{az: 200, alt: 12, dist: 620, m: [X(may.lon) * .6, -20, Z(may.lat) * .6]}, {corte: 165, sube: 60}, () => elegir(Q.indexOf(may))]],
-    ["El más reciente", `Magnitud ${nf(ult.mag, 1)}, el ${fecha(ult.t)} a las ${hora(ult.t)}, ${enLugar(ult.lugar)}.`, () => [{az: 200, alt: 12, dist: 620, m: [X(ult.lon) * .6, -20, Z(ult.lat) * .6]}, {corte: 165, sube: 60}, () => elegir(Q.indexOf(ult))]]];
+    ["El mayor dentro del Tolima", `Magnitud ${nf(may.mag, 1)}, el ${fecha(may.t)}, en ${lugarEs(may)}.${igual.length ? ` Tuvo la misma magnitud el del ${igual.map(q => fecha(q.t)).join(" y el del ")}.` : ""}`, () => [{az: 200, alt: 12, dist: 620, m: [X(may.lon) * .6, -20, Z(may.lat) * .6]}, {corte: 165, sube: 60}, () => elegir(Q.indexOf(may))]],
+    ["El más reciente en los datos", `Magnitud ${nf(ult.mag, 1)}, el ${fecha(ult.t)} a las ${hora(ult.t)}, en ${lugarEs(ult)}.`, () => [{az: 200, alt: 12, dist: 620, m: [X(ult.lon) * .6, -20, Z(ult.lat) * .6]}, {corte: 165, sube: 60}, () => elegir(Q.indexOf(ult))]]];
 }
 let REC = pasos();
 function paso_a(k, mover = true) { paso_ = k; const [h, p, f, v_] = REC[k]; $("#cap h2").textContent = h; $("#cap p").textContent = p; $(".pasos span").textContent = `${k + 1} de ${REC.length}`; $("#cAnt").disabled = !k; $("#cSig").disabled = k === REC.length - 1;
@@ -506,12 +487,12 @@ addEventListener("resize", () => { barras(); pedir(); });
 rend.domElement.addEventListener("webglcontextlost", e => { e.preventDefault(); $("#carga").hidden = false; $("#carga").textContent = "El dispositivo cerró la vista 3D. Recargue la página."; });
 
 function textos() {
-  $("#sub").textContent = `Magnitud ${nf(D.sis.mmin, 1)} o más, ${local(T0).getUTCFullYear()} a hoy. Datos del SGC y del USGS${enVivo ? "" : ` (copia del ${fecha(D.sis.hasta)})`}.`;
-  const sg = Q.filter(q => q.sgc).length;
+  $("#sub").textContent = `Magnitud ${nf(D.sis.mmin, 1)} o más, del ${fecha(T0)} al ${fecha(T1)}. Sismos ubicados por el SGC.`;
   $("#notasTxt").innerHTML = `<p>Todo está a escala real: el relieve y la profundidad se miden con la misma regla. Las bolas no: su tamaño muestra la magnitud.</p>
-  <h3>Sismos</h3><p>Dentro y alrededor del Tolima hay ${nf(Q.length)} sismos de magnitud ${nf(D.sis.mmin, 1)} o más. ${nf(sg)} tienen la ubicación, la profundidad y la magnitud del <b>Servicio Geológico Colombiano</b> (red RSNC), tomadas del <a href="https://doi.org/10.31905/D808B830" target="_blank" rel="noopener">Boletín del International Seismological Centre</a>, que recibe el catálogo del SGC. El último de ese boletín es del ${fecha(D.sis.sgc_hasta)}, y los meses más recientes llegan incompletos. ${cargado ? `Los recientes vienen además del archivo público de sismos del SGC, que el equipo cargó por última vez el ${fecha(cargado / 1000)}.` : ""}</p>
-  <p>Los otros ${nf(Q.length - sg)} vienen del <a href="https://earthquake.usgs.gov/earthquakes/search/" target="_blank" rel="noopener">catálogo del USGS</a>: los anteriores a 1993, los que faltan en los datos del SGC y los más recientes, que la página consulta al abrirse. Si un sismo está en los dos, se usa la ubicación del SGC.</p>
-  <p>La cantidad por año no mide si hay más o menos actividad. Depende de cuántas estaciones había y de qué sismos se reportaron: el USGS casi solo registra aquí los de magnitud 4 o más. Las magnitudes mezclan escalas (ML, Mw, mb). Las fechas están en hora de Colombia.</p>
+  <h3>Sismos</h3><p>Dentro y alrededor del Tolima hay ${nf(Q.length)} sismos de magnitud ${nf(D.sis.mmin, 1)} o más. Todos tienen la ubicación, la profundidad y la magnitud del <b>Servicio Geológico Colombiano</b> (SGC). No se usan sismos de otras entidades.</p>
+  ${D.sis.catalogo ? `<p>Del ${fecha(D.sis.catalogo[0])} al ${fecha(D.sis.catalogo[1])} vienen del <a href="https://www.sgc.gov.co/catalogo" target="_blank" rel="noopener">catálogo del SGC</a>, descargado por el equipo.</p>` : ""}<p>Los demás vienen del <a href="https://doi.org/10.31905/D808B830" target="_blank" rel="noopener">Boletín del International Seismological Centre</a>, que recibe el catálogo del SGC desde 1993.</p>
+  <p><b>No es en vivo.</b> Los datos llegan hasta el ${fecha(T1)}. Para los sismos más recientes, consulte <a href="https://www.sgc.gov.co/sismos" target="_blank" rel="noopener">sgc.gov.co/sismos</a>. ${cargado ? `El equipo cargó los últimos el ${fecha(cargado / 1000)}.` : ""}</p>
+  <p>Aquí no están los sismos anteriores a 1993, porque esos datos del SGC no están disponibles para esta página. La cantidad por año no mide si hay más o menos actividad: depende de cuántas estaciones había y de qué sismos se reportaron. Las magnitudes mezclan escalas (ML, Mw, mb). Las fechas están en hora de Colombia.</p>
   <h3>Placa de Nazca</h3><p><a href="https://www.sciencebase.gov/catalog/item/5aa1b00ee4b0b1c392e86467" target="_blank" rel="noopener">Slab2, USGS</a> (Hayes y otros, 2018). Es un modelo, no una medición: aquí su profundidad puede variar unos ${nf(D.placa.error)} km. Las líneas van cada 20 km de profundidad.</p>
   <h3>Otras placas</h3><p>Límites: <a href="https://earthquake.usgs.gov/learn/plate-boundaries.kmz" target="_blank" rel="noopener">USGS, límites de placas</a>. La línea punteada es la falla del oriente andino, que separa el bloque Norandino, donde está el Tolima, del resto de Suramérica. Los colores suaves del terreno distinguen cada placa. Bajo Colombia, Slab2 solo tiene la placa de Nazca: la del Caribe se muestra solo en la superficie, sin inventar su profundidad.</p>
   <p>Movimiento: <a href="https://www.arcgis.com/home/item.html?id=500d7b7424374a94810f09b8e272818b" target="_blank" rel="noopener">velocidades GPS GeoRED 2.1</a>, SGC. La flecha es la velocidad de Malpelo menos la de la estación VPIJ, en el Tolima.</p>
@@ -524,7 +505,6 @@ const refrescar = () => { REC = pasos(); paso_a(Math.min(paso_, REC.length - 1),
 opcional(traer(BASE + "activas.json").then(d => { hacerPlanos(d.f); SOLO = [...new Set(d.f.filter(f => f.az == null).map(f => f.n))]; refrescar(); }));
 opcional(Promise.all([traer(BASE + "region.json"), traer(BASE + "region_alt.bin", "arrayBuffer"), new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error("region")); i.src = BASE + "region.webp"; })])
   .then(([j, a, img]) => { hacerRegion({...j, alt: new Int16Array(a), img}); refrescar(); }));
-// the latest earthquakes: SGC first, then USGS for what SGC does not have yet; without connection the saved copy stays
 const alDia = () => { const id = Q[eleg]?.id; hacerBolas(); REC = pasos(); if (eleg >= 0) elegir(Q.findIndex(q => q.id === id)); paso_a(Math.min(paso_, REC.length - 1), false); textos(); aplicar(); barras(); };
-delSgc().catch(e => console.warn("SGC:", e)).then(recientes).catch(e => console.warn("USGS en vivo:", e)).then(alDia);
+delSgc().then(si => si && alDia()).catch(e => console.warn("SGC:", e));
 window.Sismos3D = {st, elegirFalla, buscarFalla, get FA() { return FA; }, get R() { return R; }, rend, cam, buscar, pantalla, paso_a, vista, elegir, dibujar, get Q() { return Q; }, fin: () => { if (anim) avanzar(anim.t0 + anim.ms); }};

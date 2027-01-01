@@ -1,5 +1,5 @@
 /* 🏷️ Compartir sin logos (Jack 2026-12-31): la misma página, sin el emblema ni el nombre de la Cruz Roja Seccional Tolima, con ?neutro=1.
-   Va en el <head>, después de <title> y de los íconos. Lo usan el tablero, el Visor de lluvia 3D y las simulaciones; sus enlaces para enviar son
+   Va en el <head>, después de <title> y de los íconos. Lo usan el tablero, el Visor de lluvia 3D, Sismos en 3D y las simulaciones; sus enlaces para enviar son
    mapas/<nombre>/ver/ (con su propio título, imagen e ícono; los escribe tools/enlaces_sin_logos.py).
    · on: esta página está sin logos · limpiar(t): quita de un texto escrito por el equipo las frases que nombran a la Cruz Roja
    · propio(t): lo mismo para los textos de la página, sin perder la frase · evento(i), avance(u): una emergencia o su actualización, sin esos datos
