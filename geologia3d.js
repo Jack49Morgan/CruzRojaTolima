@@ -1,4 +1,5 @@
-/* ⛏ Geología del Tolima en el Visor de lluvia 3D (Jack 2026-12-26): el mapa geológico del SGC sobre el relieve y un corte que abre el terreno.
+/* ⛏ Geología del Tolima (Jack 2026-12-26): el mapa geológico del SGC sobre el relieve y un corte que abre el terreno.
+   El mapa y el corte están en Análisis espacial (analisis-geologia.js; Jack 2027-01-01). El Visor de lluvia 3D solo usa los bordes del bloque y en().
    Datos: data/geologia (tools/geologia.py). Todo lo que se ve en la superficie es del SGC. Lo de abajo NO está medido en el Tolima con el detalle
    de este mapa: se dibuja como interpretación, con rayas, y donde no hay con qué deducirlo queda gris con «?».
      franja de arriba   la unidad que dibujó el SGC en la superficie
@@ -8,7 +9,7 @@
      rocas macizas      se suponen iguales hacia abajo
      fallas             con la inclinación de la base de fallas activas del SGC, o verticales y a trazos si no la publica
    Los bordes del bloque («Quitar alrededores») llevan la misma geología, ya calculada: data/geologia/borde.png (tools/geologia_borde.py)
-   Geologia.cargar() · Geologia.en(lo, la) → unidad en un punto · Geologia.crear(V) → la herramienta del visor (V: lo que presta visor-lluvia.js) */
+   Geologia.cargar() · Geologia.en(lo, la) → unidad en un punto · Geologia.crear(V) → el mapa, el corte y los bordes (V: lo que presta la página) · Geologia.bordes(V) → solo los bordes */
 "use strict";
 const Geologia = (() => {
 const RAD = Math.PI / 180, DIR = "data/geologia/", VER = "1", KY = 110574, LEJOS = 8000, EXT = 8000;
@@ -116,8 +117,14 @@ void main(){ if (!gl_FrontFacing) discard;
   if (k < 0) c = mix(c, vec3(.47, .51, .54), texture(u_q, vec2(p.x, -p.y) / (u_e * vec2(64., 32.)), 0.).a * u_g.z * (1. - smoothstep(3., 6., (w.x + w.y) / u_e)));
   if (clase(que(p + dx, v.z)) != k || clase(que(p + dy, v.z)) != k) c = mix(c, vec3(.2, .18, .16), u_e > 120. ? .3 : .75);
   o = vec4(c * v.w, 1.); }`;
+let conEstilo = false; function estilo(){ if (conEstilo) return; conEstilo = true;
+  const est = document.createElement("style"); est.textContent = `.geo-ab{width:26px;height:26px;border-radius:50%;background:#b00020;color:#fff;border:2.5px solid #fff;box-shadow:0 2px 6px #0007;font:700 13px/21px var(--sans);text-align:center;cursor:grab}
+.geo-pt{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px}.ley i.geo-fl{height:3px;border:0;background:#b00020;align-self:center}.geo-m{margin:4px 0 6px}.geo-m button{padding:5px 4px;font-size:12.5px}
+.geo-g{position:relative;margin:8px 0 2px}.geo-g canvas{display:block;width:100%;border:1px solid var(--line);border-radius:6px;cursor:pointer}.geo-g svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}.geo-c{display:grid;grid-template-columns:84px 1fr 58px;gap:7px 8px;align-items:center;margin:10px 0}.geo-c input{width:100%;margin:0;accent-color:var(--navy)}.geo-c output{font-size:12.5px;text-align:right;font-variant-numeric:tabular-nums}
+.geo-k{display:flex;flex-wrap:wrap;gap:3px 12px;font-size:12.5px;color:var(--fg)}.geo-k span{display:inline-flex;gap:5px;align-items:center}.geo-k i{width:18px;height:12px;border:1px solid #0003;border-radius:3px;flex:none}.geo-u{border-top:1px solid var(--line)}.geo-u summary{cursor:pointer;padding:8px 0;display:flex;gap:8px;align-items:center;font-weight:600}.geo-u summary i{width:20px;height:14px;border:1px solid #0004;border-radius:3px;flex:none}.geo-u summary small{margin-left:auto;font-weight:400;color:var(--muted);display:inline-flex;align-items:center;white-space:nowrap}.geo-u summary::-webkit-details-marker{display:none}.geo-bt{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.geo-bt .b{padding:7px 10px;font-size:13px}.geo-ej select{width:100%;padding:7px 8px}`;
+  document.head.append(est); }
 function bordes(V){
-  const {m, esc, num} = V; let B = null, pide = null, q = null, G = null, mat = null, E = 100; const strip = () => Math.max(130, Math.min(5 * E, 900));   // la franja de la superficie se engrosa al alejarse, para que se vea
+  estilo(); const {m, esc, num} = V, lista = V.capas || document.querySelector("#capas"); let B = null, pide = null, q = null, G = null, mat = null, E = 100; const strip = () => Math.max(130, Math.min(5 * E, 900));   // la franja de la superficie se engrosa al alejarse, para que se vea
   const act = () => !!V.on.borde && !!B && !!G;
   const cargarB = () => pide ||= Promise.all([J("borde"), fetch(`${DIR}borde.png?v=${VER}`).then(r => { if (!r.ok) throw new Error("borde " + r.status); return r.blob(); }).then(b => createImageBitmap(b, {colorSpaceConversion:"none", premultiplyAlpha:"none"})), cargar()]).then(([j, im]) => { B = {...j, im}; SimMapa.forro(piel); m.triggerRepaint(); }).catch(e => { pide = null; console.warn("Geología de los bordes", e); });
   const lz = (gl, t, x) => { const o = gl.createShader(t); gl.shaderSource(o, x); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
@@ -160,13 +167,13 @@ function bordes(V){
       const S_ = (f, z) => { const o = [0, 1, 2].map(k => C0[k] + C1[k] * f + C2[k] * z); return [o[0] / o[2], o[1] / o[2]]; }, t = S_(0, h), l = S_(0, w.base), r = S_(1, h); if ((l[0] - t[0]) * (r[1] - t[1]) - (l[1] - t[1]) * (r[0] - t[0]) <= 0) continue; mejor = {W:W_, w, s:w.s[i] + (w.s[i + 1] - w.s[i]) * f, z, h}; }
     return mejor; }
   let datos = null; function celda(w, s, z){ if (!datos) { const c = document.createElement("canvas"); c.width = B.im.width; c.height = B.im.height; const g = c.getContext("2d", {willReadFrequently:true}); g.drawImage(B.im, 0, 0); datos = g; } const c = w.A.col + Math.min(w.A.n - 1, Math.floor(s / B.paso)), r = Math.max(0, Math.min(B.filas - 1, Math.floor((B.z1 - z) / (B.z1 - B.z0) * B.filas))); return datos.getImageData(c % B.ancho, Math.floor(c / B.ancho) * B.filas + r, 1, 1).data[0]; }
-  function toca(e){ const x = toco(e.point); if (!x) return false; const d = x.h - x.z, v = d < strip() ? celda(x.w, x.s, 1e5) : celda(x.w, x.s, x.z), k = (v & 63) ? B.sim[(v & 63) - 1] : "", u = D.uni.u[k], a = `A unos ${num(Math.max(10, Math.round(d / 50) * 50))} m bajo la superficie`; if (!u) return false;
+  function toca(e){ if (!m.terrain || !SimMapa.suelto || SimMapa.dentro(e.lngLat.lng, e.lngLat.lat)) return false; const x = toco(e.point); if (!x) return false; const d = x.h - x.z, v = d < strip() ? celda(x.w, x.s, 1e5) : celda(x.w, x.s, x.z), k = (v & 63) ? B.sim[(v & 63) - 1] : "", u = D.uni.u[k], a = `A unos ${num(Math.max(10, Math.round(d / 50) * 50))} m bajo la superficie`; if (!u) return false;
     V.globo(e.lngLat.lng, e.lngLat.lat, v >= 128 ? `<h2>No se sabe</h2><p>${a}. En la superficie hay ${esc(u.n)}. ${u.g === "dep" || u.g === "vol" ? "Tapa la roca de abajo, y no hay cómo deducirla con lo que sale a los lados." : "No hay una inclinación medida cerca para seguir las capas hacia abajo, o las corta una falla o un pliegue."}</p>` : `<h2>${esc(u.n)}</h2><p class="sub">${a}. ${v < 64 ? "Es lo que el SGC dibujó en la superficie." : u.g === "ign" ? "Deducido: se supone que esta roca maciza sigue igual hacia abajo." : "Deducido: las capas se prolongan con la inclinación medida más cercana."}</p>${ficha({...u, k}, true)}<p class="sub">Fuente: SGC. Conteo con SIMMA.</p>`, {q:"geo"}); return true; }
-  const ver = () => { if (V.on.borde) cargarB(); m.triggerRepaint(); }; document.querySelector("#capas").addEventListener("change", e => { if (e.target.dataset.c === "borde") setTimeout(ver); }); ver();
+  const ver = () => { if (V.on.borde) cargarB(); m.triggerRepaint(); }; lista.addEventListener("change", e => { if (e.target.dataset.c === "borde") setTimeout(ver); }); ver();
   return {toca, act}; }
 const leyendaB = () => `<div class="ley"><span><i style="background:repeating-linear-gradient(135deg,#c5b2d6 0 4px,#efe7f5 4px 6px)"></i>deducido</span><span><i style="background:${GRIS}"></i>? no se sabe</span><span><i class="geo-fl"></i>falla</span></div><div>Cada color es una roca. Toque el borde para ver cuál es. Se ve con «Quitar alrededores»</div>`;
 const INFOB = `<p>Las paredes del bloque del Tolima muestran qué rocas hay bajo el límite del departamento, hasta unos 3.000 m por debajo del punto más bajo.</p><p><b>Es una interpretación, no una medición.</b> La franja de arriba es el mapa del Servicio Geológico Colombiano (SGC); se dibuja más gruesa al alejarse, para que se vea. Lo de abajo se deduce con las inclinaciones que el SGC midió en el Tolima, el Huila y el Valle, a menos de 8 km y sin cruzar fallas ni pliegues. Las rocas macizas se suponen iguales hacia abajo.</p>
-  <p><b>Cerca de dos tercios quedan en gris con «?»</b>, sobre todo en el oriente: allí no hay inclinaciones medidas cerca, o el río Magdalena tapa la roca con sus depósitos.</p><p>Las fallas van en rojo; a trazos y verticales cuando el SGC no publica su inclinación. Las alturas están a escala real.</p><p>Fuente: ${FUENTE} y los de sus vecinos.</p>`;
+  <p><b>Cerca de dos tercios quedan en gris con «?»</b>, sobre todo en el oriente: allí no hay inclinaciones medidas cerca, o el río Magdalena tapa la roca con sus depósitos.</p><p>Las fallas van en rojo; a trazos y verticales cuando el SGC no publica su inclinación. Las alturas están a escala real.</p><p>El mapa geológico y el corte del relieve están en <a href="analisis.html#geologia">📊 Análisis espacial</a>, para las cuentas que tienen ese permiso.</p><p>Fuente: ${FUENTE} y los de sus vecinos.</p>`;
 
 // ---------- la herramienta ----------
 const VS = `precision highp float; uniform mat4 u_m; attribute vec3 a; attribute vec2 t; varying vec2 v; void main(){ v = t; gl_Position = u_m * vec4(a, 1.); }`;
@@ -174,24 +181,19 @@ const FS = `precision mediump float; varying vec2 v; uniform sampler2D u_t; unif
 function crear(V){
   const {m, S:VS_, esc, num} = V, R = {abierto:false, pide:false, corte:null, prof:1500, sel:null, mal:""}; let K = null, mk = [], turno = 0, sucio = true, capas = false, puesto = false, tex = true;
   const quieto = matchMedia("(prefers-reduced-motion:reduce)").matches, d3 = () => VS_.d3 && !!m.terrain;
-  const est = document.createElement("style"); est.textContent = `.geo-ab{width:26px;height:26px;border-radius:50%;background:#b00020;color:#fff;border:2.5px solid #fff;box-shadow:0 2px 6px #0007;font:700 13px/21px var(--sans);text-align:center;cursor:grab}
-.geo-pt{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px}.ley i.geo-fl{height:3px;border:0;background:#b00020;align-self:center}#izq .geo-m{margin:4px 0 6px}#izq .geo-m button{padding:5px 4px;font-size:12.5px}
-.geo-g{position:relative;margin:8px 0 2px}.geo-g canvas{display:block;width:100%;border:1px solid var(--line);border-radius:6px;cursor:pointer}.geo-g svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}.geo-c{display:grid;grid-template-columns:84px 1fr 58px;gap:7px 8px;align-items:center;margin:10px 0}.geo-c input{width:100%;margin:0;accent-color:var(--navy)}.geo-c output{font-size:12.5px;text-align:right;font-variant-numeric:tabular-nums}
-.geo-k{display:flex;flex-wrap:wrap;gap:3px 12px;font-size:12.5px;color:var(--fg)}.geo-k span{display:inline-flex;gap:5px;align-items:center}.geo-k i{width:18px;height:12px;border:1px solid #0003;border-radius:3px;flex:none}.geo-u{border-top:1px solid var(--line)}.geo-u summary{cursor:pointer;padding:8px 0;display:flex;gap:8px;align-items:center;font-weight:600}.geo-u summary i{width:20px;height:14px;border:1px solid #0004;border-radius:3px;flex:none}.geo-u summary small{margin-left:auto;font-weight:400;color:var(--muted);display:inline-flex;align-items:center;white-space:nowrap}.geo-u summary::-webkit-details-marker{display:none}.geo-bt{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.geo-bt .b{padding:7px 10px;font-size:13px}.geo-ej select{width:100%;padding:7px 8px}`;
-  document.head.append(est);
-  const bt = document.createElement("button"); bt.type = "button"; bt.className = "b"; bt.id = "geocorte"; bt.setAttribute("aria-pressed", "false"); bt.title = "Abrir el terreno y ver la geología por dentro"; bt.textContent = "⛏ Cortar el relieve"; document.querySelector(".flota").append(bt); bt.onclick = () => R.abierto ? cerrar() : abrir();
+  const bt = document.createElement("button"); bt.type = "button"; bt.className = "b"; bt.id = "geocorte"; bt.setAttribute("aria-pressed", "false"); bt.title = "Abrir el terreno y ver la geología por dentro"; bt.textContent = "⛏ Cortar el relieve"; V.flota.append(bt); bt.onclick = () => R.abierto ? cerrar() : abrir();
   const pon = () => { bt.setAttribute("aria-pressed", R.abierto); bt.textContent = R.pide ? "⛏ Toque el mapa…" : R.abierto ? "⛏ Cerrar el corte" : "⛏ Cortar el relieve"; m.getCanvas().style.cursor = R.pide ? "crosshair" : ""; };
 
   // capas del mapa
-  async function mapa(){ await cargar(); if (capas) return; capas = true; const antes = m.getStyle().layers.find(l => l.id.startsWith("i-")).id, nada = {visibility:"none"}, C = D.uni.u;
+  async function mapa(){ await cargar(); if (capas) return; capas = true; const antes = V.antes, nada = {visibility:"none"}, C = D.uni.u;
     m.addSource("geo", {type:"geojson", data:D.mapa, tolerance:.2, attribution:"Geología: SGC"}); m.addSource("geo-l", {type:"geojson", data:D.lineas, tolerance:.2});
     m.addLayer({id:"geo-f", type:"fill", source:"geo", layout:nada, paint:{"fill-color":"#ccc", "fill-opacity":.72, "fill-antialias":false}}, antes); m.addLayer({id:"geo-b", type:"line", source:"geo", minzoom:8.5, layout:nada, paint:{"line-color":"#4a4238", "line-width":.7, "line-opacity":.6}}, antes);
     m.addLayer({id:"geo-p", type:"line", source:"geo-l", filter:["!=", ["get", "t"], "f"], minzoom:9, layout:nada, paint:{"line-color":"#224a8a", "line-width":1.4}}, antes);
     m.addLayer({id:"geo-fa", type:"line", source:"geo-l", filter:["==", ["get", "t"], "f"], layout:{...nada, "line-cap":"round"}, paint:{"line-color":"#b00020", "line-width":["interpolate", ["linear"], ["zoom"], 7, 1, 12, 2.4], "line-opacity":["match", ["get", "k"], "d", 1, "v", 1, .6]}}, antes); color(); }
-  function color(){ if (capas) m.setPaintProperty("geo-f", "fill-color", ["match", ["get", "c"], ...Object.entries(D.uni.u).flatMap(([k, u]) => [k, modo === "mm" ? COMP[u.v][0] : u.c]), "#ccc"]); }
+  function color(){ if (capas) m.setPaintProperty("geo-f", "fill-color", ["match", ["get", "c"], ...Object.keys(D.uni.u).flatMap(k => [k, colorDe(k)]), "#ccc"]); }
   const capa = () => V.on.geol;
   async function ver(){ const v = capa(); if (v) try { await mapa(); } catch (e) { console.warn(e); V.dice("No se pudo leer el mapa geológico. Intente de nuevo."); return; } if (capas) for (const k of ["geo-f", "geo-b", "geo-p", "geo-fa"]) m.setLayoutProperty(k, "visibility", capa() ? "visible" : "none"); }
-  const lista = document.querySelector("#capas"); lista.addEventListener("change", e => { if (e.target.dataset.c === "geol") setTimeout(ver); });
+  const lista = V.capas; lista.addEventListener("change", e => { if (e.target.dataset.c === "geol") setTimeout(ver); });
   lista.addEventListener("click", e => { const b = e.target.closest("[data-gq]"); if (!b) return; modo = b.dataset.gq; color(); V.panel(); });
 
   // borra del terreno el hueco del corte, igual que SimMapa quita los alrededores
@@ -241,7 +243,7 @@ function crear(V){
   async function corta(e){ try { await cargar(); } catch { V.dice("No se pudo leer el mapa geológico. Intente de nuevo."); return; } if (!R.pide) return; if (cod(e.lngLat.lng, e.lngLat.lat) == null) { V.dice("Toque dentro del Tolima: el mapa geológico es solo del departamento."); return; } R.pide = false; R.base = null; R.sel = null; R.corte = {c:[e.lngLat.lng, e.lngLat.lat], L:R.corte?.L || 8000, az:90}; pon(); R.mal = "Cortando…"; V.lado(true); V.hoja("der", innerWidth > 900); armar(true); }
   function abrir(){ V.alAbrir(); R.abierto = true; R.pide = true; R.mal = ""; pon(); cargar().catch(() => {}); if (!VS_.d3) V.dice("En 2D el corte sale en el panel. Pase a 3D para ver el terreno abierto."); V.lado(true); }
   function cerrar(){ if (!R.abierto) return; turno++; R.abierto = R.pide = false; R.corte = R.sel = null; K = null; mk.forEach(k => k.remove()); mk = []; refresca(); pon(); V.lado(true); V.hoja("der", false); }
-  function toca(e){ if (R.pide) { corta(e); return true; } if (VS_.d3 && SimMapa.suelto && !SimMapa.dentro(e.lngLat.lng, e.lngLat.lat) && bor.toca(e)) return true; if (!capa() || !D) return false; const u = en(e.lngLat.lng, e.lngLat.lat); if (!u) return false; V.globo(e.lngLat.lng, e.lngLat.lat, `<h2>${esc(u.n)}</h2>${ficha(u, true)}<p class="sub">Fuente: SGC. Conteo con SIMMA.</p>`, {q:"geo"}); return true; }
+  function toca(e){ if (R.pide) { corta(e); return true; } if (bor.toca(e)) return true; if (!capa() || !D) return false; const u = en(e.lngLat.lng, e.lngLat.lat); if (!u) return false; V.globo(e.lngLat.lng, e.lngLat.lat, `<h2>${esc(u.n)}</h2>${ficha(u, true)}<p class="sub">Fuente: SGC. Conteo con SIMMA.</p>`, {q:"geo"}); return true; }
 
   // ---------- panel ----------
   const EJ = [["Dolores: capas inclinadas", -74.84, 3.445, 100, 10000], ["Chaparral: cinco formaciones", -75.425, 3.535, 100, 10000], ["Líbano: esquistos y cuarcitas", -75.02, 4.975, 100, 9000], ["Cajamarca: esquistos", -75.43, 4.44, 100, 10000], ["Ibagué: falla, batolito y abanico", -75.22, 4.46, 150, 10000]];
@@ -283,6 +285,7 @@ function crear(V){
       i.onchange = () => setTimeout(() => { if (R.abierto && K) V.lado(true); }, 700); });
     const cv = g("#geocv"); if (cv) cv.onclick = x => { const b = cv.getBoundingClientRect(), f = (x.clientX - b.left) / b.width, z = vista.z1 - (x.clientY - b.top) / b.height * (vista.z1 - vista.z0); R.sel = {f:Math.max(0, Math.min(1, f)), z}; dibuja(e); }; }
   const bor = bordes(V); if (capa()) ver();
-  return Object.assign(R, {lado, toca, cerrar, abrir, corta, refresca, armar, ver}); }
-return {cargar, en, crear, leyenda, leyendaB, INFO, INFOB, FONDO, seccion, que, get datos(){ return D; }};
+  return Object.assign(R, {lado, pinta:color, toca, cerrar, abrir, corta, refresca, armar, ver}); }
+const colorDe = k => { const u = D.uni.u[k]; return !u ? "#ccc" : modo === "mm" ? COMP[u.v][0] : u.c; };
+return {cargar, en, crear, bordes, ficha, colorDe, get modo(){ return modo; }, set modo(v){ modo = v; }, leyenda, leyendaB, INFO, INFOB, FONDO, seccion, que, get datos(){ return D; }};
 })();
