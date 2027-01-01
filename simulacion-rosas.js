@@ -329,7 +329,7 @@ const LAMINAS = () => [[7, [-80.8, -1.5, -72.8, 6]], [10, [-77.5, 1.5, -76, 3], 
 const LIM = [-78.6, .5, -74.9, 4.1];
 function mapa(laminas, corte){
   const T = SimMapa.fuente(13), gj = d => ({type:"geojson", data:d});
-  m = new maplibregl.Map({container:"map", style:{version:8, sources:{sat:{type:"raster", tiles:SimMapa.cuadros(suelto0), tileSize:256, maxzoom:17, attribution:"Imágenes © Esri, Vantor, Earthstar Geographics · Daños © ICube-SERTIT 2023, Carta Internacional"}, dem:T, som:T,
+  m = Memoria3D.crear({container:"map", style:{version:8, sources:{sat:{type:"raster", tiles:SimMapa.cuadros(suelto0), tileSize:256, maxzoom:17, attribution:"Imágenes © Esri, Vantor, Earthstar Geographics · Daños © ICube-SERTIT 2023, Carta Internacional"}, dem:T, som:T,
       antes:{type:"image", url:DIR + "antes.webp" + VER, coordinates:caja(S2.o)}, despues:{type:"image", url:DIR + "despues.webp" + VER, coordinates:caja(S2.o)}, ir:{type:"image", url:NADA, coordinates:caja(LIM)},
       s10:gj(TR.sgc[10].g), s13:gj(TR.sgc[13].g), s18:gj(TR.sgc[18].g), feb:gj(TR.sertit.g), ver:gj({type:"FeatureCollection", features:C.veredas.map(v => ({type:"Feature", properties:{n:v.n}, geometry:v.g}))}), viaP:gj({type:"Feature", properties:{}, geometry:{type:"LineString", coordinates:C.via}})},
     layers:[{id:"fondo", type:"background", paint:{"background-color":SimMapa.TIERRA}}, {id:"sat", type:"raster", source:"sat", paint:{"raster-fade-duration":200, "raster-saturation":-.12}},

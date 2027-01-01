@@ -27,7 +27,7 @@ const Vuelo3D = (() => {
   function medida(){ const m = $("#v3marco"), d = $("#v3mapa"), W = m.clientWidth, H = m.clientHeight; if (st?.modo === "cam") { const w = Math.min(W, H * 4 / 3); d.style.cssText = `width:${w}px;height:${w * 3 / 4}px`; } else d.style.cssText = "width:100%;height:100%"; M?.resize(); }
   async function mapa(c){
     const ML = window.maplibregl;
-    M = new ML.Map({container:"v3mapa", center:[c[1], c[0]], zoom:16, pitch:60, maxPitch:150, maxZoom:22, centerClampedToGround:false, attributionControl:{compact:true}, pixelRatio:Math.min(devicePixelRatio || 1, 1.5), fadeDuration:0,
+    M = Memoria3D.crear({container:"v3mapa", center:[c[1], c[0]], zoom:16, pitch:60, maxPitch:150, maxZoom:22, centerClampedToGround:false, attributionControl:{compact:true}, pixelRatio:Math.min(devicePixelRatio || 1, 1.5), fadeDuration:0,
       style:{version:8, sources:{sat:{type:"raster", tiles:[ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}"], tileSize:256, maxzoom:18, attribution:"Imágenes © Esri, Vantor (Maxar)"}, dem:Relieve.fuente(Relieve.zmax()), ed:{type:"geojson", data:{type:"FeatureCollection", features:[]}}},
         layers:[{id:"fondo", type:"background", paint:{"background-color":"#dfeaf5"}}, {id:"sat", type:"raster", source:"sat"},
           {id:"ed", type:"fill-extrusion", source:"ed", minzoom:14, paint:{"fill-extrusion-height":["get", "h"], "fill-extrusion-color":"#e9dcc6", "fill-extrusion-opacity":.9}}],

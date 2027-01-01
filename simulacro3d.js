@@ -272,7 +272,7 @@ window.Sim3D = {
     if (m) { m.resize(); pintar(C.t()); return; }
     C.el.style.opacity = 0;   // stays behind the 2D map until its first view is complete
     SimMapa.relieve(C.D); const [laminas, corte, , nub] = await Promise.all([SimMapa.foto([[7, [-79, 0, -71, 8]], [11, [-75.7, 4.15, -74.85, 4.85], 7], [MOVIL() ? 12 : 13, [-75.39, 4.38, -75.17, 4.65], 9.5]]), fetch(C.D + "corte.json").then(r => r.json()), loadML(), SimNubes.cargar(C.D).catch(e => { console.warn("Nubes", e); return null; })]);
-    m = new maplibregl.Map({container:C.el, style:estilo(), ...vista(plano = planoDe(C.t())), maxPitch:80, attributionControl:{compact:true}, fadeDuration:0});
+    m = Memoria3D.crear({container:C.el, style:estilo(), ...vista(plano = planoDe(C.t())), maxPitch:80, attributionControl:{compact:true}, fadeDuration:0});
     C.el.style.background = "#e8eef5";   // = horizon colour: at steep tilts MapLibre leaves a thin strip unpainted between sky and fog
     window.sim3d = m;   // tests / console
     m.addControl(new maplibregl.NavigationControl({visualizePitch:true}), "top-right");
