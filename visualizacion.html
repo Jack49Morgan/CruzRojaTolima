@@ -67,6 +67,7 @@ details summary{cursor:pointer;font-weight:600;font-size:14px}details>*+*{margin
     <p><b>Temperatura desde 1981.</b> ERA5-Land, del programa europeo Copernicus. Es un cálculo con observaciones y modelo en celdas de 11 km. En municipios con mucha montaña es el promedio de zonas altas y bajas, no la temperatura del casco urbano. En la sequía de 2026 se quedó corto frente a las estaciones.</p>
     <p><b>Déficit hídrico desde 1950.</b> TerraClimate 1.1, de la Universidad de California en Merced (Abatzoglou y otros, 2018; licencia CC BY 4.0), en celdas de 4 km. Es el agua que las plantas necesitaban y no encontraron en el suelo. Se puede elegir en Franjas del clima y en Barras frente al promedio. Llega hasta 2025 porque sale una vez al año. Sus cambios vienen de ERA5: al rehacer la cuenta con la lluvia de CHIRPS (1981 a 2025), el total de cada año se parece (correlación de 0,77 en el Tolima), pero el orden exacto de los años cambia. Antes de 1981 no se pudo revisar. Sus autores piden no usarlo como prueba de que el clima cambia.</p>
     <p><b>Estaciones del IDEAM.</b> Lo que leyó el aparato en ese sitio, tomado de datos.gov.co y sin validar. La máxima y la mínima son las de las lecturas de cada hora, así que la verdadera puede ser algo mayor o menor. Un día vale si tiene por lo menos 20 horas con lecturas. Se dejan por fuera las lecturas imposibles y los pluviómetros que marcan casi cero mientras llueve alrededor o muchísimo más que toda la zona. Entre octubre de 2024 y julio de 2026 la hora venía corrida cinco horas; aquí ya está en hora de Colombia.</p>
+    <p><b>Días calurosos medidos.</b> Solo cuenta lo que leyeron las estaciones y el aeropuerto Perales; donde nadie midió no hay cifra. La barra es la parte de los días medidos, porque faltan días. Un año sirve para comparar si tiene 250 días o más y por lo menos 10 en cada mes; los demás salen tenues. Probamos CHIRTS-ERA5 para cubrir todos los municipios y no sirve aquí: en 2019, 2025 y 2026 las estaciones por debajo de 700 m midieron 1.137 días de 35 °C o más y ese cálculo mostró 4.</p>
     <p><b>Aeropuerto Perales.</b> Medido en tierra desde 1973 y publicado por NOAA. Faltan años completos y muchos días.</p>
     <p><b>Hora por hora.</b> Estaciones automáticas del IDEAM en datos.gov.co, sin validar, desde el 1 de noviembre de 2026.</p>
     <p><b>Mapas del clima, pronósticos.</b> Modelos ECMWF (Europa, 9 km) y GFS (NOAA, Estados Unidos, 13 km), de la copia abierta de Open-Meteo. Se renuevan cada seis horas. No son el pronóstico oficial del IDEAM. En una misma montaña estos modelos no dan la misma temperatura que ERA5-Land y pronostican mucha más lluvia que CHIRPS; por eso a cada celda se le corrige la diferencia que han tenido desde 2023 en esa época del año.</p>
@@ -86,7 +87,7 @@ details summary{cursor:pointer;font-weight:600;font-size:14px}details>*+*{margin
 <script src="visualizacion-datos.js?v=5"></script>
 <script src="visualizacion-relieve.js?v=2"></script>
 <script src="colombia-mapa.js?v=1"></script>
-<script src="visualizacion-dibujos.js?v=9"></script>
+<script src="visualizacion-dibujos.js?v=10"></script>
 <script src="visualizacion-mapas.js?v=1"></script>
 <script src="visualizacion.js?v=9"></script>
 </body>
