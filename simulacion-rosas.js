@@ -229,7 +229,7 @@ function videos(){
 let fondo;
 function dib(){
   const c = $("#cg"), r = c.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1), w = Math.max(50, r.width), h = Math.max(30, r.height); c.width = w * d; c.height = h * d;
-  const g = c.getContext("2d"); g.scale(d, d); g.font = "11px system-ui,sans-serif"; const X = x => x / FIN * w, y1 = h - 17, al = y1 - 14;
+  const g = c.getContext("2d"); g.scale(d, d); g.font = "11px 'IBM Plex Sans',system-ui,sans-serif"; const X = x => x / FIN * w, y1 = h - 17, al = y1 - 14;
   // the two rains of each day on the same scale, 0 to 100 mm, like the hectares
   for (let n = 4; n < 19; n++) { const x = X((n - 4) * 1440), a = X(1440) * .4; [[enTierra(n), "#8fe0ff"], [enSat(n), "#4a78c9"]].forEach(([v, k], i) => { if (v) { g.fillStyle = k; g.fillRect(x + X(1440) * .08 + i * a, y1 - v / 100 * al, a - 1, v / 100 * al); } }); }
   g.strokeStyle = "#ffb27a"; g.lineWidth = 2; g.beginPath(); for (let x = 0; x <= FIN; x += 30) { const y = y1 - hectareas(x) / 100 * al; x ? g.lineTo(X(x), y) : g.moveTo(X(x), y); } g.stroke();
@@ -245,11 +245,11 @@ function cursor(){
 // rain of each day since 11 December, gauge and satellite on the same scale
 function diaria(){
   const c = $("#ca"), w = c.clientWidth, h = c.clientHeight, d = Math.min(2, devicePixelRatio || 1); if (!w) return; c.width = w * d; c.height = h * d; const g = c.getContext("2d"), N = 39, X = i => 28 + i / N * (w - 32), Y = v => h - 18 - v / 100 * (h - 34), a = (X(1) - X(0)) * .45;
-  g.scale(d, d); g.font = "11px system-ui,sans-serif"; g.strokeStyle = "#e6e9ee"; g.textBaseline = "middle"; g.textAlign = "right";
+  g.scale(d, d); g.font = "11px 'IBM Plex Sans',system-ui,sans-serif"; g.strokeStyle = "#e6e9ee"; g.textBaseline = "middle"; g.textAlign = "right";
   for (const v of [0, 50, 100]) { g.beginPath(); g.moveTo(28, Y(v)); g.lineTo(w - 4, Y(v)); g.stroke(); g.fillStyle = "#5b6574"; g.fillText(v, 24, Y(v)); }
   g.fillStyle = "#f1f3f6"; g.fillRect(X(30), Y(100), X(N) - X(30), Y(0) - Y(100)); g.fillStyle = "#5b6574"; g.textAlign = "center"; g.fillText("Pluviómetro", (X(30) + X(N)) / 2, Y(88)); g.fillText("sin dato", (X(30) + X(N)) / 2, Y(74));
   for (let i = 0; i < N; i++) [[PA.mm[i], "#0b7fab"], [DI.mm[i + 10], "#a9b9d6"]].forEach(([v, k], j) => { if (v) { g.fillStyle = k; g.fillRect(X(i) + j * a, Y(v), Math.max(1, a), Y(0) - Y(v)); } });
-  g.textAlign = "right"; g.textBaseline = "bottom"; g.fillStyle = "#0b7fab"; g.font = "600 11px system-ui,sans-serif"; g.fillText("9 ene: 94,8", X(29) + a, Y(95)); g.font = "11px system-ui,sans-serif";
+  g.textAlign = "right"; g.textBaseline = "bottom"; g.fillStyle = "#0b7fab"; g.font = "600 11px 'IBM Plex Sans',system-ui,sans-serif"; g.fillText("9 ene: 94,8", X(29) + a, Y(95)); g.font = "11px 'IBM Plex Sans',system-ui,sans-serif";
   g.fillStyle = "#5b6574"; g.textAlign = "left"; for (const [i, x] of [[0, "11 dic"], [14, "25 dic"], [29, "9 ene"]]) g.fillText(x, X(i), h);
 }
 

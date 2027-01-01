@@ -13,7 +13,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<script src="acceso.js?v=4" data-pagina="nino" data-nombre="🌡️ El Niño"></script>
+<script src="acceso.js?v=5" data-pagina="nino" data-nombre="🌡️ El Niño"></script>
 <link rel="stylesheet" href="vendor/maplibre-gl-5.24.1/maplibre-gl.css">
 <!--
   🌡️ El Niño por municipio. Code and texts: el-nino.js (map, panel), el-nino-calculo.js (maths), era-agua.js (Cortolima water evaluation,
@@ -22,8 +22,9 @@
   tools/el_nino.py), data/analisis/abiertos.json (crops and cattle, tools/analisis_abiertos.py), data/historico-eventos.json (UNGRD),
   data/municipios-tolima.json (shapes). Layout and styles follow simulacion-incendio.html.
 -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
 <style>
-:root{--red:#c8102e;--ink:#1d2430;--muted:#5b6574;--line:#d9dee5;--bg:#f4f6f9;--noche:#10151f;--sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--seco:#a8551c;--nino:#c2410c;--norm:#b9c1cc;--hoy:#1f5fbf}
+:root{--red:#c8102e;--ink:#1d2430;--muted:#5b6574;--line:#d9dee5;--bg:#f4f6f9;--noche:#10151f;--sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--seco:#a8551c;--nino:#c2410c;--norm:#b9c1cc;--hoy:#1f5fbf}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{margin:0;height:100%;font:14px/1.42 var(--sans);color:var(--ink);background:var(--bg)}
@@ -149,7 +150,7 @@ details ul{padding-left:18px;margin:6px 0;font-size:13px}
 #comp .fila{display:flex;gap:8px;flex-wrap:wrap}#comp .btn{text-decoration:none;padding:8px 12px}#comp .p{background:var(--red);border-color:var(--red);color:#fff}
 .solo #bcomp{display:none}
 </style>
-<link rel="stylesheet" href="barra.css?v=1">
+<link rel="stylesheet" href="barra.css?v=2">
 </head>
 <body>
 <header>
@@ -207,6 +208,6 @@ details ul{padding-left:18px;margin:6px 0;font-size:13px}
 <script src="el-nino-calculo.js?v=3"></script>
 <script src="era-agua.js?v=1"></script>
 <script src="capas-tablero.js?v=1"></script>
-<script src="el-nino.js?v=8"></script>
+<script src="el-nino.js?v=9"></script>
 </body>
 </html>

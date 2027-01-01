@@ -348,7 +348,7 @@ function estaciones(){
 }
 
 // ---------- charts ----------
-function lienzo(c){ const r = c.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1), w = Math.max(50, r.width), h = Math.max(30, r.height); c.width = w * d; c.height = h * d; const g = c.getContext("2d"); g.scale(d, d); g.font = "11px system-ui,sans-serif"; return [g, w, h]; }
+function lienzo(c){ const r = c.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1), w = Math.max(50, r.width), h = Math.max(30, r.height); c.width = w * d; c.height = h * d; const g = c.getContext("2d"); g.scale(d, d); g.font = "11px 'IBM Plex Sans',system-ui,sans-serif"; return [g, w, h]; }
 let fondoT, fondoC;
 const copia = c => { const o = document.createElement("canvas"); o.width = c.width; o.height = c.height; o.getContext("2d").drawImage(c, 0, 0); return o; };
 function dibT(){

@@ -22,8 +22,9 @@
 <script src="relieve.js?v=4"></script>
 <script src="memoria3d.js?v=1"></script>
 <script src="ivciudad.js?v=2026-12-29a"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
 <style>
-:root{--red:#c8102e; --navy:#0b2a5b; --sans:system-ui,-apple-system,"Segoe UI",sans-serif}
+:root{--red:#c8102e; --navy:#0b2a5b; --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
 *{box-sizing:border-box} [hidden]{display:none!important}
 html,body{margin:0;height:100%;background:#d9d2c5;font:14px/1.35 var(--sans);color:#1d2421}
 #map{position:fixed;inset:0}
@@ -52,18 +53,22 @@ body.mueve .ts{backdrop-filter:none;-webkit-backdrop-filter:none}
 .arb h3{margin:0 0 2px;font:600 15px/1.2 Georgia,serif} .arb i{color:#55605c} .arb table{border-collapse:collapse;margin-top:6px} .arb td{padding:1px 8px 1px 0;vertical-align:top} .arb td:first-child{color:#55605c}
 .btn.on{background:var(--navy);color:#fff;border-color:var(--navy)}
 #foot{right:max(10px,env(safe-area-inset-right));bottom:max(24px,env(safe-area-inset-bottom));font-size:11.5px;color:#55605c;max-width:290px}
+#foot summary{cursor:pointer;font-weight:600}
+#b_pleg{float:right;min-width:40px;min-height:36px;margin:-3px -4px 0 8px}#hud h1{white-space:nowrap}#hud.pleg>:not(#b_pleg,h1,#f_hora){display:none}
 #gate{left:50%;top:50%;transform:translate(-50%,-50%);width:min(380px,calc(100vw - 24px))}
 body.noche .card{background:rgba(20,26,40,.82);color:#e8ecf4} body.noche #hud .sub,body.noche #foot{color:#aab4c8}
 body.noche .btn{background:#2a3350;color:#e8ecf4;border-color:#46507a}
+@media (pointer:coarse){input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]),select,textarea{font-size:16px!important}}   /* smaller fields make iPhone and iPad zoom the page in */
 </style>
 </head>
 <body>
 <div id="map" style="visibility:hidden"></div><div class="ts" id="ts1"></div><div class="ts" id="ts2"></div><div id="night"></div><div id="vin"></div><canvas id="rain"></canvas><canvas id="stars"></canvas>
 <div id="gate" class="card" hidden></div>
 <div id="hud" class="card" hidden>
+  <button type="button" class="btn" id="b_pleg" aria-expanded="true" aria-label="Plegar o abrir el panel">▴</button>
   <h1>Ibagué Vivo</h1>
   <div class="sub">Ibagué · prueba · <span id="t_carga">cargando…</span></div>
-  <div class="row"><span class="big" id="t_hora">--:--</span><span id="t_sol"></span></div>
+  <div class="row" id="f_hora"><span class="big" id="t_hora">--:--</span><span id="t_sol"></span></div>
   <div class="row"><input type="range" id="hora" min="0" max="1439" step="5" aria-label="Hora del día"><button class="btn on" id="ahora">Ahora</button></div>
   <div class="row"><input id="dir" class="btn" style="flex:1;min-width:150px" placeholder="🔎 Dirección: Calle 10 # 4-20, Carrera 5…" aria-label="Buscar dirección" enterkeyhint="search"><span id="t_dir" class="sub" style="margin:0;width:100%"></span></div>
   <div class="row">📅 <select id="mes" class="btn" title="Mes: los árboles florecen en su temporada (aproximada)"><option value="">Este mes</option></select><span id="t_flor" class="sub" style="margin:0"></span></div>
@@ -76,7 +81,7 @@ body.noche .btn{background:#2a3350;color:#e8ecf4;border-color:#46507a}
     <a class="btn" href="index.html">← Tablero</a>
   </div>
 </div>
-<div id="foot" class="card" hidden>Construcciones: Observatorio Catastral MIVUC (3 m por piso), colores del Modelo 3D de Ibagué 2025 · Árboles: Censo de Arbolado urbano (Alcaldía de Ibagué, datos.gov.co) · Calles: nomenclatura vial MIVUC · Suelo: predios y parques del MIVUC, ortofoto urbana 2025 (Alcaldía de Ibagué, Falcon Precision) o © colaboradores de OpenStreetMap · Relieve: GEM-15 (Google, CC BY 4.0) y Copernicus DEM GLO-30 (© DLR, Airbus; UE y ESA) · Clima: Open-Meteo<span id="c_tt" hidden> · Tráfico: © TomTom</span></div>
+<details id="foot" class="card" hidden><summary>Fuentes</summary>Construcciones: Observatorio Catastral MIVUC (3 m por piso), colores del Modelo 3D de Ibagué 2025 · Árboles: Censo de Arbolado urbano (Alcaldía de Ibagué, datos.gov.co) · Calles: nomenclatura vial MIVUC · Suelo: predios y parques del MIVUC, ortofoto urbana 2025 (Alcaldía de Ibagué, Falcon Precision) o © colaboradores de OpenStreetMap · Relieve: GEM-15 (Google, CC BY 4.0) y Copernicus DEM GLO-30 (© DLR, Airbus; UE y ESA) · Clima: Open-Meteo<span id="c_tt" hidden> · Tráfico: © TomTom</span></details>
 <script>
 "use strict";
 const T0 = performance.now();
@@ -88,6 +93,9 @@ if (location.protocol === "https:") fetch(location.pathname, {cache:"no-store"})
   if (v && v !== VER && sessionStorage.getItem("ivRecarga") !== v) { sessionStorage.setItem("ivRecarga", v); location.reload(); }
 }).catch(() => {});
 const $ = s => document.querySelector(s);
+// the panel folds to the name and the hour; on phones it starts folded, so the city can be seen
+{ const b = $("#b_pleg"), pon = v => { $("#hud").classList.toggle("pleg", v); b.textContent = v ? "▾" : "▴"; b.setAttribute("aria-expanded", String(!v)); };
+  b.onclick = () => pon(!$("#hud").classList.contains("pleg")); const chico = matchMedia("(max-width:820px),(max-height:500px)").matches; pon(chico); $("#foot").open = !chico; }
 const CEN = [-75.2495, 4.4485];
 // 🧸 ciudad de juguete (Jack 2026-12-18, como Living DC y el video "The North Wind Goes South"): cada bloque del catastro lleva el
 // color de su techo en el modelo 3D de la Alcaldía (tools/ibague_vivo_colores.py), fachadas claras pintadas, árboles redondos

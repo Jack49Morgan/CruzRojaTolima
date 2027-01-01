@@ -362,7 +362,7 @@ const LaminaTablero = (() => {
   function preparar(m, ctx){ map = m; X = ctx; if (ctx.guarda) GUARDA = ctx.guarda; recuerda(); }      // sin botones: los pone la página
   function iniciar(m, ctx){
     preparar(m, ctx); let a = null;
-    const ctl = L.control({position:"topleft"}); ctl.onAdd = () => { a = L.DomUtil.create("div", "leaflet-bar lambtn"); a.innerHTML = `<a href="#" role="button" title="Bajar imagen del mapa" aria-label="Bajar imagen del mapa">📷</a>`; L.DomEvent.disableClickPropagation(a); L.DomEvent.on(a.firstChild, "click", e => { L.DomEvent.preventDefault(e); abrir(); }); return a; }; ctl.addTo(map);
+    const ctl = L.control({position:"topleft"}); ctl.onAdd = () => { a = L.DomUtil.create("div", "leaflet-bar lambtn"); a.innerHTML = `<a href="#" role="button" title="Bajar imagen del mapa" aria-label="Bajar imagen del mapa"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" style="vertical-align:-3px" aria-hidden="true"><path d="M4 8h3.5L9 5.5h6L16.5 8H20v11H4z"/><circle cx="12" cy="13.2" r="3.3"/></svg></a>`; L.DomEvent.disableClickPropagation(a); L.DomEvent.on(a.firstChild, "click", e => { L.DomEvent.preventDefault(e); abrir(); }); return a; }; ctl.addTo(map);
     const h = document.getElementById("maptitle")?.parentElement, b = document.createElement("button"); b.type = "button"; b.id = "lamh2"; b.textContent = "Bajar imagen"; b.onclick = abrir; h?.prepend(b);
     const st = document.createElement("style"); st.textContent = CSS.match(/\.lambtn[\s\S]*?(?=\n)/)[0]; document.head.append(st);
     const ver = () => { const si = typeof IncStore !== "undefined" && !!IncStore.user(); a.style.display = b.style.display = si ? "" : "none"; };
