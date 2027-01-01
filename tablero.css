@@ -210,6 +210,62 @@ footer.copyright{padding:10px 16px!important;color:var(--fg)!important}
   .tablewrap{max-height:62vh}
   .chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -12px;padding:0 12px}.chips button{flex:none;padding:9px 12px}
 }
+/* Polish round, January 2027. The checklist followed is adapted from "unslop" by Damir Sokolovsky
+   (https://github.com/heydamir/unslop, CC BY 4.0). Sizes 12, 13, 14, 15, 18, 24 and 30; spaces in steps of 4. */
+button.info{font:600 11px/1 var(--sans)}
+.plg{font-family:var(--sans)}
+.leaflet-container,.leaflet-container :is(button,input,select){font-family:var(--sans)}
+.panel{padding:16px}.estado{padding:0}
+.panel h2 .sub{font-weight:400}
+.status{padding:8px 16px;gap:4px 24px}.status .cons{margin-left:auto;font-size:13px}
+/* figures: the name on one line, so the eight numbers share two lines across */
+.kpi{padding:12px 16px 14px;display:grid;align-content:start}
+.kpi .l{font-size:13px;min-height:0;white-space:nowrap}
+.kpi .l .info{width:15px;height:15px;font-size:10px;margin:0 0 0 4px}
+.kpi .v{margin-top:4px}.kpi .v small{font-size:15px}
+.kpi .d{font-size:13px;color:var(--muted)}
+.rios{padding:12px 16px 16px}
+/* rivers: name, place, level and margin each on its own line across the eight gauges */
+.mt b{font-size:14px;overflow-wrap:normal}.mt .nv{font-size:18px}.mira{padding:4px}
+@supports (grid-template-rows:subgrid){
+  .mira{grid-row:span 5;grid-template-rows:subgrid;row-gap:0;align-content:stretch}
+  .mt{grid-row:span 4;grid-template-rows:subgrid;row-gap:0}
+}
+/* emergencias: red marks the state and the one button that registers; opening a card is a quiet button */
+.inccard.idx{border-top-width:3px;padding:12px 16px 16px;gap:8px}
+.inccard.idx h3{font-size:18px}
+.inccard.idx .incbtns{gap:8px}
+.inccard.idx .incbtns .redbtn{background:var(--navy-soft);border-color:transparent;color:var(--navy)}
+.inccard.idx .incbtns .redbtn:hover{background:var(--line)}
+.incst{font-size:12px;border-radius:6px}
+.inclist{gap:16px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
+/* legend under the map: the group names in one column, their symbols in the next */
+#legend{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:8px 16px;align-items:start;font-size:13px}
+#legend .lgt,#incinfo>span>b:first-child{font-weight:600;color:var(--fg)}
+#legend .lgr{display:flex;flex-wrap:wrap;gap:4px 16px}
+#legend .lgr>span{display:inline-flex;align-items:center;gap:4px}
+#incinfo{display:grid;font-size:13px;gap:8px}#incinfo[hidden]{display:none}
+@media (min-width:761px){#legend{grid-template-columns:100px minmax(0,1fr)}#incinfo .inclegend{display:flex;flex-wrap:wrap;gap:4px 16px;padding-left:116px}#incinfo .inclegend>b{width:100px;margin-left:-116px}}
+.coordbox{font-size:13px}
+/* charts without readings keep their name and one line */
+.charts{gap:16px}
+.sindatos{order:9}.sindatos .chart{display:none}.sindatos[data-vacio]::after{content:attr(data-vacio);display:block;font-size:13px;color:var(--muted);margin:4px 0 8px}
+@media (min-width:761px){.mg.solo .em{display:none}}
+@media (min-width:901px){
+  .main{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}
+  #tbl{font-size:13px}#tbl :is(th,td){padding:8px 5px}#tbl td:first-child{min-width:104px}
+  #tbl td.num{font-size:15px}
+}
+/* what does not fit scrolls sideways under the station's name */
+#tbl :is(th,td):first-child{position:sticky;left:0;background:var(--panel)}
+#tbl th:first-child{z-index:2}#tbl tr.sel td:first-child{background:inherit}
+@media (max-width:760px){
+  .panel,.main .panel{padding:12px}.estado{padding:0}
+  .status .cons{margin-left:0;font-size:12px}
+  .kpi{padding:10px 12px}.kpi .l{font-size:12px}.kpi .v{font-size:24px;margin-top:2px}.kpi .d{font-size:12px}
+  #legend{grid-template-columns:1fr;gap:4px}#legend .lgt{margin-top:8px}
+  .inccard.idx{padding:12px}
+}
 /* never on a shared map, its picture or its print, nor over the enlarged map */
 body:is(.smode,.sexp,.sprint,.sthumb) .bnav,html.mapfull .bnav{display:none}
 body.smode .wrap{padding-top:max(12px,env(safe-area-inset-top));margin-bottom:0}
