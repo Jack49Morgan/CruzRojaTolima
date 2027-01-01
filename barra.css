@@ -12,4 +12,8 @@ header .evs a[aria-current]{background:#fff;color:#9e0b23}
 header :is(button,a):focus-visible{outline-color:#fff}
 @media (min-width:901px){header:has(.evs){flex-wrap:nowrap!important}header:has(.evs) h1{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}header .evs{flex:none!important}}
 @media (pointer:coarse){header a[href^="index.html"],header .btn{min-height:40px}header .evs a{padding:9px 11px}}
+/* Simulación with the events in a second row: "← Tablero" stays first on the left, as everywhere */
+@media (max-width:900px){header:has(.evs)>a{margin-left:0!important}}
 @media (max-width:600px){header .t{flex:1 1 36%!important;min-width:0!important}header .sub{display:none}header:has(>h1)>h1{flex:1 1 55%;min-width:0}}
+/* iPhone and iPad zoom the page in, and leave it zoomed, when a field smaller than 16px gets the cursor */
+@media (pointer:coarse){input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]),select,textarea{font-size:16px!important}}

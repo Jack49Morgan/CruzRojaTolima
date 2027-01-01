@@ -498,6 +498,7 @@ $("#rumbo").oninput = e => { anim = null; st.rumbo = +e.target.value; if (st.cor
 $("#cAnt").onclick = () => paso_ && paso_a(paso_ - 1); $("#cSig").onclick = () => paso_ < REC.length - 1 && paso_a(paso_ + 1);
 $("#qAnt").onclick = () => saltar(-1); $("#qSig").onclick = () => saltar(1);
 $("#bInicio").onclick = () => { prestado = null; Object.assign(st, structuredClone(E0), {sube: st.sube, corte: st.corte}); paso_a(0); barras(); };
+$("#bPleg").onclick = e => { const v = $("#izq").classList.toggle("pleg"); e.target.textContent = v ? "▾" : "▴"; e.target.setAttribute("aria-expanded", String(!v)); };
 $("#bNotas").onclick = () => $("#notas").showModal(); $("#bPanel").onclick = e => { const a = $("#der").classList.toggle("ab"); e.target.setAttribute("aria-expanded", String(a)); };
 lienzo.addEventListener("keydown", e => { const s = new T.Spherical().setFromVector3(cam.position.clone().sub(ctl.target)), g = .09;
   if (e.key === "ArrowLeft") s.theta -= g; else if (e.key === "ArrowRight") s.theta += g; else if (e.key === "ArrowUp") s.phi -= g; else if (e.key === "ArrowDown") s.phi += g; else if (e.key === "+" || e.key === "=") s.radius *= .9; else if (e.key === "-") s.radius *= 1.1; else if (e.key === "Home") return $("#bInicio").click(); else return;

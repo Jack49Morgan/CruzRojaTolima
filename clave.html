@@ -34,6 +34,7 @@ input{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--l
 .msg.bad{color:var(--bad)} .msg.ok{color:var(--ok)}
 .links{display:flex;gap:8px;flex-wrap:wrap}
 [hidden]{display:none!important}
+@media (pointer:coarse){input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]),select,textarea{font-size:16px!important}}   /* smaller fields make iPhone and iPad zoom the page in */
 </style>
 </head>
 <body>
