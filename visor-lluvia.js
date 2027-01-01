@@ -204,10 +204,11 @@ const oficialPunto = async (la, lo) => { const j = await (await fetch(`${IDF}/id
 const notas = {}, aviso = (t, exa, corto) => { const a = $("#aviso"); a.hidden = !t; a.firstElementChild.innerHTML = t || ""; a.dataset.corto = corto || "Aviso"; a.classList.toggle("exa", !!exa); };
 // the same images with nothing outside the Tolima, for the clouds and the drops when the surroundings are off
 let REC = null;
-function indice(){ if (!S.cut) return idx; if (REC?.de === idx) return REC;
+function indice(todo = S.cut){ if (!todo) return idx; if (REC?.de === idx) return REC;
   fueraM ||= Uint8Array.from({length:idx.nx * idx.ny}, (_, i) => +!enTol(idx.bbox[0] + (i % idx.nx + .5) * idx.step, idx.bbox[3] - (Math.floor(i / idx.nx) + .5) * idx.step));
   const de = idx; return REC = {...idx, de, frames:idx.frames.map(f => ({...f, t:f.t + "r"})), cache:{size:0, has:() => true, set(){}, get:async k => { const [t, p] = k.split("/"), f = await GoesProd.field(de, t.slice(0, -1), p); return f && f.map((v, i) => fueraM[i] ? NaN : v); }}}; }
-async function pintar(){
+let grabando = false;   // the 3D video has the map for itself (lluvia-video3d.js)
+async function pintar(){ if (grabando) return;
   if (!m || !idx && S.modo === "pas") { relojes(); estaciones(); return; }
   const yo = ++turno, i = cual(), f = cuadros()[i], pas = S.modo === "pas", tr = [];
   relojes(); const val = f && idx, B = idx && caja(idx.bbox);
@@ -270,7 +271,7 @@ function medida(s, h, t){ const L = LEC?.e?.[s.k]; if (!LEC) return S.vivo && s.
   let i = L.t.length - 1; while (i >= 0 && L.t[i] > t) i--; if (i < 0 || t - L.t[i] > 6 * H) return null; const fin = L.t[i]; let mm = 0, n = 0; for (; i >= 0 && L.t[i] > fin - h * H; i--) { mm += L.v[i]; n++; } return n < h * 3 ? null : {mm, h, n, pide:h * 6, fin}; }
 const nomSit = t => lim.mun.find(q => llano(q.n) === llano(t))?.n || nomEst(t);
 let firma = "";
-function estaciones(){
+function estaciones(){ if (grabando) return;
   if (!m) return; const pg = pardOn(), t = pg ? pg.hasta : ahoraVe(), h = pg ? S.hPd : act("acum") ? S.hAc : 24, v = act("est") && est ? est.filter(s => !S.cut || enTol(s.lon, s.lat)).map(s => ({...s, q:medida(s, h, t)})).filter(s => s.q) : [], fa = v.filter(s => s.q.n < s.q.pide).length;
   notas.est = !est ? "" : !v.length && act("est") ? `<span class="mal">${LEC === false ? "datos.gov.co no respondió: no se puede ver la lluvia a esa hora." : "El IDEAM no tiene datos de esta hora."}</span>` : `${v.length} estaciones, ${v[0]?.q.h === 1 ? "última hora" : `${v[0]?.q.h} h`} hasta ${pg ? `las ${hora(t)} del ${dia(t)}, igual que PARDIG` : "la hora de la barra"}.${fa ? ` A ${fa} les faltan lecturas: el total real puede ser mayor.` : ""} El dato más nuevo del IDEAM es de las ${hora(est.ult)} del ${dia(est.ult)}.`; rios();
   const f = JSON.stringify([S.d3, v.map(s => [s.k, s.q.mm])]); if (f !== firma) { firma = f; marcas.forEach(x => x.remove()); marcas = [];
@@ -633,6 +634,10 @@ function fronteras(){
   const foto = S.base === "igach" || S.base === "igacs"; for (const k of ["dep", "mun", "ver"]) { vis(k, on[k]); m.setPaintProperty(k, "line-color", foto ? "#fff" : "#2b3a45"); } for (const k of ["dep", "mun"]) { vis(k + "-b", on[k]); m.setPaintProperty(k + "-b", "line-color", foto ? "#0b1a2c" : "#fff"); m.setPaintProperty(k + "-b", "line-opacity", .55); } if (m.getLayer("mun-n")) { vis("mun-n", on.mun && (foto || S.base === "igact")); m.setLayerZoomRange("mun-n", 0, S.base === "igacs" ? 24 : 10); m.setPaintProperty("mun-n", "text-color", foto ? "#fff" : "#1c2830"); m.setPaintProperty("mun-n", "text-halo-color", foto ? "#0b1a2c" : "#fff"); }
   if (on.ver && !m.verOk) { m.verOk = 1; m.getSource("ver").setData({type:"FeatureCollection", features:veredas().map(v => ({type:"Feature", properties:{n:v.n}, geometry:v.g}))}); } }
 let letrasCut = null, primera = true;
+// the 3D video takes the map: the block alone with its relief, without our clouds and drops. Off: everything as the person had it
+function grabar(v){ if (v === grabando) return; if (!v) { grabando = false; on.borde = bordeA; if (!S.d3) m.setMaxPitch(0); vista(false); return; }
+  cerrarGlobo(); m.stop(); turno++; grabando = true; bordeA = on.borde; on.borde = false; n3?.quitar(); g3?.quitar(); n3 = g3 = null; if (!m.terrain) m.setTerrain({source:"dem", exaggeration:1}); arreglarFalda(); m.setMaxPitch(80); Teselas.cortar(m, true); SimMapa.poner(true, false); }
+let bordeA = false;
 function vista(inicio){
   const d3 = S.d3; if (d3 && !m.terrain) m.setTerrain({source:"dem", exaggeration:1}); if (!d3) { m.setTerrain(null); } arreglarFalda();
   for (const k of ["dragRotate", "touchPitch"]) m[k][d3 ? "enable" : "disable"](); m.touchZoomRotate[d3 ? "enableRotation" : "disableRotation"](); m.setMaxPitch(d3 ? 80 : 0); vis("hs", d3); vis("mas", !d3 && S.cut); $("#norte").hidden = !d3;
@@ -693,7 +698,7 @@ async function actualizar(){ const b = $("#act"); if (b.disabled) return; b.disa
   // ⛏ geology of the SGC and the cut through the relief (geologia3d.js)
   geo = window.visorGeo = Geologia.crear({m, S, on, esc, num, panel, lado, hoja, globo, letras:() => LETRAS, alAbrir:() => { rio?.cerrar(); if (S.pt) soltar(); marcar(false); cerrarGlobo(); }, dice:t => { aviso(t); setTimeout(() => avisoNubes(), 6000); }});
   // 📤 map and video of a situation to share (lluvia-compartir.js)
-  const comp = window.visorCompartir = LluviaCompartir.crear({m, S, lim, esc, num, mmT, hora, dia, rio, enGeo, munEn, veredas, periodo, nivelA, alerta, colorN, oficial, oficialPunto, lienzo, porClases, ACUM, munCel, cual, wrfH, wrfN, wrfS, wrfV, idx:() => idx, sumas:() => sumas, W:() => W, celW:wrfCelda, ahora:ahoraVe, dice:t => { aviso(t); setTimeout(() => avisoNubes(), 6000); },
+  const comp = window.visorCompartir = LluviaCompartir.crear({m, S, lim, esc, num, mmT, hora, dia, rio, enGeo, munEn, veredas, periodo, nivelA, alerta, colorN, oficial, oficialPunto, lienzo, porClases, ACUM, munCel, cual, wrfH, wrfN, wrfS, wrfV, grabar, recorte:() => indice(true), ligero:LIGERO, suave:() => Reinicio.suave, idx:() => idx, sumas:() => sumas, W:() => W, celW:wrfCelda, ahora:ahoraVe, dice:t => { aviso(t); setTimeout(() => avisoNubes(), 6000); },
     medidas:h => { const t = ahoraVe(); return (est || []).map(s => ({...s, q:medida(s, h, t)})).filter(s => s.q && enTol(s.lon, s.lat)); }}); $("#lcomp").onclick = () => { reproducir(false); comp.abrir(); };
   if (SimMapa.solo) $("#lenl").remove(); else $("#lenl").onclick = () => { reproducir(false); SinLogos.compartir({titulo:"Compartir el visor de lluvia", texto:"Quien abra el enlace ve este visor con los datos del momento, sin el tablero. No necesita cuenta.", con:"mapas/visor-lluvia/", sin:"mapas/visor-lluvia/ver/"}); };
   // 📷 the tablero's «Bajar imagen» with the viewer's layers (lamina-visor.js)
