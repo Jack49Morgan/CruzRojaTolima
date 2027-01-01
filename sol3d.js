@@ -209,7 +209,7 @@ const Sol3D = (() => {
     let on = false, t = Date.now(), play = null, verEdif = true, verRel = true, hsOrig = null, lightOrig = null, skyOrig, grid = null, gridP = null, H = null, gH = null, Hkey = "", h0 = 0, ultimo = null;
     const box = document.createElement("div"); box.className = "s3p " + pos; box.hidden = true;
     box.innerHTML = `<div class="s3h"><b><span class="tx">☀️ Luz del sol</span></b><span class="s3i"></span><button type="button" class="s3det" title="Ver amanecer, atardecer y detalles">ℹ️</button><button type="button" class="s3min" title="Minimizar">▾</button><button type="button" class="s3x" title="Quitar la luz del sol">✕</button></div>
-<div class="s3body"><div class="s3row"><button type="button" data-d="-1" title="Día anterior">◀</button><span class="s3f"><button type="button" class="s3fecha"></button><input type="date" aria-label="Fecha"></span><button type="button" data-d="1" title="Día siguiente">▶</button>
+<div class="s3body"><div class="s3row"><button type="button" data-d="-1" title="Día anterior">◀</button><span class="s3f"><button type="button" class="s3fecha"></button><input type="date" data-fdmy="no" aria-label="Fecha"></span><button type="button" data-d="1" title="Día siguiente">▶</button>
 <span class="s3hora"></span><button type="button" class="s3play" title="Ver pasar el día, del amanecer al anochecer">▶<span class="tx"> Ver el día</span></button><button type="button" class="s3now">Ahora</button></div>
 <div class="s3sl"><div class="s3bar"></div><input type="range" min="0" max="1439" step="1" aria-label="Hora del día"></div><div class="s3marks"><span>0:00</span><span>6:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div>
 <div class="s3rad" aria-live="off"></div>
