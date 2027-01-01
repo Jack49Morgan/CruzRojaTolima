@@ -174,11 +174,15 @@ const LAY = {
   zppa:{n:"Protección producción de alimentos", d:"UPRA · ZPPA", e:"🛡️", on:false, g:L.layerGroup()},
 };
 Object.assign(LAY, agLayers());   // 💧 Agua (Cortolima) and 🌡️ El Niño: analisis-agua.js
+Object.assign(LAY, geoLayers());  // ⛏ Mapa geológico and the cut of the relief in 3D: analisis-geologia.js
 Object.assign(LAY, mvLayers());   // 🏙️ Ibagué (Alcaldía, MIVUC): analisis-mivuc.js
 for (const k in LAY) if (LAY[k].on) LAY[k].g.addTo(map);
 const b3 = L.control({position:"topleft"});
 b3.onAdd = () => { const d = L.DomUtil.create("button", "btn3d"); d.type = "button"; d.textContent = "3D"; d.title = "Ver en 3D (relieve y edificaciones)"; L.DomEvent.disableClickPropagation(d); d.onclick = abrir3D; return d; };
 b3.addTo(map);
+const bg = L.control({position:"topleft"});
+bg.onAdd = () => { const d = L.DomUtil.create("button", "btn3d"); d.type = "button"; d.textContent = "⛏"; d.title = "Geología en 3D: el mapa geológico y el corte del relieve"; d.setAttribute("aria-label", d.title); L.DomEvent.disableClickPropagation(d); d.onclick = () => abrirGeo(); return d; };
+bg.addTo(map);
 CapasTablero.control(map, {clave:"analisis", sin:["mun", "ver", "mm", "ev"], tocar:() => !S.draw});   // (those four are already layers of this page)
 const leg = L.control({position:"bottomright"});
 leg.onAdd = () => { const d = L.DomUtil.create("div", "legend"); d.id = "leg"; return d; };
@@ -272,7 +276,7 @@ function legend(){ const d = $("#leg"); if (!d) return; const rows = [];
   if (map.hasLayer(LAY.edif.g)) if (map.getZoom() >= 15) rows.push(`<b>Edificaciones</b><div class="r"><i style="background:#3a6db5"></i>Techo (Google)</div><div class="r"><i style="background:#6b8fc9;outline:1px dashed #0b2a5b"></i>Techo (Microsoft u OSM)</div>${S.zona ? `<div class="r"><i style="background:#e53950"></i>Dentro del área</div>` : ""}`);
   if (map.hasLayer(LAY.cat.g)) rows.push(`<b>Catastro: pisos</b>` + PISO_COL.map(([k, c], i) => `<div class="r"><i style="background:${c}"></i>${k}${PISO_COL[i + 1] ? (PISO_COL[i + 1][0] - 1 > k ? `–${PISO_COL[i + 1][0] - 1}` : "") : "+"} ${k === 1 && PISO_COL[1][0] === 2 ? "piso" : "pisos"}</div>`).join("") + (CAT2D.msg ? `<div class="r">${esc(CAT2D.msg)}</div>` : ""));
   if (recorteOn()) rows.push(`<div class="r">✂️ Solo dentro del área</div>`);
-  legendAbiertos(rows); legendAgua(rows); legendMivuc(rows);
+  legendAbiertos(rows); legendAgua(rows); legendMivuc(rows); legendGeo(rows);
   d.innerHTML = rows.join(""); d.hidden = !rows.length; }
 
 // places, events, landslides
@@ -318,7 +322,7 @@ function tapMapa(ll){
     const bs = TILE_OK.get(`${Math.floor(la * 20) + di}_${Math.floor(lo * 20) + dj}`); if (!bs) continue;
     for (const b of bs) if (Math.abs(b.lat - la) < .0006 && Math.abs(b.lon - lo) < .0006 && inRing(la, lo, ringOf(b))) return popEdifAbrir(ll, b); }
   if (CAT2D.tap(ll)) return;
-  if (tapAbiertos(ll) || tapAgua(ll)) return;
+  if (tapAbiertos(ll) || tapAgua(ll) || tapGeo(ll)) return;
   const filas = [];
   let vi = -1; if (map.getZoom() >= 11) { VER_T ||= S.lim.v.map(f => makeTest({polys:f[2].map(p => p.map(decPoly))})); vi = VER_T.findIndex(t => t(la, lo)); }
   const mi = AB.munTests ? AB.munAt(ll) : -1;
@@ -607,6 +611,7 @@ function panels(){
     if (i.checked) { l.addTo(map); drawEdif(); drawVer(); drawVias(); if (DRAW_AB[k] && !l.getLayers().length) { await AB.load(); DRAW_AB[k](); }
       if (DRAW_AG[k] && !l.getLayers().length) try { await AG.load(); DRAW_AG[k](); } catch (e) { toast("No se pudieron cargar los datos de esta capa."); }
       if (k === "cat") { CAT2D.key = ""; CAT2D.draw(); }
+      if (LAY[k].dib) try { await LAY[k].dib(); } catch (e) { toast("No se pudieron cargar los datos de esta capa."); }
       if (LAY[k].mv) { legend(); await mvDraw(LAY[k].mv); } } else map.removeLayer(l); legend(); edifPanel(); });
   const cnt = {}; for (const p of S.osm.p) cnt[p[2]] = (cnt[p[2]] || 0) + 1;
   $("#catchips").innerHTML = Object.keys(CAT).filter(k => cnt[k]).map(k => `<button type="button" class="chip${S.catOn.has(k) ? " on" : ""}" data-c="${k}"><span class="d" style="background:${CAT[k][2]}">${CAT[k][1]}</span>${esc(CAT[k][0])} <b>${cnt[k]}</b></button>`).join("");
@@ -622,7 +627,7 @@ function panels(){
     ["🗺️ Límites", "Municipios y veredas DANE 2024, los del tablero."],
     ["⛰️ Movimientos en masa", `Inventario SIMMA del Servicio Geológico Colombiano (${S.lim.mm.length} puntos en el Tolima).`],
     ["🚨 Eventos", "Base de datos del SAT (Supabase / PostgreSQL), en vivo."],
-    ...(AB.ab ? FUENTES_ABIERTOS() : []), ...FUENTES_AGUA(), ...FUENTES_MIVUC(), ...FUENTES_CEM(),
+    ...(AB.ab ? FUENTES_ABIERTOS() : []), ...FUENTES_AGUA(), ...FUENTES_MIVUC(), ...FUENTES_CEM(), ...FUENTES_GEO(),
   ].map(([a, b]) => `<div class="src"><b>${a}</b>${esc(b)}</div>`).join("");
   $("#motorinfo").innerHTML = S.motor === "postgis"
     ? "✅ <b>PostGIS activo.</b> Las edificaciones se cuentan en la base de datos de Supabase (PostgreSQL + PostGIS), con los mismos datos que se dibujan en el mapa."
@@ -650,6 +655,7 @@ async function start(){
   // PostGIS when its tables are loaded
   if (IncStore.remote) try { const {count, error} = await IncStore.client.from("an_edificios").select("id", {count:"estimated", head:true}); if (!error && count > 0) S.motor = "postgis"; } catch {}
   drawMun(); drawLug(); drawMM(); drawEdif(); panels(); legend();
+  if (location.hash === "#geologia") abrirGeo();
   AB.load().then(panels).catch(e => console.warn("datos abiertos", e));
   IncStore.list().then(l => { S.eventos = l; drawEv(); }).catch(() => {});
 }
