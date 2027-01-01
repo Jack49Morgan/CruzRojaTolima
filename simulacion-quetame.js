@@ -291,7 +291,7 @@ const LAMINAS = () => [[7, [-78, 0, -70, 8]], [10, [-74.6, 3.7, -73.1, 4.9], 6],
 function mapa(laminas, corte){
   const xs = RG.p.map(p => p[0]), ys = RG.p.map(p => p[1]), lim = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], sat = (z, a) => ({type:"raster", tiles:["esri://{z}/{y}/{x}"], tileSize:256, maxzoom:z, bounds:lim, attribution:a});
   const T = SimMapa.fuente(13);
-  m = new maplibregl.Map({container:"map", style:{version:8, sources:{sat:sat(17, "Imágenes © Esri, Vantor, Earthstar Geographics"), fuera:{type:"geojson", data:{type:"Feature", properties:{}, geometry:{type:"Polygon", coordinates:[[[-100, -30], [-40, -30], [-40, 30], [-100, 30], [-100, -30]], RG.p]}}}, dem:T, som:T,
+  m = Memoria3D.crear({container:"map", style:{version:8, sources:{sat:sat(17, "Imágenes © Esri, Vantor, Earthstar Geographics"), fuera:{type:"geojson", data:{type:"Feature", properties:{}, geometry:{type:"Polygon", coordinates:[[[-100, -30], [-40, -30], [-40, 30], [-100, 30], [-100, -30]], RG.p]}}}, dem:T, som:T,
       antes:{type:"image", url:DIR + "antes.webp", coordinates:caja(S2.o)}, despues:{type:"image", url:DIR + "despues.webp", coordinates:caja(S2.o)},
       nubes:{type:"image", url:DIR + "goes/" + G.f[0].t + ".png", coordinates:caja(G.bounds)}, rayos:{type:"geojson", data:{type:"FeatureCollection", features:[]}}},
     layers:[{id:"fondo", type:"background", paint:{"background-color":SimMapa.TIERRA}}, {id:"sat", type:"raster", source:"sat", paint:{"raster-fade-duration":200, "raster-saturation":-.12}},

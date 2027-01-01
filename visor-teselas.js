@@ -30,10 +30,12 @@ const traer = u => tener(u, () => red(u));
 
 // ---------- MapLibre ----------
 let listo = false, PLANO = null, VACIO = null;
+// una imagen transparente; sin getContext antes, convertToBlob falla en Chrome
+const vacio = async () => { if (!VACIO) { const c = new OffscreenCanvas(1, 1); c.getContext("2d"); VACIO = await c.convertToBlob(); } return VACIO.arrayBuffer(); };
 function registrar(){ if (listo) return; listo = true;
   // ves://<c or t>/<z>/<x>/<y>/<address>: "c" leaves out what does not touch the Tolima
   maplibregl.addProtocol("ves", async p => { const [, modo, z, x, y, u] = p.url.match(/^ves:\/\/(\w)\/(\d+)\/(\d+)\/(\d+)\/(.*)$/), img = !/\.pbf/.test(u);
-    const b = modo === "c" && !toca(+z, +x, +y) ? null : await traer(u); return {data:b?.byteLength ? b.slice(0) : img ? await (VACIO ||= new OffscreenCanvas(1, 1).convertToBlob()).then(q => q.arrayBuffer()) : new ArrayBuffer(0)}; });
+    const b = modo === "c" && !toca(+z, +x, +y) ? null : await traer(u); return {data:b?.byteLength ? b.slice(0) : img ? await vacio() : new ArrayBuffer(0)}; });
   maplibregl.addProtocol("vesrel", async p => { const [, modo, k] = p.url.match(/^vesrel:\/\/(\w)\/(.*)$/), [z, x, y] = k.split("/").map(Number);
     if (modo === "c" && !toca(z, x, y)) return {data:(await (PLANO ||= Relieve.codifica(new Float32Array(65536)))).slice(0)}; return {data:(await alto(z, x, y)).slice(0)}; });
   maplibregl.addProtocol("vesletra", async p => ({data:(await traer(p.url.slice(11))).slice(0)})); }

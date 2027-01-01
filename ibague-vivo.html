@@ -20,6 +20,7 @@
 <script src="vendor/supabase-2.118.0.min.js"></script>
 <script src="incstore.js?v=48"></script>
 <script src="relieve.js?v=4"></script>
+<script src="memoria3d.js?v=1"></script>
 <script src="ivciudad.js?v=2026-12-29a"></script>
 <style>
 :root{--red:#c8102e; --navy:#0b2a5b; --sans:system-ui,-apple-system,"Segoe UI",sans-serif}
@@ -254,7 +255,7 @@ function lluvia(){
 async function abrir(){
   await mlP;
   const base = location.href.replace(/[?#].*$/, "").replace(/[^/]*$/, "");
-  m = new maplibregl.Map({container:"map", center:[-75.2424, 4.4447], zoom:16.4, pitch:55, bearing:-25, maxPitch:80, minZoom:12, attributionControl:false,
+  m = Memoria3D.crear({container:"map", center:[-75.2424, 4.4447], zoom:16.4, pitch:55, bearing:-25, maxPitch:80, minZoom:12, attributionControl:false,
     maxBounds:[[-75.40, 4.33], [-75.05, 4.55]], canvasContextAttributes:{antialias:(devicePixelRatio || 1) < 1.5, powerPreference:"high-performance"}, pixelRatio:Math.min(devicePixelRatio || 1, 1.5),
     style:{version:8, glyphs:base + "vendor/glyphs/{fontstack}/{range}.pbf", sources:{
       osm:{type:"raster", tiles:["https://tile.openstreetmap.org/{z}/{x}/{y}.png"], tileSize:256, maxzoom:19},

@@ -22,7 +22,7 @@ async function abrir({el, geo, bases, caja:[s, w, n, e], al}){
     if (b.r) { fuentes["r-" + k] = {type:"raster", tiles:[b.r], tileSize:256, maxzoom:b.z}; arriba.push({id:"r-" + k, type:"raster", source:"r-" + k, layout:{visibility:"none"}}); } }
   const de = (k, si) => ["coalesce", ["feature-state", k], si];
   const velo = op => ["*", op, de("a", 1)];      // always an expression: changing from a fixed number to one fails while states are being set
-  const m = new maplibregl.Map({container:el, center:[-75.25, 4.05], zoom:7, pitch:0, maxPitch:75, minZoom:6, maxZoom:16, maxBounds:[[-78.5, 1], [-72, 7.5]], attributionControl:false, pixelRatio:Math.min(devicePixelRatio, 2), scrollZoom:false,
+  const m = Memoria3D.crear({container:el, center:[-75.25, 4.05], zoom:7, pitch:0, maxPitch:75, minZoom:6, maxZoom:16, maxBounds:[[-78.5, 1], [-72, 7.5]], attributionControl:false, pixelRatio:Math.min(devicePixelRatio, 2), scrollZoom:false,
     locale:{"NavigationControl.ZoomIn":"Acercar", "NavigationControl.ZoomOut":"Alejar", "NavigationControl.ResetBearing":"Arrastre para girar; toque para ver el norte arriba", "Popup.Close":"Cerrar", "AttributionControl.ToggleAttribution":"Fuentes"},
     // no transitions: over terrain MapLibre keeps the drape drawn in the first frame of a transition
     style:{version:8, transition:{duration:0, delay:0}, sources:fuentes, terrain:{source:"dem", exaggeration:1},

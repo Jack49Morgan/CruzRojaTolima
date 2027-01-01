@@ -263,7 +263,7 @@ const caja = ([w, s, e, n]) => [[w, n], [e, n], [e, s], [w, s]];
 const LAMINAS = () => [[7, [-79, 4, -72, 12]], [10, [-76.6, 7.3, -74.7, 9.6], 6], [MOVIL() ? 11 : 12, [-76.27, 7.95, -75.53, 9.47], 9.8]];
 function mapa(laminas, corte){
   const xs = RG.p.map(p => p[0]), ys = RG.p.map(p => p[1]), lim = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], T = SimMapa.fuente(12), foto = u => ({type:"image", url:DIR + u + VER, coordinates:caja(S2.o)});
-  m = new maplibregl.Map({container:"map", style:{version:8, sources:{sat:{type:"raster", tiles:SimMapa.cuadros(false), tileSize:256, maxzoom:17, bounds:lim, attribution:"Imágenes © Esri, Vantor, Earthstar Geographics · Inundación: Copernicus EMS © Unión Europea, UNOSAT"},
+  m = Memoria3D.crear({container:"map", style:{version:8, sources:{sat:{type:"raster", tiles:SimMapa.cuadros(false), tileSize:256, maxzoom:17, bounds:lim, attribution:"Imágenes © Esri, Vantor, Earthstar Geographics · Inundación: Copernicus EMS © Unión Europea, UNOSAT"},
       fuera:{type:"geojson", data:{type:"Feature", properties:{}, geometry:{type:"Polygon", coordinates:[[[-100, -30], [-40, -30], [-40, 30], [-100, 30], [-100, -30]], RG.p]}}}, dem:T, som:T, goes:{type:"image", url:VACIA, coordinates:caja([-77.2, 7, -74.7, 10])}, antes:foto("antes.webp"), despues:foto("despues.webp"),
       mun:{type:"geojson", data:{type:"FeatureCollection", features:Object.values(RG.mun).map(q => ({type:"Feature", properties:{n:q.n}, geometry:{type:"Polygon", coordinates:[q.p]}}))}}},
     layers:[{id:"fondo", type:"background", paint:{"background-color":SimMapa.TIERRA}}, {id:"sat", type:"raster", source:"sat", paint:{"raster-fade-duration":200, "raster-saturation":-.2}},

@@ -125,7 +125,7 @@ async function abrir({el, on, base, Z, RIOS, LIM, MUN, VER, POB, SIM, COLOR_AME,
   const fuenteBase = (k, lado = 256) => ({type:"raster", tiles:[BASES[k][0]], tileSize:lado, maxzoom:BASES[k][1], attribution:BASES[k][2]});
   // MapLibre 5.24 no actualiza la altura del centro durante flyTo sobre relieve (la vista cae corrida): se la damos cuadro a cuadro
   let vuelo = null; const suelo = () => { if (!vuelo) return {}; const t = Math.min(1, (performance.now() - vuelo.t0) / DURA), k = t * t * (3 - 2 * t); return {elevation:vuelo.de + (vuelo.a - vuelo.de) * k}; };
-  const m = new maplibregl.Map({container:el, transformCameraUpdate:suelo, center:[Z.centro[1], Z.centro[0]], zoom:8, pitch:50, minZoom:5, maxBounds:[[-81.5, -2.5], [-69.5, 11.5]], maxZoom:16, maxPitch:75, attributionControl:false, pixelRatio:Math.min(devicePixelRatio, 2), canvasContextAttributes:{antialias:!FINO},
+  const m = Memoria3D.crear({container:el, transformCameraUpdate:suelo, center:[Z.centro[1], Z.centro[0]], zoom:8, pitch:50, minZoom:5, maxBounds:[[-81.5, -2.5], [-69.5, 11.5]], maxZoom:16, maxPitch:75, attributionControl:false, pixelRatio:Math.min(devicePixelRatio, 2), canvasContextAttributes:{antialias:!FINO},
     locale:{"NavigationControl.ZoomIn":"Acercar", "NavigationControl.ZoomOut":"Alejar", "NavigationControl.ResetBearing":"Arrastre para girar; toque para ver el norte arriba", "Popup.Close":"Cerrar"},
     style:{version:8, sources:{dem:{type:"raster-dem", tiles:["machin3d://{z}/{x}/{y}"], encoding:"terrarium", tileSize:256, maxzoom:13, attribution:Relieve.credito()}},
       layers:[{id:"fondo", type:"background", paint:{"background-color":COLOR[base]}}], terrain:{source:"dem", exaggeration:1},
