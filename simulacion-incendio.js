@@ -470,7 +470,7 @@ const LAMINAS = () => [[7, [-79, 0, -71, 8]], [10, [-76.2, 2.8, -74.4, 5.4], 6],
 function mapa(laminas, corte){
   const xs = ANI().flat().map(p => p[0]), ys = ANI().flat().map(p => p[1]), lim = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], g = .6, T = SimMapa.fuente(12), foto = {"raster-saturation":-.12};
   const [w, s, e, n] = J.s2.o, q = [[w, n], [e, n], [e, s], [w, s]];
-  m = new maplibregl.Map({container:"map", style:{version:8, sources:{sat:{type:"raster", tiles:SimMapa.cuadros(suelto0), tileSize:256, maxzoom:17, attribution:"Imágenes © Esri, Vantor, Earthstar Geographics"}, dem:T, som:T, borde:{type:"geojson", data:{type:"Feature", properties:{}, geometry:{type:"MultiLineString", coordinates:ANI()}}}},
+  m = Memoria3D.crear({container:"map", style:{version:8, sources:{sat:{type:"raster", tiles:SimMapa.cuadros(suelto0), tileSize:256, maxzoom:17, attribution:"Imágenes © Esri, Vantor, Earthstar Geographics"}, dem:T, som:T, borde:{type:"geojson", data:{type:"Feature", properties:{}, geometry:{type:"MultiLineString", coordinates:ANI()}}}},
     layers:[{id:"fondo", type:"background", paint:{"background-color":SimMapa.TIERRA}}, {id:"sat", type:"raster", source:"sat", paint:{"raster-fade-duration":600, ...foto}},
       {id:"som", type:"hillshade", source:"som", paint:{"hillshade-exaggeration":.24, "hillshade-shadow-color":"#1c2430"}},
       {id:"borde", type:"line", source:"borde", paint:{"line-color":"#fff", "line-width":["interpolate", ["linear"], ["zoom"], 7, 1.2, 12, 2.5], "line-opacity":.9}}], terrain:{source:"dem", exaggeration:1}},

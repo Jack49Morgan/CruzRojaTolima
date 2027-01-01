@@ -272,7 +272,7 @@ const LAMINAS = () => [[7, [-81, -3, -72, 5]], [10, [-77.4, .5, -75.9, 1.9], 6],
 const LIM = [-78.5, -.6, -74.8, 2.9];
 function mapa(laminas, corte){
   const T = SimMapa.fuente(13), op = ["interpolate", ["linear"], ["zoom"], 9, .62, 11.5, .42, 13.2, 0];
-  m = new maplibregl.Map({container:"map", style:{version:8, sources:{sat:{type:"raster", tiles:SimMapa.cuadros(suelto0), tileSize:256, maxzoom:17, attribution:"Imágenes © Esri, Vantor, Earthstar Geographics"}, dem:T, som:T,
+  m = Memoria3D.crear({container:"map", style:{version:8, sources:{sat:{type:"raster", tiles:SimMapa.cuadros(suelto0), tileSize:256, maxzoom:17, attribution:"Imágenes © Esri, Vantor, Earthstar Geographics"}, dem:T, som:T,
       antes:{type:"image", url:DIR + "antes.webp" + VER, coordinates:caja(S2.o)}, despues:{type:"image", url:DIR + "despues.webp" + VER, coordinates:caja(S2.o)},
       nubes:{type:"image", url:urlN(G.f[0]), coordinates:caja(G.bounds)}, lluvia:{type:"image", url:urlL(L.f[0]), coordinates:caja(L.bounds)}, abr4:{type:"geojson", data:ZN.abr4}, abr10:{type:"geojson", data:ZN.abr10}},
     layers:[{id:"fondo", type:"background", paint:{"background-color":SimMapa.TIERRA}}, {id:"sat", type:"raster", source:"sat", paint:{"raster-fade-duration":200, "raster-saturation":-.12}},

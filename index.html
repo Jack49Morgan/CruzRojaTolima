@@ -26,7 +26,7 @@ if(app&&!location.hash&&Date.now()-v.ms<45e3&&n<4)location.replace("visor-lluvia
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <!-- the opening map (IGAC) starts to arrive while the rest of the page loads; a #mapa=… link may open on another one -->
-<script src="visor-teselas.js?v=3"></script>
+<script src="visor-teselas.js?v=4"></script>
 <script src="mapas-igac.js?v=4"></script>
 <script>if (!/mapa=/.test(location.hash)) MapasIGAC.preparar();</script>
 <style>
@@ -1046,7 +1046,8 @@ const fmtPeople = n => n == null ? "sin dato" : n < 10 ? "menos de 10" : "~" + (
 <script src="calor.js?v=5"></script>
 <script src="cuencas.js?v=11"></script>
 <script src="pluviometro3d.js?v=1"></script>
-<script src="lluvia3d.js?v=18"></script>
+<script src="memoria3d.js?v=1"></script>
+<script src="lluvia3d.js?v=19"></script>
 <script src="mivuc.js?v=5"></script>
 <script src="igac-orto.js?v=5"></script>
 <script src="oam.js?v=1"></script>
@@ -5302,17 +5303,24 @@ function initLluvia3D(map, capa){
     ...(GOESCTL ? [{k:"g-tasa", tipo:"img", goes:true, layer:GOESCTL.capas.tasa, n:`${GoesProd.P.tasa.n} (NOAA)`, info:"goesprod", ley:GoesProd.ley3d("tasa")},
       {k:"g-dsr", tipo:"img", goes:true, layer:GOESCTL.capas.dsr, n:`${GoesProd.P.dsr.n} (NOAA)`, info:"goes-dsr", ley:GoesProd.ley3d("dsr")}] : []),
     {k:"cuencas", tipo:"cuencas", info:"cuencas", layer:capa("cuencas"), n:"Cuencas POMCA, ríos y quebradas (Cortolima)"}].filter(c => c.layer).map(c => ({...c, n:`${c.n} ${infoBtn(c.info, "esta capa")}`}));
+  // vuelta: the tablet closed the page with this view open (memoria3d.js): it comes back where it was, lighter
+  let aviso = "";
+  const abre = vuelta => { if (!vuelta) aviso = "";
+      Lluvia3D.open({map, vuelta, capas:capas(), goes:GOESCTL, estaciones:() => stations.filter(s => !s.vec && !lluviaDudosa(s)).map(s => MOM.t != null ? {...s, rain:s.today, ventana:`las 24 h hasta las ${horaCO(MOM.t)} (hora de la imagen GOES)`} : s), colorMm:v => rbin(v).color, mun:TOLIMA_GEO.mun, pob:n => MUNPOP[n]?.[2],
+        satinfo:() => [aviso, txt("satinfo")].filter(Boolean).join(" · "), idfinfo:() => txt("idfinfo"), visor:() => IncStore.user() ? IncStore.puede("lluvia") : false}); };
   const ctl = L.control({position:"topleft"});
   ctl.onAdd = () => {
     const d = L.DomUtil.create("div", "leaflet-bar l3d"), a = L.DomUtil.create("a", "", d);
     a.href = "#"; a.setAttribute("role", "button"); a.textContent = "3D"; a.style.cssText = "font-weight:700;font-size:13px;width:auto;padding:0 7px";
     a.title = "Tablero en 3D: estaciones, lluvia por satélite, pronóstico y cuencas sobre el relieve"; a.setAttribute("aria-label", a.title);
     L.DomEvent.disableClickPropagation(d);
-    L.DomEvent.on(a, "click", e => { L.DomEvent.preventDefault(e);
-      Lluvia3D.open({map, capas:capas(), goes:GOESCTL, estaciones:() => stations.filter(s => !s.vec && !lluviaDudosa(s)).map(s => MOM.t != null ? {...s, rain:s.today, ventana:`las 24 h hasta las ${horaCO(MOM.t)} (hora de la imagen GOES)`} : s), colorMm:v => rbin(v).color, mun:TOLIMA_GEO.mun, pob:n => MUNPOP[n]?.[2],
-        satinfo:() => txt("satinfo"), idfinfo:() => txt("idfinfo"), visor:() => IncStore.user() ? IncStore.puede("lluvia") : false}); });
+    L.DomEvent.on(a, "click", e => { L.DomEvent.preventDefault(e); abre(); });
     return d; };
   ctl.addTo(map);
+  const v = Memoria3D.caida("tablero");
+  if (v?.q && v.n < 3) { aviso = "El equipo cerró la vista 3D por falta de memoria: se abrió otra vez, más liviana"; setTimeout(() => abre(v.q), 1500); }
+  else if (v) { const c = L.control({position:"topright"}); c.onAdd = () => { const d = L.DomUtil.create("div", "leaflet-bar"); d.style.cssText = "background:#fff;color:#1b2430;padding:8px 10px;max-width:240px;font-size:13px;line-height:1.35";
+    d.innerHTML = 'El equipo cerró la vista 3D varias veces por falta de memoria. El mapa 2D sigue igual; para el 3D, cierre otras aplicaciones y ábralo de nuevo. <button type="button">Entendido</button>'; L.DomEvent.disableClickPropagation(d); d.querySelector("button").onclick = () => c.remove(); return d; }; c.addTo(map); }
 }
 // Legends over the map (leyendas.js, Jack 2026-12-24): every layer has one, it can be closed and opened again.
 // Here: the layers without a legend control of their own, and the symbols of the layers that come turned on.

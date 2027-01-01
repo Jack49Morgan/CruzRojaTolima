@@ -213,7 +213,7 @@
   function cuencas3d(){ if (!m || !window.Cuencas) return null;
     return cuen ||= Cuencas.ml(m, el.querySelector(".e3m"), {onToggle:v => el.querySelector(".e3cu").classList.toggle("on", v),
       onEstado:t => { el.querySelector(".e3n").textContent = t; }, ocupado:e => m.queryRenderedFeatures(e.point, {layers:["edif"].filter(id => m.getLayer(id))}).length > 0}); }
-  function close(){ window.FuegoSimula?.soltar3D(); sol3?.pause(); if (modelo()) { Modelo3D.apagar(m); el.querySelector(".e3m3d").classList.remove("on"); relModelo(false); } if (el) el.hidden = true; document.documentElement.style.overflow = pending || ""; pending = null; }
+  function close(){ window.FuegoSimula?.soltar3D(); sol3?.pause(); if (modelo()) { Modelo3D.apagar(m); el.querySelector(".e3m3d").classList.remove("on"); relModelo(false); } if (el) el.hidden = true; document.documentElement.style.overflow = pending || ""; pending = null; Memoria3D.cerrar(m); }
 
   async function open(lmap, baseId, extra, opts){
     if (!el) build();
@@ -234,7 +234,7 @@
     const c = lmap.getCenter(), z = lmap.getZoom(), v = lmap.getBounds();
     try { await loadML(); } catch (e) { note.textContent = e.message; return; }
     const view = {center:[c.lng, c.lat], zoom:Math.max(z - .4, X ? 11 : 13), pitch:55, bearing:-18};   // a bit less tilt: fewer far tiles at the horizon
-    if (!m) { m = new maplibregl.Map({container:"edif3dmap", style:styleObj(), ...view, maxPitch:80, attributionControl:{compact:true},
+    if (!m) { m = Memoria3D.crear({container:"edif3dmap", style:styleObj(), ...view, maxPitch:80, attributionControl:{compact:true},
         fadeDuration:0, maxTileCacheSize:1500, pixelRatio:Math.min(devicePixelRatio || 1, 2), refreshExpiredTiles:false});
       m.addControl(new maplibregl.NavigationControl({visualizePitch:true}), "top-right");
       m.on("load", layers);
@@ -247,7 +247,7 @@
       m.on("mouseenter", "edif", () => m.getCanvas().style.cursor = "pointer"); m.on("mouseleave", "edif", () => m.getCanvas().style.cursor = "");
       // buildings follow the map: what comes into view is loaded (with a cut, only inside it)
       let mt = 0; m.on("moveend", () => { clearTimeout(mt); mt = setTimeout(() => { if (!el.hidden) actualizar(); }, 350); });
-    } else { m.resize(); m.jumpTo(view);   // same map again: keep the tiles already loaded, only redraw the plan's layers
+    } else { Memoria3D.abrir(m); m.resize(); m.jumpTo(view);   // same map again: keep the tiles already loaded, only redraw the plan's layers
       { const st = BASES.find(x => x.id === base) || BASES[0]; if (m.getSource("base")?.tiles?.[0] !== st.t || !!m.getSource("orto") !== hayOrto(st)) setBase(base); }
       if (m.isStyleLoaded()) extras(); else m.once("idle", layers); }
     if (!tab && window.L && typeof CapasTablero !== "undefined") tab = CapasTablero.ml(m, el.querySelector(".e3m"), {clave:"edif3d", sin:["pomca"]});   // 🗺️ layers of the tablero on the relief

@@ -238,10 +238,10 @@ function ponMosaico(id){
 // built ahead (from zoom 9) and kept in memory, and each one fades in whole, so zooming in never shows tiles appearing one by one.
 // On computers the zoom-13 tiles of all Tolima are also read into the browser cache in the background (not for OpenStreetMap,
 // whose rules forbid bulk downloads), so later blocks build at once.
-const BLQ = {}, BLQ_N = () => innerWidth < 700 ? 3 : LIGERO ? 5 : 16, BLQ_Z = () => innerWidth < 700 || LIGERO ? 12 : 13;
+const BLQ = {}, BLQ_N = () => innerWidth < 700 ? 3 : LIGERO ? 2 : 16, BLQ_Z = () => innerWidth < 700 || LIGERO ? 12 : 13;
 let blqUso = 0, blqCola = [], blqCorriendo = 0;
 function bloquesCerca(){
-  if (!m || m.getZoom() < 9) return [];
+  if (!m || el.hidden || m.getZoom() < 9) return [];
   const z = BLQ_Z(), c = m.getCenter(), r = Math.min(.9, 80 / 2 ** (m.getZoom() - 3));   // degrees around the centre worth having sharp
   const W = Math.max(TOL.W, c.lng - r), E = Math.min(TOL.E, c.lng + r), N = Math.min(TOL.N, c.lat + r), S = Math.max(TOL.S, c.lat - r);
   if (W > E || S > N) return [];
@@ -368,7 +368,7 @@ const gSub = (k, pc) => { const b = el?.querySelector(".l3gp");
   if (k === "cargando" && b) { b.dataset.pc = pc; b.textContent = `⏳ ${pc} %`; return; }
   if (k === "play" && b) delete b.dataset.pc;
   sync(); };
-function cerrar(){ if (!el) return; el.hidden = true; clearInterval(timer); O?.goes?.off(gSub); document.documentElement.style.overflow = overflow || ""; overflow = null; }
+function cerrar(){ if (!el) return; el.hidden = true; Memoria3D.soltar("tablero"); if (m && Memoria3D.ligero) { quitarBloques(); Memoria3D.cerrar(m); } clearInterval(timer); O?.goes?.off(gSub); document.documentElement.style.overflow = overflow || ""; overflow = null; }
 
 async function open(opts){
   O = opts; if (!el) build();
@@ -376,10 +376,12 @@ async function open(opts){
   overflow = document.documentElement.style.overflow; document.documentElement.style.overflow = "hidden"; el.hidden = false;
   panel(false);
   const c = O.map.getCenter(), z = O.map.getZoom();
-  const view = z < 8.6 ? {center:[-75.15, 3.95], zoom:7.7, pitch:50, bearing:-10} : {center:[c.lng, c.lat], zoom:z - .3, pitch:58, bearing:-15};
+  const view = opts.vuelta ? opts.vuelta.vista : z < 8.6 ? {center:[-75.15, 3.95], zoom:7.7, pitch:50, bearing:-10} : {center:[c.lng, c.lat], zoom:z - .3, pitch:58, bearing:-15};
+  // si el equipo cierra la página por falta de memoria, el tablero abre otra vez esta vista donde estaba (index.html, initLluvia3D)
+  Memoria3D.vigilar("tablero", () => { if (!m) return {vista:view}; const c = m.getCenter(); return {vista:{center:[c.lng, c.lat], zoom:m.getZoom(), pitch:m.getPitch(), bearing:m.getBearing()}}; });
   try { await loadML(); IG ||= await MapasIGAC.enRelieve({cajon:true}).catch(() => null); if (!IG && base === "topo") { base = "osm"; el.querySelector("[data-b=topo]").hidden = true; el.querySelector("[data-b=osm]").classList.add("on"); } } catch (e) { const b = el.querySelector(".l3i"); b.textContent = e.message; b.hidden = false; return; }
-  if (!m) { m = new maplibregl.Map({container:"lluvia3dmap", style:estilo(), ...view, maxPitch:80, maxZoom:15, attributionControl:{compact:true}, fadeDuration:0, canvasContextAttributes:{antialias:!LIGERO && (devicePixelRatio || 1) < 2},   // smooth edges for the gauges where pixels are big
-      pixelRatio:Math.min(devicePixelRatio || 1, LIGERO ? 1.5 : 2), refreshExpiredTiles:false, maxTileCacheSize:LIGERO ? 600 : 3000, cancelPendingTileRequestsWhileZooming:false});
+  if (!m) { m = Memoria3D.crear({container:"lluvia3dmap", style:estilo(), ...view, maxPitch:80, maxZoom:15, attributionControl:{compact:true}, fadeDuration:0, canvasContextAttributes:{antialias:!LIGERO && (devicePixelRatio || 1) < 2},   // smooth edges for the gauges where pixels are big
+      pixelRatio:Math.min(devicePixelRatio || 1, opts.vuelta ? 1 : LIGERO ? 1.5 : 2), refreshExpiredTiles:false, maxTileCacheSize:LIGERO ? 40 : 3000, calidad3d:opts.vuelta ? 1 : 1.5, cancelPendingTileRequestsWhileZooming:LIGERO});
     precarga();
     m.addControl(new maplibregl.NavigationControl({visualizePitch:true}), "top-right");
     m.addControl(new maplibregl.ScaleControl({unit:"metric"}), "bottom-right");
@@ -391,7 +393,7 @@ async function open(opts){
     fino(); mosaico(); m.on("moveend", detalle);
     // cuencas follow the tablero layer: on there → on here
     const cu = O.capas.find(x => x.tipo === "cuencas"); if (cu && encendida(cu)) cuencas()?.toggle(true);
-  } else { m.resize(); m.jumpTo(view); const cu = O.capas.find(x => x.tipo === "cuencas"); if (cu && cuen && cuen.on !== encendida(cu)) cuen.toggle(encendida(cu)); }
+  } else { Memoria3D.abrir(m); m.resize(); m.jumpTo(view); const cu = O.capas.find(x => x.tipo === "cuencas"); if (cu && cuen && cuen.on !== encendida(cu)) cuen.toggle(encendida(cu)); }
   sigs = {}; for (const k of O.capas.map(x => "c-" + x.k)) quitar(k);
   for (const c of O.capas) if (c.tipo === "tiles" && c.layer?.options) SAT_OP[c.k] = c.layer.options.opacity || .7;
   O.goes?.on(gSub); Promise.resolve(O.visor?.()).then(v => { el.querySelector(".l3vi").hidden = !v; }, () => {});

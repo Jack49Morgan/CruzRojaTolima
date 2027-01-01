@@ -166,7 +166,7 @@ let marcas = [];
 function marca(html, e, f, cl = "", off){ const d = document.createElement("button"); d.type = "button"; d.className = "sim " + cl; d.innerHTML = html; d.title = e.n; d.setAttribute("aria-label", e.n); d.onclick = ev => { ev.stopPropagation(); f(e); }; return new maplibregl.Marker({element:d, offset:off || [0, 0]}).setLngLat([e.lo, e.la]).addTo(m); }
 async function crearMapa(){
   const ig = await MapasIGAC.enRelieve().catch(() => null), nada = {visibility:"none"}, hib = MapasIGAC.de("igach");
-  m = new maplibregl.Map({container:"map", center:[-73.5, 4.3], zoom:4.6, maxZoom:15, maxPitch:75, attributionControl:{compact:true}, fadeDuration:0, canvasContextAttributes:{preserveDrawingBuffer:true},
+  m = Memoria3D.crear({container:"map", center:[-73.5, 4.3], zoom:4.6, maxZoom:15, maxPitch:75, attributionControl:{compact:true}, fadeDuration:0, canvasContextAttributes:{preserveDrawingBuffer:true},
     locale:{"NavigationControl.ZoomIn":"Acercar", "NavigationControl.ZoomOut":"Alejar", "NavigationControl.ResetBearing":"Poner el norte arriba", "AttributionControl.ToggleAttribution":"Fuentes", "Popup.Close":"Cerrar"},
     style:{version:8, ...(ig ? {sprite:ig.sprite, glyphs:ig.glyphs} : {}), sources:{...(ig?.fuentes || {base:{type:"raster", tiles:[hib.t], tileSize:256, maxzoom:hib.z, attribution:MapasIGAC.ATTR}}), dem:Relieve.fuente(12), mun:{type:"geojson", data:VACIO, promoteId:"c"}, sat:{type:"image", url:PIX, coordinates:[[-79, 2], [-78, 2], [-78, 1], [-79, 1]]}, zon:{type:"geojson", data:VACIO}, sis:{type:"geojson", data:VACIO}, cop:{type:"geojson", data:VACIO}},
       layers:[{id:"fondo", type:"background", paint:{"background-color":"#dfe5e2"}}, ...(ig?.abajo || [{id:"base", type:"raster", source:"base"}]),
