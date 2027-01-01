@@ -14,7 +14,7 @@
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <script src="sinlogos.js?v=1"></script>
-<script src="acceso.js?v=4" data-pagina="simulacion" data-nombre="🎬 Simulación"></script>
+<script src="acceso.js?v=5" data-pagina="simulacion" data-nombre="🎬 Simulación"></script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <!--
@@ -31,8 +31,9 @@
     (data/umbrales-lluvia.json defaults). Bitácora = documented facts with their source.
   Static page: no login, no Supabase. Level values > 20 are taken as cm (older IDEAM rows) and divided by 100.
 -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
 <style>
-:root{--red:#c8102e;--ink:#1d2430;--muted:#5b6574;--line:#d9dee5;--bg:#f4f6f9;--sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+:root{--red:#c8102e;--ink:#1d2430;--muted:#5b6574;--line:#d9dee5;--bg:#f4f6f9;--sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;font:14px/1.4 var(--sans);color:var(--ink);background:var(--bg)}
 body{display:flex;flex-direction:column}
@@ -518,7 +519,7 @@ function chart(){
   for (const [m, v] of IDEAM.vars.nivel[MONT]) { if (m < T_INI || m > T_FIN) continue; const x = X(m), y = Yl(nivelVal(v)); first ? g.moveTo(x, y) : g.lineTo(x, y); first = false; }
   g.stroke(); g.lineWidth = 1;
   // axes labels
-  g.fillStyle = "#5b6574"; g.font = "10px system-ui";
+  g.fillStyle = "#5b6574"; g.font = "10px 'IBM Plex Sans',system-ui";
   g.textAlign = "right"; for (const v of [0, 1, 2, 3]) g.fillText(v + " m", L0 - 4, Yl(v) + 3);
   g.textAlign = "left"; for (const mm of [0, 20, 40]) g.fillText(mm + " mm", W - R0 + 3, Yr(mm) + 3);
   g.textAlign = "center";
@@ -573,7 +574,7 @@ function suelo(){
     g.strokeStyle = col; g.lineWidth = w; g.beginPath();
     for (let t = S_INI; t <= T_FIN; t += 60) { const x = X(t), y = Y(ERA[k][eraI(t)]); t === S_INI ? g.moveTo(x, y) : g.lineTo(x, y); }
     g.stroke(); }
-  g.lineWidth = 1; g.fillStyle = "#5b6574"; g.font = "10px system-ui";
+  g.lineWidth = 1; g.fillStyle = "#5b6574"; g.font = "10px 'IBM Plex Sans',system-ui";
   g.textAlign = "right"; for (const v of [0.25, 0.35, 0.45]) g.fillText(fmt(v, 2), L0 - 4, Y(v) + 3);
   g.textAlign = "left"; for (const v of [0, 1500, 3000]) g.fillText(fmt(v, 0), W - R0 + 3, Yc(v) + 3);
   g.textAlign = "center"; for (const [t, l] of [[S_INI, "1 sep"], [S_INI + 7 * 1440, "8 sep"], [S_INI + 14 * 1440, "15 sep"], [T_INI, "21"], [T_FIN, "24"]]) g.fillText(l, X(t), H - 5);
