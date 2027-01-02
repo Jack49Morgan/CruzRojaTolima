@@ -15,7 +15,8 @@ function buildLucesLayer({esc, infoBtn, fmtFecha, oscuro, inicial, alCambiar}){
   const ymd = t => new Date(t).toISOString().slice(0, 10), mas = (d, n) => ymd(Date.parse(d) + n * DIA);
   const g = L.layerGroup(), E = {modo:"limpia", noche:null, antes:null, comparar:false, velo:true, opac:1};
   // the nights of a shared map come inside its link: only real dates and known options are taken
-  if (inicial) { for (const k of ["noche", "antes"]) if (/^\d{4}-\d\d-\d\d$/.test(inicial[k])) E[k] = inicial[k]; if (inicial.modo === "real") E.modo = "real"; E.comparar = !!inicial.comparar; E.velo = inicial.velo !== false; }
+  const poner = o => { for (const k of ["noche", "antes"]) if (/^\d{4}-\d\d-\d\d$/.test(o[k])) E[k] = o[k]; E.modo = o.modo === "real" ? "real" : "limpia"; E.comparar = !!o.comparar; E.velo = o.velo !== false; };
+  if (inicial) poner(inicial);
   let map = null, ult = null, err = "", faltan = new Set(), pueblos = null, pop = null, cerrando = false, turno = 0;
 
   // ---- reading the pictures back to numbers, with NASA's own colour tables
@@ -137,6 +138,7 @@ function buildLucesLayer({esc, infoBtn, fmtFecha, oscuro, inicial, alCambiar}){
   g.on("remove", () => { cerrarSwipe(); leg.remove(); nombres.remove(); map.off("zoomend", zoom); map.off("popupopen", abrio); map.off("popupclose", cerro); cerro(); if (pop?._luz) map.closePopup(pop); oscuro(false); });
   // for the municipality pop-ups of the tablero (a tap anywhere reads that point) and for shared maps
   g.hueco = p => map?.hasLayer(g) && p ? hueco(p.lat, p.lng) : "";
+  g.poner = poner;
   g.estado = () => E.noche ? {modo:E.modo, noche:E.noche, antes:E.antes, comparar:E.comparar, velo:E.velo} : undefined;
   g.cuando = () => E.comparar ? `madrugadas del ${fmtFecha(E.antes)} y del ${fmtFecha(E.noche)}` : E.noche ? `madrugada del ${fmtFecha(E.noche)}` : "";
   const css = document.createElement("style");
