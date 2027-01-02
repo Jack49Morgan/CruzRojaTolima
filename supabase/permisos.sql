@@ -84,8 +84,18 @@ do $$ begin
 end $$;
 
 -- Páginas y capas EN PRUEBA (24-12-2026): simulacion, aguas, nino, machin, sismos, ubicar, pronosticos, calor, vivo, ortofotos;
--- desde el 25-12-2026 también lluvia (Visor de lluvia 3D) y desde el 27-12-2026 datos (Visualización de datos).
+-- desde el 25-12-2026 también lluvia (Visor de lluvia 3D) y desde el 27-12-2026 datos (Visualización de datos) y situacion (Situación Colombia / América Latina);
+-- desde el 02-01-2027 taller (Cómo se hacen las gráficas, antes incluida en datos) y empleo (pestaña Empleo de Convocatorias, antes incluida en convocatorias) y sitreps (reportes de situación).
 -- No se llena ninguna lista: las ve solo el administrador principal (public.permisos_admin) hasta que se le den a una cuenta.
+
+-- La lista está SOLO aquí: la usa permisos_cambiar, y permisos.html la lee para avisar si falta volver a ejecutar este archivo.
+create or replace function public.permisos_en_prueba() returns text[]
+language sql immutable set search_path = public as $$
+  select array['simulacion', 'aguas', 'nino', 'machin', 'sismos', 'ubicar', 'pronosticos', 'calor', 'vivo', 'ortofotos',
+               'lluvia', 'situacion', 'datos', 'taller', 'empleo', 'sitreps'];
+$$;
+revoke all on function public.permisos_en_prueba() from public, anon;
+grant execute on function public.permisos_en_prueba() to authenticated;
 
 create or replace function public.puede_pagina(p text) returns boolean
 language sql stable security definer set search_path = public as $$
@@ -191,7 +201,7 @@ revoke all on function public.permisos_cuentas() from public, anon;
 grant execute on function public.permisos_cuentas() to authenticated;
 
 -- 2. Dar o quitar un permiso. permiso: admin | calendario | mapas | vehiculos | historial | analisis | vigias | convocatorias | permisos | bloqueado
---    y las páginas en prueba: simulacion | aguas | nino | machin | sismos | ubicar | pronosticos | calor | vivo | ortofotos | lluvia | situacion | datos
+--    y las páginas en prueba (public.permisos_en_prueba)
 create or replace function public.permisos_cambiar(cuenta uuid, permiso text, valor boolean) returns void
 language plpgsql security definer set search_path = public, auth as $$
 declare t text;
@@ -204,8 +214,7 @@ begin
     update auth.users set banned_until = case when valor then 'infinity'::timestamptz else null end where id = cuenta;
     return;
   end if;
-  if permiso in ('mapas', 'vehiculos', 'historial',
-                 'simulacion', 'aguas', 'nino', 'machin', 'sismos', 'ubicar', 'pronosticos', 'calor', 'vivo', 'ortofotos', 'lluvia', 'situacion', 'datos') then
+  if permiso in ('mapas', 'vehiculos', 'historial') or permiso = any (public.permisos_en_prueba()) then
     if valor then insert into public.acceso_paginas (user_id, pagina) values (cuenta, permiso) on conflict do nothing;
     else delete from public.acceso_paginas where user_id = cuenta and pagina = permiso; end if;
     return;

@@ -12,7 +12,7 @@
 <link rel="alternate" type="application/rss+xml" title="SAT Tolima · Convocatorias" href="data/convocatorias.xml">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
 <script src="vendor/supabase-2.118.0.min.js"></script>
-<script src="incstore.js?v=48"></script>
+<script src="incstore.js?v=52"></script>
 <style>
 :root{
   --bg:#f4f6f5; --panel:#fff; --fg:#17221f; --muted:#5c6b66; --line:#d6dcda;
@@ -135,7 +135,7 @@ details.ayuda summary{cursor:pointer;font-weight:600}
     <div id="aviso" class="note" hidden></div>
     <div class="tabs" role="tablist">
       <button class="on" data-tab="feed" role="tab">Convocatorias</button>
-      <button data-tab="emp" role="tab">💼 Empleo</button>
+      <button data-tab="emp" role="tab" hidden>💼 Empleo</button>
       <button data-tab="cfg" role="tab">⚙️ Fuentes y palabras clave</button>
     </div>
 
@@ -435,12 +435,14 @@ async function iniciar(){
   await IncStore.ready().catch(() => {});
   const box = $("#authbox");
   if (!IncStore.remote) { box.hidden = false; box.innerHTML = `<div class="note">No hay conexión con el servidor. Esta página requiere conexión a internet.</div>`; return; }
-  if (!IncStore.user()) { box.hidden = false; return incLoginBox(box, () => location.reload(), "Convocatorias: por ahora solo para el administrador principal. Inicie sesión."); }
+  if (!IncStore.user()) { box.hidden = false; return incLoginBox(box, () => location.reload(), "Convocatorias: página en prueba. Inicie sesión con una cuenta que tenga el permiso."); }
   // access: public.convocatorias_acceso (supabase/convocatorias.sql); before that SQL is run, the 🔑 Permisos administrator
   let r = await sb().rpc("puede_convocatorias");
   if (r.error) r = await sb().rpc("puede_permisos");
-  if (r.error || r.data !== true) { box.hidden = false; box.innerHTML = `<div class="note">Esta página está en prueba y por ahora solo el administrador principal puede abrirla.</div>`; return; }
+  if (r.error || r.data !== true) { box.hidden = false; box.innerHTML = `<div class="note">Esta página está en prueba y su cuenta no tiene acceso. El administrador principal lo asigna en 🔑 Permisos.</div>`; return; }
   $("#app").hidden = false;
+  // 💼 Empleo has its own switch in 🔑 Permisos (INC_EN_PRUEBA "empleo"); the main administrator always has it
+  IncStore.puede("empleo").then(v => { document.querySelector('.tabs [data-tab="emp"]').hidden = !v; }, () => {});
   await Promise.all([cargarConfig(), cargarDatos()]);
   if (!CONFIG_DB){ const a = $("#aviso"); a.hidden = false;
     a.innerHTML = "⚠️ Para agregar, desactivar o borrar fuentes y palabras clave es necesario ejecutar <b>supabase/convocatorias.sql</b> en Supabase (SQL Editor) y volver a abrir esta página. Mientras tanto se usan las iniciales y los cambios no se guardan."; }
