@@ -8,6 +8,8 @@
    are not a real speed. Without it (simulaciones) all fall alike. They start at the cloud top NOAA measures there (ht2 / ht, or the
    nearest within 4 cells, or 5 km when there is none) because the satellite does not see the base. The panel says all this.
    The drops keep their place from one image to the next: they appear and fade during the blend, they never flash.
+   opt.reloj (lluvia-video3d.js): a function with the time in ms. The drops and the blend follow it and not the real clock, and nobody asks for new frames:
+   the video draws each of its own. opt.ralo: share of the drops that is drawn; opt.tono: their colour when they all have the same.
    Usage: const g = Gotas3D.crear(map, {antes:"nubes3d"}); g.ver(idx, frame, ms); g.exag(1..5); g.color(false) = all drops in one colour; g.mm(lat, lon); g.quitar() */
 const Gotas3D = (() => {
 "use strict";
@@ -47,7 +49,7 @@ const CAIDA = [7.5, 5.6, 4.2, 3.2, 2.5, 2], UNO = "#58b0ff";   // seconds of the
 const clase = v => { let k = 0; CLASES.forEach((c, i) => { if (v >= c[0]) k = i; }); return k; };
 
 function crear(m, opt = {}){
-  const id = opt.id || "gotas3d", S = {ex:1, t:1, a:null, b:null, color:opt.color !== false}, U = {};
+  const ahora = opt.reloj || (() => performance.now()), id = opt.id || "gotas3d", S = {ex:1, t:1, a:null, b:null, color:opt.color !== false}, U = {};
   let gl = null, prog, vao, buf, n = 0, raf = 0, rep = 0, pide = 0, fallo = "", nivel = "", quitado = false;
   // top of the cloud over a cell
   function cima(x, c, r){ const {nx, ny} = x.idx, h = x.h; if (!h) return SIN_NUBE;
@@ -64,7 +66,7 @@ function crear(m, opt = {}){
     const cel = []; let tot = 0;
     for (let i = 0; i < nx * ny; i++) { const va = A?.mm?.[i] >= MIN ? A.mm[i] : 0, vb = B.mm?.[i] >= MIN ? B.mm[i] : 0; if (!va && !vb) continue;
       const c = i % nx, r = i / nx | 0, d = por > 1 ? Math.hypot((W + (c + .5) * step - ce.lng), (N - (r + .5) * step - ce.lat)) * 111 : 0;
-      const k = (LIGERO ? .6 : 1) * (por > 1 && d < km ? por : 1), num = v => v ? k * (opt.ritmo ? 1.9 * Math.pow(v, .95) : 3 + 3.2 * Math.pow(v, .75)) : 0, na = num(va), nb = num(vb);
+      const k = (opt.ralo || (LIGERO ? .6 : 1)) * (por > 1 && d < km ? por : 1), num = v => v ? k * (opt.ritmo ? 1.9 * Math.pow(v, .95) : 3 + 3.2 * Math.pow(v, .75)) : 0, na = num(va), nb = num(vb);
       // when its speed changes, the drops of before fade out and the new ones come in: no drop jumps
       if (opt.ritmo && va && vb && clase(va) !== clase(vb)) { cel.push([i, c, r, va, 0, na, 0], [i, c, r, 0, vb, 0, nb]); tot += na + nb; } else { cel.push([i, c, r, va, vb, na, nb]); tot += Math.max(na, nb); } }
     const f = Math.min(1, MAX / (tot || 1)), d = new Float32Array(Math.ceil(tot * f + cel.length) * 10); n = 0;
@@ -77,7 +79,7 @@ function crear(m, opt = {}){
   const movido = () => { const [por] = cerca(), ce = m.getCenter(); if (nivel !== por + (por > 1 ? "/" + ce.lng.toFixed(2) + "/" + ce.lat.toFixed(2) : "")) armar(); };
   // the map is redrawn only while there are drops on the screen
   let ult = 0;
-  function andar(){ cancelAnimationFrame(raf); if (quitado || !n) { m.triggerRepaint(); return; }
+  function andar(){ cancelAnimationFrame(raf); if (quitado || !n || opt.reloj) { m.triggerRepaint(); return; }
     const paso = t => { if (quitado || !n) return; if (t - ult >= 1000 / FPS - 4) { ult = t; m.triggerRepaint(); } if (!QUIETO || S.t < 1) raf = requestAnimationFrame(paso); }; raf = requestAnimationFrame(paso); }
   const capa = {id, type:"custom", renderingMode:"3d",
     onAdd(map, g){
@@ -91,16 +93,16 @@ function crear(m, opt = {}){
       gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, null); map.painter?.context.setDirty();   // MapLibre keeps its own record of the GL state
     },
     render(g, o){
-      if (!gl || !S.b || !n) return;
+      if (!gl || !S.b || !n) return; if (opt.reloj) S.t = S.a && S.ms ? Math.min(1, (ahora() - S.t0) / S.ms) : 1;
       const {idx} = S.b, [W, S0, , N] = idx.bbox, ox = W + idx.nx * idx.step / 2, O = [(ox + 180) / 360, .5], cl = Math.cos((S0 + N) / 2 * Math.PI / 180);
       const P = o?.defaultProjectionData?.mainMatrix || o?.modelViewProjectionMatrix || o, R = new Float32Array(16);
       for (let i = 0; i < 12; i++) R[i] = P[i];
       for (let r = 0; r < 4; r++) R[12 + r] = P[r] * O[0] + P[4 + r] * O[1] + P[12 + r];
       const kmpx = CIRC * cl / 512 / 2 ** m.getZoom() / 1000, gr = .8 * (gl.drawingBufferWidth / m.getCanvas().clientWidth || 1);
       gl.useProgram(prog); gl.bindVertexArray(vao);
-      gl.uniformMatrix4fv(U.u_m, false, R); gl.uniform1f(U.u_t, S.t); gl.uniform1f(U.u_s, QUIETO ? 0 : performance.now() / 1000 % 3600); gl.uniform1f(U.u_ex, S.ex);
+      gl.uniformMatrix4fv(U.u_m, false, R); gl.uniform1f(U.u_t, S.t); gl.uniform1f(U.u_s, QUIETO && !opt.reloj ? 0 : ahora() / 1000 % 3600); gl.uniform1f(U.u_ex, S.ex);
       gl.uniform1f(U.u_e, 1000 / CIRC / cl); gl.uniform1f(U.u_l, Math.min(2.5, 17 * kmpx));   // streak about 17 px long
-      gl.uniform2f(U.u_px, gr * 2 / gl.drawingBufferWidth, gr * 2 / gl.drawingBufferHeight); gl.uniform3fv(U.u_co, CLASES.flatMap(c => hex(S.color ? c[1] : UNO)));
+      gl.uniform2f(U.u_px, gr * 2 / gl.drawingBufferWidth, gr * 2 / gl.drawingBufferHeight); gl.uniform3fv(U.u_co, CLASES.flatMap(c => hex(S.color ? c[1] : opt.tono || UNO)));
       gl.disable(gl.CULL_FACE); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
       gl.depthMask(true); gl.bindVertexArray(null);
@@ -118,7 +120,7 @@ function crear(m, opt = {}){
     if (S.b?.t === fr.t && !!S.b.mm === !!mm && !!S.b.h === !!h) return S.b.res;
     let max = 0, hay = false; if (mm) for (const v of mm) if (v >= 0) { hay = true; if (v > max) max = v; }
     const res = {t:fr.t, ms:fr.ms, max, nada:!hay}, x = {idx, t:fr.t, mm:hay ? mm : null, h, res};
-    S.a = S.b; S.b = x; S.t = S.a && ms ? 0 : 1; cancelAnimationFrame(rep); armar();
+    S.a = S.b; S.b = x; S.t = S.a && ms ? 0 : 1; cancelAnimationFrame(rep); S.t0 = ahora(); S.ms = ms; armar(); if (opt.reloj) return res;
     const t0 = performance.now(), paso = () => { S.t = Math.min(1, (performance.now() - t0) / ms); m.triggerRepaint(); if (S.t < 1) rep = requestAnimationFrame(paso); else { S.a = null; armar(); } };
     if (S.t < 1) paso(); return res;
   }

@@ -9,6 +9,7 @@
    and the thickness of the puffs are only drawing: the panel says so, and tapping a cloud gives the NOAA value of that cell as is.
    No parallax correction is needed: GOES-19 stands almost overhead (75.2° W, 0°), so a 15 km top is displaced about 1 km.
    Between two images of a replay the surface blends for a moment (no flashing); once it stops it is one NOAA image.
+   opt.reloj (lluvia-video3d.js): a function with the time in ms that the blend follows instead of the real clock.
    Usage: const n = Nubes3D.crear(map); n.ver(idx, frame, ms); n.exag(1..5); n.color("ir"|"ht"); n.opacidad(0..1); n.toca(point); n.quitar() */
 const Nubes3D = (() => {
 "use strict";
@@ -100,7 +101,7 @@ function preparar(nx, ny, h, tb, kmCelda, det){
 }
 
 function crear(m, opt = {}){
-  const id = opt.id || "nubes3d", S = {ex:1, op:.9, modo:"ir", t:1, a:null, b:null, sig:null}, tex = new Map();
+  const ahora = opt.reloj || (() => performance.now()), id = opt.id || "nubes3d", S = {ex:1, op:.9, modo:"ir", t:1, a:null, b:null, sig:null}, tex = new Map();
   let gl = null, prog, vao, tru, U = {}, raf = 0, pide = 0, M = null, fallo = "";
   const bins = window.GoesProd?.P.ht.bins || [];
   function textura(idx, k, h, tb, det){
@@ -129,7 +130,7 @@ function crear(m, opt = {}){
       gl.bindTexture(gl.TEXTURE_2D, null); map.painter?.context.setDirty();
     },
     render(g, o){
-      if (!gl || !S.b || S.op <= 0) return;
+      if (!gl || !S.b || S.op <= 0) return; if (opt.reloj) S.t = S.a ? Math.min(1, (ahora() - S.t0) / S.ms) : 1;
       const A = S.a || S.b, B = S.b, idx = B.idx, [W, , , N] = idx.bbox, ox = W + idx.nx * idx.step / 2, O = [(ox + 180) / 360, .5];
       const P = o?.defaultProjectionData?.mainMatrix || o?.modelViewProjectionMatrix || o, R = new Float32Array(16);
       for (let i = 0; i < 12; i++) R[i] = P[i];
@@ -162,7 +163,7 @@ function crear(m, opt = {}){
     const sig = {t:fr.t, ms:fr.ms, det:p === "ht2" ? 2 : 10, tb:!!tb};
     if (S.sig?.t === fr.t && S.sig.det === sig.det) return S.sig;
     const x = textura(idx, fr.t + p, h, tb, sig.det);
-    S.a = S.b && ms ? S.b : null; S.b = x; S.sig = sig; S.t = 0; cancelAnimationFrame(raf);
+    S.a = S.b && ms ? S.b : null; S.b = x; S.sig = sig; S.t = 0; cancelAnimationFrame(raf); if (opt.reloj) { S.t0 = ahora(); S.ms = ms || 1; m.triggerRepaint(); return sig; }
     const t0 = performance.now(), paso = () => { S.t = S.a ? Math.min(1, (performance.now() - t0) / ms) : 1; if (S.t >= 1) S.a = null; else raf = requestAnimationFrame(paso); m.triggerRepaint(); };
     paso(); return sig;
   }
