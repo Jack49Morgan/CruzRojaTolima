@@ -172,8 +172,8 @@ details ul,details ol{padding-left:18px;margin:6px 0;font-size:13px}
     <div id="tl">
       <div class="row">
         <button class="btn" id="play" type="button">▶ Reproducir</button>
-        <select id="vel" aria-label="Velocidad: tiempo real por cada segundo" title="Tiempo que pasa en cada segundo. El 9 de enero a las 4:00 a. m. va más despacio."></select>
-        <button class="btn on" id="cine" type="button" aria-pressed="true" title="La cámara acompaña al deslizamiento. Se apaga cuando usted mueve el mapa.">🎥 Cámara<span class="md"> automática</span></button>
+        <select id="vel" aria-label="Velocidad: tiempo real por cada segundo" title="Tiempo que transcurre en cada segundo. El 9 de enero a las 4:00 a. m. la velocidad se reduce."></select>
+        <button class="btn on" id="cine" type="button" aria-pressed="true" title="La cámara acompaña al deslizamiento. Se desactiva cuando usted mueve el mapa.">🎥 Cámara<span class="md"> automática</span></button>
         <span class="leg"><span><i style="background:#8fe0ff"></i>Lluvia del día en el pluviómetro (hasta el 9 ene)</span><span><i style="background:#4a78c9"></i>Lluvia del día por satélite</span><span><i style="background:#ffb27a;height:3px;vertical-align:3px"></i>Terreno en movimiento; puntos: medidas del SGC</span></span>
       </div>
       <div class="graf" id="graf"><canvas id="cg"></canvas><input type="range" id="rango" min="0" step="1" aria-label="Momento del evento"></div>
@@ -181,8 +181,8 @@ details ul,details ol{padding-left:18px;margin:6px 0;font-size:13px}
   </div>
   <aside id="side">
     <section><h2>Deslizamiento de Rosas (Cauca), 9 de enero de 2023</h2>
-      <p>Después de semanas de lluvia, a las 4:00 de la mañana se movió una ladera entera sobre la quebrada Chontaduro. Destruyó unas cien construcciones y cortó la vía Panamericana, que comunica el sur del país con el resto. <b>Nadie murió</b>: la comunidad vio las grietas cinco días antes y evacuó.</p>
-      <p>La repetición va del 4 de enero, cuando salieron las primeras grietas, al 18 de enero.</p></section>
+      <p>Después de semanas de lluvia, a las 4:00 de la mañana una ladera completa se deslizó sobre la quebrada Chontaduro. Destruyó unas cien construcciones y cortó la vía Panamericana, que comunica el sur del país con el resto. <b>Nadie murió</b>: la comunidad detectó las grietas cinco días antes y evacuó.</p>
+      <p>La repetición va del 4 de enero, cuando aparecieron las primeras grietas, al 18 de enero.</p></section>
     <section><h2>En este momento</h2><div class="met" id="met"></div></section>
     <section class="convenc"><h2>Deslizamiento en el mapa</h2>
       <span class="seg" id="masa" style="margin:0 0 8px;flex-wrap:wrap"><button type="button" data-s="anim" class="on">Animado</button><button type="button" data-s="s10">10 ene</button><button type="button" data-s="s13">13 ene</button><button type="button" data-s="s18">18 ene</button><button type="button" data-s="feb">3 feb</button><button type="button" data-s="">No</button></span>
@@ -196,10 +196,10 @@ details ul,details ol{padding-left:18px;margin:6px 0;font-size:13px}
       <canvas class="gp" id="ca" style="margin-top:4px" role="img" aria-label="Lluvia de cada día del 11 de diciembre al 18 de enero, en el pluviómetro de Párraga y por satélite"></canvas><p id="llh"></p><p id="llq"></p></section>
     <section><h2>Cronología</h2><ol class="bit" id="bit"></ol></section>
     <section class="capas"><h2>Capas</h2>
-      <label><input type="checkbox" id="cDanos" checked><span>🏚️ Edificios y vías destruidos<small>toman color cuando ya están dentro del terreno que se movió. Desde lejos se dibujan más grandes para que se vean</small></span></label>
+      <label><input type="checkbox" id="cDanos" checked><span>🏚️ Edificios y vías destruidos<small>toman color cuando ya están dentro del terreno desplazado. En la vista lejana se dibujan más grandes para que sean visibles</small></span></label>
       <label><input type="checkbox" id="cVia" checked><span>🛣️ Vía Panamericana<small>el trazado anterior al deslizamiento</small></span></label>
       <label><input type="checkbox" id="cVer" checked><span>🏘️ Veredas<small>toque el nombre para ver los hogares afectados</small></span></label>
-      <label><input type="checkbox" id="cNub" checked><span>☁️ Nubes en 3D<small>Altura de la cima de las nubes, NOAA GOES-16, cada hora. Se borran al acercar el mapa</small></span></label>
+      <label><input type="checkbox" id="cNub" checked><span>☁️ Nubes en 3D<small>Altura del tope de las nubes, NOAA GOES-16, cada hora. Se ocultan al acercar el mapa</small></span></label>
       <span style="display:flex;gap:8px;align-items:center;font-size:12px;padding:2px 0 4px 24px">Transparentes<input type="range" id="nubD" min="15" max="100" value="47" style="flex:1;min-width:60px" aria-label="Densidad de las nubes en 3D">Densas</span>
       <label style="display:flex;gap:8px;align-items:center;font-size:12px;padding:2px 0 4px 24px"><input type="checkbox" id="nubC" style="width:auto;margin:0">Color según la altura</label><div id="nubL" style="padding:0 0 6px 24px" hidden></div>
       <div id="lluvias"></div>
@@ -209,7 +209,7 @@ details ul,details ol{padding-left:18px;margin:6px 0;font-size:13px}
       <div style="margin-top:8px">Imagen Sentinel-2<br><span class="seg" id="s2" style="margin-top:5px"><button type="button" data-s="" class="on">No</button><button type="button" data-s="antes">Antes</button><button type="button" data-s="despues">Después</button></span><p class="hint" id="s2h"></p></div>
     </section>
     <section><h2>Balance oficial</h2><div id="res"></div></section>
-    <section><details><summary>Cómo se hizo, fuentes y límites</summary><div id="fte"></div></details></section>
+    <section><details><summary>Metodología, fuentes y limitaciones</summary><div id="fte"></div></details></section>
   </aside>
 </div>
 <dialog id="vid" aria-labelledby="vidT"><button class="btn" id="vidX" type="button" aria-label="Cerrar">✕</button><h2 id="vidT"></h2><p class="hint" id="vidQ"></p><div id="vidM"></div>

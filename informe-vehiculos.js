@@ -61,7 +61,7 @@ window.InformeVehiculos = (() => {
     say("Preparando el Excel…");
     await cargarLib();
     const km = await sb.rpc("km_por_dia", {desde:o.desde, hasta:o.hasta});
-    if (km.error) throw new Error(/km_por_dia|function|schema cache/i.test(km.error.message) ? "Falta correr la última versión de supabase/ubicaciones.sql." : km.error.message);
+    if (km.error) throw new Error(/km_por_dia|function|schema cache/i.test(km.error.message) ? "Falta ejecutar la última versión de supabase/ubicaciones.sql." : km.error.message);
     let pre = [], fotos = {};
     if (o.admin) {
       const r = await sb.rpc("predeberes_lista", {desde:o.desde, hasta:o.hasta});

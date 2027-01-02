@@ -130,7 +130,7 @@
   // ---- Bulbo húmedo. Bands of temperature only (no danger classes: none are official)
   const BANDAS = [[30, "#3f007d"], [28, "#6a2c9c"], [26, "#8c4fb5"], [24, "#2b7bba"], [22, "#4fa3cf"], [20, "#86c5dd"], [16, "#bfe0e8"], [-99, "#e9f4f4"]];
   const banda = v => BANDAS.find(b => v >= b[0]);
-  const QUE = `Es la temperatura más baja a la que el aire puede enfriar una superficie mojada, como la piel con sudor. <b>Mientras más alta, menos alivia sudar.</b>`;
+  const QUE = `Es la temperatura más baja a la que el aire puede enfriar una superficie mojada, como la piel con sudor. <b>Cuanto más alta es, menos refresca el sudor.</b>`;
 
   // opt: box, munFeatures, infoBtn
   function bulbo(map, opt = {}){
@@ -161,7 +161,7 @@
         const alt = vs.filter(([, x]) => x.wb >= 30);
         sum.innerHTML = `<span>Los más altos: ${vs.slice(0, 5).map(([n, x]) => `<b>${esc(n)}</b> ${fmt(x.wb, 1)} °C (${x.wbHora})`).join(", ")}.<br>`
           + (alt.length ? `${alt.length} municipio(s) con 30 °C o más, cerca o por encima del límite medido en jóvenes sanos con calor húmedo (unos 30,5 °C).` : "Ninguno llega a 30 °C. El límite medido en jóvenes sanos con calor húmedo es de unos 30,5 °C.")
-          + ` Por debajo también puede haber golpe de calor: el bulbo húmedo no cuenta el sol, el viento ni el esfuerzo.<br>`
+          + ` Por debajo también puede haber golpe de calor: el bulbo húmedo no tiene en cuenta el sol, el viento ni el esfuerzo.<br>`
           + `<span class="sub">Pronóstico del modelo Open-Meteo en la cabecera de cada municipio, no una medición (${p2(new Date(FC_AT).getHours())}:${p2(new Date(FC_AT).getMinutes())}). Toque un municipio para ver el detalle.</span></span>`;
       } catch (e) { sum.textContent = "No se pudo cargar el pronóstico de bulbo húmedo de Open-Meteo."; }
     }
@@ -169,7 +169,7 @@
       const x = days?.[d]; if (x?.wb == null) return `<b>${esc(n)}</b><br>Sin pronóstico de bulbo húmedo.`;
       return `<div class="gppop"><b>${esc(n)}</b> · ${dayLabel(d, Object.keys(days).indexOf(d))}<br>`
         + `Bulbo húmedo máximo: <b>${fmt(x.wb, 1)} °C</b> hacia las ${x.wbHora}<br>`
-        + `A esa hora el aire está a ${fmt(x.wbT, 1)} °C con humedad de ${fmt(x.wbRh, 0)} %: evaporar sudor puede enfriar la piel mojada, como mucho, hasta ${fmt(x.wb, 1)} °C.<br>`
+        + `A esa hora el aire está a ${fmt(x.wbT, 1)} °C con humedad de ${fmt(x.wbRh, 0)} %: la evaporación del sudor puede enfriar la piel, como máximo, hasta ${fmt(x.wb, 1)} °C.<br>`
         + `Índice de calor máximo del día: <b>${fmt(x.hi, 0)} °C</b> (${nivel(x.hi)[2]})<br>`
         + `<span class="sub">Bulbo húmedo máximo por día: ${Object.entries(days).slice(0, 7).map(([k, v]) => `${k.slice(8)}: ${fmt(v.wb, 1)}`).join(" · ")}<br>Pronóstico Open-Meteo en la cabecera; en las veredas más altas es menor.</span></div>`;
     }

@@ -33,14 +33,14 @@ const U = {dec:"https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?
   fallo:"https://www.ramajudicial.gov.co/documents/12265768/101388106/11001333603120190007501.pdf/ca0612e0-3e7e-46dc-834c-96371ae56454", goes:"https://registry.opendata.aws/noaa-goes/", cmorph:"https://www.ncei.noaa.gov/products/climate-data-records/precipitation-cmorph"};
 // ---------- documented facts (t, text, source, url, label of the time, big) ----------
 const BIT = [
-  [0, "El boletín del IDEAM de ese día pone alerta naranja por probabilidad moderada de deslizamientos detonados por lluvias.", "Fallo judicial que cita el boletín 090", U.fallo, "31 mar"],
+  [0, "El boletín del IDEAM de ese día declara alerta naranja por probabilidad moderada de deslizamientos detonados por lluvias.", "Fallo judicial que cita el boletín 090", U.fallo, "31 mar"],
   [510, "Empieza a llover en la estación Acueducto, dentro de Mocoa.", "IDEAM"],
   [675, "Las nubes sobre Mocoa llegan a −79 °C: una tormenta muy alta.", "NOAA, GOES-16", U.goes],
-  [690, "El flujo golpea a Mocoa. El barrio San Miguel queda destruido casi por completo.", "Decreto 601 de 2017", U.dec, "", 1],
+  [690, "El flujo llega a Mocoa. El barrio San Miguel queda destruido casi por completo.", "Decreto 601 de 2017", U.dec, "", 1],
   [710, "En 70 minutos la estación Acueducto suma 72 mm.", "IDEAM"],
-  [720, "La avalancha daña la subestación eléctrica y Mocoa queda a oscuras.", "Semana", U.semana, "hacia la medianoche"],
-  [780, "Baja la lluvia. El IDEAM informó después 106 mm entre las 10 p. m. y la 1 a. m.", "Decreto 601 de 2017", U.dec],
-  [990, "Empieza a aclarar y las familias salen a buscar a los desaparecidos.", "Semana", U.semana, "1 abr, hacia las 4:30 a. m."],
+  [720, "La avalancha daña la subestación eléctrica y Mocoa queda sin energía.", "Semana", U.semana, "hacia la medianoche"],
+  [780, "Disminuye la lluvia. El IDEAM informó después 106 mm entre las 10 p. m. y la 1 a. m.", "Decreto 601 de 2017", U.dec],
+  [990, "Amanece y las familias salen a buscar a los desaparecidos.", "Semana", U.semana, "1 abr, hacia las 4:30 a. m."],
   [1079, "UNOSAT compara imágenes de satélite de antes y después y cuenta 1.082 edificios dañados.", "UNITAR-UNOSAT", U.dan, "7 y 10 abr"]]
   .map(([t, x, f, u, q, g]) => ({t, x, f, u, q, g}));
 
@@ -219,27 +219,27 @@ function ayudas(){
 }
 function textos(){
   const f2 = s => `${+s.slice(6)} ${MES[+s.slice(4, 6) - 1]} ${s.slice(0, 4)}`, a = lluvia(ACU, FIN, FIN), p = lluvia(PEP, FIN, FIN), s = sat(FIN);
-  $("#llh").textContent = `Del mediodía a las 6 a. m.: ${nf(a)} mm en Acueducto, ${nf(p)} mm en El Pepino, 8 km al sur, y ${nf(s)} mm según el satélite. El satélite vio la tormenta, pero calculó muy poca lluvia. Nadie midió la lluvia en la parte alta de las quebradas.`;
-  $("#s2h").textContent = `Antes: ${S2.antes.map(f2).join(", ")}. Después: ${S2.despues.map(f2).join(", ")}. Se usa la primera fecha sin nubes en cada punto; en la montaña, antes del evento, todas tenían nubes. Al verlas se ocultan el flujo y las nubes de GOES.`;
+  $("#llh").textContent = `Del mediodía a las 6 a. m.: ${nf(a)} mm en Acueducto, ${nf(p)} mm en El Pepino, 8 km al sur, y ${nf(s)} mm según el satélite. El satélite detectó la tormenta, pero calculó muy poca lluvia. No hubo mediciones de lluvia en la parte alta de las quebradas.`;
+  $("#s2h").textContent = `Antes: ${S2.antes.map(f2).join(", ")}. Después: ${S2.despues.map(f2).join(", ")}. Se usa la primera fecha sin nubes en cada punto; en la montaña, antes del evento, todas tenían nubes. Al mostrarlas se ocultan el flujo y las nubes de GOES.`;
   $("#dan").innerHTML = `<div class="dan">${[1, 0].map(k => `<i style="background:${DAN[k][0]}"></i><b>${k ? DN.destruidos : DN.severos}</b><span>${DAN[k][1]}</span>`).join("")}</div>
     <p>Son 1.082 edificios. <b>${nf(DN.dentro)} de ellos (${nf(DN.dentro / 10.82)} %) caen dentro</b> de las zonas de lodo que UNOSAT dibujó por separado, y otros ${DN.cerca - DN.dentro} están a menos de 40 m.</p>
     <p class="hint">Fuente: <a href="${U.dan}" target="_blank" rel="noopener">UNITAR-UNOSAT</a>, a partir de imágenes Pléiades y GeoEye-1 del 7 y 10 de abril. UNOSAT aclara que no se verificó en terreno y que el número real pudo ser mayor.</p>`;
   $("#res").innerHTML = `<table>${[["Personas fallecidas", "332"], ["Personas desaparecidas", "77"], ["Personas heridas", "398"], ["Personas damnificadas", "22.310"], ["Viviendas afectadas", "1.462"], ["Barrios afectados", "48"], ["Vías afectadas", "11,6 km"], ["Puentes destruidos", "2"], ["Puentes averiados", "3"]].map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join("")}</table>
-    <p class="hint">Fuente: <a href="${U.conpes}" target="_blank" rel="noopener">CONPES 3904 de 2017</a>, con cifras de la UNGRD. Otros informes dan números un poco distintos: el informe final de la Federación Internacional de la Cruz Roja cuenta 336 fallecidos.</p>
+    <p class="hint">Fuente: <a href="${U.conpes}" target="_blank" rel="noopener">CONPES 3904 de 2017</a>, con cifras de la UNGRD. Otros informes presentan cifras ligeramente distintas: el informe final de la Federación Internacional de la Cruz Roja cuenta 336 fallecidos.</p>
     <p style="margin-top:12px"><b>Respuesta.</b> La Cruz Roja Colombiana movilizó 370 personas, con apoyo de otras 22 seccionales (<a href="${U.ifrc}" target="_blank" rel="noopener">Federación Internacional</a>).</p>`;
-  $("#fte").innerHTML = `<p><b>Qué es medido o publicado</b></p><ul>
-    <li><b>Daños y zonas de lodo</b>: UNITAR-UNOSAT, producto LS20170403COL: <a href="${U.dan}" target="_blank" rel="noopener">edificios</a>, <a href="${U.z4}" target="_blank" rel="noopener">zona del 4 de abril</a> y <a href="${U.z10}" target="_blank" rel="noopener">zona del 10 de abril</a>. Licencia CC BY-SA. Los nombres de los barrios van donde los pone el mapa de UNOSAT.</li>
+  $("#fte").innerHTML = `<p><b>Datos medidos o publicados</b></p><ul>
+    <li><b>Daños y zonas de lodo</b>: UNITAR-UNOSAT, producto LS20170403COL: <a href="${U.dan}" target="_blank" rel="noopener">edificios</a>, <a href="${U.z4}" target="_blank" rel="noopener">zona del 4 de abril</a> y <a href="${U.z10}" target="_blank" rel="noopener">zona del 10 de abril</a>. Licencia CC BY-SA. Los nombres de los barrios se ubican según el mapa de UNOSAT.</li>
     <li><b>Lluvia en tierra</b>: estaciones Acueducto y El Pepino del IDEAM (<a href="https://www.datos.gov.co" target="_blank" rel="noopener">datos.gov.co</a>). Los datos abiertos suman ${nf(lluvia(ACU, 780, 180))} mm entre las 10 p. m. y la 1 a. m.; el IDEAM informó 106 mm para esas tres horas.</li>
     <li><b>Nubes</b>: <a href="${U.goes}" target="_blank" rel="noopener">GOES-16 de NOAA</a>, banda 13. El satélite estaba en pruebas: NOAA considera esos datos preliminares y no operacionales. Falta la imagen de las 2:00 p. m.</li>
     <li><b>Lluvia por satélite</b>: <a href="${U.cmorph}" target="_blank" rel="noopener">NOAA CMORPH</a>, que combina satélites de microondas con las nubes de satélites como GOES. GOES-16 todavía no publicaba lluvia, altura de nubes ni rayos.</li>
     <li><b>Imágenes de antes y después</b>: Sentinel-2 (Copernicus). <b>Relieve</b>: Copernicus DEM, 30 m, a altura real y anterior al evento. <b>Fondo</b>: Esri World Imagery, más reciente que el evento.</li></ul>
-    <p><b>Qué es estimado</b></p><ul>
-    <li>La hora en que el flujo llega a cada punto. Se ajusta para llegar al barrio San Miguel a las 11:30 p. m., la hora del <a href="${U.dec}" target="_blank" rel="noopener">Decreto 601 de 2017</a>. Baja a ${nf(K.vel[0])} metros por segundo hasta ahí, dentro del rango de 8 a 12 que calcularon <a href="${U.garcia}" target="_blank" rel="noopener">García-Delgado y otros</a>, y a ${nf(K.vel[1])} de ahí en adelante, lo que se dedujo de <a href="${U.prada}" target="_blank" rel="noopener">relatos de testigos</a>. No es un modelo hidráulico.</li>
+    <p><b>Datos estimados</b></p><ul>
+    <li>La hora en que el flujo llega a cada punto. Se ajusta para llegar al barrio San Miguel a las 11:30 p. m., la hora del <a href="${U.dec}" target="_blank" rel="noopener">Decreto 601 de 2017</a>. Baja a ${nf(K.vel[0])} metros por segundo hasta ese barrio, dentro del rango de 8 a 12 que calcularon <a href="${U.garcia}" target="_blank" rel="noopener">García-Delgado y otros</a>, y a ${nf(K.vel[1])} desde ese punto, lo que se dedujo de <a href="${U.prada}" target="_blank" rel="noopener">relatos de testigos</a>. No es un modelo hidráulico.</li>
     <li>El Sangoyaco y el Mulato se ajustan para llegar junto con la Taruca, porque no hay una hora para cada uno.</li>
-    <li>El movimiento y los colores del agua y el lodo son ilustración. Los edificios se dibujan todos del mismo tamaño: UNOSAT marca el punto, no la forma.</li></ul>
+    <li>El movimiento y los colores del agua y el lodo son ilustrativos. Los edificios se dibujan todos del mismo tamaño: UNOSAT marca el punto, no la forma.</li></ul>
     <p><b>Lo que no se puede afirmar</b></p><ul>
-    <li>La hora exacta. El decreto dice 11:30 p. m., los relatos de prensa hablan de la medianoche y un <a href="${U.prada}" target="_blank" rel="noopener">estudio</a> pone la llegada a la ciudad hacia la 1 a. m. Pudo haber varios pulsos; aquí se dibuja uno.</li>
-    <li>Qué pasó aguas arriba de la zona: la parte de UNOSAT empieza a unos 3 km de San Miguel por la Taruca. Los derrumbes que alimentaron el flujo, más de 600, no se dibujan; muchos se ven en la imagen «Después».</li>
+    <li>La hora exacta. El decreto indica las 11:30 p. m., los relatos de prensa mencionan la medianoche y un <a href="${U.prada}" target="_blank" rel="noopener">estudio</a> ubica la llegada a la ciudad hacia la 1 a. m. Pudo haber varios pulsos; aquí se representa uno.</li>
+    <li>Lo ocurrido aguas arriba de la zona: la parte de UNOSAT empieza a unos 3 km de San Miguel por la Taruca. Los derrumbes que alimentaron el flujo, más de 600, no se representan; muchos se ven en la imagen «Después».</li>
     <li>El nivel de los ríos: no hay datos de esa noche.</li></ul>`;
   $("#bit").innerHTML = BIT.map((b, i) => `<li><button type="button" data-i="${i}"><span class="q">${esc(b.q || cuando(b.t))}</span><span>${esc(b.x)}</span></button><span class="src">${b.u ? `<a href="${esc(b.u)}" target="_blank" rel="noopener">${esc(b.f)}</a>` : `<span class="hint">${esc(b.f)}</span>`}</span></li>`).join("");
   $("#bit").onclick = e => { const b = e.target.closest("button"); if (b) { ir(BIT[+b.dataset.i].t); if (MOVIL()) $(".mapwrap").scrollIntoView({behavior:"smooth"}); } };

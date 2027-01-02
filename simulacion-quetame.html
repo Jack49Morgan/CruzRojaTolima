@@ -173,8 +173,8 @@ details ul,details ol{padding-left:18px;margin:6px 0;font-size:13px}
     <div id="tl">
       <div class="row">
         <button class="btn" id="play" type="button">▶ Reproducir</button>
-        <select id="vel" aria-label="Velocidad: tiempo real por cada segundo" title="Tiempo que pasa en cada segundo. Alrededor de las 11:15 p. m. va más despacio."></select>
-        <button class="btn on" id="cine" type="button" aria-pressed="true" title="La cámara acompaña al flujo. Se apaga cuando usted mueve el mapa.">🎥 Cámara<span class="md"> automática</span></button>
+        <select id="vel" aria-label="Velocidad: tiempo real por cada segundo" title="Tiempo que transcurre en cada segundo. Alrededor de las 11:15 p. m. la velocidad se reduce."></select>
+        <button class="btn on" id="cine" type="button" aria-pressed="true" title="La cámara acompaña al flujo. Se desactiva cuando usted mueve el mapa.">🎥 Cámara<span class="md"> automática</span></button>
         <span class="leg"><span><i style="background:#7fd1ff;height:3px;vertical-align:3px"></i>Nivel del río Negro (m)</span><span><i style="background:#4a78c9"></i>Lluvia en Gutiérrez cada 10 min (mm)</span><span><i style="background:#ffb27a;width:2px"></i>11:15 p. m.</span></span>
       </div>
       <div class="graf" id="graf"><canvas id="cg"></canvas><input type="range" id="rango" min="0" step="1" aria-label="Momento del evento"></div>
@@ -182,7 +182,7 @@ details ul,details ol{padding-left:18px;margin:6px 0;font-size:13px}
   </div>
   <aside id="side">
     <section><h2>Avenida torrencial de Quetame, 17 de julio de 2023</h2>
-      <p>Cerca de las 11:15 de la noche, un flujo de agua, lodo y rocas bajó por la quebrada Naranjal y arrasó el caserío del peaje Naranjal, en la vía Bogotá-Villavicencio (Cundinamarca). <b>Murieron 29 personas.</b></p>
+      <p>Cerca de las 11:15 de la noche, un flujo de agua, lodo y rocas bajó por la quebrada Naranjal y destruyó el caserío del peaje Naranjal, en la vía Bogotá-Villavicencio (Cundinamarca). <b>Murieron 29 personas.</b></p>
       <p>La repetición va del mediodía del 17 a las 6:00 a. m. del 18 de julio, con los datos medidos ese día.</p></section>
     <section><h2>En este momento</h2><div class="met" id="met"></div><p class="hint" id="meth"></p></section>
     <section class="convenc"><h2>Zona inundada</h2>
@@ -195,7 +195,7 @@ details ul,details ol{padding-left:18px;margin:6px 0;font-size:13px}
     <section class="capas"><h2>Capas</h2>
       <label><input type="checkbox" id="cAgua" checked><span>🌊 Zona inundada</span></label>
       <label><input type="checkbox" id="cDanos" checked><span>🏚️ Daños<small>edificios, vías y puentes; toman color cuando llega el flujo</small></span></label>
-      <label><input type="checkbox" id="cNub" checked><span>☁️ Nubes en 3D<small>Altura de la cima de las nubes, NOAA GOES-16, cada 10 minutos</small></span></label>
+      <label><input type="checkbox" id="cNub" checked><span>☁️ Nubes en 3D<small>Altura del tope de las nubes, NOAA GOES-16, cada 10 minutos</small></span></label>
       <span style="display:flex;gap:8px;align-items:center;font-size:12px;padding:2px 0 4px 24px">Transparentes<input type="range" id="nubD" min="15" max="100" value="47" style="flex:1;min-width:60px" aria-label="Densidad de las nubes en 3D">Densas</span>
       <label style="display:flex;gap:8px;align-items:center;font-size:12px;padding:2px 0 4px 24px"><input type="checkbox" id="nubC" style="width:auto;margin:0">Color según la altura</label><div id="nubL" style="padding:0 0 6px 24px" hidden></div>
       <p class="hint" id="nubH" style="margin:0 0 6px"></p>
@@ -206,7 +206,7 @@ details ul,details ol{padding-left:18px;margin:6px 0;font-size:13px}
       <div style="margin-top:8px">Imagen Sentinel-2<br><span class="seg" id="s2" style="margin-top:5px"><button type="button" data-s="" class="on">No</button><button type="button" data-s="antes">Antes</button><button type="button" data-s="despues">Después</button></span><p class="hint" id="s2h"></p></div>
     </section>
     <section><h2>Balance oficial</h2><div id="res"></div></section>
-    <section><details><summary>Cómo se hizo, fuentes y límites</summary><div id="fte"></div></details></section>
+    <section><details><summary>Metodología, fuentes y limitaciones</summary><div id="fte"></div></details></section>
   </aside>
 </div>
 <dialog id="foto" aria-label="Imagen ampliada"><img alt=""><button class="btn" type="button">Cerrar</button><p></p></dialog>

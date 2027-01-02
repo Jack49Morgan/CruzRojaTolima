@@ -160,8 +160,8 @@ details ul,details ol{padding-left:18px;margin:6px 0;font-size:13px}
     <div id="tl">
       <div class="row">
         <button class="btn" id="play" type="button">▶ Reproducir</button>
-        <select id="vel" aria-label="Velocidad: tiempo real por cada segundo" title="Tiempo que pasa en cada segundo"></select>
-        <button class="btn on" id="cine" type="button" aria-pressed="true" title="La cámara recorre el valle. Se apaga cuando usted mueve el mapa.">🎥 Cámara<span class="md"> automática</span></button>
+        <select id="vel" aria-label="Velocidad: tiempo real por cada segundo" title="Tiempo que transcurre en cada segundo"></select>
+        <button class="btn on" id="cine" type="button" aria-pressed="true" title="La cámara recorre el valle. Se desactiva cuando usted mueve el mapa.">🎥 Cámara<span class="md"> automática</span></button>
         <span class="leg"><span><i style="background:#7fd1ff;height:3px;vertical-align:3px"></i>Entra a Urrá (m³/s)</span><span><i style="background:#ffb27a;height:3px;vertical-align:3px"></i>Sale de Urrá (m³/s)</span><span><i style="background:#4a78c9"></i>Lluvia en Urrá</span><span>🛰️ Imagen de radar</span></span>
       </div>
       <div class="graf" id="graf"><canvas id="cg"></canvas><input type="range" id="rango" min="0" step="1" aria-label="Momento del evento"></div>
@@ -173,18 +173,18 @@ details ul,details ol{padding-left:18px;margin:6px 0;font-size:13px}
     <section class="convenc"><h2>Inundación en el mapa</h2>
       <span class="seg" id="agua" style="display:inline-flex;margin:0 0 8px"><button type="button" data-s="cems" class="on">Copernicus</button><button type="button" data-s="radar">Solo radar</button><button type="button" data-s="unosat">UNOSAT</button><button type="button" data-s="">No</button></span>
       <div id="leyA"></div><p class="hint" id="aguaH"></p>
-      <table id="tabF" style="margin-top:10px"></table><p class="hint">Fuente: Copernicus EMSR865. Residencial y vías son lo que quedó dentro de la zona inundada.</p></section>
+      <table id="tabF" style="margin-top:10px"></table><p class="hint">Fuente: Copernicus EMSR865. Residencial y vías corresponden a lo que quedó dentro de la zona inundada.</p></section>
     <section><h2>Por municipio</h2><table id="tabM"></table><p class="hint">Calculado aquí: la extensión de Copernicus cruzada con el mapa de veredas.</p></section>
     <section><h2>Nivel del Sinú</h2><div class="ley"><span><i style="background:#c8102e;width:8px;height:8px;border-radius:50%;vertical-align:0"></i>Montería, lecturas del alcalde</span><span><i style="background:#1f6fb8"></i>Montería, IDEAM</span><span><i style="background:#9aa5b4"></i>Nueva Colombia, IDEAM</span></div>
-      <canvas class="gp" id="cn" role="img" aria-label="Nivel del río Sinú en febrero"></canvas><p class="hint">El sensor del IDEAM en Montería marcó 2,7 m fijos hasta el 20 de febrero, en plena creciente. Esas lecturas no se usan.</p></section>
+      <canvas class="gp" id="cn" role="img" aria-label="Nivel del río Sinú en febrero"></canvas><p class="hint">El sensor del IDEAM en Montería registró un valor constante de 2,7 m hasta el 20 de febrero, durante la creciente. Esas lecturas no se usan.</p></section>
     <section><h2>Urrá e Hidroituango</h2><div id="emb"></div><div class="ley"><span><i style="background:#e07b2c"></i>Urrá</span><span><i style="background:#8a6bbf"></i>Hidroituango</span></div>
-      <canvas class="gp" id="ce" role="img" aria-label="Volumen útil de Urrá e Hidroituango por día"></canvas><p class="hint">Volumen útil por día, en porcentaje. Fuente: XM. Puede pasar de 100 % cuando el embalse sube por encima de su nivel normal.</p></section>
+      <canvas class="gp" id="ce" role="img" aria-label="Volumen útil de Urrá e Hidroituango por día"></canvas><p class="hint">Volumen útil por día, en porcentaje. Fuente: XM. Puede superar el 100 % cuando el embalse está por encima de su nivel normal.</p></section>
     <section><h2>Cronología</h2><ol class="bit" id="bit"></ol></section>
     <section class="capas"><h2>Capas</h2>
-      <label><input type="checkbox" id="cNub" checked><span>☁️ Nubes en 3D<small>Altura de la cima de las nubes, NOAA GOES-19</small></span></label>
+      <label><input type="checkbox" id="cNub" checked><span>☁️ Nubes en 3D<small>Altura del tope de las nubes, NOAA GOES-19</small></span></label>
       <span style="display:flex;gap:8px;align-items:center;font-size:12px;padding:2px 0 4px 24px">Transparentes<input type="range" id="nubD" min="15" max="100" value="47" style="flex:1;min-width:60px" aria-label="Densidad de las nubes en 3D">Densas</span>
       <label style="display:flex;gap:8px;align-items:center;font-size:12px;padding:2px 0 4px 24px"><input type="checkbox" id="nubC" style="width:auto;margin:0">Color según la altura</label><div id="nubL" style="padding:0 0 6px 24px" hidden></div>
-      <label><input type="checkbox" id="cIr"><span>🛰️ Infrarrojo GOES-19<small>Temperatura de las nubes: mientras más fría, más alta. No mide la lluvia</small><div id="irL" hidden></div></span></label>
+      <label><input type="checkbox" id="cIr"><span>🛰️ Infrarrojo GOES-19<small>Temperatura de las nubes: cuanto más fría, más alta. No mide la lluvia</small><div id="irL" hidden></div></span></label>
       <p class="hint" id="nubH" style="margin:0 0 6px"></p>
       <div id="lluvias"></div>
       <label><input type="checkbox" id="cEst" checked><span>🌊 Urrá y estaciones IDEAM</span></label>
@@ -193,7 +193,7 @@ details ul,details ol{padding-left:18px;margin:6px 0;font-size:13px}
       <div style="margin-top:8px">Imagen Sentinel-2<br><span class="seg" id="s2" style="margin-top:5px"><button type="button" data-s="" class="on">No</button><button type="button" data-s="antes">Antes</button><button type="button" data-s="despues">Después</button></span><p class="hint" id="s2h"></p></div>
     </section>
     <section><h2>Balance</h2><div id="res"></div></section>
-    <section><details><summary>Cómo se hizo, fuentes y límites</summary><div id="fte"></div></details></section>
+    <section><details><summary>Metodología, fuentes y limitaciones</summary><div id="fte"></div></details></section>
   </aside>
 </div>
 <script src="vendor/maplibre-gl-5.24.1/maplibre-gl.js"></script>

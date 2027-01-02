@@ -31,7 +31,7 @@ window.DeslizaTrigrs = (() => {
   async function leer(id, conResultado = true){
     const {data, error} = await IncStore.client.from("deslizamiento_trigrs")
       .select(conResultado ? "*" : "incidente_id,estado,pedido,corrido,mensaje").eq("incidente_id", id).maybeSingle();
-    if (error) throw new Error(/relation|does not exist|schema cache/i.test(error.message) ? "Falta correr supabase/deslizamiento-trigrs.sql en Supabase" : error.message);
+    if (error) throw new Error(/relation|does not exist|schema cache/i.test(error.message) ? "Falta ejecutar supabase/deslizamiento-trigrs.sql en Supabase" : error.message);
     return data;
   }
 
@@ -165,13 +165,13 @@ window.DeslizaTrigrs = (() => {
         if (b.dataset.tr === "cancel") {
           b.disabled = true; setMsg("Cancelando…");
           const {error} = await IncStore.client.from("deslizamiento_trigrs").update({estado:"cancelado"}).eq("incidente_id", actual.inc.id);
-          if (error) { setMsg(/row-level|policy|check/i.test(error.message) ? "Para cancelar falta correr otra vez supabase/deslizamiento-trigrs.sql. Mientras tanto puede pulsar “Calcular aquí” para reemplazar el pedido." : "No se pudo cancelar: " + error.message, true); b.disabled = false; return; }
+          if (error) { setMsg(/row-level|policy|check/i.test(error.message) ? "Para cancelar falta ejecutar otra vez supabase/deslizamiento-trigrs.sql. Mientras tanto puede pulsar “Calcular aquí” para reemplazar la solicitud." : "No se pudo cancelar: " + error.message, true); b.disabled = false; return; }
           clearInterval(sondeo); actual.r = {...actual.r, estado:"cancelado"}; panel(); setMsg("Cancelado. Mueva el mapa a la otra área y pulse Calcular ahora.");
           return;
         }
         if (b.dataset.tr === "calc") {
           const c = map.getCenter();
-          b.disabled = true; setMsg("Enviando el pedido…");
+          b.disabled = true; setMsg("Enviando la solicitud…");
           try { actual.aviso = await pedir(actual.inc, [c.lat, c.lng], +(el.querySelector("[name=rad]")?.value || 3));
             actual.r = {...(actual.r || {}), estado:"pendiente", pedido:new Date().toISOString(), mensaje:null}; panel(); vigilar(); }
           catch (err) { setMsg("No se pudo pedir: " + err.message, true); b.disabled = false; }
@@ -204,17 +204,17 @@ window.DeslizaTrigrs = (() => {
         ${ver.pend ? leg("Pendiente", PEND.map(([m, c], i) => [`${i ? PEND[i - 1][0] : 0}${m === Infinity ? "+" : "–" + m}°`, c])) : ""}
         ${ver.prof ? leg("Suelo", PROF.map(([m, c], i) => [`${i ? String(PROF[i - 1][0]).replace(".", ",") : "0,6"}${m === Infinity ? "+" : "–" + String(m).replace(".", ",")} m`, c])) : ""}
         ${ver.zona ? leg("Suelo y cobertura", R.zonas.map((z, i) => [z.n, ZONA_C[i % ZONA_C.length]])) : ""}
-        <div class="sub vtfuente">Toque el área para ver un punto. <b>Orientativo:</b> el suelo (cohesión, fricción, permeabilidad, profundidad) no está medido en campo y TRIGRS solo ve deslizamientos superficiales; no reemplaza la evaluación geotécnica ni las alertas oficiales.</div>
-        <details class="sub vtfuente"><summary>Cómo se calcula y fuentes</summary>FS = resistencia del suelo ÷ peso que empuja ladera abajo; con FS &lt; 1 la ladera puede fallar. La lluvia que entra sube la presión del agua en el suelo y baja el FS.
-          La probabilidad es la fracción de ${R.corridas} corridas, con suelo más fuerte o más débil al azar, en que FS &lt; 1.<br>
+        <div class="sub vtfuente">Toque el área para ver un punto. <b>Orientativo:</b> el suelo (cohesión, fricción, permeabilidad, profundidad) no está medido en campo y TRIGRS solo calcula deslizamientos superficiales; no reemplaza la evaluación geotécnica ni las alertas oficiales.</div>
+        <details class="sub vtfuente"><summary>Cómo se calcula y fuentes</summary>FS = resistencia del suelo ÷ fuerza que lo empuja ladera abajo; con FS &lt; 1 la ladera puede fallar. La lluvia que se infiltra aumenta la presión del agua en el suelo y reduce el FS.
+          La probabilidad es la fracción de ${R.corridas} corridas, con valores de resistencia del suelo variados al azar, en que FS &lt; 1.<br>
           Calculado ${new Date(R.calculado).toLocaleString("es-CO", {day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit"})} en ${R.segundos} s · ${esc(R.modelo)} · DEM ${esc(R.dem)} · suelo ${esc(R.suelo)} · ${esc(R.cobertura)} · ${esc(R.clima)}</details>` : capasHtml}
       ${puede ? `<div class="sub">Se calcula para el <b>centro del mapa</b>: ubique la zona en el centro antes de pulsar.</div>
         <div class="vtbtns">${r && ["pendiente", "corriendo"].includes(r.estado)
           ? `<button type="button" class="btn sm" data-tr="cancel">✕ Cancelar</button><button type="button" class="btn sm red redbtn" data-tr="calc" title="Cancela el cálculo en curso y calcula para el centro del mapa">Calcular aquí</button>`
           : `<button type="button" class="btn sm red redbtn" data-tr="calc">${R ? "↻ Volver a calcular" : "Calcular ahora"}</button>`}
         <label class="sub">Área <select name="rad">${[1, 2, 3, 5].map(k => `<option value="${k}"${(r?.radio_km || 3) == k ? " selected" : ""}>${2 * k}×${2 * k} km</option>`).join("")}</select></label></div>
-        ${r && r.estado === "listo" ? `<div class="sub">Durante 24 h después de pedirlo se recalcula solo cada 6 h con el pronóstico nuevo.</div>` : ""}`
-        : !R ? `<div class="sub">Inicie sesión (equipo) para pedir el cálculo.</div>` : ""}
+        ${r && r.estado === "listo" ? `<div class="sub">Durante las 24 h siguientes a la solicitud se recalcula automáticamente cada 6 h con el pronóstico nuevo.</div>` : ""}`
+        : !R ? `<div class="sub">Inicie sesión (equipo) para solicitar el cálculo.</div>` : ""}
       <div class="vtmsg sub" role="status"></div>`;
   }
 

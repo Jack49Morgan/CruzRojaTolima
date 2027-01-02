@@ -40,12 +40,12 @@ async function flush(){
       if (Date.now() - new Date(p.momento) > 24 * 3600e3) { queue.shift(); continue; }
       const {error} = await sb.rpc("compartir_ubicacion", {...p, nombre:IncStore.handle()});
       if (error) { lastErr = !navigator.onLine || /fetch|network|load failed/i.test(error.message)
-        ? "Sin conexión: las posiciones se guardan y se envían al volver la señal."
+        ? "Sin conexión: las posiciones se guardan y se envían al restablecerse la conexión."
         : /compartir_ubicacion|function|schema cache/i.test(error.message)
         ? "Falta activar esta función en Supabase (supabase/ubicaciones.sql)." : error.message; break; }
       queue.shift(); lastErr = ""; lastSent = Date.now();
     }
-  } catch (e) { lastErr = navigator.onLine ? e.message : "Sin conexión: las posiciones se guardan y se envían al volver la señal."; }
+  } catch (e) { lastErr = navigator.onLine ? e.message : "Sin conexión: las posiciones se guardan y se envían al restablecerse la conexión."; }
   sending = false; saveQ(); paint();
 }
 
@@ -61,8 +61,8 @@ async function onFix(pos){
 async function push(p){ queue.push({...p, bateria:await battery()}); saveQ(); lastSent = Date.now(); flush(); }
 function onErr(e){
   lastErr = e.code === 1 ? "GPS: no hay permiso para usar la ubicación. Permítalo en la configuración del sitio (el candado junto a la dirección) o del celular."
-    : e.code === 3 ? "GPS: sin posición todavía (¿está bajo techo o sin señal GPS?). Sigue intentando…"
-    : "GPS: no se pudo obtener la posición. Sigue intentando…";
+    : e.code === 3 ? "GPS: aún sin posición (es posible que esté bajo techo o sin señal GPS). Se sigue intentando…"
+    : "GPS: no se pudo obtener la posición. Se sigue intentando…";
   if (e.code === 1) stop(false);
   paint();
 }
@@ -71,7 +71,7 @@ async function lockScreen(){
   try { wake = await navigator.wakeLock.request("screen"); } catch { wake = null; }
 }
 function start(){
-  if (!("geolocation" in navigator)) { lastErr = "Este navegador no puede dar la ubicación."; paint(); return; }
+  if (!("geolocation" in navigator)) { lastErr = "Este navegador no permite obtener la ubicación."; paint(); return; }
   if (sharing()) return;
   watch = navigator.geolocation.watchPosition(onFix, onErr, {enableHighAccuracy:true, maximumAge:10e3, timeout:60e3});
   ls.set(ON_KEY, "1");
@@ -111,11 +111,11 @@ function paint(){
 
 function renderDlg(){
   const st = sharing();
-  bodyEl().innerHTML = `<p>El equipo con sesión iniciada verá su posición en el mapa, con la hora en que se tomó. Nadie más la ve.
+  bodyEl().innerHTML = `<p>El equipo con sesión iniciada verá su posición en el mapa, con la hora en que se tomó. Ninguna otra persona puede verla.
     Se envía cada 15 segundos mientras el tablero esté abierto, y se borra al detener o a las 24 horas.</p>
     <p><b>Importante:</b> el celular deja de enviar cuando la pantalla se apaga o se cambia de aplicación.
     Para vehículos o turnos largos use la aplicación OwnTracks o Traccar Client (vea supabase/LEEME.md).</p>
-    <p>Sin señal de celular la posición se guarda en el teléfono y se envía sola al volver la señal. Bajo techo o en cañones profundos el GPS puede no tener posición.</p>
+    <p>Sin señal de celular la posición se guarda en el teléfono y se envía automáticamente al restablecerse la conexión. Bajo techo o en cañones profundos el GPS puede no tener posición.</p>
     <label class="chk"><input type="checkbox" id="locwake" ${ls.get(ON_KEY + "-pantalla") === "no" ? "" : "checked"}> Mantener la pantalla encendida mientras comparto</label>
     <p>Aparece como <b>${esc(IncStore.handle() || IncStore.user() || "")}</b>${IncStore.handle() ? "" : " (puede elegir un nombre en Eventos > Elegir mi nombre)"}.</p>
     <p>${st ? `<button type="button" class="btn" data-l="stop">Dejar de compartir</button>` : `<button type="button" class="btn new" data-l="go">📍 Empezar a compartir</button>`}</p>
@@ -342,16 +342,16 @@ async function rename(clave){
 // until it is resumed (the driver can do the same from the QR page; ending there also silences OwnTracks)
 async function estado(clave, v){
   const r = rows[clave]; if (!r) return;
-  if (v === "fin" && !confirm(`¿Terminar el recorrido de ${r.nombre}? Sale del mapa (en 🚑 Vehículos queda "Recorrido terminado" con la hora y la dirección) y no sigue al celular hasta que el conductor toque Conectar.`)) return;
+  if (v === "fin" && !confirm(`¿Terminar el recorrido de ${r.nombre}? Se retira del mapa (en 🚑 Vehículos aparece "Recorrido terminado" con la hora y la dirección) y no sigue al celular hasta que el conductor toque Conectar.`)) return;
   const {error} = await sb.rpc("estado_vehiculo", {clave, estado:v});
-  if (error) return alert("No se pudo cambiar: " + (/estado_vehiculo|function|schema cache/i.test(error.message) ? "falta correr la última versión de supabase/ubicaciones.sql." : error.message));
+  if (error) return alert("No se pudo cambiar: " + (/estado_vehiculo|function|schema cache/i.test(error.message) ? "falta ejecutar la última versión de supabase/ubicaciones.sql." : error.message));
   put({...r, estado:v, fin_en:v ? new Date().toISOString() : null});
   if (vdlg()?.open && vehs.length) renderVeh();
 }
 // "Odómetro": the team types the vehicle's real odometer reading; from then on the GPS kilometres add to it
 async function odometro(clave){
   const r = rows[clave]; if (!r) return;
-  const v = prompt(`Kilometraje de ${r.nombre}, en km (por ejemplo la lectura del tablero del vehículo). Desde ahí se suman los km del GPS:`,
+  const v = prompt(`Kilometraje de ${r.nombre}, en km (por ejemplo la lectura del tablero del vehículo). A partir de esa cifra se suman los km del GPS:`,
     r.km_total != null ? Math.round(r.km_total) : "");
   if (v === null || !v.trim()) return;
   const n = Number(v.replace(/[.\s]/g, "").replace(",", "."));
@@ -477,7 +477,7 @@ function fichaHtml(v){
       <label>Tecnomecánica vigente hasta <input type="date" name="tecno" value="${f.tecno_hasta || ""}"></label>
       <label>Último cambio de aceite <input type="date" name="aceite" value="${f.aceite_fecha || ""}" max="${hoyCO()}"></label>
       <label>Kilometraje (km) <input name="km" inputmode="numeric" value="${f.km != null ? Math.round(f.km) : ""}" placeholder="152300"></label>
-      <p class="sub">El kilometraje se suma solo con el GPS. Cámbielo aquí solo para ponerlo igual al del tablero del vehículo.
+      <p class="sub">El kilometraje se suma automáticamente con el GPS. Modifíquelo aquí solo para igualarlo con el del tablero del vehículo.
         Se avisa cuando faltan 2 semanas para el SOAT o la tecnomecánica, y para el cambio de aceite (cada 3 meses).</p>
       <p>${vmsg}</p>
       <p><button class="btn new">Guardar</button> <button type="button" class="btn" data-vback>Volver</button></p>
@@ -485,7 +485,7 @@ function fichaHtml(v){
 }
 async function renderVeh(){
   const [{data, error}, ad] = await Promise.all([sb.rpc("vehiculos"), sb.rpc("es_admin"), cargarFichas()]);
-  if (error) { vbody().innerHTML = `<p class="err">${/vehiculos|function|schema cache/i.test(error.message) ? "Falta correr la última versión de supabase/ubicaciones.sql." : esc(error.message)}</p>`; return; }
+  if (error) { vbody().innerHTML = `<p class="err">${/vehiculos|function|schema cache/i.test(error.message) ? "Falta ejecutar la última versión de supabase/ubicaciones.sql." : esc(error.message)}</p>`; return; }
   vehs = data; admin = ad.data === true; if (!admin) editando = false;
   if (ficha && admin) { const v = vehs.find(x => x.id === ficha); if (v) { vbody().innerHTML = fichaHtml(v); return; } }
   ficha = null;
@@ -521,16 +521,16 @@ async function showQr(id, nueva = false){
   if (error) { vmsg = `<span class="err">${esc(error.message)}</span>`; return renderVeh(); }
   if (!clave) {
     vbody().innerHTML = `<p><b>${esc(v.nombre)}</b> se creó antes de los códigos QR y su clave no quedó guardada.</p>
-      <p>Para hacer su QR se le da una clave nueva. El celular que hoy envía como ${esc(v.nombre)} con la clave anterior dejará de aparecer hasta escanear el QR nuevo.</p>
-      <p><button type="button" class="btn new" data-vnew="${id}">Darle una clave nueva y hacer el QR</button> <button type="button" class="btn" data-vback>Volver</button></p>`;
+      <p>Para generar su QR se le asigna una clave nueva. El celular que hoy envía como ${esc(v.nombre)} con la clave anterior dejará de aparecer hasta escanear el QR nuevo.</p>
+      <p><button type="button" class="btn new" data-vnew="${id}">Asignar una clave nueva y generar el QR</button> <button type="button" class="btn" data-vback>Volver</button></p>`;
     return;
   }
   const link = qrLink(v, clave), svg = await qrSvg(link);
   vbody().innerHTML = `${card(v, svg)}
     <p><button type="button" class="btn new" data-vprint="${id}">🖨 Imprimir</button> <button type="button" class="btn" data-vback>Volver</button></p>
-    <p class="sub">Quien tenga este código puede enviar posiciones como ${esc(v.nombre)}. Si se pierde, desactive el vehículo o pídale clave nueva.</p>
+    <p class="sub">Quien tenga este código puede enviar posiciones como ${esc(v.nombre)}. Si se pierde, desactive el vehículo o genere una clave nueva.</p>
     <p><button type="button" class="btn" data-vusar="${id}">📲 Usar este celular para ${esc(v.nombre)}</button></p>
-    <p class="sub">Para el conductor que abre el tablero desde el ícono en la pantalla de inicio: así el panel Mi vehículo queda en esa app.</p>`;
+    <p class="sub">Para el conductor que abre el tablero desde el ícono en la pantalla de inicio: así el panel Mi vehículo queda en esa aplicación.</p>`;
   vbody().dataset.usar = JSON.stringify({n:v.nombre, k:clave, t:unidad(v.nombre)});
   vbody().dataset.print = card(v, await qrSvg(link, 420));
 }
@@ -603,18 +603,18 @@ function informeHtml(){
 async function cargarInforme(){
   inf.msg = "Cargando…"; await renderVeh();
   const {data, error} = await sb.rpc("km_por_dia", {desde:inf.desde, hasta:inf.hasta});
-  inf.filas = error ? null : data; inf.msg = error ? `<span class="err">${/km_por_dia|function|schema cache/i.test(error.message) ? "Falta correr la última versión de supabase/ubicaciones.sql." : esc(error.message)}</span>` : "";
+  inf.filas = error ? null : data; inf.msg = error ? `<span class="err">${/km_por_dia|function|schema cache/i.test(error.message) ? "Falta ejecutar la última versión de supabase/ubicaciones.sql." : esc(error.message)}</span>` : "";
   await renderVeh();
 }
 async function descargarInforme(){
   const out = () => vbody().querySelector(".infmsg"), b = vbody().querySelector("[data-inf=xls]");
   if (b) b.disabled = true;
   try {
-    if (!window.InformeVehiculos) throw new Error("Recargue la página e intente otra vez.");
+    if (!window.InformeVehiculos) throw new Error("Recargue la página e intente de nuevo.");
     const r = await InformeVehiculos.descargar({sb, desde:inf.desde, hasta:inf.hasta, admin, vehs, fichas, items:window.MiVehiculo?.ITEMS || [], tablaKm,
       onProgress:t => { const o = out(); if (o) o.textContent = t; }});
     inf.msg = `✓ Excel descargado: ${r.vehiculos} vehículos${admin ? `, ${r.predeberes} predeberes, ${r.fotos} fotos` : ""}.`;
-  } catch (x) { inf.msg = `<span class="err">No se pudo hacer el Excel: ${esc(x.message || String(x))}</span>`; }
+  } catch (x) { inf.msg = `<span class="err">No se pudo generar el Excel: ${esc(x.message || String(x))}</span>`; }
   const o = out(); if (o) o.innerHTML = inf.msg; if (b) b.disabled = false;
 }
 if (vbtn) {
@@ -636,7 +636,7 @@ if (vbtn) {
       if (!isFinite(n) || n < 0) err = "Escriba el kilometraje solo con números, por ejemplo 152300.";
       else if (antes == null || Math.round(antes) !== Math.round(n)) { const r = await sb.rpc("fijar_odometro", {clave:"d:" + id, km:n}); err = r.error?.message;
         if (!err && rows["d:" + id]) put({...rows["d:" + id], km_total:n}); } }
-    if (err) { vmsg = `<span class="err">${/ficha_vehiculo|function|schema cache/i.test(err) ? "Falta correr supabase/predeberes.sql." : esc(err)}</span>`; bt.disabled = false; return renderVeh(); }
+    if (err) { vmsg = `<span class="err">${/ficha_vehiculo|function|schema cache/i.test(err) ? "Falta ejecutar supabase/predeberes.sql." : esc(err)}</span>`; bt.disabled = false; return renderVeh(); }
     ficha = null; vmsg = "Ficha guardada."; await renderVeh(); avisosFicha(); });
   document.addEventListener("change", async e => { const sel = e.target.closest?.("[data-vclase]"); if (!sel) return;
     const {error} = await sb.rpc("clase_vehiculo", {id:+sel.dataset.vclase, clase:sel.value});
@@ -666,9 +666,9 @@ if (vbtn) {
     else if (b.dataset.vusar) { const u = JSON.parse(vbody().dataset.usar || "null"); if (u && window.MiVehiculo) { vdlg().close(); MiVehiculo.usar(u.n, u.k, u.t); } }
     else if ("vback" in b.dataset) { ficha = null; vmsg = ""; renderVeh(); }
     else if (b.dataset.vdel) { const v = vehs.find(x => x.id === +b.dataset.vdel);
-      if (!confirm(`¿Eliminar ${v?.nombre}?\n\nSe borra el vehículo y su código QR deja de servir. No se puede deshacer.\nSus km de días pasados se conservan en el informe semanal.`)) return;
+      if (!confirm(`¿Eliminar ${v?.nombre}?\n\nSe borra el vehículo y su código QR deja de ser válido. No se puede deshacer.\nSus km de días pasados se conservan en el informe semanal.`)) return;
       const {error} = await sb.rpc("eliminar_vehiculo", {id:+b.dataset.vdel});
-      vmsg = error ? `<span class="err">${/eliminar_vehiculo|function|schema cache/i.test(error.message) ? "Falta correr la última versión de supabase/ubicaciones.sql." : esc(error.message)}</span>` : `${esc(v?.nombre)} se eliminó.`;
+      vmsg = error ? `<span class="err">${/eliminar_vehiculo|function|schema cache/i.test(error.message) ? "Falta ejecutar la última versión de supabase/ubicaciones.sql." : esc(error.message)}</span>` : `${esc(v?.nombre)} se eliminó.`;
       if (!error) drop("d:" + v.id); renderVeh(); }
     else if (b.dataset.von) { const on = b.dataset.a === "1", v = vehs.find(x => x.id === +b.dataset.von);
       if (!on && !confirm(`¿Desactivar ${v?.nombre}? Su celular dejará de aparecer en el mapa.`)) return;

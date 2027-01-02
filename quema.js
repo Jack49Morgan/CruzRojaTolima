@@ -254,7 +254,7 @@ const QUEMA = (() => {
     if (!s2 || s2.cubierto < .8) {
       try { ls = await calcular(polys, fecha, prog, {...opt, sensor:"landsat"}); } catch (e) { notas.push(e.message); console.warn(e); } }
     const r = !ls ? s2 : !s2 ? ls : ls.cubierto > s2.cubierto + .05 ? ls : s2;
-    if (!r) throw new Error(notas.join(" ") + " Los satélites pasan cada 5 a 8 días y las nubes tapan muchas imágenes: intente más tarde.");
+    if (!r) throw new Error(notas.join(" ") + " Los satélites pasan cada 5 a 8 días y las nubes cubren muchas imágenes: intente más tarde.");
     r.notas = notas; r.probados = [s2 && `Sentinel-2 vio ${Math.round(s2.cubierto * 100)} %`, ls && `Landsat 8/9 vio ${Math.round(ls.cubierto * 100)} %`].filter(Boolean);
     return r; }
 

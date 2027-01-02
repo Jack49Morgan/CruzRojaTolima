@@ -38,11 +38,11 @@ function controles(el, o){
     ${o.sinGotas ? "" : `<div id="gotL" style="padding:0 0 6px 24px">${CL.map(c => `<span style="white-space:nowrap;display:inline-flex;align-items:center;gap:4px;margin:0 10px 2px 0;font-size:12px"><i style="width:11px;height:11px;border-radius:3px;background:${c[1]}"></i>${c[2]}</span>`).join("")}<span style="font-size:12px">mm por hora</span><p class="hint" id="gotT" style="margin:3px 0 0"></p></div>`}
     <label><input type="checkbox" id="cCmo"><span>🌧️ Lluvia NOAA CMORPH<small>En el suelo, cada 30 minutos, celdas de unos 8 km. ${o.solo3d ? "En 3D se" : "Se"} borra al acercar el mapa</small></span></label>
     <div id="cmoL" style="padding:0 0 6px 24px" hidden>${LEYCMO}<p class="hint" id="cmoT" style="margin:3px 0 0"></p></div>
-    <p class="hint" style="margin:4px 0 8px"><b>Qué es real y qué es dibujo.</b> Real: dónde llueve, qué tan fuerte y a qué hora, según NOAA. ${o.sinGotas ? "Es una estimación hecha" : "Dibujo: las gotas y su caída. Las dos lluvias son estimaciones hechas"} desde satélites, no mediciones en el suelo: puede haber errores o corrimientos de unos kilómetros, sobre todo en la montaña. Compare con las estaciones del IDEAM.</p>`;
+    <p class="hint" style="margin:4px 0 8px"><b>Qué es dato y qué es representación gráfica.</b> Dato: lugar, intensidad y hora de la lluvia, según la NOAA. ${o.sinGotas ? "Es una estimación hecha" : "Representación gráfica: las gotas y su caída. Las dos lluvias son estimaciones hechas"} desde satélites, no mediciones en el suelo: puede haber errores o desplazamientos de algunos kilómetros, sobre todo en la montaña. Compare con las estaciones del IDEAM.</p>`;
   for (const [id, k, l] of [["cGot", "gotas", "gotL"], ["cCmo", "cmorph", "cmoL"]]) { const c = document.getElementById(id); c.onchange = () => { quiere[k] = c.checked; const q = document.getElementById(l); if (q) q.hidden = !c.checked; vivo?.ver({}); o.al?.(); }; }
 }
 const falla = (id, x) => { const c = document.getElementById(id); if (c) { c.checked = false; c.disabled = true; c.closest("label").querySelector("small").textContent = x; } quiere[id === "cGot" ? "gotas" : "cmorph"] = false; };
-const sinDato = (id, p) => pone(id, `NOAA no tiene ${p} de esta hora. No quiere decir que no lloviera.`);
+const sinDato = (id, p) => pone(id, `NOAA no tiene ${p} de esta hora. Esto no significa que no haya llovido.`);
 
 // CMORPH of an event. cual(ms): index of its half hour or -1; url(i): picture with the classes; mm(i, lat, lon): NOAA's value of the cell
 async function cmorph(dir){
@@ -55,7 +55,7 @@ async function cmorph(dir){
     url(i){ const f = campo(i), k = document.createElement("canvas"); k.width = nx; k.height = ny; const h = k.getContext("2d"), d = h.createImageData(nx, ny); f.forEach((v, j) => { let p = null; for (const [x, col] of CMO) if (v >= x) p = col; if (p) d.data.set(p, j * 4); }); h.putImageData(d, 0, 0); return k.toDataURL(); },
     max(i){ let x = 0; for (const v of campo(i)) if (v > x) x = v; return x; },
     mm(i, la, lo){ const x = Math.floor((lo - W) / (E - W) * nx), y = Math.floor((N - la) / (N - S) * ny); if (i < 0 || x < 0 || y < 0 || x >= nx || y >= ny) return null; const v = campo(i)[y * nx + x]; return v >= 0 ? v : null; },
-    dice(i){ if (i < 0) return sinDato("cmoT", "CMORPH"); const x = this.max(i); pone("cmoT", x < CMO[0][0] ? "En esta media hora CMORPH no da lluvia de 0,5 mm/h o más en esta zona." : `Lo más fuerte en esta media hora: <b>${nf(x)} mm/h</b>.`); }};
+    dice(i){ if (i < 0) return sinDato("cmoT", "CMORPH"); const x = this.max(i); pone("cmoT", x < CMO[0][0] ? "En esta media hora CMORPH no registra lluvia de 0,5 mm/h o más en esta zona." : `Intensidad máxima en esta media hora: <b>${nf(x)} mm/h</b>.`); }};
 }
 
 async function cargar(dir){
@@ -97,12 +97,12 @@ async function cargar(dir){
   function ver(q){ if ("oculta" in q) oculta = q.oculta; for (const k of ["nubes", "ir"]) if (k in q) on[k] = q[k]; on.gotas = quiere.gotas && !oculta; on.cmorph = quiere.cmorph && !oculta && !!CM; if (!m) return;
     if (on.nubes && !n3) { try { n3 = Nubes3D.crear(m); const e = n3.error(); if (e) throw new Error(e); transparencia(); pinta(); } catch (e) { console.warn("Nubes 3D", e); on.nubes = false; op.falla?.(); } }
     if (!on.nubes && n3) { n3.quitar(); n3 = null; } puesta = ""; if (op.ir && !on.ir) m.setLayoutProperty(op.ir, "visibility", "none"); puestaIr = puestaG = puestaC = "";
-    if (on.gotas && !g3) try { g3 = Gotas3D.crear(m, {antes:"nubes3d"}); if (g3.error()) throw new Error(g3.error()); } catch (e) { console.warn("Lluvia 3D", e); g3 = null; on.gotas = false; falla("cGot", "Este equipo no puede dibujar la lluvia en 3D."); }
+    if (on.gotas && !g3) try { g3 = Gotas3D.crear(m, {antes:"nubes3d"}); if (g3.error()) throw new Error(g3.error()); } catch (e) { console.warn("Lluvia 3D", e); g3 = null; on.gotas = false; falla("cGot", "Este dispositivo no puede mostrar la lluvia en 3D."); }
     if (!on.gotas && g3) { g3.quitar(); g3 = null; } if (CM && !on.cmorph) m.setLayoutProperty("cmorph", "visibility", "none"); ult = 0; hora(hora_, false); }
   async function ponG(i, ms){
     const s = +SimMapa.suelto, k = s + "|" + i; if (!g3 || ocupaG || k === puestaG) return; puestaG = k; ocupaG = true;
     try { if (i < 0) { g3.quitar(); g3 = Gotas3D.crear(m, {antes:"nubes3d"}); sinDato("gotT", "imagen"); }
-      else { const r = await g3.ver(IDX[s], IDX[s].frames[i], ms); if (r) r.nada ? sinDato("gotT", "la lluvia") : pone("gotT", r.max < Gotas3D.MIN ? "A esta hora NOAA no estima lluvia de 0,5 mm/h o más en esta zona." : `Lo más fuerte a esta hora: unos <b>${nf(r.max)} mm/h</b>.${on.nubes && !cerca ? " Si las nubes la tapan, póngalas más transparentes." : ""}`); } }
+      else { const r = await g3.ver(IDX[s], IDX[s].frames[i], ms); if (r) r.nada ? sinDato("gotT", "la lluvia") : pone("gotT", r.max < Gotas3D.MIN ? "A esta hora NOAA no estima lluvia de 0,5 mm/h o más en esta zona." : `Intensidad máxima a esta hora: unos <b>${nf(r.max)} mm/h</b>.${on.nubes && !cerca ? " Si las nubes la cubren, aumente su transparencia." : ""}`); } }
     catch (e) { console.warn(e); } finally { ocupaG = false; } if (!corre) hora(hora_, false); }
   function ponC(){ const i = CM.cual(hora_), k = "" + i; if (k === puestaC) return; puestaC = k; CM.dice(i); if (i >= 0) m.getSource("cmorph").updateImage({url:CM.url(i)}); m.setLayoutProperty("cmorph", "visibility", i < 0 ? "none" : "visible"); }
   async function pon3(i, ms){

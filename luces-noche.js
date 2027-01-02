@@ -49,9 +49,9 @@ function buildLucesLayer({esc, infoBtn, fmtFecha, oscuro, inicial, alCambiar}){
       if (!a || !b || a.e !== "medida" || b.e !== "medida") fin = `<div class="luzl"><b>No se pueden comparar estas dos noches aquí.</b></div><div class="luzl" data-busca>Buscando noches despejadas…</div>`;
       else if (a.m < 1) fin = `<div class="luzl">Hay muy poca luz aquí para comparar.</div>`;
       else { const c = Math.round((b.m / a.m - 1) * 100), t = a.m >= 8 ? 25 : 60;
-        fin = `<div class="luzl">Cambio: <b>${c > 0 ? "+" : c < 0 ? "−" : ""}${Math.abs(c)} %</b>${a.tope || b.tope ? " (aproximado: hay cuadros tan brillantes que pasan de la escala)" : ""}<br><span class="sub">Con esta cantidad de luz es común que cambie hasta un ${t} % sin que pase nada.</span></div>`; } }
+        fin = `<div class="luzl">Cambio: <b>${c > 0 ? "+" : c < 0 ? "−" : ""}${Math.abs(c)} %</b>${a.tope || b.tope ? " (aproximado: hay celdas tan brillantes que superan la escala)" : ""}<br><span class="sub">Con esta cantidad de luz es común que cambie hasta un ${t} % sin que haya ocurrido un evento.</span></div>`; } }
     else if (a && a.e !== "medida") fin = `<div class="luzl" data-busca>Buscando una noche despejada…</div>`;
-    return `<div class="luzt">Luz de noche alrededor, unos 3 km</div>${ds.map((d, i) => linea(d, R[i])).join("")}${fin}<span class="sub">Promedio en nW/cm²·sr, NASA Black Marble. Una baja no prueba un apagón.</span>`; }
+    return `<div class="luzt">Luz nocturna en unos 3 km alrededor</div>${ds.map((d, i) => linea(d, R[i])).join("")}${fin}<span class="sub">Promedio en nW/cm²·sr, NASA Black Marble. Una disminución no prueba un corte de energía.</span>`; }
   // clouds are the rule here (in December 2026 a town was measured one night in four): look for the nearest clear nights at this point
   async function despejada(d, paso, lat, lng){
     for (let i = 0; i < 20; i += 5) { const ds = [0, 1, 2, 3, 4].map(k => mas(d, (i + k) * paso)).filter(x => x <= ult.limpia && x >= CAPA.limpia[2]); if (!ds.length) return null;
@@ -68,7 +68,7 @@ function buildLucesLayer({esc, infoBtn, fmtFecha, oscuro, inicial, alCambiar}){
   const hueco = (lat, lng) => `<div class="luzpop" data-luz="${lat.toFixed(5)},${lng.toFixed(5)}"><span class="sub">Leyendo la luz de noche…</span></div>`;
   function llenar(raiz){ for (const e of raiz?.querySelectorAll("[data-luz]") || []) { const [la, lo] = e.dataset.luz.split(",").map(Number); delete e.dataset.luz;
     const fin = () => { if (pop?.isOpen() && raiz.contains(e)) { pop._updateLayout(); pop._updatePosition(); pop._adjustPan(); } };   // not update(): it would write the first text again
-    (E.noche ? lectura(la, lo) : Promise.reject(new Error("sin fecha"))).then(h => { e.innerHTML = h; fin(); return sugerir(e, la, lo, fin); }).catch(x => { console.warn("Luces", x); e.innerHTML = `<span class="sub">La NASA no respondió con la luz de este punto. Pruebe de nuevo.</span>`; }); } }
+    (E.noche ? lectura(la, lo) : Promise.reject(new Error("sin fecha"))).then(h => { e.innerHTML = h; fin(); return sugerir(e, la, lo, fin); }).catch(x => { console.warn("Luces", x); e.innerHTML = `<span class="sub">La NASA no respondió con la luz de este punto. Intente de nuevo.</span>`; }); } }
 
   // ---- what is drawn
   const Velo = L.GridLayer.extend({createTile(co, listo){ const cv = L.DomUtil.create("canvas"); cv.width = cv.height = 256;
@@ -106,9 +106,9 @@ function buildLucesLayer({esc, infoBtn, fmtFecha, oscuro, inicial, alCambiar}){
           <label class="luzc"><input type="checkbox" data-c="real"${E.modo === "real" ? " checked" : ""}> Ver con nubes y luna</label>
           ${E.modo === "limpia" ? `<label class="luzc"><input type="checkbox" data-c="velo"${E.velo ? " checked" : ""}> Marcar lo nublado</label>` : ""}</div>`
         + `<div class="r"><span class="sw" style="background:linear-gradient(90deg,#070707,#808080,#ffffff)"></span><span>Menos a más luz</span></div>`
-        + (E.modo === "limpia" ? (E.velo ? `<div class="r"><span class="sw" style="background:#3a506f"></span><span>Nublado: luz de noches anteriores</span></div>` : "") : `<div class="r">Las nubes se ven grises y tapan o difuminan las luces.</div>`)
-        + (faltan.size ? `<div class="ft luzm">La NASA no entregó la imagen del ${[...faltan].map(fmtFecha).join(" ni la del ")}. Pruebe otra noche.</div>` : "")
-        + `<div class="ft">Madrugada de cada fecha, hacia la 1:30 a. m. ${map?.getZoom() < 9 ? "Acérquese para ver los nombres de los pueblos." : "Toque un pueblo para leer su luz."}</div>`);
+        + (E.modo === "limpia" ? (E.velo ? `<div class="r"><span class="sw" style="background:#3a506f"></span><span>Nublado: luz de noches anteriores</span></div>` : "") : `<div class="r">Las nubes se ven grises y ocultan o difuminan las luces.</div>`)
+        + (faltan.size ? `<div class="ft luzm">La NASA no entregó la imagen del ${[...faltan].map(fmtFecha).join(" ni la del ")}. Elija otra noche.</div>` : "")
+        + `<div class="ft">Madrugada de cada fecha, hacia la 1:30 a. m. ${map?.getZoom() < 9 ? "Acérquese para ver los nombres de las poblaciones." : "Toque una población para consultar su luz nocturna."}</div>`);
   const pintar = () => { if (el) el.innerHTML = contenido(); };
   const fijar = (k, d) => { const min = CAPA[E.modo][2], max = ult[E.modo]; if (!/^\d{4}-\d\d-\d\d$/.test(d || "")) return pintar(); E[k] = d < min ? min : d > max ? max : d; };
   leg.onAdd = () => { el = L.DomUtil.create("div", "irleg isleg luzleg"); el.dataset.capa = "luces"; pintar();

@@ -24,8 +24,8 @@ function vigilar(m, S){
   function empezar(){ if (!caido) return; if (document.hidden) return document.addEventListener("visibilitychange", empezar, {once:true}); caido = false;
     const ves = (leer().ves || []).filter(t => Date.now() - t < 3e5); pon(C, [...caidas(), Date.now()]);
     if (poner({ves:[...ves, Date.now()], q:estado(), en:Date.now()}) && ves.length < MAX) return location.reload();
-    const e = document.querySelector("#carga"), b = document.createElement("button"); b.type = "button"; b.className = "b"; b.textContent = "Volver a cargar"; b.onclick = () => location.reload(); e.textContent = "Este equipo reinició los gráficos varias veces. Cierre otras ventanas y vuelva a cargar."; e.append(document.createElement("br"), b); }
-  m.on("webglcontextlost", () => { if (fuera) return; caido = true; const e = document.querySelector("#carga"); e.textContent = "El equipo reinició los gráficos. Recuperando el mapa…"; e.classList.remove("ya"); setTimeout(empezar, 4000); });
+    const e = document.querySelector("#carga"), b = document.createElement("button"); b.type = "button"; b.className = "b"; b.textContent = "Volver a cargar"; b.onclick = () => location.reload(); e.textContent = "Este dispositivo reinició los gráficos varias veces. Cierre otras ventanas y vuelva a cargar."; e.append(document.createElement("br"), b); }
+  m.on("webglcontextlost", () => { if (fuera) return; caido = true; const e = document.querySelector("#carga"); e.textContent = "El dispositivo reinició los gráficos. Recuperando el mapa…"; e.classList.remove("ya"); setTimeout(empezar, 4000); });
   m.on("webglcontextrestored", empezar);
   if (!Teselas.ligero) return;
   const marca = () => { if (!document.hidden && !fuera) pon(V, {ms:Date.now(), q:estado()}); }; marca(); setInterval(marca, 4000);

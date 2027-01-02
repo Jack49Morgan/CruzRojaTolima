@@ -30,7 +30,7 @@ main{max-width:420px;padding:24px;text-align:center} a{color:#0b2a5b;font-weight
     .then(function(enlace){
       if (enlace) location.replace(base + "index.html#mapa=" + enlace + "&id=" + m[2]);
       else say("Este mapa ya no existe o fue borrado.<br><a href=\"" + base + "\">Ir al Sistema de Monitoreo</a>");
-    }, function(){ say("No se pudo abrir el mapa (¿sin conexión?). <a href=\"\">Intentar de nuevo</a>"); });
+    }, function(){ say("No se pudo abrir el mapa (es posible que no haya conexión). <a href=\"\">Intentar de nuevo</a>"); });
 })();
 </script>
 </head>

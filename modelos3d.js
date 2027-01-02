@@ -86,7 +86,7 @@ const M3D = (() => {
       x.setRequestHeader("Content-Type", file.type || "application/octet-stream");
       x.upload.onprogress = e => e.lengthComputable && onProgress?.(e.loaded / e.total);
       x.onload = () => x.status < 300 ? res() : rej(new Error(x.status === 413 || /size/i.test(x.responseText)
-        ? `El archivo pasa el límite de ${M3D_MAX_MB} MB del plan gratis.` : (JSON.parse(x.responseText || "{}").message || "Error " + x.status)));
+        ? `El archivo supera el límite de ${M3D_MAX_MB} MB del plan gratis.` : (JSON.parse(x.responseText || "{}").message || "Error " + x.status)));
       x.onerror = () => rej(new Error("Se cortó la conexión."));
       x.send(file);
     });
@@ -116,7 +116,7 @@ const M3D = (() => {
         }
         const fmt = M3D_FORMATOS[ext(file.name)];
         if (!fmt) throw new Error("Formato no reconocido. Use GLB, glTF, OBJ, PLY, LAS, LAZ o un ZIP.");
-        if (file.size > M3D_MAX_MB * 1024 * 1024) throw new Error(`Pesa ${(file.size / 1048576).toFixed(0)} MB y el plan gratis permite ${M3D_MAX_MB} MB por archivo. Expórtelo más liviano (ver consejos) o pegue un enlace.`);
+        if (file.size > M3D_MAX_MB * 1024 * 1024) throw new Error(`Pesa ${(file.size / 1048576).toFixed(0)} MB y el plan gratis permite ${M3D_MAX_MB} MB por archivo. Expórtelo con menor tamaño (ver consejos) o pegue un enlace.`);
         const ruta = `${incId}/${id}/${safe(file.name)}`;
         await put(ruta, file, onProgress);
         row = {...row, nombre:nombre || file.name.replace(/\.[^.]*$/, ""), formato:fmt[0], ruta, tamano:file.size};

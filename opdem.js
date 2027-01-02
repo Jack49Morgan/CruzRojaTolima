@@ -15,10 +15,10 @@ const OpDem = (() => {
   // ---------- leer el GeoTIFF y llevarlo a la malla del mapa ----------
   // info: OpUtil.tiffInfo(file). clip: [[s, w], [n, e]] para usar solo una parte (un DEM de todo el Tolima, p. ej.)
   async function prepare(info, {maxPx = 2048, clip = null, onStep} = {}){
-    if (info.bands > 2 && info.bits === 8) throw new Error("Este GeoTIFF parece una foto (ortomosaico en colores), no un modelo de elevación. Use el DSM o DTM (odm_dsm.tif / odm_dtm.tif).");
+    if (info.bands > 2 && info.bits === 8) throw new Error("Este GeoTIFF parece una imagen (ortomosaico en color), no un modelo de elevación. Use el DSM o DTM (odm_dsm.tif / odm_dtm.tif).");
     let [s, w, n, e] = info.ll;
     if (clip) { s = Math.max(s, clip[0][0]); w = Math.max(w, clip[0][1]); n = Math.min(n, clip[1][0]); e = Math.min(e, clip[1][1]);
-      if (s >= n || w >= e) throw new Error("La parte que se ve en el mapa no toca este modelo de elevación."); }
+      if (s >= n || w >= e) throw new Error("La zona visible en el mapa no coincide con este modelo de elevación."); }
     const lat = (s + n) / 2, cosl = Math.cos(lat * rad);
     const X0 = mercX(w), X1 = mercX(e), Y0 = mercY(s), Y1 = mercY(n);
     const nat = info.gsd / cosl;   // metros del mapa por píxel original
@@ -164,14 +164,14 @@ const OpDem = (() => {
   //  capa       another elevation model (before/after flights, or DSM over DTM)
   const BASES = {
     ...VolBase.METODOS,
-    plano:{n:"Plano ajustado al borde", d:"Recomendado para montones y derrumbes sobre una ladera: sigue la inclinación del terreno del borde."},
+    plano:{n:"Plano ajustado al borde", d:"Recomendado para acumulaciones de material y derrumbes sobre una ladera: sigue la inclinación del terreno del borde."},
     triangulo:{n:"Triangulado entre las esquinas", d:"Une con triángulos las alturas de las esquinas que marcó. Útil si el terreno del borde es irregular."},
-    suelo:{n:"Suelo de afuera (automático)", d:"Horizontal, a la altura del suelo justo fuera del borde. Como en el visor 3D; bueno para edificios en terreno plano."},
+    suelo:{n:"Suelo exterior (automático)", d:"Horizontal, a la altura del suelo justo fuera del borde. Igual que en el visor 3D; adecuado para edificios en terreno plano."},
     promedio:{n:"Promedio del borde", d:"Horizontal, a la altura media del borde."},
     bajo:{n:"Punto más bajo del borde", d:"Horizontal, en el punto más bajo del borde."},
-    alto:{n:"Punto más alto del borde", d:"Horizontal, en el punto más alto del borde (útil para huecos y excavaciones)."},
-    cota:{n:"Altura fija escrita a mano", d:"Horizontal, a la altitud (m s. n. m.) que usted escriba."},
-    capa:{n:"Otro modelo de elevación", d:"Compara con otro vuelo (antes y después) o con el terreno (DTM) para medir lo que se movió."},
+    alto:{n:"Punto más alto del borde", d:"Horizontal, en el punto más alto del borde (útil para hundimientos y excavaciones)."},
+    cota:{n:"Altura fija ingresada manualmente", d:"Horizontal, a la altitud (m s. n. m.) que usted escriba."},
+    capa:{n:"Otro modelo de elevación", d:"Compara con otro vuelo (antes y después) o con el terreno (DTM) para medir el material desplazado."},
   };
   // g: grid, pts: [[lat, lon], …], opt: {base, cota, otra (another grid)}
   function volume(g, pts, {base = "triangulate", cota = null, otra = null} = {}){
@@ -202,7 +202,7 @@ const OpDem = (() => {
     else if (base === "bajo") baseFn = flat(Math.min(...zs()));
     else if (base === "alto") baseFn = flat(Math.max(...zs()));
     else if (base === "cota") { if (cota == null || !isFinite(cota)) throw new Error("Escriba la altura de la base."); baseFn = flat(+cota); }
-    else if (base === "capa") { if (!otra) throw new Error("Escoja el otro modelo de elevación.");
+    else if (base === "capa") { if (!otra) throw new Error("Seleccione el otro modelo de elevación.");
       baseFn = (x, y) => { const X = g.X0 + x * g.mpp, Y = g.Y1 - y * g.mpp, ox = (X - otra.X0) / otra.mpp, oy = (otra.Y1 - Y) / otra.mpp; return bilinear(otra.z, otra.w, otra.h, ox - .5, oy - .5); }; }
     else throw new Error("Base desconocida: " + base);
     // cell by cell: height minus base, times the cell's ground area (cells shrink with latitude in the map grid)

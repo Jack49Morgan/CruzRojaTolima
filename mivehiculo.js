@@ -27,7 +27,7 @@
     if (valida(k)) { const prev = st.get();
       st.set(prev?.k === k ? {...prev, n:p.get("n") || prev.n, t:p.get("t") || prev.t || ""}
         : {n:p.get("n") || "Vehículo", k, t:p.get("t") || "", c:0, e:""}); }
-    else if (p.get("k")) aviso = "Este código QR no tiene una clave de vehículo válida. Pida un QR nuevo en el tablero (🚑 Vehículos).";
+    else if (p.get("k")) aviso = "Este código QR no tiene una clave de vehículo válida. Solicite un QR nuevo en el tablero (🚑 Vehículos).";
     history.replaceState(null, "", location.pathname + location.search);
   }
 
@@ -105,7 +105,7 @@
   async function subirFotos(c, clave, id){
     const lista = Object.entries(pre.fotos || {}).flatMap(([key, l]) => l.map(q => [key, q])); if (!lista.length) return "";
     const {data:fk, error} = await c.rpc("predeber_foto_clave", {clave, id});
-    if (error) return /predeber_foto_clave|function|schema cache/i.test(error.message) ? "Las fotos no se subieron: falta correr supabase/predeberes-fotos.sql." : "Las fotos no se subieron: " + error.message;
+    if (error) return /predeber_foto_clave|function|schema cache/i.test(error.message) ? "Las fotos no se subieron: falta ejecutar supabase/predeberes-fotos.sql." : "Las fotos no se subieron: " + error.message;
     let mal = 0;
     for (const [i, [key, q]] of lista.entries()) {
       const {error:e} = await c.storage.from("predeberes").upload(`${id}/${fk}/${key}-${i + 1}.jpg`, q.blob, {contentType:"image/jpeg", upsert:false});
@@ -127,11 +127,11 @@
         : `<div class="mvcond"><input name="nombre" placeholder="Nombre del conductor" value="${esc(p.nombre || "")}" required autocomplete="name">
           <input name="docnum" placeholder="Cédula" inputmode="numeric" value="${esc(p.docnum || "")}" required>
           <input name="cel" placeholder="Celular" inputmode="tel" value="${esc(p.cel || "")}" autocomplete="tel"></div>
-          ${sb() && !IncStore.user() ? `<p class="mvhint">¿Tiene cuenta del equipo? <button type="button" class="mvlink" data-mv="prelogin">Inicie sesión</button> y el nombre y la cédula salen solos de su 👤 Mi perfil.</p><div class="mvlogin"></div>`
-            : sb() ? `<p class="mvhint">Para no escribirlos cada vez, llene nombre y cédula en 👤 Mi perfil (Calendario).</p>`
-            : `<p class="mvhint">Queda guardado en este celular.</p>`}`}
+          ${sb() && !IncStore.user() ? `<p class="mvhint">¿Tiene cuenta del equipo? <button type="button" class="mvlink" data-mv="prelogin">Inicie sesión</button> y el nombre y la cédula se completan automáticamente desde su 👤 Mi perfil.</p><div class="mvlogin"></div>`
+            : sb() ? `<p class="mvhint">Para no escribirlos cada vez, complete su nombre y cédula en 👤 Mi perfil (Calendario).</p>`
+            : `<p class="mvhint">Se guarda en este celular.</p>`}`}
       <p class="mvauto"><label>Municipio <input name="municipio" class="mvmun" value="${esc(pre.municipio || "")}" required></label></p>
-      <p class="mvhint"><b>Todo empieza en ✓ Cumple.</b> Toque solo lo que no cumpla.</p>
+      <p class="mvhint"><b>Todos los ítems inician en ✓ Cumple.</b> Toque solo lo que no cumpla.</p>
       <div class="mvits">${items(info.clase).map(([id, , t]) => { const mal = pre.resp[id] === "mal";
         return `<button type="button" class="mvit${mal ? " mal" : ""}" data-mvit="${id}" aria-pressed="${mal}"><span>${esc(t)}</span><b>${mal ? "✗ No cumple" : "✓ Cumple"}</b></button>${fotoBar(id, !mal)}`; }).join("")}</div>
       <h4>¿Fugas o fallas mecánicas?</h4>
@@ -151,7 +151,7 @@
     const m = st.get();
     if (!m?.k) { host.hidden = true; if (btn) { btn.hidden = !app; btn.textContent = "🚑 Mi vehículo"; }
       if (pidiendo && !aviso) { host.hidden = false; if (!host.querySelector(".mvscan")) host.innerHTML = `<div class="mvhd"><b>🚑 Mi vehículo</b><button type="button" class="btn" data-mv="cerrar">✕</button></div>
-        <p class="mvmsg">Escanee <b>una vez</b> el código QR del vehículo con este botón. La app lo recuerda y al abrirla desde la pantalla de inicio vuelve directo aquí.</p>
+        <p class="mvmsg">Escanee <b>una vez</b> el código QR del vehículo con este botón. La aplicación lo recuerda y, al abrirla desde la pantalla de inicio, muestra directamente este panel.</p>
         <button type="button" class="mvbig go" data-mv="escanear">📷 Escanear el código QR</button><div class="mvscan"></div>`; return; }
       if (aviso) { host.hidden = false; host.innerHTML = `<div class="mvhd"><b>🚑 Mi vehículo</b><button type="button" class="btn" data-mv="cerrar">✕</button></div><p class="mverr">${esc(aviso)}</p>`; }
       return; }
@@ -169,15 +169,15 @@
     const estado = est === "fin" ? `<span class="mvs fin">Recorrido terminado${sv?.fin_en || m.f ? " " + hora(sv?.fin_en || m.f) : ""}</span>`
       : est === "pausa" ? `<span class="mvs pa">⏸ En pausa</span>`
       : on ? `<span class="mvs ok">● Enviando ubicación${sv ? " · " + ult.toLowerCase().replace("último punto ", "") : ""}</span>`
-      : esperando ? `<span class="mvs wa">⏳ No llega la ubicación${ult ? " · " + ult.toLowerCase() : ""}</span>`
+      : esperando ? `<span class="mvs wa">⏳ No se recibe la ubicación${ult ? " · " + ult.toLowerCase() : ""}</span>`
       : `<span class="mvs">Sin conectar${ult ? " · " + ult.toLowerCase() : ""}</span>`;
     const boton = on ? ["ok", "✓ Conectado a OwnTracks"] : esperando ? ["wa", "⏳ Esperando ubicación… tocar otra vez"] : ["", "Conectar a OwnTracks"];
     const activo = on || tocado;                                    // Pausar / Terminar make sense once connecting started
-    const texto = msg || (est === "pausa" ? "El vehículo queda fijo en el mapa. Toque <b>Reiniciar</b> al seguir."
-      : on ? `Este celular envía la ubicación como <b>${esc(m.n)}</b>. <b>Pausar</b> para una parada (almuerzo, atención); <b>Terminar recorrido</b> al dejar el vehículo; <b>Desvincular</b> si este celular ya no lo va a usar.`
+    const texto = msg || (est === "pausa" ? "El vehículo queda fijo en el mapa. Toque <b>Reiniciar</b> al continuar."
+      : on ? `Este celular envía la ubicación como <b>${esc(m.n)}</b>. <b>Pausar</b> para una parada (almuerzo, atención); <b>Terminar recorrido</b> al dejar el vehículo; <b>Desvincular</b> si este celular ya no se usará para el vehículo.`
       : esperando ? `<b>OwnTracks todavía no envía la ubicación.</b> Abra OwnTracks y toque la flecha de publicar (⇧).
           Revise que tenga permiso de ubicación <b>${ios ? "Siempre" : "Permitir todo el tiempo"}</b> y que esté en modo <b>Move</b>.
-          Si sigue igual, toque el botón de arriba otra vez y acepte la configuración.`
+          Si el problema continúa, toque de nuevo el botón superior y acepte la configuración.`
       : `Toque <b>Conectar a OwnTracks</b> para que este celular envíe la ubicación como <b>${esc(m.n)}</b>.`) + (svMsg ? `<br>${svMsg}` : "");
     const abierto = pre.abierto ? host.querySelector("[data-mvform]") : null;
     host.innerHTML = `
@@ -198,12 +198,12 @@
         <li>En OwnTracks abra ${ios ? "⚙️ <b>Settings</b>" : "☰ <b>Preferences</b>"} → <b>Remote Control</b> y active <b>Allow external configuration</b> (confirme el aviso).</li>
         <li>Vuelva aquí, toque <b>Conectar a OwnTracks</b> y elija <b>Abrir</b>. Si pregunta, acepte la configuración (<b>Import</b>).</li>
         <li>Dé permiso de ubicación <b>${ios ? "Siempre" : "Permitir todo el tiempo"}</b>${ios ? " con Ubicación exacta" : " y desactive el ahorro de batería para OwnTracks"}.</li>
-        <li>En OwnTracks toque la flecha de publicar (⇧) una vez. Aquí el botón se pone verde cuando llega la ubicación.</li></ol></details>
-      ${!app && ios ? `<details class="mvd"><summary>¿Tiene la app en la pantalla de inicio?</summary><p>El iPhone abre los QR en Safari, no en la app.
-        Abra la app, toque <b>🚑 Mi vehículo</b> arriba y <b>📷 Escanear el código QR</b> de ${esc(m.n)}: desde ahí la app lo recuerda y abre directo en este panel.</p></details>` : ""}
+        <li>En OwnTracks toque la flecha de publicar (⇧) una vez. El botón de esta página cambia a verde cuando se recibe la ubicación.</li></ol></details>
+      ${!app && ios ? `<details class="mvd"><summary>¿Tiene la aplicación en la pantalla de inicio?</summary><p>El iPhone abre los QR en Safari, no en la aplicación.
+        Abra la aplicación, toque <b>🚑 Mi vehículo</b> arriba y <b>📷 Escanear el código QR</b> de ${esc(m.n)}: así la aplicación lo recuerda y abre directamente en este panel.</p></details>` : ""}
       <details class="mvd"><summary>Cambiar de vehículo</summary><p>${app ? `<button type="button" class="btn" data-mv="escanear">📷 Escanear el código QR</button> del otro vehículo` : "Escanee el código QR del otro vehículo"} y toque <b>Conectar a OwnTracks</b>.
         <button type="button" class="btn" data-mv="olvidar">Quitar ${esc(m.n)} de este celular</button></p></details>
-      <details class="mvd"><summary>Configurar a mano</summary><p>Modo <b>HTTP</b>, URL:<br><code>${esc(url)}</code><br>
+      <details class="mvd"><summary>Configuración manual</summary><p>Modo <b>HTTP</b>, URL:<br><code>${esc(url)}</code><br>
         <button type="button" class="btn" data-mv="copiar">Copiar URL</button><br>TrackerID: <b>${esc(tid)}</b>, seguimiento en <b>Move</b>.</p></details>`;
     const box = host.querySelector("#mvpre");
     if (abierto) box.append(abierto); else box.innerHTML = predHtml();
@@ -216,7 +216,7 @@
     try {
       const r = await fetch(config(m).url + "&estado=1", {cache:"no-store"});
       const d = await r.json().catch(() => null);
-      if (r.status === 403) { sv = null; svMsg = `<span class="mverr">El tablero no reconoce este vehículo (¿lo eliminaron?). Escanee su código QR otra vez.</span>`; }
+      if (r.status === 403) { sv = null; svMsg = `<span class="mverr">El tablero no reconoce este vehículo (es posible que se haya eliminado). Escanee su código QR otra vez.</span>`; }
       else if (d?.ahora) { sv = {ultimo:d.ultimo ? +new Date(d.ultimo) : null, estado:d.estado || null, fin_en:d.fin_en, skew:Date.now() - +new Date(d.ahora)}; svMsg = "";
         // the server's word wins over what was tapped here (e.g. the trip was ended from the map)
         if (sv.estado === "fin" && m.c) st.set({...m, c:0, e:"fin"}); }
@@ -265,7 +265,7 @@
     const {data, error} = await c.rpc("guardar_predeber", {clave:m.k, respuestas:resp, observaciones:obs || null,
       conductor:p.nombre || null, doctipo:p.doctipo || "C.C.", docnum:p.docnum || null, cel:p.cel || null,
       municipio:mun || null, fugas:pre.fugas, fugas_desc:pre.fugas ? fdesc : null, apto:pre.apto});
-    if (error) { bt.disabled = false; out.innerHTML = `<span class="mverr">No se pudo guardar: ${esc(/guardar_predeber|function|schema cache/i.test(error.message) ? "falta correr supabase/predeberes.sql" : error.message)}</span>`; return; }
+    if (error) { bt.disabled = false; out.innerHTML = `<span class="mverr">No se pudo guardar: ${esc(/guardar_predeber|function|schema cache/i.test(error.message) ? "falta ejecutar supabase/predeberes.sql" : error.message)}</span>`; return; }
     if (fotosN()) out.textContent = "Subiendo fotos…";
     const fotoErr = await subirFotos(c, m.k, data.id).catch(x => "Las fotos no se subieron: " + x.message);
     try { localStorage.setItem("crt-municipio", mun); localStorage.setItem(PKEY, JSON.stringify({...perfilLocal(), ...Object.fromEntries(Object.entries(p).filter(([k, v]) => v && ["nombre", "doctipo", "docnum", "cel"].includes(k)))})); } catch {}
@@ -330,17 +330,17 @@
       } else if (acc === "pausa") {
         el.disabled = true; msg("Pausando…");
         try { await post("&pausa=1" + pos(await aqui())); st.set({...m, e:"pausa"}); if (sv) sv.estado = "pausa";
-          fijar("<b>⏸ En pausa.</b> El vehículo queda fijo en el mapa y el día no se cierra. Toque <b>Reiniciar</b> al seguir."); }
+          fijar("<b>⏸ En pausa.</b> El vehículo queda fijo en el mapa y la jornada no se cierra. Toque <b>Reiniciar</b> al continuar."); }
         catch (x) { fijar(err("No se pudo pausar", x)); }
       } else if (acc === "reiniciar") {
         el.disabled = true; msg("Reiniciando…");
         try { await post("&reanudar=1"); st.set({...m, e:""}); if (sv) sv.estado = null; fijar("<b>▶ En marcha.</b> El mapa vuelve a seguir al vehículo."); revisar(); }
         catch (x) { fijar(err("No se pudo reiniciar", x)); }
       } else if (acc === "fin") {
-        el.disabled = true; msg("Tomando la ubicación del vehículo…");
+        el.disabled = true; msg("Obteniendo la ubicación del vehículo…");
         let txt = "<b>Listo, recorrido terminado.</b> Si OwnTracks pregunta, acepte la configuración. Para salir otra vez toque <b>Conectar a OwnTracks</b>.";
         try { const c = await aqui(); msg("Terminando…"); await post("&fin=1" + pos(c)); }
-        catch (x) { txt = err("No se pudo avisar al tablero", x) + " Igual se detiene el envío."; }
+        catch (x) { txt = err("No se pudo notificar al tablero", x) + " El envío se detiene de todos modos."; }
         st.set({...m, c:0, e:"fin", f:Date.now()}); if (sv) { sv.estado = "fin"; sv.fin_en = new Date(Date.now() - sv.skew).toISOString(); } fijar(txt);
         location.href = config(m).quiet;   // OwnTracks opens and switches to Quiet
       }
@@ -361,7 +361,7 @@
     box.innerHTML = `<video playsinline muted></video><p class="mvhint">Apunte al código QR del vehículo.</p><button type="button" class="btn" data-mv="cerrarscan">Cancelar</button>`;
     const vid = box.querySelector("video"), out = box.querySelector("p");
     try { cam = await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}, audio:false}); }
-    catch { out.textContent = "No se pudo abrir la cámara. Dé permiso de cámara a esta app (Ajustes) e intente otra vez."; return; }
+    catch { out.textContent = "No se pudo abrir la cámara. Permita el acceso a la cámara para esta aplicación (Ajustes) e intente de nuevo."; return; }
     vid.srcObject = cam; await vid.play().catch(() => {});
     let det = null;
     try { if ("BarcodeDetector" in window && (await BarcodeDetector.getSupportedFormats()).includes("qr_code")) det = new BarcodeDetector({formats:["qr_code"]}); } catch {}

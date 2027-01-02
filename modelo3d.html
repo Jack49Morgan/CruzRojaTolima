@@ -131,14 +131,14 @@ header .btn{background:rgba(255,255,255,.15);border-color:rgba(255,255,255,.5);c
     <div id="labels"></div>
     <div id="tools">
       <button class="btn on" data-tool="nav" title="Girar, mover y acercar">🖐️ Navegar</button>
-      <button class="btn" data-tool="nota" title="Poner una nota en un punto">📍 Nota</button>
+      <button class="btn" data-tool="nota" title="Agregar una nota en un punto">📍 Nota</button>
       <button class="btn" data-tool="distancia" title="Distancia entre dos puntos">📏 Distancia</button>
       <button class="btn" data-tool="altura" title="Diferencia de altura entre dos puntos">↕️ Altura</button>
       <button class="btn" data-tool="area" title="Área en planta de un polígono">⬠ Área</button>
       <button class="btn" data-tool="ruta" title="Dibujar un recorrido (acceso, evacuación) y medir su largo">〰️ Ruta</button>
       <button class="btn" data-tool="volumen" title="Volumen de escombro o de hundimiento dentro de un polígono">📦 Volumen</button>
       <span class="sep"></span>
-      <button class="btn" data-tool="corte" title="Cortar el modelo por altura para ver adentro">✂️ Corte</button>
+      <button class="btn" data-tool="corte" title="Cortar el modelo por altura para ver el interior">✂️ Corte</button>
       <button class="btn" data-tool="escala" title="Corregir la escala con una medida conocida">📐 Escala</button>
     </div>
     <div id="viewbtns">
@@ -191,10 +191,10 @@ const ICON = {nota:"📍", distancia:"📏", altura:"↕️", area:"⬠", ruta:"
 const MULTI = {area:3, ruta:2, volumen:3};   // tools that take several taps, and how many before "Terminar"
 const COLORS = ["#c8102e", "#f39c12", "#2f8f6b", "#1f6fb2", "#ffffff"];
 const TIPS = {
-  nav:"", corte:"Mueva la barra de arriba para cortar el modelo por altura.", nota:"Toque el punto del modelo donde va la nota.",
+  nav:"", corte:"Mueva la barra de arriba para cortar el modelo por altura.", nota:"Toque el punto del modelo donde se ubicará la nota.",
   distancia:"Toque el primer punto y luego el segundo.", altura:"Toque el punto de abajo y luego el de arriba (o al revés).",
-  area:"Toque las esquinas del área. Pulse Terminar cuando acabe.", ruta:"Toque los puntos del recorrido en orden (acceso, evacuación). Pulse Terminar cuando acabe.",
-  volumen:"Toque alrededor del edificio, montón de escombro o hueco, sobre el suelo. La base sale de los puntos que marque. Pulse Terminar o haga clic derecho para calcular.", escala:"Toque los dos extremos de algo cuya medida real conoce (una puerta, un carro, una cancha).",
+  area:"Toque las esquinas del área. Pulse Terminar al finalizar.", ruta:"Toque los puntos del recorrido en orden (acceso, evacuación). Pulse Terminar al finalizar.",
+  volumen:"Toque alrededor del edificio, acumulación de escombros o cavidad, sobre el suelo. La base se calcula con los puntos que marque. Pulse Terminar o haga clic derecho para calcular.", escala:"Toque los dos extremos de algo cuya medida real conoce (una puerta, un vehículo, una cancha).",
 };
 
 let modelo = null, ajustes = {}, notas = [], canEdit = false, selId = null, showMarks = true;
@@ -208,7 +208,7 @@ async function start(){
   if (!IncStore.remote) return fail("Los modelos 3D necesitan la conexión con Supabase.");
   if (token) {   // shared link: anyone can look; only the team can change anything
     try { shared = await M3D.shared(token); } catch (e) { return fail("No se pudo abrir el enlace: " + e.message); }
-    if (!shared) return fail("Este enlace ya venció o fue quitado. Pida uno nuevo a la Cruz Roja.");
+    if (!shared) return fail("Este enlace venció o fue eliminado. Solicite uno nuevo a la Cruz Roja.");
     id = shared.modelo.id;
   }
   if (!IncStore.user() && !shared) {
@@ -239,7 +239,7 @@ async function start(){
   M3D.onNotes(id, async () => { const keep = notas.filter(n => n.local); notas = [...await M3D.notes(id).catch(() => notas.filter(n => !n.local)), ...keep]; drawMarks(); });
 }
 $("#loginbtn").onclick = () => { $("#stage").hidden = true; $("#authbox").hidden = false;
-  incLoginBox($("#authbox"), () => location.reload(), "Entre con su cuenta del equipo para agregar notas y medidas a este modelo."); };
+  incLoginBox($("#authbox"), () => location.reload(), "Inicie sesión con su cuenta del equipo para agregar notas y medidas a este modelo."); };
 $("#namebtn").onclick = () => incAskHandle(() => { $("#namebtn").textContent = "👤 " + IncStore.handle(); });
 function fail(msg){
   $("#over").hidden = false; $("#ldt").textContent = "No se pudo abrir";
@@ -374,7 +374,7 @@ async function zipObject(u8){
   if (objs.length) {   // DJI Terra and others export the model in tiles: one .obj per tile folder
     const g = new THREE.Group(), mtl = new MTLLoader(mg);
     for (let i = 0; i < objs.length; i++) {
-      prog(`Armando el modelo (${i + 1} de ${objs.length})…`, (i + 1) / objs.length);
+      prog(`Generando el modelo (${i + 1} de ${objs.length})…`, (i + 1) / objs.length);
       const text = new TextDecoder().decode(files[objs[i]]), dir = objs[i].includes("/") ? objs[i].slice(0, objs[i].lastIndexOf("/") + 1) : "";
       const ol = new OBJLoader(mg), lib = (text.match(/^mtllib\s+(.+)$/m) || [])[1]?.trim();
       const mf = lib && (files[dir + lib] || files[lib] || files[names.find(n => n.toLowerCase().endsWith("/" + lib.toLowerCase())) || ""]);
@@ -509,7 +509,7 @@ async function importAdiat(file){
     return {name, lon:c[0], lat:c[1]};
   }).filter(m => Number.isFinite(m.lat) && Number.isFinite(m.lon));
   if (!marks.length) throw new Error("El KML no tiene puntos.");
-  if (!georef || ajustes.arriba !== "z") throw new Error("Este modelo no trae coordenadas (los de ODM sí), así que no se pueden ubicar los hallazgos.");
+  if (!georef || ajustes.arriba !== "z") throw new Error("Este modelo no incluye coordenadas (los de ODM sí), así que no se pueden ubicar los hallazgos.");
   let ok = 0, out = 0, dup = 0;
   const have = new Set(notas.map(n => n.texto));
   for (const m of marks) {
@@ -703,13 +703,13 @@ function finishArea(){
 // Same idea as the volume tool of OpenDroneMap / WebODM and of the operations planner (opdem.js): cell by cell, height minus
 // base, times the cell's area; what is above the base is cut (rubble, a pile), what is below is fill (a hole, what slid away).
 const BASES = {...Object.fromEntries(Object.entries(VolBase.METODOS).map(([k, m]) => [k, m.n])),   // the six of WebODM (volumen-base.js)
-  suelo:"Suelo de afuera (automático)", modelo:"Otro modelo 3D del evento",   // two more of this board
+  suelo:"Suelo exterior (automático)", modelo:"Otro modelo 3D del evento",   // two more of this board
   // only in measurements saved before December 2026:
   plano:"Plano ajustado al borde", bordes:"Plano por los puntos marcados", triangulo:"Triangulado entre los puntos marcados", promedio:"Horizontal, promedio del borde",
   bajo:"Horizontal en el punto marcado más bajo", alto:"Horizontal en el punto marcado más alto", manual:"Altura escrita a mano"};
 const BASE_HELP = {...Object.fromEntries(Object.entries(VolBase.METODOS).map(([k, m]) => [k, m.d])),
-  suelo:"Horizontal, a la altura del terreno justo afuera del borde. Para edificios, aunque haya marcado sobre el techo.",
-  modelo:"Compara dos vuelos (antes y después) para medir lo que se cayó, se depositó o se retiró."};
+  suelo:"Horizontal, a la altura del terreno inmediatamente exterior al borde. Para edificios, aunque haya marcado sobre el techo.",
+  modelo:"Compara dos vuelos (antes y después) para medir el material desprendido, depositado o retirado."};
 // altitude of a height of the scene: metres above sea level when the model has coordinates (ODM), else above the model's own zero
 const conAlt = () => !!georef && ajustes.arriba === "z";
 const cotaDe = y => { const p = content.worldToLocal(new THREE.Vector3(0, y, 0)); return (ajustes.arriba === "z" ? p.z : p.y) * scale() + (conAlt() ? georef.z : 0); };
@@ -847,7 +847,7 @@ async function otrosModelos(){
   return otrosLista;
 }
 function cargarOtro(m, onStep){
-  if (!georef || ajustes.arriba !== "z") return Promise.reject(new Error("Este modelo no trae coordenadas (los de ODM/WebODM sí), así que no se puede alinear con otro."));
+  if (!georef || ajustes.arriba !== "z") return Promise.reject(new Error("Este modelo no incluye coordenadas (los de ODM/WebODM sí), así que no se puede alinear con otro."));
   return otrosP[m.id] ??= (async () => {
     onStep?.(`Descargando "${m.nombre}"${m.tamano ? ` (${(m.tamano / 1048576).toFixed(0)} MB)` : ""}…`);
     const r = await fetch(await M3D.fileUrl(m)); if (!r.ok) throw new Error("No se pudo descargar el otro modelo (" + r.status + ").");
@@ -855,7 +855,7 @@ function cargarOtro(m, onStep){
     onStep?.("Preparando el otro modelo…");
     const keep = georef, keepPm = pointMat, keepUp = ajustes.arriba; georef = null; let obj, g2;
     try { obj = await parseAny(u8, sniff(u8, m.ruta || m.enlace || m.nombre), m.ruta || m.nombre); } finally { g2 = georef; georef = keep; pointMat = keepPm; ajustes.arriba = keepUp; }
-    if (!g2) throw new Error(`"${m.nombre}" no trae coordenadas (exporte los dos modelos desde ODM/WebODM).`);
+    if (!g2) throw new Error(`"${m.nombre}" no incluye coordenadas (exporte los dos modelos desde ODM/WebODM).`);
     // only the shape is needed: drop the textures to spare memory
     const plain = new THREE.MeshBasicMaterial({color:0x8899ff, side:THREE.DoubleSide});
     obj.traverse(o => { if (!o.isMesh) return; (Array.isArray(o.material) ? o.material : [o.material]).forEach(mt => { mt.map?.dispose(); mt.dispose(); }); o.material = plain; });
@@ -970,9 +970,9 @@ function panelVolumen(n){
 }
 function askScale(a, b){
   const d = W(a).distanceTo(W(b));
-  dialog(`<b>📐 Corregir la escala</b><div class="muted">El modelo dice <b>${fmtM(d * scale())}</b> entre esos dos puntos. ¿Cuánto mide en la realidad?</div>
+  dialog(`<b>📐 Corregir la escala</b><div class="muted">El modelo indica <b>${fmtM(d * scale())}</b> entre esos dos puntos. ¿Cuánto mide en la realidad?</div>
     <label class="row">Medida real <input type="number" name="m" step="0.01" min="0.01" inputmode="decimal" style="width:120px"> m</label>
-    <div class="muted">Los modelos de DJI Terra, Pix4D o WebODM ya vienen en metros; use esto solo si las medidas no cuadran.</div>
+    <div class="muted">Los modelos de DJI Terra, Pix4D o WebODM ya vienen en metros; use esta opción solo si las medidas no coinciden.</div>
     ${ajustes.escala && ajustes.escala !== 1 ? `<button type="button" class="btn sm" data-reset>Volver a la escala original</button>` : ""}`,
     fm => { const m = +String(fm.m.value).replace(",", "."); if (!(m > 0)) return false; ajustes.escala = m / d; saveAjustes(); });
   const r = document.querySelector("[data-reset]"); if (r) r.onclick = () => { ajustes.escala = 1; saveAjustes(); document.querySelector("#dlg").remove(); setTool("nav"); };
@@ -1055,7 +1055,7 @@ function select(nid, fly){
 const when = t => new Date(t).toLocaleString("es-CO", {day:"numeric", month:"short", hour:"numeric", minute:"2-digit"});
 function renderList(){
   const ul = $("#list");
-  if (!notas.length) { ul.innerHTML = `<li class="empty" style="display:block;cursor:default">Todavía no hay marcas. Use 📍 Nota para señalar un punto (entrada, riesgo, posible víctima) o 📏 para medir. Todo queda guardado en el evento y lo ve el resto del equipo.</li>`; return; }
+  if (!notas.length) { ul.innerHTML = `<li class="empty" style="display:block;cursor:default">Todavía no hay marcas. Use 📍 Nota para señalar un punto (entrada, riesgo, posible víctima) o 📏 para medir. Todo queda guardado en el evento y es visible para el resto del equipo.</li>`; return; }
   ul.innerHTML = notas.map(n => `<li data-id="${esc(n.id)}" class="${n.id === selId ? "sel" : ""}">
     <span class="ic" style="color:${esc(n.color || "")}">${ICON[n.tipo] || "•"}</span>
     <span><span class="tx">${esc(n.texto || {distancia:"Distancia", altura:"Altura", area:"Área", ruta:"Ruta", volumen:"Volumen"}[n.tipo] || "")}</span>${n.tipo !== "nota" ? `<br><span class="va">${valueText(n)}</span>` : ""}</span>
@@ -1065,7 +1065,7 @@ function renderList(){
   ul.querySelectorAll("[data-rm]").forEach(b => b.onclick = async () => {
     const n = notas.find(x => x.id === b.dataset.rm); if (!n) return;
     if (n.local) { notas = notas.filter(x => x !== n); return drawMarks(); }
-    if (!confirm("¿Borrar esta marca para todo el equipo?")) return;
+    if (!confirm("¿Eliminar esta marca para todo el equipo?")) return;
     notas = notas.filter(x => x !== n); drawMarks();
     try { await M3D.removeNote(n.id); } catch (e) { notas.push(n); drawMarks(); alert("No se pudo borrar: " + e.message); } });
   ul.querySelectorAll("[data-ed]").forEach(b => b.onclick = () => { const n = notas.find(x => x.id === b.dataset.ed); if (n) n.tipo === "nota" ? askNote(null, n) : n.tipo === "volumen" ? (selId = n.id, drawMarks(), panelVolumen(n)) : askLabel(n); });
@@ -1078,7 +1078,7 @@ function infoBox(){
   const pts = modelObjs.find(m => m.userData.cloud);
   const s = bbox.getSize(new THREE.Vector3()).multiplyScalar(scale());
   const cg = georef && geoOf([0, 0, 0]);
-  $("#info").innerHTML = `${cg ? `<div>Ubicación: ${geoLink(cg)} <span title="Coordenadas UTM 18 N que trae el modelo de ODM">(UTM 18 N)</span></div>` : ""}<div>Tamaño del modelo: <b>${fmtM(s.x)} × ${fmtM(s.z)}</b>, alto <b>${fmtM(s.y)}</b>${scale() !== 1 ? " (escala corregida)" : ""}</div>
+  $("#info").innerHTML = `${cg ? `<div>Ubicación: ${geoLink(cg)} <span title="Coordenadas UTM 18 N que incluye el modelo de ODM">(UTM 18 N)</span></div>` : ""}<div>Tamaño del modelo: <b>${fmtM(s.x)} × ${fmtM(s.z)}</b>, alto <b>${fmtM(s.y)}</b>${scale() !== 1 ? " (escala corregida)" : ""}</div>
     ${pts ? `<div>${pts.userData.shown < pts.userData.count ? `Mostrando ${nf(pts.userData.shown / 1e6, 1)} de ${nf(pts.userData.count / 1e6, 1)} millones de puntos.` : `${nf((pts.userData.count || pts.geometry.attributes.position.count) / 1e6, 1)} millones de puntos.`}
       <label class="row" style="margin-top:4px">Tamaño de punto <input type="range" id="psize" min="1" max="8" step="0.5" value="${pointMat.size}"></label></div>` : ""}
     <div class="row"><button class="btn sm" id="flip" title="Si el modelo aparece acostado">🔄 Girar (eje vertical: ${ajustes.arriba.toUpperCase()})</button>${canEdit ? `<button class="btn sm" id="savev" title="Esta vista será la que vean todos al abrir">📌 Guardar vista inicial</button>` : ""}</div>
@@ -1101,7 +1101,7 @@ function infoBox(){
 // ---------- 🔗 links to share this model, read-only, with people who have no account ----------
 $("#vshare").onclick = async () => {
   const f = dialog(`<b>🔗 Compartir este modelo</b>
-    <div class="muted">Quien tenga el enlace ve el modelo y sus marcas, sin cuenta y sin poder cambiar nada. Puede quitarlo cuando quiera.</div>
+    <div class="muted">Quien tenga el enlace podrá ver el modelo y sus marcas, sin cuenta y sin modificar nada. Puede eliminarlo en cualquier momento.</div>
     <label class="row">Vence en <select name="d" style="font:inherit;padding:6px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--fg)">
       <option value="1">1 día</option><option value="7" selected>7 días</option><option value="30">30 días</option><option value="0">No vence</option></select></label>
     <div id="lnks" class="muted">Cargando enlaces…</div>`, fm => { makeLink(+fm.d.value); return false; });
@@ -1112,7 +1112,7 @@ async function drawLinks(fresh){
   const box = document.querySelector("#lnks"); if (!box) return;
   let rows = [];
   try { rows = await M3D.links(id); }
-  catch (e) { box.innerHTML = /relation|does not exist|schema cache/i.test(e.message) ? `<span class="bad">Falta activar los enlaces: corra supabase/modelos3d-compartir.sql en Supabase.</span>` : `<span class="bad">${esc(e.message)}</span>`; return; }
+  catch (e) { box.innerHTML = /relation|does not exist|schema cache/i.test(e.message) ? `<span class="bad">Falta activar los enlaces: ejecute supabase/modelos3d-compartir.sql en Supabase.</span>` : `<span class="bad">${esc(e.message)}</span>`; return; }
   const live = rows.filter(r => !r.vence || new Date(r.vence) > new Date());
   box.innerHTML = live.length ? live.map(r => { const u = M3D.shareUrl(r.token);
     return `<div style="border:1px solid var(--line);border-radius:8px;padding:8px;margin-top:6px;display:grid;gap:6px${r.token === fresh ? ";outline:2px solid var(--ok)" : ""}">
@@ -1127,7 +1127,7 @@ async function drawLinks(fresh){
 }
 async function makeLink(dias){
   try { const r = await M3D.addLink(id, dias); drawLinks(r.token); }
-  catch (e) { const box = document.querySelector("#lnks"); if (box) box.innerHTML = `<span class="bad">${/relation|does not exist|schema cache/i.test(e.message) ? "Falta activar los enlaces: corra supabase/modelos3d-compartir.sql en Supabase." : esc(e.message)}</span>`; }
+  catch (e) { const box = document.querySelector("#lnks"); if (box) box.innerHTML = `<span class="bad">${/relation|does not exist|schema cache/i.test(e.message) ? "Falta activar los enlaces: ejecute supabase/modelos3d-compartir.sql en Supabase." : esc(e.message)}</span>`; }
 }
 
 // ---------- 📷 picture of this view with the marks, for reports and WhatsApp ----------
@@ -1157,7 +1157,7 @@ $("#vshot").onclick = async () => {
     const name = `${modelo.nombre}`.replace(/[\\/:*?"<>|]+/g, " ").trim() + ".jpg", file = new File([blob], name, {type:"image/jpeg"});
     if (MOBILE && navigator.canShare?.({files:[file]})) { try { await navigator.share({files:[file], title:modelo.nombre}); return; } catch (e) { if (e.name === "AbortError") return; } }
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-  } catch (e) { alert("No se pudo hacer la imagen: " + e.message); }
+  } catch (e) { alert("No se pudo generar la imagen: " + e.message); }
   finally { b.disabled = false; dirty = true; }
 };
 

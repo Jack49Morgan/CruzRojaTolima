@@ -74,7 +74,7 @@ body.noche .btn{background:#2a3350;color:#e8ecf4;border-color:#46507a}
   <div class="row">📅 <select id="mes" class="btn" title="Mes: los árboles florecen en su temporada (aproximada)"><option value="">Este mes</option></select><span id="t_flor" class="sub" style="margin:0"></span></div>
   <div class="row" id="t_clima">Clima: consultando…</div>
   <div class="row">
-    <button class="btn" id="b_lluvia" title="Ver cómo se vería con lluvia fuerte">🌧️ Simular lluvia</button>
+    <button class="btn" id="b_lluvia" title="Simular lluvia fuerte">🌧️ Simular lluvia</button>
     <button class="btn" id="b_giro" title="Girar la cámara despacio">🔄 Girar</button>
     <button class="btn on" id="b_ts" title="Desenfoque arriba y abajo: la ciudad se ve como una maqueta">📷 Miniatura</button>
     <button class="btn" id="b_suelo" title="Suelo: maqueta pintada, ortofoto 2025 de la Alcaldía o mapa OSM">📷 Suelo: foto</button>
@@ -359,13 +359,13 @@ async function buscarDir(){
   CALLES ??= (await fetch(DAT + "calles.json?v=" + VER).then(r => r.json())).features;
   const lineas = nombre => CALLES.filter(f => f.properties.n.toLowerCase() === nombre.toLowerCase()).flatMap(f => f.geometry.type === "MultiLineString" ? f.geometry.coordinates : [f.geometry.coordinates]);
   const nom = `${q.tipo} ${q.n}`, A = lineas(nom);
-  if (!A.length) { out.textContent = `No encontré la ${nom} en la nomenclatura vial de la Alcaldía.`; return; }
+  if (!A.length) { out.textContent = `No se encontró la ${nom} en la nomenclatura vial de la Alcaldía.`; return; }
   m.setFilter("dir-linea", ["==", ["get", "n"], nom]); m.setLayoutProperty("dir-linea", "visibility", "visible");
   let punto = null, txt = nom;
   if (q.cruce) {
     const otros = q.tipo === "Calle" ? ["Carrera", "Transversal", "Diagonal", "Avenida"] : q.tipo === "Carrera" ? ["Calle", "Diagonal", "Transversal", "Avenida"] : ["Calle", "Carrera", "Diagonal", "Transversal"];
     for (const t of otros) { punto = cercanos(A, lineas(`${t} ${q.cruce}`)); if (punto) { txt = `${nom} con ${t} ${q.cruce}`; break; } }
-    if (!punto) out.textContent = `La ${nom} no cruza la ${q.cruce} en el mapa; le muestro la calle completa.`;
+    if (!punto) out.textContent = `La ${nom} no cruza la ${q.cruce} en el mapa; se muestra la calle completa.`;
   }
   if (punto) {
     marca?.remove(); marca = new maplibregl.Marker({color:"#c8102e"}).setLngLat(punto).addTo(m);

@@ -267,7 +267,7 @@ const VueloCalc = (() => {
   // [{k:"mal"|"ojo"|"ok", t, i?: waypoint to look at}]
   function revisar(v, P, T, viento){
     const A = [], W = v.wps, mal = (t, i) => A.push({k:"mal", t, i}), ojo = (t, i) => A.push({k:"ojo", t, i});
-    if (!v.desp) mal("Falta el punto de despegue. Las alturas del archivo se cuentan desde ahí.");
+    if (!v.desp) mal("Falta el punto de despegue. Las alturas del archivo se miden desde ese punto.");
     if (W.length < 2) { mal("Una misión necesita al menos 2 puntos."); return A; }
     const Q = P?.Q.filter(q => q.agl != null) || [], hs = W.map(w => rel(v, w)), hmax = Math.max(...hs, ...(P?.Q.map(q => q.h) || [])), hmin = Math.min(...hs);
     if (Q.length) { const lo = Q.reduce((m, q) => q.agl < m.agl ? q : m), hi = Q.reduce((m, q) => q.agl > m.agl ? q : m);
@@ -275,20 +275,20 @@ const VueloCalc = (() => {
       else if (lo.agl < v.cfg.min) mal(`Pasa a solo ${m0(lo.agl)} del suelo cerca del punto ${lo.i + 1}. Usted pidió mínimo ${v.cfg.min} m.`, lo.i);
       if (hi.agl > LEY.alto + 3) ojo(`Llega a ${m0(hi.agl)} sobre el suelo cerca del punto ${hi.i + 1}. El límite usual en Colombia es ${LEY.alto} m.`, hi.i); }
     const falta = !P?.Q.length || Q.length < P.Q.length;
-    if (falta && v.desp) ojo(`No hay datos del terreno en ${Q.length ? "parte de la ruta" : "la ruta"}: no se pudo revisar la altura sobre el suelo.`);
-    if (P?.ida != null && v.dz != null && hs[0] + v.dz - P.ida < Math.min(v.cfg.min, W[0].h)) mal(`Entre el despegue y el punto 1 pasa a ${m0(hs[0] + v.dz - P.ida)} del suelo. Suba el punto 1 o cambie el despegue.`, 0);
-    if (hmin < 0) ojo(`Hay puntos más bajos que el despegue (${m0(hmin)}). No está confirmado que DJI Fly los acepte: mejor despegue desde más abajo.`, hs.indexOf(hmin));
+    if (falta && v.desp) ojo(`No hay datos del terreno en ${Q.length ? "parte de la ruta" : "la ruta"}: no se pudo verificar la altura sobre el suelo.`);
+    if (P?.ida != null && v.dz != null && hs[0] + v.dz - P.ida < Math.min(v.cfg.min, W[0].h)) mal(`Entre el despegue y el punto 1 pasa a ${m0(hs[0] + v.dz - P.ida)} del suelo. Aumente la altura del punto 1 o cambie el despegue.`, 0);
+    if (hmin < 0) ojo(`Hay puntos más bajos que el despegue (${m0(hmin)}). No está confirmado que DJI Fly los acepte: es preferible despegar desde un punto más bajo.`, hs.indexOf(hmin));
     if (v.desp) { const ds = W.map(w => dist(v.desp, w.p)), dm = Math.max(...ds); if (dm > LEY.lejos) ojo(`El punto más lejano queda a ${m0(dm)} del despegue. El límite a la vista del piloto es ${LEY.lejos} m.`, ds.indexOf(dm)); }
     const cerca = AERO.map(([n, a, b]) => [n, Math.min(...W.filter((_, i) => i % Math.ceil(W.length / 40) === 0).map(w => dist(w.p, [a, b])))]).filter(x => x[1] < LEY.aero).sort((a, b) => a[1] - b[1])[0];
     if (cerca) mal(`Está a ${(cerca[1] / 1000).toFixed(1).replace(".", ",")} km del aeródromo ${cerca[0]}. A menos de 9 km se necesita permiso de la Aerocivil, o coordinar con el PMU en una emergencia.`);
     const vmax = Math.max(...W.map((_, i) => velDe(v, i))); if (vmax > DRON.velMax) ojo(`Hay tramos a ${vmax} m/s. El Mini 4 Pro llega a ${DRON.velMax} m/s en modo normal.`);
-    const junto = W.findIndex((w, i) => i && dist(w.p, W[i - 1].p) < .5 && Math.abs(hs[i] - hs[i - 1]) < .5); if (junto > 0) ojo(`Los puntos ${junto} y ${junto + 1} están uno encima del otro. Borre uno.`, junto);
+    const junto = W.findIndex((w, i) => i && dist(w.p, W[i - 1].p) < .5 && Math.abs(hs[i] - hs[i - 1]) < .5); if (junto > 0) ojo(`Los puntos ${junto} y ${junto + 1} están superpuestos. Elimine uno.`, junto);
     // the heading turns evenly between points: towards a point of interest it can drift in the middle of a long leg
     for (let i = 0; i + 1 < W.length; i++) { const a = poiDe(v, W[i]), b = poiDe(v, W[i + 1]); if (!a || a !== b || !(W[i].poi || v.cfg.rumbo === "poi")) continue;
-      const m = [(W[i].p[0] + W[i + 1].p[0]) / 2, (W[i].p[1] + W[i + 1].p[1]) / 2], e = Math.abs(n180(entre(rumboEn(v, i), rumboEn(v, i + 1), .5) - rumbo(m, a.p))); if (e > 15) { ojo(`Entre los puntos ${i + 1} y ${i + 2} la cámara se desvía ${Math.round(e)}° del punto de interés. Agregue un punto en la mitad.`, i); break; } }
-    if (viento) { const g = Math.max(viento.r || 0, viento.v || 0); if (g > DRON.viento) mal(`Ráfagas de ${g.toFixed(0)} m/s ahora. El Mini 4 Pro resiste hasta 10,7 m/s.`); else if (g > 7) ojo(`Ráfagas de ${g.toFixed(0)} m/s ahora. Gasta más batería; el límite del dron es 10,7 m/s.`); if (viento.l > 0) mal("El pronóstico marca lluvia ahora. El Mini 4 Pro no es resistente al agua."); }
+      const m = [(W[i].p[0] + W[i + 1].p[0]) / 2, (W[i].p[1] + W[i + 1].p[1]) / 2], e = Math.abs(n180(entre(rumboEn(v, i), rumboEn(v, i + 1), .5) - rumbo(m, a.p))); if (e > 15) { ojo(`Entre los puntos ${i + 1} y ${i + 2} la cámara se desvía ${Math.round(e)}° del punto de interés. Agregue un punto intermedio.`, i); break; } }
+    if (viento) { const g = Math.max(viento.r || 0, viento.v || 0); if (g > DRON.viento) mal(`Ráfagas de ${g.toFixed(0)} m/s ahora. El Mini 4 Pro resiste hasta 10,7 m/s.`); else if (g > 7) ojo(`Ráfagas de ${g.toFixed(0)} m/s ahora. Consume más batería; el límite del dron es 10,7 m/s.`); if (viento.l > 0) mal("El pronóstico marca lluvia ahora. El Mini 4 Pro no es resistente al agua."); }
     const lim = utilMin(v) * 60; if (T.total > lim || W.length > MAXWP) { const n = partes(v); ojo(`${T.total > lim ? `Dura ${Math.round(T.total / 60)} min` : `Tiene ${W.length} puntos`}: se reparte en ${n.length} vuelos, uno por batería.`);
-      const largo = n.findIndex(s => tiempos(s).total > lim * 1.05); if (largo >= 0) mal(`El vuelo ${largo + 1} no cabe en una batería: despegue más cerca o acorte los tramos.`); }
+      const largo = n.findIndex(s => tiempos(s).total > lim * 1.05); if (largo >= 0) mal(`El vuelo ${largo + 1} supera la duración de una batería: despegue más cerca o acorte los tramos.`); }
     const alto = Math.max(hmax, 0); A.dji = {alto:Math.max(30, Math.ceil((alto + 5) / 10) * 10), rth:P?.zmax != null && v.dz != null ? Math.max(30, Math.ceil((Math.max(P.zmax - v.dz + 30, alto)) / 5) * 5) : Math.max(30, Math.ceil(alto / 5) * 5)};
     A.dji.alto = Math.max(A.dji.alto, Math.ceil(A.dji.rth / 10) * 10);
     if (A.dji.alto > 500) mal(`Necesita subir ${m0(alto)} sobre el despegue, más de lo que permite DJI Fly (500 m).`);
@@ -300,7 +300,7 @@ const VueloCalc = (() => {
     const A = [], usa = t => v.wps.some(w => (w.ac || []).some(a => a.t === t));
     if (usa("ftiempo") || usa("fdist")) A.push("Las fotos por intervalo no van en el archivo de DJI Fly (en los Mini no funcionan desde el archivo). Encienda <b>Disparo temporizado</b> a mano al llegar al primer punto. En Litchi sí van.");
     if (v.cfg.giro === "redondo") A.push("Los giros redondeados son solo de Litchi. En el archivo de DJI Fly la ruta va como curva suave que pasa por cada punto.");
-    if (usa("gira")) A.push("«Girar el dron» va en el archivo, pero no está confirmado que DJI Fly lo haga. Es más seguro darle al punto su propio rumbo.");
+    if (usa("gira")) A.push("«Girar el dron» va en el archivo, pero no está confirmado que DJI Fly lo haga. Es más seguro asignar al punto su propio rumbo.");
     if (usa("zoom")) A.push("El zoom va en el archivo, pero no está confirmado que el Mini 4 Pro lo haga desde un archivo.");
     if (v.cfg.rumbo === "libre") A.push("Con rumbo libre usted gira el dron con la palanca durante la misión.");
     return A;
@@ -351,7 +351,7 @@ const VueloCalc = (() => {
   const kmz = (v, base) => { const f = wpml(v, base); return zip([["wpmz/template.kml", f.template], ["wpmz/waylines.wpml", f.waylines]]); };
   // a mission saved by DJI Fly: {ns, dron, carga, enum}
   function leerBase(txt){ const m = k => (txt.match(new RegExp(`<wpml:${k}>[\\s\\S]*?</wpml:${k}>`)) || [])[0] || "", ns = (txt.match(/xmlns:wpml="([^"]+)"/) || [])[1], dron = m("droneInfo");
-    if (!ns || !dron) throw new Error("Este archivo no parece una misión guardada por DJI Fly."); return {ns, dron, carga:m("payloadInfo"), enum:+(dron.match(/droneEnumValue>(\d+)/) || [])[1]}; }
+    if (!ns || !dron) throw new Error("Este archivo no corresponde a una misión guardada por DJI Fly."); return {ns, dron, carga:m("payloadInfo"), enum:+(dron.match(/droneEnumValue>(\d+)/) || [])[1]}; }
 
   // DJI KMZ → flight pieces {wps, cfg}
   function deWpml(txt){

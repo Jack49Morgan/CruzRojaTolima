@@ -38,7 +38,7 @@ function crear(el){
     .ph-tira .azul{fill:var(--rain);font-size:11.5px}
     .ph-sub{margin:4px 0 0} .ph-fte{margin:6px 0 0} .ph-res{margin:0;min-height:2.8em}
   </style>
-  <div class="ph-cab"><h2>Hora por hora <button type="button" class="info" data-info="horas" aria-label="De dónde sale este pronóstico">i</button></h2><select aria-label="Municipio"></select><span><button class="btn" data-p="-1" aria-label="Horas anteriores">‹ Antes</button> <button class="btn" data-p="1" aria-label="Horas siguientes">Después ›</button></span></div>
+  <div class="ph-cab"><h2>Hora por hora <button type="button" class="info" data-info="horas" aria-label="Fuente de este pronóstico">i</button></h2><select aria-label="Municipio"></select><span><button class="btn" data-p="-1" aria-label="Horas anteriores">‹ Antes</button> <button class="btn" data-p="1" aria-label="Horas siguientes">Después ›</button></span></div>
   <p class="sub ph-sub"></p><div class="ph-tira" tabindex="0" role="group" aria-label="Pronóstico hora por hora. Use las flechas para cambiar de hora."></div><p class="ph-res" aria-live="polite"></p><p class="sub ph-fte"></p>`;
   const q = s => el.querySelector(s), tira = q(".ph-tira"), sel = q("select"); let R = null, P = [], S = 0, MUN = "", turno = 0;
 

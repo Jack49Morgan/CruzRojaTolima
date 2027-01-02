@@ -158,7 +158,7 @@ details.ayuda summary{cursor:pointer;font-weight:600}
         <details class="dep" id="dep"><summary id="depsum">Departamentos: todos</summary>
           <div class="depbox">
             <div class="deptools"><button type="button" class="btn" data-dep="todos">Todos</button><button type="button" class="btn" data-dep="tolima">Solo Tolima</button><button type="button" class="btn" data-dep="cerrar">Listo</button></div>
-            <label class="ck" title="Noticias, Minciencias, ministerios y otras entidades nacionales con sede en Bogotá"><input type="checkbox" id="depnac" checked> Incluir lo nacional y lo que no tiene departamento</label>
+            <label class="ck" title="Noticias, Minciencias, ministerios y otras entidades nacionales con sede en Bogotá"><input type="checkbox" id="depnac" checked> Incluir nacionales y sin departamento</label>
             <div class="deplist" id="deplist"></div>
           </div>
         </details>
@@ -174,15 +174,15 @@ details.ayuda summary{cursor:pointer;font-weight:600}
     <section id="p-cfg" hidden>
       <details class="ayuda">
         <summary>¿Cómo funciona?</summary>
-        <p><b>Desactivar</b> deja la fuente o palabra guardada pero sin leerla ni mostrarla (se puede volver a activar); <b>Borrar</b> la quita del todo (toque dos veces).</p>
-        <p>Cada 3 horas el sistema lee todas las fuentes activas y guarda lo que encuentra. Esta página muestra lo que tiene
-        alguna palabra clave en el título, la entidad o el resumen (sin importar tildes, mayúsculas ni plurales; entre las
+        <p><b>Desactivar</b> deja la fuente o palabra guardada pero sin leerla ni mostrarla (se puede volver a activar); <b>Borrar</b> la elimina de forma definitiva (toque dos veces).</p>
+        <p>Cada 3 horas el sistema lee todas las fuentes activas y guarda los resultados. Esta página muestra los que contienen
+        alguna palabra clave en el título, la entidad o el resumen (sin distinguir tildes, mayúsculas ni plurales; entre las
         palabras puede haber hasta 3 más, así «Conocimiento del riesgo» también encuentra «conocimiento y la reducción del riesgo»).</p>
-        <p>Una <b>palabra clave nueva</b> se aplica de inmediato a lo ya guardado y se consulta en SECOP en el momento;
+        <p>Una <b>palabra clave nueva</b> se aplica de inmediato a los resultados ya guardados y se consulta en SECOP en el momento;
         en Google Noticias aparece en la próxima actualización. Una <b>fuente nueva</b> aparece en la próxima actualización.</p>
         <p><b>Tipos de fuente:</b> <b>RSS</b> = la dirección de un canal RSS o Atom (muchas páginas lo tienen en /rss.xml o /feed/).
-        <b>Página</b> = cualquier página web: se guardan sus enlaces con título largo; en «filtro» ponga un texto que deban tener
-        las direcciones de los enlaces (por ejemplo <code>/convocatorias/</code>) para no traer los menús.
+        <b>Página</b> = cualquier página web: se guardan sus enlaces con título largo; en «filtro» escriba un texto que deban contener
+        las direcciones de los enlaces (por ejemplo <code>/convocatorias/</code>) para excluir los menús.
         <b>Google Noticias</b> = busca «filtro + cada palabra clave». <b>SECOP</b> = datos abiertos de SECOP II (datos.gov.co).</p>
       </details>
       <div class="box">
@@ -367,7 +367,7 @@ function pintar(){
         ${it.valor ? `<span><b>Valor:</b> ${pesos(it.valor)}</span>` : ""}
         ${it.estado ? `<span><b>Estado:</b> ${esc(it.estado)}</span>` : ""}${it.modalidad && it.modalidad !== "No Definido" ? `<span>${esc(it.modalidad)}</span>` : ""}</div>
       ${it.kws.map(k => `<span class="kw">${esc(k)}</span>`).join("")}
-    </article>`; }).join("") || `<div class="muted">No hay convocatorias con estos filtros.${$("#solokw").checked ? " Pruebe a quitar «Solo con palabra clave»." : ""}</div>`;
+    </article>`; }).join("") || `<div class="muted">No hay convocatorias con estos filtros.${$("#solokw").checked ? " Intente desactivar «Solo con palabra clave»." : ""}</div>`;
   $("#mas").hidden = l.length <= limite;
 }
 function pintarPie(){
@@ -400,7 +400,7 @@ function pintarCfg(){
       `<div class="q"><b>${esc(f.nombre)}</b> <span class="muted small">· ${TIPOS[f.tipo] || esc(f.tipo)}${f.filtro ? " · filtro «" + esc(f.filtro) + "»" : ""}</span>
         <div class="u"><a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.url)}</a></div></div>`, estadoFuente(f))).join("");
 }
-const SIN_SQL = "Todavía no se puede guardar: falta correr supabase/convocatorias.sql en Supabase (SQL Editor).";
+const SIN_SQL = "Todavía no se puede guardar: falta ejecutar supabase/convocatorias.sql en Supabase (SQL Editor).";
 async function accionCfg(b){
   if (!CONFIG_DB) return toast(SIN_SQL, true);
   const fila = b.closest(".fila"), tabla = "convocatorias_" + fila.dataset.t, id = fila.dataset.id;
@@ -434,16 +434,16 @@ async function refrescar(){ preparar(await secopVivo()); todo(); pintarCfg(); }
 async function iniciar(){
   await IncStore.ready().catch(() => {});
   const box = $("#authbox");
-  if (!IncStore.remote) { box.hidden = false; box.innerHTML = `<div class="note">No hay conexión con el servidor. Esta página necesita internet.</div>`; return; }
+  if (!IncStore.remote) { box.hidden = false; box.innerHTML = `<div class="note">No hay conexión con el servidor. Esta página requiere conexión a internet.</div>`; return; }
   if (!IncStore.user()) { box.hidden = false; return incLoginBox(box, () => location.reload(), "Convocatorias: por ahora solo para el administrador principal. Inicie sesión."); }
   // access: public.convocatorias_acceso (supabase/convocatorias.sql); before that SQL is run, the 🔑 Permisos administrator
   let r = await sb().rpc("puede_convocatorias");
   if (r.error) r = await sb().rpc("puede_permisos");
-  if (r.error || r.data !== true) { box.hidden = false; box.innerHTML = `<div class="note">Esta página está en prueba y por ahora solo la puede abrir el administrador principal.</div>`; return; }
+  if (r.error || r.data !== true) { box.hidden = false; box.innerHTML = `<div class="note">Esta página está en prueba y por ahora solo el administrador principal puede abrirla.</div>`; return; }
   $("#app").hidden = false;
   await Promise.all([cargarConfig(), cargarDatos()]);
   if (!CONFIG_DB){ const a = $("#aviso"); a.hidden = false;
-    a.innerHTML = "⚠️ Para agregar, desactivar o borrar fuentes y palabras clave hay que correr <b>supabase/convocatorias.sql</b> en Supabase (SQL Editor) y volver a abrir esta página. Mientras tanto se usan las iniciales y los botones no guardan nada."; }
+    a.innerHTML = "⚠️ Para agregar, desactivar o borrar fuentes y palabras clave es necesario ejecutar <b>supabase/convocatorias.sql</b> en Supabase (SQL Editor) y volver a abrir esta página. Mientras tanto se usan las iniciales y los cambios no se guardan."; }
   preparar(); todo(); pintarCfg();
   const extra = await secopVivo();
   if (extra.length){ preparar(extra); todo(); pintarCfg(); }
