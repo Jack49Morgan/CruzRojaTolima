@@ -47,14 +47,14 @@ def publicadas(desde):
             return sorted(r)
 
 
-def leer(t):
-    """0,01 mm/h of each cell of our grid, or None."""
+def leer(t, filas=FILAS, cols=COLS):
+    """0,01 mm/h of each cell of our grid (or of another one: tools/region_semana.py), or None."""
     try:
         x = _H.request("GET", f"https://storage.googleapis.com/{CUBO}/{RAIZ}{t:%Y%m%dT%H%M%S}/predictions.zarr/precipitation/c/0/0")
         if x.status != 200:
             raise RuntimeError(f"HTTP {x.status}")
         a = np.frombuffer(zstandard.ZstdDecompressor().decompress(x.data, max_output_size=NLA * NLO * 4), "<f4")
-        v = a.reshape(NLA, NLO)[np.ix_(FILAS, COLS)] * 1e5                      # m/h → 0,01 mm/h
+        v = a.reshape(NLA, NLO)[np.ix_(filas, cols)] * 1e5                      # m/h → 0,01 mm/h
         return np.where(np.isfinite(v) & (v >= 0), np.minimum(np.rint(np.nan_to_num(v)), 65534), 65535).astype("u2").ravel()
     except Exception as e:  # noqa: BLE001
         print(f"PARDIG {t:%Y%m%dT%H%M}: {e}", file=sys.stderr)
