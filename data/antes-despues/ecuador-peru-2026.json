@@ -13,7 +13,7 @@
  "cifrasFuente": {"n": "Extra", "u": "https://www.extra.ec/noticia/ecuador/nino-ecuador-114-fallecidos-403-000-personas-afectadas-cierre-2026-172467.html"},
  "lugares": [
   {
-   "id": "tumbes", "n": "Tumbes", "pais": "Perú", "lo": -80.455, "la": -3.566,
+   "id": "tumbes", "vista": [-80.498, -3.606, -80.445, -3.566], "n": "Tumbes", "pais": "Perú", "lo": -80.455, "la": -3.566,
    "que": "El río Tumbes superó varias veces el umbral rojo. La medición más alta de las que se reunieron aquí es del 5 de diciembre, un día antes de la primera imagen posterior.",
    "caudal": {
     "rio": "Río Tumbes", "est": "El Tigre", "umbral": 1000,
@@ -40,7 +40,7 @@
    ]
   },
   {
-   "id": "huaquillas", "n": "Huaquillas y Zarumilla", "pais": "frontera Ecuador–Perú", "lo": -80.235, "la": -3.485,
+   "id": "huaquillas", "vista": [-80.27, -3.505, -80.224, -3.462], "n": "Huaquillas y Zarumilla", "pais": "frontera Ecuador–Perú", "lo": -80.235, "la": -3.485,
    "que": "El río Zarumilla y el canal internacional separan a Huaquillas (Ecuador) de Aguas Verdes y Zarumilla (Perú). Se han desbordado en varias ocasiones desde noviembre.",
    "inamhi": [-3.48, -80.23], "red": "INAMHI",
    "hechos": [
@@ -49,7 +49,7 @@
    ]
   },
   {
-   "id": "sanvicente", "n": "San Vicente", "pais": "Ecuador", "lo": -80.405, "la": -0.6,
+   "id": "sanvicente", "vista": [-80.425, -0.605, -80.383, -0.567], "n": "San Vicente", "pais": "Ecuador", "lo": -80.405, "la": -0.6,
    "que": "En la noche del 4 al 5 de diciembre varias quebradas se desbordaron a la vez y un aluvión de lodo, piedras y árboles cubrió parte de la zona urbana. Hubo otra creciente súbita, con más víctimas, el 18 de diciembre, después de la imagen posterior.",
    "inamhi": [-0.6, -80.41], "red": "INAMHI",
    "hechos": [

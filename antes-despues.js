@@ -46,8 +46,8 @@ const AntesDespues = (() => {
     let copia = false; const sigue = (de, a) => de.on("move", () => { if (copia) return; copia = true; a.jumpTo({center:de.getCenter(), zoom:de.getZoom()}); copia = false; }); sigue(A, B); sigue(B, A);
     for (const m of [A, B]) m.on("error", e => { if (e.sourceId === "foto") aviso("Una parte de la imagen no cargó. Revise la conexión y vuelva a elegir el lugar."); });
     window.adMapas = [A, B];   // tests
-    const at = $("#ad-b .maplibregl-ctrl-attrib"); at?.classList.remove("maplibregl-compact-show"); at?.removeAttribute("open");
-    await Promise.all([A, B].map(m => new Promise(ok => m.loaded() ? ok() : m.once("load", ok)))); }
+    await Promise.all([A, B].map(m => new Promise(ok => m.loaded() ? ok() : m.once("load", ok))));
+    const at = $("#ad-b .maplibregl-ctrl-attrib"); at?.classList.remove("maplibregl-compact-show"); at?.removeAttribute("open"); }
   const aviso = t => { const a = $("#ad-aviso"); a.hidden = !t; a.textContent = t || ""; };
   const fotos = () => IM.lugares[L.id] || null, url = i => new URL(`data/antes-despues/${caso.id}/${i.dir}/{z}/{x}/{y}.webp?v=${IM.v}`, location.href).href.replace(/%7B/g, "{").replace(/%7D/g, "}");
   function poner(m, i){ if (m.adFoto === i) return; if (m.getLayer("foto")) m.removeLayer("foto"); if (m.getSource("foto")) m.removeSource("foto"); m.adFoto = i;
@@ -56,7 +56,7 @@ const AntesDespues = (() => {
   async function lugar(id){ const yo = ++vez; L = C.lugares.find(l => l.id === id) || C.lugares[0]; const f = fotos(); aviso("");
     des = f.despues.find(i => i.mejor) || f.despues[0]; corte(.5); botones(); datos();
     try { await mapas(); } catch (e) { console.warn(e); return aviso("Este navegador no puede mostrar las imágenes. Los datos del lugar sí están disponibles."); }
-    if (yo !== vez) return; poner(A, f.antes); poner(B, des); A.resize(); B.resize(); const [w, s, e, n] = f.vista || f.antes.caja; A.fitBounds([[w, s], [e, n]], {duration:0, padding:0}); window.adListo = L.id; }
+    if (yo !== vez) return; poner(A, f.antes); poner(B, des); A.resize(); B.resize(); const [w, s, e, n] = L.vista || f.antes.caja; A.fitBounds([[w, s], [e, n]], {duration:0, padding:0}); window.adListo = L.id; }
   function fecha(k){ const d = fotos().despues.find(i => i.dir === k); if (!d) return; des = d; botones(); if (B) { aviso(""); poner(B, des); } pintaFotos(); }
   function botones(){ const f = fotos(), b = (k, v, si, t) => `<button type="button" class="b" data-${k}="${esc(v)}" aria-pressed="${si}">${t}</button>`;
     $("#ad-lug").innerHTML = C.lugares.map(l => b("l", l.id, l === L, esc(l.n))).join("");
@@ -65,9 +65,9 @@ const AntesDespues = (() => {
     history.replaceState(null, "", "#" + new URLSearchParams({s:caso.id, l:L.id, ...(des === (f.despues.find(i => i.mejor) || f.despues[0]) ? {} : {f:des.f})})); }
 
   // ---------- the data of the place ----------
-  const ficha = i => `${dmy(i.f)}, satélite ${esc(i.sat)}, detalle de ${num(i.m, i.m < 1 ? 1 : 0)} m`;
+  const ficha = i => `${dmy(i.f)}, satélite ${esc(i.sat)}, detalle de ${num(i.m, i.m < 1 ? 1 : 0)}\u00a0m`;
   function pintaFotos(){ const f = fotos(), e = $("#ad-im"); if (!e) return; const notas = [...new Set([f.antes.nota, des.nota].filter(Boolean))];
-    e.innerHTML = `<p><b>Antes:</b> ${ficha(f.antes)}.<br><b>Después:</b> ${ficha(des)}.</p>${notas.map(n => `<p>${esc(n)}</p>`).join("")}<p class="sub">${esc(C.credito)}, licencia ${esc(C.licencia)} (uso no comercial), ${link(C.catalogo, "catálogo de Planet")}. Se ajustaron el brillo y el contraste. El color del agua y del suelo también cambia con la luz, la época del año y el satélite: no toda diferencia es un daño.</p>`; }
+    e.innerHTML = `<p><b>Antes:</b> ${ficha(f.antes)}.<br><b>Después:</b> ${ficha(des)}.</p>${notas.map(n => `<p>${esc(n)}</p>`).join("")}<p class="sub">${esc(C.credito)}, licencia ${esc(C.licencia)} (uso no comercial), ${link(C.catalogo, "catálogo de Planet")}. Se ajustaron el brillo, el contraste y el color de algunas imágenes. El color del agua y del suelo también cambia con la luz, la época del año y el satélite: no toda diferencia es un daño.</p>`; }
   function datos(){ const l = L, q = l.caudal; grafico?.destroy(); grafico = null;
     $(".ad-datos").innerHTML = `<h2>${esc(l.n)}</h2><div class="sub">${esc(l.pais)}</div><p>${esc(l.que)}</p><div id="ad-im"></div>
       <h3>Estaciones</h3>${q ? `<p><b>${esc(q.rio)}, estación ${esc(q.est)} (SENAMHI):</b> caudal, en metros cúbicos por segundo.</p><div class="ad-graf"><canvas role="img" aria-label="Caudal en ${esc(q.est)}. Los valores están en la tabla que sigue."></canvas></div>
