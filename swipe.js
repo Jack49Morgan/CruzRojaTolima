@@ -3,6 +3,7 @@
 // Swipe.abrir(map, {opciones:[{id, name, make() | layer}], derecha:id, izquierda:"texto", alCerrar})
 //   make() crea una capa nueva (se pasa a un panel "swipe" encima del mapa base y debajo de las capas);
 //   layer = una capa que ya existe en el mapa: se mueve su panel al recorte mientras dura la comparación.
+//   con una sola opción no sale la lista, sino el texto "rotulo"
 // Swipe.cerrar(map)  ·  Swipe.activo(map)
 "use strict";
 const Swipe = (() => {
@@ -19,6 +20,7 @@ const Swipe = (() => {
 .swtop select{font:inherit;max-width:190px;padding:3px 4px;border:1px solid #b8c2d6;border-radius:6px}
 .swtop button{font:inherit;border:1px solid #b8c2d6;background:#f4f6fa;border-radius:6px;padding:3px 8px;cursor:pointer}
 .swlab{position:absolute;top:52px;z-index:655;background:rgba(11,42,91,.85);color:#fff;font:600 12px/1.2 system-ui,sans-serif;padding:4px 8px;border-radius:6px;pointer-events:none;max-width:40%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:600px){.swtop.uno span{display:none}}
 @media (pointer:coarse){.swtop select{font-size:16px}.swh{width:48px;height:48px;left:-24px;margin-top:-24px}}`;
     document.head.append(s);
   }
@@ -31,9 +33,9 @@ const Swipe = (() => {
     const clip = `rect(${nw.y}px, ${se.x}px, ${se.y}px, ${nw.x}px)`;
     s.pane.style.clip = clip;
     if (s.prestada) for (const el of s.prestada) el.style.clip = clip;
-    s.labL.style.left = "8px"; s.labL.style.maxWidth = Math.max(40, x - 30) + "px";
+    s.labL.style.left = "56px"; s.labL.style.maxWidth = Math.max(40, x - 78) + "px";   // clear of the zoom buttons
     s.labR.style.left = (x + 12) + "px"; s.labR.style.maxWidth = Math.max(40, size.x - x - 30) + "px";
-    s.labL.hidden = x < 70; s.labR.hidden = size.x - x < 70;
+    s.labL.hidden = x < 130; s.labR.hidden = size.x - x < 70;
   }
   function quitarDerecha(map){
     const s = st.get(map); if (!s || !s.capa) return;
@@ -78,6 +80,7 @@ const Swipe = (() => {
     top.querySelector("[data-x]").onclick = () => cerrar(map);
     s.on = () => recortar(map);
     map.on("move zoom zoomend viewreset resize", s.on);
+    if (op.opciones.length === 1) { s.sel.hidden = true; top.classList.add("uno"); top.querySelector("span").textContent = op.rotulo || "↔️ Comparar"; }   // nothing to choose
     ponerDerecha(map, op.derecha || op.opciones[0]?.id);
     setTimeout(() => recortar(map), 0);
   }
