@@ -411,6 +411,12 @@ h2 button.info{vertical-align:2px}
 .coordbox{margin-top:8px;border:1px solid var(--line);border-radius:8px;padding:0 10px;font-size:13px}
 .coordbox summary{cursor:pointer;padding:6px 0;font-weight:600;color:var(--navy, #0b2a5b)}
 .coordbox[open]{padding-bottom:8px}
+/* "Mi ubicación", above it: one button; the reading and "Quitar" show while it is on */
+.ubibox{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;margin-top:8px;border:1px solid var(--line);border-radius:8px;padding:0 10px;font-size:13px}
+.ubibox #ubigo{display:inline-flex;align-items:center;gap:6px;flex:1 1 auto;min-height:32px;padding:6px 0;border:0;background:none;font:inherit;font-weight:600;color:var(--navy, #0b2a5b);text-align:left;cursor:pointer}
+.ubibox #ubix{margin:4px 0}
+.ubibox.on #ubigo{color:#1565c0}
+.ubibox #ubimsg{flex:1 1 100%;padding-bottom:7px}.ubibox #ubimsg:empty{display:none}#ubimsg.bad{color:var(--red)}
 .coordrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .coordrow input{flex:1 1 150px;min-width:0;font:inherit;border:1px solid var(--line);border-radius:8px;padding:5px 8px;background:var(--panel);color:var(--fg)}
 #xmsg{margin-top:5px}#xmsg.bad{color:var(--red)}
@@ -650,7 +656,7 @@ body.sexp::before{display:none}
 body.sexp .wrap{width:auto;max-width:none;padding:8px;margin:0;display:block}
 body.sexp #share{width:var(--xw);gap:8px;background:#fff;padding:10px;margin-top:var(--xtop,150px)}
 body.sexp .shbtns,body.sexp .shhelp,body.sexp #shnotes,body.sexp .shsec:has(#shnotes),body.sexp .shsec:has(#shhl),body.sexp .shsec:has(#shaddl),body.sexp .shprinted,body.sexp .shfoot,
-body.sexp .coordbox,body.sexp .smyloc,body.sexp .leaflet-control-zoom,body.sexp .leaflet-control-layers,body.sexp #map .maplegend,body.sexp .eqctl,body.sexp .eqlist,body.sexp .medir,body.sexp .animbar,body.sexp .shmap .legend:empty{display:none!important}
+body.sexp .coordbox,body.sexp .ubibox,body.sexp .smyloc,body.sexp .leaflet-control-zoom,body.sexp .leaflet-control-layers,body.sexp #map .maplegend,body.sexp .eqctl,body.sexp .eqlist,body.sexp .medir,body.sexp .animbar,body.sexp .shmap .legend:empty{display:none!important}
 body.sexp.sxnot .shead{display:none}
 body.sexp .shead{padding:6px 8px;border-top-width:3px;gap:8px} body.sexp .shemb{width:40px;height:40px} body.sexp .shtit h1{font-size:18px}
 body.sexp .shmap .panel{padding:0;border:1px solid #9aa4a0;border-radius:0} body.sexp #map{border-radius:0}
@@ -678,7 +684,7 @@ body.sprint.swide .shgrid{grid-template-columns:minmax(0,1fr) 118mm} body.sprint
 body.sprint.sport.swide .shgrid{grid-template-columns:1fr} body.sprint.sport.swide .shside{columns:3;column-gap:5mm}
 body.sprint.swide .shsec{break-inside:auto} body.sprint.swide .shsec h3{break-after:avoid} body.sprint.swide #shlg>div,body.sprint.swide .shgh{break-inside:avoid}
 body.sprint .shprinted{display:inline} body.sprint .shbtns,body.sprint .shhelp{display:none!important}
-body.sprint .coordbox,body.sprint .smyloc,body.sprint .leaflet-control-zoom,body.sprint .leaflet-control-layers,body.sprint #map .maplegend,body.sprint .eqctl,body.sprint .medir,
+body.sprint .coordbox,body.sprint .ubibox,body.sprint .smyloc,body.sprint .leaflet-control-zoom,body.sprint .leaflet-control-layers,body.sprint #map .maplegend,body.sprint .eqctl,body.sprint .medir,
 body.sprint .animbar,body.sprint .mdraw,body.sprint .shsec:has(#shaddl),body.sprint .eqlist button{display:none!important}
 body.sprint .shead{padding:2mm 3mm;border-radius:2mm} body.sprint .shemb{width:14mm;height:14mm} body.sprint .shtit h1{font-size:17pt}
 body.sprint .shside .sub{font-size:inherit} body.sprint .shside .shsec{padding:1.5mm 0} body.sprint .shsec h3{font-size:7.5pt;margin-bottom:1mm}
@@ -694,7 +700,7 @@ body.sprint #shbar{display:flex} #shbar b{margin-right:auto} #shbar .btn[aria-pr
   :root{--bg:#fff;--panel:#fff;--fg:#17221f;--muted:#4a5753;--line:#c9d1ce;--navy:#0b2a5b;color-scheme:light}
   body{background:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact} body::before{display:none!important}
   body.smode .wrap{max-width:none;padding:0;margin:0 auto;gap:4mm} #shbar{display:none!important}
-  .shprinted{display:inline!important} .shbtns,.shhelp,.smyloc,.leaflet-control-zoom,.leaflet-control-layers,#map .maplegend,.eqctl,.medir,.coordbox,.animbar,dialog,.shsec:has(#shaddl),.mdraw{display:none!important}
+  .shprinted{display:inline!important} .shbtns,.shhelp,.smyloc,.leaflet-control-zoom,.leaflet-control-layers,#map .maplegend,.eqctl,.medir,.coordbox,.ubibox,.animbar,dialog,.shsec:has(#shaddl),.mdraw{display:none!important}
   #shlgmore{display:block!important}
 }
 /* iOS/iPadOS 26+ pinta una franja difuminada bajo la barra de estado en apps de pantalla de inicio: bajar los controles */
@@ -841,6 +847,8 @@ body.sprint #shbar{display:flex} #shbar b{margin-right:auto} #shbar .btn[aria-pr
       <h2><span id="maptitle">Lluvia acumulada por estación</span> <button type="button" class="info" data-info="lluvia" aria-label="Qué es la escala de lluvia">i</button></h2>
       <div id="map"></div>
       <div class="animbar tiempobar" id="tiempobar" hidden></div>
+      <div class="ubibox" id="ubibox"><button type="button" id="ubigo"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3" fill="currentColor"/><circle cx="12" cy="12" r="8"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3"/></svg><span>Mi ubicación</span></button>
+        <button type="button" class="btn sm" id="ubix" hidden>Quitar</button><div class="sub" id="ubimsg" role="status"></div></div>
       <details class="coordbox" id="coordbox"><summary>Ubicar coordenadas</summary>
         <div class="coordrow"><input id="xlat" inputmode="decimal" autocomplete="off" placeholder="Latitud: 4,4389 o 4°26'20&quot;N" aria-label="Latitud">
           <input id="xlng" inputmode="decimal" autocomplete="off" placeholder="Longitud: -75,4277 o 75°25'40&quot;O" aria-label="Longitud">
@@ -1064,7 +1072,7 @@ const fmtPeople = n => n == null ? "sin dato" : n < 10 ? "menos de 10" : "~" + (
 <script src="leyendas.js?v=2"></script>
 <script src="normal-estaciones.js?v=1"></script>
 <script src="lluvia-retorno.js?v=1"></script>
-<script src="lamina-tablero.js?v=7"></script>
+<script src="lamina-tablero.js?v=8"></script>
 <script>window.CalAviso?.iniciar();
 // ▾ every panel of the tablero folds to its title (phone and tablet: less scrolling); remembered on this device (Jack 2026-12-17)
 (() => {
@@ -4365,6 +4373,37 @@ function parseNamedCoords(text){
   });
   return {ok, bad};
 }
+// ---- "Mi ubicación" (Jack 2027-01-02): a blue dot that follows the device, with its accuracy circle. Only on this screen: it is not
+// saved or sent, and "Bajar imagen" leaves its pane ("miubi") out. A shared map has its own button (shareAfterMap).
+function initMiUbicacion(map){
+  const $u = id => document.getElementById(id), box = $u("ubibox"), go = $u("ubigo"), msg = $u("ubimsg");
+  if (SHARE) { box.hidden = true; box.style.display = "none"; return; }
+  let watch = null, dot = null, ring = null, acc = 0;
+  const say = (t, bad) => { msg.textContent = t; msg.classList.toggle("bad", !!bad); };
+  const label = t => { go.querySelector("span").textContent = t; };
+  const stop = () => { if (watch != null) navigator.geolocation.clearWatch(watch); watch = null; dot?.remove(); ring?.remove(); dot = ring = null;
+    box.classList.remove("on"); $u("ubix").hidden = true; label("Mi ubicación"); say(""); };
+  // zoomed in, but never closer than the accuracy circle allows
+  const center = () => { map.setView(dot.getLatLng(), Math.max(map.getZoom(), Math.min(15, map.getBoundsZoom(dot.getLatLng().toBounds(acc * 2)))));
+    document.getElementById("map").scrollIntoView({behavior:"smooth", block:"center"}); };
+  const muni = ll => munName(munAt(ll.lng, ll.lat));
+  const popup = () => { const ll = dot.getLatLng(), mn = muni(ll);
+    return `<b>Usted está aquí</b><br>${mn ? "Municipio: <b>" + esc(mn) + "</b>" : "Fuera de los municipios del Tolima"}<br><span class="sub">Precisión: ±${Math.round(acc)} m</span>${coordHtml(ll)}`; };
+  const onFix = pos => { const ll = L.latLng(pos.coords.latitude, pos.coords.longitude), first = !dot; acc = pos.coords.accuracy;
+    if (first) { if (!map.getPane("miubi")) map.createPane("miubi").style.zIndex = 645;   // over the layers, under tooltips and popups
+      ring = L.circle(ll, {radius:acc, color:"#1e88e5", weight:1, fillOpacity:0.12, interactive:false, pane:"miubi"}).addTo(map);
+      dot = L.circleMarker(ll, {radius:8, color:"#fff", weight:3, fillColor:"#1e88e5", fillOpacity:1, pane:"miubi"}).bindPopup(popup, {maxWidth:270}).addTo(map);
+      label("Centrar en mi ubicación"); center(); }
+    else { dot.setLatLng(ll); ring.setLatLng(ll).setRadius(acc); }
+    say(`${ddTxt(ll)} · ${muni(ll) || "fuera del Tolima"} · precisión ±${Math.round(acc)} m`); };
+  const onErr = e => { if (dot && e.code !== 1) return;   // a lost signal keeps the last position
+    stop(); say(e.code === 1 ? "Para ver su ubicación, permita el acceso a la ubicación para este sitio en el navegador." : "No se pudo obtener su ubicación. Active el GPS o intente al aire libre.", true); };
+  go.onclick = () => { if (dot) return center(); if (watch != null) return;
+    if (!navigator.geolocation) return say("Este navegador no permite obtener la ubicación.", true);
+    box.classList.add("on"); $u("ubix").hidden = false; say("Buscando su ubicación…");
+    watch = navigator.geolocation.watchPosition(onFix, onErr, {enableHighAccuracy:true, maximumAge:10000, timeout:30000}); };
+  $u("ubix").onclick = stop;
+}
 function initCoordBox(map){
   const $c = id => document.getElementById(id), msg = $c("xmsg"); let mk = null, lastLL = null;
   const say = (t, bad) => { msg.textContent = t; msg.classList.toggle("bad", !!bad); };
@@ -5507,6 +5546,7 @@ function filtrarCapas(ctrl, texto){
 function renderMap(){
   if (!map) {
     map = L.map("map", {scrollWheelZoom:!!SHARE, ...(SHARE?.b === "blanco" ? {zoomSnap:0} : {})}).setView([4.1,-75.1], 8);
+    initMiUbicacion(map);
     initCoordBox(map);
     initMapFull(map);
     // base maps (see BASEMAPS); the tablero always starts on BASE_INI (Jack 2026-12-24), a shared map on the link's
