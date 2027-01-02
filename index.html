@@ -19,7 +19,7 @@ if(app&&!location.hash&&Date.now()-v.ms<45e3&&n<4)location.replace("visor-lluvia
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Cruz Roja Tolima">
-<script src="sinlogos.js?v=1"></script>
+<script src="sinlogos.js?v=2"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
@@ -1031,12 +1031,13 @@ const fmtPeople = n => n == null ? "sin dato" : n < 10 ? "menos de 10" : "~" + (
   </form>
 </dialog>
 <script src="vendor/supabase-2.118.0.min.js"></script>
-<script src="incstore.js?v=52"></script>
+<script src="incstore.js?v=53"></script>
+<script src="situaciones-evento.js?v=1"></script>
 <script src="sgc-sismos.js?v=1"></script>
 <script src="relieve.js?v=4"></script>
 <script src="wa.js?v=1"></script>
 <script src="fecha-dmy.js?v=1"></script>
-<script src="incexport.js?v=43"></script>
+<script src="incexport.js?v=44"></script>
 <script src="mapexport.js?v=rot1"></script>
 <script src="mapadd.js?v=5"></script>
 <script src="alertas.js?v=4" defer></script>
@@ -1213,6 +1214,7 @@ function initIncidents(map, ctrl){
           .bindPopup(`<div class="incpop">${inc.practica ? `<div class="pracbar">🧪 PRÁCTICA · solo equipo</div>` : ""}<b>${escI(inc.titulo)}</b><div class="sub">${escI(tname)} · ${escI(inc.municipio)}<br>${escI(IncUtil.fechaEv(inc))} · ${escI(INC_ESTADOS[inc.estado] || "")}${IncUtil.registra(inc) ? `<br>Registrado por ${escI(IncUtil.registra(inc))}` : ""}</div>
             ${first ? `<img src="${first.u}" alt="">` : ""}${affChips(inc)}${IncUtil.respCR(inc) ? `<div>${escI(IncUtil.respCR(inc))}</div>` : ""}
             <button type="button" class="btn" data-card="${escI(inc.id)}">Ver detalles</button></div>`, {maxWidth:Math.min(280, innerWidth - 90)}); }
+      SitEvento.capa(inc, {pane:"inc", pie:`<button type="button" class="btn" data-card="${escI(inc.id)}">Ver la emergencia</button>`}).addTo(layer);
       // photos of the event itself (not of an update) go in the strip under the description
       const own = items.map((x, i) => [x, i]).filter(([x]) => !x.upd);
       const th = own.slice(0, 4).map(([x, i]) => thumb(x, i)).join("")
@@ -1224,9 +1226,11 @@ function initIncidents(map, ctrl){
         <div class="sub"><b class="inctype">${escI(tname)}</b> · ${escI(inc.municipio)}${inc.lugar ? " · " + escI(inc.lugar) : ""}<br>${escI(IncUtil.fechaEv(inc))}${IncUtil.registra(inc) ? ` · ${escI(IncUtil.registra(inc))}` : ""}</div>
         ${aff.length ? `<div class="incemo">${aff.map(a => a.n != null ? `<span class="cif"><b>${a.n.toLocaleString("es-CO")}</b>${escI(a.t)}</span>` : `<span>${escI(a.t)}</span>`).join("")}</div>` : ""}
         ${inc.descripcion ? `<p class="incdesc">${IncUtil.conEnlaces(inc.descripcion)}</p>` : ""}
+        ${SitEvento.linea(inc)}
         <div class="incmore"${open ? "" : " hidden"}>
           ${IncUtil.impacto(inc).length || inc.respcr ? `<div class="incimp">${IncUtil.impacto(inc).map(t => `<span class="incst st-imp">${escI(t)}</span>`).join("")}${inc.respcr ? `<span class="incst ${inc.respcr === "si" ? "st-activo" : "st-cerrado"}">Respuesta Cruz Roja: ${inc.respcr === "si" ? "Sí" : "No"}</span>` : ""}</div>${inc.respcr === "si" && inc.respcrdesc ? `<div class="sub"><b>Respuesta Cruz Roja:</b> ${escI(inc.respcrdesc)}</div>` : ""}` : ""}
           ${IncUtil.noticias(inc).length ? `<div class="sub">📰 Fuente: ${IncUtil.noticias(inc).map(u => `<a href="${escI(u)}" target="_blank" rel="noopener">${escI(IncUtil.sitio(u))} ↗</a>`).join(" · ")}</div>` : ""}
+          ${SitEvento.html(inc, {editar:canEdit})}
           ${iu.length ? `<ul class="incups" aria-label="Actualizaciones">${iu.slice(0, 3).map(upItem).join("")}</ul>` : ""}
           ${th ? `<div class="incmedia">${th}</div>` : ""}
           ${canEdit ? `<form class="incquick" data-q="${escI(inc.id)}">
@@ -1238,6 +1242,7 @@ function initIncidents(map, ctrl){
           ${IncStore.remote && IncStore.user() && window.SATAlert && !inc.practica ? `<button type="button" class="btn" data-alert="${escI(inc.id)}" title="Avisar a todos los celulares suscritos">📣 Enviar como alerta</button>` : ""}
         </div>
         <div class="incbtns"><button type="button" class="btn sm redbtn" data-edit="${escI(inc.id)}" title="${canEdit ? "Seguimiento, actualizaciones y datos de la emergencia" : "Seguimiento de la emergencia (solo lectura)"}">Abrir</button>
+          ${canEdit ? `<button type="button" class="btn sm" data-sitnueva="${escI(inc.id)}" title="Registrar una situación que resulta de esta emergencia: árbol caído, vía obstruida, corte de energía…">＋ Situación</button>` : ""}
           ${con3d.has(inc.id) ? `<button type="button" class="btn sm" data-m3d="${escI(inc.id)}" title="Ver el modelo 3D del dron: medir y marcar">🧊 3D</button>` : ""}
           ${ll ? `<button type="button" class="btn sm" data-zoom="${escI(inc.id)}">Mapa</button>` : `<span class="sub">Sin ubicación</span>`}
           ${!conSitrep || inc.practica ? "" : sitDe[inc.id] ? `<a class="btn sm" href="sitreps.html#s=${encodeURIComponent(sitDe[inc.id][0].id)}" title="Ver los SITREP de ${escI(sitDe[inc.id][0].titulo)}">SITREP</a>` : `<a class="btn sm" href="sitreps.html?emergencia=${encodeURIComponent(inc.id)}" title="Crear una situación con esta emergencia">Crear SITREP</a>`}
@@ -1314,6 +1319,8 @@ function initIncidents(map, ctrl){
   filt.addEventListener("change", rr);
   IncStore.onChange(rr);
   IncStore.onAuth(rr);
+  // after adding or changing a situation, the card opens to show it
+  SitEvento.conectar({evento:id => byId[id]?.inc, listo:id => { openCards.add(id); rr(); }});
   addEventListener("focus", rr);
   rr();
 }

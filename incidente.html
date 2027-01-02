@@ -23,11 +23,12 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://unpkg.com/shpjs@4.0.4/dist/shp.min.js"></script>
 <script src="vendor/supabase-2.118.0.min.js"></script>
-<script src="incstore.js?v=50"></script>
+<script src="incstore.js?v=53"></script>
+<script src="situaciones-evento.js?v=1"></script>
 <script src="wa.js?v=1"></script>
 <script src="fecha-dmy.js?v=1"></script>
 <script src="voluntario-cr.js?v=2"></script>
-<script src="incexport.js?v=43"></script>
+<script src="incexport.js?v=44"></script>
 <script src="calpersonas.js?v=8"></script>
 <script src="lugar-osm.js?v=4"></script>
 <script src="mapas-igac.js?v=4"></script>
@@ -193,6 +194,7 @@ label.chk{display:flex;gap:8px;align-items:flex-start;font-size:14px}
 
   <section id="seg" hidden style="display:grid;gap:14px">
     <div class="card sum" id="sum"></div>
+    <div id="sits" hidden></div>
     <div class="card" id="m3d" hidden>
       <b>🧊 Modelos 3D del dron</b>
       <div id="m3dlist" class="m3dlist"></div>
@@ -671,6 +673,11 @@ pegarEnlace($("#fpegar"), (p, fotos) => {
   f.noticias.value = [...new Set([...noticiasForm(), p.url])].join("\n");
   if (fotos.length) { takeFiles(fotos, media, $("#mmsg")); drawThumbs(); }
 });
+// situations that result from this event (situaciones-evento.js): the list under the summary and their markers on the map
+let sitCapa = null;
+function drawSits(){ sitCapa?.remove(); sitCapa = cur ? SitEvento.capa(cur).addTo(map) : null;
+  const h = cur ? SitEvento.html(cur, {editar:!IncStore.remote || !!IncStore.user()}) : ""; $("#sits").innerHTML = h; $("#sits").hidden = !h; }
+SitEvento.conectar({evento:id => cur?.id === id ? cur : null, listo:() => refreshCur()});
 const draftKey = () => "sat-tolima-borrador-" + cur?.id;
 function drawSummary(){
   const [tname] = INC_TIPOS[cur.tipo] || INC_TIPOS.otro;
@@ -692,7 +699,7 @@ function drawSummary(){
     ${!IncStore.remote || IncStore.user() ? `<span class="delrow"><button type="button" class="btn danger" id="delsum">Eliminar evento</button> <span class="msg" id="dmsg" role="status"></span></span>` : ""}</div>
     <div class="hint" id="vistamsg" hidden>🖼️ La miniatura de WhatsApp con el mapa y los detalles se publica unos minutos después de registrar. Mientras tanto, el enlace muestra el tipo y el municipio.</div>
     <div class="printnote"></div>`;
-  verVista();
+  drawSits(); verVista();
   if ($("#alertsum")) $("#alertsum").onclick = () => openAlertBox();
   if ($("#m3dbtn")) $("#m3dbtn").onclick = () => goModels(true);
   const b = $("#delsum"); if (b) b.onclick = () => delEvent(b, "Eliminar evento", $("#dmsg"), true);
@@ -755,11 +762,12 @@ async function verVista(n = 0){
   if (n < 20) vistaT = setTimeout(() => verVista(n + 1), 30000);
 }
 function shareText(){
-  const [tname] = INC_TIPOS[cur.tipo] || INC_TIPOS.otro, P = cur.personal_cr || (cur.voluntarios_cr || []).map(nombre => ({rol:"Voluntario", nombre})), V = cur.vehiculos_cr || [];
+  const [tname] = INC_TIPOS[cur.tipo] || INC_TIPOS.otro, P = cur.personal_cr || (cur.voluntarios_cr || []).map(nombre => ({rol:"Voluntario", nombre})), V = cur.vehiculos_cr || [], S = IncUtil.situaciones(cur);
   const L = [cur.practica ? "🧪 *PRÁCTICA / SIMULACRO (no es real)*" : "", "🚨 *Alerta Nuevo Evento*", `*${cur.titulo}*`,
     `${IncUtil.tipoEmoji(cur.tipo)} ${tname}`, `📍 ${cur.municipio}${cur.lugar ? " · " + cur.lugar : ""}`, `📅 Fecha: ${IncUtil.fechaEv(cur)}`,
     `${IncUtil.estadoEmoji(cur.estado)} Estado: ${INC_ESTADOS[cur.estado] || cur.estado}`, ...IncUtil.afectLineas(cur),
     IncUtil.resumen(cur) ? `📝 ${IncUtil.resumen(cur)}` : "",
+    ...(S.length ? [`⚠️ *Situaciones asociadas: ${S.length}*`, ...S.slice(0, 6).map(s => "• " + IncUtil.sitTexto(s, 90)), S.length > 6 ? `• y ${S.length - 6} más` : ""] : []),
     cur.respcr === "si" ? `⛑️ Respuesta Cruz Roja: Sí${P.length ? ` · ${P.length} persona${P.length === 1 ? "" : "s"}` : ""}${V.length ? ` · ${V.map(v => (VEHEMO[v.clase] || (/ambulan/i.test(v.nombre) ? "🚑" : "🚙")) + " " + v.nombre).join(", ")}` : ""}` : "",
     ...IncUtil.noticias(cur).slice(0, 2).map(u => `📰 Fuente: ${u}`),
     IncUtil.registra(cur) ? `✍️ Registrado por: ${IncUtil.registra(cur)}` : "", "🔗 Seguimiento en línea:"];
@@ -935,7 +943,7 @@ async function load(id, pre){
     drawTimeline(medP, updP);
     medP.then(med => { if (cur?.id !== loadedId) return;
       media = med.filter(m => !m.updId).map(m => ({...m, isNew:false})); drawThumbs(); }).catch(() => {});
-  } else { if (drawing) stopDraw(); f.fecha.value = nowLocal().slice(0, 10); f.hora.value = nowLocal().slice(11, 16); f.franja.value = ""; syncHora(); f.estado.value = "activo"; fillLugar(""); setPoint(null); setGeo(null, "", false); }
+  } else { drawSits(); if (drawing) stopDraw(); f.fecha.value = nowLocal().slice(0, 10); f.hora.value = nowLocal().slice(11, 16); f.franja.value = ""; syncHora(); f.estado.value = "activo"; fillLugar(""); setPoint(null); setGeo(null, "", false); }
   $("#seg").hidden = !cur;
   drawModels();
   $("#edit").open = !cur; $("#edit").classList.toggle("nosum", !cur);

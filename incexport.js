@@ -72,6 +72,7 @@ const IncExport = (() => {
     ["Descripción Respuesta Cruz Roja", 40, i => i.respcr === "si" ? i.respcrdesc : ""],
     ["Descripción", 50, i => i.descripcion],
     ["Acciones de otras entidades", 40, i => i.acciones],
+    ["Situaciones asociadas", 50, i => IncUtil.situaciones(i).map(s => IncUtil.sitTexto(s)).join("\n")],
     ["Fuente / noticia", 40, i => IncUtil.noticias(i).join(" ")],
     ["Registrado por", 18, i => IncUtil.registra(i)],
     ["Enlace de seguimiento", 50, i => new URL("incidente.html?id=" + encodeURIComponent(i.id), location.href).href],
@@ -173,7 +174,13 @@ const IncExport = (() => {
     tabla(wb, pre + "Personal y vehículos", "Respuesta Cruz Roja", sub, ["Tipo", "Rol", "Nombre"],
       [...P.map(r => ["Personal", r.rol, r.nombre]), ...(inc.vehiculos_cr || []).map(v => ["Vehículo", v.clase || "", v.nombre])], [16, 26, 40]);
 
+    const sits = IncUtil.situaciones(inc);
+    if (sits.length) tabla(wb, pre + "Situaciones", "Situaciones asociadas al evento", sub, ["Situación", "Estado", "Lugar", "Descripción", "Registrada", "Cambio de estado", "Registrada por", "Latitud", "Longitud"],
+      sits.map(s => [(INC_SITUACIONES[s.tipo] || INC_SITUACIONES.otro)[0], (INC_SIT_ESTADOS[s.estado] || INC_SIT_ESTADOS.pendiente)[0], s.lugar || "", s.detalle || "", IncUtil.dma(s.creado), IncUtil.dma(s.cambio), s.registra || "",
+        s.punto ? s.punto[0] : "", s.punto ? s.punto[1] : ""]), [30, 14, 34, 60, 18, 18, 18, 12, 12], [3, 4]);
+
     const geo = [...(p ? [[inc.titulo, "Punto del evento", +p[0].toFixed(6), +p[1].toFixed(6), `POINT (${p[1].toFixed(6)} ${p[0].toFixed(6)})`]] : []),
+      ...sits.filter(s => s.punto).map(s => [(INC_SITUACIONES[s.tipo] || INC_SITUACIONES.otro)[0] + (s.lugar ? " · " + s.lugar : ""), "Situación", s.punto[0], s.punto[1], `POINT (${s.punto[1].toFixed(6)} ${s.punto[0].toFixed(6)})`]),
       ...geoms(inc.geo).map(g => [inc.titulo, "Área afectada", "", "", wkt(g)])];
     const M = tabla(wb, pre + "Para el mapa", "Ubicación (WGS84, EPSG:4326) para el mapa del informe", sub, ["Nombre", "Elemento", "Latitud", "Longitud", "WKT"], geo, [34, 16, 12, 12, 80]);
     M.getRow(5 + geo.length).values = ["En QGIS: Capa › Añadir capa › Texto delimitado, geometría WKT (columna E) o X = Longitud, Y = Latitud."];

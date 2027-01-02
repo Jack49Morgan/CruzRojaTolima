@@ -12,6 +12,7 @@ const NOMBRA = /cruz\s*-?\s*roja|cruzroja|seccional\s+tolima/i;
 const limpiar = t => { t = String(t ?? ""); return NOMBRA.test(t) ? t.replace(/([.!?…])\s+/g, "$1\n").split(/\n+/).filter(f => !NOMBRA.test(f)).join(" ").trim() : t; };
 const propio = t => String(t ?? "").replace(/\s+(?:de la|de|del)\s+Cruz Roja(?: Colombiana)?(?:,? Seccional)?(?: Tolima)?/g, "");
 const evento = i => { const {respcr, respcrdesc, voluntarios_cr, personal_cr, vehiculos_cr, ...q} = i; for (const k of ["descripcion", "lugar", "registra", "autor"]) if (q[k]) q[k] = limpiar(q[k]);
+  if (Array.isArray(q.situaciones)) q.situaciones = q.situaciones.map(s => ({...s, lugar:limpiar(s.lugar), detalle:limpiar(s.detalle), registra:limpiar(s.registra)}));
   if (NOMBRA.test(q.titulo || "")) q.titulo = q.municipio ? `Emergencia en ${q.municipio}` : "Emergencia"; if (Array.isArray(q.noticias)) q.noticias = q.noticias.filter(u => !NOMBRA.test(typeof u === "string" ? u : JSON.stringify(u))); return q; };
 const avance = u => ({...u, texto:limpiar(u.texto), autor:limpiar(u.autor)});
 // pestaña, ícono y datos de la página; también la usan los mapas compartidos sin logo (index.html)
