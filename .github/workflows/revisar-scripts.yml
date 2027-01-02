@@ -1,5 +1,6 @@
 name: Revisar scripts
 # Fails a pull request when any page has a JavaScript syntax error (which leaves the page blank or stuck on "Cargando…")
+# or when a map outline is wrong
 on:
   pull_request:
   push:
@@ -13,3 +14,5 @@ jobs:
         with:
           node-version: 22
       - run: python3 tools/revisar_scripts.py
+      - if: always()
+        run: node tools/revisar_limites.mjs   # map outlines against the DANE original

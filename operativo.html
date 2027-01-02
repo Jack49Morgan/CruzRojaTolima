@@ -1740,7 +1740,7 @@ async function limCargar(){
   if (limData) return limData;
   return limBusy ||= (async () => {
     const load = src => new Promise(r => { const sc = document.createElement("script"); sc.src = src; sc.onload = r; sc.onerror = r; document.head.append(sc); });
-    if (!window.incVeredasOf) await load("veredas.js");
+    if (!window.incVeredasOf) await load("veredas.js?v=5");
     if (!window.TOLIMA_DEP) await load("limites-tolima.js");
     let V = null; try { V = INC_VEREDAS; } catch {}
     if (!V || !window.TOLIMA_DEP) { limBusy = null; throw new Error("No se pudieron cargar los límites. Ábralos una vez con conexión para que queden guardados en el celular."); }
@@ -2217,7 +2217,7 @@ function paneInfo(){
 async function lugaresLista(){
   if ($("#luglist")) return;
   const dl = document.createElement("datalist"); dl.id = "luglist"; document.body.append(dl);
-  if (!window.INC_VEREDAS && !window.incVeredasOf) await new Promise(r => { const sc = document.createElement("script"); sc.src = "veredas.js"; sc.onload = r; sc.onerror = r; document.head.append(sc); });
+  if (!window.INC_VEREDAS && !window.incVeredasOf) await new Promise(r => { const sc = document.createElement("script"); sc.src = "veredas.js?v=5"; sc.onload = r; sc.onerror = r; document.head.append(sc); });
   let V = null; try { V = INC_VEREDAS; } catch {}
   if (!V) return;
   const opts = [...V.m.map(m => `${m} (casco urbano)`), ...V.f.map(f => `Vereda ${f[1]}, ${V.m[f[0]]}`)];
@@ -3268,7 +3268,7 @@ async function incLugar(f){
   const cc = incCentro(f); if (!cc || f.lugar || incLb.has(f.id)) return; incLb.add(f.id);
   const [lat, lon] = cc;
   try {
-    if (!window.incVeredaAt) await new Promise(r => { const sc = document.createElement("script"); sc.src = "veredas.js"; sc.onload = sc.onerror = r; document.head.append(sc); });
+    if (!window.incVeredaAt) await new Promise(r => { const sc = document.createElement("script"); sc.src = "veredas.js?v=5"; sc.onload = sc.onerror = r; document.head.append(sc); });
     const v = window.incVeredaAt?.(lat, lon);
     if (v) f.lugar = {mun:v.mun, ver:v.name, dep:"Tolima"};
     else { const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=12&accept-language=es&lat=${lat.toFixed(5)}&lon=${lon.toFixed(5)}`).then(r => r.json());

@@ -1,7 +1,7 @@
 # Loads data/analisis/ (built by tools/analisis_datos.py) into the PostGIS tables of supabase/analisis.sql.
 # Run by .github/workflows/analisis-cargar.yml with SUPABASE_SERVICE_ROLE_KEY. Without that variable it writes
 # CSV files (an_edificios.csv, an_lugares.csv, an_unidades.csv) to the folder given as argument, for psql \copy.
-import os, sys, json, csv, time, urllib.request, urllib.error
+import os, sys, re, json, csv, time, urllib.request, urllib.error
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..")
@@ -13,7 +13,10 @@ src = open(os.path.join(ROOT, "index.html"), encoding="utf8").read().split("\n")
 def const(name):
     for l in src:
         if l.startswith("const " + name + " = "): return json.loads(l[len("const " + name + " = "):].rstrip().rstrip(";"))
-GEO, MUNPOP, VER, VPOP = const("TOLIMA_GEO"), const("MUNPOP"), const("VEREDAS"), const("VPOP")
+def leer_veredas():   # the outlines live in veredas.js; two municipios keep the DANE name in the index
+    v = json.loads(re.search(r"^const INC_VEREDAS = (.*?);?[ \t]*$", open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "veredas.js"), encoding="utf8").read(), re.M)[1])
+    v["m"] = [{"Mariquita": "San Sebastián de Mariquita", "Armero (Guayabal)": "Armero"}.get(m, m) for m in v["m"]]; return v
+GEO, MUNPOP, VER, VPOP = const("TOLIMA_GEO"), const("MUNPOP"), leer_veredas(), const("VPOP")
 res = json.load(open(os.path.join(DATA, "resumen.json"), encoding="utf8"))
 MUNS = res["mun"]
 
