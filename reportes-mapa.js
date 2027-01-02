@@ -2,7 +2,7 @@
 //  · Capa "Reportes de voluntarios" y panel con la lista; el interruptor del panel y la casilla de Capas son el mismo, y se recuerda.
 //  · La base de datos decide qué ve cada quien (reportes_ver, supabase/reportar.sql). Son públicos, con nombre y foto (Jack 2026-12-27).
 //  · Con sesión: 🗄️ Archivo con los vencidos. Un administrador puede archivar uno antes de tiempo; solo el administrador principal (🔑 Permisos) puede eliminarlo del todo.
-// Mientras no se corra supabase/reportar.sql no aparece nada (ni el botón Reportar).
+// Mientras no se ejecute supabase/reportar.sql no aparece nada (ni el botón Reportar).
 "use strict";
 window.initReportes = (map, ctrl, {municipio}) => {
   const sb = typeof IncStore !== "undefined" && IncStore.client, pane = document.getElementById("reportes"); if (!sb || !pane) return;
@@ -86,7 +86,7 @@ window.initReportes = (map, ctrl, {municipio}) => {
     const id = b.dataset.repdel, r = filas.find(x => x.id === id) || arch.find(x => x.id === id); b.disabled = true;
     try { if (r?.foto) { const {error} = await sb.storage.from("reportes").remove([r.foto]); if (error) throw error; }
       const {error} = await sb.rpc("reportes_eliminar", {p_id:id}); if (error) throw error; abierto?.remove(); cargar(); }
-    catch (err) { b.disabled = false; b.textContent = err.code === "PGRST202" ? "Falta correr reportar.sql" : "No se pudo: " + err.message; } });
+    catch (err) { b.disabled = false; b.textContent = err.code === "PGRST202" ? "Falta ejecutar reportar.sql" : "No se pudo: " + err.message; } });
 
   // ---------- 🗄️ archivo (equipo) ----------
   const dlg = document.createElement("dialog"); dlg.id = "reparch"; dlg.setAttribute("aria-labelledby", "reparcht");

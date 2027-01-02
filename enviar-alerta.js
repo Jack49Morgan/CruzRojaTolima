@@ -41,7 +41,7 @@ function smsText(){ return $("#sa_sms").value.replace(/\s+/g, " ").trim(); }
 function smsCount(){
   const t = smsText(), n = (PREFIX + t).length, c = $("#sa_cnt");
   c.innerHTML = `${n} de ${SMS_MAX} caracteres, contando «${esc(PREFIX.trim())}» al inicio`
-    + (n > SMS_MAX ? ` · <span class="bad">muy largo: puede cobrarse como más de un SMS. Acórtelo.</span>` : "");
+    + (n > SMS_MAX ? ` · <span class="bad">mensaje demasiado largo: puede cobrarse como más de un SMS. Redúzcalo.</span>` : "");
 }
 function showInfo(){
   const el = $("#sa_info"); if (!el) return;
@@ -115,7 +115,7 @@ body.addEventListener("click", async e => {
       } catch (err) { out.push(`<span class="bad">Notificación: no se pudo enviar (${esc(err.message)}).</span>`); }
       if (sms) try {
         const r = await IncStore.sendSms({texto:smsText()}); lastJobs = r.trabajos || [];
-        out.push(r.destinatarios === 0 ? `<span class="bad">SMS: nadie se ha inscrito todavía.</span>`
+        out.push(r.destinatarios === 0 ? `<span class="bad">SMS: todavía no hay personas inscritas.</span>`
           : `<span class="ok">SMS enviado a ${r.destinatarios} persona(s).</span>${jobsLine(lastJobs)}`);
       } catch (err) { out.push(`<span class="bad">SMS: no se pudo enviar (${esc(err.message)}).</span>`); }
       say(out.join("<br>"));

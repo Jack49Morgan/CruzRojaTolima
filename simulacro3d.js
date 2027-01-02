@@ -164,7 +164,7 @@ function capas(){
   // popups
   const pop = (ll, h) => new maplibregl.Popup({closeButton:true, maxWidth:"280px"}).setLngLat(ll).setHTML(h).addTo(m);
   m.on("click", e => {
-    const nu = NB?.toca(e.point), ho = NB?.cuadro(C.ms(C.t())), gh = ho ? `<br>GOES-16, ${C.esc(C.horaMs(ho.ms))}` : ""; if (nu) return pop([nu.lon, nu.lat], `<b>☁️ Cima de la nube: ${C.fmt(nu.km, 1)} km</b><br>sobre el nivel del mar${NB.texto(nu.lat, nu.lon)}${gh}`);
+    const nu = NB?.toca(e.point), ho = NB?.cuadro(C.ms(C.t())), gh = ho ? `<br>GOES-16, ${C.esc(C.horaMs(ho.ms))}` : ""; if (nu) return pop([nu.lon, nu.lat], `<b>☁️ Tope de la nube: ${C.fmt(nu.km, 1)} km</b><br>sobre el nivel del mar${NB.texto(nu.lat, nu.lon)}${gh}`);
     const llu = NB?.texto(e.lngLat.lat, e.lngLat.lng) || "";
     const f = m.queryRenderedFeatures(e.point, {layers:["combeima", "dren-1", "dren-2", "barrios", "mc-f"]})[0]; if (!f) return llu ? pop(e.lngLat, `<b>Satélites de NOAA</b>${llu}${gh}`) : undefined;
     const p = f.properties;
@@ -254,9 +254,9 @@ function panel(el){
       <div><span class="ln" style="border-top:3px solid #1e88e5"></span>Quebrada principal de cada microcuenca</div>
       <div><span class="ln" style="border-top:1.5px solid #4fc3f7"></span>Tributarios (1:25.000)</div>
       <div><span class="sw" style="background:#ffeb3b;border-radius:50%"></span>Rayo (GOES GLM, últimos 30 min)</div>
-      <div>📢 Sirenas del cañón. En rojo y con ondas = sonando</div>
-      <div>☁️ Nubes en 3D: altura de la cima, NOAA GOES-16. Se borran al acercar el mapa; use la vista ☁️ Nubes. Toque una nube para ver su altura.</div>
-      <div>🌧️ Gotas: lluvia que estima NOAA con GOES-16. Las gotas son dibujo.</div>
+      <div>📢 Sirenas del cañón. En rojo y con ondas = activadas</div>
+      <div>☁️ Nubes en 3D: altura del tope, NOAA GOES-16. Se ocultan al acercar el mapa; use la vista ☁️ Nubes. Toque una nube para ver su altura.</div>
+      <div>🌧️ Gotas: lluvia que estima la NOAA con GOES-16. Las gotas son una representación gráfica.</div>
       <div class="s3n">El relieve está a su altura real. Arrastre para mover; clic derecho o dos dedos para girar e inclinar. Toque una quebrada o microcuenca para ver su nombre.</div>
     </div></div>`);
   el.querySelectorAll("[data-v]").forEach(b => b.onclick = () => { ponCine(false); el.querySelectorAll("[data-v]").forEach(x => x.classList.toggle("on", x === b)); SimNubes.vista(b.dataset.v === "nubes"); m.flyTo({...vista(b.dataset.v), duration:2200, essential:true}); });

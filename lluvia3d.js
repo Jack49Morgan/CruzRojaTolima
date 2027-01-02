@@ -387,7 +387,7 @@ async function open(opts){
     m.addControl(new maplibregl.ScaleControl({unit:"metric"}), "bottom-right");
     m.on("click", clic);
     // the tablet or the computer reset its graphics: MapLibre cannot bring back our layers, and the view would stay black
-    m.on("webglcontextlost", () => { const b = el.querySelector(".l3i"), r = document.createElement("button"); r.type = "button"; r.textContent = "Volver a cargar"; r.onclick = () => location.reload(); b.textContent = "El equipo reinició los gráficos de la vista 3D. "; b.append(r); b.hidden = false; });
+    m.on("webglcontextlost", () => { const b = el.querySelector(".l3i"), r = document.createElement("button"); r.type = "button"; r.textContent = "Volver a cargar"; r.onclick = () => location.reload(); b.textContent = "El dispositivo reinició los gráficos de la vista 3D. "; b.append(r); b.hidden = false; });
     m.on("mousemove", e => { const on = estEn(e.point) || munEn(e.lngLat); m.getCanvas().style.cursor = on ? "pointer" : ""; });
     await new Promise(ok => m.style?._loaded ? ok() : m.once("style.load", ok));
     fino(); mosaico(); m.on("moveend", detalle);

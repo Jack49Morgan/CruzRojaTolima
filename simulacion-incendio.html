@@ -212,8 +212,8 @@ details ul,details ol{padding-left:18px;margin:6px 0;font-size:13px}
     <div id="tl">
       <div class="row">
         <button class="btn" id="play" type="button">▶ Reproducir</button>
-        <select id="vel" aria-label="Velocidad: tiempo del incendio por cada segundo" title="Tiempo del incendio que pasa en cada segundo"></select>
-        <button class="btn on" id="cine" type="button" aria-pressed="true" title="La cámara acompaña al fuego. Se apaga cuando usted mueve el mapa.">🎥 Cámara<span class="md"> automática</span></button>
+        <select id="vel" aria-label="Velocidad: tiempo del incendio por cada segundo" title="Tiempo del incendio que transcurre en cada segundo"></select>
+        <button class="btn on" id="cine" type="button" aria-pressed="true" title="La cámara acompaña al fuego. Se desactiva cuando usted mueve el mapa.">🎥 Cámara<span class="md"> automática</span></button>
         <span class="leg"><span><i style="background:#e8833a"></i>Energía medida por GOES (MW)</span><span><i style="background:#ffe08a;border-radius:50%"></i>Paso de VIIRS con focos</span><span><i style="background:#7fd1ff;height:3px;vertical-align:3px"></i>Área quemada (ha)</span></span>
       </div>
       <div class="graf" id="graf"><canvas id="cg"></canvas><input type="range" id="rango" min="0" step="10" aria-label="Momento del incendio"></div>
@@ -229,7 +229,7 @@ details ul,details ol{padding-left:18px;margin:6px 0;font-size:13px}
       <p style="margin-bottom:6px"><b>Capa sobre el mapa.</b> Cambia con la fecha de la barra de tiempo.</p>
       <span class="seg" id="climaB"></span>
       <span class="seg" id="climaF" hidden style="margin-top:6px"><button type="button" class="on" data-forma="mapa" aria-pressed="true">Mapa continuo</button><button type="button" data-forma="mun" aria-pressed="false">Por municipio</button></span>
-      <p id="humoP" hidden style="margin:10px 0 6px">El día con más fuego fue el 10 de agosto y el humo se ve salir hacia el norte. <button type="button" class="btn" id="verHumo" style="margin-top:6px">▶ Ver el humo del 10 de agosto</button></p>
+      <p id="humoP" hidden style="margin:10px 0 6px">El día de mayor actividad del fuego fue el 10 de agosto; el humo se desplazó hacia el norte. <button type="button" class="btn" id="verHumo" style="margin-top:6px">▶ Ver el humo del 10 de agosto</button></p>
       <p class="hint" id="climaH"></p>
       <div id="climaM" hidden><h3>Por municipio</h3><p class="hint" style="margin:0 0 4px">Toque un municipio para ver su detalle, o un título para ordenar.</p>
         <div id="cmD" hidden></div><table id="cmT"></table><button type="button" class="btn" id="cmV" style="margin-top:8px"></button></div></section>
@@ -238,19 +238,19 @@ details ul,details ol{padding-left:18px;margin:6px 0;font-size:13px}
     <section><h2>Cronología</h2><ol class="bit" id="bit"></ol></section>
     <section class="capas"><h2>Capas</h2>
       <label><input type="checkbox" id="cFuego" checked><span>🔥 Avance del fuego y terreno quemado<small>el color muestra las horas desde que llegó el fuego: naranja, rojo, café y vino tinto a los tres días</small></span></label>
-      <label><input type="checkbox" id="cViento" checked><span>🌬️ Viento sobre el terreno<small>modelo WindNinja con el relieve real; las líneas van más rápido donde hay más viento</small></span></label>
+      <label><input type="checkbox" id="cViento" checked><span>🌬️ Viento sobre el terreno<small>modelo WindNinja con el relieve real; las líneas se mueven más rápido donde el viento es más fuerte</small></span></label>
       <label><input type="checkbox" id="cDatos" checked><span>🏷️ Datos de cada incendio activo<small>energía medida por GOES y viento en ese sitio</small></span></label>
       <label><input type="checkbox" id="cViirs" checked><span>🔴 Focos VIIRS de NASA FIRMS (375 m)<small>cada punto es un píxel con fuego visto por el satélite; tóquelo para ver sus datos</small></span></label>
       <label><input type="checkbox" id="cGoes"><span>🟧 Píxeles GOES con fuego (2 km, cada 10 min)</span></label>
       <label><input type="checkbox" id="cEst"><span>🌡️ Estaciones IDEAM</span></label>
     </section>
-    <section><h2>Fotos de antes y después del fuego</h2>
-      <p>El satélite europeo <b>Sentinel-2</b> fotografía el Tolima cada pocos días. Elija qué foto quiere ver sobre el terreno:</p>
+    <section><h2>Imágenes de antes y después del fuego</h2>
+      <p>El satélite europeo <b>Sentinel-2</b> toma imágenes del Tolima cada pocos días. Elija la imagen que desea ver sobre el terreno:</p>
       <span class="seg" id="s2"><button type="button" data-s="" class="on">Foto normal</button><button type="button" data-s="antes">Antes</button><button type="button" data-s="despues">Después</button></span>
       <p id="s2x" style="margin:8px 0 6px" role="status"></p>
-      <div id="s2k" hidden><p class="hint" style="margin:0 0 4px">Estas fotos usan luz infrarroja, que el ojo no ve pero separa mejor lo quemado. Por eso los colores son distintos:</p>
-        <ul class="cl2"><li><i style="background:#5d9a3c"></i>Verde: plantas vivas</li><li><i style="background:#7a3326"></i>Rojizo o café oscuro: terreno quemado</li><li><i style="background:#d9a99b"></i>Rosado: suelo sin plantas o construcciones</li><li><i style="background:#16243f"></i>Azul oscuro o negro: agua</li></ul>
-        <p class="hint">Mientras ve estas fotos se oculta el color del avance del fuego.</p></div>
+      <div id="s2k" hidden><p class="hint" style="margin:0 0 4px">Estas imágenes usan luz infrarroja, invisible para el ojo humano, que distingue mejor el terreno quemado. Por eso los colores son distintos:</p>
+        <ul class="cl2"><li><i style="background:#5d9a3c"></i>Verde: plantas vivas</li><li><i style="background:#7a3326"></i>Rojizo o café oscuro: terreno quemado</li><li><i style="background:#d9a99b"></i>Rosado: suelo sin vegetación o construcciones</li><li><i style="background:#16243f"></i>Azul oscuro o negro: agua</li></ul>
+        <p class="hint">Mientras se muestran estas imágenes se oculta el color del avance del fuego.</p></div>
       <p class="hint" id="s2h"></p>
     </section>
     <section>
@@ -258,7 +258,7 @@ details ul,details ol{padding-left:18px;margin:6px 0;font-size:13px}
     </section>
     <section><h2>Resultado medido por satélite</h2><div id="res"></div></section>
     <section><h2>Qué se quemó</h2><div id="cob"></div></section>
-    <section><details><summary>Cómo se hizo, fuentes y límites</summary><div id="fte"></div></details></section>
+    <section><details><summary>Metodología, fuentes y limitaciones</summary><div id="fte"></div></details></section>
   </aside>
 </div>
 <script src="vendor/maplibre-gl-5.24.1/maplibre-gl.js"></script>

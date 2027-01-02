@@ -278,7 +278,7 @@ const OpExport = (() => {
       ly += 3 * s; }
     // footer
     ctx.font = `${7.5 * s}px Arial`; ctx.fillStyle = "#555"; ctx.textAlign = "left";
-    ctx.fillText("GeoPDF georreferenciado (WGS84 / Web Mercator). Ábralo en QField, QGIS u otra app de mapas para ver su ubicación GPS." + ` Mapa base: ${base?.attr || "sin mapa base"}${r.baseFail && !r.baseOk ? " (no se pudo descargar)" : ""}.`, M * s, (PH - 10) * s, (bw + 4) * s);
+    ctx.fillText("GeoPDF georreferenciado (WGS84 / Web Mercator). Ábralo en QField, QGIS u otra aplicación de mapas para ver su ubicación GPS." + ` Mapa base: ${base?.attr || "sin mapa base"}${r.baseFail && !r.baseOk ? " (no se pudo descargar)" : ""}.`, M * s, (PH - 10) * s, (bw + 4) * s);
     onStep?.("Armando el PDF…");
     const p1 = {w:PW, h:PH, iw:cv.width, ih:cv.height, jpeg:await jpegOf(cv),
       vp:{box:[bx, PH - by - bh, bx + bw, PH - by], nw:r.nw, se:r.se}};
@@ -336,7 +336,7 @@ const OpExport = (() => {
 
   // ---------- GeoTIFF of the map view (QField, QGIS, ArcGIS) ----------
   async function geotiff({map, plan, urls, base, maxPx = 3000, onStep}){
-    if (!window.GeoTIFF?.writeArrayBuffer) throw new Error("No cargó el escritor de GeoTIFF.");
+    if (!window.GeoTIFF?.writeArrayBuffer) throw new Error("No se pudo cargar el generador de GeoTIFF.");
     const sz = map.getSize(), q = Math.min(maxPx / sz.x, maxPx / sz.y, 4);
     const w = Math.round(sz.x * q), h = Math.round(sz.y * q), f = frame(map, w, h);
     const cv = document.createElement("canvas"); cv.width = w; cv.height = h; const ctx = cv.getContext("2d");

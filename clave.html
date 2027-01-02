@@ -60,7 +60,7 @@ input{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--l
   </form>
 
   <div id="listo" hidden>
-    <p class="msg ok">✅ Contraseña guardada. Ya quedó con la sesión iniciada.</p>
+    <p class="msg ok">✅ Contraseña guardada. La sesión ya está iniciada.</p>
   </div>
 
   <div class="links">
@@ -102,13 +102,13 @@ function pedir(intro){
   }
   if (linkErr) {
     const vencido = /expired|otp_expired|invalid/i.test(linkErr + " " + linkErrText);
-    pedir(vencido ? "Ese enlace ya venció o ya se usó (cada enlace sirve una sola vez y dura 1 hora). Pida uno nuevo aquí:"
-                  : "El enlace no funcionó (" + (linkErrText || linkErr).replace(/\+/g, " ") + "). Pida uno nuevo aquí:");
+    pedir(vencido ? "El enlace venció o ya se utilizó (cada enlace es válido una sola vez, durante 1 hora). Solicite uno nuevo aquí:"
+                  : "El enlace no funcionó (" + (linkErrText || linkErr).replace(/\+/g, " ") + "). Solicite uno nuevo aquí:");
     history.replaceState(null, "", location.pathname);
     return;
   }
   if (linkType === "recovery" || linkType === "invite") {
-    pedir("No se pudo comprobar el enlace (puede que ya se haya usado o vencido). Pida uno nuevo aquí:");
+    pedir("No se pudo comprobar el enlace (es posible que ya se haya utilizado o haya vencido). Solicite uno nuevo aquí:");
     history.replaceState(null, "", location.pathname);
     return;
   }
@@ -126,7 +126,7 @@ $("nueva").onsubmit = async e => {
   if (!error) return show("listo");
   say(f, /different from the old/i.test(error.message) ? "La nueva contraseña debe ser distinta de la anterior."
        : /weak|at least|characters/i.test(error.message) ? "Contraseña muy débil: use al menos 8 caracteres con letras y números."
-       : /session|jwt|expired/i.test(error.message) ? "La sesión del enlace venció. Pida un enlace nuevo." : "No se pudo guardar: " + error.message, "bad");
+       : /session|jwt|expired/i.test(error.message) ? "La sesión del enlace venció. Solicite un enlace nuevo." : "No se pudo guardar: " + error.message, "bad");
 };
 
 $("pedir").onsubmit = async e => {
@@ -134,7 +134,7 @@ $("pedir").onsubmit = async e => {
   say(f, "Enviando…");
   const redirectTo = new URL("clave.html", location.href).href.split(/[?#]/)[0];
   const {error} = await sb.auth.resetPasswordForEmail(email, {redirectTo});
-  if (error && /rate|seconds|too many/i.test(error.message)) return say(f, "Ya se envió un correo hace poco. Espere un minuto e intente de nuevo.", "bad");
+  if (error && /rate|seconds|too many/i.test(error.message)) return say(f, "Ya se envió un correo recientemente. Espere un minuto e intente de nuevo.", "bad");
   if (error) return say(f, "No se pudo enviar: " + error.message, "bad");
   say(f, "Listo. Si " + email + " tiene cuenta, le llegará un correo en unos minutos (revise también Spam). Abra el enlace en este mismo equipo o celular.", "ok");
 };

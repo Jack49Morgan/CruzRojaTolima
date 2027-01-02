@@ -200,8 +200,8 @@ label.chk{display:flex;gap:8px;align-items:flex-start;font-size:14px}
         <form id="m3df" novalidate style="display:grid;gap:10px;margin-top:10px">
           <label><span>Nombre</span><input name="nombre" maxlength="120" placeholder="Ej.: Edificio colapsado, vuelo de las 3 p. m."></label>
           <label><span>Archivo del modelo</span><input type="file" name="files" multiple accept=".glb,.gltf,.bin,.obj,.mtl,.jpg,.jpeg,.png,.ply,.las,.laz,.zip"></label>
-          <div class="hint">GLB (recomendado), OBJ con sus texturas (elija todos los archivos o un ZIP), PLY, o nube de puntos LAS/LAZ. Máximo 50 MB por archivo en el plan gratis.</div>
-          <label class="chk"><input type="checkbox" name="opt" checked> Optimizar para celular y iPad (texturas de máximo 2048 px: carga más rápido y se mueve fluido)</label>
+          <div class="hint">GLB (recomendado), OBJ con sus texturas (elija todos los archivos o un ZIP), PLY, o nube de puntos LAS/LAZ. Máximo 50 MB por archivo en el plan gratuito.</div>
+          <label class="chk"><input type="checkbox" name="opt" checked> Optimizar para celular y iPad (texturas de máximo 2048 px: carga más rápido y se desplaza con fluidez)</label>
           <label><span>…o pegue un enlace</span><input name="enlace" type="url" inputmode="url" placeholder="https://… (Dropbox, Sketchfab o enlace directo al archivo)"></label>
           <div class="m3dbar" hidden><i></i></div>
           <div class="sel" style="align-items:center"><button type="submit" class="btn red">Subir modelo</button><span class="msg" id="m3dmsg" role="status"></span></div>
@@ -213,7 +213,7 @@ label.chk{display:flex;gap:8px;align-items:flex-start;font-size:14px}
       <b>Nueva actualización</b>
       <details class="pegar" id="upegar"><summary>🔗 Pegar enlace de una noticia o publicación</summary>
         <div class="sel"><label><span>Noticia, X, Facebook o Instagram</span><input type="url" inputmode="url" autocomplete="off" placeholder="https://…"></label><button type="button" class="btn navy" style="color:#fff">Traer</button></div>
-        <div class="hint">Trae el título, el texto, la fecha y las fotos con su fuente a esta actualización. Revise y corrija antes de publicar.</div><span class="msg" role="status"></span></details>
+        <div class="hint">Incorpora el título, el texto, la fecha y las fotos con su fuente a esta actualización. Revise y corrija antes de publicar.</div><span class="msg" role="status"></span></details>
       <label><span>¿Qué hay de nuevo?</span><textarea name="texto" maxlength="4000" placeholder="Ej.: El río bajó 40 cm. 12 familias evacuadas al coliseo. Llegaron 2 vehículos de la Defensa Civil."></textarea></label>
       <div class="row">
         <label><span>Estado del evento</span><select name="estado"><option value="">Sin cambio</option></select></label>
@@ -244,7 +244,7 @@ label.chk{display:flex;gap:8px;align-items:flex-start;font-size:14px}
       <label class="chk practbox" id="practbox" hidden><input type="checkbox" name="practica"> <span>🧪 <b>Evento de práctica (simulacro)</b><br><span class="hint">Solo lo ve el equipo con sesión iniciada: no aparece en la vista pública y no envía alertas. Solo administradores.</span></span></label>
       <details class="pegar" id="fpegar"><summary>🔗 Pegar enlace de una noticia o publicación</summary>
         <div class="sel"><label><span>Noticia, X, Facebook o Instagram</span><input type="url" inputmode="url" autocomplete="off" placeholder="https://…"></label><button type="button" class="btn navy" style="color:#fff">Traer</button></div>
-        <div class="hint">Llena el título, la descripción, la fuente y las fotos con lo que dice la publicación. La fecha, el municipio y el tipo de evento los elige usted.</div><span class="msg" role="status"></span></details>
+        <div class="hint">Completa el título, la descripción, la fuente y las fotos con la información de la publicación. La fecha, el municipio y el tipo de evento los elige usted.</div><span class="msg" role="status"></span></details>
       <div class="row">
         <label class="req"><span>Tipo de evento</span><select name="tipo" required></select></label>
         <label class="req"><span>Estado</span><select name="estado" required></select></label>
@@ -253,14 +253,14 @@ label.chk{display:flex;gap:8px;align-items:flex-start;font-size:14px}
       <div class="row">
         <label class="req"><span>Fecha del evento</span><input type="date" name="fecha" required></label>
         <label><span>Hora (hora Colombia)</span><span class="horarow"><select name="franja" aria-label="Hora exacta o parte del día">
-          <option value="">Hora exacta</option><option value="manana">Mañana (AM)</option><option value="tarde">Tarde (PM)</option><option value="noche">Noche</option><option value="sd">No se sabe</option>
+          <option value="">Hora exacta</option><option value="manana">Mañana (AM)</option><option value="tarde">Tarde (PM)</option><option value="noche">Noche</option><option value="sd">No se conoce</option>
         </select><input type="time" name="hora" aria-label="Hora exacta"></span></label>
       </div>
       <p class="hint" style="margin:-4px 0 8px">Cuándo ocurrió el evento; puede ser distinto del día en que se registra. Si no se sabe la hora exacta, elija mañana, tarde o noche.</p>
       <label class="req"><span>Municipio</span><select name="municipio" required><option value="">Elija…</option></select></label>
       <label><span>Lugar (vereda)</span><select name="lugar"></select></label>
-      <label><span>Descripción</span><textarea name="descripcion" maxlength="4000" placeholder="Qué pasó, situación actual, necesidades"></textarea></label>
-      <label><span>Acciones de otras entidades</span><textarea name="acciones" maxlength="4000" placeholder="Bomberos, Defensa Civil, alcaldía, UNGRD: qué hicieron"></textarea></label>
+      <label><span>Descripción</span><textarea name="descripcion" maxlength="4000" placeholder="Descripción de lo ocurrido, situación actual, necesidades"></textarea></label>
+      <label><span>Acciones de otras entidades</span><textarea name="acciones" maxlength="4000" placeholder="Bomberos, Defensa Civil, alcaldía, UNGRD: acciones realizadas"></textarea></label>
       <label><span>📰 Fuente o noticia (enlace)</span><textarea name="noticias" rows="2" maxlength="2000" inputmode="url" placeholder="Pegue el enlace de la noticia (https://…). Varios: uno por línea"></textarea></label>
     </fieldset>
 
@@ -292,7 +292,7 @@ label.chk{display:flex;gap:8px;align-items:flex-start;font-size:14px}
 
     <fieldset>
       <legend>Ubicación y área afectada</legend>
-      <div class="hint">Toque el mapa para marcar el punto del evento (el municipio se elige solo). Use “Mi ubicación” si está en el sitio.</div>
+      <div class="hint">Toque el mapa para marcar el punto del evento (el municipio se selecciona automáticamente). Use “Mi ubicación” si está en el sitio.</div>
       <label style="display:block;margin-bottom:8px"><span>Buscar el sitio por su nombre</span><input id="osmq" autocomplete="off" placeholder="Ej. Hospital Federico Lleras, vereda Juntas, Ibagué"></label>
       <div id="map"></div>
       <div class="sel" style="align-items:center">
@@ -378,7 +378,7 @@ $("#closew").onclick = () => window.close();
 $("#back").addEventListener("click", toBoard);
 $("#note").textContent = IncStore.remote
   ? "Los eventos y sus actualizaciones se guardan en el servidor del equipo: se ven y se actualizan desde cualquier teléfono o computador con una cuenta del equipo."
-  : "Los eventos se guardan en este navegador y este dispositivo, y el tablero abierto en el mismo navegador los muestra al instante. Para compartirlos entre varios teléfonos y computadores hay que conectar el servidor (supabase/LEEME.md).";
+  : "Los eventos se guardan en este navegador y este dispositivo, y el tablero abierto en el mismo navegador los muestra al instante. Para compartirlos entre varios teléfonos y computadores es necesario conectar el servidor (supabase/LEEME.md).";
 
 // ---- map: Tolima municipalities, a point and the uploaded boundary
 const map = L.map("map", {zoomSnap:0.5});
@@ -441,17 +441,17 @@ function typedPoint(){
     return setMsg($("#cmsg"), `${lat.toFixed(4)}, ${lng.toFixed(4)} queda fuera del Tolima. Revise los números (latitud cerca de 3 a 5, longitud cerca de -74 a -76).`, "bad");
   const ll = [+lat.toFixed(6), +lng.toFixed(6)];
   setPoint(ll); map.setView(ll, 14);
-  setMsg($("#cmsg"), munAt(ll[0], ll[1]) ? "" : "Ojo: el punto parece quedar fuera de los municipios del Tolima.", munAt(ll[0], ll[1]) ? "" : "bad");
+  setMsg($("#cmsg"), munAt(ll[0], ll[1]) ? "" : "Atención: el punto parece quedar fuera de los municipios del Tolima.", munAt(ll[0], ll[1]) ? "" : "bad");
 }
 $("#cgo").onclick = typedPoint;
 // 🔎 search the place name in OpenStreetMap (Tolima only): the result sets the point, municipio and lugar
 LugarOSM.adjuntar($("#osmq"), r => {
   const ll = [r.lat, r.lon]; setPoint(ll); map.setView(ll, 15);
   if (munAt(ll[0], ll[1])) fillLugar(r.nombre);
-  setMsg($("#cmsg"), munAt(ll[0], ll[1]) ? "" : "Ojo: el sitio encontrado parece quedar fuera de los municipios del Tolima.", munAt(ll[0], ll[1]) ? "" : "bad");
+  setMsg($("#cmsg"), munAt(ll[0], ll[1]) ? "" : "Atención: el sitio encontrado parece quedar fuera de los municipios del Tolima.", munAt(ll[0], ll[1]) ? "" : "bad");
 });
 for (const el of ["#clat", "#clng"]) $(el).addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); typedPoint(); } });
-$("#gps").onclick = () => { if (!navigator.geolocation) return setMsg($("#smsg"), "Este navegador no da la ubicación.", "bad");
+$("#gps").onclick = () => { if (!navigator.geolocation) return setMsg($("#smsg"), "Este navegador no permite obtener la ubicación.", "bad");
   navigator.geolocation.getCurrentPosition(p => { const ll = [+p.coords.latitude.toFixed(6), +p.coords.longitude.toFixed(6)]; setPoint(ll); map.setView(ll, 14); },
     e => setMsg($("#smsg"), "No se pudo obtener la ubicación: " + e.message, "bad"), {enableHighAccuracy:true, timeout:15000}); };
 // ---- "Respuesta Cruz Roja": the description box only when the answer is Sí
@@ -541,7 +541,7 @@ async function readBoundary(files){
   if (by.zip) { const r = await shp(await by.zip.arrayBuffer()); const all = [].concat(r);
     fc = {type:"FeatureCollection", features:all.flatMap(c => c.features)}; }
   else if (by.shp) {
-    if (!by.prj) throw new Error("Falta el archivo .prj del shapefile (sin él no se sabe en qué coordenadas está). Agréguelo junto al .shp y el .dbf.");
+    if (!by.prj) throw new Error("Falta el archivo .prj del shapefile (sin él no es posible determinar el sistema de coordenadas). Agréguelo junto al .shp y el .dbf.");
     const geoms = shp.parseShp(await by.shp.arrayBuffer(), await by.prj.text());
     const props = by.dbf ? shp.parseDbf(await by.dbf.arrayBuffer(), by.cpg ? await by.cpg.text() : undefined) : geoms.map(() => ({}));
     fc = shp.combine([geoms, props]); }
@@ -652,7 +652,7 @@ function pegarEnlace(box, usar){
     if (cur?.id !== ev) return setMsg(msg, "");   // another event was opened meanwhile
     if (!/^https?:\/\//i.test(p.url || "")) p.url = url;
     usar(p, fotos); inp.value = "";
-    setMsg(msg, falla ? `No se pudo leer la publicación (${falla}). Quedó solo el enlace: escriba usted el resumen.`
+    setMsg(msg, falla ? `No se pudo leer la publicación (${falla}). Solo se guardó el enlace: escriba el resumen manualmente.`
       : `Listo${fotos.length ? `, con ${fotos.length} foto${fotos.length === 1 ? "" : "s"}` : ", sin fotos"}. Revise el texto antes de guardar.`, falla ? "bad" : "ok");
   };
   btn.onclick = traer;
@@ -819,7 +819,7 @@ uf.addEventListener("submit", async e => {
   const texto = uf.texto.value.trim(), estado = uf.estado.value && uf.estado.value !== cur.estado ? uf.estado.value : null;
   const af = {}; for (const k of INC_AFECT_KEYS) if (uf[k].value !== "") af[k] = Math.max(0, Math.round(+uf[k].value));
   if (!texto && !estado && !Object.keys(af).length && !umedia.length)
-    return setMsg($("#umsg"), "Escriba qué hay de nuevo, cambie el estado o agregue una foto.", "bad");
+    return setMsg($("#umsg"), "Escriba la novedad, cambie el estado o agregue una foto.", "bad");
   $("#upost").disabled = true; setMsg($("#umsg"), umedia.length ? "Subiendo fotos y publicando…" : "Publicando…");
   const wantAlert = $("#ualert").checked;   // uf.reset() below clears it
   try {
@@ -830,7 +830,7 @@ uf.addEventListener("submit", async e => {
     await refreshCur(); alertAfterSave($("#ualert"), wantAlert);
     f.estado.value = INC_ESTADO_OPT(cur.estado); for (const k of INC_AFECT_KEYS) f[k].value = cur.afectados?.[k] ?? "";
     setMsg($("#umsg"), `Publicada (${new Date().toLocaleTimeString("es-CO", {hour:"2-digit", minute:"2-digit"})}).`, "ok");
-  } catch (err) { setMsg($("#umsg"), "No se pudo publicar: " + err.message + ". El texto sigue aquí; intente de nuevo cuando tenga señal.", "bad"); }
+  } catch (err) { setMsg($("#umsg"), "No se pudo publicar: " + err.message + ". El texto sigue aquí; intente de nuevo cuando tenga conexión.", "bad"); }
   $("#upost").disabled = false;
 });
 async function refreshCur(){
@@ -873,7 +873,7 @@ async function drawModels(){
   if (m3dSub?.ev !== evId) { m3dSub?.ch && IncStore.client.removeChannel(m3dSub.ch); m3dSub = {ev:evId, ch:M3D.onModels(evId, () => cur?.id === evId && drawModels())}; }
   let rows = [];
   try { rows = await M3D.list(evId); }
-  catch (e) { list.innerHTML = `<div class="hint">${/relation|does not exist|schema cache/i.test(e.message) ? "Falta activar los modelos 3D: corra supabase/modelos3d.sql en Supabase." : "No se pudieron leer los modelos: " + IncUtil.esc(e.message)}</div>`; return; }
+  catch (e) { list.innerHTML = `<div class="hint">${/relation|does not exist|schema cache/i.test(e.message) ? "Falta activar los modelos 3D: ejecute supabase/modelos3d.sql en Supabase." : "No se pudieron leer los modelos: " + IncUtil.esc(e.message)}</div>`; return; }
   if (cur?.id !== evId) return;
   const fm = {glb:"GLB", gltf:"glTF", obj:"OBJ", ply:"PLY", las:"LAS", laz:"LAZ", zip:"ZIP", enlace:"enlace", sketchfab:"Sketchfab"};
   list.innerHTML = rows.length ? rows.map(m => `<div class="m3d"><span class="n">🧊 <b>${IncUtil.esc(m.nombre)}</b>
@@ -886,7 +886,7 @@ async function drawModels(){
     if (!m || !confirm(`¿Borrar el modelo "${m.nombre}" y sus marcas para todo el equipo?`)) return;
     b.disabled = true; try { await M3D.remove(m); } catch (e) { alert("No se pudo borrar: " + e.message); } drawModels(); });
   if (wantM3d) { wantM3d = false; goModels(!rows.length); }
-  M3D.usage().then(u => { $("#m3duse").textContent = `Espacio usado por modelos 3D: ${(u / 1048576).toFixed(0)} MB (el plan gratis tiene 1 GB para fotos, videos y modelos).`; }).catch(() => {});
+  M3D.usage().then(u => { $("#m3duse").textContent = `Espacio usado por modelos 3D: ${(u / 1048576).toFixed(0)} MB (el plan gratuito tiene 1 GB para fotos, videos y modelos).`; }).catch(() => {});
 }
 // "🧊 3D" on the dashboard card and "🧊 Modelos 3D" here: jump to the section (and open the upload form when there is no model yet)
 function goModels(openAdd){ const box = $("#m3d"); if (box.hidden) return; if (openAdd && !$("#m3dlist .m3d")) $("#m3dadd").open = true; box.scrollIntoView({behavior:"smooth", block:"start"}); }
@@ -972,7 +972,7 @@ f.addEventListener("submit", async e => {
       setMsg($("#umsg"), "Evento guardado. Agregue aquí las actualizaciones a medida que avance.", "ok"); alertAfterSave($("#salert")); }
     else { cur = saved; media = (await IncStore.media(cur.id)).filter(m => !m.updId).map(m => ({...m, isNew:false})); drop = []; drawThumbs();
       drawSummary(); syncPractica(); await drawTimeline(); await fillPick(); alertAfterSave($("#salert"));
-      setMsg($("#smsg"), `Guardado (${new Date().toLocaleTimeString("es-CO", {hour:"2-digit", minute:"2-digit"})}). El tablero ya lo muestra.`, "ok"); }
+      setMsg($("#smsg"), `Guardado (${new Date().toLocaleTimeString("es-CO", {hour:"2-digit", minute:"2-digit"})}). Ya está disponible en el tablero.`, "ok"); }
   } catch (err) { setMsg($("#smsg"), "No se pudo guardar: " + err.message + (err.name === "QuotaExceededError" ? " (no hay espacio; quite videos grandes)" : ""), "bad"); }
   $("#save").disabled = false;
 });
@@ -1003,7 +1003,7 @@ async function offerMigration(){
   try { todo = (await loc.list()).filter(i => !done().includes(i.id)); } catch { return; }
   if (!todo.length) return;
   box.hidden = false;
-  box.innerHTML = `<b>Eventos guardados solo en este dispositivo</b><div class="hint">${todo.length} evento(s) quedaron en este navegador de antes de conectar el servidor. Súbalos para que el equipo los vea.</div>
+  box.innerHTML = `<b>Eventos guardados solo en este dispositivo</b><div class="hint">${todo.length} evento(s) se guardaron en este navegador antes de conectar el servidor. Súbalos para que el equipo pueda consultarlos.</div>
     <div class="sel" style="align-items:center"><button type="button" class="btn red" id="migbtn">Subir ${todo.length} al servidor</button><span class="msg" id="migmsg"></span></div>`;
   $("#migbtn").onclick = async () => { $("#migbtn").disabled = true;
     let n = 0;
@@ -1017,7 +1017,7 @@ async function offerMigration(){
           await IncStore.addUpdate(i.id, u, med.filter(m => m.updId === u.id).map(({id, name, type, blob}) => ({id, name, type, blob})));
         localStorage.setItem(doneKey, JSON.stringify([...done(), i.id]));
       }
-      setMsg($("#migmsg"), "Listo. Ya están en el servidor.", "ok"); setTimeout(() => box.hidden = true, 4000); await fillPick();
+      setMsg($("#migmsg"), "Listo. Los eventos ya están en el servidor.", "ok"); setTimeout(() => box.hidden = true, 4000); await fillPick();
     } catch (err) { setMsg($("#migmsg"), "Falló: " + err.message, "bad"); $("#migbtn").disabled = false; }
   };
 }

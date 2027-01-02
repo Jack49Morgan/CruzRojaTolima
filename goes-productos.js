@@ -22,23 +22,23 @@
 
   // ---- products: only NOAA's own products, shown as published (just regridded to 0.02°). No estimates or indices of ours.
   const bins = list => list.map(([min, color, t]) => ({min, color, t: t || ""}));
-  const WVTXT = " No muestra el suelo sino la humedad del aire: blanco y azul = aire húmedo o nubes altas; naranja y café = aire seco. Se ve también donde no hay nubes. Es la imagen de la banda tal como la publica NOAA (producto CMIP), solo con una escala de colores.";
+  const WVTXT = " No muestra el suelo sino la humedad del aire: blanco y azul = aire húmedo o nubes altas; naranja y café = aire seco. También es visible donde no hay nubes. Es la imagen de la banda tal como la publica NOAA (producto CMIP), solo con una escala de colores.";
   const P = {
     // Rain rate, live: NOAA's Enterprise Rainfall Rate, official replacement of the RRQPE below. Same classes as the
     // drops of the 3D view (gotas3d.js CLASES), in stronger colours: the light blues there look like rivers on the IGAC base map.
     tasa:{n:"🌧️ Lluvia por satélite cada 10 min", u:"mm/h", src:["rr2"], bins:bins([[0.5, "#3d9bff", "0,5–2"], [2, "#1764e0", "2–5"], [5, "#2b2bb0", "5–10"], [10, "#7a1fc2", "10–20"], [20, "#c2189a", "20–40"], [40, "#e8262a", "40 o más"]]),
-      prod:"ABI-L2-FLDK-RRQPE-AWIPS (Enterprise Rainfall Rate)", txt:"Qué tan fuerte llueve en cada punto, en mm por hora, según la estimación de NOAA desde el satélite (píxel de 2 km, cada 10 min). Sin color = menos de 0,5 mm/h. No es una medición en el suelo: puede fallar o correrse unos kilómetros, sobre todo en la montaña y con nubes bajas. Compárela con las estaciones."},
+      prod:"ABI-L2-FLDK-RRQPE-AWIPS (Enterprise Rainfall Rate)", txt:"Intensidad de la lluvia en cada punto, en mm por hora, según la estimación de NOAA desde el satélite (píxel de 2 km, cada 10 min). Sin color = menos de 0,5 mm/h. No es una medición en el suelo: puede tener errores o desplazarse algunos kilómetros, sobre todo en la montaña y con nubes bajas. Compárela con las estaciones."},
     // Sunlight reaching the ground (Jack 2026-12-29). By day only: at night NOAA has no value and the picture is taken off.
     // The ranges are only colours: there are no official classes for W/m².
     dsr:{n:"🌞 Radiación solar en el suelo", u:"W/m²", src:["dsr"], dia:true, bins:bins([[0, "#5b6b8c", "menos de 100"], [100, "#93a9c9", "100–200"], [200, "#fff0a8", "200–400"], [400, "#ffd23f", "400–600"], [600, "#ffa21f", "600–800"], [800, "#ec5a13", "800–1000"], [1000, "#a8121b", "1000 o más"]]),
-      prod:"ABI-L2-DSRF (Downward Shortwave Radiation: Surface)", txt:"Cuánta luz del sol llega al suelo en ese momento, en vatios por metro cuadrado, según NOAA (píxel de 2 km, cada 10 min, solo de día). Las nubes la bajan. Es una estimación desde el satélite, no una medición en el suelo, y no es el índice UV."},
+      prod:"ABI-L2-DSRF (Downward Shortwave Radiation: Surface)", txt:"Radiación solar que llega al suelo en ese momento, en vatios por metro cuadrado, según NOAA (píxel de 2 km, cada 10 min, solo de día). Las nubes la reducen. Es una estimación desde el satélite, no una medición en el suelo, y no es el índice UV."},
     // RRQPE: NOAA's older rain-rate product, retired on 2 Nov 2026. Only for GOES-16 in 2021 (Simulación).
     lluvia:{n:"🌧️ Tasa de lluvia (RRQPE)", u:"mm/h", src:["rr"], bins:bins([[0.5, "#bfe3ff", "0,5–2"], [2, "#6fb6f2", "2–5"], [5, "#2f7fd0", "5–10"], [10, "#1b3fa0", "10–20"], [20, "#7a2aa8", "20–40"], [40, "#d01c8b", "> 40"]]),
       prod:"ABI-L2-RRQPEF", txt:"Tasa de lluvia por hora del producto RRQPE de NOAA (píxel de 2 km), tal como lo publicó NOAA."},
-    ht:{n:"☁️ Altura de la cima de las nubes", u:"km", src:["ht"], bins:bins([[0.1, "#c9c9c9", "< 3 bajas"], [3, "#9ecae1", "3–6 medias"], [6, "#4292c6", "6–9"], [9, "#fdd835", "9–12 altas"], [12, "#fb8c00", "12–15"], [15, "#d81b60", "> 15"]]),
-      prod:"ABI-L2-ACHAF", txt:"Altura de la cima de las nubes sobre el nivel del mar, producto ACHA de NOAA (píxel de 10 km). NOAA la entrega en metros; aquí se muestra en km."},
-    ph:{n:"❄️ Fase de la cima de las nubes", u:"", src:["ph"], cats:[[1, "#4fc3f7", "Agua líquida"], [2, "#26a69a", "Agua superenfriada"], [3, "#ffca28", "Mixta (agua y hielo)"], [4, "#e040fb", "Hielo"], [5, "#9e9e9e", "Sin clasificar"]],
-      prod:"ABI-L2-ACTPF", txt:"Si la cima de la nube es agua líquida, agua superenfriada, mixta o hielo: clases del producto ACTP de NOAA (píxel de 2 km)."},
+    ht:{n:"☁️ Altura del tope de las nubes", u:"km", src:["ht"], bins:bins([[0.1, "#c9c9c9", "< 3 bajas"], [3, "#9ecae1", "3–6 medias"], [6, "#4292c6", "6–9"], [9, "#fdd835", "9–12 altas"], [12, "#fb8c00", "12–15"], [15, "#d81b60", "> 15"]]),
+      prod:"ABI-L2-ACHAF", txt:"Altura del tope de las nubes sobre el nivel del mar, producto ACHA de NOAA (píxel de 10 km). NOAA la entrega en metros; aquí se muestra en km."},
+    ph:{n:"❄️ Fase del tope de las nubes", u:"", src:["ph"], cats:[[1, "#4fc3f7", "Agua líquida"], [2, "#26a69a", "Agua superenfriada"], [3, "#ffca28", "Mixta (agua y hielo)"], [4, "#e040fb", "Hielo"], [5, "#9e9e9e", "Sin clasificar"]],
+      prod:"ABI-L2-ACTPF", txt:"Indica si el tope de la nube es de agua líquida, agua sobreenfriada, mixto o de hielo: clases del producto ACTP de NOAA (píxel de 2 km)."},
     w8:{n:"💨 Vapor de agua alto (banda 8)", u:"°C", src:["w8"], wv:true, prod:"ABI-L2-CMIPF banda 8 (6,2 µm)",
       txt:"Banda 8 del ABI (6,2 µm): humedad en capas altas, unos 6 a 10 km." + WVTXT},
     w9:{n:"💨 Vapor de agua medio (banda 9)", u:"°C", src:["w9"], wv:true, prod:"ABI-L2-CMIPF banda 9 (6,9 µm)",
@@ -49,8 +49,8 @@
       prod:"ABI-L2-TPWF", txt:"Toda el agua en forma de vapor en la columna de aire, en mm: producto TPW de NOAA (píxel de 10 km). NOAA solo lo calcula donde no hay nubes."},
     cape:{n:"⚡ CAPE (energía para tormentas)", u:"J/kg", src:["cape"], bins:bins([[0.1, "#e8f5e9", "< 250"], [250, "#c5e1a5", "250–500"], [500, "#fff176", "500–1000"], [1000, "#ffb74d", "1000–1500"], [1500, "#f4511e", "1500–2500"], [2500, "#b71c1c", "> 2500"]]),
       prod:"ABI-L2-DSIF", txt:"Energía potencial convectiva disponible (CAPE), producto de estabilidad DSI de NOAA (píxel de 10 km). NOAA solo lo calcula donde no hay nubes."},
-    li:{n:"🌡️ Índice de elevación (LI)", u:"°C", src:["li"], bins:bins([[-99, "#b71c1c", "< −9"], [-9, "#f4511e", "−9 a −6"], [-6, "#ffb74d", "−6 a −3"], [-3, "#fff176", "−3 a 0"], [0, "#e8f5e9", "> 0"]]),
-      prod:"ABI-L2-DSIF", txt:"Índice de elevación (Lifted Index), producto de estabilidad DSI de NOAA (píxel de 10 km): cuanto más negativo, más inestable el aire. NOAA solo lo calcula donde no hay nubes."},
+    li:{n:"🌡️ Índice de levantamiento (LI)", u:"°C", src:["li"], bins:bins([[-99, "#b71c1c", "< −9"], [-9, "#f4511e", "−9 a −6"], [-6, "#ffb74d", "−6 a −3"], [-3, "#fff176", "−3 a 0"], [0, "#e8f5e9", "> 0"]]),
+      prod:"ABI-L2-DSIF", txt:"Índice de levantamiento (Lifted Index), producto de estabilidad DSI de NOAA (píxel de 10 km): cuanto más negativo, más inestable el aire. NOAA solo lo calcula donde no hay nubes."},
     lst:{n:"🔥 Temperatura de la superficie (LST)", u:"°C", src:["lst"], cv:v => v - 273.15, hourly:true, bins:bins([[-99, "#2c7bb6", "< 25"], [25, "#abd9e9", "25–30"], [30, "#ffffbf", "30–35"], [35, "#fdae61", "35–40"], [40, "#f46d43", "40–45"], [45, "#d73027", "45–50"], [50, "#a50026", "50–55"], [55, "#67001f", "> 55"]]),
       prod:"ABI-L2-LSTF", txt:"Temperatura de la superficie terrestre (suelo, techos, vegetación; no la del aire), producto LST de NOAA, una imagen por hora, píxel de 10 km. Solo donde no hay nubes."},
     rayos:{n:"⚡ Rayos GLM", u:"", src:[], glm:true, prod:"GLM-L2-LCFA",
@@ -162,10 +162,10 @@
       + (o.rr != null ? ln("Tasa de lluvia (RRQPE)", fmt(o.rr, o.rr < 10 ? 1 : 0) + " mm/h") : "")
       + (o.rr2 !== undefined ? ln("🌧️ Lluvia que estima NOAA", o.rr2 == null ? "sin dato en esta imagen" : o.rr2 < P.tasa.bins[0].min ? "menos de 0,5 mm/h" : `unos ${fmt(o.rr2, o.rr2 < 10 ? 1 : 0)} mm/h`) : "")
       + (o.dsr !== undefined ? ln("🌞 Radiación solar en el suelo", o.noche ? "de noche no hay" : o.dsr == null ? "sin dato en esta imagen" : `unos ${fmt(Math.round(o.dsr / 10) * 10)} W/m²`) : "")
-      + ln("Temperatura de la cima, banda 13", o.tb != null ? C(o.tb) : "")
+      + ln("Temperatura del tope, banda 13", o.tb != null ? C(o.tb) : "")
       + (corto ? "</div>" : ""
-      + ln("Altura de la cima (ACHA)", o.ht != null ? fmt(o.ht, 1) + " km" : "")
-      + ln("Fase de la cima (ACTP)", o.ph != null ? PH[Math.round(o.ph)] || "" : "")
+      + ln("Altura del tope de las nubes (ACHA)", o.ht != null ? fmt(o.ht, 1) + " km" : "")
+      + ln("Fase del tope de las nubes (ACTP)", o.ph != null ? PH[Math.round(o.ph)] || "" : "")
       + (o.w8 != null ? `Vapor de agua, bandas 8 / 9 / 10: ${C(o.w8)} / ${C(o.w9)} / ${C(o.w10)}<br>` : "")
       + `Agua precipitable (TPW): ${o.tpw != null ? fmt(o.tpw, 0) + " mm" : "—"} · CAPE: ${o.cape != null ? fmt(o.cape, 0) + " J/kg" : "—"} · LI: ${o.li != null ? fmt(o.li, 1) : "—"}<br>`
       + (o.lst != null ? `Temperatura de la superficie (LST, ${bog(o.lstT).slice(6)}): <b>${C(o.lst)}</b><br>` : "")
@@ -247,7 +247,7 @@
     function cobertura(){
       const fs = frames(); if (!fs.length) return "";
       const want = idx.frames.at(-1).ms - st.horas * 36e5, falta = fs[0].ms - want;
-      return falta > 25 * 6e4 ? `La copia de NOAA tiene imágenes desde las ${hora(fs[0].ms)} (${dia(fs[0].ms)}); se completa sola hasta ${st.horas} h.` : "";
+      return falta > 25 * 6e4 ? `La copia de NOAA tiene imágenes desde las ${hora(fs[0].ms)} (${dia(fs[0].ms)}); se completa automáticamente hasta ${st.horas} h.` : "";
     }
     function marcas(){
       const el = q(".gpmarcas"), fs = frames(); if (!el || fs.length < 2) { if (el) el.innerHTML = ""; return; }
@@ -367,13 +367,13 @@
         if (act.has("tasa")) { const f = await productField(idx, frP.t, "tasa"); if (my !== run) return;
           if (f) { let mx = -1; for (const v of f) if (v > mx) mx = v;
             if (mx >= 0) s += mx < P.tasa.bins[0].min ? `🌧️ En esta imagen NOAA no estima lluvia de 0,5 mm/h o más en el Tolima ni alrededor.<br>`
-              : `<span>🌧️ Lo más fuerte en el Tolima y alrededores: unos <b>${fmt(mx, mx < 10 ? 1 : 0)} mm/h</b>.</span><br>`; } }
+              : `<span>🌧️ Intensidad máxima en el Tolima y alrededores: cerca de <b>${fmt(mx, mx < 10 ? 1 : 0)} mm/h</b>.</span><br>`; } }
         if (act.has("dsr") && !deDia(frP.ms)) s += `<span>🌙 A las ${hora(frP.ms)} es de noche: no hay luz del sol. Mueva la barra de hora para ver el día.</span><br>`;
         if (act.has("rayos")) s += `⚡ ${capas.rayos._leido ? `${capas.rayos._n} rayos GLM` : "Rayos GLM aún sin leer"} en los 30 min hasta esta imagen.<br>`;
         if (act.has("lst")) { const l = lstAt(idx, frP.ms); s += l ? `Temperatura de la superficie: imagen horaria de las ${bog(l.ms).slice(6)}.<br>` : ""; }
         // not in our copy yet (frames kept from before the product was added are filled in little by little) is not the same as "NOAA has none"
         const copiando = act.has("dsr") && deDia(frP.ms) && !frP.p.includes("dsr") && !(frP.rev || []).includes("dsr") && idx.frames.at(-1).ms - frP.ms > 60 * 6e4;
-        if (copiando) s += `<span style="color:#b35900">⏳ La radiación solar de las ${hora(frP.ms)} todavía se está copiando de NOAA. Se completa sola.</span><br>`;
+        if (copiando) s += `<span style="color:#b35900">⏳ La radiación solar de las ${hora(frP.ms)} todavía se está copiando de NOAA. Se completa automáticamente.</span><br>`;
         else if (falta.length) s += `<span style="color:#b35900">Sin dato de NOAA en esta imagen: ${falta.map(esc).join(", ")}${falta.some(n => /TPW|CAPE|LI|LST/.test(n)) ? " (TPW, CAPE, LI y LST solo se calculan donde no hay nubes)" : ""}.</span><br>`;
         const gen = idx.gen ? Date.parse(idx.gen) : null;
         s += `<span class="sub">Copia de NOAA actualizada ${gen ? ago(gen) : "—"}. Toque el mapa para ver los valores en un punto.</span>`

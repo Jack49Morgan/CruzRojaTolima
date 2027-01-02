@@ -38,18 +38,18 @@ const SGC = "Servicio Geológico Colombiano", dia = (d, h = 0, mi = 0) => (d - 4
 const BIT = [
   [0, "Aparecen las primeras fisuras, de 20 a 30 cm, cerca del colegio Alfonso Córdoba. La comunidad empieza a vigilarlas.", SGC, U.sgc, "4 ene"],
   [dia(8, 12), "Termina la evacuación de La Soledad, Santa Clara, Párraga Viejo y Chontaduro.", SGC, U.sgc, "8 ene"],
-  [dia(9, 4), "Según los testigos, se marcan la corona y los flancos y se mueve toda la ladera, empezando por el borde de la quebrada Chontaduro.", SGC, U.sgc, "", 1],
-  [dia(9, 9, 34), "La prensa informa siete casas destruidas y la vía Panamericana cerrada en el kilómetro 75.", "El Espectador", U.esp],
+  [dia(9, 4), "Según los testigos, se definen la corona y los flancos y se desplaza toda la ladera, empezando por el borde de la quebrada Chontaduro.", SGC, U.sgc, "", 1],
+  [dia(9, 9, 34), "La prensa informa siete viviendas destruidas y la vía Panamericana cerrada en el kilómetro 75.", "El Espectador", U.esp],
   [dia(9, 13, 20), "Una fotografía muestra el lodo que quedó en el cauce, aguas abajo de la escuela de Chontaduro.", SGC, U.sgc],
-  [dia(9, 18, 31), "Se publica el video en que caen la escuela y cuatro casas de La Soledad.", "El Tiempo, en X", "https://x.com/ELTIEMPO/status/1612592955994390529"],
+  [dia(9, 18, 31), "Se publica el video en que colapsan la escuela y cuatro viviendas de La Soledad.", "El Tiempo, en X", "https://x.com/ELTIEMPO/status/1612592955994390529"],
   [dia(9, 23, 30), "El pluviómetro de Párraga registra 94,8 mm en el día. El satélite solo calcula 6,7 mm.", SGC + ", con datos del IDEAM, y NOAA", U.sgc, "9 ene"],
-  [dia(10, 8, 11), "Van 163 familias evacuadas y ninguna persona muerta.", "Semana", U.semana],
+  [dia(10, 8, 11), "Se registran 163 familias evacuadas y ninguna persona fallecida.", "Semana", U.semana],
   [dia(10, 9, 59), "Se publica el video de seis personas rescatadas con grúa desde un helicóptero.", "Ministerio de Defensa, en X", "https://x.com/mindefensa/status/1612826404567015424"],
   [dia(10, 12), "El terreno afectado mide 64,72 hectáreas.", SGC, U.sgc, "10 ene"],
   [dia(11, 18, 30), "El agua de la lluvia provoca otro movimiento importante en el cuerpo del deslizamiento.", SGC, U.sgc],
   [dia(13, 12), "Ya son 87,16 hectáreas. En dos días el flujo avanzó unos 16 m más sobre la vía.", SGC, U.sgc],
-  [dia(16, 21, 20), "Se activa la Carta Internacional sobre el Espacio y las Grandes Catástrofes, a pedido de la UNGRD.", "International Charter, activación 794", U.carta],
-  [dia(18, 12), "89,12 hectáreas. El borde de arriba retrocedió 114 m desde el 10 de enero.", SGC, U.sgc, "18 ene"],
+  [dia(16, 21, 20), "Se activa la Carta Internacional sobre el Espacio y las Grandes Catástrofes, por solicitud de la UNGRD.", "International Charter, activación 794", U.carta],
+  [dia(18, 12), "89,12 hectáreas. El borde superior retrocedió 114 m desde el 10 de enero.", SGC, U.sgc, "18 ene"],
   [FIN - 1, "El satélite Pléiades toma la imagen con la que ICube-SERTIT cuenta los edificios y las vías destruidos.", "ICube-SERTIT", U.mapa, "3 feb"]]
   .map(([t, x, f, u, q, g]) => ({t, x, f, u, q, g}));
 
@@ -63,16 +63,16 @@ const dm = d => `${d.getUTCDate()} ${MES[d.getUTCMonth()]}`, cuando = x => `${dm
 // Each place was found by comparing the video with Esri's satellite image, the SGC outlines and the figures of its report. fr: scenes [second, place or null, what is seen]
 const X_ = (u, id) => ({url:`https://x.com/${u}/status/${id}`, marco:`https://platform.twitter.com/embed/Tweet.html?id=${id}&lang=es&dnt=true&theme=light`, en:"X"});
 const LUGV = {
-  soledad:{n:"Escuela de La Soledad, en la corona", c:[-76.7762, 2.2516], t:dia(9, 18, 31), z:16.2, b:-10, k:"Probable", p:"El video dice que es la escuela de La Soledad. En la imagen de satélite, el grupo de edificios más grande de la vereda queda justo sobre el borde que el SGC dibujó el 10 de enero."},
+  soledad:{n:"Escuela de La Soledad, en la corona", c:[-76.7762, 2.2516], t:dia(9, 18, 31), z:16.2, b:-10, k:"Probable", p:"El video indica que es la escuela de La Soledad. En la imagen de satélite, el grupo de edificios más grande de la vereda queda justo sobre el borde que el SGC dibujó el 10 de enero."},
   via:{n:"Vía Panamericana, lado occidental de la quebrada", c:[-76.7784, 2.2417], t:dia(9, 13, 20), z:16.3, b:10, k:"Segura", p:"Es la misma escena de la figura 39 del informe del SGC, que da el lugar y la fecha: 9 de enero."},
   chontaduro:{n:"Escuela de Chontaduro", c:[-76.7772, 2.2421], t:dia(10, 12), z:16.4, b:-15, k:"Segura", p:"Coinciden el edificio de techo azul, la cancha y la vía con la imagen de satélite y con la figura 41 del informe del SGC."},
-  oriente:{n:"Borde oriental, camino a La Soledad", c:[-76.77305, 2.2484], t:dia(10, 18, 59), z:16.2, b:-22, k:"Probable", p:"Coinciden la casa junto al borde, la curva del camino, el potrero de arriba y la corona al fondo. No hay un texto que lo confirme."}};
+  oriente:{n:"Borde oriental, camino a La Soledad", c:[-76.77305, 2.2484], t:dia(10, 18, 59), z:16.2, b:-22, k:"Probable", p:"Coinciden la vivienda junto al borde, la curva del camino, el potrero superior y la corona al fondo. No hay un texto que lo confirme."}};
 const VID = [
-  {f:"El Tiempo", q:"Publicado el 9 ene, 6:31 p. m. Imágenes de @juanfotosadn", ...X_("ELTIEMPO", "1612592955994390529"), fr:[["0:00", "soledad", "Caen la escuela y las casas del borde"]]},
-  {f:"Erika Sánchez", q:"Publicado el 10 ene, 1:22 p. m. Une videos de varios lugares", ...X_("ErikaTatianaSn2", "1612877481685487617"), fr:[["0:00", "via", "El lodo tapa la vía"], ["0:18", null, "Lodo y árboles caídos, de cerca"], ["0:40", "soledad", "Caen las casas del borde, vistas de lejos"]]},
-  {f:"Gobernación del Cauca", q:"Sin fecha visible. Enero de 2023", url:"https://www.facebook.com/GobCauca/videos/977875200014438/", marco:"https://www.facebook.com/plugins/video.php?href=" + encodeURIComponent("https://www.facebook.com/GobCauca/videos/977875200014438/") + "&show_text=false", en:"Facebook", ancho:1, fr:[["0:00", "via", "El lodo tapa la vía, en el centro de la pantalla"], ["0:12", "chontaduro", "La escuela y la vía desde el aire"], ["0:14", null, "Visita del gobernador y albergue"]]},
-  {f:"Ministerio de Defensa: Ejército", q:"Publicado el 10 ene, 6:59 p. m.", ...X_("mindefensa", "1612962273328259072"), fr:[["0:00", null, "Un filo agrietado, con gente caminando"], ["0:22", "oriente", "El borde oriental y la corona, desde un dron"], ["0:30", null, "Reparto de ayudas en una calle"]]},
-  {f:"Ministerio de Defensa: Fuerza Aérea", q:"Publicado el 10 ene, 9:59 a. m.", ...X_("mindefensa", "1612826404567015424"), fr:[["0:00", null, "Rescate con grúa. El deslizamiento se ve a lo lejos y ninguna fuente dice dónde fue"]]}];
+  {f:"El Tiempo", q:"Publicado el 9 ene, 6:31 p. m. Imágenes de @juanfotosadn", ...X_("ELTIEMPO", "1612592955994390529"), fr:[["0:00", "soledad", "Colapso de la escuela y las viviendas del borde"]]},
+  {f:"Erika Sánchez", q:"Publicado el 10 ene, 1:22 p. m. Une videos de varios lugares", ...X_("ErikaTatianaSn2", "1612877481685487617"), fr:[["0:00", "via", "El lodo cubre la vía"], ["0:18", null, "Lodo y árboles caídos, de cerca"], ["0:40", "soledad", "Colapso de las viviendas del borde, vista lejana"]]},
+  {f:"Gobernación del Cauca", q:"Sin fecha visible. Enero de 2023", url:"https://www.facebook.com/GobCauca/videos/977875200014438/", marco:"https://www.facebook.com/plugins/video.php?href=" + encodeURIComponent("https://www.facebook.com/GobCauca/videos/977875200014438/") + "&show_text=false", en:"Facebook", ancho:1, fr:[["0:00", "via", "El lodo cubre la vía, en el centro de la pantalla"], ["0:12", "chontaduro", "La escuela y la vía desde el aire"], ["0:14", null, "Visita del gobernador y albergue"]]},
+  {f:"Ministerio de Defensa: Ejército", q:"Publicado el 10 ene, 6:59 p. m.", ...X_("mindefensa", "1612962273328259072"), fr:[["0:00", null, "Borde agrietado, con personas caminando"], ["0:22", "oriente", "El borde oriental y la corona, desde un dron"], ["0:30", null, "Reparto de ayudas en una calle"]]},
+  {f:"Ministerio de Defensa: Fuerza Aérea", q:"Publicado el 10 ene, 9:59 a. m.", ...X_("mindefensa", "1612826404567015424"), fr:[["0:00", null, "Rescate con grúa. El deslizamiento se ve a distancia y ninguna fuente indica el lugar"]]}];
 
 // ---------- data access ----------
 const lluvia = (c, x, w) => I.est[c].s.reduce((s, [h, v]) => (h + 1) * 60 > x - w && (h + 1) * 60 <= x ? s + v : s, 0);   // gauge: sums of each hour
@@ -256,44 +256,44 @@ function diaria(){
 // ---------- static texts ----------
 const AYUDA = {anim:() => ["", "Los contornos del 10, 13 y 18 de enero son del Servicio Geológico Colombiano. La ladera se mueve cuesta abajo, hacia la quebrada. Lo que pasa entre una fecha y otra es una estimación."],
   s10:() => ["s10", "64,72 ha, según el Servicio Geológico Colombiano."], s13:() => ["s13", "87,16 ha, según el Servicio Geológico Colombiano."], s18:() => ["s18", "89,12 ha, según el Servicio Geológico Colombiano."],
-  feb:() => ["feb", "Más de 90 ha, según ICube-SERTIT, con las manchas sueltas y los dos brazos de abajo. En esos brazos se construyó la variante, así que parte puede ser terreno movido por las obras; el mapa no lo aclara."], "":() => ["", ""]};
+  feb:() => ["feb", "Más de 90 ha, según ICube-SERTIT, con las zonas aisladas y los dos brazos inferiores. En esos brazos se construyó la variante, así que parte puede ser terreno movido por las obras; el mapa no lo aclara."], "":() => ["", ""]};
 function ayudas(){
   const [c, x] = AYUDA[capas.masa](); $("#masaH").textContent = x;
-  $("#leyA").innerHTML = capas.masa === "anim" ? '<span class="k"><i style="background:#b58a5e"></i>Suelo removido, sin vegetación</span><span class="k"><i style="background:#7a7444"></i>Terreno que se movió con la vegetación encima</span>' : c ? `<span class="k"><i style="background:${CONT[c][0]}"></i>Contorno del ${CONT[c][1]}</span>` : "";
+  $("#leyA").innerHTML = capas.masa === "anim" ? '<span class="k"><i style="background:#b58a5e"></i>Suelo removido, sin vegetación</span><span class="k"><i style="background:#7a7444"></i>Terreno desplazado con su vegetación</span>' : c ? `<span class="k"><i style="background:${CONT[c][0]}"></i>Contorno del ${CONT[c][1]}</span>` : "";
 }
 function textos(){
   const f2 = s => `${+s.slice(6)} ${MES[+s.slice(4, 6) - 1]} ${s.slice(0, 4)}`, S = TR.sertit, a = (u, x) => `<a href="${u}" target="_blank" rel="noopener">${x}</a>`, [AR, BA] = [I.est["26015040"], I.est["52015501"]];
-  const suma = i => DI.mm.slice(i + 10, 40).reduce((q, v) => q + v, 0), horas = CMH.length ? ` No es por las horas: de 7 a 7, el satélite da ${nf(sat(103, 127))} mm hasta el 9 y ${nf(sat(127, 151))} mm hasta el 10.` : "";
+  const suma = i => DI.mm.slice(i + 10, 40).reduce((q, v) => q + v, 0), horas = CMH.length ? ` La diferencia no se debe al horario: de 7 a 7, el satélite da ${nf(sat(103, 127))} mm hasta el 9 y ${nf(sat(127, 151))} mm hasta el 10.` : "";
   $("#par").innerHTML = `<table class="dos"><tr><th></th><th>Pluviómetro<small>medido en tierra</small></th><th>Satélite<small>calculado</small></th></tr>${[["9 de enero", "", 94.8, DI.mm[39]], ["15 días", "25 dic a 9 ene", PA.d15, suma(14)], ["30 días", "11 dic a 9 ene", PA.d30, suma(0)]].map(([x, q, a, b]) => `<tr><td>${x}${q ? `<small>${q}</small>` : ""}</td><td><b>${nf(a, 1)} mm</b></td><td>${nf(b, 1)} mm</td></tr>`).join("")}</table>
-    <p><b>Para saber cuánto llovió aquí, vale el pluviómetro.</b> Es la estación Párraga del IDEAM, a 1,6 km del deslizamiento.</p>`;
-  $("#llh").innerHTML = `<b>¿Por qué el satélite da tan poco?</b> No mide el agua que cae: la calcula desde el espacio y saca un promedio de un cuadro de unos 27 km de lado. Un aguacero fuerte sobre una sola montaña casi se pierde en ese promedio.${horas}`;
-  $("#llq").innerHTML = `<b>¿Cuánto cayó antes de las 4:00 a. m.?</b> No se sabe. El IDEAM cuenta el día de lluvia ${a(U.manual, "de 7:00 a 7:00")} y el informe del SGC no dice qué horas cubren los 94,8 mm. Una parte pudo caer después del deslizamiento. Sin ese día, el pluviómetro ya sumaba ${nf(PA.d15 - 94.8)} mm desde el 25 de diciembre.`;
-  $("#s2h").textContent = `Antes: ${S2.antes.map(f2).join(", ")}. Después: ${S2.despues.map(f2).join(", ")}, con algunas nubes. Al verlas se ocultan el deslizamiento y las nubes de GOES.`;
+    <p><b>Para conocer la lluvia en este lugar, el dato válido es el del pluviómetro.</b> Es la estación Párraga del IDEAM, a 1,6 km del deslizamiento.</p>`;
+  $("#llh").innerHTML = `<b>¿Por qué el satélite calcula tan poca lluvia?</b> No mide la lluvia directamente: la estima desde el espacio y calcula el promedio de una celda de unos 27 km de lado. Un aguacero intenso sobre una sola montaña casi no se refleja en ese promedio.${horas}`;
+  $("#llq").innerHTML = `<b>¿Cuánto cayó antes de las 4:00 a. m.?</b> No se conoce. El IDEAM cuenta el día de lluvia ${a(U.manual, "de 7:00 a 7:00")} y el informe del SGC no indica qué horas cubren los 94,8 mm. Una parte pudo caer después del deslizamiento. Sin ese día, el pluviómetro ya sumaba ${nf(PA.d15 - 94.8)} mm desde el 25 de diciembre.`;
+  $("#s2h").textContent = `Antes: ${S2.antes.map(f2).join(", ")}. Después: ${S2.despues.map(f2).join(", ")}, con algunas nubes. Al mostrarlas se ocultan el deslizamiento y las nubes de GOES.`;
   $("#dan").innerHTML = `<div class="dan"><i style="background:${DAN[1][0]}"></i><b>${S.destruidos.length}</b><span>${DAN[1][1]}</span><i style="background:${DAN[0][0]}"></i><b>${S.posibles.length}</b><span>${DAN[0][1]}</span><i style="background:#ff5a1f"></i><b>${nf(VD / 1000, 1)} km</b><span>Vías destruidas</span></div>
-    <p>Son los puntos y las líneas que se alcanzan a separar en la imagen del mapa. ICube-SERTIT habla de <b>unos 100 edificios destruidos</b> y más de 90 hectáreas.</p>
+    <p>Son los puntos y las líneas que se logran distinguir en la imagen del mapa. ICube-SERTIT informa de <b>unos 100 edificios destruidos</b> y más de 90 hectáreas.</p>
     <p class="hint">Fuente: ${a(U.mapa, "mapa de impacto de ICube-SERTIT")} para la ${a(U.carta, "Carta Internacional, activación 794")}, con una imagen Pléiades del 3 de febrero de 2023. Es un análisis rápido, sin verificar en terreno. © ICube-SERTIT 2023. Pléiades © CNES 2023, distribución Airbus DS.</p>`;
   $("#res").innerHTML = `<table>${[["Personas muertas", "0"], ["Personas afectadas", "607"], ["Hogares afectados", "219"], ["Viviendas afectadas", "al menos 150"], ["Vía Panamericana destruida", "unos 300 m"], ["Material en movimiento", "más de 20 millones de m³"]].map(([x, y]) => `<tr><td>${x}</td><td>${y}</td></tr>`).join("")}</table>
     <p style="margin-top:12px"><b>Por vereda</b></p><table><tr><th>Vereda</th><th>Hogares</th><th>Personas</th></tr>${[...C.veredas].sort((x, y) => y.hogares - x.hogares).map(v => `<tr><td>${esc(v.n)}</td><td>${v.hogares}</td><td>${v.personas}</td></tr>`).join("")}<tr><td>Sin establecer</td><td>2</td><td>6</td></tr></table>
     <p class="hint">Fuentes: ${a(U.sgc, "informe del SGC")}, con el censo de la UNGRD, y ${a(U.carta, "Carta Internacional")} para las muertes. La Carta habla de 715 personas de 12 veredas.</p>`;
-  $("#fte").innerHTML = `<p><b>Qué es medido o publicado</b></p><ul>
+  $("#fte").innerHTML = `<p><b>Datos medidos o publicados</b></p><ul>
     <li><b>Contornos del 10, 13 y 18 de enero</b>, hora del movimiento, velocidad del flujo, lluvia de Párraga y hogares por vereda: ${a(U.sgc, "Servicio Geológico Colombiano")}, informe de la visita de emergencia (CC BY 4.0). Los contornos se calcaron de la figura 45. Miden ${["10", "13", "18"].map(k => nf(TR.sgc[k].ha, 1)).join(", ")} ha; el informe publica 64,72, 87,16 y 89,12.</li>
     <li><b>Contorno, edificios y vías del 3 de febrero</b>: ${a(U.mapa, "ICube-SERTIT")} para la Carta Internacional. Se calcaron de la imagen del mapa: ${nf(S.ha, 1)} ha. UNOSAT no hizo ningún mapa de Rosas.</li>
     <li><b>Nubes y lluvia en 3D</b>: ${a(U.goes, "GOES-16 de NOAA")}, una imagen por hora. Falta la de las 6:00 a. m. del 7 de enero. En esa fecha NOAA publicaba la altura de las nubes en celdas de 10 km.</li>
     <li><b>Pluviómetro de Párraga</b> (IDEAM 52010050): los totales de 15 y 30 días y los 94,8 mm están escritos en el ${a(U.sgc, "informe del SGC")}. La lluvia de los demás días se leyó de sus gráficas, con un error de unos 2 mm. El informe llega hasta el 9 de enero. Todo 2022 sumó cerca de 3.600 mm.</li>
-    <li><b>Videos</b>: los cinco que reúne ${a(U.flood, "FloodList")}. Se ven desde la publicación original y son de sus autores; aquí no se guarda ninguna copia. El punto se buscó comparando cada escena con la imagen de satélite, los contornos y las fotos del informe del SGC. "Segura" quiere decir que el informe o varios detalles fijos lo confirman; "probable", que el parecido es bueno pero nadie lo confirma. El punto marca lo que se ve, no dónde estaba la cámara.</li>
-    <li><b>Lluvia por satélite</b>: ${a(U.cmorph, "NOAA CMORPH")}. En las cifras y las gráficas, el total de cada día, de 7 p. m. a 7 p. m., en un cuadro de unos 27 km. En el mapa, cada 30 minutos, en cuadros de 8 km.</li>
+    <li><b>Videos</b>: los cinco que reúne ${a(U.flood, "FloodList")}. Se ven desde la publicación original y son de sus autores; aquí no se guarda ninguna copia. El punto se buscó comparando cada escena con la imagen de satélite, los contornos y las fotos del informe del SGC. "Segura" significa que el informe o varios detalles fijos lo confirman; "probable", que la semejanza es alta, pero ninguna fuente lo confirma. El punto marca lo que se ve, no dónde estaba la cámara.</li>
+    <li><b>Lluvia por satélite</b>: ${a(U.cmorph, "NOAA CMORPH")}. En las cifras y las gráficas, el total de cada día, de 7 p. m. a 7 p. m., en una celda de unos 27 km. En el mapa, cada 30 minutos, en celdas de 8 km.</li>
     <li><b>Estaciones automáticas del IDEAM</b> (${a("https://www.datos.gov.co", "datos.gov.co")}): Arrayanales, a ${AR.km} km, con ${nf(lluvia("26015040", FIN, FIN))} mm en los 15 días, y Balboa, a ${BA.km} km, con ${nf(lluvia("52015501", FIN, FIN))} mm. Otras dos más cercanas casi no transmitieron.</li>
     <li><b>Veredas</b>: DANE 2024. <b>Trazado anterior de la vía</b>: © colaboradores de OpenStreetMap. <b>Antes y después</b>: Sentinel-2 (Copernicus). <b>Relieve</b>: Copernicus DEM, 30 m, a altura real y anterior al deslizamiento. <b>Fondo</b>: Esri World Imagery, de otra fecha.</li></ul>
-    <p><b>Qué es estimado</b></p><ul>
-    <li>Lo que tarda la ladera en moverse el 9 de enero. Los testigos dicen que empezó a las 4:00 a. m. por el borde de la quebrada; aquí la ladera entera se transforma en ${nf(K.dur)} minutos, porque ningún informe da el tiempo.</li>
-    <li>La dirección en que se ve bajar el material: es la pendiente del relieve de antes, y en la quebrada, aguas abajo. El SGC midió en terreno un movimiento hacia el suroccidente en el centro, con los dos lados cerrándose hacia la quebrada.</li>
+    <p><b>Datos estimados</b></p><ul>
+    <li>Lo que tarda la ladera en moverse el 9 de enero. Los testigos indican que empezó a las 4:00 a. m. por el borde de la quebrada; aquí la ladera entera se transforma en ${nf(K.dur)} minutos, porque ningún informe indica la duración.</li>
+    <li>La dirección en que desciende el material: es la pendiente del relieve de antes, y en la quebrada, aguas abajo. El SGC midió en terreno un movimiento hacia el suroccidente en el centro, con los dos lados cerrándose hacia la quebrada.</li>
     <li>El primer flujo baja ${nf(K.largo_flujo_10)} m por la quebrada a 7 km/h, la velocidad que el SGC dedujo de un video.</li>
-    <li>El crecimiento entre el 10, el 13 y el 18 de enero se reparte por igual en el tiempo. En la realidad fue a empujones. La ladera se amplió hacia arriba porque se fueron cayendo pedazos del borde, que también bajaron.</li>
-    <li>El color y el movimiento del suelo son ilustración. El relieve no cambia: no se muestra cuánto bajó la ladera ni el espesor del lodo. No es un modelo.</li></ul>
+    <li>El crecimiento entre el 10, el 13 y el 18 de enero se reparte por igual en el tiempo. En la realidad ocurrió por pulsos. La ladera se amplió hacia arriba por el desprendimiento sucesivo de partes del borde, que también descendieron.</li>
+    <li>El color y el movimiento del suelo son ilustrativos. El relieve no cambia: no se muestra cuánto bajó la ladera ni el espesor del lodo. No es un modelo.</li></ul>
     <p><b>Lo que no se puede afirmar</b></p><ul>
-    <li>El día y la hora exactos. Las conclusiones del informe dicen 9 de enero a las 4:00 a. m., y la prensa ya lo contaba esa mañana, pero otra página del mismo informe dice 10 de enero.</li>
+    <li>El día y la hora exactos. Las conclusiones del informe indican el 9 de enero a las 4:00 a. m., y la prensa ya lo informaba esa mañana, pero otra página del mismo informe indica el 10 de enero.</li>
     <li>La hora en que cayó cada edificio: toman color cuando el SGC ya los tiene dentro del terreno movido. Los que quedan fuera del contorno del 18 de enero toman color al final, sin hora.</li>
-    <li>Qué parte de las manchas sueltas del 3 de febrero es deslizamiento y qué parte es obra o suelo desnudo.</li></ul>`;
+    <li>Qué parte de las zonas aisladas del 3 de febrero es deslizamiento y qué parte es obra o suelo desnudo.</li></ul>`;
   $("#bit").innerHTML = BIT.map((b, i) => `<li><button type="button" data-i="${i}"><span class="q">${esc(b.q || cuando(b.t))}</span><span>${esc(b.x)}</span></button><span class="src"><a href="${esc(b.u)}" target="_blank" rel="noopener">${esc(b.f)}</a></span></li>`).join("");
   $("#bit").onclick = e => { const b = e.target.closest("button"); if (b) { ir(BIT[+b.dataset.i].t); if (MOVIL()) $(".mapwrap").scrollIntoView({behavior:"smooth"}); } };
 }
@@ -319,7 +319,7 @@ function capasDanos(){
   m.addLayer({id:"danosG", type:"fill-extrusion", source:"danosG", minzoom:11.5, maxzoom:14.2, paint:{"fill-extrusion-height":10, "fill-extrusion-color":SIN, "fill-extrusion-opacity":.96}});
   m.addLayer({id:"danos", type:"fill-extrusion", source:"danos", minzoom:14.2, paint:{"fill-extrusion-height":6, "fill-extrusion-color":SIN, "fill-extrusion-opacity":.96}});
   for (const id of ["danos", "danosG"]) { m.on("mouseenter", id, () => m.getCanvas().style.cursor = "pointer"); m.on("mouseleave", id, () => m.getCanvas().style.cursor = "");
-    m.on("click", id, e => { const p = e.features[0].properties; new maplibregl.Popup({maxWidth:"250px"}).setLngLat(e.lngLat).setHTML(`<b>${p.d ? "Edificio destruido" : "Edificio posiblemente dañado"}</b><br>ICube-SERTIT, imagen del 3 de febrero de 2023<br>${p.s ? "Fuera del contorno del 18 de enero: sin hora estimada" : `Dentro del terreno que se movió, a más tardar el ${dm(fecha(p.t))}. La hora exacta no se conoce`}`).addTo(m); }); }
+    m.on("click", id, e => { const p = e.features[0].properties; new maplibregl.Popup({maxWidth:"250px"}).setLngLat(e.lngLat).setHTML(`<b>${p.d ? "Edificio destruido" : "Edificio posiblemente dañado"}</b><br>ICube-SERTIT, imagen del 3 de febrero de 2023<br>${p.s ? "Fuera del contorno del 18 de enero: sin hora estimada" : `Dentro del terreno desplazado, a más tardar el ${dm(fecha(p.t))}. La hora exacta no se conoce`}`).addTo(m); }); }
 }
 
 // ---------- map ----------
@@ -365,7 +365,7 @@ function nubes3(){
   if (!NB) { for (const id of ["cNub", "cIr", "cGot", "cCmo"]) { $("#" + id).checked = false; $("#" + id).disabled = true; } capas.nub = capas.ir = false; return; }
   NB.poner(m, {ir:"ir", lejos:10, cerca:12.2, falla:() => { capas.nub = $("#cNub").checked = false; $("#cNub").disabled = true; }}); $("#nubD").oninput = e => NB.opacidad(+e.target.value); NB.opacidad(+$("#nubD").value);
   m.on("click", e => { if (m.queryRenderedFeatures(e.point, {layers:["danos", "danosG"]}).length) return; const q = NB.toca(e.point), p = q ? [q.lon, q.lat] : e.lngLat.toArray(), l = NB.texto(p[1], p[0]), f = NB.cuadro(utc(t));
-    if (q || l) new maplibregl.Popup({maxWidth:"260px"}).setLngLat(p).setHTML((q ? `<b>☁️ Cima de la nube: ${nf(q.km, 1)} km</b><br>sobre el nivel del mar` : "<b>Satélites de NOAA</b>") + l + (f ? `<br>GOES-16, ${cuando((f.ms - utc(0)) / 6e4)}` : "")).addTo(m); });
+    if (q || l) new maplibregl.Popup({maxWidth:"260px"}).setLngLat(p).setHTML((q ? `<b>☁️ Tope de la nube: ${nf(q.km, 1)} km</b><br>sobre el nivel del mar` : "<b>Satélites de NOAA</b>") + l + (f ? `<br>GOES-16, ${cuando((f.ms - utc(0)) / 6e4)}` : "")).addTo(m); });
 }
 
 // ---------- time ----------

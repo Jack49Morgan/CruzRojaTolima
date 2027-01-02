@@ -192,7 +192,7 @@ async function tresD(q){
         vista:a3(vistaDe(id)), der:der3(), avance:p => { b.textContent = `Cargando 3D… ${Math.round(p * 100)} %`; }});
       if ($("#solorel").checked) await T3.aislar(true);
       el.classList.add("listo"); if (id !== actual) encuadrar(); else adelantar(); }
-    catch (e) { console.error(e); el.hidden = true; el.innerHTML = ""; alertar("No se pudo abrir el mapa en 3D en este equipo."); }
+    catch (e) { console.error(e); el.hidden = true; el.innerHTML = ""; alertar("No se pudo abrir el mapa en 3D en este dispositivo."); }
     abriendo = false; b.disabled = false; }
   else { const v = T3.vista(); T3.cerrar(); T3 = null; el.hidden = true; el.classList.remove("listo"); map.setView(v.c, v.zoom, {animate:false}); }
   $("#map").inert = !!T3; map.closePopup(); b.textContent = T3 ? "Ver en 2D" : "Ver en 3D"; $("#base").value = BASE[T3 ? 3 : 2]; for (const o of $("#base").options) o.disabled = !!T3 && !Machin3D.bases.includes(o.value); $("#n3d").hidden = $("#fsolo").hidden = !T3;

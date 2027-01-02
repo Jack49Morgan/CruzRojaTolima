@@ -545,7 +545,7 @@ body.sprint .vtpanel .vtbtns,body.sprint .vtpanel .vtx,body.sprint .vtpanel .vtc
   <button class="btn" id="seguirbtn" type="button" hidden title="Enviar un enlace a alguien en el terreno para ver su ubicación y su recorrido por GPS en este mapa">📡 <span class="hide-xs">Seguir en campo</span></button>
   <button class="btn ed" id="evbtn" type="button" hidden title="Vincular un evento del SAT y ver sus actualizaciones al lado del plan">🚨 <span class="hide-xs">Evento</span></button>
   <button class="btn" id="xlsbtn" type="button" hidden title="Excel con el plan (SCI 201, recursos con horas, elementos y recorridos con coordenadas) y el informe de cada evento vinculado">📊 <span class="hide-xs">Excel</span></button>
-  <button class="btn" id="actbtn" type="button" hidden title="Traer lo último que el coordinador puso en el mapa">⟳ <span class="hide-s">Actualizar</span></button>
+  <button class="btn" id="actbtn" type="button" hidden title="Actualizar el mapa con los últimos cambios del coordinador">⟳ <span class="hide-s">Actualizar</span></button>
   <button class="btn" id="imgbtn" type="button" hidden title="Imagen JPG del mapa con los focos de calor, los perímetros y una leyenda con los datos de NASA FIRMS">🖼️ <span class="hide-xs">Imagen</span></button>
   <button class="btn" id="dlbtn" type="button" hidden title="GeoPDF, GeoTIFF y KML para usar en el terreno (QField, QGIS, Google Earth)">⬇ <span class="hide-xs">Mapa</span></button>
   <button class="btn hide-s" id="printbtn" type="button" hidden title="Imprimir el mapa y la información del operativo">🖨️</button>
@@ -558,7 +558,7 @@ body.sprint .vtpanel .vtbtns,body.sprint .vtpanel .vtx,body.sprint .vtpanel .vtc
     <h2 style="flex:1;margin:0">Planes de operativo</h2>
     <button class="btn red" id="newplan" type="button">＋ Nuevo plan</button>
   </div>
-  <p class="muted small" style="margin-top:0">Mapa de trabajo para un operativo: ortomosaicos del dron (GeoTIFF), fotos con GPS, zonas caliente/tibia/fría, PMU, rutas de acceso y evacuación, y la información del operativo. Se comparte como enlace de solo lectura o como un archivo web que funciona solo.</p>
+  <p class="muted small" style="margin-top:0">Mapa de trabajo para un operativo: ortomosaicos del dron (GeoTIFF), fotos con GPS, zonas caliente/tibia/fría, PMU, rutas de acceso y evacuación, y la información del operativo. Se comparte como enlace de solo lectura o como un archivo web autónomo.</p>
   <div class="plans" id="plans"></div>
 </div></div>
 <div class="stage" id="stage" hidden>
@@ -668,8 +668,8 @@ async function start(){
     // weak signal: after 8 s use the copy kept on this phone instead of waiting
     try { if (!IncStore.remote || navigator.onLine === false) throw new Error("sin conexión");
       r = await Promise.race([OpStore.shared(TOKEN), new Promise((_, no) => setTimeout(() => no(new Error("la señal es muy débil")), saved() ? 8e3 : 25e3))]); }
-    catch (e) { r = saved(); offline = true; if (!r) return fail("No se pudo abrir el enlace (" + e.message + "). Ábralo una vez con señal para guardarlo en este celular."); }
-    if (!r) { try { localStorage.removeItem(KEY); } catch {} return fail("Este enlace ya venció o fue quitado. Pida uno nuevo a la Cruz Roja."); }
+    catch (e) { r = saved(); offline = true; if (!r) return fail("No se pudo abrir el enlace (" + e.message + "). Ábralo una vez con conexión para guardarlo en este celular."); }
+    if (!r) { try { localStorage.removeItem(KEY); } catch {} return fail("Este enlace venció o fue desactivado. Solicite uno nuevo a la Cruz Roja."); }
     if (!offline) try { localStorage.setItem(KEY, JSON.stringify({...r, guardado:new Date().toISOString()})); } catch {}
     plan = r.plan; canEdit = false; modo = "nube"; OFFLINE = offline; APORTES = !!r.aportes; COORD = !!r.coordinador;
     urls = offline ? offlineUrls() : await OpStore.urls(OpStore.filesOf(plan)).catch(() => offlineUrls());
@@ -677,16 +677,16 @@ async function start(){
   }
   if (!IncStore.user()) {
     $("#authbox").hidden = false;
-    return incLoginBox($("#authbox"), () => location.reload(), "La Planificación de operativo es del equipo. Inicie sesión.");
+    return incLoginBox($("#authbox"), () => location.reload(), "La Planificación de operativo es de uso exclusivo del equipo. Inicie sesión.");
   }
   if (!(await OpStore.puede())) {
     $("#authbox").hidden = false;
-    $("#authbox").innerHTML = `<div class="note" style="max-width:560px">La <b>Planificación de operativo</b> está en prueba y por ahora solo la puede abrir el administrador.</div><a class="btn" href="index.html">← Volver al tablero</a>`;
+    $("#authbox").innerHTML = `<div class="note" style="max-width:560px">La <b>Planificación de operativo</b> está en prueba y por ahora solo el administrador puede abrirla.</div><a class="btn" href="index.html">← Volver al tablero</a>`;
     return;
   }
   modo = await OpStore.modo();
   if (modo === "local") { const n = $("#localnote"); n.hidden = false;
-    n.innerHTML = "Los planes se guardan <b>solo en este navegador</b> hasta correr <code>supabase/operativos.sql</code> en Supabase. Mientras tanto puede crear y probar planes y compartirlos como <b>archivo web</b>; el enlace de solo lectura necesita la nube."; }
+    n.innerHTML = "Los planes se guardan <b>solo en este navegador</b> hasta ejecutar <code>supabase/operativos.sql</code> en Supabase. Mientras tanto puede crear y probar planes y compartirlos como <b>archivo web</b>; el enlace de solo lectura necesita la nube."; }
   // from an Evento: "🧭 Crear planificación" opens the plan linked to that event, or makes one (linked, centred on the event)
   if (QS.get("evento") && !QS.get("id")) {
     const ev = QS.get("evento");
@@ -711,7 +711,7 @@ async function start(){
   if (!id) return showHome();
   try { plan = await OpStore.get(id); } catch (e) { return fail("No se pudo leer el plan: " + e.message); }
   planMarcar();
-  if (!plan) return fail("Este plan ya no existe (pudo haber sido borrado).");
+  if (!plan) return fail("Este plan ya no existe (es posible que se haya borrado).");
   canEdit = true;
   urls = await OpStore.urls(OpStore.filesOf(plan)).catch(() => ({}));
   openPlan();
@@ -719,7 +719,7 @@ async function start(){
 function fail(msg){ $("#home").hidden = true; $("#stage").hidden = true; $("#authbox").hidden = false;
   $("#authbox").innerHTML = `<div class="note" style="max-width:560px;border-left-color:var(--bad)">${esc(msg)}</div>`; }
 $("#loginbtn").onclick = () => { $("#stage").hidden = true; $("#authbox").hidden = false;
-  incLoginBox($("#authbox"), () => location.reload(), "Entre con su cuenta del equipo."); };
+  incLoginBox($("#authbox"), () => location.reload(), "Inicie sesión con su cuenta del equipo."); };
 
 // ---------- list of plans ----------
 async function showHome(){
@@ -729,7 +729,7 @@ async function showHome(){
   list = list.filter(p => !!(p.monitoreo || p.datos?.monitoreo) === MODO_INC);
   if (MODO_SIM) { list = list.filter(p => p.simulacro || p.datos?.simulacro); document.title = "Simulacro Volcán Machín"; $("#title").textContent = "🌋 Simulacro Volcán Machín"; $("#home h2").textContent = "Simulacro de erupción del volcán Cerro Machín";
     $("#newplan").textContent = "Iniciar simulacro"; $("#back").href = "mapa-machin.html"; $("#back").title = "Volver al mapa de amenaza";
-    $("#home p.muted").textContent = "Cada simulacro sortea una erupción distinta, siempre menor que el máximo del mapa de amenaza del SGC, y la muestra con una barra de tiempo: sismos, gases y deformación, y las zonas que se van afectando. En el mismo mapa el equipo ubica puestos, refugios, rutas y recursos."; }
+    $("#home p.muted").textContent = "Cada simulacro genera al azar una erupción distinta, siempre menor que el máximo del mapa de amenaza del SGC, y la muestra con una barra de tiempo: sismos, gases y deformación, y las zonas afectadas de manera progresiva. En el mismo mapa el equipo ubica puestos, refugios, rutas y recursos."; }
   if (MODO_INC) { document.title = "Monitoreo de incendios"; $("#title").textContent = "🔥 Monitoreo de incendios"; $("#home h2").textContent = "Periodos de monitoreo de incendios"; $("#newplan").textContent = "＋ Nuevo periodo";
     $("#home p.muted").textContent = "Cada periodo (por ejemplo, una temporada seca) tiene su mapa de focos de calor NASA FIRMS y su lista de incendios con perímetro y actualizaciones."; }
   box.innerHTML = list.length ? "" : `<div class="muted" style="grid-column:1/-1">Todavía no hay ${MODO_INC ? "periodos. Pulse <b>＋ Nuevo periodo</b>" : MODO_SIM ? "simulacros. Pulse <b>Iniciar simulacro</b>" : "planes. Pulse <b>＋ Nuevo plan</b>"}.</div>`;
@@ -813,7 +813,7 @@ function openPlan(){
   recorteControl();
   analisisControl();
   $("#dlbtn").hidden = canEdit;   // the team finds it in 🔗 Compartir > Descargar
-  if (OFFLINE) { $("#saved").hidden = false; setSaved("Sin señal · copia guardada en este celular"); }
+  if (OFFLINE) { $("#saved").hidden = false; setSaved("Sin conexión · copia guardada en este celular"); }
 
   const north = L.control({position:"topright"}); north.onAdd = () => L.DomUtil.create("div", "north"); north.addTo(map);
   north.getContainer().innerHTML = "▲<br>N";
@@ -837,7 +837,7 @@ function incSub(){
   const v = focosL?.ventana, F = window.FocosFirms, ini = Date.parse(plan.creado || D().info.inicio), desde = ini ? "periodo iniciado el " + F.fmt(ini).slice(0, 10) : "";
   if (!v) return ["Cargando los focos de calor…", desde].filter(Boolean).join(" · ");
   const min = Math.round((Date.now() - v.leido) / 6e4);
-  return [v.live ? `Hoy ${F.fmt(Date.now()).replace(" ", ", ")} (hora Colombia)` : `Viendo hasta el ${F.fmt(v.to)} (hora Colombia)`,
+  return [v.live ? `Hoy ${F.fmt(Date.now()).replace(" ", ", ")} (hora Colombia)` : `Datos hasta el ${F.fmt(v.to)} (hora Colombia)`,
     (min > 15 ? "⚠ focos sin actualizar hace " : "focos actualizados hace ") + (min < 1 ? "menos de 1 min" : min < 120 ? min + " min" : Math.round(min / 60) + " h"), desde].filter(Boolean).join(" · ");
 }
 function setTitle(){
@@ -848,7 +848,7 @@ function setTitle(){
 }
 // ▾/▴ on the phone (panel below the map), ▸/◂ on the computer (panel at the right); the panel keeps its tabs when it is collapsed
 function sideTxt(){ const min = $("#side").classList.contains("min"), movil = matchMedia(APILADO).matches, b = $("#sidetg");
-  b.textContent = movil ? (min ? "▴" : "▾") : (min ? "◂" : "▸"); b.title = min ? "Mostrar el panel" : "Recoger el panel (más mapa)"; }
+  b.textContent = movil ? (min ? "▴" : "▾") : (min ? "◂" : "▸"); b.title = min ? "Mostrar el panel" : "Contraer el panel (ampliar el mapa)"; }
 const fmtWhen = s => { const d = new Date(s); return isNaN(d) ? s : d.toLocaleString("es-CO", {day:"numeric", month:"short", year:"numeric", hour:"2-digit", minute:"2-digit"}); };
 function setBase(id){
   const b = baseVis(id) || BASES[0];
@@ -897,7 +897,7 @@ function fusionar(srv){
 async function guardarPlan(){
   if (modo === "nube" && planBase) { const act = await OpStore.actualizado(plan.id);
     if (act && act !== planBase) { const srv = await OpStore.get(plan.id), n = srv ? fusionar(srv.datos) : 0;
-      if (n) { toast(`Se juntaron ${n} ${n === 1 ? "cambio hecho" : "cambios hechos"} en otra pestaña o equipo.`); try { drawElems(); } catch {} if (INC) incDraw(); } } }
+      if (n) { toast(`Se combinaron ${n} ${n === 1 ? "cambio hecho" : "cambios hechos"} en otra pestaña o equipo.`); try { drawElems(); } catch {} if (INC) incDraw(); } } }
   await OpStore.save(plan); planMarcar();
 }
 // Monitoreo: every 2 min bring in what other tabs/devices saved, so a page left open stays current
@@ -922,7 +922,7 @@ function drawOrthos(){
   legend();
 }
 function addOrtho(){
-  const body = `<p class="small" style="margin-top:0">GeoTIFF del ortomosaico (ODM/WebODM <i>odm_orthophoto.tif</i>, DJI Terra, Pix4D…). Se lee en este equipo y se guarda una copia liviana ya lista para el mapa: el archivo original no se sube.</p>
+  const body = `<p class="small" style="margin-top:0">GeoTIFF del ortomosaico (ODM/WebODM <i>odm_orthophoto.tif</i>, DJI Terra, Pix4D…). Se lee en este dispositivo y se guarda una copia liviana ya lista para el mapa: el archivo original no se sube.</p>
     <input type="file" id="tiff" accept=".tif,.tiff,image/tiff">
     <div id="tinfo" class="small" style="margin-top:10px"></div>`;
   dialog("🛰️ Agregar ortomosaico", body, [["Cancelar"], ["Agregar al plan", "red", "go"]]);
@@ -940,7 +940,7 @@ function addOrtho(){
       <div class="muted">Cubre ${OpUtil.fmtA(OpUtil.area([[info.ll[0], info.ll[1]], [info.ll[0], info.ll[3]], [info.ll[2], info.ll[3]], [info.ll[2], info.ll[1]]]))}</div>
       <label class="f" style="margin-top:10px"><span>Nombre</span><input id="tnom" value="${esc(f.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " "))}"></label>
       <label class="f"><span>Calidad en el mapa</span><select id="tcal">${opts.map(([p, n]) => `<option value="${p}" ${p === 4096 ? "selected" : ""}>${n}: ${cm(p)} cm/px${p >= lim ? " (la original)" : ""}</option>`).join("")}</select></label>
-      <div class="muted">Normal pesa unos 2 a 6 MB. Alta se ve mejor de cerca pero tarda más en abrir en celulares y gasta más del plan gratis (1 GB de espacio y 5 GB de descarga al mes).</div>
+      <div class="muted">Normal ocupa de 2 a 6 MB. Alta ofrece más detalle al acercarse, pero tarda más en abrir en celulares y consume más capacidad del plan gratuito (1 GB de almacenamiento y 5 GB de descarga al mes).</div>
       <div id="tprog" hidden><div class="bar"><i id="tbar"></i></div><div id="tmsg" class="muted"></div></div>`;
     go.disabled = false; };
   go.onclick = async ev => { ev.preventDefault(); if (!info) return;
@@ -987,7 +987,7 @@ async function volCompute(pts, {capa, base, cota, otra}){
   const c = D().capas.find(x => x.id === capa); if (!c?.dem) throw new Error("El modelo de elevación de esta medida ya no está en el plan.");
   const g = await demGrid(c);
   const o = base === "capa" ? D().capas.find(x => x.id === otra && x.dem) : null;
-  if (base === "capa" && !o) throw new Error("Escoja el otro modelo de elevación.");
+  if (base === "capa" && !o) throw new Error("Seleccione el otro modelo de elevación.");
   const res = OpDem.volume(g, pts, {base, cota, otra:o ? await demGrid(o) : null});
   return {g, res};
 }
@@ -1093,12 +1093,12 @@ function volTemp(c){
   map.getContainer().style.cursor = "crosshair";
   drawing.click = ev => { pts.push([ev.latlng.lat, ev.latlng.lng]); line.setLatLngs([...pts, pts[0]]); $("#hint #volv").innerHTML = volVivo(pts); };
   map.on("click", drawing.click); map.on("contextmenu", fin);
-  hint(`<b>Volumen</b>: toque alrededor de lo que quiere medir y luego Terminar (o clic derecho). No se guarda en el plan.<span id="volv"></span>`, [["Terminar", "red", "ok"], ["Cancelar", "", "x"]]);
+  hint(`<b>Volumen</b>: marque el contorno de lo que desea medir y luego toque Terminar (o clic derecho). No se guarda en el plan.<span id="volv"></span>`, [["Terminar", "red", "ok"], ["Cancelar", "", "x"]]);
   $("#hint [data-h=x]").onclick = stopTool; $("#hint [data-h=ok]").onclick = fin;
 }
 // add a DSM / DTM: read here, warped to the map's grid, stored as a coloured relief + a compact height grid
 function addDem(){
-  const body = `<p class="small" style="margin-top:0">GeoTIFF de alturas de una sola banda: de ODM/WebODM <i>odm_dsm.tif</i> (superficie) u <i>odm_dtm.tif</i> (terreno), DJI Terra, Pix4D, o un DEM (IGAC, ALOS…). Se lee en este equipo; el archivo original no se sube.</p>
+  const body = `<p class="small" style="margin-top:0">GeoTIFF de alturas de una sola banda: de ODM/WebODM <i>odm_dsm.tif</i> (superficie) u <i>odm_dtm.tif</i> (terreno), DJI Terra, Pix4D, o un DEM (IGAC, ALOS…). Se lee en este dispositivo; el archivo original no se sube.</p>
     <input type="file" id="dtiff" accept=".tif,.tiff,image/tiff">
     <div id="dinfo" class="small" style="margin-top:10px"></div>`;
   dialog("⛰️ Agregar modelo de elevación", body, [["Cancelar"], ["Agregar al plan", "red", "go"]]);
@@ -1111,7 +1111,7 @@ function addDem(){
   const fmtCm = v => v >= 100 ? (v / 100).toFixed(v >= 1000 ? 0 : 1).replace(".", ",") + " m/px" : v.toFixed(1).replace(".", ",") + " cm/px";
   $("#dtiff").onchange = async ev => { file = ev.target.files[0]; if (!file) return; info = null; go.disabled = true;
     const ti = $("#dinfo"); ti.innerHTML = "Leyendo el archivo…";
-    try { info = await OpUtil.tiffInfo(file); if (info.bands > 2 && info.bits === 8) throw new Error("Este GeoTIFF es una foto en colores (ortomosaico). Agréguelo con ＋ Ortomosaico; aquí va el DSM o DTM."); }
+    try { info = await OpUtil.tiffInfo(file); if (info.bands > 2 && info.bits === 8) throw new Error("Este GeoTIFF es una imagen en color (ortomosaico). Agréguelo con ＋ Ortomosaico; en esta opción se carga el DSM o DTM."); }
     catch (err) { ti.innerHTML = `<span class="bad">${esc(err.message)}</span>`; return; }
     const lv = L.latLngBounds(vb), lm = L.latLngBounds([[info.ll[0], info.ll[1]], [info.ll[2], info.ll[3]]]);
     const big = extent(false) > 4 * Math.max(200, extent(true)) && lm.intersects(lv);
@@ -1120,9 +1120,9 @@ function addDem(){
       <div>${info.W.toLocaleString("es-CO")} × ${info.H.toLocaleString("es-CO")} px · ${fmtCm(info.gsd * 100)} · ${esc(info.proj)}${info.bands > 1 ? ` · ${info.bands} bandas (se usa la primera)` : ""}</div>
       <label class="f" style="margin-top:10px"><span>Nombre</span><input id="dnom" value="${esc(file.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " "))}"></label>
       <label class="f"><span>Qué es</span><select id="dtipo">${Object.entries(DEM_TIPOS).map(([k, n]) => `<option value="${k}" ${k === tipo ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></label>
-      ${big ? `<label class="small" style="display:flex;gap:6px;margin:4px 0 8px"><input type="checkbox" id="dclip" checked> Usar solo la parte que se ve ahora en el mapa (este modelo cubre un área mucho más grande; así queda más detallado y liviano)</label>` : ""}
+      ${big ? `<label class="small" style="display:flex;gap:6px;margin:4px 0 8px"><input type="checkbox" id="dclip" checked> Usar solo la zona visible en el mapa (este modelo cubre un área mucho más grande; así se obtiene más detalle con un archivo más liviano)</label>` : ""}
       <label class="f"><span>Detalle</span><select id="dcal"></select></label>
-      <div class="muted">Normal sirve para medir volúmenes en un derrumbe o una edificación. Alta da más precisión en montones pequeños pero tarda más en abrir en celulares.</div>
+      <div class="muted">Normal es suficiente para medir volúmenes en un derrumbe o una edificación. Alta ofrece mayor precisión en acumulaciones pequeñas de material, pero tarda más en abrir en celulares.</div>
       <div id="dprog" hidden><div class="bar"><i id="dbar"></i></div><div id="dmsg" class="muted"></div></div>`;
     const opts = () => { const clip = !!$("#dclip")?.checked, seen = new Set();
       const os = [[1024, "Liviana"], [2048, "Normal"], [4096, "Alta"]].filter(([p]) => { const k = fmtCm(cm(p, clip)); if (seen.has(k)) return false; seen.add(k); return true; });
@@ -1260,7 +1260,7 @@ function toast(html, withUndo){ const t = $("#toast"); t.innerHTML = `<span>${ht
 // borrar con el dedo: cada toque sobre un elemento lo quita
 function eraseTool(){
   stopTool(); drawing = {erase:true}; $("#eraseb")?.classList.add("on"); map.closePopup(); drawElems();
-  hint(`<b>Borrar</b>: toque cada punto, zona, ruta o resaltado que quiera quitar.`, [["Listo", "red", "x"]]);
+  hint(`<b>Borrar</b>: toque cada punto, zona, ruta o resaltado que desee quitar.`, [["Listo", "red", "x"]]);
   $("#hint [data-h=x]").onclick = stopTool;
 }
 function editElem(e, isNew){
@@ -1268,12 +1268,12 @@ function editElem(e, isNew){
   const kind = c => ({polygon:"pg", line:"ln", free:"ln", point:"pt", rings:"rings"})[c.g];
   const cat = catOf(e), same = Object.values(OP_CAT).filter(c => kind(c) === kind(cat) && c.k !== "volumen" && !c.inst === !cat.inst);
   dialog(isNew ? "Nuevo: " + cat.n : "Editar", `
-    <label class="f"><span>Nombre${cat.label ? " (texto que se ve en el mapa)" : ""}</span><input id="enom" value="${esc(e.nombre || "")}" placeholder="${esc(cat.inst ? "Móvil 20, Máquina 3, Grupo USAR…" : cat.n)}"></label>
+    <label class="f"><span>Nombre${cat.label ? " (texto visible en el mapa)" : ""}</span><input id="enom" value="${esc(e.nombre || "")}" placeholder="${esc(cat.inst ? "Móvil 20, Máquina 3, Grupo USAR…" : cat.n)}"></label>
     ${same.length > 1 ? `<label class="f"><span>Tipo</span><select id="ecat">${same.map(c => `<option value="${c.k}" ${c.k === e.cat ? "selected" : ""}>${esc(c.n)}</option>`).join("")}</select></label>` : ""}
     ${cat.inst ? `<div style="display:grid;grid-template-columns:1fr 1fr 1.4fr;gap:8px"><label class="f"><span>Cantidad</span><input id="ecant" type="number" min="1" inputmode="numeric" value="${esc(e.cant || 1)}"></label>
       <label class="f"><span>Personas</span><input id="epers" type="number" min="0" inputmode="numeric" value="${esc(e.pers || "")}" placeholder="—"></label>
       <label class="f"><span>Estado (SCI)</span><select id="eest">${SCI_EST.map(x => `<option ${x === (e.est || "Asignado") ? "selected" : ""}>${x}</option>`).join("")}</select></label></div>
-      <label class="f"><span>📡 GPS en vivo (celular de la persona o del vehículo)</span><select id="evivo"><option value="">Automático: buscar por el nombre</option><option value="no" ${e.vivo === "no" ? "selected" : ""}>Ninguno</option>${vivoFuentes().sort((a, b) => b.t - a.t).map(f => `<option value="${esc(f.k)}" ${e.vivo === f.k ? "selected" : ""}>${esc(f.nombre)} · ${esc(f.de)} · ${esc(evAgo(new Date(f.t).toISOString()))}</option>`).join("")}${e.vivo && e.vivo !== "no" && !vivoFuentes().some(f => f.k === e.vivo) ? `<option value="${esc(e.vivo)}" selected>(la fuente elegida no está compartiendo ahora)</option>` : ""}</select></label>
+      <label class="f"><span>📡 GPS en vivo (celular de la persona o del vehículo)</span><select id="evivo"><option value="">Automático: buscar por el nombre</option><option value="no" ${e.vivo === "no" ? "selected" : ""}>Ninguno</option>${vivoFuentes().sort((a, b) => b.t - a.t).map(f => `<option value="${esc(f.k)}" ${e.vivo === f.k ? "selected" : ""}>${esc(f.nombre)} · ${esc(f.de)} · ${esc(evAgo(new Date(f.t).toISOString()))}</option>`).join("")}${e.vivo && e.vivo !== "no" && !vivoFuentes().some(f => f.k === e.vivo) ? `<option value="${esc(e.vivo)}" selected>(la fuente elegida no está compartiendo su ubicación en este momento)</option>` : ""}</select></label>
       <fieldset class="progf" style="border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:0 0 8px"><legend class="small" style="font-weight:700;padding:0 4px">🕒 Programación</legend>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
           <label class="f"><span>Seguimiento</span><select id="efase"><option value="">Sin programar</option>${Object.entries(FASES).map(([k, n]) => `<option value="${k}" ${k === e.fase ? "selected" : ""}>${n}</option>`).join("")}</select></label>
@@ -1370,7 +1370,7 @@ function startTool(k){
   const cancel = ["Cancelar", "", "x"];
   if (cat.g === "polygon") {
     map.pm.enableDraw("Polygon", {pathOptions:{color:cat.c, fillColor:cat.c, fillOpacity:cat.f ?? .25, dashArray:cat.d}, templineStyle:{color:cat.c}, hintlineStyle:{color:cat.c, dashArray:"5 5"}});
-    hint(`<b>${esc(cat.n)}</b>: ${k === "volumen" ? "toque alrededor del montón, derrumbe o hueco, sobre el terreno que no se movió" : "toque las esquinas"}; toque la primera para cerrar${k === "volumen" ? ` (o clic derecho).<span id="volv"></span>` : "."}`, [["Terminar", "red", "ok"], cancel]);
+    hint(`<b>${esc(cat.n)}</b>: ${k === "volumen" ? "marque el contorno de la acumulación, derrumbe o excavación, sobre el terreno que no se desplazó" : "toque las esquinas"}; toque la primera para cerrar${k === "volumen" ? ` (o clic derecho).<span id="volv"></span>` : "."}`, [["Terminar", "red", "ok"], cancel]);
     if (k === "volumen") volDibujo();
   } else if (cat.g === "line") {
     map.pm.enableDraw("Line", {pathOptions:{color:cat.c, weight:cat.w || 4}, templineStyle:{color:cat.c}, hintlineStyle:{color:cat.c, dashArray:"5 5"}});
@@ -1379,7 +1379,7 @@ function startTool(k){
     map.getContainer().style.cursor = "crosshair";
     onceClick(ev => { const c = [+ev.latlng.lat.toFixed(7), +ev.latlng.lng.toFixed(7)]; stopTool();
       addElem(k, {t:"pt", c}, cat.g === "rings" ? {radios:OP_RINGS.map(r => r[0])} : null); });
-    hint(`<b>${esc(cat.n)}</b>: toque el mapa donde va${cat.g === "rings" ? " el centro (el foco del peligro)" : ""}.`, [cancel]);
+    hint(`<b>${esc(cat.n)}</b>: toque en el mapa la ubicación de${cat.g === "rings" ? " el centro (el foco del peligro)" : ""}.`, [cancel]);
   } else if (cat.g === "free") freehand(cat);
   const h = $("#hint");
   h.querySelector("[data-h=x]")?.addEventListener("click", stopTool);
@@ -1511,7 +1511,7 @@ function legend(){
     ...D().vectores.filter(v => v.visible !== false).map(v => `<div class="r"><span class="sw" style="background:${v.c}${Math.round((v.o ?? .2) * 255).toString(16).padStart(2, "0")};border-color:${v.c}"></span>${esc(v.n)}</div>`),
     ...Object.entries(LIM).filter(([k]) => (D().limites || {})[k]).map(([, l]) => `<div class="r"><span class="sw ln" style="background:${l.c}"></span>${esc(l.n)}</div>`),
     ...used.map(k => `<div class="r">${swatch(k)}${esc(k.n)}</div>`),
-    ...(D().fotos.some(f => f.lat != null) ? [`<div class="r"><span class="sw pt" style="background:#111">📷</span>Foto (el cono indica hacia dónde mira)</div>`] : []),
+    ...(D().fotos.some(f => f.lat != null) ? [`<div class="r"><span class="sw pt" style="background:#111">📷</span>Foto (el cono indica la dirección de la toma)</div>`] : []),
     ...campoTipos().map(t => `<div class="r"><span class="sw sy">${campoSymbol(t, 20)}</span>${esc(OP_CAMPO[t].n)}</div>`),
     ...[...trazas].filter(([id, p]) => !trazaOcultas.has(id) && p.length > 1).map(([id]) => `<div class="r"><span class="sw ln" style="background:${trkColor(id)}"></span>Recorrido: ${esc(persona(id).autor || "Integrante")}</div>`)];
   c.hidden = !rows.length;
@@ -1527,7 +1527,7 @@ function paneZonas(){
   p.innerHTML = progPane() + (canEdit ? OP_CATS.map(g => `<h3>${esc(g.grupo)}</h3><div class="pal">${g.items.map(c => `<button type="button" data-k="${c.k}" title="${esc(c.desc || c.n)}">${swatch(c)}<span>${esc(c.n)}</span></button>`).join("")}</div>`).join("") : "")
     + `<h3>En este plan (${els.length})</h3>` + (els.length ? `<div class="items">${els.map(e => `<div class="it" data-id="${e.id}">${swatch(catOf(e))}<span class="nm">${esc(elemLabel(e))}</span><span class="ms">${esc(measure(e).split(" · ")[0])}</span>${canEdit ? `<button type="button" class="del" data-del="${e.id}" title="Borrar">🗑️</button>` : ""}</div>`).join("")}</div>`
       + (canEdit && els.filter(e => e.cat === "resaltar").length > 1 ? `<button class="btn sm" type="button" id="delres" style="margin-top:6px">🗑️ Borrar todo lo resaltado (${els.filter(e => e.cat === "resaltar").length})</button>` : "")
-      : `<div class="muted small">${canEdit ? "Escoja una herramienta y dibuje en el mapa." : "Este plan no tiene zonas ni puntos."}</div>`)
+      : `<div class="muted small">${canEdit ? "Seleccione una herramienta y dibuje en el mapa." : "Este plan no tiene zonas ni puntos."}</div>`)
     + campoPane()
     + `<div style="margin-top:10px"><button class="btn sm" type="button" id="fitall">🔍 Ver todo</button> <button class="btn sm" type="button" id="miub">📍 Mi ubicación</button></div>`;
   campoBind(p);
@@ -1556,7 +1556,7 @@ let gps = null;   // {watch, dot, acc, follow, first}
 function myPlace(){
   const btn = document.querySelector(".gpsbtn");
   if (gps) { navigator.geolocation.clearWatch(gps.watch); gps.dot.remove(); gps.acc.remove(); gps = null; btn?.classList.remove("on", "half"); return; }
-  if (!navigator.geolocation) return aviso("Este navegador no da la ubicación.");
+  if (!navigator.geolocation) return aviso("Este navegador no permite obtener la ubicación.");
   gps = {follow:true, first:true, dot:L.marker([0, 0], {interactive:false, zIndexOffset:2000, icon:L.divIcon({className:"", iconSize:[22, 22], iconAnchor:[11, 11], html:`<div class="me"><i></i></div>`})}),
     acc:L.circle([0, 0], {radius:1, color:"#1a73e8", weight:1, fillOpacity:.12, interactive:false})};
   btn?.classList.add("on");
@@ -1568,7 +1568,7 @@ function myPlace(){
     e => { aviso("No se pudo obtener la ubicación: " + (e.code === 1 ? "permita el acceso a la ubicación en el navegador." : e.message)); myPlace(); },
     {enableHighAccuracy:true, maximumAge:3000, timeout:30000});
 }
-function hintGps(acc){ const b = document.querySelector(".gpsbtn"); if (b) b.title = `Mi ubicación (precisión ±${Math.round(acc)} m). Toque para apagar.`; }
+function hintGps(acc){ const b = document.querySelector(".gpsbtn"); if (b) b.title = `Mi ubicación (precisión ±${Math.round(acc)} m). Toque para desactivar.`; }
 function gpsControl(){
   const c = L.control({position:"topleft"});
   c.onAdd = () => { const d = L.DomUtil.create("div", "leaflet-bar"), a = L.DomUtil.create("a", "gpsbtn", d);
@@ -1663,7 +1663,7 @@ function analisisControl(){
 }
 function paneCapas(){
   const p = $("#p-capas"), d = D();
-  p.innerHTML = `${EMBED ? "" : `<div class="note" style="border-left-color:var(--navy)">📴 <b>Sin señal en el terreno:</b> el plan queda guardado en este celular. Para el mapa base, acerque la zona del operativo y pulse <button class="btn sm" type="button" id="guardarmapa">📥 Guardar mapa sin señal</button></div>`}<h3>Mapa base</h3><div class="bases">${BASES.filter(b => !b.jack || JACK).map(b => `<label><input type="radio" name="base" value="${b.id}" ${b.id === (baseVis(d.base) || BASES[0]).id ? "checked" : ""}>${esc(b.n)}</label>`).join("")}</div>
+  p.innerHTML = `${EMBED ? "" : `<div class="note" style="border-left-color:var(--navy)">📴 <b>Sin conexión en el terreno:</b> el plan queda guardado en este celular. Para el mapa base, acerque la zona del operativo y pulse <button class="btn sm" type="button" id="guardarmapa">📥 Guardar mapa sin conexión</button></div>`}<h3>Mapa base</h3><div class="bases">${BASES.filter(b => !b.jack || JACK).map(b => `<label><input type="radio" name="base" value="${b.id}" ${b.id === (baseVis(d.base) || BASES[0]).id ? "checked" : ""}>${esc(b.n)}</label>`).join("")}</div>
     <h3>Ortomosaicos y modelos de elevación del dron</h3>${d.capas.map(c => `<div class="lay" data-id="${c.id}"><div class="hd"><input type="checkbox" ${c.visible !== false ? "checked" : ""} title="Mostrar"><b>${c.dem ? "⛰️" : "🛰️"} ${esc(c.nombre)}</b>${c.dem ? `<button class="btn sm" data-a="vol" type="button" title="Medir un volumen sobre este modelo">📦</button>` : ""}<button class="btn sm" data-a="z" type="button" title="Acercar">🔍</button>${canEdit ? `<button class="btn sm ed" data-a="rm" type="button" title="Quitar">🗑️</button>` : ""}</div>
       ${c.dem ? `<div class="muted small"><span class="ramp" style="background:${OpDem.rampCss()}"></span>${esc(DEM_TIPOS[c.dem.tipo] || "Modelo de elevación")} · ${OpDem.fmtZ(c.dem.zmin)} a ${OpDem.fmtZ(c.dem.zmax)}</div>` : ""}
       <div class="muted small">${(c.gsd * 100).toFixed(1).replace(".", ",")} cm/px · ${c.ancho}×${c.alto} px${c.tam ? " · " + OpUtil.fmtMB(c.tam) : ""}${c.proj ? " · origen " + esc(c.proj) : ""}</div>
@@ -1676,9 +1676,9 @@ function paneCapas(){
       <div class="muted small">${vecResumen(v)}${v.origen ? " · " + esc(v.origen) : ""}</div></div>`).join("") || `<div class="muted small">Sin capas importadas.</div>`}
     ${canEdit ? `<label class="btn ed mfile" style="margin-top:6px">📂 Importar KML, KMZ, SHP o GeoJSON<input type="file" id="vecfile" multiple hidden accept=".kml,.kmz,.zip,.shp,.dbf,.prj,.cpg,.shx,.geojson,.json"></label>
       <div class="muted small ed">Shapefile: el .zip completo, o el .shp junto con el .dbf y el .prj.</div>
-      <button class="btn ed" type="button" id="tabcapas" style="margin-top:6px">🗺️ Traer capas del tablero (vías, salud, edificios públicos, inundaciones, alertas…)</button>` : ""}
+      <button class="btn ed" type="button" id="tabcapas" style="margin-top:6px">🗺️ Importar capas del tablero (vías, salud, edificios públicos, inundaciones, alertas…)</button>` : ""}
     <h3>Análisis del terreno</h3><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm" type="button" id="an3d">🏙️ Edificaciones en 3D</button><button class="btn sm" type="button" id="anfocos" aria-pressed="false">🛰️ Focos de calor en vivo (NASA FIRMS + GOES)</button><button class="btn sm" type="button" id="ansgc" aria-pressed="false">⛰️ Amenaza por movimientos en masa (SGC)</button><button class="btn sm" type="button" id="anfire">🔥 Incendio: viento, pendiente, sol, combustible, riesgo</button><button class="btn sm" type="button" id="antrigrs">⛰️ Deslizamientos por lluvia (TRIGRS)</button></div>
-    <div class="muted small">El análisis de incendio (WindNinja, hasta 16×16 km) y el de deslizamientos (TRIGRS, hasta 10×10 km) se calculan para el centro del mapa; cada capa se prende por separado.</div>
+    <div class="muted small">El análisis de incendio (WindNinja, hasta 16×16 km) y el de deslizamientos (TRIGRS, hasta 10×10 km) se calculan para el centro del mapa; cada capa se activa por separado.</div>
     <h3>Mostrar</h3><label class="small" style="display:block"><input type="checkbox" id="vz" ${map.hasLayer(elemGroup) ? "checked" : ""}> Zonas, puntos y rutas</label>
     <label class="small" style="display:block"><input type="checkbox" id="vf" ${map.hasLayer(fotoGroup) ? "checked" : ""}> Fotos</label>
     ${campoOn() ? `<label class="small" style="display:block"><input type="checkbox" id="vc2" ${map.hasLayer(campoGroup) ? "checked" : ""}> Aportes de campo</label>` : ""}
@@ -1743,7 +1743,7 @@ async function limCargar(){
     if (!window.incVeredasOf) await load("veredas.js");
     if (!window.TOLIMA_DEP) await load("limites-tolima.js");
     let V = null; try { V = INC_VEREDAS; } catch {}
-    if (!V || !window.TOLIMA_DEP) { limBusy = null; throw new Error("No se pudieron cargar los límites. Con señal, ábralos una vez y quedan guardados en el celular."); }
+    if (!V || !window.TOLIMA_DEP) { limBusy = null; throw new Error("No se pudieron cargar los límites. Ábralos una vez con conexión para que queden guardados en el celular."); }
     const mun = V.mb.map(([m, rs]) => { const rings = rs.map(limDec); return {n:V.m[m], rings, c:limCentro(rings)}; });
     const ver = V.f.map(([m, n, ps]) => { const polys = ps.map(p => p.map(limDec)); return {n:n.trim(), m:V.m[m], polys, c:limCentro(polys.map(p => p[0]))}; });
     return limData = {dep:TOLIMA_DEP, mun, ver};
@@ -1828,7 +1828,7 @@ async function recAbrir(refrescar){
   $("#buscabox") && ($("#buscabox").hidden = true);
   const r = D().recorte, zonas = D().elementos.filter(e => e.g?.t === "pg");
   box.innerHTML = `<div class="bh"><b>✂️ Recortar el mapa</b><button type="button" class="btn sm" data-x title="Cerrar">✕</button></div>
-    <div class="small">${r ? `Ahora: <b>${esc(r.label)}</b>. Fuera del área el mapa queda tapado; la vista 🏙️ 3D abre con el mismo recorte.` : "Elija un área: lo de afuera queda tapado y la vista 🏙️ 3D abre solo con ella."}</div>
+    <div class="small">${r ? `Ahora: <b>${esc(r.label)}</b>. Fuera del área el mapa queda oculto; la vista 🏙️ 3D abre con el mismo recorte.` : "Elija un área: el resto del mapa queda oculto y la vista 🏙️ 3D abre solo con ella."}</div>
     <select data-t><option value="">${r ? "Cambiar el recorte…" : "Recortar por…"}</option><option value="m">Un municipio</option><option value="mm">Varios municipios</option><option value="v">Una vereda</option>
       ${typeof MIVUC !== "undefined" ? `<option value="c">Una comuna de Ibagué</option><option value="b">Un barrio de Ibagué</option>` : ""}
       ${zonas.length ? `<option value="z">Una zona dibujada en el plan</option>` : ""}<option value="p">Dibujar un polígono</option></select>
@@ -1842,7 +1842,7 @@ async function recAbrir(refrescar){
   const norm = t => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
   const boxMM = box.querySelector("[data-mm]");
   selT.onchange = async () => { const t = selT.value; selM.hidden = selI.hidden = boxMM.hidden = true; msg.textContent = "";
-    if (!canEdit && t) msg.textContent = "Solo usted lo ve: el recorte no se guarda en el plan.";
+    if (!canEdit && t) msg.textContent = "El recorte solo es visible para usted y no se guarda en el plan.";
     if (t === "p") { box.hidden = true; stopTool(); drawing = {cat:"recorte", onPoly:c => recPoner({k:"p", label:"Polígono dibujado", polys:[[c]]})};
       map.pm.enableDraw("Polygon", {pathOptions:{color:"#c8102e", fillOpacity:.05}, templineStyle:{color:"#c8102e"}, hintlineStyle:{color:"#c8102e", dashArray:"5 5"}});
       const h = hint("<b>✂️ Recorte</b>: toque las esquinas del área; toque la primera para cerrar.", [["Terminar", "red", "ok"], ["Cancelar", "", "x"]]);
@@ -1902,7 +1902,7 @@ function buscarIr(r){
   buscaMk = L.marker([r.lat, r.lon], {zIndexOffset:2000, icon:L.divIcon({className:"", iconSize:[30, 30], iconAnchor:[15, 28], html:`<div class="buscapin">📍</div>`})}).addTo(map);
   const html = `<div class="pt">${esc(r.nombre)}</div><div class="muted small">${esc(r.detalle || r.texto)}</div>
     <div class="muted small" style="font-family:var(--mono)">${r.lat.toFixed(6)}, ${r.lon.toFixed(6)}</div>
-    <div class="pb">${canEdit ? `<button class="btn sm" data-a="pt">🏷️ Poner el nombre en el mapa</button>` : ""}<button class="btn sm" data-a="q">Quitar</button></div><div class="muted small">${r.fuente === "IGAC" ? "Nombre oficial: IGAC" : "Datos © OpenStreetMap"}</div>`;
+    <div class="pb">${canEdit ? `<button class="btn sm" data-a="pt">🏷️ Mostrar el nombre en el mapa</button>` : ""}<button class="btn sm" data-a="q">Quitar</button></div><div class="muted small">${r.fuente === "IGAC" ? "Nombre oficial: IGAC" : "Datos © OpenStreetMap"}</div>`;
   buscaMk.bindPopup(html, {maxWidth:280}).on("popupopen", ev => { const el = ev.popup.getElement();
     el.querySelector("[data-a=q]").onclick = () => { map.removeLayer(buscaMk); buscaMk = null; };
     el.querySelector("[data-a=pt]")?.addEventListener("click", () => { map.removeLayer(buscaMk); buscaMk = null;
@@ -1974,7 +1974,7 @@ if (typeof CapasTablero !== "undefined") for (const [id, d] of [["equi", "Colegi
   TAB_CAPAS[id] = {n:`${c.e} ${c.n}`, d, subs:c.subs, async make(bb, subs){ const vs = await CapasTablero.copiar(id, q => bb.contains(q), subs);
     return c.vivo ? vs.map(v => ({...v, n:`${v.n}, copia ${new Date().toLocaleString("es-CO", {timeZone:"America/Bogota", day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit", hour12:false})}`})) : vs; }}; }
 function tableroDialog(){
-  dialog("🗺️ Traer capas del tablero", `<p class="small" style="margin-top:0">Se copian al plan solo los elementos de la <b>zona que se ve ahora en el mapa</b> (acerque o aleje el mapa antes si hace falta). Después se pueden ocultar, cambiar de color o quitar como cualquier capa importada.</p>
+  dialog("🗺️ Importar capas del tablero", `<p class="small" style="margin-top:0">Se copian al plan solo los elementos de la <b>zona visible en el mapa</b> (acerque o aleje el mapa antes, si es necesario). Después se pueden ocultar, cambiar de color o quitar como cualquier capa importada.</p>
     ${Object.entries(TAB_CAPAS).map(([k, c]) => `<label style="display:flex;gap:8px;align-items:flex-start;margin:6px 0"><input type="checkbox" value="${k}" ${k === "vias" ? "checked" : ""}><span><b>${c.n}</b><br><span class="small muted">${esc(c.d)}</span></span></label>${c.subs ? `<div class="tabsub" data-de="${k}" hidden style="margin:0 0 8px 26px">${Object.entries(c.subs).map(([q, v]) => `<label class="small" style="display:flex;gap:7px;align-items:center;margin:4px 0"><input type="checkbox" data-sub="${q}" ${v[3] ? "checked" : ""}><span class="sw" style="background:${v[2]}"></span>${v[0]} ${esc(v[1])}</label>`).join("")}</div>` : ""}`).join("")}
     <div class="small" id="tabmsg"></div>`, [["Cancelar"], ["Traer", "red", "ok"]]);
   $$("#dlgb .tabsub").forEach(x => { const i = $(`#dlgb input[value="${x.dataset.de}"]`); i.addEventListener("change", () => { x.hidden = !i.checked; }); });
@@ -1987,7 +1987,7 @@ function tableroDialog(){
         D().vectores.push({id:OpUtil.uid(), visible:true, campos:null, nameField:null, tablero:true, ...v}); n += v.f.length; }
     } catch (e) { $("#tabmsg").textContent = "No se pudo traer: " + e.message; btn.disabled = false; return; }
     $("#dlg").close(); save(true); drawVectors(); panes();
-    toast(n ? `Se trajeron ${n.toLocaleString("es-CO")} elementos del tablero` : "No hay elementos de esas capas en la zona que se ve"); };
+    toast(n ? `Se importaron ${n.toLocaleString("es-CO")} elementos del tablero` : "No hay elementos de esas capas en la zona visible"); };
 }
 async function importVec(files){
   let r; try { r = await MapAdd.readFiles(files); } catch (e) { aviso("No se pudo leer el archivo: " + e.message); return; }
@@ -2051,7 +2051,7 @@ function vecDialog(v, isNew){
 function paneFotos(){
   const p = $("#p-fotos"), fs = D().fotos;
   p.innerHTML = (canEdit ? `<label class="btn red ed" style="margin-bottom:8px">＋ Fotos<input type="file" id="fadd" accept="image/jpeg,image/png,image/*" multiple hidden></label>
-    <div class="muted small ed" style="margin-bottom:8px">Las fotos del dron y del celular traen la posición GPS y se ubican solas (en iPhone, al escoger la foto active “Incluir ubicación”). Se guardan reducidas a 1 600 px.</div>
+    <div class="muted small ed" style="margin-bottom:8px">Las fotos del dron y del celular incluyen la posición GPS y se ubican automáticamente (en iPhone, al seleccionar la foto active “Incluir ubicación”). Se guardan reducidas a 1 600 px.</div>
     <div class="note ed" id="fprog" hidden></div>` : "")
     + (fs.length ? `<div class="photos">${fs.map((f, i) => `<figure data-i="${i}"><img src="${urls[f.mini] || ""}" alt="" loading="lazy">${f.lat == null ? `<span class="nogps">sin GPS</span>` : ""}<figcaption>${esc(f.nota || f.nombre)}</figcaption></figure>`).join("")}</div>`
       : campoFotos().length ? "" : `<div class="muted small">Sin fotos.</div>`)
@@ -2072,9 +2072,9 @@ const SCI201 = [
     ["lugar", "Lugar", "input", "Barrio, vereda, municipio"],
     ["inicio", "Fecha y hora de inicio", "datetime-local"],
     ["amenazas", "¿Qué amenazas están presentes?", "textarea", "Réplicas, fachadas inestables, gas, cables eléctricos…"],
-    ["area", "¿De qué tamaño es el área afectada?", "textarea", "Se completa con las zonas dibujadas si lo deja vacío"],
+    ["area", "¿Cuál es la extensión del área afectada?", "textarea", "Si se deja vacío, se completa con las zonas dibujadas"],
     ["evolucion", "¿Cómo podría evolucionar?", "textarea"],
-    ["aislamiento", "¿Cómo se podría aislar el área?", "textarea", "Perímetro de seguridad, cierres viales, control de acceso"],
+    ["aislamiento", "¿Cómo se puede aislar el área?", "textarea", "Perímetro de seguridad, cierres viales, control de acceso"],
     ["capacidades", "Capacidades presentes y futuras (recursos y organización)", "textarea"]]},
   {t:"Objetivos, estrategias y tácticas (PAI)", f:[
     ["objetivos", "Objetivos", "textarea", "1. Asegurar el área…\n2. Búsqueda en el sector A…"],
@@ -2083,7 +2083,7 @@ const SCI201 = [
   {t:"Periodo, comunicaciones y seguridad", f:[
     ["periodo", "Período operacional", "input", "Ej.: 07:00 a 19:00"],
     ["comunicaciones", "Comunicaciones", "textarea", "Canal de radio, frecuencias, grupo de WhatsApp"],
-    ["seguridad", "Mensaje de seguridad", "textarea", "EPP obligatorio, qué hacer ante réplicas…"],
+    ["seguridad", "Mensaje de seguridad", "textarea", "EPP obligatorio, conducta ante réplicas…"],
     ["clima", "Clima", "textarea"]]},
   {t:"Otros", f:[
     ["recursos", "Notas de recursos", "textarea"],
@@ -2182,9 +2182,9 @@ function paneInfo(){
     <label class="f"><span>Nombre del incidente</span><input data-k="__titulo" value="${esc(plan.titulo)}"></label>`
     + SCI201.map((s, n) => `<h3>${esc(s.t)}</h3>` + s.f.map(inp).join("")
       + (n === 0 ? `<h3>Instalaciones y rutas (del mapa)</h3>${m.inst.length || m.rutas.length ? `<dl class="info small">${[...m.inst, ...m.rutas].map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join("")}</dl>` : `<div class="muted small">Dibuje el PC, el Área de espera y las rutas de ingreso y egreso en la pestaña Mapa.</div>`}` : "")
-      + (n === 2 ? `<button class="btn sm" type="button" id="clima">🌦️ Traer pronóstico</button>` : "")
+      + (n === 2 ? `<button class="btn sm" type="button" id="clima">🌦️ Consultar el pronóstico</button>` : "")
       + (n === 2 ? `<h3>Organización</h3>${SCI_ORG.map(([k, nm]) => inp([k, nm, "input"])).join("")}
-        <h3>Recursos (registro SCI 211)</h3>${recMapa().length ? `<div class="small muted" style="margin-bottom:4px">Del mapa (se editan tocando su símbolo):</div>${recHtml(recMapa().map(recFila))}<div class="small muted" style="margin:8px 0 4px">Otros recursos:</div>` : `<div class="small muted" style="margin-bottom:6px">Los recursos de Cruz Roja, Defensa Civil y Bomberos que ponga en el mapa aparecen aquí solos.</div>`}<datalist id="instl"><option>Cruz Roja</option><option>Defensa Civil</option><option>Bomberos</option><option>Policía</option><option>Ejército</option><option>Alcaldía / CMGRD</option></datalist><div id="recs"></div><button class="btn sm" type="button" id="recadd">＋ Recurso</button>` : "")).join("");
+        <h3>Recursos (registro SCI 211)</h3>${recMapa().length ? `<div class="small muted" style="margin-bottom:4px">Del mapa (se editan tocando su símbolo):</div>${recHtml(recMapa().map(recFila))}<div class="small muted" style="margin:8px 0 4px">Otros recursos:</div>` : `<div class="small muted" style="margin-bottom:6px">Los recursos de Cruz Roja, Defensa Civil y Bomberos que agregue al mapa aparecen aquí automáticamente.</div>`}<datalist id="instl"><option>Cruz Roja</option><option>Defensa Civil</option><option>Bomberos</option><option>Policía</option><option>Ejército</option><option>Alcaldía / CMGRD</option></datalist><div id="recs"></div><button class="btn sm" type="button" id="recadd">＋ Recurso</button>` : "")).join("");
   p.querySelectorAll("[data-k]").forEach(el => el.oninput = () => { if (el.dataset.k === "__titulo") plan.titulo = el.value.trim() || "Plan de operativo"; else i[el.dataset.k] = el.value; setTitle(); save(); printInfo(); });
   const recs = () => { const box = $("#recs");
     box.innerHTML = i.recursosT.map((r, n) => `<div class="recrow" data-n="${n}">
@@ -2205,7 +2205,7 @@ function paneInfo(){
     try { const r = await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${c.lat.toFixed(4)}&longitude=${c.lng.toFixed(4)}&hourly=precipitation,precipitation_probability,wind_speed_10m,temperature_2m&forecast_hours=12&timezone=America%2FBogota`)).json();
       const h = r.hourly, sum = h.precipitation.reduce((a, b) => a + b, 0), pmax = Math.max(...h.precipitation_probability), wmax = Math.max(...h.wind_speed_10m);
       const t = `Próximas 12 h (Open-Meteo, ${new Date().toLocaleString("es-CO", {hour:"2-digit", minute:"2-digit"})}): lluvia ${sum.toFixed(1).replace(".", ",")} mm, probabilidad máx. ${pmax} %, viento hasta ${Math.round(wmax)} km/h, ${Math.round(Math.min(...h.temperature_2m))}–${Math.round(Math.max(...h.temperature_2m))} °C.`;
-      i.clima = (i.clima ? i.clima + "\n" : "") + t; save(); paneInfo(); } catch (e) { aviso("No se pudo traer el pronóstico: " + e.message); } };
+      i.clima = (i.clima ? i.clima + "\n" : "") + t; save(); paneInfo(); } catch (e) { aviso("No se pudo obtener el pronóstico: " + e.message); } };
   // right under Lugar: use the lugar of Evento 1, 2…
   if (EVS.some(evLugar)) p.querySelector('[data-k="lugar"]')?.closest("label").insertAdjacentHTML("afterend", `<div class="lugbtns"><span class="small muted" style="align-self:center">Usar el lugar de:</span>${EVS.map((v, k) => evLugar(v) ? `<button class="btn sm" type="button" data-lug="${k}" title="${esc(evLugar(v))}">🚨 Evento ${k + 1}${EVS.length > 1 ? "" : ": " + esc(evLugar(v).slice(0, 40))}</button>` : "").join("")}</div>`);
   p.querySelectorAll("[data-lug]").forEach(b => b.onclick = () => { i.lugar = evLugar(EVS[+b.dataset.lug]); setTitle(); save(); paneInfo(); printInfo(); });
@@ -2376,7 +2376,7 @@ function campoBind(p){
 // the name the team sees on this person's location, route, waypoints and marks (asked once, kept on the phone, can be changed)
 async function miNombre(cambiar){
   let n = LS.get("satTolima.op.nombre");
-  if (!n || cambiar) { const v = await askText("Su nombre y cargo (así lo verá el equipo en el mapa). Ej.: Laura Gómez · Cruz Roja", n || "");
+  if (!n || cambiar) { const v = await askText("Su nombre y cargo (así aparecerá para el equipo en el mapa). Ej.: Laura Gómez · Cruz Roja", n || "");
     if (v === null) return cambiar ? n : null; n = v.trim().slice(0, 60) || n || "Integrante"; LS.set("satTolima.op.nombre", n);
     if (ubic) ubic.autor = conInst(n); }
   nombreChip(); return conInst(n);
@@ -2395,7 +2395,7 @@ function dondeYNota(tipo, conFoto){
   let wpSel = LS.get("satTolima.op.wp") || "";
   return new Promise(res => {
     const ph = {fallecido:"Ej.: adulto, bajo escombros, ya notificado a Policía", lesionado:"Ej.: fractura en pierna, consciente, necesita camilla", dano_parcial:"Ej.: casa de 2 pisos, grietas en muros", dano_total:"Ej.: vivienda colapsada, familia evacuada",
-      waypoint:"Ej.: llegué al puente, inicio búsqueda sector B", foto:"Qué se ve en la foto"}[tipo] || "";
+      waypoint:"Ej.: llegué al puente, inicio búsqueda sector B", foto:"Descripción de la foto"}[tipo] || "";
     dialog(OP_CAMPO[tipo].n, `<div style="display:flex;gap:10px;align-items:center">${conFoto ? `<img src="${conFoto}" style="width:84px;height:84px;object-fit:cover;border-radius:8px">` : `<span id="csym">${campoSymbol(tipo, 40, null, wpSel)}</span>`}
         <div class="small" id="cpos">Buscando su ubicación (GPS)…</div></div>
       ${tipo === "waypoint" ? `<div class="f" style="margin-top:8px"><span>Color</span><div class="wpc">${OP_WP.colores.map(c => `<button type="button" data-wc="${c}" style="background:${c}" title="${c}"></button>`).join("")}</div></div>
@@ -2446,10 +2446,10 @@ async function campoFoto(file){
 // everything goes through a queue kept on the phone, so it is not lost without signal
 function enviar(a){
   const q = LS.get(colaKey()) || []; a.local = OpUtil.uid(); a.creado = new Date().toISOString(); q.push(a);
-  if (!LS.set(colaKey(), q)) { q.pop(); if (a.fotoData) { delete a.fotoData; aviso("El celular no tiene espacio para guardar la foto sin señal. Se enviará solo la marca."); } q.push(a); LS.set(colaKey(), q); }
+  if (!LS.set(colaKey(), q)) { q.pop(); if (a.fotoData) { delete a.fotoData; aviso("El celular no tiene espacio para guardar la foto sin conexión. Se enviará solo la marca."); } q.push(a); LS.set(colaKey(), q); }
   // shown right away on this phone
   campo.set("local-" + a.local, {...a, id:"local-" + a.local, actualizado:a.creado, foto:null}); drawCampo(); paneZonas(); legend(); campoFotosRefrescar();
-  toast(navigator.onLine === false ? "Sin señal: se enviará apenas haya conexión" : "Enviando…"); colaEnviar();
+  toast(navigator.onLine === false ? "Sin conexión: se enviará en cuanto se restablezca" : "Enviando…"); colaEnviar();
 }
 let enviando = false;
 async function colaEnviar(){
@@ -2469,7 +2469,7 @@ async function colaEnviar(){
   finally { enviando = false; }
 }
 function colaMostrar(err){ const n = (LS.get(colaKey()) || []).length, c = $("#cola"); c.hidden = !n;
-  if (n) c.textContent = `${n} aporte${n > 1 ? "s" : ""} por enviar${navigator.onLine === false ? " (sin señal)" : err ? " (reintentando)" : "…"}`;
+  if (n) c.textContent = `${n} aporte${n > 1 ? "s" : ""} por enviar${navigator.onLine === false ? " (sin conexión)" : err ? " (reintentando)" : "…"}`;
   if (n && !enviando) setTimeout(colaEnviar, 20000); }
 // share my position and record the route: GPS points go to a buffer on the phone and are sent every 20 s (also after a time without signal)
 const trazaKey = () => "satTolima.op.traza." + TOKEN;
@@ -2484,7 +2484,7 @@ async function trazaEnviar(){
 // link from "📡 Seguir en campo": one big button to start sharing (the phone asks for permission on that tap)
 function seguirAviso(){
   const d = document.createElement("div"); d.id = "seguiraviso";
-  d.innerHTML = `<div><b>📡 El equipo le pide compartir su ubicación</b><div class="small">Así ven su recorrido en vivo en el mapa del operativo. Deje esta página abierta (puede apagar la pantalla un momento, pero si cierra la página se detiene).</div>
+  d.innerHTML = `<div><b>📡 El equipo le pide compartir su ubicación</b><div class="small">Así el equipo verá su recorrido en vivo en el mapa del operativo. Mantenga esta página abierta (puede apagar la pantalla por un momento, pero si cierra la página se interrumpe).</div>
     <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button class="btn red" type="button" data-si>📍 Empezar a compartir</button><button class="btn" type="button" data-no>Ahora no</button></div></div>`;
   document.body.append(d);
   d.querySelector("[data-si]").onclick = async () => { d.remove(); if (!LS.get("satTolima.op.nombre") && (await miNombre()) === null) return; if (!ubic) compartirUbic(); };
@@ -2500,7 +2500,7 @@ async function compartirUbic(){
   const b = $("#cubic");
   if (ubic) { navigator.geolocation.clearWatch(ubic.w); clearInterval(ubic.iv); await trazaEnviar(); ubic = null; despierto(false); b.classList.remove("on"); b.querySelector("span").textContent = "Mi ubicación"; toast("Dejó de compartir su ubicación"); return; }
   const autor = await miNombre(); if (autor === null) return;
-  if (!navigator.geolocation) return aviso("Este navegador no da la ubicación.");
+  if (!navigator.geolocation) return aviso("Este navegador no permite obtener la ubicación.");
   ubic = {last:null, t:0, autor}; b.classList.add("on"); b.querySelector("span").textContent = "En vivo";
   ubic.w = navigator.geolocation.watchPosition(p => { if (!ubic) return; const c = p.coords, now = Date.now();
       if (c.accuracy > 100) return;   // a bad fix would draw a jump on the route
@@ -2597,15 +2597,15 @@ async function exportHtml(step){
 // and the downloads (archivo web, mapa GeoPDF/GeoTIFF/KML, Excel, imprimir). Messages are copied (no WhatsApp buttons) ----------
 const LINK_TIPOS = {
   coord:{e:"👷", n:"Coordinador", d:"Ve el plan y el evento en vivo, <b>escribe actualizaciones del evento</b> (texto, estado y cifras), envía fotos, lesionados y marcas de campo y comparte su ubicación."},
-  equipo:{e:"🧑‍🤝‍🧑", n:"Miembro de equipo", d:"Comparte su <b>ubicación y recorrido en vivo</b> en este mapa, envía fotos, lesionados, waypoints y marcas de campo. Ve lo que pone el coordinador."},
-  lectura:{e:"👁️", n:"Solo lectura", d:"Ve el plan actualizado, sin poder cambiar ni enviar nada."},
+  equipo:{e:"🧑‍🤝‍🧑", n:"Miembro de equipo", d:"Comparte su <b>ubicación y recorrido en vivo</b> en este mapa, envía fotos, lesionados, waypoints y marcas de campo. Ve los elementos que agrega el coordinador."},
+  lectura:{e:"👁️", n:"Solo lectura", d:"Ve el plan actualizado, sin permiso para modificarlo ni enviar información."},
 };
 const linkTipo = l => l.coordinador ? "coord" : l.aportes ? "equipo" : "lectura";
 // the text to paste in WhatsApp, a mail or an SMS
 function linkTxt(tipo, u, nom){
   const hola = nom ? "Hola " + nom.split("·")[0].trim() + ". " : "";
-  if (tipo === "coord") return `👷 *Para el Coordinador · ${plan.titulo}*\n${hola}Con este enlace ve el plan y el evento en vivo, escribe las actualizaciones del evento (🚨 al lado del mapa), envía fotos, lesionados y marcas de campo y puede compartir su ubicación. No necesita cuenta.\n${u}`;
-  if (tipo === "equipo") return `📡 *Equipo en campo · ${plan.titulo}*\n${hola}Abra este enlace y toque «📍 Empezar a compartir» para que el equipo vea su ubicación y su recorrido en vivo. Desde ahí también envía fotos, lesionados y marcas. Deje la página abierta.\n${u}`;
+  if (tipo === "coord") return `👷 *Para el Coordinador · ${plan.titulo}*\n${hola}Con este enlace ve el plan y el evento en vivo, escribe las actualizaciones del evento (🚨 al lado del mapa), envía fotos, lesionados y marcas de campo y puede compartir su ubicación. No requiere cuenta.\n${u}`;
+  if (tipo === "equipo") return `📡 *Equipo en campo · ${plan.titulo}*\n${hola}Abra este enlace y toque «📍 Empezar a compartir» para que el equipo vea su ubicación y su recorrido en vivo. Desde esa página también envía fotos, lesionados y marcas. Mantenga la página abierta.\n${u}`;
   return `🧭 *${plan.titulo}*\nPlan del operativo (solo lectura):\n${u}`;
 }
 // copy with a fallback for browsers without the clipboard API (older iPhones)
@@ -2613,7 +2613,7 @@ async function copiar(txt, b){
   try { await navigator.clipboard.writeText(txt); }
   catch { const t = document.createElement("textarea"); t.value = txt; t.style.cssText = "position:fixed;opacity:0"; document.body.append(t); t.select(); try { document.execCommand("copy"); } catch {} t.remove(); }
   if (b) { const t0 = b.textContent; b.textContent = "Copiado ✓"; setTimeout(() => b.textContent = t0, 2500); }
-  toast("Copiado: péguelo en WhatsApp, correo o mensaje");
+  toast("Copiado: péguelo en WhatsApp, en un correo o en un mensaje");
 }
 $("#sharebtn").onclick = async () => {
   const nube = modo === "nube";
@@ -2621,16 +2621,16 @@ $("#sharebtn").onclick = async () => {
   dialog("🔗 Compartir el plan", `
     <h4 style="margin:0 0 6px">Crear un enlace</h4>
     ${nube ? `<div class="ltipos">${Object.keys(LINK_TIPOS).map(card).join("")}</div>
-      ${evIds().length ? "" : `<div class="small" id="lsinev" style="margin-top:4px;color:var(--warn)">Este plan todavía no tiene un evento vinculado (🚨 Evento): sin él, el coordinador no tiene dónde escribir actualizaciones.</div>`}
+      ${evIds().length ? "" : `<div class="small" id="lsinev" style="margin-top:4px;color:var(--warn)">Este plan todavía no tiene un evento vinculado (🚨 Evento): sin él, el coordinador no puede publicar actualizaciones.</div>`}
       <div style="display:flex;gap:6px;align-items:center;margin-top:8px;flex-wrap:wrap">
         <input id="lnom" maxlength="60" placeholder="Nombre de la persona (opcional)" style="flex:1;min-width:150px">
         <select id="linst" title="Institución">${OP_SEGUIR.map(i => `<option value="${i.k}">${i.e} ${esc(i.n)}</option>`).join("")}</select>
         <select id="ldias" title="El enlace vence"><option value="1">Vence en 1 día</option><option value="3" selected>3 días</option><option value="7">7 días</option><option value="30">30 días</option><option value="0">No vence</option></select>
         <button class="btn red" type="button" id="lnew">Crear enlace</button></div>
       <div id="lout"></div>
-      <h4 style="margin:16px 0 4px">Enlaces de este plan</h4><div class="small muted">Se pueden quitar cuando quiera; quien lo tenga deja de ver el plan.</div>
+      <h4 style="margin:16px 0 4px">Enlaces de este plan</h4><div class="small muted">Se pueden desactivar en cualquier momento; quien los tenga dejará de ver el plan.</div>
       <div class="links" id="llist"></div>`
-      : `<div class="small muted">Los enlaces necesitan el plan en la nube: corra <code>supabase/operativos.sql</code> en Supabase una vez. Mientras tanto use el archivo web.</div>`}
+      : `<div class="small muted">Los enlaces necesitan el plan en la nube: ejecute <code>supabase/operativos.sql</code> en Supabase una vez. Mientras tanto use el archivo web.</div>`}
     <h4 style="margin:16px 0 4px">Descargar</h4>
     <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn" type="button" id="xhtml" title="Un solo archivo .html con el mapa, los ortomosaicos y las fotos; se abre sin cuenta y sin internet (salvo el mapa base)">🌐 Archivo web</button>
       <button class="btn" type="button" data-x="dlbtn" title="GeoPDF, GeoTIFF y KML para QField, QGIS o Google Earth">⬇ Mapa (GeoPDF, KML…)</button>
@@ -2655,7 +2655,7 @@ $("#sharebtn").onclick = async () => {
     box.querySelectorAll("[data-c]").forEach(b => b.onclick = () => { const l = ls.find(x => x.token === b.dataset.c); copiar(linkTxt(linkTipo(l), OpStore.shareUrl(l.token)), b); });
     box.querySelectorAll("[data-lt]").forEach(s => s.onchange = async () => { const t = s.value, tk = s.dataset.lt;
       try { if (t === "coord") await OpStore.setCoordinador(tk, true); else { await OpStore.setCoordinador(tk, false).catch(e => { if (!/coordinador/.test(e.message)) throw e; }); await OpStore.setAportes(tk, t === "equipo"); } list(); }
-      catch (e) { aviso(/coordinador/.test(e.message) ? "Falta correr supabase/operativos-coordinador.sql en Supabase." : /aportes/.test(e.message) ? "Falta correr supabase/operativos-campo.sql en Supabase." : e.message); list(); } });
+      catch (e) { aviso(/coordinador/.test(e.message) ? "Falta ejecutar supabase/operativos-coordinador.sql en Supabase." : /aportes/.test(e.message) ? "Falta ejecutar supabase/operativos-campo.sql en Supabase." : e.message); list(); } });
     box.querySelectorAll("[data-r]").forEach(b => b.onclick = async () => { await OpStore.removeLink(b.dataset.r).catch(e => aviso(e.message)); list(); }); };
   $("#lnew").onclick = async () => { const b = $("#lnew"), t = tipoSel(), nom = t === "lectura" ? "" : $("#lnom").value.trim(), inst = $("#linst").value; b.disabled = true;
     try { save(true); const l = await OpStore.addLink(plan.id, +$("#ldias").value, t !== "lectura", t === "coord");
@@ -2666,7 +2666,7 @@ $("#sharebtn").onclick = async () => {
       $("#lcopy").onclick = () => copiar(txt, $("#lcopy"));
       if ($("#lsh")) $("#lsh").onclick = () => navigator.share({text:txt}).catch(() => {});
       list();
-    } catch (e) { aviso("No se pudo crear: " + (/coordinador/.test(e.message) ? "falta correr supabase/operativos-coordinador.sql en Supabase." : /aportes/.test(e.message) ? "falta correr supabase/operativos-campo.sql en Supabase." : e.message)); }
+    } catch (e) { aviso("No se pudo crear: " + (/coordinador/.test(e.message) ? "falta ejecutar supabase/operativos-coordinador.sql en Supabase." : /aportes/.test(e.message) ? "falta ejecutar supabase/operativos-campo.sql en Supabase." : e.message)); }
     b.disabled = false; };
   list();
 };
@@ -2732,7 +2732,7 @@ function incDurTxt(f, s){
 function incExtDialog(f, nuevo){
   const v = incBogVal(f.ext ? Date.parse(f.ext) : Date.now()), hoy = incBogVal(Date.now()).d;
   const tod = incStats(f)?.todos || [], ult0 = tod.length ? Math.max(...tod.map(p => p.ms)) : 0, ult = ult0 && ult0 + 12 * 36e5 <= Date.now() + 5 * 6e4 ? ult0 : 0;
-  dialog("⚫ Fecha de extinción", `<p class="small" style="margin-top:0">${nuevo ? `<b>${esc(f.n)}</b> pasa a Extinguido. ¿Cuándo se extinguió?` : `¿Cuándo se extinguió <b>${esc(f.n)}</b>?`} Si no se puso a tiempo, ponga aquí la fecha y la hora reales (hora Colombia). Puede ser aproximada.</p>
+  dialog("⚫ Fecha de extinción", `<p class="small" style="margin-top:0">${nuevo ? `<b>${esc(f.n)}</b> pasa a Extinguido. ¿Cuándo se extinguió?` : `¿Cuándo se extinguió <b>${esc(f.n)}</b>?`} Si no se registró en su momento, indique aquí la fecha y la hora reales (hora Colombia). Puede ser aproximada.</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><label class="f"><span>Fecha</span><input id="extd" type="date" max="${hoy}" value="${v.d}" required></label>
     <label class="f"><span>Hora</span><input id="exth" type="time" value="${v.h}" required></label></div>
     ${ult ? `<div style="margin-top:8px"><button class="btn sm" type="button" id="ext12" title="Última detección: ${esc(FocosFirms.fmt(ult))}">🕛 12 h sin detecciones: ${esc(FocosFirms.fmt(ult + 12 * 36e5).slice(0, 16))}</button>
@@ -2741,7 +2741,7 @@ function incExtDialog(f, nuevo){
     <div class="small" id="extok" style="margin-top:6px"></div>`, [["Cancelar"], ["Guardar", "red", "ok"]]);
   const ms = () => Date.parse(`${$("#extd").value}T${$("#exth").value || "00:00"}:00-05:00`);
   const ver = () => { const t = ms(), ok = $("#extok"), b = $("#dlgf [data-v=ok]");
-    if (!isFinite(t)) { ok.textContent = "Ponga la fecha y la hora."; b.disabled = true; return; }
+    if (!isFinite(t)) { ok.textContent = "Indique la fecha y la hora."; b.disabled = true; return; }
     if (t > Date.now() + 5 * 6e4) { ok.textContent = "La fecha no puede ser en el futuro."; b.disabled = true; return; }
     b.disabled = false; ok.innerHTML = `= <b>${esc(new Date(t).toLocaleString("es-CO", {timeZone:"America/Bogota", weekday:"long", day:"numeric", month:"long", year:"numeric", hour:"2-digit", minute:"2-digit", hour12:false}))}</b>`; };
   $("#extd").oninput = $("#exth").oninput = ver; ver();
@@ -2933,13 +2933,13 @@ function incQmPerimPrevio(f){
 // back from the burned-area perimeter (Jack 2026-12-21): from the VIIRS/MODIS pixels when they are still loaded, else the one before
 function incQmQuitarPerim(f, deFocos){
   const r = deFocos !== false ? incAuto(f, true) : null, prev = incQmPerimPrevio(f), log = txt => (f.ups ||= []).unshift({t:new Date().toISOString(), autor:OpStore.who(), txt, s:""});
-  if (r) { incSetPerim(f, r.c, "focos"); delete f.perimPrev; log(`Perímetro recalculado desde ${r.n} focos VIIRS/MODIS (deja de ser el borde del área quemada).`); save(); incDraw();
+  if (r) { incSetPerim(f, r.c, "focos"); delete f.perimPrev; log(`Perímetro recalculado desde ${r.n} focos VIIRS/MODIS (ya no corresponde al borde del área quemada).`); save(); incDraw();
     return toast(`Perímetro de <b>${esc(f.n)}</b> recalculado con ${r.n} ${r.n === 1 ? "foco" : "focos"} VIIRS/MODIS${r.todosDias ? " de los días cargados" : ""}.`, true); }
   if (prev) { const e = incGeom(f);
     if (prev.c) incSetPerim(f, prev.c, prev.perim || "focos", prev.cx);
     else { snap(); (f.hist ||= []).push({c:e ? e.g.c : null, perim:f.perim || null, ...(f.elx?.length ? {cx:incExtras(f).map(x => x.g.c)} : {})}); incQuitarExtras(f); if (e) D().elementos = D().elementos.filter(x => x !== e); f.el = null; f.perim = undefined; save(); drawElems(); panes(); incDraw(); }
-    delete f.perimPrev; log("Perímetro devuelto al que tenía antes del área quemada."); save(); incDraw();
-    return toast(`Ya no quedan focos VIIRS/MODIS de <b>${esc(f.n)}</b> en los 7 días cargados: se devolvió el perímetro que tenía antes del área quemada.`, true); }
+    delete f.perimPrev; log("Se restauró el perímetro anterior al cálculo del área quemada."); save(); incDraw();
+    return toast(`Ya no quedan focos VIIRS/MODIS de <b>${esc(f.n)}</b> en los 7 días cargados: se restauró el perímetro anterior al cálculo del área quemada.`, true); }
   aviso("No quedan focos VIIRS/MODIS de este incendio en los 7 días cargados ni hay un perímetro anterior guardado. Puede redibujarlo con ✏️ Redibujar.");
 }
 function incDeshacer(f){
@@ -2982,19 +2982,19 @@ function incInicio(f){
 function incQmUmbHtml(f){
   const u = f.quema?.metodo?.umbrales || QUEMA.USGS, n = ["Severidad baja desde", "Moderada baja desde", "Moderada alta desde", "Severidad alta desde"], c = ["#fff35c", "#ffae3b", "#f2552c", "#8b1a8b"];
   return `<details style="margin-top:8px"${f.quema?.metodo?.usgs === false ? " open" : ""}><summary class="small"><b>Umbrales de dNBR</b> (severidad)</summary>
-    <div class="small muted" style="margin:4px 0">dNBR = NBR antes − NBR después. Un píxel con dNBR desde el primer umbral cuenta como quemado. Bajar el primero (p. ej. 0,05) incluye pasto apenas chamuscado; subirlo (p. ej. 0,15) quita ruido de cosechas y sombras.</div>
+    <div class="small muted" style="margin:4px 0">dNBR = NBR antes − NBR después. Un píxel con dNBR desde el primer umbral cuenta como quemado. Reducir el primero (p. ej. 0,05) incluye pasto quemado de forma leve; aumentarlo (p. ej. 0,15) descarta errores por cosechas y sombras.</div>
     <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px">${n.map((t, i) => `<label class="f"><span>${fwiSw(c[i])} ${t}</span><input id="qmu${i + 1}" class="qmu" inputmode="decimal" value="${String(u[i]).replace(".", ",")}"></label>`).join("")}</div>
     <div style="display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap"><button class="btn sm" type="button" id="qmusgs">↺ Restaurar USGS</button><span class="small" id="qmuok"></span></div></details>`;
 }
 function incQmInicioDlg(f){
   const def = f.quema?.inicio || incBogDia(incInicio(f)), hoy = incBogDia(Date.now()), fd = d => d.split("-").reverse().join("/");
-  dialog("🛰️ Calcular área quemada", `<p class="small" style="margin-top:0">Se compara una foto de satélite de <b>antes</b> del incendio con la más despejada de <b>después</b> de la extinción${f.ext ? ` (${esc(incExtTxt(f).slice(0, 10))})` : ""}.</p>
-    <label class="f"><span>¿Cuándo empezó el incendio?</span><input id="qmini" type="date" max="${hoy}" value="${def}" required></label>
+  dialog("🛰️ Calcular área quemada", `<p class="small" style="margin-top:0">Se compara una imagen de satélite de <b>antes</b> del incendio con la más despejada de <b>después</b> de la extinción${f.ext ? ` (${esc(incExtTxt(f).slice(0, 10))})` : ""}.</p>
+    <label class="f"><span>¿Cuándo comenzó el incendio?</span><input id="qmini" type="date" max="${hoy}" value="${def}" required></label>
     ${incQmUmbHtml(f)}
-    <div class="small muted" style="margin-top:6px">Las fotos «antes» se buscan hasta 2 días antes de esa fecha. Primera detección conocida: ${esc(fd(incBogDia(incInicio(f))))}. Si en la foto «Antes» ya se ve la mancha quemada, el incendio empezó antes: ponga una fecha más temprana y recalcule.</div>`, [["Cancelar"], ["Calcular", "red", "ok"]]);
+    <div class="small muted" style="margin-top:6px">Las imágenes «antes» se buscan hasta 2 días antes de esa fecha. Primera detección conocida: ${esc(fd(incBogDia(incInicio(f))))}. Si en la imagen «Antes» ya se observa el área quemada, el incendio comenzó antes: indique una fecha anterior y recalcule.</div>`, [["Cancelar"], ["Calcular", "red", "ok"]]);
   const U = () => [1, 2, 3, 4].map(k => parseFloat(String($("#qmu" + k).value).replace(",", ".")));
   const ver = () => { const u = U(), ok = u.every((x, i) => isFinite(x) && x > -1 && x < 2 && (!i || x > u[i - 1])), b = $("#dlgf [data-v=ok]");
-    $("#qmuok").textContent = ok ? (u.every((x, i) => x === QUEMA.USGS[i]) ? "Umbrales del USGS." : "Umbrales cambiados: se guardan con este resultado.") : "Los 4 umbrales deben ser números que suben (por ejemplo 0,1 · 0,27 · 0,44 · 0,66)."; b.disabled = !ok; };
+    $("#qmuok").textContent = ok ? (u.every((x, i) => x === QUEMA.USGS[i]) ? "Umbrales del USGS." : "Umbrales cambiados: se guardan con este resultado.") : "Los 4 umbrales deben ser números en orden creciente (por ejemplo 0,1 · 0,27 · 0,44 · 0,66)."; b.disabled = !ok; };
   $$("#dlgb .qmu").forEach(i => i.oninput = ver);
   $("#qmusgs").onclick = () => { QUEMA.USGS.forEach((x, i) => $("#qmu" + (i + 1)).value = String(x).replace(".", ",")); ver(); };
   ver();
@@ -3024,13 +3024,13 @@ async function incQuema(f){
       antes:{fecha:q.antes.fecha, desde:q.antes.desde, hasta:q.antes.hasta, n:q.antes.n, escenas:q.antes.escenas}, despues:{fecha:q.despues.fecha, desde:q.despues.desde, hasta:q.despues.hasta, n:q.despues.n, escenas:q.despues.escenas},
       metodo:{...q.metodo, ...(c.metodo || {}), zona:"rectángulo que encierra el perímetro, las detecciones VIIRS/MODIS y el foco inicial, más 1,5 km por cada lado",
         inicio:`inicio del incendio ${iniD}; imágenes «antes» hasta 2 días antes del inicio`, fin:`extinción ${hasta}; imágenes «después» desde ese día`,
-        eleccion:"Sentinel-2 primero; si no hay imagen después o se vio menos del 80 % de la zona, también Landsat 8/9 y se queda el que vio más (Sentinel-2 si empatan ±5 %)" + (q.probados?.length ? ` · ${q.probados.join(", ")}` : "")},
+        eleccion:"Sentinel-2 primero; si no hay imagen después o se observó menos del 80 % de la zona, también Landsat 8/9, y se usa el que observó mayor superficie (Sentinel-2 si la diferencia es de ±5 %)" + (q.probados?.length ? ` · ${q.probados.join(", ")}` : "")},
       ha:r1(c.ha), sev:c.sev.map(r1), visto:Math.round(q.cubierto * 100), caja:r1(q.quemadas), c:c.anillos, img, b:q.bounds, foto:fa || fdp ? {antes:fa, despues:fdp} : null, probados:q.probados};
     const fd = d => d.split("-").reverse().join("/");
-    (ff.ups ||= []).unshift({t:new Date().toISOString(), autor:OpStore.who(), txt:c.ha ? `🛰️ Área quemada calculada: ${incHa(c.ha)} (${q.sensor}, antes ${QUEMA.fechasTxt(q.antes)}, después ${QUEMA.fechasTxt(q.despues)}; se vio el ${Math.round(q.cubierto * 100)} % de la zona).`
-      : `🛰️ Área quemada: no se ve área quemada junto al incendio (${q.sensor}, ${QUEMA.fechasTxt(q.antes)} → ${QUEMA.fechasTxt(q.despues)}; se vio el ${Math.round(q.cubierto * 100)} % de la zona).`, s:""});
+    (ff.ups ||= []).unshift({t:new Date().toISOString(), autor:OpStore.who(), txt:c.ha ? `🛰️ Área quemada calculada: ${incHa(c.ha)} (${q.sensor}, antes ${QUEMA.fechasTxt(q.antes)}, después ${QUEMA.fechasTxt(q.despues)}; se observó el ${Math.round(q.cubierto * 100)} % de la zona).`
+      : `🛰️ Área quemada: no se observa área quemada junto al incendio (${q.sensor}, ${QUEMA.fechasTxt(q.antes)} → ${QUEMA.fechasTxt(q.despues)}; se observó el ${Math.round(q.cubierto * 100)} % de la zona).`, s:""});
     if (ff.quemaSI?.si && q.cubierto >= .8) ff.quemaSI = {si:false, t:new Date().toISOString(), autor:OpStore.who()};   // a clear new picture replaces «Sin información»
-    save(); toast(c.ha ? `🛰️ ${esc(ff.n)}: ${incHa(c.ha)} quemadas (${esc(q.sensor)}).` : `🛰️ ${esc(ff.n)}: no se ve área quemada.`);
+    save(); toast(c.ha ? `🛰️ ${esc(ff.n)}: ${incHa(c.ha)} quemadas (${esc(q.sensor)}).` : `🛰️ ${esc(ff.n)}: no se observa área quemada.`);
   } catch (e) { console.error(e); aviso("No se pudo calcular el área quemada: " + (e.message || e)); }
   finally { incQmEst.delete(f.id); incDraw(); }
 }
@@ -3050,26 +3050,26 @@ function incQmMet(q){
     ["Búsqueda de imágenes", [m.ventanaAntes && "antes: " + L(m.ventanaAntes), m.ventanaDespues && "después: " + L(m.ventanaDespues), m.filtroEscena].filter(Boolean).join(" · ") || "antes: 90 días · después: hasta 60 días · nubosidad < 80 %"],
     ["Imágenes usadas antes", `${incQmFechas(q.antes)}${esc2(q.antes) ? " · " + esc2(q.antes) : ""}`],
     ["Imágenes usadas después", `${incQmFechas(q.despues)}${esc2(q.despues) ? " · " + esc2(q.despues) : ""}`],
-    ["Composición sin nubes", m.composicion || "cada píxel toma la imagen despejada más cercana; máximo 6 por lado, hasta ver el 95 %"],
+    ["Composición sin nubes", m.composicion || "cada píxel usa la imagen despejada más cercana en fecha; máximo 6 por periodo, hasta cubrir el 95 %"],
     ["Máscara de nubes", m.mascara || (S2 ? "SCL: solo 4, 5 y 7" : "QA_PIXEL bits 0-5 y 7")],
-    ["Elección del satélite", m.eleccion || "Sentinel-2 primero; Landsat 8/9 si Sentinel-2 vio < 80 %"],
+    ["Elección del satélite", m.eleccion || "Sentinel-2 primero; Landsat 8/9 si Sentinel-2 observó < 80 %"],
     ["Índice", `${m.nbr || "NBR = (NIR − SWIR2) / (NIR + SWIR2)"} · ${m.dnbr || "dNBR = NBR antes − NBR después"}`],
     ["Umbrales dNBR", m.umbrales ? `${m.umbrales.map(x => String(x).replace(".", ",")).join(" · ")}${m.usgs ? " (USGS)" : " (cambiados a mano)"}` : "0,1 · 0,27 · 0,44 · 0,66 (USGS)"],
     ["Clases de severidad", m.clases || "Severidad baja ≥ 0,1 · Moderada baja ≥ 0,27 · Moderada alta ≥ 0,44 · Severidad alta ≥ 0,66 (USGS)"],
     ["Píxeles sin dato", m.fuera || "nubes en alguna de las dos fechas: no se cuentan"],
     ["Cicatriz: semilla", m.semilla || "píxeles dentro del perímetro o a ≤ 400 m de detecciones VIIRS/MODIS"],
     ["Cicatriz: crecimiento", m.crecimiento || "dNBR ≥ 0,10 conectado (8 vecinos)"],
-    ["Cicatriz: cierre y huecos", m.cierre || "huecos interiores rellenados"],
+    ["Cicatriz: cierre y huecos", m.cierre || "vacíos interiores completados"],
     ["Cicatriz: partes pequeñas", m.minimo || "—"],
     ["Área", m.area || "píxeles quemados de la cicatriz × área del píxel"],
     ["Contorno", m.contorno || "bordes de píxel simplificados"],
     ["Clases incluidas", `todas desde severidad baja (dNBR ≥ ${String(m.umbrales?.[0] ?? .1).replace(".", ",")}) entran en el área y en el contorno; «sin quemar» no`],
     ["Partes", q.c?.length > 1 ? (P => `${q.c.length}: principal ≈ ${incHa(P.haPri)}, aparte ≈ ${incHa(P.haOtros)} (reparto según el área de cada contorno)`)(incQmPartes(q)) : "1"],
-    ["Perímetro del incendio", "«Usar como perímetro» = contorno de la parte más grande; las partes aparte siguen sumando al área quemada y se dibujan con línea roja punteada"],
+    ["Perímetro del incendio", "«Usar como perímetro» = contorno de la parte más grande; las partes separadas se siguen sumando al área quemada y se dibujan con línea roja punteada"],
     ["Zona vista", `${q.visto} % de la zona tenía dato despejado en las dos fechas`],
-    ["Resultado", `${incHa(q.ha)} · ${["baja", "moderada baja", "moderada alta", "alta"].map((n, k) => `${n} ${incHa(q.sev[k + 1] || 0)}`).join(" · ")} · todo lo quemado en el rectángulo (también fuera de la cicatriz): ${incHa(q.caja || 0)}`],
+    ["Resultado", `${incHa(q.ha)} · ${["baja", "moderada baja", "moderada alta", "alta"].map((n, k) => `${n} ${incHa(q.sev[k + 1] || 0)}`).join(" · ")} · toda el área quemada en el rectángulo (también fuera de la cicatriz): ${incHa(q.caja || 0)}`],
     ...[["antes", "Imagen completa antes"], ["despues", "Imagen completa después"]].map(([k, t]) => { const l = incQmEnlace(q, k); return l ? [t, `${l.sitio}: ${l.url}`] : null; }).filter(Boolean),
-    ["Calculado", `${fmtWhen(q.t)}${q.autor ? " por " + q.autor : ""}${q.metodo ? "" : " · (parámetros de la versión de entonces; recalcule para guardarlos con el resultado)"}`],
+    ["Calculado", `${fmtWhen(q.t)}${q.autor ? " por " + q.autor : ""}${q.metodo ? "" : " · (parámetros de la versión usada en esa fecha; recalcule para guardarlos con el resultado)"}`],
   ];
 }
 const incQmMetHtml = q => `<table class="incqmt">${incQmMet(q).map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join("")}</table>`;
@@ -3118,22 +3118,22 @@ function incSerieMapa(f, e, tipo){
 }
 function incSerieHtml(f){
   const c = incSerie.get(f.id), r = c?.res, fd = d => d.split("-").reverse().join("/");
-  let h = `<div class="small" style="margin-bottom:6px">Todas las pasadas de <b>Sentinel-2</b> (10-20 m, ~cada 5 días) y <b>Landsat 8/9</b> (30 m, ~cada 8 días) sobre el rectángulo del incendio (+1,5 km). <b>Color natural</b> = como lo vería desde un avión. <b>SWIR</b> (infrarrojo de onda corta) atraviesa el humo: <span style="color:#d33">naranja o amarillo brillante = fuego activo</span>, rojo oscuro o marrón = recién quemado, verde = vegetación. «Despejado» = parte del rectángulo sin nubes ni sombras.</div>
+  let h = `<div class="small" style="margin-bottom:6px">Todas las pasadas de <b>Sentinel-2</b> (10-20 m, ~cada 5 días) y <b>Landsat 8/9</b> (30 m, ~cada 8 días) sobre el rectángulo del incendio (+1,5 km). <b>Color natural</b> = como se observaría a simple vista desde el aire. <b>SWIR</b> (infrarrojo de onda corta) atraviesa el humo: <span style="color:#d33">naranja o amarillo brillante = fuego activo</span>, rojo oscuro o marrón = recién quemado, verde = vegetación. «Despejado» = parte del rectángulo sin nubes ni sombras.</div>
     <div class="evbt" style="align-items:center;gap:6px;margin-bottom:6px"><label class="small">Desde <input type="date" id="srdes" value="${esc(c.desde)}"></label><label class="small">Hasta <input type="date" id="srhas" value="${esc(c.hasta)}"></label>
-      <button class="btn sm red" type="button" data-sr="buscar"${c.est ? " disabled" : ""}>🔎 Buscar</button><label class="small"><input type="checkbox" id="srtod"${c.todas ? " checked" : ""}> mostrar también las tapadas (< 10 % despejado)</label></div>`;
+      <button class="btn sm red" type="button" data-sr="buscar"${c.est ? " disabled" : ""}>🔎 Buscar</button><label class="small"><input type="checkbox" id="srtod"${c.todas ? " checked" : ""}> mostrar también las cubiertas por nubes (< 10 % despejado)</label></div>`;
   if (c.est) h += `<div class="small incqmst"><span class="spin"></span> ${esc(c.est)}</div>`;
   if (c.err) h += `<div class="small" style="color:#b00">${esc(c.err)}</div>`;
   if (r) { const vis = r.escenas.filter(e => c.todas || e.visto >= 10);
-    h += `<div class="small muted">${r.escenas.length} ${r.escenas.length === 1 ? "imagen leída" : "imágenes leídas"} de ${r.total} ${r.total === 1 ? "pasada" : "pasadas"}${r.total > r.leidas ? ` (solo las ${r.leidas} más recientes)` : ""}${!c.todas && vis.length < r.escenas.length ? ` · ${r.escenas.length - vis.length} tapadas por nubes ocultas` : ""}. Toque una imagen para ponerla en el mapa.</div>`;
+    h += `<div class="small muted">${r.escenas.length} ${r.escenas.length === 1 ? "imagen leída" : "imágenes leídas"} de ${r.total} ${r.total === 1 ? "pasada" : "pasadas"}${r.total > r.leidas ? ` (solo las ${r.leidas} más recientes)` : ""}${!c.todas && vis.length < r.escenas.length ? ` · ${r.escenas.length - vis.length} cubiertas por nubes (ocultas)` : ""}. Toque una imagen para mostrarla en el mapa.</div>`;
     h += `<div class="incsr">${vis.map(e => { const k = r.escenas.indexOf(e), l = incQmEnlace({b:e.bounds, sensor:e.sensor, x:{fecha:e.fecha, escenas:[{fecha:e.fecha, sat:e.sat, ee:e.ee, px:1}]}}, "x");
       return `<div class="incsrc"><div><b>${fd(e.fecha)}</b> ${esc(e.hora)} UTC · ${esc(String(e.sat).replace(/^sentinel-/i, "Sentinel-").replace(/^landsat-/i, "Landsat "))} · <b style="color:${e.visto >= 60 ? "#1b7a2b" : e.visto >= 25 ? "#a66b00" : "#b00"}">despejado ${e.visto} %</b></div>
         <div class="incsrf"><figure data-sr="tc" data-k="${k}"><img src="${e.tc}" alt=""><figcaption>Color natural</figcaption></figure><figure data-sr="swir" data-k="${k}"><img src="${e.swir}" alt=""><figcaption>SWIR (fuego / quema)</figcaption></figure></div>
-        ${l ? `<div class="small"><a href="${esc(l.url)}" target="_blank" rel="noopener">🔗 Imagen completa en ${l.sitio}</a></div>` : ""}</div>`; }).join("") || `<div class="small muted">Ninguna imagen con algo despejado en esas fechas.</div>`}</div>`;
+        ${l ? `<div class="small"><a href="${esc(l.url)}" target="_blank" rel="noopener">🔗 Imagen completa en ${l.sitio}</a></div>` : ""}</div>`; }).join("") || `<div class="small muted">No hay imágenes con zonas despejadas en esas fechas.</div>`}</div>`;
     if (r.notas?.length) h += `<details class="small muted"><summary>Avisos (${r.notas.length})</summary>${r.notas.map(esc).join("<br>")}</details>`; }
   return h;
 }
 async function incSerieAbrir(f){
-  const z = incQmZona(f); if (!z) return aviso("Primero dé un perímetro o un foco a este incendio.");
+  const z = incQmZona(f); if (!z) return aviso("Primero asigne un perímetro o un foco a este incendio.");
   const hoy = incBogDia(Date.now()), dia = (d, n) => { const x = new Date(d + "T12:00:00Z"); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
   let c = incSerie.get(f.id);
   if (!c) { const ini = incBogDia(incInicio(f)), fin = f.ext ? [dia(incBogDia(Date.parse(f.ext)), 20), hoy].sort()[0] : hoy;
@@ -3168,7 +3168,7 @@ function incQmComparar(f){
       <div class="qd" style="clip-path:inset(0 0 0 50%)">${incQmMini(q, "despues", true)}<span class="qmlbl" style="right:6px">Después · ${esc(incQmFechas(q.despues))}</span></div><i class="qmlin" style="left:50%"></i></div></div>
     <input type="range" min="0" max="100" value="50" id="qmcr" style="width:100%" aria-label="Cortina antes / después">
     <div class="small muted">Mueva la cortina: a la izquierda <b>antes</b>, a la derecha <b>después</b> (${esc(q.sensor)}, color natural; línea roja punteada = borde del área quemada).${lA || lD ? ` Imagen completa: ${[lA && `<a href="${esc(lA.url)}" target="_blank" rel="noopener">antes</a>`, lD && `<a href="${esc(lD.url)}" target="_blank" rel="noopener">después</a>`].filter(Boolean).join(" · ")} .` : ""}</div>
-    ${lA && lD && /copernicus/.test(lA.url) ? `<div class="incqmcop"><b>🛰️ Cortina en Copernicus Browser</b> (imagen completa, 10 m). Copernicus no deja abrir su cortina directo desde un enlace: hay que fijar las dos fechas. Son 4 pasos:
+    ${lA && lD && /copernicus/.test(lA.url) ? `<div class="incqmcop"><b>🛰️ Cortina en Copernicus Browser</b> (imagen completa, 10 m). Copernicus no permite abrir la comparación directamente desde un enlace: es necesario fijar las dos fechas, en 4 pasos:
       <ol><li><a href="${esc(lA.url)}" target="_blank" rel="noopener"><b>Abrir Copernicus en la fecha de antes (${esc(lA.fecha.split("-").reverse().join("/"))})</b></a> y pulsar el 📌 (Fijar / <i>Pin</i>) de la capa.</li>
       <li>En el calendario de arriba a la izquierda elegir <b>${esc(lD.fecha.split("-").reverse().join("/"))}</b> (la de después) y pulsar 📌 otra vez.</li>
       <li>Abrir la pestaña <b>Comparar</b> (<i>Compare</i>) y pulsar <b>Agregar todos los pines</b> (<i>Add all pins</i>).</li>
@@ -3196,34 +3196,34 @@ function incQmHtml(f, ed){
   let h = `<div class="incqm"><b>🛰️ Área quemada (cicatriz del incendio)</b>`;
   // hectares (Jack 2026-12-22): typed by hand, «Sin suficiente información», or the satellite result; the satellite block folds when not used
   const he = incHaEst(f), noSat = he && he.m !== "satelite" && !st;
-  if (noSat) h += `<div style="font-size:15px;margin-top:2px">${he.m === "manual" ? `✏️ <b>${incHa(he.ha)} quemadas</b> <span class="small muted">(puestas a mano)</span>` : "❔ <b>Hectáreas quemadas: sin suficiente información</b>"}</div><div class="small muted">${he.autor ? `${esc(he.autor)}, ${esc(fmtWhen(he.t))}. ` : ""}${he.m === "manual" ? "Es la cifra que sale en el resumen." : "En el resumen sale «Sin suficiente información»."}</div>`;
+  if (noSat) h += `<div style="font-size:15px;margin-top:2px">${he.m === "manual" ? `✏️ <b>${incHa(he.ha)} quemadas</b> <span class="small muted">(ingresadas manualmente)</span>` : "❔ <b>Hectáreas quemadas: sin suficiente información</b>"}</div><div class="small muted">${he.autor ? `${esc(he.autor)}, ${esc(fmtWhen(he.t))}. ` : ""}${he.m === "manual" ? "Es la cifra que aparece en el resumen." : "En el resumen aparece «Sin suficiente información»."}</div>`;
   const h0 = h.length;
   if (st) h += `<div class="small incqmst"><span class="spin"></span> ${esc(st)}</div>`;
   else if (q) {
     h += `<div style="font-size:15px;margin-top:2px"><b>${q.ha ? incHa(q.ha) + " quemadas" : "No se ve área quemada"}</b></div>
-      <div class="small">${q.ha ? `Es la vegetación que se ve quemada desde el satélite (${esc(q.sensor)}), comparando una imagen de <b>antes</b> del incendio con una de <b>después</b> de la extinción. En el mapa es la <b>línea roja punteada</b>.` : `El satélite (${esc(q.sensor)}) no ve vegetación quemada junto al incendio: puede ser muy pequeño (menos de ~1 ha), estar bajo nubes o ser solo pasto que ya rebrotó.`}${q.visto < 80 ? ` <b>Solo se vio el ${q.visto} % de la zona por las nubes</b>: el área puede ser mayor; recalcule en unos días.` : ""}</div>`;
+      <div class="small">${q.ha ? `Es la vegetación quemada que se observa desde el satélite (${esc(q.sensor)}), comparando una imagen de <b>antes</b> del incendio con una de <b>después</b> de la extinción. En el mapa es la <b>línea roja punteada</b>.` : `El satélite (${esc(q.sensor)}) no detecta vegetación quemada junto al incendio: puede ser muy pequeño (menos de ~1 ha), estar cubierto por nubes o corresponder a pasto que ya rebrotó.`}${q.visto < 80 ? ` <b>Solo se observó el ${q.visto} % de la zona por las nubes</b>: el área puede ser mayor; recalcule en unos días.` : ""}</div>`;
     if (q.foto) h += `<div class="incqmfotos" data-i="qmfotos" title="Ver más grande">${q.foto.antes ? `<figure>${incQmMini(q, "antes")}<figcaption>Antes · ${esc(incQmFechas(q.antes))}</figcaption></figure>` : ""}${q.foto.despues ? `<figure>${incQmMini(q, "despues")}<figcaption>Después · ${esc(incQmFechas(q.despues))}</figcaption></figure>` : ""}</div>`;
-    else if (q.ha) h += `<div class="small muted">Imágenes: antes ${esc(incQmFechas(q.antes))}, después ${esc(incQmFechas(q.despues))}${ed ? ". Pulse Recalcular para ver las fotos de satélite aquí." : "."}</div>`;
+    else if (q.ha) h += `<div class="small muted">Imágenes: antes ${esc(incQmFechas(q.antes))}, después ${esc(incQmFechas(q.despues))}${ed ? ". Pulse Recalcular para ver aquí las imágenes de satélite." : "."}</div>`;
     h += incQmEnlacesHtml(q);
     if (q.c?.length > 1) { const P = incQmPartes(q);
       h += `<div class="small" style="margin-top:4px">La quema tiene <b>${q.c.length} partes</b>: la principal (≈ ${incHa(P.haPri)}) y ${q.c.length - 1} mancha${q.c.length > 2 ? "s" : ""} aparte (≈ ${incHa(P.haOtros)}), cada una dentro del perímetro que tenía el incendio o a menos de 400 m de una detección VIIRS/MODIS. Todas se cuentan en el total. ${f.perim === "quema" ? "El perímetro del incendio usa todas las partes." : "«Usar como perímetro» las usa todas."}</div>`; }
-    if (q.ha) h += `<div class="small" style="margin-top:4px"><b>Qué tan fuerte se quemó</b> (severidad; 👁 la muestra en el mapa):</div><div class="incqmbar">${q.sev.slice(1).map((x, k) => x ? `<i style="flex:${x};background:${CLC[k]}" title="${CLN[k]}: ${incHa(x)}"></i>` : "").join("")}</div>
+    if (q.ha) h += `<div class="small" style="margin-top:4px"><b>Intensidad de la quema</b> (severidad; 👁 la muestra en el mapa):</div><div class="incqmbar">${q.sev.slice(1).map((x, k) => x ? `<i style="flex:${x};background:${CLC[k]}" title="${CLN[k]}: ${incHa(x)}"></i>` : "").join("")}</div>
       <div class="small">${q.sev.slice(1).map((x, k) => x ? `<span style="white-space:nowrap">${fwiSw(CLC[k])} ${CLN[k]} ${incHa(x)}</span>` : "").filter(Boolean).join(" · ")}</div>
-      <div class="small muted">Baja = pasto o rastrojo chamuscado · Alta = vegetación totalmente quemada.${q.metodo?.usgs === false ? ` <b>Umbrales cambiados a mano: ${q.metodo.umbrales.map(x => String(x).replace(".", ",")).join(" · ")}</b> (USGS: 0,1 · 0,27 · 0,44 · 0,66).` : ""}</div>`;
+      <div class="small muted">Baja = pasto o rastrojo quemado superficialmente · Alta = vegetación totalmente quemada.${q.metodo?.usgs === false ? ` <b>Umbrales modificados manualmente: ${q.metodo.umbrales.map(x => String(x).replace(".", ",")).join(" · ")}</b> (USGS: 0,1 · 0,27 · 0,44 · 0,66).` : ""}</div>`;
     h += `<details class="small incqmmet" style="margin-top:3px"><summary><b>📐 Metodología y parámetros</b></summary>${incQmMetHtml(q)}<div class="evbt" style="margin-top:4px">${ed ? `<button class="btn sm" type="button" data-i="qm" title="Abre el cálculo con los umbrales para cambiarlos">✏️ Cambiar umbrales y recalcular</button>` : ""}<button class="btn sm" type="button" data-i="qmmetver">🔍 Ver en grande</button><button class="btn sm" type="button" data-i="qmmet">📋 Copiar metodología</button></div></details>`;
   } else if (!ed) h += noSat ? "" : `<div class="small muted">Sin calcular.</div>`;
-  else h += `<div class="small">Calcula cuántas hectáreas se quemaron, con fotos de satélite de antes del incendio y de después de la extinción. Si sale con nubes, recalcule en unos días.</div>`;
+  else h += `<div class="small">Calcula las hectáreas quemadas con imágenes de satélite anteriores al incendio y posteriores a la extinción. Si la imagen tiene nubes, recalcule en unos días.</div>`;
   if (noSat && q) h = h.slice(0, h0) + `<details class="small" style="margin-top:3px"><summary>Análisis del satélite (no se usa: ${incHa(q.ha)})</summary>${h.slice(h0)}</details>`;
   else if (noSat) h = h.slice(0, h0);
   if (!st) { const bt = [];
-    if (ed) bt.push(`<button class="btn sm${he?.m === "manual" ? " on" : ""}" type="button" data-i="qmha" title="Escribir las hectáreas quemadas (por ejemplo, medidas en campo)">✏️ Hectáreas a mano</button>`,
-      `<button class="btn sm${he?.m === "sininfo" ? " on" : ""}" type="button" data-i="qmsi" title="No se sabe cuántas hectáreas se quemaron">❔ Sin suficiente información</button>`);
+    if (ed) bt.push(`<button class="btn sm${he?.m === "manual" ? " on" : ""}" type="button" data-i="qmha" title="Escribir las hectáreas quemadas (por ejemplo, medidas en campo)">✏️ Ingresar hectáreas</button>`,
+      `<button class="btn sm${he?.m === "sininfo" ? " on" : ""}" type="button" data-i="qmsi" title="No se conoce cuántas hectáreas se quemaron">❔ Sin suficiente información</button>`);
     if (ed) bt.push(`<button class="btn sm${q || noSat ? "" : " red"}" type="button" data-i="qm" title="Sentinel-2 (10-20 m, cada ~5 días); si está nublado, también Landsat 8/9 (30 m)">🛰️ ${q ? "Recalcular" : "Calcular área quemada"}</button>`);
-    if (q?.foto?.despues) bt.push(`<button class="btn sm${incQmFoto.has(f.id) ? " on" : ""}" type="button" data-i="qmfoto" title="Poner en el mapa la foto de satélite de después del incendio">🖼️ Foto en el mapa</button>`);
-    if (q?.img) bt.push(`<button class="btn sm${incQmVer.has(f.id) ? " on" : ""}" type="button" data-i="qmver" title="Mostrar en el mapa qué tan fuerte se quemó cada parte">👁 Severidad</button>`);
+    if (q?.foto?.despues) bt.push(`<button class="btn sm${incQmFoto.has(f.id) ? " on" : ""}" type="button" data-i="qmfoto" title="Mostrar en el mapa la imagen de satélite posterior al incendio">🖼️ Imagen en el mapa</button>`);
+    if (q?.img) bt.push(`<button class="btn sm${incQmVer.has(f.id) ? " on" : ""}" type="button" data-i="qmver" title="Mostrar en el mapa la severidad de la quema en cada zona">👁 Severidad</button>`);
     if (ed && f.perim === "quema") bt.push(`<button class="btn sm" type="button" data-i="qmperq" title="El perímetro deja de ser el borde del área quemada: vuelve a los focos VIIRS/MODIS, o al perímetro de antes si ya no hay focos cargados">↶ Quitar perímetro del área quemada</button>`);
     else if (ed && q?.c?.length) bt.push(`<button class="btn sm" type="button" data-i="qmper" title="Cambiar el perímetro del incendio por el borde del área quemada (se puede deshacer con ↶)">Usar como perímetro</button>`);
-    if (ed && q) bt.push(`<button class="btn sm" type="button" data-i="qmoff" title="Quitar el análisis del satélite y su cicatriz (por ejemplo, si la imagen salió mal)">🚫 No usar análisis Sentinel-2</button>`);
+    if (ed && q) bt.push(`<button class="btn sm" type="button" data-i="qmoff" title="Quitar el análisis del satélite y su cicatriz (por ejemplo, si la imagen es defectuosa)">🚫 No usar análisis Sentinel-2</button>`);
     if (ed && (q || incGeom(f))) bt.push(`<button class="btn sm" type="button" data-i="qmnada" title="Quitar el perímetro del incendio y la cicatriz del satélite; las hectáreas quedan desconocidas">🗑️ Quitar perímetros (hectáreas desconocidas)</button>`);
     if (q?.c?.length) bt.push(`<button class="btn sm" type="button" data-i="qmkml" title="Descargar el borde del área quemada (KML, para Google Earth o QGIS)">⬇ KML</button>`);
     if (bt.length) h += `<div class="evbt" style="margin-top:4px">${bt.join("")}</div>`; }
@@ -3360,11 +3360,11 @@ const incFocoCerca = seed => { const sel = focosL?.ventana?.sel || [], p = sel.r
 // 🎯 tap any hotspot (VIIRS, MODIS or GOES): every detection within 1 km of another joins the same fire (incGrupo); the
 // perimeter comes from its VIIRS/MODIS pixels; with only GOES the fire has no perimeter and no area (Jack 2026-12-18)
 function incNuevoFoco(){
-  incTocar("<b>Nuevo incendio desde foco</b>: toque un foco de calor en el mapa. Se juntan todos los focos que estén a menos de 1 km uno de otro.", seed => {
+  incTocar("<b>Nuevo incendio desde foco</b>: toque un foco de calor en el mapa. Se agrupan todos los focos que estén a menos de 1 km entre sí.", seed => {
     const p = incFocoCerca(seed);
-    if (!p) return aviso("No hay un foco ahí en la ventana elegida. Toque encima de un foco (o amplíe la ventana, abajo a la izquierda).");
+    if (!p) return aviso("No hay un foco en ese punto dentro del periodo elegido. Toque directamente un foco (o amplíe el periodo, abajo a la izquierda).");
     const ya = incLista().find(f => (incGrupo(f) || []).includes(p));
-    if (ya) { toast(`Ese foco ya es parte de <b>${esc(ya.n)}</b>.`); return incIr(ya); }
+    if (ya) { toast(`Ese foco ya forma parte de <b>${esc(ya.n)}</b>.`); return incIr(ya); }
     incNuevoCon([p.lat, p.lon]); });
 }
 async function incNuevoCon(pp){
@@ -3457,15 +3457,15 @@ function incDraw(){
     const [ee, en] = INC_EST[f.est] || INC_EST.activo;
     return `<section class="evc${cerr ? " cerr" : ""}${incFlash === f.id ? " flash" : ""}" data-inc="${esc(f.id)}" style="--k:${k};--c:${f.est === "extinguido" ? "#616161" : f.est === "controlado" ? "#f39c12" : "#ff4d00"}">
       <div class="evch"><div class="evn"><span class="incnum">${i + 1}</span><b>${esc(f.n)}</b> <span class="small">${ee} ${esc(en)}</span></div>
-        ${ed ? `<button class="btn sm" type="button" data-i="lnk" title="Compartir este incendio (imagen del mapa y enlace de solo lectura, sin cuenta)">🔗</button>` : ""}<button class="btn sm" type="button" data-i="ver" title="Acercar el mapa a este incendio">🔍</button><button class="btn sm" type="button" data-i="tg" title="${cerr ? "Abrir" : "Recoger"}">${cerr ? "▸" : "▾"}</button></div>
-      ${s ? `<div class="small muted" style="margin-bottom:1px">Detecciones desde el inicio del incendio${s.ini ? ` (${esc(F.fmt(s.ini).slice(0, 5))})` : ""}, sin importar la ventana de focos:</div><div class="evemo" style="flex-direction:column;gap:2px;font-size:14px"><span title="Focos VIIRS (píxeles de 375 m)">🛰️ VIIRS: <b>${s.by.VIIRS}</b> ${s.by.VIIRS === 1 ? "detección" : "detecciones"}</span><span title="Focos MODIS (píxeles de 1 km)">🛰️ MODIS: <b>${s.by.MODIS}</b> ${s.by.MODIS === 1 ? "detección" : "detecciones"}</span><span title="GOES-19/GOES-18: una imagen cada 10 min; el mismo píxel de 2 km puede detectar el fuego muchas veces">🛰️ GOES: <b>${s.by.GOES}</b> ${s.by.GOES === 1 ? "detección" : "detecciones"}${s.gpix ? ` en <b>${s.gpix}</b> ${s.gpix === 1 ? "píxel" : "píxeles"} de 2 km` : ""}</span></div>
-        <div class="small" style="margin-top:4px">Último foco: <b>${s.ult ? esc(F.fmt(s.ult)) : "ninguno"}</b>${s.pri && s.pri !== s.ult ? `<br>Primero: ${esc(F.fmt(s.pri))}` : ""}<br>Área: ${s.area ? esc(OpUtil.fmtA(s.area)) : `<span class="muted">— ${g ? "(sin focos VIIRS/MODIS)" : "(sin perímetro)"}</span>${!s.polar && f.perim !== "mano" && f.est !== "extinguido" ? `<br><span class="muted">El perímetro se forma solo cuando VIIRS o MODIS vean el fuego${incProxPaso(f)}.</span>` : ""}`}<br>FRP máximo: desde el inicio${s.ini ? ` (${esc(F.fmt(s.ini).slice(0, 5))})` : ""} <b>${s.frpIni ? esc(F.frpTxt(s.frpIni)) : "—"}</b> · hoy <b>${s.frpHoy ? esc(F.frpTxt(s.frpHoy)) : "—"}</b></div>`
+        ${ed ? `<button class="btn sm" type="button" data-i="lnk" title="Compartir este incendio (imagen del mapa y enlace de solo lectura, sin cuenta)">🔗</button>` : ""}<button class="btn sm" type="button" data-i="ver" title="Acercar el mapa a este incendio">🔍</button><button class="btn sm" type="button" data-i="tg" title="${cerr ? "Abrir" : "Contraer"}">${cerr ? "▸" : "▾"}</button></div>
+      ${s ? `<div class="small muted" style="margin-bottom:1px">Detecciones desde el inicio del incendio${s.ini ? ` (${esc(F.fmt(s.ini).slice(0, 5))})` : ""}, independientemente del periodo de focos elegido:</div><div class="evemo" style="flex-direction:column;gap:2px;font-size:14px"><span title="Focos VIIRS (píxeles de 375 m)">🛰️ VIIRS: <b>${s.by.VIIRS}</b> ${s.by.VIIRS === 1 ? "detección" : "detecciones"}</span><span title="Focos MODIS (píxeles de 1 km)">🛰️ MODIS: <b>${s.by.MODIS}</b> ${s.by.MODIS === 1 ? "detección" : "detecciones"}</span><span title="GOES-19/GOES-18: una imagen cada 10 min; el mismo píxel de 2 km puede detectar el fuego muchas veces">🛰️ GOES: <b>${s.by.GOES}</b> ${s.by.GOES === 1 ? "detección" : "detecciones"}${s.gpix ? ` en <b>${s.gpix}</b> ${s.gpix === 1 ? "píxel" : "píxeles"} de 2 km` : ""}</span></div>
+        <div class="small" style="margin-top:4px">Último foco: <b>${s.ult ? esc(F.fmt(s.ult)) : "ninguno"}</b>${s.pri && s.pri !== s.ult ? `<br>Primero: ${esc(F.fmt(s.pri))}` : ""}<br>Área: ${s.area ? esc(OpUtil.fmtA(s.area)) : `<span class="muted">— ${g ? "(sin focos VIIRS/MODIS)" : "(sin perímetro)"}</span>${!s.polar && f.perim !== "mano" && f.est !== "extinguido" ? `<br><span class="muted">El perímetro se genera automáticamente cuando VIIRS o MODIS detecten el fuego${incProxPaso(f)}.</span>` : ""}`}<br>FRP máximo: desde el inicio${s.ini ? ` (${esc(F.fmt(s.ini).slice(0, 5))})` : ""} <b>${s.frpIni ? esc(F.frpTxt(s.frpIni)) : "—"}</b> · hoy <b>${s.frpHoy ? esc(F.frpTxt(s.frpHoy)) : "—"}</b></div>`
         : `<div class="small muted" style="margin-top:4px">${g || f.p ? "Cargando focos…" : "Sin perímetro: dibújelo o calcúlelo desde los focos."}</div>`}
       ${s?.n3 ? `<div class="incal">🔔 <b>${s.n3} ${s.n3 === 1 ? "detección" : "detecciones"} en las últimas 3 h</b> (última ${esc(F.fmt(s.ult3).slice(11))})</div>` : ""}
       ${incLugarTxt(f) ? `<div class="small" style="margin-top:3px">📍 ${esc(incLugarTxt(f))}</div>` : ""}
       ${incFwiHtml(f)}
       ${incSolHtml(f)}
-      ${f.est === "extinguido" ? `<div class="small${f.ext ? "" : " incal"}" style="margin-top:3px">⚫ ${f.ext ? `Extinguido: <b>${esc(incExtTxt(f))}</b>${incDurTxt(f, s) ? ` · duró unas ${esc(incDurTxt(f, s))}` : ""}` : "<b>Sin fecha de extinción</b>"}${ed ? ` <button class="btn sm" type="button" data-i="ext" title="Poner o corregir la fecha y la hora en que se extinguió">✏️ ${f.ext ? "Cambiar fecha" : "Poner fecha"}</button>` : ""}</div>` : ""}
+      ${f.est === "extinguido" ? `<div class="small${f.ext ? "" : " incal"}" style="margin-top:3px">⚫ ${f.ext ? `Extinguido: <b>${esc(incExtTxt(f))}</b>${incDurTxt(f, s) ? ` · duró unas ${esc(incDurTxt(f, s))}` : ""}` : "<b>Sin fecha de extinción</b>"}${ed ? ` <button class="btn sm" type="button" data-i="ext" title="Registrar o corregir la fecha y la hora en que se extinguió">✏️ ${f.ext ? "Cambiar fecha" : "Registrar fecha"}</button>` : ""}</div>` : ""}
       ${incQmHtml(f, ed)}
       ${cerr ? "" : `<div class="evcb">
         ${ed ? `<div class="evbt">${true ? `<button class="btn sm" type="button" data-i="auto" title="Perímetro con los píxeles VIIRS y MODIS de este incendio (los focos a menos de 1 km entre sí); GOES no se usa">🛰️ Recalcular desde focos</button>` : `<span class="small muted" style="align-self:center">Solo GOES: sin perímetro automático</span>`}<button class="btn sm" type="button" data-i="dib">✏️ ${g ? "Redibujar" : "Dibujar"}</button>${f.hist?.length ? `<button class="btn sm" type="button" data-i="undo" title="Volver al perímetro anterior">↶ Deshacer perímetro</button>` : ""}
@@ -3476,12 +3476,12 @@ function incDraw(){
         <h4>Recursos asignados${recs(f).length ? ` (${recs(f).length})` : ""}</h4>
         <ul>${recs(f).map(r => `<li>${esc(elemLabel(r))} <span class="um">${esc(OP_CAT[r.cat].n)}${ed ? ` · <a href="#" data-i="desasig" data-r="${esc(r.id)}">quitar</a>` : ""}</span></li>`).join("") || `<li class="small muted">Ninguno.</li>`}</ul>
         ${ed ? (recMapa().some(r => !r.inc) ? `<select data-i="asig" style="width:100%;margin-top:5px"><option value="">＋ Asignar un recurso del mapa…</option>${recMapa().filter(r => !r.inc).map(r => `<option value="${esc(r.id)}">${esc(elemLabel(r))} · ${esc(OP_CAT[r.cat].n)}</option>`).join("")}</select>`
-          : `<div class="small muted" style="margin-top:4px">Ponga recursos en el mapa (pestaña Mapa: Recursos · Cruz Roja, Defensa Civil, Bomberos) y asígnelos aquí.</div>`) : ""}
+          : `<div class="small muted" style="margin-top:4px">Agregue recursos al mapa (pestaña Mapa: Recursos · Cruz Roja, Defensa Civil, Bomberos) y asígnelos aquí.</div>`) : ""}
         <h4>Fotos y videos${f.media?.length ? ` (${f.media.length})` : ""}</h4>
         ${f.media?.length ? `<div class="incmed">${f.media.map(m => `<figure>${m.video ? (urls[m.ruta] ? `<video src="${esc(urls[m.ruta])}" controls preload="metadata" playsinline></video>` : "")
           : urls[m.mini || m.ruta] ? `<a href="${esc(urls[m.ruta] || urls[m.mini])}" target="_blank" rel="noopener"><img src="${esc(urls[m.mini] || urls[m.ruta])}" alt="" loading="lazy"></a>` : ""}
           <figcaption>${esc([m.hora && "🕒 " + m.hora, m.fuente && "Fuente: " + m.fuente].filter(Boolean).join(" · ") || "Sin hora ni fuente")}${ed ? ` <a href="#" data-i="cap" data-m="${esc(m.id)}">✏️</a>` : ""}</figcaption></figure>`).join("")}</div>` : ""}
-        ${ed ? `<button class="btn sm" type="button" data-i="enl" style="margin-top:5px" title="Pegar el enlace de una publicación (X, Facebook, Instagram) o noticia: trae el texto, el autor, la fecha y las fotos, con su fuente">🔗 Pegar enlace</button> ` : ""}
+        ${ed ? `<button class="btn sm" type="button" data-i="enl" style="margin-top:5px" title="Pegar el enlace de una publicación (X, Facebook, Instagram) o noticia: incorpora el texto, el autor, la fecha y las fotos, con su fuente">🔗 Pegar enlace</button> ` : ""}
         ${ed ? `<label class="btn sm" style="margin-top:5px">📷 Agregar fotos o videos<input type="file" accept="image/*,video/*" multiple hidden data-i="media"></label>` : ""}
         <details class="incpas"${incPasAbierto.has(f.id) ? " open" : ""} data-pas="${esc(f.id)}"><summary><h4 style="display:inline">Pasos de satélite (recientes y próximos)</h4></summary>${incPasosHtml(f, s)}</details>
         <details class="incpas"${incUpsCerrado.has(f.id) ? "" : " open"} data-ups="${esc(f.id)}"><summary><h4 style="display:inline">Actualizaciones${f.ups?.length ? ` (${f.ups.length})` : ""}</h4>${f.ups?.[0] ? `<span class="small muted"> · última ${esc(fmtWhen(f.ups[0].t))}</span>` : ""}</summary>
@@ -3508,13 +3508,13 @@ function incDraw(){
   const chk = (k, t) => `<label><input type="checkbox" data-ver="${k}"${incVer[k] !== false ? " checked" : ""}> ${t}</label>`;
   const nEst = k => lista.filter(({f}) => (f.est || "activo") === k).length;
   box.style.setProperty("--incw", (incLS("ancho") || 310) + "px");
-  box.innerHTML = `<div class="incres" title="Arrastre para ampliar la columna"></div><div class="evh"><div class="evk"><span>🔥 Incendios (${lista.length})${al.length ? ` · 🔔 ${al.length}` : ""}</span>${min ? "" : `<button class="btn sm incanch" type="button" data-i="ancho" title="Ampliar o volver al ancho normal (también puede arrastrar el borde izquierdo)">${(incLS("ancho") || 310) > 330 ? "⇥ Normal" : "⇤ Ampliar"}</button>`}<button class="btn" type="button" data-i="min" title="${min ? "Mostrar" : "Recoger"}">${min ? "◂" : "▸"}</button></div>
+  box.innerHTML = `<div class="incres" title="Arrastre para ampliar la columna"></div><div class="evh"><div class="evk"><span>🔥 Incendios (${lista.length})${al.length ? ` · 🔔 ${al.length}` : ""}</span>${min ? "" : `<button class="btn sm incanch" type="button" data-i="ancho" title="Ampliar o volver al ancho normal (también puede arrastrar el borde izquierdo)">${(incLS("ancho") || 310) > 330 ? "⇥ Normal" : "⇤ Ampliar"}</button>`}<button class="btn" type="button" data-i="min" title="${min ? "Mostrar" : "Contraer"}">${min ? "◂" : "▸"}</button></div>
       ${min || !lista.length ? "" : `<div class="incconteo">🔴 <b>${nEst("activo")}</b> ${nEst("activo") === 1 ? "activo" : "activos"} · 🟠 <b>${nEst("controlado")}</b> ${nEst("controlado") === 1 ? "controlado" : "controlados"} · ⚫ <b>${nEst("extinguido")}</b> ${nEst("extinguido") === 1 ? "extinguido" : "extinguidos"}</div>`}
       <div class="small muted">${v ? `Focos del ${esc(F.fmt(v.from))} al ${esc(F.fmt(v.to))}${v.live ? " (en vivo)" : ""}. Cambie el periodo abajo a la izquierda.` : "Cargando focos de calor de NASA FIRMS…"}</div>
       ${al.length ? `<div class="incaltop">🔔 <b>Con detección en las últimas 3 h:</b> ${al.map(({f, i}) => { const s = S.get(f.id); return `<a href="#" data-i="ir" data-f="${esc(f.id)}" style="--k:${incColor(i)}"><span class="incnum">${i + 1}</span>${esc(f.n)}</a> <span class="small">(${s.n3}, última ${esc(F.fmt(s.ult3).slice(11, 16))})</span>`; }).join(" ")}</div>` : ""}
       ${solo ? "" : `<div class="evbt incacc" style="margin-top:6px">${ed ? `<button class="btn sm red" type="button" data-i="nfoco" title="Nuevo incendio: toque cualquier foco (VIIRS, MODIS o GOES) en el mapa; se juntan los focos a menos de 1 km">🎯 Nuevo desde foco</button><button class="btn sm" type="button" data-i="nman" title="Nuevo incendio dibujando su perímetro">✏️ Dibujar</button>` : ""}<button class="btn sm" type="button" data-i="rect" title="Dibuje un recuadro en el mapa y vea todos sus focos con hora y FRP">▭ Recuadro</button><button class="btn sm" type="button" data-i="res" title="Resumen diario o semanal en PDF y Excel">📊 Resumen</button><button class="btn sm${fwiL && map.hasLayer(fwiL) ? " on" : ""}" type="button" data-i="fwi" aria-pressed="${!!(fwiL && map.hasLayer(fwiL))}" title="Capa de clima de incendio: índice meteorológico de peligro de incendio (FWI) de Copernicus GWIS, hoy, días anteriores y pronóstico">🌡️ Clima de incendio</button>${window.GoesProd ? `<button class="btn sm${solPuesta() ? " on" : ""}" type="button" data-i="sol" aria-pressed="${solPuesta()}" title="Capa de radiación solar en el suelo (W/m²) del satélite GOES-19 de NOAA, cada 10 minutos, últimas 24 horas">🌞 Radiación solar</button>` : ""}</div>
-      <div class="incver small"><span class="muted">Ver:</span>${chk("activo", "🔴 Activos")}${chk("controlado", "🟠 Controlados")}${chk("extinguido", "⚫ Extinguidos")}${chk("mapa", "Nombres en el mapa")}${vis.length ? `<button class="btn sm" type="button" data-i="todos" title="Recoger o abrir todas las tarjetas">${vis.every(({f}) => incCerr.has(f.id)) ? "▸ Abrir todos" : "▾ Recoger todos"}</button>` : ""}</div>`}</div>
-    <div class="evb">${vis.length ? cards : lista.length ? `<div class="small muted">${ocultos} ${ocultos === 1 ? "incendio oculto" : "incendios ocultos"} por el filtro de estado (arriba).</div>` : `<div class="small muted">Todavía no hay incendios. Mire los focos en el mapa y pulse <b>🎯 Nuevo incendio desde foco</b> (y toque un foco) o <b>✏️ Nuevo dibujando</b>.</div>`}${vis.length && ocultos ? `<div class="small muted">Y ${ocultos} ${ocultos === 1 ? "oculto" : "ocultos"} por el filtro de estado.</div>` : ""}</div>
+      <div class="incver small"><span class="muted">Ver:</span>${chk("activo", "🔴 Activos")}${chk("controlado", "🟠 Controlados")}${chk("extinguido", "⚫ Extinguidos")}${chk("mapa", "Nombres en el mapa")}${vis.length ? `<button class="btn sm" type="button" data-i="todos" title="Contraer o abrir todas las tarjetas">${vis.every(({f}) => incCerr.has(f.id)) ? "▸ Abrir todos" : "▾ Contraer todos"}</button>` : ""}</div>`}</div>
+    <div class="evb">${vis.length ? cards : lista.length ? `<div class="small muted">${ocultos} ${ocultos === 1 ? "incendio oculto" : "incendios ocultos"} por el filtro de estado (arriba).</div>` : `<div class="small muted">Todavía no hay incendios. Revise los focos en el mapa y pulse <b>🎯 Nuevo incendio desde foco</b> (y toque un foco) o <b>✏️ Nuevo dibujando</b>.</div>`}${vis.length && ocultos ? `<div class="small muted">Y ${ocultos} ${ocultos === 1 ? "oculto" : "ocultos"} por el filtro de estado.</div>` : ""}</div>
     <div class="evpie"><a href="?modo=incendios&lista=1">📂 Otros periodos de monitoreo</a></div>`;
   const nb = box.querySelector(".evb"); if (nb) nb.scrollTop = sc; box.scrollTop = sb;   // a redraw (new hotspots every few minutes, expanding a card) keeps the list where it was
 }
@@ -3579,7 +3579,7 @@ async function incXlsx(btn, nombre, hojas){
       if (h.img) ws.addImage(wb.addImage({base64:h.img.url, extension:"png"}), {tl:{col:h.img.col ?? 0, row:h.img.row ?? r}, ext:{width:h.img.w, height:h.img.h}}); }
     const buf = await wb.xlsx.writeBuffer();
     download(new Blob([buf], {type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}), fname("xlsx").replace(/\.xlsx$/, "-" + nombre + ".xlsx")); }
-  catch (e) { aviso("No se pudo hacer el Excel: " + (e.message || e)); console.error(e); }
+  catch (e) { aviso("No se pudo generar el Excel: " + (e.message || e)); console.error(e); }
   finally { if (btn) btn.disabled = false; }
 }
 function incStart(){
@@ -3626,21 +3626,21 @@ function incStart(){
     if (a === "auto") {
       const hacer = () => { if (f.perim === "quema") return incQmQuitarPerim(f);
         const r = incAuto(f, true); if (!r) { const s0 = incStats(f);
-          return aviso(s0?.by?.GOES ? `«${f.n}» solo tiene detecciones GOES (${s0.by.GOES}), que no sirven para el perímetro (píxel de 2 km). Puede dibujarlo con ✏️.` : `«${f.n}» no tiene focos VIIRS ni MODIS guardados${f.ini ? ` (su primer foco fue el ${FocosFirms.fmt(Date.parse(f.ini)).slice(0, 10)}; los focos de más de 7 días solo se guardan desde esta versión)` : ""}. Puede dibujar el perímetro con ✏️.`); }
+          return aviso(s0?.by?.GOES ? `«${f.n}» solo tiene detecciones GOES (${s0.by.GOES}), que no permiten calcular el perímetro (píxel de 2 km). Puede dibujarlo con ✏️.` : `«${f.n}» no tiene focos VIIRS ni MODIS guardados${f.ini ? ` (su primer foco fue el ${FocosFirms.fmt(Date.parse(f.ini)).slice(0, 10)}; los focos de más de 7 días solo se guardan desde esta versión)` : ""}. Puede dibujar el perímetro con ✏️.`); }
         const ar0 = incGeom(f) ? incAreaTot(f) : 0; incSetPerim(f, r.c, "focos"); delete f.perimPrev;
         (f.ups ||= []).unshift({t:new Date().toISOString(), autor:OpStore.who(), txt:`Perímetro recalculado desde ${r.n} focos VIIRS/MODIS (desde el inicio del incendio).`, s:""}); save(); incDraw();
         const igual = ar0 && Math.abs(ar0 - incAreaTot(f)) < 1, q0 = incQ(f);
-        toast(igual ? `El perímetro de <b>${esc(f.n)}</b> ya era el de sus ${r.n} focos VIIRS/MODIS (${OpUtil.fmtA(ar0).replace(/ \(.*\)/, "")}): no cambia.${q0 ? " La línea roja punteada es la cicatriz del satélite, otra cosa: se quita con 🚫 No usar análisis Sentinel-2." : ""}`
+        toast(igual ? `El perímetro de <b>${esc(f.n)}</b> ya correspondía al de sus ${r.n} focos VIIRS/MODIS (${OpUtil.fmtA(ar0).replace(/ \(.*\)/, "")}): no cambia.${q0 ? " La línea roja punteada es la cicatriz observada por satélite, un elemento distinto: se quita con 🚫 No usar análisis Sentinel-2." : ""}`
           : `Perímetro de <b>${esc(f.n)}</b> recalculado con ${r.n} ${r.n === 1 ? "foco" : "focos"} VIIRS/MODIS desde el inicio${ar0 ? ` (antes ${OpUtil.fmtA(ar0).replace(/ \(.*\)/, "")}, ahora ${OpUtil.fmtA(incAreaTot(f)).replace(/ \(.*\)/, "")})` : ""}.`, true);
         const b0 = incBounds(f); if (b0) map.fitBounds(b0.pad(.3)); };
       if (incGeom(f) || f.p || f.det?.v?.length) return hacer();
-      return incTocar(`<b>${esc(f.n)}</b>: toque un foco de calor en el mapa.`, seed => { const p = incFocoCerca(seed); if (!p) return aviso("No hay un foco ahí en la ventana elegida."); f.p = [p.lat, p.lon]; hacer(); }); }
-    if (a === "ana") { const c = incCentro(f); if (!c || !window.VientoTerreno) return aviso("Primero dé un perímetro o un foco a este incendio.");
+      return incTocar(`<b>${esc(f.n)}</b>: toque un foco de calor en el mapa.`, seed => { const p = incFocoCerca(seed); if (!p) return aviso("No hay un foco en ese punto dentro del periodo elegido."); f.p = [p.lat, p.lon]; hacer(); }); }
+    if (a === "ana") { const c = incCentro(f); if (!c || !window.VientoTerreno) return aviso("Primero asigne un perímetro o un foco a este incendio.");
       VientoTerreno.abrir({id:`op-${plan.id}-${f.id}`, titulo:f.n}, c, {perim:() => incGeom(f) ? incAnillos(f) : null});
       if (matchMedia("(max-width:900px)").matches) evMin(true); return; }
     if (a === "cap") { const m = (f.media || []).find(x => x.id === b.dataset.m); if (!m) return;
       const h = await askText("Hora de la foto o video (puede ser aproximada), por ejemplo 15/12 10:30", m.hora || ""); if (h === null) return;
-      const fu = await askText("Fuente (quién la tomó o de dónde viene)", m.fuente || ""); if (fu === null) return;
+      const fu = await askText("Fuente (autor u origen de la imagen)", m.fuente || ""); if (fu === null) return;
       m.hora = h.trim(); m.fuente = fu.trim(); save(); incDraw(); return; }
     if (a === "enl") return incEnlace(f);
     if (a === "lnk") return incCompartir(f);
@@ -3653,17 +3653,17 @@ function incStart(){
     if (a === "qmfoto") { incQmFoto.has(f.id) ? incQmFoto.delete(f.id) : incQmFoto.add(f.id); if (incQmFoto.has(f.id)) incQmZoom(f); return incDraw(); }
     if (a === "qmfotos") { const q = incQ(f);
       dialog(`🛰️ ${f.n}: antes y después`, `<div class="incqmgr">${q.foto.antes ? `<figure>${incQmMini(q, "antes", true)}<figcaption><b>Antes</b> · ${esc(incQmFechas(q.antes))}</figcaption></figure>` : ""}${q.foto.despues ? `<figure>${incQmMini(q, "despues", true)}<figcaption><b>Después</b> · ${esc(incQmFechas(q.despues))}</figcaption></figure>` : ""}</div>
-        <div class="small muted">${esc(q.sensor)}, color natural. Línea roja punteada (solo en «Después»): borde del área quemada (${incHa(q.ha)}). Las manchas blancas son nubes. Si en «Antes» ya se ve quemado, recalcule con una fecha de inicio más temprana.</div>${incQmEnlacesHtml(q, true)}`, [["Cerrar"]]); $("#dlg").classList.add("ancho"); return; }
+        <div class="small muted">${esc(q.sensor)}, color natural. Línea roja punteada (solo en «Después»): borde del área quemada (${incHa(q.ha)}). Las manchas blancas son nubes. Si en «Antes» ya se observa área quemada, recalcule con una fecha de inicio anterior.</div>${incQmEnlacesHtml(q, true)}`, [["Cerrar"]]); $("#dlg").classList.add("ancho"); return; }
     if (a === "qmperq") return incQmQuitarPerim(f);
     if (a === "qmcomp") return incQmComparar(f);
     if (a === "serie") return incSerieAbrir(f);
     if (a === "qmsi" || a === "qmha") { const now = new Date().toISOString(), he = incHaEst(f);
       if (a === "qmsi") { const on = he?.m !== "sininfo"; f.haQ = {modo:on ? "sininfo" : null, t:now, autor:OpStore.who()}; delete f.quemaSI;
         (f.ups ||= []).unshift({t:now, autor:OpStore.who(), txt:on ? "Hectáreas quemadas: sin suficiente información." : "Se quitó «Sin suficiente información» de las hectáreas quemadas.", s:""}); }
-      else { const v = await askText("Hectáreas quemadas (deje vacío para quitar la cifra a mano)", he?.m === "manual" ? String(he.ha).replace(".", ",") : ""); if (v === null) return;
+      else { const v = await askText("Hectáreas quemadas (deje vacío para quitar la cifra ingresada)", he?.m === "manual" ? String(he.ha).replace(".", ",") : ""); if (v === null) return;
         const n = parseFloat(v.replace(/\s/g, "").replace(",", ".")); if (v.trim() && !(n >= 0)) return aviso("Escriba un número de hectáreas, por ejemplo 12,5.");
         f.haQ = v.trim() ? {modo:"manual", ha:Math.round(n * 100) / 100, t:now, autor:OpStore.who()} : {modo:null, t:now, autor:OpStore.who()}; delete f.quemaSI;
-        (f.ups ||= []).unshift({t:now, autor:OpStore.who(), txt:v.trim() ? `Hectáreas quemadas puestas a mano: ${incHa(f.haQ.ha)}.` : "Se quitaron las hectáreas puestas a mano.", s:""}); }
+        (f.ups ||= []).unshift({t:now, autor:OpStore.who(), txt:v.trim() ? `Hectáreas quemadas ingresadas manualmente: ${incHa(f.haQ.ha)}.` : "Se quitaron las hectáreas ingresadas manualmente.", s:""}); }
       save(); return incDraw(); }
     if (a === "qmoff" || a === "qmnada") { const nada = a === "qmnada";
       if (!await askBox(nada ? `¿Quitar el perímetro de "${f.n}" y la cicatriz del satélite? Las hectáreas quedan como «Sin suficiente información». Se puede deshacer el perímetro con ↶ Deshacer perímetro.` : `¿No usar el análisis Sentinel-2 de "${f.n}"? Se quita la cicatriz del satélite${f.perim === "quema" ? " y el perímetro vuelve al de los focos" : ""}. Puede volver a calcularlo.`, {ok:nada ? "Sí, quitar" : "Sí, no usar"})) return;
@@ -3780,7 +3780,7 @@ function fwiToggle(on = !fwiL || !map.hasLayer(fwiL)){
     <select id="fwidia" title="Día">${dias.map(d => `<option value="${d}"${d === fwiDia ? " selected" : ""}>${esc(fwiDiaTxt(d))}</option>`).join("")}</select>
     ${FWI_CL.map(c => `<div class="fwir">${fwiSw(c.c)} <b>${c.n}</b> <span class="muted">FWI ${c.r}</span></div>`).join("")}
     <label class="small" style="display:flex;gap:6px;align-items:center;margin-top:4px">Transparencia <input id="fwiop" type="range" min="0.2" max="1" step="0.05" value="${fwiOp}" style="width:90px"></label>
-    <div class="small muted fwinota" style="margin-top:3px">Índice meteorológico de incendio (FWI) de Copernicus GWIS / ECMWF, celdas de ~9 km, un valor por día. Mide el tiempo (calor, sequedad, viento, lluvia), no la vegetación. Toque el mapa para ver el valor.</div>`;
+    <div class="small muted fwinota" style="margin-top:3px">Índice meteorológico de incendio (FWI) de Copernicus GWIS / ECMWF, celdas de ~9 km, un valor por día. Mide las condiciones meteorológicas (calor, sequedad, viento, lluvia), no la vegetación. Toque el mapa para ver el valor.</div>`;
   incDraw();
 }
 // 🌞 Radiación solar en el suelo (Jack 2026-12-29 "include it on incendios"): NOAA's GOES-19 product DSR, the same layer and 24 h time bar
@@ -3902,11 +3902,11 @@ async function incCompartir(f){
 function incCompartirDlg(f, u){
   const s = incStats(f), fecha = incHoy();
   const txt = `🔥 *${incTitulo(f)}* · ${fecha}${incLugarTxt(f) ? "\n📍 " + incLugarTxt(f) : ""}\n${incEstTxt(f)}${s?.ult ? " · último foco " + FocosFirms.fmt(s.ult) : ""}${s?.area ? " · " + OpUtil.fmtA(s.area).replace(/ \(.*\)/, "") : ""}\nMapa y seguimiento del incendio (solo lectura, sin cuenta):\n${u}`;
-  dialog(`🔗 ${incTitulo(f)} · ${fecha}`, `<div class="small muted" style="margin-bottom:8px">Abre solo la tarjeta de <b>${esc(f.n)}</b> y su mapa, actualizados, sin cuenta y sin poder cambiar nada. Va con una imagen del mapa del incendio.</div>
-    <div id="incmini" class="small muted">Haciendo la imagen del mapa…</div>
+  dialog(`🔗 ${incTitulo(f)} · ${fecha}`, `<div class="small muted" style="margin-bottom:8px">Abre solo la tarjeta de <b>${esc(f.n)}</b> y su mapa, actualizados, sin cuenta y sin permiso para modificarlos. Incluye una imagen del mapa del incendio.</div>
+    <div id="incmini" class="small muted">Generando la imagen del mapa…</div>
     <textarea id="inclnk" readonly style="width:100%;min-height:120px;margin-top:6px">${esc(txt)}</textarea>
     <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap"><button class="btn red" type="button" id="inclnks" hidden>📤 Compartir imagen y enlace</button><button class="btn" type="button" id="inclnkc">📋 Copiar texto</button><button class="btn" type="button" id="inclnki" hidden>🖼️ Copiar imagen</button><button class="btn" type="button" id="inclnkd" hidden>⬇ Imagen</button></div>
-    <div class="small muted" style="margin-top:6px">En el celular, «Compartir» manda la imagen con el texto y el enlace (WhatsApp la pone como foto con su texto). En el computador: copie la imagen, péguela en WhatsApp Web y luego pegue el texto.</div>`, [["Cerrar"]]);
+    <div class="small muted" style="margin-top:6px">En el celular, «Compartir» envía la imagen con el texto y el enlace (WhatsApp la muestra como foto con su texto). En el computador: copie la imagen, péguela en WhatsApp Web y luego pegue el texto.</div>`, [["Cerrar"]]);
   $("#inclnkc").onclick = e => copiar(txt, e.currentTarget);
   incMiniatura(f).then(blob => {
     const box = $("#incmini"); if (!box) return;
@@ -3917,7 +3917,7 @@ function incCompartirDlg(f, u){
       b.onclick = async () => { try { const png = await new Promise(async ok => { const im = await createImageBitmap(blob), c = document.createElement("canvas"); c.width = im.width; c.height = im.height; c.getContext("2d").drawImage(im, 0, 0); c.toBlob(ok, "image/png"); });
         await navigator.clipboard.write([new ClipboardItem({"image/png":png})]); toast("Imagen copiada: péguela en WhatsApp y después pegue el texto."); } catch (err) { aviso("No se pudo copiar la imagen: " + (err.message || err)); } }; }
     const d = $("#inclnkd"); d.hidden = false; d.onclick = () => download(blob, nombre);
-  }).catch(e => { const box = $("#incmini"); if (box) box.textContent = "No se pudo hacer la imagen del mapa (" + (e.message || e) + "). El enlace funciona igual."; });
+  }).catch(e => { const box = $("#incmini"); if (box) box.textContent = "No se pudo generar la imagen del mapa (" + (e.message || e) + "). El enlace funciona igual."; });
 }
 // picture of one fire for sharing (1200 × 630, the size link previews use): satellite, perimeter, the fire's hotspots by age,
 // borders, title band "Incendio <name> · <date>" with the Red Cross emblem, legend line and source
@@ -3953,7 +3953,7 @@ function incResumen(){
     <div style="display:grid;grid-template-columns:auto 1fr;gap:8px;align-items:center" class="small">
       <label for="rsper">Resumen</label><select id="rsper"><option value="1">Diario (un día)</option><option value="7">Semanal (7 días)</option></select>
       <label for="rsdia" id="rsdial">Día</label><input type="date" id="rsdia" value="${hoy}" max="${hoy}">
-      <label></label><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="rsfil"> Solo los estados que se ven (filtro de la lista)</label>
+      <label></label><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="rsfil"> Solo los estados visibles (filtro de la lista)</label>
       <label></label><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="rsfrp"${incLS("rsfrp") ? " checked" : ""}> 📈 Incluir el gráfico de FRP de cada incendio (PDF y Excel)</label></div>
     <div style="margin-top:12px;display:flex;gap:6px;flex-wrap:wrap"><button class="btn red" type="button" id="rspdf">⬇ PDF</button><button class="btn" type="button" id="rsxls">⬇ Excel</button></div>
     <div id="rsst" class="small" style="margin-top:8px"></div>`, [["Cerrar"]]);
@@ -3992,7 +3992,7 @@ async function incResumenXlsx(btn, R, conFrp){
   incXlsx(btn, R.n === 1 ? "resumen-diario" : "resumen-semanal", [
     {n:"Resumen", titulo:R.titulo, top:[["Periodo de monitoreo", plan.titulo], ["Periodo del resumen", R.periodo], ["Incendios con actividad", R.activos.length], ["Incendios en la lista", R.fuegos.length],
       ["Focos en el Tolima (todas las detecciones)", R.tol.length], ["VIIRS / MODIS / GOES", `${R.by.VIIRS} / ${R.by.MODIS} / ${R.by.GOES}`], ["FRP máximo en el Tolima (MW)", fr(R.frpTol)],
-      ["Focos que no son de un incendio de la lista", R.sinFuego.length], ["Hecho", new Date().toLocaleString("es-CO") + " · " + OpStore.who()], ["Fuente", "NASA FIRMS (VIIRS, MODIS, GOES KCL/IPMA), NOAA GOES-19/18 FDC; incendios: Cruz Roja Colombiana, Seccional Tolima"]],
+      ["Focos que no pertenecen a un incendio de la lista", R.sinFuego.length], ["Hecho", new Date().toLocaleString("es-CO") + " · " + OpStore.who()], ["Fuente", "NASA FIRMS (VIIRS, MODIS, GOES KCL/IPMA), NOAA GOES-19/18 FDC; incendios: Cruz Roja Colombiana, Seccional Tolima"]],
       cols:[["N°", 5], ["Incendio", 28], ["Estado", 11], ["Lugar", 30], ["VIIRS", 7], ["MODIS", 7], ["GOES (det.)", 10], ["GOES (píxeles)", 10], ["Primera detección", 17], ["Última detección", 17], ["FRP máx. (MW)", 10], ["Área (ha)", 10], ["Área quemada satélite (ha)", 12], ["Recursos", 30], ["Actualizaciones", 10], ["Creado en el periodo", 10]],
       rows:R.fuegos.map(x => [x.num, x.f.n, x.est, x.lugar, x.by.VIIRS, x.by.MODIS, x.by.GOES, x.gpix, h(x.pri), h(x.ult), fr(x.frp), x.area ? Math.round(x.area / 100) / 100 : null, incHaTxt(x.f) === "" ? null : incHaTxt(x.f), x.recs.join("; "), x.ups.length, x.nuevo ? "Sí" : ""])},
     {n:"Detecciones por incendio", titulo:"Detecciones de cada incendio en el periodo", cols:[["N°", 5], ["Incendio", 28], ["Hora (Colombia)", 17], ["Satélite", 26], ["FRP (MW)", 10], ["Confianza", 26], ["Latitud", 10], ["Longitud", 10]],
@@ -4059,7 +4059,7 @@ async function incResumenPdf(R, st, conFrp){
   y += 8;
   // 📈 FRP chart of each fire (optional): all loaded days of that fire's own detections
   if (conFrp) { const con = R.fuegos.map(x => [x, incFrpDatos(x.f)]).filter(([, d]) => d);
-    if (con.length) { st("Dibujando los gráficos de FRP…"); titulo("FRP de cada incendio");
+    if (con.length) { st("Generando los gráficos de FRP…"); titulo("FRP de cada incendio");
       for (const [x, d] of con) { const cv = await incFrpPng(d, 900, 360, `${x.num}. ${incFrpTit(x.f, d)}`), iw = PW - M * 2, ih = iw * 360 / 900;
         sitio(ih + 8); doc.addImage(cv.toDataURL("image/png"), "PNG", M, y, iw, ih); y += ih + 8; }
       doc.setFontSize(7.5); doc.setTextColor(90); sitio(20); doc.text("Solo los focos de cada incendio, de los días cargados (hasta 7). Línea = promedio ponderado (alfa 0,3) de la suma de FRP por imagen GOES; puntos claros = cada imagen; rombos = VIIRS/MODIS.", M, y + 7, {maxWidth:PW - M * 2}); doc.setTextColor(30); y += 22; } }
@@ -4229,16 +4229,16 @@ function incImagen(){
   if (!focosL?.ventana) return aviso("Espere a que carguen los focos de calor.");
   const b0 = map.getBounds(), LEY = [...incLeyendaHoja(b0), ...incLeyenda().slice(1, -1).map(x => ({...x, off:true}))], BS = BASES.filter(x => x.tpl && (!x.jack || JACK)), act = baseImg(D().base);
   const fs = incLista().filter(f => incVisible(f) && incBounds(f)), dentro = fs.filter(f => incBounds(f).intersects(b0));
-  dialog("🖼️ Mapa para descargar", `<div class="small muted" style="margin-bottom:10px">Hace una hoja A4 con el emblema de la Seccional, el mapa con coordenadas, norte y escala, las cifras del incendio y su ubicación en Colombia.</div>
+  dialog("🖼️ Mapa para descargar", `<div class="small muted" style="margin-bottom:10px">Genera una hoja A4 con el emblema de la Seccional, el mapa con coordenadas, norte y escala, las cifras del incendio y su ubicación en Colombia.</div>
     <div style="display:grid;grid-template-columns:auto 1fr;gap:6px 8px;align-items:center" class="small">
-      <label>Área</label><select id="imenc"><option value="">Lo que se ve ahora en el mapa</option>${fs.map(f => `<option value="${esc(f.id)}">Acercar a: ${esc(f.n)}</option>`).join("")}</select>
+      <label>Área</label><select id="imenc"><option value="">Vista actual del mapa</option>${fs.map(f => `<option value="${esc(f.id)}">Acercar a: ${esc(f.n)}</option>`).join("")}</select>
       <label>Mapa base</label><select id="imba">${BS.map(x => `<option value="${x.id}"${x.id === act?.id ? " selected" : ""}>${esc(x.n)}</option>`).join("")}</select>
       <label>Título</label><input id="imti" placeholder="(automático: ${esc(dentro.length === 1 ? incTitulo(dentro[0]) : incSinFecha(plan.titulo))})"><label>Subtítulo</label><input id="imsu" placeholder="(automático: periodo de los focos)">
       <label>Nota de la fuente</label><input id="impi" placeholder="Opcional. Ej.: Información de Bomberos">
       <label>Texto del mapa base</label><select id="imtx"><option value=".7">Pequeño (más detalle)</option><option value="1" selected>Normal (nítido)</option><option value="1.5">Grande (más borroso)</option></select></div>
     <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="imcol" checked> Ubicación en Colombia</label>
     <label style="display:flex;gap:8px;align-items:center;margin-top:4px"><input type="checkbox" id="iminset" checked> Mapa regional <select id="imkm"><option value="40">40 km</option><option value="120" selected>120 km</option><option value="350">350 km (Tolima y vecinos)</option></select></label>
-    <details style="margin-top:10px"><summary class="small"><b>Qué va en las convenciones</b></summary>
+    <details style="margin-top:10px"><summary class="small"><b>Contenido de las convenciones</b></summary>
       <div id="imley" class="small" style="max-height:220px;overflow:auto;margin-top:6px;display:grid;gap:3px">${LEY.map((it, i) => `<label style="display:flex;gap:6px;align-items:flex-start"><input type="checkbox" data-l="${i}"${it.off ? "" : " checked"}><span>${esc(it.n)}</span></label>`).join("")}
         <label style="display:flex;gap:6px;align-items:flex-start;margin-top:4px"><input type="checkbox" id="imkey" checked><span><b>Lista de incendios</b> cuando hay varios en el mapa</span></label>
         <label style="display:flex;gap:6px;align-items:flex-start;margin-top:4px"><input type="checkbox" id="imfrp"><span><b>📈 Gráfico de FRP</b> de cada incendio (franja debajo de la hoja, solo en la imagen)</span></label></div></details>
@@ -4259,12 +4259,12 @@ function incImagen(){
 function incGif(){
   if (!focosL?.ventana) return aviso("Espere a que carguen los focos de calor.");
   const v = focosL.ventana, F = window.FocosFirms;
-  dialog("🎞️ GIF de análisis", `<div class="small muted" style="margin-bottom:10px">Animación de los focos de calor del periodo elegido en el panel de focos (${esc(F.fmt(v.from))} a ${esc(F.fmt(v.to))}), sobre lo que se ve ahora en el mapa. Cada cuadro suma los focos hasta su hora, con el color según su edad en ese momento.</div>
+  dialog("🎞️ GIF de análisis", `<div class="small muted" style="margin-bottom:10px">Animación de los focos de calor del periodo elegido en el panel de focos (${esc(F.fmt(v.from))} a ${esc(F.fmt(v.to))}), sobre la vista actual del mapa. Cada cuadro suma los focos hasta su hora, con el color según su edad en ese momento.</div>
     <div style="display:grid;grid-template-columns:auto 1fr;gap:6px 8px;align-items:center" class="small">
       <label>Título</label><input id="gfti" value="${esc(incSinFecha(plan.titulo))}"><label>Subtítulo</label><input id="gfsu" placeholder="(automático: periodo)">
       <label>Cuadros</label><select id="gfn"><option value="16">16 (más liviano)</option><option value="24" selected>24</option><option value="36">36 (más detalle)</option></select></div>
     <label class="small" style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="gfvi" checked> Viento a 10 m en el centro del mapa (Open-Meteo), por hora</label>
-    <div style="margin-top:12px;display:flex;gap:6px;flex-wrap:wrap"><button class="btn red" type="button" id="gfgo">🎞️ Hacer GIF</button></div>
+    <div style="margin-top:12px;display:flex;gap:6px;flex-wrap:wrap"><button class="btn red" type="button" id="gfgo">🎞️ Generar GIF</button></div>
     <div id="gfst" class="small" style="margin-top:8px"></div><img id="gfprev" alt="" hidden style="width:100%;margin-top:8px;border:1px solid var(--line)">`, [["Cerrar"]]);
   $("#gfgo").onclick = async () => { const b = $("#gfgo"); b.disabled = true;
     try { const blob = await incGifHacer({titulo:$("#gfti").value.trim() || plan.titulo, sub:$("#gfsu").value.trim(), n:+$("#gfn").value, viento:$("#gfvi").checked}, t => $("#gfst").textContent = t);
@@ -4315,7 +4315,7 @@ async function incGifHacer(T, st){
   row((x, y) => { bx.strokeStyle = "#d400ff"; bx.lineWidth = 3; bx.strokeRect(x - 6, y - 5, 12, 10); }, "Perímetro del incendio");
   // wind (hourly, Open-Meteo) at the centre of the view
   let viento = null;
-  if (T.viento) try { st("Leyendo el viento (Open-Meteo)…");
+  if (T.viento) try { st("Consultando el viento (Open-Meteo)…");
     const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${c.lat.toFixed(3)}&longitude=${c.lng.toFixed(3)}&hourly=wind_speed_10m,wind_direction_10m&past_days=7&forecast_days=1&timezone=GMT&wind_speed_unit=kmh`);
     const j = await r.json(); viento = j.hourly.time.map((t, i) => [Date.parse(t + "Z"), j.hourly.wind_speed_10m[i], j.hourly.wind_direction_10m[i]]); } catch { viento = null; }
   // frames
@@ -4375,7 +4375,7 @@ async function incImagenHacer(T, salida){
       vectores:[...(D().vectores || []), ...d.vis.filter(({f}) => incQ(f)?.c?.length).map(({f}) => ({c:INC_QCOL, o:.45, w:1.5, f:[{t:"a", g:incQ(f).c.map(r => [r])}]}))]};
     const plan2 = {titulo:plan.titulo, datos, _focos:incFocosDib(v.sel.slice().sort((a, c) => a.ms - c.ms), col).map(p => ({...p, op:.14})), _trazas:plan._trazas, _campo:plan._campo}, k = MI.U * .82;
     const pinta = async (ctx, q) => { const r = await OpExport.drawMap(ctx, {...q, ...fr, k, plan:plan2, urls, base:T.base, respaldo:["topo", "osm", "sat"].map(id => BASES.find(x => x.id === id)), onStep:st, tileEsc:1.9 * T.texto, lim:lim && (on.dep || on.mun || on.ver) ? {data:lim, on, sat} : null});
-      if (T.base && !r.baseOk) throw new Error("no se pudo descargar ningún mapa base. Revise la conexión e intente otra vez.");
+      if (T.base && !r.baseOk) throw new Error("no se pudo descargar ningún mapa base. Revise la conexión e intente de nuevo.");
       ctx.save(); ctx.beginPath(); ctx.rect(q.x, q.y, q.w, q.h); ctx.clip(); ctx.textBaseline = "middle";
       for (const {f, i} of d.vis) { const g = incBounds(f), X = q.x + q.w / 2 + (mx(g.getCenter().lng) - fr.cx) / fr.mpp, Y = q.y + q.h / 2 - (my(g.getNorth()) - fr.cy) / fr.mpp - 13 * k; ctx.font = `700 ${11.5 * k}px Arial,Helvetica,sans-serif`;
         const varios = d.vis.length > 1, tw = ctx.measureText(f.n).width, an = tw + (varios ? 30 : 14) * k, x0 = Math.min(Math.max(X - an / 2, q.x + 4 * k), q.x + q.w - an - 4 * k), y0 = Math.max(Y, q.y + 14 * k);
@@ -4402,7 +4402,7 @@ function legendItems(){
   return [...(SIM?.convenciones || []), ...D().capas.filter(c => c.visible !== false).map(c => ({c:"#8a9a6a", f:.8, n:`Ortomosaico: ${c.nombre} (${(c.gsd * 100).toFixed(0)} cm/px)`})),
     ...D().vectores.filter(v => v.visible !== false).map(v => v.f.every(f => f.t === "l") ? {line:true, c:v.c, w:v.w, n:v.n} : {c:v.c, f:v.o ?? .2, n:v.n}),
     ...used.map(c => c.g === "point" ? {sym:opSymbol(c, 30), n:c.n} : c.g === "rings" ? {sym:rings, n:c.n} : c.g === "line" || c.g === "free" ? {line:true, c:c.c, w:c.w, d:c.d, n:c.n} : {c:c.c, f:c.f, d:c.d, n:c.n}),
-    ...(D().fotos.some(f => f.lat != null) ? [{sym:cam, n:"Foto (el cono indica hacia dónde mira)"}] : []),
+    ...(D().fotos.some(f => f.lat != null) ? [{sym:cam, n:"Foto (el cono indica la dirección de la toma)"}] : []),
     ...campoTipos().filter(t => t !== "ubicacion").map(t => ({sym:campoSymbol(t, 30), n:OP_CAMPO[t].n + " (aporte de campo)"})),
     ...[...trazas].filter(([id, p]) => !trazaOcultas.has(id) && p.length > 1).map(([id, p]) => ({line:true, c:trkColor(id), w:3, n:`Recorrido: ${persona(id).autor || "Integrante"} (${hhmm(p[0].t)}–${hhmm(p.at(-1).t)})`}))];
 }
@@ -4413,24 +4413,24 @@ function sciForPdf(){
 }
 $("#dlbtn").onclick = () => {
   dialog("⬇ Mapa para el terreno", `
-    <div class="small muted" style="margin-bottom:10px">Se exporta lo que se ve ahora en el mapa (acerque o aleje antes). Para ver su ubicación GPS sin señal, ábralo en <b>QField</b> (gratis, iPhone y Android) o en QGIS.</div>
+    <div class="small muted" style="margin-bottom:10px">Se exporta la vista actual del mapa (acerque o aleje antes). Para ver su ubicación GPS sin conexión, ábralo en <b>QField</b> (gratis, iPhone y Android) o en QGIS.</div>
     <h4 style="margin:0 0 4px">GeoPDF</h4>
     <div class="small muted">Página 1: mapa situacional georreferenciado con convenciones SCI. Página 2: Formulario SCI 201.</div>
     <div style="display:flex;gap:6px;align-items:center;margin:8px 0 14px;flex-wrap:wrap"><select id="xsize"><option value="A4">A4 horizontal</option><option value="carta">Carta horizontal</option><option value="A3">A3 horizontal</option></select><button class="btn red" type="button" id="xpdf">⬇ GeoPDF</button></div>
     <h4 style="margin:0 0 4px">GeoTIFF</h4>
-    <div class="small muted">Imagen georreferenciada del mapa con todo lo dibujado. La abren QField, QGIS, ArcGIS y Global Mapper.</div>
+    <div class="small muted">Imagen georreferenciada del mapa con todo lo dibujado. Compatible con QField, QGIS, ArcGIS y Global Mapper.</div>
     <div style="margin:8px 0 14px"><button class="btn" type="button" id="xtif">⬇ GeoTIFF</button></div>
     <h4 style="margin:0 0 4px">Zonas y puntos</h4>
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button class="btn sm" type="button" id="xkml2">⬇ KML (Google Earth)</button><button class="btn sm" type="button" id="xgeo2">⬇ GeoJSON</button></div>
-    ${!EMBED && !canEdit ? `<h4 style="margin:14px 0 4px">Este enlace sin señal</h4><div class="small muted">Guarda en este celular el ortomosaico, las fotos y el plan, para abrir este mismo enlace en el terreno sin datos (el mapa base solo donde ya lo haya visto).</div>
-      <div style="margin-top:8px"><button class="btn" type="button" id="xoff">💾 Guardar para usar sin señal</button></div>` : ""}
+    ${!EMBED && !canEdit ? `<h4 style="margin:14px 0 4px">Este enlace sin conexión</h4><div class="small muted">Guarda en este celular el ortomosaico, las fotos y el plan, para abrir este mismo enlace en el terreno sin datos (el mapa base solo en las zonas ya consultadas).</div>
+      <div style="margin-top:8px"><button class="btn" type="button" id="xoff">💾 Guardar para usar sin conexión</button></div>` : ""}
     <div id="xst" class="small" style="margin-top:10px"></div>`, [["Cerrar"]]);
   const st = m => $("#xst").textContent = m, base = baseImg(D().base);
   const run = async (btn, fn) => { btn.disabled = true; try { await fn(); } catch (e) { st("⚠️ " + e.message); console.error(e); } btn.disabled = false; };
   $("#xpdf").onclick = ev => run(ev.target, async () => {
     const r = await OpExport.geopdf({map, plan, urls, base, size:$("#xsize").value, legend:legendItems(), sci:sciForPdf(), onStep:st});
     download(r.blob, fname("pdf").replace(/\.pdf$/, "-geopdf.pdf"));
-    st(`Listo: ${OpUtil.fmtMB(r.blob.size)}.${r.base.baseFail && base?.tpl ? ` ${r.base.baseFail} partes del mapa base no se pudieron bajar.` : ""}`); });
+    st(`Listo: ${OpUtil.fmtMB(r.blob.size)}.${r.base.baseFail && base?.tpl ? ` ${r.base.baseFail} partes del mapa base no se pudieron descargar.` : ""}`); });
   $("#xtif").onclick = ev => run(ev.target, async () => {
     const r = await OpExport.geotiff({map, plan, urls, base, onStep:st});
     download(r.blob, fname("tif")); st(`Listo: ${OpUtil.fmtMB(r.blob.size)}.`); });
@@ -4440,7 +4440,7 @@ $("#dlbtn").onclick = () => {
     if (!navigator.serviceWorker?.controller) { await navigator.serviceWorker?.register("sw-operativo.js", {scope:"./operativo.html"}); st("Preparando… vuelva a tocar el botón en unos segundos."); return; }
     const list = [location.href, ...Object.values(urls)]; let n = 0;
     for (const u of list) { try { await fetch(u, {cache:"reload"}); } catch {} st(`Guardando ${++n} de ${list.length}…`); }
-    st(`Listo: guardado en este celular. Sin señal, abra este mismo enlace y toque 📍.`); }));
+    st(`Listo: guardado en este celular. Cuando no tenga conexión, abra este mismo enlace y toque 📍.`); }));
 };
 
 // ---------- small dialog helper ----------
@@ -4546,11 +4546,11 @@ function evDraw(){
     const propias = fotosDe(null), cerr = evCerr.has(v.id);
     return `<section class="evc${cerr ? " cerr" : ""}" data-evid="${esc(v.id)}" style="--c:${esc(v.color || "#616161")}">
       <div class="evch">${varios ? `<span class="evnum">${n + 1}</span>` : ""}<div class="evn"><b>${esc(v.titulo)}</b>${v.estadoN ? `<span class="evst st-${esc(v.estado)}">${esc(v.estadoN)}</span>` : ""}</div>
-        <button class="btn sm" type="button" data-ev="tg" title="${cerr ? "Mostrar todo" : "Recoger"}">${cerr ? "▸" : "▾"}</button></div>
+        <button class="btn sm" type="button" data-ev="tg" title="${cerr ? "Mostrar todo" : "Contraer"}">${cerr ? "▸" : "▾"}</button></div>
       ${v.tipoN ? `<div class="small muted"><span class="evt">${esc(v.tipoN)}</span>${v.municipio ? " · " + esc(v.municipio) : ""}${v.lugar ? " · " + esc(v.lugar) : ""}<br>${esc(evFecha(v))}${v.registra ? " · " + esc(v.registra) : ""}${v.practica ? " · 🧪 Práctica" : ""}</div>` : ""}
       ${v.aff?.length ? `<div class="evemo">${v.aff.map(a => `<span title="${esc(a.t)}">${a.e}${a.n != null ? `<b>${esc(a.n.toLocaleString("es-CO"))}</b>` : ""}</span>`).join("")}</div>` : ""}
       ${cerr ? "" : `<div class="evcb">
-      ${v.gone ? `<div class="note" style="border-left-color:var(--bad)">Este evento ya no se puede ver (lo borraron o es una práctica solo para el equipo).${v.tipoN ? " Abajo, la última copia guardada." : ""}</div>` : ""}
+      ${v.gone ? `<div class="note" style="border-left-color:var(--bad)">Este evento ya no se puede ver (fue borrado o es una práctica exclusiva del equipo).${v.tipoN ? " Abajo, la última copia guardada." : ""}</div>` : ""}
       ${v.desc ? `<p class="evdesc">${esc(v.desc)}</p>` : ""}
       ${v.imp?.length || v.resp ? `<div class="evimp">${(v.imp || []).map(t => `<span class="evst st-imp">${esc(t)}</span>`).join("")}</div>${v.resp ? `<div class="small">${esc(v.resp)}</div>` : ""}` : ""}
       ${v.noticias?.length ? `<div class="small">📰 ${v.noticias.map(u => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(sitioDe(u))} ↗</a>`).join(" · ")}</div>` : ""}
@@ -4599,7 +4599,7 @@ function evDraw(){
       btn.disabled = true; msg.textContent = "Publicando…";
       try { if (IncStore.user()) await IncStore.addUpdate(v.id, u); else await OpStore.eventoActualizar(TOKEN, v.id, u, LS.get("satTolima.op.nombre"));
         fm.reset(); await evCargar(); }
-      catch (err) { msg.textContent = "No se pudo publicar: " + (/operativo_evento_actualizar/.test(err.message) ? "falta correr supabase/operativos-coordinador.sql en Supabase." : err.message); btn.disabled = false; } };
+      catch (err) { msg.textContent = "No se pudo publicar: " + (/operativo_evento_actualizar/.test(err.message) ? "falta ejecutar supabase/operativos-coordinador.sql en Supabase." : err.message); btn.disabled = false; } };
   });
 }
 // ✥ Mover el evento desde la Planificación (Jack 2026-12-17: p. ej. un incendio cuando llegan focos nuevos de FIRMS):
@@ -4643,7 +4643,7 @@ function evMover(v){
   };
 }
 async function evElegir(){
-  dialog("🚨 Vincular eventos", `<p class="small" style="margin-top:0">Los eventos quedan al lado del plan, uno debajo de otro (Evento 1, 2…), con sus actualizaciones en vivo. También los ve quien abre el enlace del plan.</p>
+  dialog("🚨 Vincular eventos", `<p class="small" style="margin-top:0">Los eventos se muestran al lado del plan, uno debajo de otro (Evento 1, 2…), con sus actualizaciones en vivo. También los ve quien abre el enlace del plan.</p>
     <input id="evq" placeholder="Buscar por nombre, municipio o tipo…" style="width:100%"><label class="small" style="display:flex;gap:6px;align-items:center;margin-top:6px"><input type="checkbox" id="evcer"> Mostrar también los cerrados</label>
     <div class="evlist" id="evl"><div class="muted small">Cargando eventos…</div></div>`, [["Listo"]]);
   let list = [];
@@ -4700,7 +4700,7 @@ function recVivo(e){
   const min = Math.max(0, Math.round((Date.now() - f.t) / 6e4));
   return {...f, min, est:min <= 5 ? "on" : min <= 60 ? "tarde" : "off"};
 }
-const vivoTxt = v => v.perdido ? "Su GPS no está compartiendo ahora" : `${v.est === "on" ? "En vivo" : "Última señal"} ${v.min < 1 ? "ahora" : "hace " + (v.min < 60 ? v.min + " min" : Math.round(v.min / 60) + " h")} · ${v.nombre} (${v.de})`;
+const vivoTxt = v => v.perdido ? "Su GPS no está compartiendo la ubicación en este momento" : `${v.est === "on" ? "En vivo" : "Último reporte"} ${v.min < 1 ? "ahora" : "hace " + (v.min < 60 ? v.min + " min" : Math.round(v.min / 60) + " h")} · ${v.nombre} (${v.de})`;
 const vivoBadge = e => { const v = recVivo(e); return v ? `<i class="vivo ${v.perdido ? "off" : v.est}" title="📡 ${esc(vivoTxt(v))}">📡</i>` : ""; };
 // redraw the map symbols only when some recurso changes state
 function recVivoRefrescar(){
@@ -4716,8 +4716,8 @@ function actChip(){
   const g = LS.get(actKey())?.guardado;
   $("#saved").hidden = false;
   $("#actbtn").innerHTML = `${OFFLINE ? "📴 " : ""}⟳ <span class="hide-s">Actualizar</span>`;
-  $("#actbtn").title = OFFLINE ? `Sin señal: está viendo la copia guardada en este celular${g ? " (" + actHora(g) + ")" : ""}. Toque para intentar traer lo último.` : "Traer lo último que el coordinador puso en el mapa";
-  if (OFFLINE) setSaved(`📴 Sin señal · copia${g ? " de las " + actHora(g) : " guardada"}`, true);
+  $("#actbtn").title = OFFLINE ? `Sin conexión: está viendo la copia guardada en este celular${g ? " (" + actHora(g) + ")" : ""}. Toque para intentar actualizar.` : "Actualizar el mapa con los últimos cambios del coordinador";
+  if (OFFLINE) setSaved(`📴 Sin conexión · copia${g ? " de las " + actHora(g) : " guardada"}`, true);
   else setSaved((COORD ? "👷 Coordinador · " : "") + `Al día ${actHora(actUlt || Date.now())}`);
 }
 function linkRefrescoStart(){
@@ -4735,7 +4735,7 @@ async function linkRefrescar(aMano){
   try {
     if (navigator.onLine === false) throw new Error("sin señal");
     const r = await Promise.race([OpStore.shared(TOKEN), new Promise((_, no) => setTimeout(() => no(new Error("la señal es muy débil")), 12e3))]);
-    if (!r) { aviso("Este enlace ya venció o fue quitado. Pida uno nuevo a la Cruz Roja."); return; }
+    if (!r) { aviso("Este enlace venció o fue desactivado. Solicite uno nuevo a la Cruz Roja."); return; }
     const antes = plan.actualizado, cambio = r.plan.actualizado !== antes || JSON.stringify(r.plan.datos) !== JSON.stringify(plan.datos);
     LS.set(actKey(), {...r, guardado:new Date().toISOString()});
     OFFLINE = false; actUlt = new Date().toISOString(); APORTES = !!r.aportes; COORD = !!r.coordinador;
@@ -4745,17 +4745,17 @@ async function linkRefrescar(aMano){
       const base = D().base; plan = r.plan; const d = D(); d.info ||= {}; d.capas ||= []; d.fotos ||= []; d.elementos ||= []; d.vectores ||= [];
       setTitle(); if (d.base !== base) setBase(d.base || "sat");
       drawOrthos(); drawVectors(); drawElems(); drawFotos(); drawLimites(); panes(); evCargar();
-      toast(aMano ? "Mapa actualizado con lo último del coordinador" : "🧭 El coordinador actualizó el mapa");
+      toast(aMano ? "Mapa actualizado con los últimos cambios del coordinador" : "🧭 El coordinador actualizó el mapa");
     } else if (aMano) toast("Ya tiene lo último ✓");
     campoPoll();
   } catch (e) {
-    OFFLINE = true; if (aMano) toast(`📴 ${e.message === "sin señal" ? "Sin señal" : "No se pudo actualizar (" + e.message + ")"}: sigue con la copia guardada en este celular`);
+    OFFLINE = true; if (aMano) toast(`📴 ${e.message === "sin señal" ? "Sin conexión" : "No se pudo actualizar (" + e.message + ")"}: sigue con la copia guardada en este celular`);
   } finally { actBusy = false; b.classList.remove("on"); actChip(); }
 }
 // 📥 guardar el mapa base de la zona del plan en este celular (los mosaicos quedan en la copia del service worker)
 async function guardarMapa(callado){
   const b = baseVis(D().base) || BASES[0];
-  if (!b.tpl) return aviso("Este mapa base no se puede guardar para usarlo sin señal. Elija otro en Capas.");
+  if (!b.tpl) return aviso("Este mapa base no se puede guardar para usarlo sin conexión. Elija otro en Capas.");
   const bb = L.latLngBounds([]); try { bb.extend(map.getBounds()); } catch {}
   const z0 = Math.max(10, Math.floor(map.getZoom()) - (callado ? 1 : 2)), z1 = Math.min(b.max || 18, callado ? Math.floor(map.getZoom()) + 2 : 18), tope = callado ? 400 : 2500;
   const t2 = (lat, lon, z) => { const n = 2 ** z, r = lat * Math.PI / 180; return [Math.floor((lon + 180) / 360 * n), Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n)]; };
@@ -4763,12 +4763,12 @@ async function guardarMapa(callado){
   for (let z = z0; z <= z1 && urlsT.length < tope; z++) { const [x0, y0] = t2(bb.getNorth(), bb.getWest(), z), [x1, y1] = t2(bb.getSouth(), bb.getEast(), z);
     for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) urlsT.push(b.tpl.replace("{s}", "abc"[(x + y) % 3]).replace("{z}", z).replace("{x}", x).replace("{y}", y)); }
   if (callado) urlsT.length = Math.min(urlsT.length, tope);
-  else if (urlsT.length >= 2500 && !await askBox("La zona es grande: se guardarán 2.500 mosaicos (unos 40 MB). Para menos, acerque el mapa a la zona del operativo. ¿Seguir?", {ok:"Guardar"})) return;
-  let ok = 0, n = 0; const msg = () => callado || toast(`📥 Guardando el mapa sin señal… ${Math.round(n / urlsT.length * 100)} %`);
+  else if (urlsT.length >= 2500 && !await askBox("La zona es grande: se guardarán 2.500 mosaicos (unos 40 MB). Para menos, acerque el mapa a la zona del operativo. ¿Continuar?", {ok:"Guardar"})) return;
+  let ok = 0, n = 0; const msg = () => callado || toast(`📥 Guardando el mapa para uso sin conexión… ${Math.round(n / urlsT.length * 100)} %`);
   const cola = [...urlsT]; msg();
   await Promise.all(Array.from({length:6}, async () => { while (cola.length) { const u = cola.shift();
     try { const r = await fetch(u, {mode:"no-cors"}); if (r.ok || r.type === "opaque") ok++; } catch {} if (++n % 40 === 0) msg(); } }));
-  if (!callado) toast(`📥 Mapa guardado para usar sin señal: ${ok} mosaicos (zoom ${z0} a ${z1}) de esta zona`);
+  if (!callado) toast(`📥 Mapa guardado para uso sin conexión: ${ok} mosaicos (zoom ${z0} a ${z1}) de esta zona`);
 }
 function dialog(title, body, btns){
   $("#dlgt").textContent = title; $("#dlgb").innerHTML = body; $("#dlg").classList.remove("ancho");

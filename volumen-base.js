@@ -6,12 +6,12 @@
 //   corte = lo que está sobre la base · relleno = lo que está debajo (negativo) · volumen = corte + relleno
 const VolBase = (() => {
   const METODOS = {
-    triangulate:{n:"Triangulada", d:"Une con triángulos los puntos que marcó. Para montones con el borde visible, sobre terreno más bien plano."},
+    triangulate:{n:"Triangulada", d:"Une con triángulos los puntos que marcó. Para acumulaciones con el borde visible, sobre terreno relativamente plano."},
     plane:{n:"Plano", d:"El plano que mejor se ajusta a los puntos. Para superficies duras, planas o inclinadas (concreto, vía)."},
     average:{n:"Promedio", d:"Horizontal, a la altura promedio de los puntos. Para terreno casi plano con pequeñas variaciones."},
     custom:{n:"Personalizada", d:"Horizontal, a la altitud que usted escriba."},
-    highest:{n:"Más alta", d:"Horizontal, en el punto más alto. Para saber cuánto falta para llenar un hueco o una piscina."},
-    lowest:{n:"Más baja", d:"Horizontal, en el punto más bajo. Para montones cuyo borde no se ve, por ejemplo contra un muro."},
+    highest:{n:"Más alta", d:"Horizontal, en el punto más alto. Para calcular cuánto falta para llenar una cavidad o una piscina."},
+    lowest:{n:"Más baja", d:"Horizontal, en el punto más bajo. Para acumulaciones cuyo borde no se ve, por ejemplo contra un muro."},
   };
 
   // V: puntos marcados [[x, y, z], …] en metros o en píxeles (x, y) y altura z. Devuelve {fn(x, y) -> altura de la base, nivel}

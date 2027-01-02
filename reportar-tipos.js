@@ -5,7 +5,7 @@
 "use strict";
 const REPORTE_TIPOS = {
   lluvia:{n:"Lluvia", e:"🌧️", c:"#1f6fb2", p:[
-    {k:"fuerza", q:"¿Qué tan duro llueve?", uno:true, o:[["poca", "Poca", "🌦️"], ["media", "Media", "🌧️"], ["dura", "Dura", "⛈️"]]},
+    {k:"fuerza", q:"¿Con qué intensidad llueve?", uno:true, o:[["poca", "Poca", "🌦️"], ["media", "Media", "🌧️"], ["dura", "Dura", "⛈️"]]},
     {k:"extra", q:"¿Hay algo más?", o:[["granizo", "Granizo", "🧊"], ["rayos", "Rayos", "⚡"], ["viento", "Viento fuerte", "💨"], ["calle", "Calles inundadas", "🌊"]]}]},
   creciente:{n:"Río o quebrada crecida", e:"🌊", c:"#0b5c8a", p:[
     {k:"nivel", q:"¿Cómo está el agua?", uno:true, o:[["subiendo", "Subiendo", "📈"], ["alta", "Muy alta", "🌊"], ["desbordada", "Se desbordó", "🚨"]]},

@@ -86,7 +86,7 @@ const LugarOSM = (() => {
         res.innerHTML = filas("Nombres oficiales (IGAC)", ig, 0) + filas("OpenStreetMap", os, ig.length)
           + (esperando ? `<div class="nada">Buscando también en OpenStreetMap…</div>`
             : eO && eI ? `<div class="nada">No se pudo buscar: ${esc(eO.message)}</div>`
-            : !lista.length ? `<div class="nada">No se encontró «${esc(q)}» en el Tolima. Pruebe con otro nombre o agregue el municipio${enMapa ? ", o márquelo en el mapa" : ""}.</div>`
+            : !lista.length ? `<div class="nada">No se encontró «${esc(q)}» en el Tolima. Intente con otro nombre o agregue el municipio${enMapa ? ", o márquelo en el mapa" : ""}.</div>`
             : eO ? `<div class="nada">OpenStreetMap no respondió; estos son los nombres del IGAC.</div>` : "")
           + (enMapa ? `<button type="button" data-mapa><b>📍 Elegir el punto en el mapa</b><small>Si el sitio no aparece en la lista</small></button>` : "");
         res.hidden = false; };

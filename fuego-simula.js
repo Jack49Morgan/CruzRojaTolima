@@ -17,8 +17,8 @@ window.FuegoSimula = (() => {
   const ARBOLES = {h:12, c:.5};   // tree height (m) and cover used to lower the wind inside the forest
   const PASTO = {seco:"Seco (amarillo)", semiseco:"Medio seco", semiverde:"Casi verde", verde:"Verde"};
   // flame length: what crews can do in front of it (NWCG, Hauling Chart)
-  const LLAMA = [[1.2, "#f6c453", "Menos de 1,2 m", "se puede atacar de frente con herramienta manual"], [2.4, "#ee8434", "1,2 a 2,4 m", "muy fuerte para herramienta manual; se necesitan máquinas, carrotanques o aeronaves"],
-    [3.4, "#c9352b", "2,4 a 3,4 m", "difícil de controlar; el ataque de frente casi no sirve"], [Infinity, "#5d1130", "Más de 3,4 m", "no se puede atacar de frente"]];
+  const LLAMA = [[1.2, "#f6c453", "Menos de 1,2 m", "permite ataque directo con herramienta manual"], [2.4, "#ee8434", "1,2 a 2,4 m", "demasiado intenso para herramienta manual; se necesitan máquinas, carrotanques o aeronaves"],
+    [3.4, "#c9352b", "2,4 a 3,4 m", "difícil de controlar; el ataque directo es poco efectivo"], [Infinity, "#5d1130", "Más de 3,4 m", "no permite ataque directo"]];
   const EDAD = [[0, [247, 148, 40]], [2, [222, 92, 32]], [6, [176, 48, 28]], [12, [104, 24, 34]]];   // hours since the fire arrived
 
   let map, S = null;   // S: the open simulation
@@ -100,7 +100,7 @@ window.FuegoSimula = (() => {
     if (S.calc) return; const s = S; if (!s.usaPerim && !s.puntos.length) return msg("Primero marque dónde está el fuego.", true);
     modo(null); parar(); s.calc = true; panel(); msg("Calculando…"); await s.dem; if (S !== s) return;
     try {
-      const p = entrada(); if (!p.ini.length) throw new Error(s.ini0 ? "En ese lugar no hay vegetación que propague el fuego (agua, construcciones, suelo desnudo o una cobertura sin combustible)." : "El fuego quedó por fuera del área calculada.");
+      const p = entrada(); if (!p.ini.length) throw new Error(s.ini0 ? "En ese lugar no hay vegetación que propague el fuego (agua, construcciones, suelo desnudo o una cobertura sin combustible)." : "El fuego quedó fuera del área calculada.");
       const r = await trabajar(p, a => { if (S === s) msg(`Calculando… ${Math.round(a * 100)} %`); }); if (S !== s) return;
       s.res = preparar(r, p); s.min = 0; s.calc = false; barra(); S.mini = chica(); capaImg(); panel(); encuadrar(); edificios(s.res); jugar();
     } catch (e) { if (S !== s) return; s.calc = false; panel(); msg(e.message, true); }
@@ -201,7 +201,7 @@ window.FuegoSimula = (() => {
     // a transparent sheet takes the taps, so that no window of the layers below opens
     if (!map.getPane("fuegotoque")) map.createPane("fuegotoque").style.zIndex = 640;
     const caja = [[S.g.s, S.g.w], [S.g.n, S.g.e]], borde = L.rectangle(caja, {pane:"fuegotoque", color:"#ffd34d", weight:2, fill:false, interactive:false}).addTo(map), hoja = L.rectangle([[-80, -179], [80, 179]], {pane:"fuegotoque", stroke:false, fillOpacity:0, fill:true, bubblingMouseEvents:false}).addTo(map);
-    hoja.on("click", e => { L.DomEvent.stop(e); const p = [e.latlng.lat, e.latlng.lng]; if (celda(...p) < 0) return msg("Ese punto está por fuera del área calculada (recuadro amarillo).", true); if (S.modo === "punto") { S.puntos.push(p); if (chica()) modo(null); } else S.trazo.push(p); marcas(); panel(); });
+    hoja.on("click", e => { L.DomEvent.stop(e); const p = [e.latlng.lat, e.latlng.lng]; if (celda(...p) < 0) return msg("Ese punto está fuera del área calculada (recuadro amarillo).", true); if (S.modo === "punto") { S.puntos.push(p); if (chica()) modo(null); } else S.trazo.push(p); marcas(); panel(); });
     S.quita = () => { hoja.remove(); borde.remove(); c.style.cursor = ""; };
   }
 
@@ -230,35 +230,35 @@ window.FuegoSimula = (() => {
     const viejo = Date.now() - 5 * 3600e3 > Date.parse(R.horas.at(-1).t + ":00Z"), sc = el.scrollTop; el.classList.toggle("min", !!S.mini);
     let res = ""; if (r) {
       const hs = [1, 3, 6, 12].filter(h => h * 60 <= r.dur), F = LLAMA.findIndex(c => r.llama95 < c[0]);
-      res = `<div class="fsres"><b>Si nadie lo combate</b> <span class="sub">(${esc(r.txt)})</span>
+      res = `<div class="fsres"><b>Sin labores de control</b> <span class="sub">(${esc(r.txt)})</span>
         <table><tr><th></th>${hs.map(h => `<th>${h} h</th>`).join("")}</tr><tr><td>Área</td>${hs.map(h => `<td>${haT(area(r, h * 60))}</td>`).join("")}</tr>
         ${S.antes && S.antes !== r ? `<tr class="fsa"><td>Anterior</td>${hs.map(h => `<td>${h * 60 <= S.antes.dur ? haT(area(S.antes, h * 60)) : "—"}</td>`).join("")}</tr>` : ""}
         <tr><td>Edificaciones</td>${hs.map(h => `<td>${r.edif ? nf(r.edif.filter(t => t <= h * 60).length) : r.edifErr ? "sin dato" : "…"}</td>`).join("")}</tr></table>
         ${r.orden.length <= r.ini ? `<div>Con esta humedad el fuego no avanza.</div>` : `<div>Llama de hasta <b>${nf(r.llama95, 1)} m</b> en casi toda el área: ${LLAMA[F][3]}.</div>`}
-        ${r.borde ? `<div class="bad">El fuego llega al borde del área calculada: el tamaño real sería mayor. Pida el análisis con un área más grande.</div>` : ""}
-        ${S.antes === r ? `<div class="sub">Guardado. Cambie algo y vuelva a simular: este queda en línea azul punteada.</div>` : ""}
+        ${r.borde ? `<div class="bad">El fuego llega al borde del área calculada: el tamaño real sería mayor. Solicite el análisis con un área más grande.</div>` : ""}
+        ${S.antes === r ? `<div class="sub">Guardado. Cambie las condiciones y vuelva a simular: este resultado quedará en línea azul punteada.</div>` : ""}
         <div class="vtbtns">${S.antes ? bt("suelta", "Quitar comparación") : bt("guarda", "📌 Guardar para comparar")}</div>
         <div class="vtbtns"><span class="sub">Colores:</span>${bt("ver", "Horas", S.ver === "edad", ' data-v="edad"')}${bt("ver", "Llama", S.ver === "llama", ' data-v="llama"')}
           <label class="sub">Velocidad <select name="vel">${[[10, "lenta"], [30, "normal"], [90, "rápida"]].map(([v, t]) => s(v, S.vel, t)).join("")}</select></label></div>
         <div class="vtleg">${S.ver === "llama" ? LLAMA.map((c, i) => `<span><i style="background:${c[1]}"></i>${c[2]} (${nf(r.clases[i] * 100)} %)</span>`).join("") : `<span><i style="background:#ffd34d"></i>Borde del fuego</span>${[[0, "recién llegó"], [2, "2 h"], [6, "6 h"], [12, "12 h"]].map(([h, t]) => `<span><i style="background:rgb(${color(h).map(Math.round)})"></i>${t}</span>`).join("")}<span>Líneas claras: cada hora</span>`}</div></div>`; }
     if (S.modo && chica()) { el.classList.remove("min"); el.innerHTML = `<div class="sub">${S.modo === "punto" ? "Toque el mapa donde empieza o arde el fuego." : "Toque el mapa punto por punto para trazar la línea."}</div><div class="vtbtns">${bt(S.modo, "✓ Listo", true)}</div><div class="vtmsg sub" role="status"></div>`; return; }
     el.innerHTML = `<div class="vthd"><b>▶ Simular propagación</b><span><button type="button" class="vtx" data-fs="min" aria-label="${S.mini ? "Mostrar más" : "Mostrar menos"}">${S.mini ? "▴" : "▾"}</button> <button type="button" class="vtcerrar" data-fs="x">✕ Cerrar</button></span></div>
-      <div class="fscue">${viejo ? `<div class="vtest">⚠️ El análisis es de ${esc(hT(R.horas[0]))}: vuelva a calcularlo para usar el pronóstico de hoy.</div>` : ""}
+      <div class="fscue">${viejo ? `<div class="vtest">⚠️ El análisis es de ${esc(hT(R.horas[0]))}: vuelva a calcularlo para usar el pronóstico actual.</div>` : ""}
       ${res}
       <div class="fsp"><b>1. ¿Dónde está el fuego?</b><div class="vtbtns">${S.q.perim?.length ? bt("perim", "⬠ Perímetro del incendio", S.usaPerim) : ""}${bt("punto", S.modo === "punto" ? "✓ Listo" : "📍 Tocar en el mapa", S.modo === "punto")}${S.puntos.length ? bt("borra", "🗑️ Borrar puntos") : ""}</div>
         <div class="sub">${S.modo === "punto" ? "Toque el mapa, dentro del recuadro amarillo, donde empieza o arde el fuego." : [S.usaPerim ? "el borde del perímetro" : "", S.puntos.length ? `${S.puntos.length} punto(s)` : ""].filter(Boolean).join(" y ") || "Aún no hay fuego marcado."}</div></div>
       <div class="fsp"><b>2. Condiciones</b><div class="fsg"><label>Empieza <select name="desde">${R.horas.map((h, i) => i < R.horas.length - 1 || !i ? s(i, S.desde, hT(h)) : "").join("")}</select></label>
         <label>Duración <select name="dur">${[3, 6, 12].map(h => s(h, S.dur, `${h} h`)).join("")}</select></label>
         <label>Pasto <select name="pasto">${Object.entries(PASTO).map(([k, t]) => s(k, S.pasto, t)).join("")}</select></label></div>
-        <div class="sub">Mire el pasto en el sitio: es lo que más cambia el resultado. Llovieron ${nf(R.lluvia7, 1)} mm en 7 días; ${R.sin_lluvia} día(s) sin llover.${dura() < S.dur * 60 ? ` El pronóstico alcanza para ${Math.floor(dura() / 60)} h.` : ""}</div></div>
+        <div class="sub">Verifique el estado del pasto en el sitio: es lo que más influye en el resultado. Llovieron ${nf(R.lluvia7, 1)} mm en 7 días; ${R.sin_lluvia} día(s) sin llover.${dura() < S.dur * 60 ? ` El pronóstico alcanza para ${Math.floor(dura() / 60)} h.` : ""}</div></div>
       ${det("w", "¿Y si cambia el viento?", `<label class="fsl">Fuerza <b data-de="fv">${rotulo("fv", S.fv)}</b><input type="range" name="fv" min="50" max="250" step="10" value="${S.fv}"></label><label class="fsl">Dirección <b data-de="giro">${rotulo("giro", S.giro)}</b><input type="range" name="giro" min="-90" max="90" step="15" value="${S.giro}"></label>`)}
-      ${det("l", `🚧 Líneas de control${S.lineas.length ? ` (${S.lineas.length})` : ""}`, `<div class="vtbtns">${bt("linea", S.modo === "linea" ? "✓ Terminar línea" : "✏️ Dibujar línea", S.modo === "linea")}${S.lineas.length ? bt("borral", "🗑️ Borrar líneas") : ""}</div><div class="sub">El fuego no la cruza. Sirve también para ríos, quebradas y vías angostas, que el mapa de cobertura no trae.</div>`)}
+      ${det("l", `🚧 Líneas de control${S.lineas.length ? ` (${S.lineas.length})` : ""}`, `<div class="vtbtns">${bt("linea", S.modo === "linea" ? "✓ Terminar línea" : "✏️ Dibujar línea", S.modo === "linea")}${S.lineas.length ? bt("borral", "🗑️ Borrar líneas") : ""}</div><div class="sub">El fuego no la cruza. Sirve también para ríos, quebradas y vías angostas, que el mapa de cobertura no incluye.</div>`)}
       ${det("c", "🌿 Combustible de cada cobertura", `<div class="fsc">${cobs.map(n => `<label>${esc(n)} <select name="comb" data-c="${esc(n)}">${COMB[n][1].map(c => s(c, S.comb[n], c ? `${c} · ${FuegoModelo.MOD[c][0]}` : "No propaga")).join("")}</select></label>`).join("")}</div>`)}
       <div class="vtbtns"><button type="button" class="btn red redbtn fsya" data-fs="ya"${S.calc ? " disabled" : ""}>${S.calc ? "Calculando…" : r ? "↻ Simular otra vez" : "▶ Simular"}</button></div>
       <div class="vtmsg sub" role="status"></div>
-      ${det("f", "Qué tan confiable es y de dónde sale", `<div class="sub">
-        <p><b>Es una orientación, no un pronóstico oficial.</b> No reemplaza la evaluación en campo ni decide una evacuación. En ${PRUEBA.n} tramos de 12 h de incendios reales del Tolima (Natagaima 2024 y agosto-septiembre de 2026) la mitad de las veces calculó más de ${nf(PRUEBA.veces, 1)} veces el área que se quemó, y ${PRUEBA.x2} de cada 100 quedaron entre la mitad y el doble. Suele dar de más, en parte porque esos incendios sí se combatieron. Los combustibles de partida se escogieron mirando esos mismos incendios.</p>
-        <p><b>No incluye:</b> pavesas que saltan, fuego de copas, el viento que crea el propio incendio ni el trabajo de los bomberos.</p>
+      ${det("f", "Confiabilidad y fuentes", `<div class="sub">
+        <p><b>Es una orientación, no un pronóstico oficial.</b> No reemplaza la evaluación en campo ni debe usarse para decidir una evacuación. En ${PRUEBA.n} tramos de 12 h de incendios reales del Tolima (Natagaima 2024 y agosto-septiembre de 2026) la mitad de las veces calculó más de ${nf(PRUEBA.veces, 1)} veces el área que se quemó, y ${PRUEBA.x2} de cada 100 quedaron entre la mitad y el doble. Suele sobrestimar, en parte porque esos incendios sí se combatieron. Los combustibles de partida se eligieron con base en esos mismos incendios.</p>
+        <p><b>No incluye:</b> pavesas transportadas por el viento, fuego de copas, el viento que crea el propio incendio ni el trabajo de los bomberos.</p>
         <p><b>Modelos:</b> Rothermel (1972) con la guía de Andrews (2018, RMRS-GTR-371); combustibles de Scott y Burgan (2005); viento a la altura de la llama de Andrews (2012); elipse de Anderson (1983); tiempo mínimo de viaje de Finney (2002); humedad del combustible muerto de Simard (1968) y NFDRS; llama de Byram (1959) e interpretación del NWCG.</p>
         <p><b>Datos:</b> viento WindNinja, tiempo de Open-Meteo y cobertura ESA WorldCover 2021${R.cobfina ? " (33 m)" : " (100 m; vuelva a calcular el análisis para usarla a 33 m)"} del análisis; ${esc(S.demTxt || "relieve")}; edificaciones de Google, Microsoft y OpenStreetMap.</p></div>`)}</div>`;
     el.style.maxHeight = Math.max(200, map.getSize().y - el.offsetTop - (S.res ? 86 : 30)) + "px"; el.scrollTop = sc;
@@ -277,7 +277,7 @@ window.FuegoSimula = (() => {
   }
   // line for the legend of the 3D view and of the image
   const leyenda = () => S?.res ? [{sym:`<svg xmlns="http://www.w3.org/2000/svg" width="30" height="22" viewBox="0 0 30 22">${(S.ver === "llama" ? LLAMA.map(c => c[1]) : [0, 2, 6, 12].map(h => `rgb(${color(h).map(Math.round)})`)).map((c, i) => `<rect x="${(i >> 1) * 15}" y="${(i & 1) * 11}" width="15" height="11" fill="${c}"/>`).join("")}</svg>`,
-    n:"Simulación de propagación, si nadie lo combate (Rothermel, orientativa): " + (S.ver === "llama" ? "largo de la llama, " + LLAMA.map(c => c[2]).join(", ") : "horas desde que llega el fuego, de 0 (naranja) a 12 (vino)")}] : [];
+    n:"Simulación de propagación, sin labores de control (Rothermel, orientativa): " + (S.ver === "llama" ? "largo de la llama, " + LLAMA.map(c => c[2]).join(", ") : "horas desde que llega el fuego, de 0 (naranja) a 12 (vino)")}] : [];
 
   return {abrir, cerrar, abierto:() => !!S, hay:() => !!S?.res, ml, soltar3D:() => tres?.quitar(), leyenda, _s:() => S};
 })();

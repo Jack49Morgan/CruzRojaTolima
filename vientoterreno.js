@@ -99,7 +99,7 @@ window.VientoTerreno = (() => {
   async function leer(id, conResultado = true){
     const sb = IncStore.client;
     const {data, error} = await sb.from("viento_terreno").select(conResultado ? "*" : "incidente_id,estado,pedido,corrido,mensaje").eq("incidente_id", id).maybeSingle();
-    if (error) throw new Error(/relation|does not exist|schema cache/i.test(error.message) ? "Falta correr supabase/viento-terreno.sql en Supabase" : error.message);
+    if (error) throw new Error(/relation|does not exist|schema cache/i.test(error.message) ? "Falta ejecutar supabase/viento-terreno.sql en Supabase" : error.message);
     return data;
   }
 
@@ -110,7 +110,7 @@ window.VientoTerreno = (() => {
       pedido_por:IncStore.handle?.() || IncStore.user?.() || null};
     const {error} = await sb.from("viento_terreno").upsert(fila, {onConflict:"incidente_id"});
     if (error) throw new Error(/foreign key/i.test(error.message)
-      ? "Este plan no tiene un evento vinculado. Vincule el evento (🚨) o corra otra vez supabase/viento-terreno.sql en Supabase para calcular sin evento."
+      ? "Este plan no tiene un evento vinculado. Vincule el evento (🚨) o ejecute otra vez supabase/viento-terreno.sql en Supabase para calcular sin evento."
       : error.message);
     // arranque inmediato del Action (si la función y el token están); si no, la revisión de cada 10 min lo toma
     let aviso = "";
@@ -242,7 +242,7 @@ window.VientoTerreno = (() => {
     L.popup({maxWidth:260}).setLatLng(ll).setContent(`<div class="vtpop"><b>🌬 ${esc(horaTxt(H.t))}</b>
       <div>Viento: <b>${H.fv[fk]} km/h</b> desde el ${card(H.fd[fk])} (${H.fd[fk]}°)</div>
       <div>Riesgo de propagación: <b style="color:${RIESGO[cl][1] || "#666"}">${RIESGO[cl][0]}</b></div>
-      <div class="sub">Pendiente ${pend}° · ladera mirando al ${pend < 3 ? "— (plano)" : card(or)} · ${R.elev[k]} m<br>Cobertura: ${esc(cob ? cob[0] : "sin dato")}</div>
+      <div class="sub">Pendiente ${pend}° · ladera orientada al ${pend < 3 ? "— (plano)" : card(or)} · ${R.elev[k]} m<br>Cobertura: ${esc(cob ? cob[0] : "sin dato")}</div>
       ${(() => { const ix = R.cffdrs?.[H.t.slice(0, 10)]; return ix ? `<div class="sub">Sequía profunda (DC): ${valTxt("dc", ix.dc)}<br>Combustible disponible (BUI): ${valTxt("bui", ix.bui)}</div>` : ""; })()}</div>`).openOn(map);
   }
 
@@ -283,7 +283,7 @@ window.VientoTerreno = (() => {
           return; }
         if (b.dataset.vt === "calc") {
           const c = map.getCenter(); actual.ll = actual.centro || [c.lat, c.lng];        // el centro elegido (📍) o el centro del mapa
-          b.disabled = true; setMsg("Enviando el pedido…");
+          b.disabled = true; setMsg("Enviando la solicitud…");
           try { actual.aviso = await pedir(actual.inc, actual.ll, +(el.querySelector("[name=rad]")?.value || 5));
             actual.r = {...(actual.r || {}), estado:"pendiente", pedido:new Date().toISOString(), mensaje:null}; panel(); vigilar(); }
           catch (err) { setMsg("No se pudo pedir: " + err.message, true); b.disabled = false; }
@@ -328,8 +328,8 @@ window.VientoTerreno = (() => {
       ${puede ? `<div class="sub">Se calcula para ${actual.centro ? "el <b>centro elegido</b> (📍)" : "el <b>centro del mapa</b>, o toque 📍 Elegir centro"}.</div>
         <div class="vtbtns"><button type="button" class="btn sm" data-vt="centro" title="Tocar en el mapa el centro del área a analizar">📍 ${actual.centro ? "Centro elegido" : "Elegir centro"}</button><button type="button" class="btn sm red redbtn" data-vt="calc"${r && ["pendiente", "corriendo"].includes(r.estado) ? " disabled" : ""}>${R ? "↻ Volver a calcular" : "Calcular ahora"}</button>
         <label class="sub">Área <select name="rad">${[3, 5, 8].map(k => `<option value="${k}"${(r?.radio_km || 5) == k ? " selected" : ""}>${2 * k}×${2 * k} km</option>`).join("")}</select></label></div>
-        ${r && r.estado === "listo" ? `<div class="sub">Durante 24 h después de pedirlo se recalcula solo cada 3 h con el pronóstico nuevo.</div>` : ""}`
-        : !R ? `<div class="sub">Inicie sesión (equipo) para pedir el cálculo.</div>` : ""}
+        ${r && r.estado === "listo" ? `<div class="sub">Durante las 24 h siguientes a la solicitud se recalcula automáticamente cada 3 h con el pronóstico nuevo.</div>` : ""}`
+        : !R ? `<div class="sub">Inicie sesión (equipo) para solicitar el cálculo.</div>` : ""}
       <div class="vtmsg sub" role="status"></div>`;
   }
 

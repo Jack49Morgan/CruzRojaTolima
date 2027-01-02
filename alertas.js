@@ -33,18 +33,18 @@ async function setLabel(){
 async function render(msg = ""){
   if (!umbrales) umbrales = await fetch("data/umbrales-lluvia.json", {cache:"no-cache"}).then(r => r.json()).catch(() => null);
   const d = umbrales?.defecto || {};
-  const rule = umbrales ? `<p>Avisa cuando una estación del IDEAM en el Tolima acumula
+  const rule = umbrales ? `<p>Se envía un aviso cuando una estación del IDEAM en el Tolima acumula
     ${umbrales.ventanas.filter(h => d[h] != null).map(h => `<b>${d[h]} mm en ${h} h</b>`).join(" o ")}${Object.keys(umbrales.municipios || {}).length + Object.keys(umbrales.estaciones || {}).length ? " (algunos municipios o estaciones tienen su propio umbral)" : ""}.
-    Avisa una vez y vuelve a avisar solo si la lluvia baja y luego supera otra vez el umbral.
-    La alerta llega tan pronto como el IDEAM publica el dato, que a veces tarda una hora o más.</p>` : "";
+    El aviso se envía una vez y se repite solo si la lluvia disminuye y luego supera otra vez el umbral.
+    La alerta llega en cuanto el IDEAM publica el dato, lo que puede tardar una hora o más.</p>` : "";
   let html = rule;
   if (!cfg.url) html += `<p class="err">Las alertas necesitan la conexión a Supabase (incstore.js).</p>`;
-  else if (ios && !standalone) html += `<p><b>En iPhone primero hay que instalar el tablero:</b></p>
+  else if (ios && !standalone) html += `<p><b>En iPhone es necesario instalar primero el tablero:</b></p>
     <ol><li>Abra esta página en <b>Safari</b>.</li><li>Toque <b>Compartir</b> (el cuadro con la flecha hacia arriba).</li>
     <li>Elija <b>Añadir a pantalla de inicio</b> y toque <b>Añadir</b>.</li>
     <li>Abra el tablero desde el nuevo ícono de Cruz Roja Tolima y toque otra vez <b>🔔 Recibir alertas</b>.</li></ol>
-    <p>Necesita iOS 16.4 o más reciente (Ajustes &gt; General &gt; Información).</p>`;
-  else if (!supported) html += `<p class="err">Este navegador no recibe notificaciones. En Android use Chrome; en iPhone, Safari con iOS 16.4 o más reciente.</p>`;
+    <p>Requiere iOS 16.4 o una versión posterior (Ajustes &gt; General &gt; Información).</p>`;
+  else if (!supported) html += `<p class="err">Este navegador no recibe notificaciones. En Android use Chrome; en iPhone, Safari con iOS 16.4 o una versión posterior.</p>`;
   else if (Notification.permission === "denied") html += `<p class="err">Las notificaciones están bloqueadas para este sitio.
     ${ios ? "Actívelas en Ajustes &gt; Notificaciones &gt; Cruz Roja Tolima." : "Permítalas en la configuración del sitio (el candado junto a la dirección)."}</p>`;
   else if (await current()) html += `<p><b>Este celular está recibiendo las alertas.</b></p>
@@ -53,7 +53,7 @@ async function render(msg = ""){
   else html += `<p><button type="button" class="btn new" data-a="on">🔔 Activar alertas en este celular</button></p>
     <p style="color:var(--muted)">El celular le pedirá permiso para mostrar notificaciones. No se guarda su nombre ni su número.</p>`;
   if (msg) html += `<p>${msg}</p>`;
-  html += `<p style="color:var(--muted)">¿Sin smartphone o prefiere mensajes de texto? <a href="sms.html">Inscríbase para recibir alertas por SMS</a>.</p>`;
+  html += `<p style="color:var(--muted)">¿No tiene teléfono inteligente o prefiere mensajes de texto? <a href="sms.html">Inscríbase para recibir alertas por SMS</a>.</p>`;
   body.innerHTML = html;
 }
 

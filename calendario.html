@@ -176,7 +176,7 @@ legend{font-size:12.5px;font-weight:600;color:var(--muted);padding:0 4px}
   <a class="btn" href="index.html">← Tablero</a>
   <button class="btn solid" id="nuevo" type="button" hidden>＋ Actividad</button>
   <button class="btn" id="personasbtn" type="button" hidden>⛑️ Voluntarios</button>
-  <button class="btn" id="horasbtn" type="button" hidden title="Excel con las horas de servicio del mes que está viendo (solo cuentan las actividades terminadas)">📊 Horas del mes</button>
+  <button class="btn" id="horasbtn" type="button" hidden title="Excel con las horas de servicio del mes consultado (solo incluye las actividades terminadas)">📊 Horas del mes</button>
   <button class="btn" id="miperfil" type="button" hidden>👤 Mi perfil</button>
   <button class="btn" id="sesion" type="button">Iniciar sesión</button>
 </header>
@@ -236,10 +236,10 @@ legend{font-size:12.5px;font-weight:600;color:var(--muted);padding:0 4px}
       <label class="f"><span>Día de regreso</span><input name="fecha_regreso" type="date"><span class="fmt" data-fmt="fecha_regreso"></span></label>
       <label class="f"><span>Hora de regreso</span><input name="hora_regreso" type="time"></label>
     </div>
-    <div class="opts"><label><input type="checkbox" id="mismodia"> 🔙 Vuelve el mismo día</label><button class="btn sm" type="button" id="ahora" hidden>🕐 Empieza ahora (fecha y hora de inicio)</button></div>
+    <div class="opts"><label><input type="checkbox" id="mismodia"> 🔙 Vuelve el mismo día</label><button class="btn sm" type="button" id="ahora" hidden>🕐 Comienza ahora (fecha y hora de inicio)</button></div>
     <label class="f"><span>Lugar</span><input name="lugar" maxlength="200" placeholder="Ej. Parque Murillo Toro, Ibagué"></label>
     <fieldset id="funcset" hidden>
-      <legend>🧑‍💼 Funcionario(s) que va(n)</legend>
+      <legend>🧑‍💼 Funcionario(s) asignado(s)</legend>
       <div class="pick"><span class="cpwrap"><input id="funcin" placeholder="Buscar funcionario"></span><button class="btn sm" type="button" id="funcadd">＋ Agregar</button></div>
       <div class="tags" id="funcs"></div>
     </fieldset>
@@ -251,7 +251,7 @@ legend{font-size:12.5px;font-weight:600;color:var(--muted);padding:0 4px}
       <label><input type="radio" name="vis" value="externa"> 🌐 Externa</label><label><input type="radio" name="vis" value="interna"> 🔒 Interna</label></div>
       <small id="vistxt"></small></div>
     <fieldset id="persset">
-      <legend>Personal requerido (solo si se necesita)</legend>
+      <legend>Personal requerido (solo si se requiere)</legend>
       <div class="quick" id="quick"></div>
       <div id="roles"></div>
       <div class="sub" style="margin-top:10px">🚑 Vehículos asignados (puede marcar varios)</div>
@@ -271,7 +271,7 @@ legend{font-size:12.5px;font-weight:600;color:var(--muted);padding:0 4px}
           <label class="btn sm" id="mlbl">Cargar miniatura<input id="mfile" type="file" accept="image/*" hidden></label>
           <button class="btn sm" id="mquitar" type="button" hidden>Quitar foto</button></div>
       </div>
-      <div class="sopbox" style="margin-top:10px"><b>📷 Fotos de soporte</b><small>Fotos de esta actividad (evidencia para informes). Solo las ve el equipo con sesión iniciada.</small>
+      <div class="sopbox" style="margin-top:10px"><b>📷 Fotos de soporte</b><small>Fotos de esta actividad (evidencia para informes). Solo son visibles para el equipo con sesión iniciada.</small>
         <div class="sops" id="soplist"></div>
         <label class="btn sm">📷 Agregar foto de soporte<input id="sfile" type="file" accept="image/*" multiple hidden></label></div>
     </fieldset>
@@ -310,11 +310,11 @@ legend{font-size:12.5px;font-weight:600;color:var(--muted);padding:0 4px}
       <label class="f"><span>Cargo o entidad (opcional)</span><input name="paracargo" maxlength="160"></label></div>
     <label class="f"><span>Ciudad del destinatario</span><input name="paraciudad" maxlength="80"></label>
     <label class="f"><span>Introducción</span><textarea name="intro" rows="5" maxlength="3000"></textarea></label>
-    <label class="f"><span>Desarrollo (un renglón por momento; empiece con la hora, ej. «14:45 Se inició el servicio…»)</span><textarea name="desarrollo" rows="8" maxlength="8000"></textarea></label>
+    <label class="f"><span>Desarrollo (una línea por cada momento; comience con la hora, ej. «14:45 Se inició el servicio…»)</span><textarea name="desarrollo" rows="8" maxlength="8000"></textarea></label>
     <div class="opts"><label><input type="checkbox" name="pacientes"> 🩺 Atención de Pacientes</label></div>
-    <label class="f" id="pacbox" hidden><span>Atención de pacientes (cuántos, qué se atendió, traslados…)</span><textarea name="pacientestxt" rows="5" maxlength="6000" placeholder="Ej. 15:10 Hincha con crisis de ansiedad, valorado y estabilizado en el puesto; no requirió traslado."></textarea></label>
+    <label class="f" id="pacbox" hidden><span>Atención de pacientes (número de pacientes, motivo de atención, traslados…)</span><textarea name="pacientestxt" rows="5" maxlength="6000" placeholder="Ej. 15:10 Hincha con crisis de ansiedad, valorado y estabilizado en el puesto; no requirió traslado."></textarea></label>
     <div class="hint" id="infinc"></div>
-    <div class="f"><span>Firma (sale de su 👤 Mi perfil)</span><div id="inffirma" class="hint" style="margin:0"></div></div>
+    <div class="f"><span>Firma (se toma de su 👤 Mi perfil)</span><div id="inffirma" class="hint" style="margin:0"></div></div>
     <div class="err" id="inferr"></div>
     <div class="acts"><button class="btn" value="cancel" formnovalidate>Cancelar</button><button class="btn red" type="submit" id="infgo">📄 Crear PDF</button></div>
   </form>
@@ -322,7 +322,7 @@ legend{font-size:12.5px;font-weight:600;color:var(--muted);padding:0 4px}
 <dialog id="perfdlg">
   <form id="pfrm" method="dialog">
     <h2>👤 Mi perfil</h2>
-    <p class="small" style="margin:0;color:var(--muted)">Solo usted ve estos datos. Se usan para llenar solos sus datos en el Reporte de salida.</p>
+    <p class="small" style="margin:0;color:var(--muted)">Estos datos solo son visibles para usted. Se usan para completar automáticamente sus datos en el Reporte de salida.</p>
     <label class="f"><span>Correo (cuenta)</span><input id="pcorreo" disabled></label>
     <label class="f"><span>Nombre completo</span><input name="nombre" maxlength="120" autocomplete="name"></label>
     <div class="three">
@@ -340,7 +340,7 @@ legend{font-size:12.5px;font-weight:600;color:var(--muted);padding:0 4px}
       <label class="f"><span>Seccional</span><input name="seccional" maxlength="120" placeholder="CRUZ ROJA COLOMBIANA SECCIONAL TOLIMA"></label>
     </div>
     <label class="f"><span>Cargo (aparece debajo de su firma)</span><textarea name="cargo" rows="3" maxlength="400"></textarea></label>
-    <div><span class="small" style="font-weight:600;color:var(--muted)">✍️ Mi firma digital (se pone sola en el Reporte de salida al pulsar «Firmar»)</span>
+    <div><span class="small" style="font-weight:600;color:var(--muted)">✍️ Mi firma digital (se agrega automáticamente al Reporte de salida al pulsar «Firmar»)</span>
       <canvas id="pfirma" width="600" height="200" style="display:block;width:100%;max-width:420px;aspect-ratio:3/1;border:1px dashed var(--line);border-radius:10px;background:#fff;touch-action:none;margin-top:4px"></canvas>
       <div class="opts" style="margin-top:6px"><label class="btn sm" style="cursor:pointer">📷 Subir imagen de la firma<input type="file" id="pfirmafile" accept="image/*" hidden></label><button class="btn sm" type="button" id="pfirmaborrar">Borrar firma</button></div>
       <span class="small" style="color:var(--muted)">Puede firmar con el dedo en el recuadro o subir una foto de su firma en papel blanco.</span></div>
@@ -447,9 +447,9 @@ const S = {
     if ((await S.modo()) === "local") { const l = local.all().filter(x => x.id !== a.id); l.push(a); local.put(l); return; }
     let r = await sb().from("actividades").upsert(a);
     if (r.error && /interna/.test(r.error.message)) { const {interna, ...b} = a; b.detalles = {...(b.detalles || {}), interna}; r = await sb().from("actividades").upsert(b); }
-    if (r.error && /detalles/.test(r.error.message)) throw new Error("falta correr supabase/calendario-personas.sql en Supabase");
-    if (r.error && /regreso/.test(r.error.message)) throw new Error("falta correr supabase/perfiles.sql en Supabase");
-    if (r.error && /tipo|reporte/.test(r.error.message)) throw new Error("falta correr supabase/calendario-salidas.sql en Supabase");
+    if (r.error && /detalles/.test(r.error.message)) throw new Error("falta ejecutar supabase/calendario-personas.sql en Supabase");
+    if (r.error && /regreso/.test(r.error.message)) throw new Error("falta ejecutar supabase/perfiles.sql en Supabase");
+    if (r.error && /tipo|reporte/.test(r.error.message)) throw new Error("falta ejecutar supabase/calendario-salidas.sql en Supabase");
     ok(r);
   },
   async del(a){
@@ -471,7 +471,7 @@ const S = {
     const ext = (file.name.split(".").pop() || "bin").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 5);
     const ruta = `${id}/${Date.now()}.${ext}`;
     const r = await sb().storage.from("calendario-docs").upload(ruta, file, {contentType:file.type || "application/octet-stream"});
-    if (r.error) throw new Error(/bucket/i.test(r.error.message) ? "falta correr supabase/calendario-personas.sql" : r.error.message);
+    if (r.error) throw new Error(/bucket/i.test(r.error.message) ? "falta ejecutar supabase/calendario-personas.sql" : r.error.message);
     return ruta;
   },
   async docUrl(ruta){ if (ruta.startsWith("data:")) return ruta; return ok(await sb().storage.from("calendario-docs").createSignedUrl(ruta, 3600)).signedUrl; },
@@ -701,8 +701,8 @@ function verTipo(){
   const sec = SECCIONAL.includes(t), fv = $("frm").querySelector("[name=vis][value=externa]");
   fv.disabled = sec; if (sec) $("frm").querySelector("[name=vis][value=interna]").checked = true;
   const vi = $("frm").querySelector("[name=vis]:checked")?.value;
-  $("vistxt").textContent = sec ? "🔒 Las reuniones y salidas siempre son internas: solo las ve el equipo con sesión iniciada."
-    : vi === "interna" ? "🔒 Interna: solo la ve el equipo con sesión iniciada." : "🌐 Externa: la ve cualquiera que abra el calendario, sin iniciar sesión.";
+  $("vistxt").textContent = sec ? "🔒 Las reuniones y salidas siempre son internas: solo son visibles para el equipo con sesión iniciada."
+    : vi === "interna" ? "🔒 Interna: solo es visible para el equipo con sesión iniciada." : "🌐 Externa: es visible para cualquier persona que abra el calendario, sin iniciar sesión.";
   for (const el of document.querySelectorAll("[data-fmt]")) { const v = $("frm").elements[el.dataset.fmt].value; el.textContent = v ? cap(cortaF(v)) + " · " + fechaDM(v) : ""; }
 }
 $("instlist").innerHTML = INST.map(([n]) => `<label><input type="checkbox" value="${esc(n)}">${instBadge(n)} ${esc(n)}</label>`).join("");
@@ -780,7 +780,7 @@ async function ubicarEnMapa(){
 function marcar(ll, mover = true){
   if (pmarca) { pmarca.remove(); pmarca = null; } pnuevo = ll;
   if (ll) { pmarca = L.marker(ll, {draggable:true, icon:L.divIcon({html:"📍", className:"pmk", iconSize:[32, 32], iconAnchor:[16, 30]})}).addTo(pmapa); pmarca.on("dragend", () => { const p = pmarca.getLatLng(); pnuevo = [+p.lat.toFixed(6), +p.lng.toFixed(6)]; }); }
-  $("mapinfo").textContent = ll ? `Punto: ${ll[0].toFixed(5)}, ${ll[1].toFixed(5)} (puede arrastrarlo)` : "Toque el mapa donde es la actividad.";
+  $("mapinfo").textContent = ll ? `Punto: ${ll[0].toFixed(5)}, ${ll[1].toFixed(5)} (puede arrastrarlo)` : "Toque en el mapa el lugar de la actividad.";
 }
 $("mapusar").onclick = async () => {
   $("mapdlg").close(); ponerPunto(pnuevo);
@@ -824,7 +824,7 @@ function verMini(){
   $("mprev").hidden = !src; if (src) $("mprev").src = src; $("mph").hidden = !!src; $("mph").textContent = TIPOS[t]?.[0] || "📅";
   $("mquitar").hidden = !propia; $("mlbl").firstChild.textContent = propia ? "Cambiar foto" : "Cargar miniatura";
   if (t === "futbol" && !propia) { $("mprev").hidden = true; $("mph").hidden = false; $("mph").innerHTML = `${escudo($("eqlocal").value, "") || "⚽"}`; $("mlbl").hidden = true;
-    $("mtxt").textContent = "⚽ Fútbol no necesita miniatura: usa los escudos de los equipos en cada partido."; return; }
+    $("mtxt").textContent = "⚽ Fútbol no requiere miniatura: usa los escudos de los equipos en cada partido."; return; }
   $("mlbl").hidden = false;
   $("mtxt").textContent = fotoNueva ? "Se guardará con esta actividad." : propia ? "Foto propia de esta actividad."
     : rp ? `Actividad repetida: usa la foto de «${rp.titulo}» del ${fechaDM(rp.fecha)}. Puede cargar otra solo para esta.`
@@ -878,7 +878,7 @@ $("frm").onsubmit = async e => {
     a.detalles = det;
     for (const d of [...(edit.detalles?.archivos || []), ...(edit.detalles?.soportes || [])]) if (!docsAsig.some(x => x.ruta === d.ruta) && !sopAsig.some(x => x.ruta === d.ruta)) S.removeDoc(d.ruta);
     for (const k of ["fecha_regreso", "hora_regreso"]) { const v = (k === "fecha_regreso" && $("mismodia").checked ? a.fecha : f.elements[k].value) || null; if (v || a[k]) a[k] = v; }
-    if (a.fecha_regreso && a.fecha_regreso < a.fecha) throw new Error("el día de regreso es antes de la fecha de la actividad");
+    if (a.fecha_regreso && a.fecha_regreso < a.fecha) throw new Error("la fecha de regreso es anterior a la fecha de la actividad");
     const vieja = edit.foto;
     if (fotoNueva) a.foto = await S.upload(a.id, fotoNueva); else if (fotoQuitada) a.foto = null;
     delete a.creado; delete a.creado_por;
@@ -903,7 +903,7 @@ async function reporte(a){
   ReporteSalida.abrir({actividad:a, correo:IncStore.user(), perfil:await Perfil.get(), personas:CalPersonas.lista, placas:vehPlaca,
     guardar: async rep => { const n = {...a, reporte:rep, actualizado:new Date().toISOString()}; delete n.creado; delete n.creado_por; await S.save(n); Object.assign(a, n); pintarLista(); },
     enviar: async body => {
-      if ((await S.modo()) === "local") throw new Error("El envío por correo funciona cuando el calendario está conectado a Supabase. Use «Compartir PDF» mientras tanto.");
+      if ((await S.modo()) === "local") throw new Error("El envío por correo requiere que el calendario esté conectado a Supabase. Mientras tanto, use «Compartir PDF».");
       const {data, error} = await sb().functions.invoke("enviar-reporte", {body});
       if (error) { let m = error.message; try { m = (await error.context.json()).error || m; } catch {} throw new Error(m); }
       return data;
@@ -970,7 +970,7 @@ $("pfrm").onsubmit = async e => {
     const donde = await Perfil.save(datos);
     try { localStorage.setItem(PKEY, JSON.stringify({...Perfil.local(), roles})); } catch {}
     await CalPersonas.guardarMiFicha(datos, IncStore.user(), roles).catch(() => {});
-    $("perfdlg").close(); if (donde === "sinfirma") aviso("Perfil guardado. La firma quedó solo en este dispositivo: falta correr supabase/perfiles-firma.sql."); else if (donde === "local") aviso("Perfil guardado en este dispositivo. Para tenerlo en todos sus dispositivos falta correr supabase/perfiles.sql."); }
+    $("perfdlg").close(); if (donde === "sinfirma") aviso("Perfil guardado. La firma se guardó solo en este dispositivo: falta ejecutar supabase/perfiles-firma.sql."); else if (donde === "local") aviso("Perfil guardado en este dispositivo. Para tenerlo en todos sus dispositivos falta ejecutar supabase/perfiles.sql."); }
   catch (err) { $("perr").textContent = "No se pudo guardar: " + err.message; }
 };
 
@@ -1011,11 +1011,11 @@ async function pdfAct(a, btn){
   // the people and the support photos always go in the PDF; say what will be included
   { const n = CalPersonas.participantes(a).length, ns = (a.detalles?.soportes || []).length;
     $("infinc").innerHTML = `Se incluyen siempre: 👥 <b>${n}</b> ${n === 1 ? "persona" : "personas"} en la tabla del personal${vehDe(a).length ? ` y ${vehDe(a).length === 1 ? "el vehículo" : "los vehículos"}` : ""}, y 📷 <b>${ns}</b> ${ns === 1 ? "foto" : "fotos"} de soporte.`
-      + (ns && !IncStore.user() ? " <b>Ingrese</b> para que salgan las fotos (son privadas)." : "") + (!ns ? " Para agregar fotos: ✏️ Editar → Fotos de soporte." : ""); }
+      + (ns && !IncStore.user() ? " <b>Ingrese</b> para incluir las fotos (son privadas)." : "") + (!ns ? " Para agregar fotos: ✏️ Editar → Fotos de soporte." : ""); }
   // who signs is always the person making the PDF, with the name, cargo and signature of their 👤 Mi perfil (Jack 2026-12-14)
   const firmaNom = (p.nombre || "").trim(), firmaCar = (p.cargo || "").trim() || "Cruz Roja Colombiana Seccional Tolima";
   $("inffirma").innerHTML = firmaNom ? `<b>${esc(firmaNom.toUpperCase())}</b><br>${esc(firmaCar).replace(/\n/g, "<br>")}<br>${p.firma ? "✍️ Con su firma guardada." : "Sin firma guardada: agréguela en 👤 Mi perfil."} Para cambiar nombre o cargo, edite 👤 Mi perfil.`
-    : `<span style="color:#b00">Escriba su nombre en 👤 Mi perfil antes de crear el informe: la firma sale de ahí.</span>`;
+    : `<span style="color:#b00">Escriba su nombre en 👤 Mi perfil antes de crear el informe: la firma se toma de ese perfil.</span>`;
   $("infgo").disabled = !firmaNom;
   $("inferr").textContent = ""; $("infdlg").returnValue = ""; $("infdlg").showModal();
   const ok = await new Promise(r => { f.onsubmit = e => { e.preventDefault(); r(true); }; $("infdlg").addEventListener("close", () => r(false), {once:true}); });
@@ -1171,7 +1171,7 @@ $("hoy").onclick = () => { ver = new Date(); ver.setDate(1); sel = null; pintar(
   for (const [k, card, head] of [["mes", $("grid").closest(".card"), $("grid").closest(".card").querySelector(".cal-h")], ["lista", $("lista").closest(".card"), $("ltit")], ["actuales", $("actuales"), $("actuales").querySelector("h2")]]) {
     if (!card || !head) continue; head.classList.add("phead");
     const b = document.createElement("button"); b.type = "button"; b.className = "plg";
-    const pintar = () => { const on = card.classList.contains("plegado"); b.textContent = on ? "▸" : "▾"; b.title = on ? "Mostrar" : "Recoger"; b.setAttribute("aria-expanded", String(!on)); };
+    const pintar = () => { const on = card.classList.contains("plegado"); b.textContent = on ? "▸" : "▾"; b.title = on ? "Mostrar" : "Contraer"; b.setAttribute("aria-expanded", String(!on)); };
     b.onclick = e => { e.stopPropagation(); card.classList.toggle("plegado"); card.classList.contains("plegado") ? st.add(k) : st.delete(k); try { localStorage.setItem(KEY, JSON.stringify([...st])); } catch {} pintar(); };
     if (st.has(k)) card.classList.add("plegado"); head.append(b); pintar(); } }
 // 📅 aviso de cambios (calaviso.js): tapping a change shows that day and opens the activity
@@ -1188,7 +1188,7 @@ async function sesion(){
   $("optsec").disabled = !u;
   if (u) await CalPersonas.cargar(modo === "nube" ? sb() : null, IncStore.client ? (await sb().auth.getUser().catch(() => null))?.data?.user?.id : null).catch(() => {});
   if (u && !editor) aviso("Su cuenta puede ver el calendario, pero no está autorizada para crear o editar actividades.");
-  else if (editor && modo === "local") aviso("Modo de prueba: falta correr supabase/calendario.sql, así que las actividades se guardan solo en este navegador.");
+  else if (editor && modo === "local") aviso("Modo de prueba: falta ejecutar supabase/calendario.sql, así que las actividades se guardan solo en este navegador.");
   else aviso("");
   pintar();
 }

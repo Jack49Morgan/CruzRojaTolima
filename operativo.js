@@ -25,10 +25,10 @@ const OP_CATS = [
     {k:"caliente", n:"Zona caliente (peligro)", g:"polygon", c:"#d62828", f:.32, desc:"Solo personal con EPP y autorización"},
     {k:"tibia",    n:"Zona tibia (soporte)", g:"polygon", c:"#f4a300", f:.28},
     {k:"fria",     n:"Zona fría (apoyo)", g:"polygon", c:"#2a9d4b", f:.22},
-    {k:"perincendio", n:"Perímetro de incendio", g:"polygon", c:"#d400ff", f:.1, w:4, desc:"Contorno de un incendio (a mano o automático desde los focos VIIRS en Monitoreo de incendios)"},
+    {k:"perincendio", n:"Perímetro de incendio", g:"polygon", c:"#d400ff", f:.1, w:4, desc:"Contorno de un incendio (manual o automático a partir de los focos VIIRS en Monitoreo de incendios)"},
     {k:"afectada", n:"Área afectada", g:"polygon", c:"#8d5524", f:.3},
     {k:"sector",   n:"Sector / división de trabajo", g:"polygon", c:"#1f6fb2", f:.12, d:"6 4", auto:"Sector "},
-    {k:"anillos",  n:"Anillos de seguridad", g:"rings", c:"#d62828", desc:"Un clic en el centro: caliente, tibia y fría a la vez"},
+    {k:"anillos",  n:"Anillos de seguridad", g:"rings", c:"#d62828", desc:"Toque el centro: se crean las zonas caliente, tibia y fría a la vez"},
     {k:"resaltar", n:"Resaltar a mano alzada", g:"free", c:"#ffd60a", w:16, o:.55},
   ]},
   {grupo:"Rutas", items:[
@@ -254,7 +254,7 @@ const OpUtil = (() => {
 
   // Looks at a GeoTIFF without reading the picture: size, projection, where it is.
   const tiffInfo = async file => {
-    if (!window.GeoTIFF) throw new Error("No cargó el lector de GeoTIFF.");
+    if (!window.GeoTIFF) throw new Error("No se pudo cargar el lector de GeoTIFF.");
     const tiff = await GeoTIFF.fromBlob(file), img = await tiff.getImage();
     const gk = img.getGeoKeys() || {};
     let epsg = gk.ProjectedCSTypeGeoKey || gk.GeographicTypeGeoKey;
@@ -268,10 +268,10 @@ const OpUtil = (() => {
       custom = (gk.GTCitationGeoKey || "Transversa de Mercator").replace(/_/g, " ").replace(/\bCMT12\b/, "CTM12");
     }
     if (!def) throw new Error(epsg ? `La proyección EPSG:${epsg} no está en la lista. Exporte el ortomosaico en UTM, WGS84 o MAGNA-SIRGAS.`
-      : "El archivo no dice en qué proyección está (le falta la georreferencia). Exporte el GeoTIFF desde ODM/DJI Terra con su sistema de coordenadas.");
+      : "El archivo no indica su proyección (falta la georreferencia). Exporte el GeoTIFF desde ODM/DJI Terra con su sistema de coordenadas.");
     const fd = img.getFileDirectory();
     if (fd.ModelTransformation && (fd.ModelTransformation[1] || fd.ModelTransformation[4]))
-      throw new Error("Este GeoTIFF está rotado; expórtelo norte arriba (sin rotación).");
+      throw new Error("Este GeoTIFF está rotado; expórtelo con el norte hacia arriba (sin rotación).");
     const W = img.getWidth(), H = img.getHeight(), [x0, y0, x1, y1] = img.getBoundingBox(), [rx] = img.getResolution();
     const P = proj4(def, "EPSG:4326");
     // edges sampled so the box in lat/lon holds the whole picture even when the projection curves it

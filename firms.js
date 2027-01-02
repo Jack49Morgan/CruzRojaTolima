@@ -241,7 +241,7 @@
       const gh = data.fuentes?.goes_hasta ? Date.parse(data.fuentes.goes_hasta) : null;
       sum.innerHTML += `<br>${FAM.filter(([k]) => st.fams[k]).map(([k]) => `${k}: <b>${by[k] || 0}</b>${k === "GOES" && gDet > (by.GOES || 0) ? ` ${by.GOES === 1 ? "píxel" : "píxeles"} (${gDet} detecciones)` : ""}`).join(" · ")}`
         + estado(data, gh)
-        + (st.fams.GOES && !by.GOES ? `<br><span class="sub">GOES-19 revisa cada 10 minutos, pero solo ve fuegos grandes o muy calientes (píxel de 2 km); con lluvia y quemas pequeñas es normal que no marque nada.</span>` : "");
+        + (st.fams.GOES && !by.GOES ? `<br><span class="sub">GOES-19 revisa cada 10 minutos, pero solo detecta fuegos grandes o muy calientes (píxel de 2 km); con lluvia o quemas pequeñas es normal que no registre focos.</span>` : "");
     }
     // how fresh the data is: copy made by the GitHub Action (focos.json) and the direct reading from FIRMS
     function estado(d, gh){

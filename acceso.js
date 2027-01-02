@@ -18,7 +18,7 @@ html.acc-no body *{pointer-events:none!important}
 #acceso header a{display:inline-flex;align-items:center;flex:none;min-height:40px;padding:0 12px;border:1px solid #ffffff8c;border-radius:8px;background:#ffffff26;color:#fff;font-weight:600;text-decoration:none}#acceso button{font:inherit;font-weight:600;background:#c8102e;color:#fff;border:0;border-radius:8px;padding:9px 16px;cursor:pointer}`;
   document.head.append(css); raiz.classList.add("acc-no");
   const caja = document.createElement("div"); caja.id = "acceso";   // outside <body>, so the page behind can stay invisible
-  caja.innerHTML = `<header><a href="index.html">← Tablero</a><h1></h1></header><div><div data-c>Revisando su cuenta…</div></div>`;
+  caja.innerHTML = `<header><a href="index.html">← Tablero</a><h1></h1></header><div><div data-c>Verificando su cuenta…</div></div>`;
   caja.querySelector("h1").textContent = nombre; raiz.append(caja);
   const c = caja.querySelector("[data-c]"), trae = src => new Promise((ok, no) => { const s = document.createElement("script"); s.src = src; s.onload = ok;
     s.onerror = () => no(new Error("sin conexión")); document.head.append(s); });
@@ -32,8 +32,8 @@ html.acc-no body *{pointer-events:none!important}
       if (!IncStore.remote) throw new Error("sin conexión");
       if (!IncStore.user()) return incLoginBox(c, () => location.reload(), "Esta página está en prueba. Inicie sesión con una cuenta que tenga el permiso.");
       if (await IncStore.puede(pagina)) return abre();
-      c.textContent = "Esta página está en prueba y su cuenta no tiene acceso. El administrador principal lo da en 🔑 Permisos.";
-    } catch { c.innerHTML = `<p>No se pudo revisar su cuenta. Esta página necesita internet.</p><p style="margin-top:12px"><button type="button">Intentar otra vez</button></p>`;
+      c.textContent = "Esta página está en prueba y su cuenta no tiene acceso. El administrador principal lo asigna en 🔑 Permisos.";
+    } catch { c.innerHTML = `<p>No se pudo verificar su cuenta. Esta página requiere conexión a internet.</p><p style="margin-top:12px"><button type="button">Intentar de nuevo</button></p>`;
       c.querySelector("button").onclick = () => location.reload(); }
   };
   revisa();
