@@ -59,6 +59,20 @@
    ]
   },
   {
+   "id": "manta", "vista": [-80.765, -0.985, -80.705, -0.937], "n": "Manta", "menorDetalle": true, "pais": "Ecuador", "lo": -80.72, "la": -0.955,
+   "fuente": {"credito": "Contiene datos modificados de Copernicus Sentinel (2026)", "licencia": "uso libre con atribución", "catalogo": "https://planetarycomputer.microsoft.com/dataset/sentinel-2-l2a", "catalogoN": "catálogo de Sentinel-2"},
+   "que": "En la madrugada del 18 de diciembre se desbordaron los ríos Burro y Manta. La imagen posterior se tomó al día siguiente. Planet no publicó imágenes de esta ciudad: se usan las del satélite Sentinel-2, de menor detalle.",
+   "inamhi": [-0.95, -80.72], "red": "INAMHI",
+   "lluvia": [
+    {"e": "Manta, aeropuerto", "p": "17 y 18/12/2026, preliminar", "v": 161.6, "n": "Primicias", "u": "https://www.primicias.ec/sociedad/lluvias-2026-eclipsan-registro-nino-1982-cinco-estaciones-claves-costa-ecuador-139912/"}
+   ],
+   "hechos": [
+    {"f": "2026-12-25", "t": "Nuevas lluvias inundan el sector Miraflores y el paso deprimido de la avenida 4 de Noviembre.", "n": "El Diario", "u": "https://www.eldiario.ec/manta/manta-recibe-navidad-bajo-fuertes-lluvias-y-nuevas-inundaciones-25122026/"},
+    {"f": "2026-12-20", "t": "Balance de la Secretaría Nacional de Gestión de Riesgos para Manta: 19.764 personas afectadas y 3 fallecidas.", "n": "Infobae", "u": "https://www.infobae.com/america/america-latina/2026/12/21/casi-20000-afectados-en-manta-y-una-ciudad-sepultada-por-el-lodo-el-nino-profundiza-la-emergencia-en-ecuador/"},
+    {"f": "2026-12-19", "t": "El COE cantonal cuenta 54 barrios inundados y 3.133 viviendas con daños. Varias viviendas seguían inundadas ese día.", "n": "El Universo", "u": "https://www.eluniverso.com/comunidad/ecuador/manta-despues-de-las-inundaciones-casas-destruidas-y-barrios-afectados-nota/"}
+   ]
+  },
+  {
    "id": "guayaquil", "n": "Guayaquil", "pais": "Ecuador", "lo": -79.885, "la": -2.19,
    "que": "La ciudad recibió 551,6 mm de lluvia en octubre y 548,4 mm en noviembre; lo normal es 5,9 y 22,2 mm. La imagen posterior se tomó cinco días después de las inundaciones del 16 de diciembre.",
    "inamhi": [-2.19, -79.89], "red": "INAMHI",

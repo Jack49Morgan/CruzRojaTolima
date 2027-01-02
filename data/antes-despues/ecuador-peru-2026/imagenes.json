@@ -216,6 +216,47 @@
      "mejor": true
     }
    ]
+  },
+  "manta": {
+   "antes": {
+    "dir": "manta-2026-06-27",
+    "f": "2026-06-27",
+    "id": "20260627_sentinel2",
+    "sat": "Sentinel-2",
+    "m": 10,
+    "z": [
+     11,
+     14
+    ],
+    "caja": [
+     -80.77,
+     -1.0,
+     -80.67,
+     -0.9
+    ],
+    "nota": "La imagen anterior es de la época seca: parte del cambio de color de la vegetación se debe a las lluvias y no a la inundación."
+   },
+   "despues": [
+    {
+     "dir": "manta-2026-12-19",
+     "f": "2026-12-19",
+     "id": "20261219_sentinel2",
+     "sat": "Sentinel-2",
+     "m": 10,
+     "z": [
+      11,
+      14
+     ],
+     "caja": [
+      -80.77,
+      -1.0,
+      -80.67,
+      -0.9
+     ],
+     "nota": "Imagen del día siguiente a la inundación. Se observan zonas de color café a lo largo del río, desde el suroccidente hasta el centro, y una mancha de sedimentos en el mar. Con 10 m de detalle no se distinguen calles ni viviendas inundadas. Hay nubes al sur y al oriente.",
+     "mejor": true
+    }
+   ]
   }
  }
 }

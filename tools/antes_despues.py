@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Images of the before-and-after cases of Situación Colombia / América Latina (antes-despues.js).
 
-Downloads the true-colour scenes of Planet's open disaster catalogue (CC BY-NC 4.0, © Planet Labs PBC) and cuts them into
-512 px WebP tiles, so that the phone only downloads what is on the screen.
+Downloads the true-colour scenes of Planet's open disaster catalogue (CC BY-NC 4.0, © Planet Labs PBC) and, for places that Planet
+did not photograph (Manta), Copernicus Sentinel-2 (10 m, from Microsoft Planetary Computer), and cuts them into 512 px WebP tiles, so
+that the phone only downloads what is on the screen.
 
     pip install rasterio pillow numpy
     python3 tools/antes_despues.py <cache dir> [place ...]
@@ -10,7 +11,7 @@ Downloads the true-colour scenes of Planet's open disaster catalogue (CC BY-NC 4
 Needs about 6 GB free in the cache dir. Writes data/antes-despues/<case>/<place>-<date>/{z}/{x}/{y}.webp and imagenes.json.
 Changes made to the scenes: brightness, contrast and saturation (SkySat and Pelican come out dark or hazy) and, for a scene published without ground
 control, a whole-image shift measured against another image of the same place. Nothing is drawn, filled in or sharpened."""
-import json, math, os, shutil, subprocess, sys
+import json, math, os, shutil, subprocess, sys, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np, rasterio
 from PIL import Image
@@ -21,7 +22,7 @@ from rasterio.vrt import WarpedVRT
 CASO = "ecuador-peru-2026"
 RAIZ = "https://data.source.coop/planet/disasterdata/ecuador-peru-coast-floods-2026-11/"
 DEST = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "antes-despues", CASO)
-PS, SS, PE = ("PlanetScope", 3, 15), ("SkySat", .8, 16), ("Pelican", .6, 16)   # name, detail in metres (published gsd, rounded), last zoom
+PS, SS, PE = ("PlanetScope", 3, 15), ("SkySat", .8, 16), ("Pelican", .6, 16); S2 = ("Sentinel-2", 10, 14)   # name, detail in metres (published gsd, rounded), last zoom
 SECA = "La imagen anterior es de la época seca: parte del cambio de color de la vegetación se debe a las lluvias y no a la inundación."
 # place: box, [(folder, scene, sensor, best?, note, fix position against the scene number n)]; the first one is the "before"
 LUGARES = {
@@ -40,13 +41,35 @@ LUGARES = {
     "guayaquil": ([-79.97, -2.238, -79.892, -2.155], [
         ("pre-event/planetscope-2026-06-15", "20260615_161752_45_252b", PS, 0, None, None),
         ("post-event/pelican-2026-12-21", "20261221_165550_58_3009", PE, 1, "En esta imagen, tomada cinco días después, no se observan calles inundadas. Sirve como registro del estado de la ciudad ese día.", None)]),
+    "manta": ([-80.77, -1.0, -80.67, -.9], [
+        ("", "20260627_sentinel2", S2, 0, SECA, None),
+        ("", "20261219_sentinel2", S2, 1, "Imagen del día siguiente a la inundación. Se observan zonas de color café a lo largo del río, desde el suroccidente hasta el centro, y una mancha de sedimentos en el mar. Con 10 m de detalle no se distinguen calles ni viviendas inundadas. Hay nubes al sur y al oriente.", None)]),
 }
 LADO, RM = 512, 20037508.342789244
 merc = lambda lo, la: (lo * RM / 180, math.log(math.tan((90 + la) * math.pi / 360)) * RM / math.pi)
 
 
-def traer(cache, carpeta, ident):
+def sentinel(f, fecha, ll):
+    """The true-colour Sentinel-2 image of one day over a box, joining the scenes that the box touches."""
+    pc = "https://planetarycomputer.microsoft.com/api/"; d = f"{fecha[:4]}-{fecha[4:6]}-{fecha[6:8]}"; o = None; (x0, y0), (x1, y1) = merc(*ll[:2]), merc(*ll[2:]); w, h = round((x1 - x0) / 10), round((y1 - y0) / 10)
+    def pide(u, q=None):
+        with urllib.request.urlopen(urllib.request.Request(u, q and json.dumps(q).encode(), {"Content-Type": "application/json"}), timeout=120) as r:
+            return r.read()
+    for it in json.loads(pide(pc + "stac/v1/search", {"collections": ["sentinel-2-l2a"], "bbox": ll, "datetime": f"{d}T00:00:00Z/{d}T23:59:59Z", "limit": 20}))["features"]:
+        b = pide(f"{pc}data/v1/item/bbox/{','.join(map(str, ll))}/{w}x{h}.tif?collection=sentinel-2-l2a&item={it['id']}&assets=visual&asset_bidx=visual%7C1,2,3&nodata=0&dst_crs=epsg:3857")
+        with rasterio.MemoryFile(b) as m, m.open() as s:
+            a, p = s.read(), s.profile
+        o = a if o is None else np.where(o[3] > 127, o, a)
+    with rasterio.open(f, "w", driver="GTiff", width=w, height=h, count=4, dtype="uint8", crs=p["crs"], transform=p["transform"], photometric="RGB", alpha="YES") as s:
+        s.write(o)
+
+
+def traer(cache, carpeta, ident, ll):
     f = os.path.join(cache, ident + ".tif")
+    if not carpeta:
+        if not os.path.exists(f):
+            sentinel(f, ident, ll)
+        return f
     if not os.path.exists(f):
         subprocess.run(["curl", "-sSfL", "--retry", "4", "-C", "-", "-o", f + ".part", f"{RAIZ}{carpeta}/items/{ident}/{ident}_visual.tif"], check=True)
         os.replace(f + ".part", f)
@@ -103,10 +126,10 @@ def main(cache, pedidos):
     o = json.load(open(ind)) if os.path.exists(ind) else {"v": "1", "lugares": {}}
     for k in pedidos or LUGARES:
         ll, l = LUGARES[k]; (x0, y0), (x1, y1) = merc(*ll[:2]), merc(*ll[2:]); caja = (x0, y0, x1, y1); m = 6; w, h = int((x1 - x0) / m), int((y1 - y0) / m); ims = []
-        fs = [traer(cache, c, i) for c, i, *_ in l]; vista = [leer(f, caja, w, h) for f in fs]
+        fs = [traer(cache, c, i, ll) for c, i, *_ in l]; vista = [leer(f, caja, w, h) for f in fs]
         for n, ((_, ident, (sat, det, zmax), mejor, nota, con), f) in enumerate(zip(l, fs)):
             fecha = f"{ident[:4]}-{ident[4:6]}-{ident[6:8]}"; mide, q = corrimiento(vista[con or 0], vista[n], m) if n else ((0, 0), 0); mueve = mide if con is not None else (0, 0)
-            d = f"{k}-{fecha}"; zs = [12, zmax]; teselas(f, os.path.join(DEST, d), caja, zs, None if sat == "PlanetScope" else niveles(vista[n]), mueve, .65 if sat == "Pelican" else 1)
+            d = f"{k}-{fecha}"; zs = [11 if sat == "Sentinel-2" else 12, zmax]; teselas(f, os.path.join(DEST, d), caja, zs, None if sat in ("PlanetScope", "Sentinel-2") else niveles(vista[n]), mueve, .65 if sat == "Pelican" else 1)
             print(k, fecha, sat, "measured shift, m", mide, "clarity", round(q, 1), "applied" if any(mueve) else "", flush=True)
             ims.append({"dir": d, "f": fecha, "id": ident, "sat": sat, "m": det, "z": zs, "caja": ll, **({"nota": nota} if nota else {}), **({"mejor": True} if mejor else {})})
         o["lugares"][k] = {"antes": ims[0], "despues": ims[1:]}
