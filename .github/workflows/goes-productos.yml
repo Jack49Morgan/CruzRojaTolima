@@ -8,6 +8,7 @@ name: Productos GOES-19 (topes, altura de nube, fase, agua precipitable, CAPE, r
 # The same loop copies IDEAM's radar pictures (tools/radar_ideam.py, folder radar/, 24 h) and adds up NOAA's rain in the three parts
 # of each cuenca (tools/lluvia_cuencas.py, folder cuencas/, one file per month; the closed months are in data/lluvia-cuencas).
 # It also copies Google DeepMind's satellite rain PARDIG over the Tolima (tools/pardig.py: pardig.json and pardig.png, 58 h, new every 6 h).
+# And rain and clouds of the last 7 days from Central America to the Amazon (tools/region_semana.py), on its own branch "region-datos".
 # And the landslide levels: rain of the last 10 days (tools/lluvia_diaria.py, folder lluvia-dias/) and deslizamientos.json (tools/deslizamientos.py).
 #
 # GitHub's own schedule fires about twice a day here, so each run stays alive for about 5 h 40 min and then starts the
@@ -26,6 +27,7 @@ on:
       - tools/lluvia_cuencas.py
       - tools/radar_ideam.py
       - tools/pardig.py
+      - tools/region_semana.py
       - tools/lluvia_diaria.py
       - tools/deslizamientos.py
       - data/deslizamientos/umbrales.json
@@ -56,6 +58,8 @@ jobs:
             mkdir -p "$W" && git archive FETCH_HEAD | tar -x -C "$W"
           fi
           mkdir -p "$W"
+          R="$RUNNER_TEMP/region"; mkdir -p "$R"
+          if git fetch --depth=1 origin region-datos 2>/dev/null; then git archive FETCH_HEAD | tar -x -C "$R"; fi
           END=$(( $(date +%s) + 340*60 ))
           while [ "$(date +%s)" -lt "$END" ]; do
             if python3 tools/goes_productos.py live "$W" > "$RUNNER_TEMP/log.txt" 2>&1; then
@@ -73,6 +77,15 @@ jobs:
                 && git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" goes-datos ) && echo "  publicado $(date -u +%T)"
             else
               echo "Falló la lectura $(date -u +%T)"; tail -5 "$RUNNER_TEMP/log.txt"
+            fi
+            # the 7 days of the region (Visor de lluvia 3D, "Región, 7 días"): published only when there is something new
+            ANTES=$(md5sum "$R/region.json" 2>/dev/null || true)
+            timeout 280 python3 tools/region_semana.py "$R" "$RUNNER_TEMP/region-tmp" 2>&1 | tail -3 || true
+            if [ "$(md5sum "$R/region.json" 2>/dev/null || true)" != "$ANTES" ]; then
+              ( cd "$R" && rm -rf .git && git init -q -b region-datos \
+                && git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" add -A \
+                && git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Región, 7 días $(date -u +%FT%RZ)" \
+                && git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" region-datos ) && echo "  región publicada $(date -u +%T)"
             fi
             sleep 300
           done

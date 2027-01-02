@@ -708,6 +708,8 @@ async function actualizar(){ const b = $("#act"); if (b.disabled) return; b.disa
   // 📤 map and video of a situation to share (lluvia-compartir.js)
   const comp = window.visorCompartir = LluviaCompartir.crear({m, S, lim, esc, num, mmT, hora, dia, rio, enGeo, munEn, veredas, periodo, nivelA, alerta, colorN, oficial, oficialPunto, lienzo, porClases, ACUM, munCel, cual, wrfH, wrfN, wrfS, wrfV, grabar, recorte:() => indice(true), ligero:LIGERO, suave:() => Reinicio.suave, idx:() => idx, sumas:() => sumas, W:() => W, celW:wrfCelda, ahora:ahoraVe, dice:t => { aviso(t); setTimeout(() => avisoNubes(), 6000); },
     medidas:h => { const t = ahoraVe(); return (est || []).map(s => ({...s, q:medida(s, h, t)})).filter(s => s.q && enTol(s.lon, s.lat)); }}); $("#lcomp").onclick = () => { reproducir(false); comp.abrir(); };
+  // 🌎 the last 7 days over the whole region, animated (region-semana.js)
+  $("#breg").onclick = () => { reproducir(false); cerrarGlobo(); RegionSemana.abrir({m, dep:lim.dep, clases:HORA_, alCerrar:arreglarFalda}); };
   if (SimMapa.solo) $("#lenl").remove(); else $("#lenl").onclick = () => { reproducir(false); SinLogos.compartir({titulo:"Compartir el visor de lluvia", texto:"Quien abra el enlace ve este visor con los datos del momento, sin el tablero. No necesita cuenta.", con:"mapas/visor-lluvia/", sin:"mapas/visor-lluvia/ver/"}); };
   // 📷 the tablero's «Bajar imagen» with the viewer's layers (lamina-visor.js)
   const lam = window.visorLamina = LaminaVisor.crear({m, S, on, act, lim, notas, num, CAPAS, periodo, pardOn, cupDe, munCel, cual, cuadros, wrfH, wrfN, wrfS, ligero:LIGERO, celW:wrfCelda, idx:() => idx, W:() => W, ahora:ahoraVe, pintar, cielo:cielo.pinta,
