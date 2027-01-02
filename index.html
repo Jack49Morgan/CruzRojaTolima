@@ -783,7 +783,7 @@ body.sprint #shbar{display:flex} #shbar b{margin-right:auto} #shbar .btn[aria-pr
         <a data-d="Emergencias en otros departamentos y países: lluvia, ríos, alertas, reportes e imágenes de antes y después" class="btn" id="sitbtn" href="situacion.html" hidden title="Información publicada sobre un lugar de Colombia en un periodo determinado, e inundaciones en Ecuador y Perú (en prueba: se da en 🔑 Permisos)">🌎 Situación Colombia / América Latina</a>
         <a data-d="Comparación de modelos de lluvia" class="btn" id="pronbtn" href="pronosticos.html" hidden title="En prueba: se da en 🔑 Permisos">🔮 Pronósticos</a>
         <a data-d="Láminas de lluvia y temperatura para compartir" class="btn" id="datosbtn" href="visualizacion.html" hidden title="Quince formas de representar la lluvia, la temperatura y las emergencias, en JPG (en prueba: se da en 🔑 Permisos)">🎨 Visualización de datos</a>
-        <a data-d="Python y diseño de gráficas, paso a paso (en inglés)" class="btn" id="tallerbtn" href="taller.html" hidden title="Lecciones para entender cómo se hacen las gráficas, con datos del Tolima (en prueba: disponible para quien tenga acceso a Visualización de datos en 🔑 Permisos)">🐍 Cómo se hacen las gráficas</a>
+        <a data-d="Python y diseño de gráficas, paso a paso (en inglés)" class="btn" id="tallerbtn" href="taller.html" hidden title="Lecciones para entender cómo se hacen las gráficas, con datos del Tolima (en prueba: se da en 🔑 Permisos)">🐍 Cómo se hacen las gráficas</a>
         <a data-d="Barrios con mayor temperatura superficial y sus causas" class="btn" id="calurbtn" href="calor-urbano.html" hidden title="En prueba: se da en 🔑 Permisos">🌆 Islas de calor</a>
         <a data-d="Municipios más expuestos a la sequía" class="btn" id="ninobtn" href="el-nino.html" hidden title="Municipios con mayor déficit de lluvia durante El Niño: lluvia, SPI, temperatura, humedad del suelo, NDVI y agricultura desde 1981 (en prueba: se da en 🔑 Permisos)">🌡️ El Niño</a>
         <a data-d="Mapa oficial del SGC, 2026" class="btn" id="machbtn" href="mapa-machin.html" hidden title="Mapa de amenaza volcánica del volcán Cerro Machín, segunda versión (SGC, 2026), con su memoria (en prueba: se da en 🔑 Permisos)">🌋 Amenaza Machín</a>
@@ -795,7 +795,7 @@ body.sprint #shbar{display:flex} #shbar b{margin-right:auto} #shbar .btn[aria-pr
       </div></div>
       <div class="mg"><button type="button" class="mgt" aria-expanded="false">Administración</button><div class="mgp">
         <a data-d="Permisos de cada cuenta" class="btn" id="permbtn" href="permisos.html" hidden title="Solo el administrador principal">🔑 Permisos</a>
-        <a data-d="Recursos y proyectos abiertos" class="btn" id="convbtn" href="convocatorias.html" hidden title="En prueba: solo el administrador principal">📰 Convocatorias</a>
+        <a data-d="Recursos y proyectos abiertos" class="btn" id="convbtn" href="convocatorias.html" hidden title="En prueba: se da en 🔑 Permisos">📰 Convocatorias</a>
       </div></div>
       <div class="saltos"><button type="button" data-ir="incidents">Emergencias</button><button type="button" data-ir="map">Mapa</button><button type="button" data-ir="estaciones">Estaciones</button><button type="button" data-ir="horas">Hora por hora</button></div>
     </nav>
@@ -1029,7 +1029,7 @@ const fmtPeople = n => n == null ? "sin dato" : n < 10 ? "menos de 10" : "~" + (
   </form>
 </dialog>
 <script src="vendor/supabase-2.118.0.min.js"></script>
-<script src="incstore.js?v=51"></script>
+<script src="incstore.js?v=52"></script>
 <script src="sgc-sismos.js?v=1"></script>
 <script src="relieve.js?v=4"></script>
 <script src="wa.js?v=1"></script>
@@ -3734,7 +3734,7 @@ function shareBuilder(){
       .then(({data, error}) => { cb.hidden = !!error || data !== true; }, () => {});
   if (cb) { IncStore.ready().then(showConv, () => {}); IncStore.onAuth(showConv); }
   // Pages in trial: only the main administrator, and the accounts given each page in 🔑 Permisos (IncStore.puede; each page checks again)
-  const EN_PRUEBA = {fuegobtn:"ubicar", simbtn:"simulacion", ninobtn:"nino", sis3dbtn:"sismos", machbtn:"machin", aguasbtn:"aguas", pronbtn:"pronosticos", lluviabtn:"lluvia", sitbtn:"situacion", datosbtn:"datos", tallerbtn:"datos", calurbtn:"calor", vivobtn:"vivo"};
+  const EN_PRUEBA = {fuegobtn:"ubicar", simbtn:"simulacion", ninobtn:"nino", sis3dbtn:"sismos", machbtn:"machin", aguasbtn:"aguas", pronbtn:"pronosticos", lluviabtn:"lluvia", sitbtn:"situacion", datosbtn:"datos", tallerbtn:"taller", calurbtn:"calor", vivobtn:"vivo"};
   const showPrueba = () => { for (const [id, p] of Object.entries(EN_PRUEBA)) { const b = document.getElementById(id); if (!b) continue;
     if (!IncStore.user()) b.hidden = true; else IncStore.puede(p).then(v => { b.hidden = !v; }, () => { b.hidden = true; }); } };
   IncStore.ready().then(showPrueba, () => {}); IncStore.onAuth(showPrueba);
