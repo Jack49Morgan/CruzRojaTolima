@@ -16,7 +16,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" data-export="inline"></script>
 <script src="vendor/leaflet-geoman-2.17.0/leaflet-geoman.min.js" data-export="drop"></script>
 <script src="vendor/supabase-2.118.0.min.js" data-export="drop"></script>
-<script src="incstore.js?v=48" data-export="drop"></script>
+<script src="incstore.js?v=53" data-export="drop"></script>
 <script src="wa.js?v=1"></script>
 <script src="fecha-dmy.js?v=1" data-export="drop"></script>
 <script src="vendor/proj4-2.15.0/proj4.js" data-export="drop"></script>
@@ -28,7 +28,7 @@
 <script src="opdem.js?v=2" data-export="inline"></script>
 <script src="volumen-3d.js?v=1" data-export="drop" defer></script>
 <script src="opexport.js?v=11" data-export="inline"></script>
-<script src="incexport.js?v=43" data-export="drop"></script>
+<script src="incexport.js?v=44" data-export="drop"></script>
 <script src="vientoterreno.js?v=8" data-export="drop"></script>
 <script src="fuego-modelo.js?v=1" data-export="drop"></script>
 <script src="fuego-simula.js?v=1" data-export="drop"></script>
@@ -4474,7 +4474,7 @@ function evVista(inc, ups){
   const [tn, tc] = INC_TIPOS[inc.tipo] || INC_TIPOS.otro;
   return {id:inc.id, titulo:inc.titulo || "Evento", tipoN:tn, color:inc.estado === "cerrado" ? "#8a8f8d" : tc, estado:inc.estado || "activo",
     estadoN:INC_ESTADOS[inc.estado] || inc.estado || "", municipio:inc.municipio || "", lugar:inc.lugar || "", fecha:inc.fecha || null, fechaTxt:IncUtil.fechaEv ? IncUtil.fechaEv(inc) : "",
-    desc:inc.descripcion || "", aff:IncUtil.afectIconos(inc), imp:IncUtil.impacto(inc), resp:IncUtil.respCR(inc), registra:IncUtil.registra(inc) || "",
+    desc:inc.descripcion || "", sits:IncUtil.situaciones ? IncUtil.situaciones(inc).map(s => IncUtil.sitTexto(s, 200)) : [], aff:IncUtil.afectIconos(inc), imp:IncUtil.impacto(inc), resp:IncUtil.respCR(inc), registra:IncUtil.registra(inc) || "",
     noticias:IncUtil.noticias ? IncUtil.noticias(inc) : [],
     punto:inc.punto || null, geo:inc.geo || null, ha:+inc.datos?.ha || null, practica:!!inc.practica, actualizado:inc.actualizado || null,
     ups:[...ups].sort((a, b) => a.creado < b.creado ? 1 : -1).map(u => ({id:u.id, creado:u.creado, texto:u.texto || "",
@@ -4551,7 +4551,7 @@ function evDraw(){
       ${v.aff?.length ? `<div class="evemo">${v.aff.map(a => `<span title="${esc(a.t)}">${a.e}${a.n != null ? `<b>${esc(a.n.toLocaleString("es-CO"))}</b>` : ""}</span>`).join("")}</div>` : ""}
       ${cerr ? "" : `<div class="evcb">
       ${v.gone ? `<div class="note" style="border-left-color:var(--bad)">Este evento ya no se puede ver (fue borrado o es una práctica exclusiva del equipo).${v.tipoN ? " Abajo, la última copia guardada." : ""}</div>` : ""}
-      ${v.desc ? `<p class="evdesc">${esc(v.desc)}</p>` : ""}
+      ${v.desc ? `<p class="evdesc">${esc(v.desc)}</p>` : ""}${v.sits?.length ? `<details class="small" open><summary><b>Situaciones asociadas (${v.sits.length})</b></summary>${v.sits.map(s => `<div style="margin:3px 0">${esc(s)}</div>`).join("")}</details>` : ""}
       ${v.imp?.length || v.resp ? `<div class="evimp">${(v.imp || []).map(t => `<span class="evst st-imp">${esc(t)}</span>`).join("")}</div>${v.resp ? `<div class="small">${esc(v.resp)}</div>` : ""}` : ""}
       ${v.noticias?.length ? `<div class="small">📰 ${v.noticias.map(u => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(sitioDe(u))} ↗</a>`).join(" · ")}</div>` : ""}
       ${propias ? `<div class="evfotos">${propias}</div>` : ""}

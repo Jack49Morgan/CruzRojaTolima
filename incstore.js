@@ -35,7 +35,7 @@ const INC_MAX_MB = 50;
 // administrator has them until they are turned on for an account (Jack 2026-12-24). A new trial page = one key here, one in permisos.sql
 // (permisos_cambiar), one line in permisos.html, its menu button (index.html, EN_PRUEBA) and acceso.js in the page.
 const INC_EN_PRUEBA = new Set(["simulacion", "aguas", "nino", "machin", "sismos", "ubicar", "pronosticos", "calor", "vivo", "ortofotos", "lluvia", "situacion", "datos", "taller", "empleo", "sitreps"]);
-const INC_VERSION = 44;   // bump with each change to the incident pages, so phones load the new page instead of a cached copy   // Supabase free plan: 50 MB per file
+const INC_VERSION = 45;   // bump with each change to the incident pages, so phones load the new page instead of a cached copy   // Supabase free plan: 50 MB per file
 
 // Common interface (both stores):
 //   remote, ready(), user(), handle(), setHandle(name), signIn(email, pw), signOut(), onAuth(fn), sendAlert({title, body, url, tag}), smsInfo(), sendSms({texto, prueba}), smsStatus(jobId)
@@ -43,6 +43,7 @@ const INC_VERSION = 44;   // bump with each change to the incident pages, so pho
 //   media(incId) -> [{id,name,type,url,updId}]
 //   updates(incId) -> oldest first; allUpdates() -> every update, newest first
 //   addUpdate(incId, {texto, estado, afectados}, files) ; removeUpdate(upd)
+//   cambiarSituaciones(incId, fn) : fn(list) -> new list, applied to the newest copy of the event (datos.situaciones)
 //   onChange(fn)
 // "add" items are {id,name,type,blob}; "drop" is a list of media ids.
 // one emoji per afectación (counts from "afectados", flags from the event); used in the WhatsApp alert, map popup, event page and legend
@@ -59,7 +60,36 @@ const INC_AFECT_ICONOS = [
 const INC_FRANJAS = {manana:{t:"Mañana (AM)", h:"09:00"}, tarde:{t:"Tarde (PM)", h:"15:00"}, noche:{t:"Noche", h:"21:00"}, sd:{t:"Hora sin precisar", h:"12:00"}};
 const INC_TIPO_EMOJI = {inundacion:"🌊", avenida:"🌊", deslizamiento:"⛰️", vendaval:"🌪️", incendio:"🔥", incendio_estructural:"🏚️", colapso:"🏚️", volcan:"🌋",
   sismo:"🫨", accidente:"🚗", desaparecido:"🔎", conflicto:"⚠️", otro:"❗"};
+// situations that result from one emergencia (datos.situaciones, situaciones-evento.js): [name, emoji]. Keys already used must stay.
+const INC_SITUACIONES = {
+  arbol:        ["Árbol caído", "🌳"],
+  via:          ["Vía obstruida", "🚧"],
+  puente:       ["Puente afectado", "🌉"],
+  vivienda:     ["Vivienda afectada", "🏠"],
+  colapso:      ["Estructura colapsada", "🏚️"],
+  inundacion:   ["Inundación", "🌊"],
+  deslizamiento:["Deslizamiento", "⛰️"],
+  incendio:     ["Incendio", "🔥"],
+  energia:      ["Corte de energía", "⚡"],
+  agua:         ["Corte de agua", "🚱"],
+  gas:          ["Fuga de gas o sustancia peligrosa", "☣️"],
+  heridos:      ["Personas heridas", "🤕"],
+  atrapadas:    ["Personas atrapadas o aisladas", "🆘"],
+  desaparecidas:["Personas desaparecidas", "🔎"],
+  evacuacion:   ["Evacuación", "🚶"],
+  albergue:     ["Albergue temporal", "⛺"],
+  accidente:    ["Accidente vial", "🚗"],
+  otro:         ["Otra situación", "❗"],
+};
+const INC_SIT_ESTADOS = {pendiente:["Por atender", "#c8102e"], atencion:["En atención", "#b45309"], resuelta:["Atendida", "#4b6b5d"]};
 const IncUtil = {
+  // the event's situations (datos.situaciones): [{id, tipo, estado, lugar, detalle, punto, creado, registra, cambio}], open ones first
+  situaciones: inc => (Array.isArray(inc?.situaciones) ? inc.situaciones : []).filter(s => s && s.id)
+    .map(s => ({...s, punto:Array.isArray(s.punto) && s.punto.length === 2 && s.punto.every(Number.isFinite) ? s.punto : null}))
+    .sort((a, b) => (a.estado === "resuelta") - (b.estado === "resuelta") || String(a.creado).localeCompare(String(b.creado))),
+  // one line of plain text: "🌳 Árbol caído · Vía a Rovira km 4 · Por atender: paso por un carril"
+  sitTexto: (s, n = 0) => { const [t, e] = INC_SITUACIONES[s.tipo] || INC_SITUACIONES.otro, d = String(s.detalle || "").replace(/\s+/g, " ").trim();
+    return [`${e} ${t}`, s.lugar, (INC_SIT_ESTADOS[s.estado] || INC_SIT_ESTADOS.pendiente)[0]].filter(Boolean).join(" · ") + (d ? ": " + (n && d.length > n ? d.slice(0, n).replace(/\s+\S*$/, "") + "…" : d) : ""); },
   // "Carmen de Apicalá" → "carmen-de-apicala" (addresses of the preview pages, tools/eventos_vista.mjs)
   slug: s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""),
   // emoji for the event type and status (WhatsApp message, ficha)
@@ -170,6 +200,7 @@ function incLocalStore(){
     get: id => tx(["inc"], "readonly", t => req(t.objectStore("inc").get(id))),
     save: async (inc, add = [], drop = []) => {
       inc.actualizado = new Date().toISOString(); inc.creado ??= inc.actualizado;
+      const ya = await S.get(inc.id); if (ya) inc.situaciones = ya.situaciones || [];   // changed only by cambiarSituaciones
       await tx(["inc", "media"], "readwrite", t => {
         const m = t.objectStore("media");
         for (const f of add) m.put({...f, incId:inc.id});
@@ -184,6 +215,11 @@ function incLocalStore(){
       await tx(["inc", "media", "upd"], "readwrite", t => { t.objectStore("inc").delete(id);
         for (const k of mk) t.objectStore("media").delete(k); for (const k of uk) t.objectStore("upd").delete(k); });
       ping();
+    },
+    cambiarSituaciones: async (incId, fn) => {
+      const inc = await S.get(incId); if (!inc) throw new Error("El evento ya no existe.");
+      inc.situaciones = fn(inc.situaciones || []); inc.actualizado = new Date().toISOString();
+      await tx(["inc"], "readwrite", t => { t.objectStore("inc").put(inc); }); ping();
     },
     media: incId => tx(["media"], "readonly", t => req(t.objectStore("media").index("inc").getAll(incId))).then(a => a.map(toUrl)),
     mediaFor: async ids => Object.fromEntries(await Promise.all(ids.map(async id => [id, await S.media(id)]))),
@@ -330,6 +366,8 @@ function incSupabaseStore(cfg){
     save: async (inc, add = [], drop = []) => {
       const {id, estado, afectados, fecha, creado, actualizado, autor, ...datos} = inc;
       const isNew = !creado;
+      // the page may hold an older copy of the situations: the server's are kept (they change only through cambiarSituaciones)
+      if (!isNew) { const r = ok(await sb.from("incidentes").select("datos").eq("id", id).maybeSingle()); if (r) datos.situaciones = r.datos?.situaciones || []; }
       const row = {id, estado, afectados, fecha, datos:{...datos, fecha}, actualizado:new Date().toISOString()};
       // the creator's name also goes in datos ("registra"), which the public page can read (the autor column stays private)
       if (isNew) { row.autor = who(); row.datos.registra = IncUtil.autor(who()) || null; }
@@ -337,6 +375,17 @@ function incSupabaseStore(cfg){
       const saved = ok(await sb.from("incidentes").upsert(row).select().single());   // must exist before its photos
       await Promise.all([drop.length ? sb.from("medios").select("id,ruta").in("id", drop).then(ok).then(dropMedia) : null, upload(id, add)]);
       return {...inc, ...fromRow(saved)};
+    },
+    // written only if nobody changed the event since it was read; otherwise it is read again, so two people adding at once keep both
+    cambiarSituaciones: async (incId, fn) => {
+      for (let k = 0; k < 5; k++) {
+        const r = ok(await sb.from("incidentes").select("datos,actualizado").eq("id", incId).maybeSingle());
+        if (!r) throw new Error("El evento ya no existe.");
+        const hecho = ok(await sb.from("incidentes").update({datos:{...r.datos, situaciones:fn(r.datos?.situaciones || [])}, actualizado:new Date().toISOString()})
+          .eq("id", incId).eq("actualizado", r.actualizado).select("id"));
+        if (hecho.length) return;
+      }
+      throw new Error("El evento cambió mientras se guardaba; intente de nuevo.");
     },
     remove: async id => {
       await dropMedia(ok(await sb.from("medios").select("id,ruta").eq("incidente_id", id)));
