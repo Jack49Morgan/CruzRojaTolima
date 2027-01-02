@@ -192,7 +192,7 @@ function incLocalStore(){
     return {id:m.id, name:m.name, type:m.type, updId:m.updId || null, url:urls.get(m.id), blob:m.blob}; };
   const S = {
     remote:false,
-    ready: async () => null, user: () => null, esAdmin: async () => true, esJack: async () => false, puede: async p => !INC_EN_PRUEBA.has(p), handle: () => null, setHandle: async () => {}, onAuth: () => {}, signIn: async () => {}, signOut: async () => {},
+    ready: async () => null, user: () => null, esAdmin: async () => true, esJack: async () => false, puede: async p => !INC_EN_PRUEBA.has(p), voluntario: async () => null, entrarVoluntario: () => {}, salirVoluntario: () => {}, handle: () => null, setHandle: async () => {}, onAuth: () => {}, signIn: async () => {}, signOut: async () => {},
     sendAlert: async () => { throw new Error("Las alertas necesitan la conexión a Supabase"); },
     smsInfo: async () => { throw new Error("Los SMS necesitan la conexión a Supabase"); }, sendSms: async () => {}, smsStatus: async () => {},
     list: () => tx(["inc"], "readonly", t => req(t.objectStore("inc").getAll()))
@@ -257,6 +257,10 @@ const INC_LINK_A_CLAVE = !/\/clave\.html$/.test(location.pathname) &&
   /[#&?](type=(recovery|invite)|error_code=|token_hash=)/.test(location.search + "#" + location.hash.slice(1));
 if (INC_LINK_A_CLAVE) location.replace(new URL("clave.html", location.href).pathname + location.search + location.hash);
 
+// volunteer signed in with their number on this phone (the long random key that reportar_entrar gave it)
+const INC_VOL_KEY = "satTolima.reportar";
+const incTokenVol = () => { try { return JSON.parse(localStorage.getItem(INC_VOL_KEY))?.t || null; } catch { return null; } };
+
 function incSupabaseStore(cfg){
   const neutro = typeof SinLogos !== "undefined" && SinLogos.on;   // the link without logos is always read as a visitor, also on a team member's device
   const sb = supabase.createClient(cfg.url, cfg.key, {auth:{persistSession:!neutro, autoRefreshToken:!neutro, storageKey:neutro ? "sat-neutro" : "sat-tolima-auth",
@@ -280,7 +284,7 @@ function incSupabaseStore(cfg){
     if (s) listen(); else if (channel) { sb.removeChannel(channel); channel = null; }
     if (was !== !!s) authFns.forEach(f => f(s));
   });
-  const signedCache = {}; let adminOf = {}, jackOf = {}, paginaOf = {};
+  const signedCache = {}; let adminOf = {}, jackOf = {}, paginaOf = {}, misDe = {}, volDe = {};
   // signed out = public read-only view: only these columns are readable (no team e-mails), no photos
   const PUB = {incidentes:"id,datos,estado,afectados,fecha,creado,actualizado", actualizaciones:"id,incidente_id,creado,texto,estado,afectados"};
   const cols = t => session ? "*" : PUB[t];
@@ -359,7 +363,19 @@ function incSupabaseStore(cfg){
     // (🕘 Historial de alertas): public.acceso_paginas via puede_pagina() (supabase/permisos.sql). Until that SQL is run,
     // the old rule: mapas/vehículos for the whole team, historial for administrators. The database checks again.
     // Pages in trial (INC_EN_PRUEBA): the main administrator always; others with the switch on.
-    puede: async p => { if (!session) return false; const u = session.user.id, k = u + "|" + p;
+    // One query brings them all (mis_permisos); what follows it is for a database without the newest permisos.sql: nobody loses a page meanwhile.
+    // A volunteer signed in with their number (reportar.html, no account) has the pages given to that volunteer (voluntario_paginas).
+    puede: async p => (await S.puedeCuenta(p)) || !!(await S.voluntario())?.paginas.includes(p),
+    voluntario: async () => { const t = neutro ? null : incTokenVol(); if (!t) return null;
+      if (volDe.t !== t) volDe = {t, p:sb.rpc("voluntario_paginas", {t}).then(({data, error}) => error ? null : data, () => null)};
+      return volDe.p; },
+    entrarVoluntario: r => { try { localStorage.setItem(INC_VOL_KEY, JSON.stringify(r)); } catch {} volDe = {}; authFns.forEach(f => f(session)); },
+    salirVoluntario: () => { const t = incTokenVol(); if (t) sb.rpc("reportar_salir", {t}).then(() => {}, () => {}); try { localStorage.removeItem(INC_VOL_KEY); } catch {} volDe = {}; authFns.forEach(f => f(session)); },
+    puedeCuenta: async p => { if (!session) return false; const u = session.user.id, k = u + "|" + p;
+      if (misDe.u !== u) misDe = {u, p:sb.rpc("mis_permisos").then(({data, error}) => error ? null : data, () => null)};
+      const mis = await misDe.p; if (mis) return mis.paginas.includes(p);
+      if (["emergencias", "alertas", "reportar", "internas"].includes(p)) return true;
+      if (p === "planificacion" || p === "incendios") return S.esAdmin();
       if (INC_EN_PRUEBA.has(p)) return paginaOf[k] ??= S.esJack().then(j => j || sb.rpc("puede_pagina", {p}).then(({data, error}) => !error && data === true, () => false));
       paginaOf[k] ??= sb.rpc("puede_pagina", {p}).then(({data, error}) => error ? (p === "historial" ? S.esAdmin() : true) : data === true, () => false);
       return paginaOf[k]; },
@@ -449,6 +465,41 @@ function incLoginBox(el, done, intro = "Inicie sesión para ver y registrar even
   fm.onsubmit = async e => { e.preventDefault(); msg.textContent = "Entrando…"; msg.style.color = "";
     try { await IncStore.signIn(fm.email.value.trim(), fm.pw.value); done?.(); }
     catch (err) { msg.textContent = /invalid/i.test(err.message) ? "Correo o contraseña incorrectos." : "No se pudo entrar: " + err.message; msg.style.color = "var(--bad, #b83a3a)"; } };
+}
+
+// Volunteers without an account: name from the list + volunteer number (the same sign-in as 📍 Reportar, supabase/reportar.sql)
+function incVoluntarioBox(el, done){
+  const est = "font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);min-width:0;width:100%;box-sizing:border-box";
+  el.innerHTML = `<details class="incvol" style="max-width:360px;margin-top:10px"><summary style="cursor:pointer;font-weight:600;padding:6px 0">Soy voluntario: entrar con mi número</summary>
+    <form style="display:grid;gap:8px;margin-top:6px"><input type="search" name="busca" autocomplete="off" spellcheck="false" maxlength="60" placeholder="Su nombre (3 letras o más)" aria-label="Su nombre" style="${est}">
+    <div data-n role="group" aria-label="Nombres encontrados" style="display:grid;gap:6px"></div>
+    <input name="numero" inputmode="numeric" autocomplete="off" maxlength="20" placeholder="Número de voluntario" aria-label="Número de voluntario" hidden style="${est}">
+    <div><button class="btn red redbtn" type="submit" hidden>Entrar</button> <span class="msg" role="status" style="font-size:13px"></span></div></form></details>`;
+  const fm = el.querySelector("form"), lista = el.querySelector("[data-n]"), msg = el.querySelector(".msg"), env = el.querySelector("[type=submit]"); let quien = null, n = 0, t = 0;
+  const di = (x, mal) => { msg.textContent = x; msg.style.color = mal ? "var(--bad, #b83a3a)" : ""; };
+  const elige = p => { quien = p; fm.numero.hidden = env.hidden = !p; lista.replaceChildren(); di(""); if (p) { fm.busca.value = p.nombre; fm.numero.focus(); } };
+  fm.busca.oninput = () => { clearTimeout(t); const k = ++n, q = fm.busca.value.trim(); elige(null); if (q.length < 3) return;
+    t = setTimeout(async () => { const {data, error} = await IncStore.client.rpc("reportar_nombres", {p_texto:q}); if (k !== n) return;
+      if (error) return di("No se pudo consultar la lista. Revise la conexión.", true);
+      lista.replaceChildren(...data.map(p => { const b = document.createElement("button"); b.type = "button"; b.className = "btn"; b.textContent = p.nombre; b.onclick = () => elige(p); return b; }));
+      if (!data.length) di("No aparece ese nombre. Intente con otro apellido o consulte a su coordinador."); }, 300); };
+  fm.onsubmit = async e => { e.preventDefault(); if (!quien || !fm.numero.value.trim()) return; env.disabled = true; di("Entrando…");
+    const {data, error} = await IncStore.client.rpc("reportar_entrar", {p_persona:quien.id, p_numero:fm.numero.value}); env.disabled = false;
+    if (error || data?.error) return di(data?.error || "No se pudo entrar. Revise la conexión.", true);
+    IncStore.entrarVoluntario(data); done?.(); };
+}
+// Gate of a page with its own switch: account or volunteer number. true = may open; otherwise "el" says why and offers both sign-ins.
+async function incPuerta(el, pagina, nombre){
+  await IncStore.ready().catch(() => {});
+  if (await IncStore.puede(pagina).catch(() => false)) return true;
+  const u = IncStore.user(), v = await IncStore.voluntario(), esc = IncUtil.esc; el.replaceChildren();
+  const a = document.createElement("div"), b = document.createElement("div"); el.append(a, b);
+  const conNumero = INC_EN_PRUEBA.has(pagina) && !["sitreps", "empleo"].includes(pagina);   // those two hold private data: account only
+  if (u) a.innerHTML = `<p>${esc(nombre)}: su cuenta (${esc(u)}) no tiene acceso. El administrador principal lo asigna en 🔑 Permisos.</p>`;
+  else incLoginBox(a, () => location.reload(), nombre + ": " + (v && conNumero ? `${v.nombre}, su número de voluntario no tiene acceso a esta página. El administrador principal lo asigna en 🔑 Permisos. También puede iniciar sesión con una cuenta.` : "inicie sesión con una cuenta que tenga el permiso."));
+  if (v) { b.innerHTML = `<button type="button" class="btn" style="margin-top:10px">Salir (${esc(v.nombre)})</button>`; b.firstChild.onclick = () => { IncStore.salirVoluntario(); location.reload(); }; }
+  else if (conNumero) incVoluntarioBox(b, () => location.reload());
+  return false;
 }
 
 // "Mi nombre": asks for the handle shown on this person's updates instead of their e-mail, then calls done()

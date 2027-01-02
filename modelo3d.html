@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <script src="vendor/supabase-2.118.0.min.js"></script>
-<script src="incstore.js?v=49"></script>
+<script src="incstore.js?v=54"></script>
 <script src="wa.js?v=1"></script>
 <script src="modelos3d.js?v=3"></script>
 <script src="volumen-base.js?v=1"></script>
@@ -216,7 +216,7 @@ async function start(){
     return incLoginBox($("#authbox"), () => location.reload(), "Los modelos 3D son solo del equipo. Inicie sesión para verlos.");
   }
   $("#authbox").hidden = true; $("#stage").hidden = false;
-  canEdit = !!IncStore.user();
+  canEdit = !!IncStore.user() && await IncStore.puede("emergencias");
   document.body.classList.toggle("ro", !canEdit);
   if (canEdit) { $("#namebtn").hidden = false; $("#namebtn").textContent = IncStore.handle() ? "👤 " + IncStore.handle() : "Mi nombre"; }
   else { $("#loginbtn").hidden = false; $("#back").hidden = true; $("#vshare").hidden = true; }

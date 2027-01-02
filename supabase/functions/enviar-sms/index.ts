@@ -36,6 +36,9 @@ Deno.serve(async req => {
   const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
   const who = jwt ? (await admin.auth.getUser(jwt)).data.user : null;
   if (!who) return json({error: "Inicie sesión para enviar SMS"}, 401);
+  // 🔑 Permisos: "Enviar alertas" is on for every account unless it was turned off (supabase/permisos.sql)
+  const {data: sin} = await admin.from("acceso_paginas").select("pagina").eq("user_id", who.id).eq("pagina", "-alertas").maybeSingle();
+  if (sin) return json({error: "Su cuenta no tiene permiso para enviar alertas (se da en 🔑 Permisos)"}, 403);
   let b: Record<string, unknown> = {};
   try { b = await req.json(); } catch { /* empty */ }
 

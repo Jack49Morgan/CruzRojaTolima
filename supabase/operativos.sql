@@ -6,8 +6,13 @@
 -- Quien recibe un enlace compartido (sin cuenta) ve el plan en SOLO LECTURA mientras el enlace esté vigente.
 -- Para abrirlo luego a todo el equipo, cambie public.puede_planificar() para que devuelva auth.uid() is not null.
 
-create or replace function public.puede_planificar() returns boolean
-language sql stable security definer set search_path = public as $$ select public.es_admin() $$;
+-- (Desde el 02-01-2027 lo decide 🔑 Permisos: permisos.sql cambia esta función y las políticas. Si vuelve a ejecutar este archivo, ejecute después permisos.sql.)
+do $$ begin
+  if to_regprocedure('public.puede_planificar()') is null then
+    create function public.puede_planificar() returns boolean
+    language sql stable security definer set search_path = public as 'select public.es_admin()';
+  end if;
+end $$;
 revoke all on function public.puede_planificar() from public, anon;
 grant execute on function public.puede_planificar() to authenticated;
 

@@ -147,7 +147,7 @@ window.SATAlert = {compose, history};
 // header button on the dashboard
 const send = document.getElementById("sendalertbtn");
 if (send) {
-  const show = () => { send.hidden = !IncStore.user(); };
+  const show = async () => { send.hidden = !(IncStore.user() && await IncStore.puede("alertas").catch(() => false)); };
   IncStore.ready().then(show); IncStore.onAuth(show);
   send.addEventListener("click", () => compose());
 }

@@ -23,7 +23,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://unpkg.com/shpjs@4.0.4/dist/shp.min.js"></script>
 <script src="vendor/supabase-2.118.0.min.js"></script>
-<script src="incstore.js?v=53"></script>
+<script src="incstore.js?v=54"></script>
 <script src="situaciones-evento.js?v=1"></script>
 <script src="wa.js?v=1"></script>
 <script src="fecha-dmy.js?v=1"></script>
@@ -34,7 +34,7 @@
 <script src="mapas-igac.js?v=4"></script>
 <script src="capas-tablero.js?v=1"></script>
 <script src="modelos3d.js?v=3"></script>
-<script src="enviar-alerta.js?v=4" defer></script>
+<script src="enviar-alerta.js?v=5" defer></script>
 <style>
 :root{
   --bg:#f4f6f5; --panel:#fff; --fg:#17221f; --muted:#5c6b66; --line:#d6dcda;
@@ -676,7 +676,7 @@ pegarEnlace($("#fpegar"), (p, fotos) => {
 // situations that result from this event (situaciones-evento.js): the list under the summary and their markers on the map
 let sitCapa = null;
 function drawSits(){ sitCapa?.remove(); sitCapa = cur ? SitEvento.capa(cur).addTo(map) : null;
-  const h = cur ? SitEvento.html(cur, {editar:!IncStore.remote || !!IncStore.user()}) : ""; $("#sits").innerHTML = h; $("#sits").hidden = !h; }
+  const h = cur ? SitEvento.html(cur, {editar:!IncStore.remote || !!IncStore.user() && !SOLO}) : ""; $("#sits").innerHTML = h; $("#sits").hidden = !h; }
 SitEvento.conectar({evento:id => cur?.id === id ? cur : null, listo:() => refreshCur()});
 const draftKey = () => "sat-tolima-borrador-" + cur?.id;
 function drawSummary(){
@@ -694,9 +694,9 @@ function drawSummary(){
     <button type="button" class="btn" id="pdfbtn">Guardar en PDF</button>
     ${IncStore.user() || !IncStore.remote ? `<button type="button" class="btn${cur.estado === "cerrado" ? " navy" : ""}" id="xlsbtn" title="Excel con todos los detalles (ficha, actualizaciones, personal, coordenadas y fotos) para el informe oficial">📊 ${cur.estado === "cerrado" ? "Informe final (Excel)" : "Excel del evento"}</button>` : ""}
     <button type="button" class="btn" id="planopbtn" hidden title="Crear (o abrir) el plan de operativo de este evento en Planificación">🧭 Crear planificación</button>
-    ${IncStore.remote && IncStore.user() ? `<button type="button" class="btn" id="m3dbtn">🧊 Modelos 3D</button>` : ""}
-    ${IncStore.remote && IncStore.user() && !cur.practica ? `<button type="button" class="btn red" id="alertsum">📣 Enviar como alerta</button>` : ""}
-    ${!IncStore.remote || IncStore.user() ? `<span class="delrow"><button type="button" class="btn danger" id="delsum">Eliminar evento</button> <span class="msg" id="dmsg" role="status"></span></span>` : ""}</div>
+    ${IncStore.remote && IncStore.user() && !SOLO ? `<button type="button" class="btn" id="m3dbtn">🧊 Modelos 3D</button>` : ""}
+    ${IncStore.remote && IncStore.user() && ALERTAR && !cur.practica ? `<button type="button" class="btn red" id="alertsum">📣 Enviar como alerta</button>` : ""}
+    ${!IncStore.remote || IncStore.user() && !SOLO ? `<span class="delrow"><button type="button" class="btn danger" id="delsum">Eliminar evento</button> <span class="msg" id="dmsg" role="status"></span></span>` : ""}</div>
     <div class="hint" id="vistamsg" hidden>🖼️ La miniatura de WhatsApp con el mapa y los detalles se publica unos minutos después de registrar. Mientras tanto, el enlace muestra el tipo y el municipio.</div>
     <div class="printnote"></div>`;
   drawSits(); verVista();
@@ -707,8 +707,8 @@ function drawSummary(){
   if ($("#xlsbtn")) $("#xlsbtn").onclick = async () => { const b = $("#xlsbtn"), t = b.textContent; b.disabled = true;
     try { await IncExport.informeEvento(cur, m => { b.textContent = m || t; }); } catch (e) { b.textContent = "⚠️ No se pudo crear el Excel: " + e.message; await new Promise(r => setTimeout(r, 4000)); }
     setTimeout(() => { b.textContent = t; b.disabled = false; }, 1500); };
-  // Planificación de operativo is for administrators (puede_planificar); the planner makes the plan linked to this event and opens it
-  if (IncStore.user() || !IncStore.remote) IncStore.esAdmin().then(a => { const b = $("#planopbtn"); if (!a || !b) return; b.hidden = false;
+  // Planificación de operativo: accounts with that switch in 🔑 Permisos; the planner makes the plan linked to this event and opens it
+  if (IncStore.user() || !IncStore.remote) IncStore.puede("planificacion").then(a => { const b = $("#planopbtn"); if (!a || !b) return; b.hidden = false;
     b.onclick = () => { location.href = "operativo.html?evento=" + encodeURIComponent(cur.id); }; }).catch(() => {});
   $("#wabtn").addEventListener("click", ev => { if (navigator.canShare && matchMedia("(pointer:coarse)").matches) { ev.preventDefault(); compartirConFoto(); } });
   $("#sum .backtop").addEventListener("click", toBoard);
@@ -719,7 +719,7 @@ function drawSummary(){
 // "📣 Enviar como alerta" checkboxes on the event and update forms: after saving, the alert box opens
 // prefilled (title, place, status, the new update) so the message can be checked and sent
 // practice events never send alerts to the public
-const syncAlertChk = () => document.querySelectorAll(".alchk").forEach(l => l.hidden = !(IncStore.remote && IncStore.user()) || !!cur?.practica || f.practica.checked);
+const syncAlertChk = () => document.querySelectorAll(".alchk").forEach(l => l.hidden = !(IncStore.remote && IncStore.user() && ALERTAR) || !!cur?.practica || f.practica.checked);
 // the "práctica" box: administrators only (others see it, locked, on a practice event so they know what it is)
 async function syncPractica(){ const admin = IncStore.remote ? await IncStore.esAdmin() : true;
   $("#practbox").hidden = !admin && !cur?.practica; f.practica.disabled = !admin; syncAlertChk(); }
@@ -875,7 +875,7 @@ $("#edit").addEventListener("toggle", () => { if ($("#edit").open) setTimeout(fi
 // ---- modelos 3D (solo equipo; los archivos son privados como las fotos) ----
 let m3dSub = null, wantM3d = location.hash === "#m3d";   // opened with "🧊 3D" from the dashboard
 async function drawModels(){
-  const box = $("#m3d"), team = IncStore.remote && !!IncStore.user() && typeof M3D !== "undefined";
+  const box = $("#m3d"), team = IncStore.remote && !!IncStore.user() && !SOLO && typeof M3D !== "undefined";
   box.hidden = !cur || !team; if (box.hidden) return;
   const evId = cur.id, list = $("#m3dlist");
   if (m3dSub?.ev !== evId) { m3dSub?.ch && IncStore.client.removeChannel(m3dSub.ch); m3dSub = {ev:evId, ch:M3D.onModels(evId, () => cur?.id === evId && drawModels())}; }
@@ -1031,17 +1031,19 @@ async function offerMigration(){
 }
 
 // ---- start: sign in first when the shared server is on
+var SOLO = false, ALERTAR = false;   // read-only (signed out, or an account without "Emergencias"), may send alerts
 async function start(){
   try { await IncStore.ready(); } catch {}
-  const signedOut = IncStore.remote && !IncStore.user(), id = new URLSearchParams(location.search).get("id") || "";
+  const sinSesion = IncStore.remote && !IncStore.user(), signedOut = sinSesion || IncStore.remote && !(await IncStore.puede("emergencias")), id = new URLSearchParams(location.search).get("id") || "";
   const login = () => { $("#auth").hidden = false; incLoginBox($("#auth"), start, "Inicie sesión con su cuenta del equipo para registrar eventos y publicar actualizaciones."); };
+  SOLO = signedOut; ALERTAR = !signedOut && IncStore.remote && await IncStore.puede("alertas");   // 🔑 Permisos
   document.body.classList.toggle("ro", signedOut);
   $("#who").hidden = false; $("#auth").hidden = true;
   $("#whoe").textContent = signedOut ? "Solo lectura" : IncStore.handle() || IncStore.user() || "";
   $("#namebtn").hidden = !IncStore.remote || signedOut;
   $("#namebtn").textContent = IncStore.handle() ? "Cambiar nombre" : "Elegir mi nombre";
-  $("#logout").textContent = signedOut ? "Entrar (equipo)" : "Salir";
-  if (signedOut && !id) { $("#main").hidden = true; return login(); }   // registering needs a team account
+  $("#logout").textContent = sinSesion ? "Entrar (equipo)" : "Salir";
+  if (signedOut && !id) { $("#main").hidden = true; if (sinSesion) return login(); $("#auth").hidden = false; $("#auth").textContent = "Su cuenta no tiene permiso para registrar emergencias. El administrador principal lo asigna en 🔑 Permisos."; return; }   // registering needs a team account
   $("#main").hidden = false;
   if (signedOut) return load(id);   // anyone with the link can follow an event
   offerMigration();

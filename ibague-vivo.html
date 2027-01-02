@@ -18,7 +18,7 @@
 <link rel="preload" href="data/ibague-vivo/b/indice.json?v=2026-12-29a" as="fetch" crossorigin>
 <link rel="stylesheet" href="vendor/maplibre-gl-5.24.1/maplibre-gl.css">
 <script src="vendor/supabase-2.118.0.min.js"></script>
-<script src="incstore.js?v=48"></script>
+<script src="incstore.js?v=54"></script>
 <script src="relieve.js?v=4"></script>
 <script src="memoria3d.js?v=1"></script>
 <script src="ivciudad.js?v=2026-12-29a"></script>
@@ -420,8 +420,7 @@ setInterval(() => { if (horaFija == null) aplicarHora(); }, 60e3);
   await IncStore.ready().catch(() => {});
   const gate = $("#gate"), no = () => { $("#map").remove(); };
   if (!IncStore.remote) { no(); gate.hidden = false; gate.textContent = "No hay conexión con el servidor. Esta página necesita internet."; return; }
-  if (!IncStore.user()) { no(); gate.hidden = false; return incLoginBox(gate, () => location.reload(), "Ibagué Vivo: en prueba. Inicie sesión con una cuenta que tenga el permiso."); }
-  if (!(await IncStore.puede("vivo").catch(() => false))) { no(); gate.hidden = false; gate.textContent = "Ibagué Vivo está en prueba y su cuenta no tiene acceso. El administrador principal lo da en 🔑 Permisos."; return; }
+  if (!(await incPuerta(gate, "vivo", "Ibagué Vivo"))) { no(); gate.hidden = false; return; }
   $("#hud").hidden = $("#foot").hidden = false; $("#map").style.visibility = "";
   leerClima(); setInterval(leerClima, 10 * 60e3);
   requestAnimationFrame(lluvia);

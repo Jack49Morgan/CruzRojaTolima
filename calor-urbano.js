@@ -142,8 +142,7 @@ async function iniciar(){
   await IncStore.ready().catch(() => {});
   const box = $("#authbox"), no = t => { box.hidden = false; box.innerHTML = `<div class="note">${t}</div>`; };
   if (!IncStore.remote) return no("No hay conexión con el servidor. Esta página necesita internet.");
-  if (!IncStore.user()) { box.hidden = false; return incLoginBox(box, () => location.reload(), "Islas de calor: en prueba. Inicie sesión con una cuenta que tenga el permiso."); }
-  if (!(await IncStore.puede("calor").catch(() => false))) return no("Esta página está en prueba y su cuenta no tiene acceso. El administrador principal lo da en 🔑 Permisos.");
+  if (!(await incPuerta(box, "calor", "Islas de calor"))) { box.hidden = false; return; }
   let bin; const j = u => fetch(D + u + V).then(r => { if (!r.ok) throw new Error(u + " " + r.status); return r.json(); });
   try { [R, B, bin] = await Promise.all([j("resumen.json"), j("barrios.json"), gz(D + "malla.bin.gz")]); } catch (e) { console.warn(e); return no("No se pudieron cargar los datos. Revise la conexión y vuelva a intentar."); }
   MA = R.malla; const N = MA.ancho * MA.alto; MA.planos.forEach(([k, lo, hi], i) => { P[k] = {b:bin.subarray(i * N, (i + 1) * N), lo, hi}; });

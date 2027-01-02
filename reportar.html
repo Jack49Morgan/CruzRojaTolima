@@ -110,7 +110,7 @@ input,textarea{font:18px/1.3 var(--sans);color:var(--fg);background:var(--panel)
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="vendor/supabase-2.118.0.min.js"></script>
-<script src="incstore.js?v=48"></script>
+<script src="incstore.js?v=54"></script>
 <script src="reportar-tipos.js?v=1"></script>
 <script>
 "use strict";
@@ -149,6 +149,7 @@ input,textarea{font:18px/1.3 var(--sans);color:var(--fg);background:var(--panel)
   $("salir").onclick = () => { if (yo?.t) rpc("reportar_salir", {t:yo.t}).catch(() => {}); yo = null; ls.set(null); inicio(); };
   // la cuenta del tablero (la misma sesión de index.html); el ingreso con número, si ya se hizo en este celular, va primero
   async function conCuenta(){ await IncStore.ready().catch(() => {}); if (!IncStore.user()) return false;
+    if (!await IncStore.puede("reportar").catch(() => true)) { fm("Su cuenta no tiene permiso para reportar. Consulte a su coordinador.", true); return false; }
     let n = null; try { n = await rpc("reportar_yo"); if (!n) return false; } catch (e) { if (e.message !== "red") return false; }   // falta ejecutar el SQL nuevo: se entra con número
     yo = {t:null, nombre:n?.nombre || IncUtil.autor(IncStore.handle() || IncStore.user())}; return true; }
   $("concuenta").onclick = async () => { const seguir = async () => { if (!await conCuenta()) return fm("No se pudo iniciar sesión con la cuenta. Ingrese con su nombre y su número.", true);
@@ -239,7 +240,7 @@ input,textarea{font:18px/1.3 var(--sans);color:var(--fg);background:var(--panel)
     try { await rpc("reportar_retirar", {t:yo.t || "", p_id:ultimo.id}); $("ltit").textContent = "Reporte eliminado"; $("ltxt").textContent = "Ya no aparece en el tablero."; m.className = "msg"; m.textContent = ""; $("equivoque").hidden = $("fotootra").hidden = true; }
     catch { m.className = "msg bad"; m.textContent = "No se pudo eliminar. Intente de nuevo."; } };
 
-  if (!sb) $("cargando").textContent = "Reportar necesita la conexión a Supabase."; else if (yo?.t) inicio(); else { yo = null; conCuenta().then(inicio, inicio); }
+  if (!sb) $("cargando").textContent = "Reportar necesita la conexión a Supabase."; else if (yo?.t) { inicio(); IncStore.voluntario().then(v => { if (v && !v.paginas.includes("reportar")) { ver("cargando"); $("cargando").textContent = "No tiene permiso para enviar reportes. Consulte a su coordinador."; } }); } else { yo = null; conCuenta().then(inicio, inicio); }
 })();
 </script>
 </body>
