@@ -105,6 +105,8 @@ function aliviar(mapa){
     mapa._render = function(...a){ while (van.length && gl.clientWaitSync(van[0], 0, 0) !== gl.TIMEOUT_EXPIRED) gl.deleteSync(van.shift());
       if (van.length > 1 && performance.now() - desde < 2000 && !gl.isContextLost()) { this.triggerRepaint(); return this; }
       desde = performance.now(); const r = pinta.apply(this, a), s = !this._removed && gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); if (s) { van.push(s); gl.flush(); } return r; }; }
+  // los marcadores se ubican solo cuando se dibuja el mapa (vestir() repite el «move» en cada dibujo), no antes: así se mueven junto con el terreno
+  if (!K._addToUno) { K._addToUno = K.addTo; K.addTo = function(x){ if (!this._ubica) { const u = this._ubica = this._update; this._update = e => { if (this._map?._alivio && e && !e.otraVez && (e.type === "move" || e.type === "moveend")) return; u(e); }; } return this._addToUno(x); }; }
   const esperan = new Set(); let reloj = 0, ult = -1e9, buf = null, pbo = null;
   mapa._alivio = k => { if (k) esperan.add(k); if (!reloj) reloj = setTimeout(todos, Math.max(0, RATO - (performance.now() - ult))); };
   // la copia se pide sin esperarla: se recoge cuando la tarjeta gráfica termina, y mientras tanto el mapa sigue
@@ -231,7 +233,8 @@ async function adelantar(vistas, id = "sat"){ const s = m.getSource(id); if (nav
   const cola = [...us].slice(0, movil() ? 160 : 400); await Promise.all(Array.from({length:4}, async () => { for (let u; yo === turno && (u = cola.shift());) await tesela(u).catch(() => {}); })); }
 
 // ---------- botones: quitar alrededores y compartir ----------
-const EST = `.suelto,.suelto #map3d{background:radial-gradient(75% 75% at 50% 42%,var(--sim-fa,#33424f),var(--sim-fb,#111a24))!important}.suelto .s3cielo{display:none}.fuera-corte{display:none!important}
+const EST = `.maplibregl-marker{position:absolute!important;left:0;top:0}   /* un icono con position:relative propio se corría de su punto */
+.suelto,.suelto #map3d{background:radial-gradient(75% 75% at 50% 42%,var(--sim-fa,#33424f),var(--sim-fb,#111a24))!important}.suelto .s3cielo{display:none}.fuera-corte{display:none!important}
 #carga .pc{display:block;width:220px;height:5px;border-radius:3px;background:#ffffff2e;margin:12px auto 0;overflow:hidden}#carga .pc i{display:block;height:100%;width:0;background:#fff;transition:width .2s}
 .solo header h1{font-size:15px}.solo header nav,.solo header>a{display:none!important}
 #comp{border:0;border-radius:14px;padding:18px 20px;width:min(460px,calc(100vw - 24px));color:#1d2430;font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}#comp::backdrop{background:#0009}
