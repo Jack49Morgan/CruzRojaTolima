@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@600;700&display=swap">
 <script src="vendor/supabase-2.118.0.min.js"></script>
-<script src="incstore.js?v=48"></script>
+<script src="incstore.js?v=52"></script>
 <style>
 :root{--bg:#eef1f4;--panel:#fff;--fg:#142033;--muted:#55627a;--line:#d5dbe4;--red:#c8102e;--navy:#0b2a5b;--sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
 @media (prefers-color-scheme:dark){:root{--bg:#0f141d;--panel:#182030;--fg:#e8ecf4;--muted:#a0abbe;--line:#2d384b;--navy:#8fb0e8;color-scheme:dark}}
@@ -62,7 +62,7 @@ details summary{cursor:pointer;font-weight:600;font-size:14px}details>*+*{margin
   <div class="hoja" id="hoja"><canvas id="cv" role="img" aria-label="Lámina" width="1200" height="1500"></canvas><div id="aviso" role="status">Leyendo los datos…</div></div>
   <div class="panel" id="panel"></div>
   <details class="notas"><summary>Fuentes de los datos y su confiabilidad</summary>
-    <p><b>¿Cómo se hacen estas gráficas?</b> <a href="taller.html" style="color:inherit">Lecciones paso a paso con Python</a> (en inglés).</p>
+    <p id="ptaller" hidden><b>¿Cómo se hacen estas gráficas?</b> <a href="taller.html" style="color:inherit">Lecciones paso a paso con Python</a> (en inglés).</p>
     <p><b>Lluvia desde 1981.</b> CHIRPS v3, del Climate Hazards Center (Universidad de California). Combina satélite y pluviómetros en celdas de 5,5 km. El total de cada cinco días se reparte entre los días con otro modelo, por lo que un mes o un año es más confiable que un día aislado. No es el dato oficial del IDEAM.</p>
     <p><b>Temperatura desde 1981.</b> ERA5-Land, del programa europeo Copernicus. Es un cálculo con observaciones y modelo en celdas de 11 km. En municipios con mucha montaña es el promedio de zonas altas y bajas, no la temperatura del casco urbano. En la sequía de 2026 subestimó la temperatura frente a las estaciones.</p>
     <p><b>Déficit hídrico desde 1950.</b> TerraClimate 1.1, de la Universidad de California en Merced (Abatzoglou y otros, 2018; licencia CC BY 4.0), en celdas de 4 km. Es el agua que las plantas necesitaban y no encontraron en el suelo. Se puede elegir en Franjas del clima y en Barras frente al promedio. Llega hasta 2025 porque se publica una vez al año. Sus cambios vienen de ERA5: al repetir el cálculo con la lluvia de CHIRPS (1981 a 2025), el total de cada año se parece (correlación de 0,77 en el Tolima), pero el orden exacto de los años cambia. Antes de 1981 no se pudo verificar. Sus autores piden no usarlo como prueba de que el clima cambia.</p>
@@ -90,5 +90,7 @@ details summary{cursor:pointer;font-weight:600;font-size:14px}details>*+*{margin
 <script src="visualizacion-dibujos.js?v=10"></script>
 <script src="visualizacion-mapas.js?v=1"></script>
 <script src="visualizacion.js?v=9"></script>
+<script>// the lessons have their own switch in 🔑 Permisos
+IncStore.ready().then(() => IncStore.user() && IncStore.puede("taller")).then(v => { document.getElementById("ptaller").hidden = !v; }, () => {});</script>
 </body>
 </html>
