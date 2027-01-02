@@ -300,8 +300,8 @@ function leaflet(){
     if (!map.getPane("cuencas")) { const pn = map.createPane("cuencas"); pn.style.zIndex = 405; pn.style.pointerEvents = "none"; }
     rend ||= L.canvas({padding:.3, tolerance:6, pane:"cuencas"});
     if (!document.getElementById("cu-css")) { const s = document.createElement("style"); s.id = "cu-css";
-      s.textContent = `.cu-lab{pointer-events:none;white-space:nowrap}.cu-lab span{display:inline-block;transform:translate(-50%,-50%);font:700 12px system-ui,sans-serif;color:#0d3b8c;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 2px #fff;letter-spacing:.2px}
-.cu-lab.cu-rio span{font:italic 700 12px system-ui,sans-serif;color:#0b5ea8;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff}
+      s.textContent = `.cu-lab{pointer-events:none;white-space:nowrap}.cu-lab span{display:inline-block;transform:translate(-50%,-50%);font:700 12px "IBM Plex Sans",system-ui,sans-serif;color:#0d3b8c;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 2px #fff;letter-spacing:.2px}
+.cu-lab.cu-rio span{font:italic 700 12px "IBM Plex Sans",system-ui,sans-serif;color:#0b5ea8;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff}
 .cu-ctl{max-width:250px}.cu-ctl.min .irx{display:none}.cu-ctl:not(.min) .iropen{display:none}` + CSS_PANEL(".cu-ctl", "min(440px,calc(100vh - 260px))"); document.head.appendChild(s); }
     map.getContainer().addEventListener("click", onClick, true);
     map.on("moveend", actualizar); map.on("baselayerchange", restyle); oyentes.add(alCambio); ctl.addTo(map);
@@ -327,7 +327,7 @@ ${raiz} .cup-a summary{cursor:pointer;font-weight:700;font-size:12px;color:#0b2a
 ${raiz} .cup-al{padding-left:2px}${raiz} .cup-al label{font-size:11.5px}
 ${raiz} .cua-f{font-size:10px;color:#4a5a66;margin:4px 0 2px}
 ${raiz} .cup-h{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:2px 0 4px;flex:none}
-${raiz} .cup-h button{font:600 11px system-ui,sans-serif;border:1px solid #c9d1d8;background:#fff;color:#17221f;border-radius:6px;padding:2px 8px;margin-left:3px;cursor:pointer}
+${raiz} .cup-h button{font:600 11px "IBM Plex Sans",system-ui,sans-serif;border:1px solid #c9d1d8;background:#fff;color:#17221f;border-radius:6px;padding:2px 8px;margin-left:3px;cursor:pointer}
 ${raiz} .cup-l{overflow:auto;min-height:96px;flex:1 1 auto}`;
 
 // ================= MapLibre (vista 3D compartida, edif3d.js) =================
@@ -443,14 +443,14 @@ function ml(m, host, opts = {}){
     pop?.remove(); pop = new maplibregl.Popup({maxWidth:"300px"}).setLngLat(e.lngLat).setHTML(html + nota).addTo(m);
   }
   if (!document.getElementById("cu3-css")) { const s = document.createElement("style"); s.id = "cu3-css";
-    s.textContent = `.cu3-box{position:absolute;right:10px;top:160px;z-index:3;background:#fffffff2;color:#17221f;border-radius:10px;box-shadow:0 2px 10px #0003;padding:6px 9px;font:12px system-ui,sans-serif;max-width:260px}
-.cu3-box .cu3-t{border:0;background:none;font:700 12px system-ui,sans-serif;color:#0b2a5b;cursor:pointer;padding:2px 0;width:100%;text-align:left;display:flex;justify-content:space-between}
+    s.textContent = `.cu3-box{position:absolute;right:10px;top:160px;z-index:3;background:#fffffff2;color:#17221f;border-radius:10px;box-shadow:0 2px 10px #0003;padding:6px 9px;font:12px "IBM Plex Sans",system-ui,sans-serif;max-width:260px}
+.cu3-box .cu3-t{border:0;background:none;font:700 12px "IBM Plex Sans",system-ui,sans-serif;color:#0b2a5b;cursor:pointer;padding:2px 0;width:100%;text-align:left;display:flex;justify-content:space-between}
 .cu3-box.min .cup{display:none!important}.cu3-box .cup{margin-top:4px}
-#lluvia3d .cu3-box button,#edif3d .cu3-box button{color:#0b2a5b;background:#fff;border:1px solid #c9d1d8;padding:1px 6px;border-radius:6px;font:600 11px system-ui,sans-serif}
-#lluvia3d .cu3-box .cu3-t,#edif3d .cu3-box .cu3-t{border:0;background:none;font:700 12px system-ui,sans-serif;padding:2px 0}
+#lluvia3d .cu3-box button,#edif3d .cu3-box button{color:#0b2a5b;background:#fff;border:1px solid #c9d1d8;padding:1px 6px;border-radius:6px;font:600 11px "IBM Plex Sans",system-ui,sans-serif}
+#lluvia3d .cu3-box .cu3-t,#edif3d .cu3-box .cu3-t{border:0;background:none;font:700 12px "IBM Plex Sans",system-ui,sans-serif;padding:2px 0}
 @media (max-width:600px){.cu3-box{top:auto;bottom:70px}}
-.cu3-rio{pointer-events:none;font:italic 700 12.5px system-ui,sans-serif;color:#e1f5ff;text-shadow:0 0 3px #01294f,0 0 3px #01294f,0 1px 2px #000;white-space:nowrap}
-.cu3-lab{pointer-events:none;font:700 12.5px system-ui,sans-serif;color:#fff;background:#0d3b8ccc;padding:2px 7px;border-radius:10px;white-space:nowrap;box-shadow:0 1px 4px #0005}` + CSS_PANEL(".cu3-box", "min(420px,calc(100vh - 230px))"); document.head.appendChild(s); }
+.cu3-rio{pointer-events:none;font:italic 700 12.5px "IBM Plex Sans",system-ui,sans-serif;color:#e1f5ff;text-shadow:0 0 3px #01294f,0 0 3px #01294f,0 1px 2px #000;white-space:nowrap}
+.cu3-lab{pointer-events:none;font:700 12.5px "IBM Plex Sans",system-ui,sans-serif;color:#fff;background:#0d3b8ccc;padding:2px 7px;border-radius:10px;white-space:nowrap;box-shadow:0 1px 4px #0005}` + CSS_PANEL(".cu3-box", "min(420px,calc(100vh - 230px))"); document.head.appendChild(s); }
   // POMCA names only once the view is close enough for them not to pile up
   const verLabs = () => { const z = m.getZoom(); for (const k of labs) k.getElement().style.display = z >= 8.6 ? "" : "none"; };
   m.on("zoom", verLabs);

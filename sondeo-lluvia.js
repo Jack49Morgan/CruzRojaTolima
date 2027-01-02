@@ -121,7 +121,7 @@ function crear(o){
 
   // written again each time the panel is: at once when the square is already here
   function lado(p){
-    if (!S.pt || !p.querySelector("h2")) return; const pt = S.pt, h3 = document.createElement("h3"), e = document.createElement("div"), a = p.querySelector("#aqsond"); h3.dataset.pk = "Sondeo del aire"; h3.style.scrollMarginTop = innerWidth > 900 ? "4px" : "42px"; h3.textContent = "🎈 Sondeo del aire"; e.id = "sond"; if (a) a.replaceWith(h3, e); else p.append(h3, e);
+    if (!S.pt || !p.querySelector("h2")) return; const pt = S.pt, h3 = document.createElement("h3"), e = document.createElement("div"), a = p.querySelector("#aqsond"); h3.dataset.pk = "Sondeo del aire"; h3.style.scrollMarginTop = innerWidth > 900 ? "4px" : "42px"; h3.textContent = "Sondeo del aire"; e.id = "sond"; if (a) a.replaceWith(h3, e); else p.append(h3, e);
     const mira = () => { if (!pide || !e.isConnected) return; pide = false; requestAnimationFrame(() => { if (h3.classList.contains("pleg")) h3.click(); h3.scrollIntoView({block:"start"}); }); };
     const k = I && pt.alt !== undefined && cuadro(pt), D = k && C.get(k)?.d; if (D) { pintar(e, D, pt.alt); return mira(); }
     e.innerHTML = `<p class="sub">Cargando el sondeo…</p>`;
