@@ -1,12 +1,14 @@
 # Replaces the veredas of the whole system with those of a DANE CRVeredas shapefile (built with CRVeredas 2024).
 # Updates, in this order:
-#   index.html                    VEREDAS (m municipios, f veredas, mb municipal borders) and VPOP (GHS-POP 2025 per vereda)
-#   veredas.js                    INC_VEREDAS, the copy the event form, Planificación, Incendios and Ubicar fuego load
+#   veredas.js                    INC_VEREDAS (m municipios, f veredas, mb municipal borders), the only copy the pages draw from
+#   index.html                    VPOP (GHS-POP 2025 per vereda)
 #   data/analisis/limites.json    v, vp, vm
 #   data/analisis/edif, resumen   vereda of each building, its people, totals per vereda / municipio / cell
 #   data/poblacion-urbana.json    town population: cells now inside a vereda leave, the rest is scaled to the new remainder
 # Names already in use keep their spelling, and a vereda that was already there keeps its position in the list: the
 # buildings of Análisis point to that position, and saved events and shared maps to the name.
+# Outlines: no line of the original is more than about 26 m from the published one (20 m of simplification plus the rounding
+# to 1e-4 degrees). Afterwards run tools/revisar_limites.mjs --actualizar with the same shapefile, which checks it.
 # Usage: python3 -I tools/veredas_cr.py <shp_CRVeredas.shp> <folder with ghspop_2025_tolima_100m_54009.tif> <mapshaper binary> <temp folder>
 #   (the .dbf and .shx go next to the .shp; the GHS-POP file is on the ghs-raw branch; pip install pyshp shapely numpy pillow tifffile imagecodecs)
 import sys, os, json, re, math, subprocess, unicodedata, collections
@@ -19,9 +21,11 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 P = lambda *a: os.path.join(ROOT, *a)
 html = open(P("index.html"), encoding="utf8").read()
 def const(name): return json.loads(re.search(r"^const " + name + r" = (.*?);?[ \t]*$", html, re.M)[1])
-OLD, OLDPOP, MUNPOP, GEO = const("VEREDAS"), const("VPOP"), const("MUNPOP"), const("TOLIMA_GEO")
-MUNS = [f["properties"]["n"] for f in GEO["mun"]["features"]]
 VMUN = {"San Sebastián de Mariquita": "Mariquita", "Armero": "Armero (Guayabal)"}   # name in the layer -> name in SAT
+OLD = json.loads(re.search(r"^const INC_VEREDAS = (.*?);?[ \t]*$", open(P("veredas.js"), encoding="utf8").read(), re.M)[1])
+OLD["m"] = [{b: a for a, b in VMUN.items()}.get(m, m) for m in OLD["m"]]
+OLDPOP, MUNPOP, GEO = const("VPOP"), const("MUNPOP"), const("TOLIMA_GEO")
+MUNS = [f["properties"]["n"] for f in GEO["mun"]["features"]]
 key = lambda s: re.sub(r"[^A-Z0-9]", "", unicodedata.normalize("NFD", s.upper()).encode("ascii", "ignore").decode())
 
 def dec(s):
@@ -52,7 +56,7 @@ def titulo(s):
     s = " ".join(w.capitalize() for w in s.split())
     return re.sub(r"(?<= )(De|Del|La|Las|El|Los|Y)(?= )", lambda m: m[0].lower(), s)
 
-# ---- Tolima out of the national layer, simplified with shared borders (same setting as before: 6 % of the vertices)
+# ---- Tolima out of the national layer, simplified with shared borders (at most 20 m away from the original line)
 full, simp, mun = (os.path.join(TMP, n) for n in ("veredas-full.geojson", "veredas-simp.geojson", "veredas-mun.geojson"))
 mk = {key(m): i for i, m in enumerate(OLD["m"])}
 rows, feats = [], []
@@ -66,7 +70,7 @@ with shapefile.Reader(SHP, encoding="utf8") as sf:
         rows.append((m, r["NOMBRE_VER"].strip()))
 json.dump({"type": "FeatureCollection", "features": feats}, open(full, "w"))
 run = lambda *a: subprocess.run([MAPSHAPER, *a], check=True)
-run(full, "-simplify", "6%", "keep-shapes", "-o", "precision=0.0001", simp)
+run(full, "-simplify", "dp", "interval=20", "keep-shapes", "-o", "precision=0.0001", simp)
 run(simp, "-dissolve", "m", "-o", "precision=0.0001", mun)
 S = {f["properties"]["i"]: f["geometry"] for f in json.load(open(simp))["features"]}
 assert len(S) == len(rows)
@@ -125,7 +129,7 @@ J = lambda o: json.dumps(o, ensure_ascii=False, separators=(",", ":"))
 def put(src, name, val):
     out, n = re.subn(r"^(const " + name + r" = ).*?(;?[ \t]*)$", lambda m: m[1] + J(val) + m[2], src, count=1, flags=re.M)
     assert n == 1; return out
-open(P("index.html"), "w", encoding="utf8").write(put(put(html, "VEREDAS", VER), "VPOP", VPOP))
+open(P("index.html"), "w", encoding="utf8").write(put(html, "VPOP", VPOP))
 js = open(P("veredas.js"), encoding="utf8").read()
 open(P("veredas.js"), "w", encoding="utf8").write(put(js, "INC_VEREDAS", {**VER, "m": [VMUN.get(m, m) for m in VER["m"]]}))
 

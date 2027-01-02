@@ -21,7 +21,7 @@
 # Boundaries and population (GHS-POP 2025 per municipio and vereda) come from index.html, so the numbers
 # agree with the rest of SAT: each vereda's population is spread over its buildings by roof area, and each
 # municipio's population outside its veredas (cabecera) over its buildings outside the veredas.
-import sys, os, json, csv, math, collections
+import sys, os, re, json, csv, math, collections
 import numpy as np, shapely
 from shapely.geometry import Polygon, MultiPolygon
 
@@ -36,7 +36,10 @@ def const(name):
     for l in src:
         if l.startswith("const " + name + " = "): return json.loads(l[len("const " + name + " = "):].rstrip().rstrip(";"))
     raise SystemExit("no " + name)
-GEO, MUNPOP, VER, VPOP = const("TOLIMA_GEO"), const("MUNPOP"), const("VEREDAS"), const("VPOP")
+def leer_veredas():   # the outlines live in veredas.js; two municipios keep the DANE name in the index
+    v = json.loads(re.search(r"^const INC_VEREDAS = (.*?);?[ \t]*$", open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "veredas.js"), encoding="utf8").read(), re.M)[1])
+    v["m"] = [{"Mariquita": "San Sebastián de Mariquita", "Armero (Guayabal)": "Armero"}.get(m, m) for m in v["m"]]; return v
+GEO, MUNPOP, VER, VPOP = const("TOLIMA_GEO"), const("MUNPOP"), leer_veredas(), const("VPOP")
 MUNS = [f["properties"]["n"] for f in GEO["mun"]["features"]]
 VMUN = {"San Sebastián de Mariquita": "Mariquita", "Armero": "Armero (Guayabal)"}
 

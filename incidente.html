@@ -526,7 +526,7 @@ function lugarFromPoint(lat, lng){
   const v = incVeredaAt(lat, lng);
   if (v && v.mun === f.municipio.value) fillLugar(v.name); else if (!v && munAt(lat, lng)) fillLugar("Casco urbano");
 }
-{ const sc = document.createElement("script"); sc.src = "veredas.js?v=" + INC_VERSION;
+{ const sc = document.createElement("script"); sc.src = "veredas.js?v=5";
   sc.onload = () => { fillLugar(); if (punto) lugarFromPoint(punto[0], punto[1]); }; document.head.append(sc); }
 fillLugar();
 f.municipio.addEventListener("change", () => fillLugar(LUGAR_FIJOS.includes(f.lugar.value) ? f.lugar.value : ""));

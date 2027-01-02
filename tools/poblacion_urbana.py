@@ -6,7 +6,7 @@
 # Inputs: index.html, HOT's OSM buildings export for Colombia (FlatGeobuf, ODbL):
 #   https://production-raw-data-api.s3.amazonaws.com/ISO3/COL/buildings/polygons/hotosm_col_buildings_polygons_fgb.zip
 # Usage: python3 tools/poblacion_urbana.py index.html buildings.fgb data/poblacion-urbana.json
-import sys, json, re, collections
+import sys, os, json, re, collections
 import numpy as np, pyogrio, shapely
 from shapely.geometry import Polygon, MultiPolygon, shape
 from shapely.strtree import STRtree
@@ -15,7 +15,10 @@ html, fgb, out = sys.argv[1:4]
 s = open(html, encoding="utf-8").read()
 def const(name):
     m = re.search(r"^const " + name + r" = (.*?);?$", s, re.M); return json.loads(m.group(1).rstrip(";"))
-VEREDAS, VPOP, MUNPOP, GEO = const("VEREDAS"), const("VPOP"), const("MUNPOP"), const("TOLIMA_GEO")
+def leer_veredas():   # the outlines live in veredas.js; two municipios keep the DANE name in the index
+    v = json.loads(re.search(r"^const INC_VEREDAS = (.*?);?[ \t]*$", open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "veredas.js"), encoding="utf8").read(), re.M)[1])
+    v["m"] = [{"Mariquita": "San Sebastián de Mariquita", "Armero (Guayabal)": "Armero"}.get(m, m) for m in v["m"]]; return v
+VEREDAS, VPOP, MUNPOP, GEO = leer_veredas(), const("VPOP"), const("MUNPOP"), const("TOLIMA_GEO")
 
 def dec(st):
     out, i, x, y = [], 0, 0, 0
