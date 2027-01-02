@@ -1,4 +1,4 @@
-/* 📥 Importar datos in 🇨🇴 Situación Colombia (Jack 2026-12-27): a search box over the data the SAT already uses. Choosing one
+/* 📥 Importar datos in 🌎 Situación Colombia / América Latina (Jack 2026-12-27): a search box over the data the SAT already uses. Choosing one
    brings it for the chosen municipio and dates, drawn as in the tablero. Situacion() in situacion.js gives the helpers (A).
    CAT: each source = {id, e emoji, n name, f source, pal more words to find it, lee(x) → data, and any of:
      mapa(d, x, o) → {fs features, tes tiles, img pictures, pts HTML markers}, hoja(d, x, o) → HTML of its card, ley(d, x) → legend,
