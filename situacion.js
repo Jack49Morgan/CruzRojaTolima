@@ -147,7 +147,7 @@ const cargando = t => { const c = $("#carga"); c.hidden = !t; if (t) c.textConte
 const guardaHash = () => history.replaceState(null, "", "#" + new URLSearchParams({...(SITIOS.includes(S) ? {s:S.id} : {d:S.dep, ...(S.mun ? {m:S.mun} : {}), de:S.desde, ...(S.hasta ? {a:S.hasta} : {}), ...(S.titulo ? {t:S.titulo} : {})}), ...IMP.hash()}));
 async function abrir(s, enlace_){
   const yo = ++vez, fuera = s.tipo === "antes-despues"; S = s; document.body.classList.toggle("fuera", fuera);
-  if (fuera) { cargando(""); $("#leido").textContent = ""; llenarCual(); window.situacionLista = true; return AntesDespues.abrir(s, enlace_); } AntesDespues.cerrar(); listo ||= iniciaMapa(); listo.then(() => m?.resize());
+  if (fuera) { if (!enlace_) history.replaceState(null, "", "#s=" + s.id); cargando(""); $("#leido").textContent = ""; llenarCual(); window.situacionLista = true; return AntesDespues.abrir(s, enlace_); } AntesDespues.cerrar(); listo ||= iniciaMapa(); listo.then(() => m?.resize());
   abierta = null; R = {err:{}}; INI = t0(s.desde); FIN = s.hasta ? Math.min(t0(s.hasta) + D, Math.ceil(Date.now() / H) * H) : Math.ceil(Date.now() / H) * H; T = FIN;
   tocado = ""; IMP.abre(s, enlace_); guardaHash();
   llenarCual(); reloj(); R.ale = leerAle(); R.cop = copCerca(); pintar(); await listo; if (yo !== vez) return; if (m) { encuadrar(); mapa(); }
@@ -267,7 +267,8 @@ function barras(e, alto = 150){ const d = []; for (let a = INI; a < FIN; a += D)
 function linea(e, alto = 170){ const u = umb(e); return grafica(`l${e.id}|${INI}|${T}|${e.s.length}|${alto}`, {tipo:"line", u:"m", dp:2, alto, cur:Math.min(T, Date.now()), raya:u && {n:u.t, y:u.v}, series:[{n:"Nivel", c:"#0f7f8c", data:e.s.map(p => ({x:p[0], y:p[1]}))}]}); }
 
 // ---------- panel ----------
-const TABS = [["res", "Resumen"], ["llu", "Lluvia"], ["rio", "Ríos"], ["mun", "Municipios"], ["imp", "Importar"], ["fue", "Fuentes"], ["not", "Notas"]];
+const SOLO = new URLSearchParams(location.search).has("solo"); document.documentElement.classList.toggle("solo", SOLO);   // the link to share: this situation only, no list, no notes
+const TABS_ = [["res", "Resumen"], ["llu", "Lluvia"], ["rio", "Ríos"], ["mun", "Municipios"], ["imp", "Importar"], ["fue", "Fuentes"], ["not", "Notas"]], TABS = () => TABS_.filter(([k]) => !SOLO || (k !== "not" && (k !== "imp" || IMP.hay())));
 const lugar = () => (S.mun ? mun(S.mun).n + ", " : "") + DEP[S.dep], titulo = () => S.titulo || lugar(), fechas = () => S.hasta ? `del ${dma(S.desde)} al ${dma(S.hasta)}` : `desde el ${dma(S.desde)}`;
 const orden = () => (R.est || []).map(e => ({...e, x:suma(e, INI, T), u:suma(e, T - D, T)})).filter(e => e.x.n).sort((a, b) => !!a.rara - !!b.rara || b.x.v - a.x.v), fiables = () => orden().filter(e => !e.rara);
 // a gauge at zero where the satellite adds a lot: worth a warning, not a correction
@@ -304,7 +305,7 @@ const PINTA = {
     <h3>Emergencias registradas en ${esc(DEP[S.dep])}, 2019 a 2024</h3>${R.err?.ant ? `<p class="mal">datos.gov.co no respondió.</p>` : !a ? "<p>Leyendo…</p>" : `<table><tbody>${a.n.slice(0, 8).map(x => `<tr><td>${esc(x[0])}</td><td>${num(x[1])}</td></tr>`).join("")}</tbody></table><p class="sub">Registro abierto de la UNGRD. No hay uno publicado después de 2024.</p>`}
     <h3>Fuentes de los datos</h3><p class="sub">Lluvia y ríos: ${enlace("https://www.datos.gov.co/d/57sv-p2fu", "IDEAM, datos.gov.co")}. Son datos sin validar y pueden cambiar. Lluvia por satélite: ${enlace("https://gpm.nasa.gov/data/imerg", "NASA IMERG")}, con unas 5 horas de retraso; la página suma las imágenes de cada media hora. Nubes, foto e inundación: ${enlace("https://www.earthdata.nasa.gov/engage/open-data-services-software/earthdata-developer-portal/gibs-api", "NASA GIBS")}. Sismos: ${enlace("https://earthquake.usgs.gov/", "USGS")}. Límites: DANE, 2018, simplificados. Relieve: Mapzen y Copernicus.</p>`; },
   not(){ const mia = !SITIOS.includes(S) && MIAS.some(x => x.id === S.id); return `<h2>Notas</h2><div class="sub">Solo usted puede verlas.</div>${SITIOS.includes(S) ? "" : `<p><label for="ntit" style="font-weight:600">Nombre</label><input type="text" id="ntit" maxlength="90" style="width:100%;margin-top:3px" value="${esc(S.titulo || "")}" placeholder="${esc(lugar())}"></p>`}<p><label for="ntx" style="font-weight:600">Notas</label><textarea id="ntx" maxlength="8000" placeholder="Llamadas, enlaces, decisiones…" style="margin-top:3px">${esc(notaDe(S))}</textarea></p><button type="button" class="b p" id="guardar">${mia || SITIOS.includes(S) ? "Guardar" : "Guardar esta situación"}</button> ${mia ? `<button type="button" class="b" id="borrar">Borrar</button>` : ""}<p class="sub" id="nok" role="status"></p>`; }};
-function pintar(){ $("#tabs").innerHTML = TABS.map(([k, n]) => `<button type="button" role="tab" data-t="${k}" aria-selected="${k === tab}">${n}</button>`).join("");
+function pintar(){ $("#tabs").innerHTML = TABS().map(([k, n]) => `<button type="button" role="tab" data-t="${k}" aria-selected="${k === tab}">${n}</button>`).join("");
   if (tab === "not" && $("#ntx") && pintar.s === S) return; pintar.s = S; const h = PINTA[tab](), c = $("#hoja"); if (c._h !== h || tab === "not") { const y = c.scrollTop, ab = [...c.querySelectorAll("details[open]")].length; if (ab && c._t === tab && tab === "fue" && c._l === (R.ant?.lista?.length)) return; c.innerHTML = c._h = h; c.scrollTop = c._t === tab ? y : 0; c._t = tab; c._l = R.ant?.lista?.length; montar(c); } }
 
 // ---------- situations: list and storage ----------
@@ -319,7 +320,7 @@ async function borra(id){ if (nube) { const {error} = await IncStore.client.from
 const DECOP = () => (EXT.copernicus?.items || []).filter(c => c.pais.includes("Colombia")).map(c => { const f = GEO.features.find(x => dentro(c.lo, c.la, x)) || GEO.features.reduce((a, x) => { const q = Math.hypot(x.properties.lo - c.lo, x.properties.la - c.la); return !a || q < a[1] ? [x, q] : a; }, null)[0], a = Date.parse(c.fecha + "Z"), tipo = TIPO[c.tipo] || "Emergencia", hasta = iso(Math.min(a + 10 * D, Date.now()));
   return {id:"cop-" + c.cod, dep:f.properties.c.slice(0, 2), desde:iso(a - 3 * D), hasta, titulo:`${tipo} en ${DEP[f.properties.c.slice(0, 2)]}, ${dma(iso(a))}`, notas:"", deCop:1}; });
 let COPS = [];
-function llenarCual(){ const op = (l, n) => l.length ? `<optgroup label="${n}">${l.map(s => `<option value="${esc(s.id)}"${s.id === S?.id ? " selected" : ""}>${esc(s.titulo || `${s.mun ? mun(s.mun).n + ", " : ""}${DEP[s.dep]}`)}${s.deCop || s.titulo?.match(/\d{4}$/) ? "" : `, ${dma(s.desde)}`}</option>`).join("")}</optgroup>` : "", mias = MIAS.filter(x => !x.id.startsWith("nota:")), suelta = S && ![...SITIOS, ...mias, ...COPS].some(x => x.id === S.id) ? [S] : [];
+function llenarCual(){ if (SOLO) { $("#estaes").hidden = false; $("#estaes").textContent = titulo(); return; } const op = (l, n) => l.length ? `<optgroup label="${n}">${l.map(s => `<option value="${esc(s.id)}"${s.id === S?.id ? " selected" : ""}>${esc(s.titulo || `${s.mun ? mun(s.mun).n + ", " : ""}${DEP[s.dep]}`)}${s.deCop || s.titulo?.match(/\d{4}$/) ? "" : `, ${dma(s.desde)}`}</option>`).join("")}</optgroup>` : "", mias = MIAS.filter(x => !x.id.startsWith("nota:")), suelta = S && ![...SITIOS, ...mias, ...COPS].some(x => x.id === S.id) ? [S] : [];
   $("#cual").innerHTML = op(suelta, "Sin guardar") + op(SITIOS, "Seguimiento") + op(mias, "Mis situaciones") + op(COPS, "Con mapas de Copernicus"); }
 const fecha = t => { const q = /^\s*(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})\s*$/.exec(t); if (!q) return null; const d = `${q[3]}-${p2(q[2])}-${p2(q[1])}`, x = new Date(d + "T00:00Z"); return isNaN(x) || x.toISOString().slice(0, 10) !== d ? null : d; };
 function dialogo(){ $("#fdep").innerHTML = Object.entries(DEP).sort((a, b) => a[1].localeCompare(b[1], "es")).map(([c, n]) => `<option value="${c}"${c === S?.dep ? " selected" : ""}>${n}</option>`).join(""); const mu = () => $("#fmun").innerHTML = `<option value="">Todo el departamento</option>` + GEO.features.map(f => f.properties).filter(p => p.c.startsWith($("#fdep").value)).sort((a, b) => a.n.localeCompare(b.n, "es")).map(p => `<option value="${p.c}">${esc(p.n)}</option>`).join(""); mu(); $("#fdep").onchange = mu;
@@ -346,6 +347,12 @@ document.addEventListener("click", async e => { const b = e.target.closest("butt
   else if (b.id === "borrar") { if (b.dataset.si) { try { await borra(S.id); abrir(SITIOS[0]); tab = "res"; pintar(); } catch (x) { $("#nok").innerHTML = `<span class="mal">No se pudo borrar: ${esc(x.message)}</span>`; } } else { b.dataset.si = 1; b.textContent = "Toque otra vez para borrar"; } } });
 $("#lista").addEventListener("change", e => { const i = e.target; if (i.dataset.iver) return; if (i.name === "dp") V.dp = +i.value; else if (i.type === "radio") V[i.name] = i.value; else V[i.name] = i.checked; mapa(); });
 $("#cual").onchange = e => { const s = [...SITIOS, ...MIAS, ...COPS].find(x => x.id === e.target.value); if (s) { tab = "res"; abrir(s); } };
+// each link has its own title and picture for WhatsApp: mapas/<s.enlace or "situacion">/. What is open travels after the #
+{ const d = $("#comp"), u = d.querySelector("input");
+  $("#bcomp").onclick = () => { if (!S) return; $("#compq").textContent = `«${titulo()}»`; u.value = d.querySelector("a").href = new URL(`mapas/${S.enlace || "situacion"}/${location.hash}`, location.href.split(/[?#]/)[0]).href; d.showModal(); };
+  d.querySelector("[data-a=enviar]").hidden = !navigator.share;
+  d.onclick = async e => { const b = e.target.closest("[data-a]"), a = b?.dataset.a; if (e.target === d || a === "cerrar") d.close(); else if (a === "enviar") navigator.share({title:titulo(), url:u.value}).catch(() => {});
+    else if (a === "copiar") { try { await navigator.clipboard.writeText(u.value); } catch { u.select(); document.execCommand("copy"); } b.textContent = "Copiado"; setTimeout(() => { b.textContent = "Copiar enlace"; }, 1500); } }; }
 $("#nueva").onclick = dialogo; $("#forma").onsubmit = nueva; $("#fno").onclick = () => $("#dlg").close(); $("#resumir").onclick = unaPagina;
 $("#reloj").oninput = e => mover(INI + e.target.value * H); $("#men").onclick = () => mover(T - H); $("#mas").onclick = () => mover(T + H);
 $("#tres").onclick = e => { const si = e.target.getAttribute("aria-pressed") !== "true"; e.target.setAttribute("aria-pressed", si); e.target.textContent = si ? "Ver en 2D" : "Ver en 3D"; m.setTerrain(si ? {source:"dem", exaggeration:1} : null); m.easeTo({pitch:si ? 58 : 0, bearing:0, duration:CALMA ? 0 : 700}); };
@@ -358,7 +365,7 @@ IMP = SituacionImportar({$, esc, num, mm, llano, sid, H, D, iso, dma, dm, hora, 
   if (innerWidth < 900) $("#capas").open = false; COPS = DECOP();
   const c = new URLSearchParams(location.hash.slice(1)), pedida = c.get("d"), una = DEP[pedida] && /^\d{4}-\d\d-\d\d$/.test(c.get("de") || "") && c.get("de") <= iso(Date.now()) ? {id:"m" + Date.now().toString(36), dep:pedida, mun:mun(c.get("m")) ? c.get("m") : null, desde:c.get("de"), hasta:/^\d{4}-\d\d-\d\d$/.test(c.get("a") || "") && c.get("a") >= c.get("de") ? c.get("a") : null, titulo:(c.get("t") || "").slice(0, 90), notas:""} : null;
   iniciaMapa = () => crearMapa().catch(e => { console.warn(e); m = null; $("#carga").textContent = "Este navegador no puede mostrar el mapa. Los datos del panel sí funcionan."; });
-  try { await IncStore.ready(); } catch {} await leerMias();
+  try { await IncStore.ready(); } catch {} if (!SOLO) await leerMias();
   abrir(una || SITIOS.find(s => s.id === c.get("s")) || SITIOS[0], c);
 })();
 })();

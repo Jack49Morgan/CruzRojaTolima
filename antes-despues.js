@@ -2,7 +2,7 @@
    data/situaciones.json shows two satellite images of the same place instead of the IDEAM map, which only covers Colombia.
      Places, figures, station readings and links   data/antes-despues/<id>.json (typed by hand, each with its source)
      Images                                        data/antes-despues/<id>/imagenes.json and its tiles (tools/antes_despues.py)
-     Current rain, Ecuador                         INAMHI, the service behind its own website (not documented), read on opening
+     Current rain, Ecuador                         INAMHI, the service behind its own website (not documented), read on opening "Lluvia"
    Two MapLibre maps, one over the other and always at the same view; the one on top is cut at the handle. Base map: OpenStreetMap. */
 "use strict";
 const AntesDespues = (() => {
@@ -11,6 +11,10 @@ const AntesDespues = (() => {
   const dmy = f => f.slice(0, 10).split("-").reverse().join("/"), corta = f => `${+f.slice(8, 10)} ${MES[+f.slice(5, 7) - 1]}`;
   const num = (v, d = 0) => v.toLocaleString("es-CO", {minimumFractionDigits:d, maximumFractionDigits:d});
   const link = (u, t) => `<a href="${esc(/^https:\/\//.test(u) ? u : "#")}" target="_blank" rel="noopener">${esc(t)}</a>`;
+  // drawn, not emoji: Windows shows the emoji flags as letters. Ecuador needs its coat of arms, or it reads as Colombia
+  const BANDERA = {ec:["Ecuador", '<path fill="#ffdd00" d="M0 0h24v16H0z"/><path fill="#034ea2" d="M0 8h24v4H0z"/><path fill="#ed1c24" d="M0 12h24v4H0z"/><path fill="#4a3728" d="M12 4.6 7.6 3l1 2.3 2 .9h2.8l2-.9 1-2.3z"/><ellipse cx="12" cy="8.6" rx="2.3" ry="3" fill="#9fd3ee" stroke="#4a3728" stroke-width=".8"/><path fill="#3f8f3a" d="M10 9.3h4a2 2.4 0 0 1-4 0z"/>'],
+    pe:["Perú", '<path fill="#fff" d="M0 0h24v16H0z"/><path fill="#d91023" d="M0 0h8v16H0zM16 0h8v16h-8z"/>']};
+  const bandera = l => (l.banderas || []).filter(k => BANDERA[k]).map(k => `<svg class="ad-ban" viewBox="0 0 24 16" role="img" aria-label="${BANDERA[k][0]}">${BANDERA[k][1]}</svg>`).join("");
   const INAMHI = "https://servicios.inamhi.gob.ec/wp-json/inamhi/v1/tiempo-real/", HORA = {timeZone:"America/Guayaquil", day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit", hourCycle:"h23"};
   let caso = null, C = null, IM = null, L = null, des = null, A = null, B = null, x = .5, vez = 0, grafico = null;
 
@@ -49,9 +53,10 @@ const AntesDespues = (() => {
     await Promise.all([A, B].map(m => new Promise(ok => m.loaded() ? ok() : m.once("load", ok))));
     const at = $("#ad-b .maplibregl-ctrl-attrib"); at?.classList.remove("maplibregl-compact-show"); at?.removeAttribute("open"); }
   const aviso = t => { const a = $("#ad-aviso"); a.hidden = !t; a.textContent = t || ""; };
+  const fuente = () => L.fuente || C;   // a place can have images of another source than the rest of the case
   const fotos = () => IM.lugares[L.id] || null, url = i => new URL(`data/antes-despues/${caso.id}/${i.dir}/{z}/{x}/{y}.webp?v=${IM.v}`, location.href).href.replace(/%7B/g, "{").replace(/%7D/g, "}");
   function poner(m, i){ if (m.adFoto === i) return; if (m.getLayer("foto")) m.removeLayer("foto"); if (m.getSource("foto")) m.removeSource("foto"); m.adFoto = i;
-    m.addSource("foto", {type:"raster", tiles:[url(i)], tileSize:512, minzoom:i.z[0], maxzoom:i.z[1], bounds:i.caja, attribution:`${esc(C.credito)}, ${esc(C.licencia)}`}); m.addLayer({id:"foto", type:"raster", source:"foto", paint:{"raster-fade-duration":0}}); }
+    m.addSource("foto", {type:"raster", tiles:[url(i)], tileSize:512, minzoom:i.z[0], maxzoom:i.z[1], bounds:i.caja, attribution:`${esc(fuente().credito)}, ${esc(fuente().licencia)}`}); m.addLayer({id:"foto", type:"raster", source:"foto", paint:{"raster-fade-duration":0}}); }
 
   async function lugar(id){ const yo = ++vez; L = C.lugares.find(l => l.id === id) || C.lugares[0]; const f = fotos(); aviso("");
     des = f.despues.find(i => i.mejor) || f.despues[0]; corte(.5); botones(); datos();
@@ -59,26 +64,30 @@ const AntesDespues = (() => {
     if (yo !== vez) return; poner(A, f.antes); poner(B, des); A.resize(); B.resize(); const [w, s, e, n] = L.vista || f.antes.caja; A.fitBounds([[w, s], [e, n]], {duration:0, padding:0}); window.adListo = L.id; }
   function fecha(k){ const d = fotos().despues.find(i => i.dir === k); if (!d) return; des = d; botones(); if (B) { aviso(""); poner(B, des); } pintaFotos(); }
   function botones(){ const f = fotos(), b = (k, v, si, t) => `<button type="button" class="b" data-${k}="${esc(v)}" aria-pressed="${si}">${t}</button>`;
-    $("#ad-lug").innerHTML = C.lugares.map(l => b("l", l.id, l === L, esc(l.n))).join("");
+    $("#ad-lug").innerHTML = C.lugares.map(l => b("l", l.id, l === L, bandera(l) + esc(l.n) + (l.menorDetalle ? " <small>(menor detalle)</small>" : ""))).join("");
     $("#ad-fec").innerHTML = f.despues.length > 1 ? `<span>Imagen posterior:</span>${f.despues.map(i => b("foto", i.dir, i === des, corta(i.f))).join("")}` : "";
     $("#ad-fa").textContent = corta(f.antes.f); $("#ad-fd").textContent = corta(des.f);
     history.replaceState(null, "", "#" + new URLSearchParams({s:caso.id, l:L.id, ...(des === (f.despues.find(i => i.mejor) || f.despues[0]) ? {} : {f:des.f})})); }
 
   // ---------- the data of the place ----------
   const ficha = i => `${dmy(i.f)}, satélite ${esc(i.sat)}, detalle de ${num(i.m, i.m < 1 ? 1 : 0)}\u00a0m`;
-  function pintaFotos(){ const f = fotos(), e = $("#ad-im"); if (!e) return; const notas = [...new Set([f.antes.nota, des.nota].filter(Boolean))];
-    e.innerHTML = `<p><b>Antes:</b> ${ficha(f.antes)}.<br><b>Después:</b> ${ficha(des)}.</p>${notas.map(n => `<p>${esc(n)}</p>`).join("")}<p class="sub">${esc(C.credito)}, licencia ${esc(C.licencia)} (uso no comercial), ${link(C.catalogo, "catálogo de Planet")}. Se ajustaron el brillo, el contraste y el color de algunas imágenes. El color del agua y del suelo también cambia con la luz, la época del año y el satélite: no toda diferencia es un daño.</p>`; }
+  // in sight: what happened and what the image shows. The rest opens on a tap (Jack 2027-01-02: less text on the right)
+  function pintaFotos(){ const f = fotos(), e = $("#ad-im"); if (!e) return; $("#ad-ve").textContent = des.nota || "";
+    e.innerHTML = `<p><b>Antes:</b> ${ficha(f.antes)}.<br><b>Después:</b> ${ficha(des)}.</p>${[f.antes.nota, L.fuente?.nota].filter(Boolean).map(n => `<p>${esc(n)}</p>`).join("")}<p class="sub">${L.fuente ? `${esc(L.fuente.credito)}, ${esc(L.fuente.licencia)}, ${link(L.fuente.catalogo, L.fuente.catalogoN)}` : `${esc(C.credito)}, licencia ${esc(C.licencia)} (uso no comercial), ${link(C.catalogo, "catálogo de Planet")}. Se ajustaron el brillo, el contraste y el color de algunas imágenes`}.</p>`; }
   function datos(){ const l = L, q = l.caudal; grafico?.destroy(); grafico = null;
-    $(".ad-datos").innerHTML = `<h2>${esc(l.n)}</h2><div class="sub">${esc(l.pais)}</div><p>${esc(l.que)}</p><div id="ad-im"></div>
-      <h3>Estaciones</h3>${q ? `<p><b>${esc(q.rio)}, estación ${esc(q.est)} (SENAMHI):</b> caudal, en metros cúbicos por segundo.</p><div class="ad-graf"><canvas role="img" aria-label="Caudal en ${esc(q.est)}. Los valores están en la tabla que sigue."></canvas></div>
-        <p class="sub">Solo las mediciones que se publicaron en prensa; entre ellas no hay dato. Umbral rojo de ${num(q.umbral)} m³/s, según ${link(q.umbralFuente.u, q.umbralFuente.n)}.</p>
+    $(".ad-datos").innerHTML = `<h2>${esc(l.n)}</h2><p>${esc(l.que)}</p><p id="ad-ve"></p><p class="sub">No toda diferencia es un daño: también cambian la luz y la época del año.</p>
+      <details id="ad-est"><summary>Lluvia${q ? " y caudal" : ""}</summary>${q ? `<p><b>${esc(q.rio)}, estación ${esc(q.est)} (SENAMHI)</b></p><div class="ad-graf"><canvas role="img" aria-label="Caudal en ${esc(q.est)}. Los valores están en la tabla que sigue."></canvas></div>
+        <p class="sub">Caudal en m³/s, solo las mediciones publicadas en prensa. Umbral rojo: ${num(q.umbral)} m³/s, según ${link(q.umbralFuente.u, q.umbralFuente.n)}.</p>
         <details><summary>Ver las mediciones</summary><table><tr><th>Fecha</th><th>m³/s</th><th>Publicado por</th></tr>${q.d.map(d => `<tr><td>${dmy(d.f)}${d.f.length > 10 ? " " + d.f.slice(11) : ""}</td><td>${num(d.v)}</td><td>${link(d.u, d.n)}</td></tr>`).join("")}</table></details>` : ""}
       ${l.inamhi ? `<div id="ad-vivo"><p class="sub">Leyendo las estaciones del INAMHI…</p></div>` : ""}
       ${l.lluvia ? `<p><b>Lluvia medida (${esc(l.red)})</b></p><table><tr><th>Estación</th><th>mm</th><th>Publicado por</th></tr>${l.lluvia.map(d => `<tr><td>${esc(d.e)}<span class="sub">${esc(d.p)}</span></td><td>${num(d.v, 1)}</td><td>${link(d.u, d.n)}</td></tr>`).join("")}</table>` : ""}
-      <p class="sub">Consulta oficial: ${l.red === "SENAMHI" ? link("https://www.senamhi.gob.pe/?p=monitoreo-hidrologico", "monitoreo hidrológico del SENAMHI") + " (Perú)" : link("https://www.inamhi.gob.ec/", "INAMHI") + " (Ecuador)"}. El IDEAM no mide fuera de Colombia.</p>
-      <h3>Situación reportada</h3>${l.hechos.map(h => `<div class="hecho"><time>${dmy(h.f)}</time> ${esc(h.t)} ${link(h.u, h.n)}</div>`).join("")}
-      <h3>La emergencia en conjunto</h3><p>${esc(C.resumen)}</p><div class="datos">${C.cifras.map(c => `<div class="d"><b>${esc(c.b)}</b><span>${esc(c.t)}</span></div>`).join("")}</div><p class="sub">${esc(C.cifrasNota)} ${link(C.cifrasFuente.u, C.cifrasFuente.n)}.</p>`;
-    pintaFotos(); if (q) dibuja(q); if (l.inamhi) vivo(l); }
+      <p class="sub">Consulta oficial: ${l.red === "SENAMHI" ? link("https://www.senamhi.gob.pe/?p=monitoreo-hidrologico", "SENAMHI") : link("https://www.inamhi.gob.ec/", "INAMHI")}.</p></details>
+      <details><summary>Daños reportados</summary>${l.hechos.map(h => `<div class="hecho"><time>${dmy(h.f)}</time> ${esc(h.t)} ${link(h.u, h.n)}</div>`).join("")}</details>
+      <details><summary>La emergencia en conjunto</summary><p>${esc(C.resumen)}</p><div class="datos">${C.cifras.map(c => `<div class="d"><b>${esc(c.b)}</b><span>${esc(c.t)}</span></div>`).join("")}</div><p class="sub">${esc(C.cifrasNota)} ${link(C.cifrasFuente.u, C.cifrasFuente.n)}.</p></details>
+      <details><summary>Sobre las imágenes</summary><div id="ad-im"></div></details>`;
+    // the chart needs a visible box and the live reading is only asked for when somebody looks
+    let hecho = false; $("#ad-est").ontoggle = e => { if (hecho || !e.target.open || L !== l) return; hecho = true; if (q) dibuja(q); if (l.inamhi) vivo(l); };
+    pintaFotos(); }
   function dibuja(q){ if (!window.Chart) return; const t = f => Date.parse((f.length > 10 ? f : f + "T12:00") + ":00-05:00"), f = fotos(), pts = q.d.map(d => ({x:t(d.f), y:d.v})), x0 = pts[0].x - 2 * 864e5, x1 = Math.max(pts.at(-1).x, ...f.despues.map(i => t(i.f))) + 2 * 864e5;
     grafico = new Chart($(".ad-graf canvas"), {type:"scatter", data:{datasets:[{label:"Caudal", data:pts, backgroundColor:"#2a63b0", pointRadius:5, pointHoverRadius:7}, {label:`Umbral rojo`, data:[{x:x0, y:q.umbral}, {x:x1, y:q.umbral}], type:"line", borderColor:"#c62828", borderWidth:2, borderDash:[6, 4], pointRadius:0},
         {label:"Día de una imagen posterior", data:f.despues.map(i => ({x:t(i.f), y:0})), pointStyle:"triangle", backgroundColor:"#e07b00", pointRadius:8}]},
