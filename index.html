@@ -627,7 +627,7 @@ body.smode #map{height:max(420px,calc(100vh - 150px));border-radius:6px}
 #shlgmore{display:none} body.sprint #shlgmore{display:block} #shlgmore .maplegend{float:none;clear:none;margin:6px 0 0}
 #shlgmore .maplegend{box-shadow:none;border:1px solid var(--line);border-left:4px solid var(--red);margin-top:6px;display:block}
 #shlgmore .maplegend .lgx{display:none}
-body.sthumb #map{position:fixed!important;left:0;top:0;width:1200px!important;height:630px!important;z-index:99999;border-radius:0}
+body.sthumb #map{position:fixed!important;left:0;top:0;width:var(--tw,1200px)!important;height:var(--th,630px)!important;z-index:99999;border-radius:0}
 body.sthumb #map .leaflet-control-container{display:none}
 .shgh{display:flex;align-items:center;gap:6px;font-weight:600;margin:6px 0 2px}
 .shfoot{font-size:11.5px;color:var(--muted);text-align:center}
@@ -728,7 +728,7 @@ body.sprint #shbar{display:flex} #shbar b{margin-right:auto} #shbar .btn[aria-pr
   #archdlg input[type=search]{min-width:0}
 }
 </style>
-<link rel="stylesheet" href="tablero.css?v=5">
+<link rel="stylesheet" href="tablero.css?v=6">
 </head>
 <body>
 <div class="wrap">
@@ -759,6 +759,7 @@ body.sprint #shbar{display:flex} #shbar b{margin-right:auto} #shbar .btn[aria-pr
       <div class="mg solo"><div class="mgp"><a data-d="Actividades y turnos" class="btn" href="calendario.html"><span class="em">📅 </span>Calendario</a></div></div>
       <div class="mg solo"><div class="mgp"><a data-d="Voluntarios: lluvia, incendio, accidente" class="btn" id="repbtn" href="reportar.html" hidden><span class="em">📍 </span>Reportar</a></div></div>
       <div class="mg"><button type="button" class="mgt" aria-expanded="false">Operación</button><div class="mgp">
+        <a data-d="Reportes de situación por emergencia, con mapas y PDF" class="btn" id="sitrepbtn" href="sitreps.html" hidden title="En prueba: se da en 🔑 Permisos">📄 Sitreps</a>
         <a data-d="Mapa y plan de un operativo" class="btn" id="planbtn" href="operativo.html" hidden title="En prueba: solo administradores">🧭 Planificación</a>
         <a data-d="Focos de calor y perímetros" class="btn" id="incmonbtn" href="incendios.html" hidden title="Monitoreo de incendios con focos NASA FIRMS (en prueba: solo administradores)">🔥 Incendios</a>
         <a data-d="Localizar una emergencia observada a distancia" class="btn" id="fuegobtn" href="ubicar-fuego.html?v=11" hidden title="Localizar un incendio, deslizamiento u otra emergencia observada a distancia, por su línea de visión (en prueba: se da en 🔑 Permisos)">🔭 Ubicar a distancia</a>
@@ -1061,7 +1062,7 @@ const fmtPeople = n => n == null ? "sin dato" : n < 10 ? "menos de 10" : "~" + (
 <script src="leyendas.js?v=2"></script>
 <script src="normal-estaciones.js?v=1"></script>
 <script src="lluvia-retorno.js?v=1"></script>
-<script src="lamina-tablero.js?v=6"></script>
+<script src="lamina-tablero.js?v=7"></script>
 <script>window.CalAviso?.iniciar();
 // ▾ every panel of the tablero folds to its title (phone and tablet: less scrolling); remembered on this device (Jack 2026-12-17)
 (() => {
@@ -1111,7 +1112,7 @@ function initIncidents(map, ctrl){
   const layer = L.featureGroup().addTo(map);
   ctrl.addOverlay(layer, "Emergencias registradas");
   let byId = {}, gallery = [];
-  const PIN = {activo:"#c8102e", controlado:"#f39c12", cerrado:"#8a8f8d"};   // pin colour = estado (the type colour stays on the card)
+  const PIN = {activo:"#d9111a", controlado:"#f0a232", cerrado:"#8a8f8d"};   // pin colour = estado (the type colour stays on the card)
   const pinSvg = (color, mark = "#fff", w = 26, h = 32) => `<svg viewBox="0 0 26 32" width="${w}" height="${h}" aria-hidden="true"><path d="M13 31C13 31 2 19 2 12a11 11 0 0 1 22 0c0 7-11 19-11 19z" fill="${color}" stroke="#fff" stroke-width="2"/>${mark === "P" ? `<text x="13" y="17.5" text-anchor="middle" font-family="sans-serif" font-size="13" font-weight="800" fill="#fff">P</text>` : `<path d="M11.5 6h3v8h-3zM11.5 16h3v3h-3z" fill="${mark}"/>`}</svg>`;
   const PRAC = "#7b1fa2";   // practice events (simulacros): purple "P" pin, team only
   // afectaciones (emoji + count) in the popup and the legend key; the list is INC_AFECT_ICONOS in incstore.js
@@ -1173,6 +1174,11 @@ function initIncidents(map, ctrl){
     if (IncStore.remote && IncStore.user()) try {
       const {data} = await slow(IncStore.client.from("modelos3d").select("incidente_id"), "Los modelos 3D");
       con3d = new Set((data || []).map(r => r.incidente_id)); } catch {}
+    // 📄 situations of the Sitreps page that include each emergencia (only accounts with that page)
+    const sitDe = {}; let conSitrep = false;
+    if (IncStore.remote && IncStore.user()) try { if (await IncStore.puede("sitreps")) {
+      const {data, error} = await slow(IncStore.client.from("sitrep_situaciones").select("id,lugar,titulo,emergencias"), "Los SITREP");
+      if (!error) { conSitrep = true; for (const s of data) for (const e of s.emergencias || []) (sitDe[e] ??= []).push(s); } } } catch {}
     byId = {}; layer.clearLayers();
     const upsBy = {}; for (const u of ups) (upsBy[u.incId] ??= []).push(u);   // newest first
     const show = filt.value === "todos" ? incs : incs.filter(i => i.estado !== "cerrado");
@@ -1214,7 +1220,7 @@ function initIncidents(map, ctrl){
       cards.push(`<article class="inccard idx${open ? " open" : ""}${inc.practica ? " prac" : ""}" id="inc-${escI(inc.id)}" style="--c:${color};--e:${PIN[inc.estado] || PIN.activo}">
         ${inc.practica ? `<div class="pracbar">🧪 PRÁCTICA · solo equipo</div>` : ""}<div class="inchead"><h3>${escI(inc.titulo)}</h3><span class="incst st-${escI(inc.estado)}">${escI(INC_ESTADOS[inc.estado] || inc.estado)}</span></div>
         <div class="sub"><b class="inctype">${escI(tname)}</b> · ${escI(inc.municipio)}${inc.lugar ? " · " + escI(inc.lugar) : ""}<br>${escI(IncUtil.fechaEv(inc))}${IncUtil.registra(inc) ? ` · ${escI(IncUtil.registra(inc))}` : ""}</div>
-        ${aff.length ? `<div class="incemo">${aff.map(a => `<span title="${escI(a.t)}${a.n != null ? ": " + a.n : ""}">${a.e}${a.n != null ? `<b>${a.n}</b>` : ""}</span>`).join("")}</div>` : ""}
+        ${aff.length ? `<div class="incemo">${aff.map(a => a.n != null ? `<span class="cif"><b>${a.n.toLocaleString("es-CO")}</b>${escI(a.t)}</span>` : `<span>${escI(a.t)}</span>`).join("")}</div>` : ""}
         ${inc.descripcion ? `<p class="incdesc">${IncUtil.conEnlaces(inc.descripcion)}</p>` : ""}
         <div class="incmore"${open ? "" : " hidden"}>
           ${IncUtil.impacto(inc).length || inc.respcr ? `<div class="incimp">${IncUtil.impacto(inc).map(t => `<span class="incst st-imp">${escI(t)}</span>`).join("")}${inc.respcr ? `<span class="incst ${inc.respcr === "si" ? "st-activo" : "st-cerrado"}">Respuesta Cruz Roja: ${inc.respcr === "si" ? "Sí" : "No"}</span>` : ""}</div>${inc.respcr === "si" && inc.respcrdesc ? `<div class="sub"><b>Respuesta Cruz Roja:</b> ${escI(inc.respcrdesc)}</div>` : ""}` : ""}
@@ -1232,6 +1238,7 @@ function initIncidents(map, ctrl){
         <div class="incbtns"><button type="button" class="btn sm redbtn" data-edit="${escI(inc.id)}" title="${canEdit ? "Seguimiento, actualizaciones y datos de la emergencia" : "Seguimiento de la emergencia (solo lectura)"}">Abrir</button>
           ${con3d.has(inc.id) ? `<button type="button" class="btn sm" data-m3d="${escI(inc.id)}" title="Ver el modelo 3D del dron: medir y marcar">🧊 3D</button>` : ""}
           ${ll ? `<button type="button" class="btn sm" data-zoom="${escI(inc.id)}">Mapa</button>` : `<span class="sub">Sin ubicación</span>`}
+          ${!conSitrep || inc.practica ? "" : sitDe[inc.id] ? `<a class="btn sm" href="sitreps.html#s=${encodeURIComponent(sitDe[inc.id][0].id)}" title="Ver los SITREP de ${escI(sitDe[inc.id][0].titulo)}">SITREP</a>` : `<a class="btn sm" href="sitreps.html?emergencia=${encodeURIComponent(inc.id)}" title="Crear una situación con esta emergencia">Crear SITREP</a>`}
           <button type="button" class="btn sm more" data-more="${escI(inc.id)}" aria-expanded="${open}">${open ? "Menos ▴" : `Más ▾${iu.length ? ` <span class="sub">${iu.length}</span>` : ""}`}</button></div>
       </article>`);
       byId[inc.id].ll = ll; byId[inc.id].gl = gl;
@@ -1431,6 +1438,9 @@ const icon = (v, on=true, title="") => `<svg class="ic ${on ? v : "off"}" role="
 const STATUS = {off:["off","Sin transmisión","✕"], incomplete:["warn","Datos incompletos","!"], odd:["warn","Valores dudosos","?"]};
 let hours = 24, latest = null, cut = null, stations = [], sel = new URLSearchParams(location.search).get("estacion"), map, layer, alertLayer, sortK = "rain", sortDir = -1;
 const charts = {};
+// 📄 Sitreps (sitreps.html) opens the tablero in a frame (index.html?sitrep=1) to make its maps with this same map and builder
+const SITREP_MODO = /[?&]sitrep=1/.test(location.search) && (() => { try { return parent !== window && !!parent.SitrepMapa; } catch { return false; } })();
+if (SITREP_MODO) document.documentElement.classList.add("ensitrep");
 let SHARE = null, ctrlRef = null;   // SHARE: the decoded #mapa=… link (shared-map mode), see shareDecode()
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 
@@ -3284,7 +3294,8 @@ function buildSegLayer(a){
 // everything is packed into the link itself (#mapa=…), so nothing is stored anywhere and the link keeps working on its own.
 // Whoever opens the link sees only that map (no dashboard), can switch the included layers on and off, inspect them and print
 // it or save it as PDF with title, legend, scale, north arrow and date. The data of each layer is read live when the map opens.
-const SH_COLORS = [["#ffd400", "Amarillo"], ["#e53935", "Rojo"], ["#1e88e5", "Azul"], ["#00c853", "Verde"], ["#ff6d00", "Naranja"], ["#8e24aa", "Morado"]];
+const SH_COLORS = [["#ffd400", "Amarillo"], ["#e53935", "Rojo"], ["#1e88e5", "Azul"], ["#00c853", "Verde"], ["#ff6d00", "Naranja"], ["#8e24aa", "Morado"],
+  ...(SITREP_MODO ? [["#d9111a", "Rojo SITREP"], ["#f0a232", "Naranja SITREP"], ["#0a1f4a", "Azul SITREP"], ["#e8767c", "Rosado SITREP"]] : [])];
 let SHARE_LAYERS = [];            // [group, [[plain label, id], …]] of the full dashboard, for the builder
 const b64u = {
   enc: bytes => { let s = ""; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
@@ -3388,14 +3399,15 @@ const shareHlLayers = S => S.hg.map((g, i) => [esc(shGName(S, i)), shareHlLayer(
 function shareHlLayer(s){
   const g = L.featureGroup(), col = s.c || SH_COLORS[0][0]; g._items = new Map();   // "municipio|name" -> polygon, for the zoom list
   if (!map.getPane("shl")) map.createPane("shl").style.zIndex = 430;
-  const sty = {pane:"shl", color:col, weight:3.2, opacity:1, fillColor:col, fillOpacity:0.38};
-  const halo = {pane:"shl", color:"#1b1b1b", weight:5.5, opacity:0.55, fill:false, interactive:false};
+  const sty = {pane:"shl", color:col, weight:3.2, opacity:1, fillColor:col, fillOpacity:0.38}, blanco = CUR_BASE === "blanco";
+  if (blanco) Object.assign(sty, {color:"#fff", weight:1.4, fillOpacity:.92});
+  const halo = {pane:"shl", color:"#1b1b1b", weight:5.5, opacity:blanco ? 0 : 0.55, fill:false, interactive:false};
   const lab = (p, t) => { if (s.lb) p.bindTooltip(esc(t), {permanent:true, direction:"center", className:"shlab"}); };
   for (const [mn, v] of Object.entries(s.h)) {
     if (v === "*" || (Array.isArray(v) && v.includes("*"))) {
       const f = TOLIMA_GEO.mun.features.find(x => x.properties.n === mn); if (!f) continue;
       L.geoJSON(f, {style:halo, interactive:false}).addTo(g);
-      const p = L.geoJSON(f, {style:{...sty, fillOpacity:v === "*" ? 0.22 : 0.12}})
+      const p = L.geoJSON(f, {style:{...sty, fillOpacity:blanco ? (v === "*" ? .92 : .4) : v === "*" ? 0.22 : 0.12}})
         .bindPopup(() => popHtml(mn, "Municipio resaltado", MUNPOP[mn]?.[2]), {maxWidth:260});
       lab(p, mn); p.addTo(g); g._items.set(mn + "|Todo el municipio", p);
     }
@@ -3470,7 +3482,8 @@ function shareAfterMap({ctrl, hl, adds = []}){
   const fit = () => { const b = L.latLngBounds([]);
     for (const [, l] of hl) if (l.getLayers().length) b.extend(l.getBounds());
     for (const [, l] of adds) if (l.getLayers().length) b.extend(l.getBounds());
-    if (b.isValid()) map.fitBounds(b, {padding:[24, 24], maxZoom:13});
+    if (S.z === "dep") map.fitBounds(L.geoJSON(TOLIMA_GEO.dep).getBounds(), {paddingTopLeft:[6, 6], paddingBottomRight:[S.x.some(g => g.lb) ? 50 : 6, 6]});   // room for the names beside the points
+    else if (b.isValid() && S.z !== "vista") map.fitBounds(b, {padding:[24, 24], maxZoom:13});
     else if (Array.isArray(S.v)) map.setView([S.v[0], S.v[1]], S.v[2]); };
   fit(); box._fit = fit;
   // the list of highlighted places, each one zooms to its area
@@ -3581,6 +3594,8 @@ function shareBuildPage(){
   edb.onclick = () => { try { sessionStorage.setItem("sat_editar", JSON.stringify({id:S._id || null, raw:S._raw})); } catch {}
     location.assign(location.pathname + "?editar=1"); };
   if (/[?&]miniatura\b/.test(location.search)) { document.body.classList.add("sthumb");
+    const tam = /[?&]miniatura=(\d{2,4})x(\d{2,4})/.exec(location.search);   // a SITREP asks for the shape it needs
+    if (tam) { document.body.style.setProperty("--tw", tam[1] + "px"); document.body.style.setProperty("--th", tam[2] + "px"); }
     (async function ready(){ if (!map || !sec._fit) return setTimeout(ready, 200);
       map.invalidateSize(); sec._fit(); await new Promise(r => setTimeout(r, 900)); await waitTiles();
       window.SH_RENDER = scale => MapExport.render(document.getElementById("map"), scale); window.SH_READY = true; })(); }
@@ -3734,7 +3749,7 @@ function shareBuilder(){
       .then(({data, error}) => { cb.hidden = !!error || data !== true; }, () => {});
   if (cb) { IncStore.ready().then(showConv, () => {}); IncStore.onAuth(showConv); }
   // Pages in trial: only the main administrator, and the accounts given each page in 🔑 Permisos (IncStore.puede; each page checks again)
-  const EN_PRUEBA = {fuegobtn:"ubicar", simbtn:"simulacion", ninobtn:"nino", sis3dbtn:"sismos", machbtn:"machin", aguasbtn:"aguas", pronbtn:"pronosticos", lluviabtn:"lluvia", sitbtn:"situacion", datosbtn:"datos", tallerbtn:"taller", calurbtn:"calor", vivobtn:"vivo"};
+  const EN_PRUEBA = {sitrepbtn:"sitreps", fuegobtn:"ubicar", simbtn:"simulacion", ninobtn:"nino", sis3dbtn:"sismos", machbtn:"machin", aguasbtn:"aguas", pronbtn:"pronosticos", lluviabtn:"lluvia", sitbtn:"situacion", datosbtn:"datos", tallerbtn:"taller", calurbtn:"calor", vivobtn:"vivo"};
   const showPrueba = () => { for (const [id, p] of Object.entries(EN_PRUEBA)) { const b = document.getElementById(id); if (!b) continue;
     if (!IncStore.user()) b.hidden = true; else IncStore.puede(p).then(v => { b.hidden = !v; }, () => { b.hidden = true; }); } };
   IncStore.ready().then(showPrueba, () => {}); IncStore.onAuth(showPrueba);
@@ -3758,6 +3773,18 @@ function shareBuilder(){
   const shortUrl = id => SITE_BASE + "m/" + id + "/";
   const thumbUrl = f => f ? `${INC_CONFIG.url}/storage/v1/object/public/mapas/${encodeURIComponent(f)}` : "";
   btn.addEventListener("click", () => open());
+  if (SITREP_MODO) { const conHora = (f, ms) => new Promise(r => { const t0 = Date.now(), k = () => f() || Date.now() - t0 > ms ? r() : setTimeout(k, 300); k(); });
+    window.SITREP = {listo:() => !!map && SHARE_LAYERS.length > 0,
+      async abrir(enc){ const o = await shareParse(enc); editId = editRow = null; dlg.close(); map.invalidateSize(); open(o); },
+      // the same content again, after switching layers on or moving the map
+      contenido(){ if (dlg.open) return; if (!dlg.querySelector("#mdl_f")) return open(); const Q = s => dlg.querySelector(s), on = [...dlg.querySelectorAll(".mlayers input:checked")].map(i => i.value), v = Object.fromEntries(["#mdl_ti", "#mdl_b", "#mdl_z"].map(q => [q, Q(q).value])), lb = Q("#mdl_lb").checked;
+        open(); for (const [q, x] of Object.entries(v)) Q(q).value = x; Q("#mdl_lb").checked = lb; dlg.querySelectorAll(".mlayers input").forEach(i => { if (on.includes(i.value)) i.checked = true; }); },
+      imagen(){ dlg.close(); LaminaTablero.abrir(); },
+      // what the tablero knows about some municipios
+      estaciones:() => conHora(() => stations.some(s => s.rain != null || s.temp != null), 45000),
+      datos:M => M.map(m => { const e = stations.filter(s => s.mun === m), mx = (k, ok = () => true) => { const x = e.filter(s => s[k] != null && ok(s)).map(s => s[k]); return x.length ? Math.max(...x) : null; };
+        return {m, lluvia:mx("rain", s => !lluviaDudosa(s)), temp:mx("temp"), pob:MUNPOP[m]?.[2] ?? null}; }),
+      alertas:() => SEG_AT.map(a => ({id:a.id, n:a.n, f:a.f, nivel:a.nivel, lugares:a.lugares, res:a.res, pdf:a.pdf, mun:Object.keys(a.mun || {})}))}; }
   const archBtn = document.getElementById("archbtn");
   if (archBtn) { const showA = () => { if (!IncStore.user() || !IncStore.client) { archBtn.hidden = true; return; } IncStore.puede("mapas").then(a => { archBtn.hidden = !a; }, () => {}); };
     IncStore.ready().then(showA, () => {}); IncStore.onAuth(showA); archBtn.onclick = openArchive; }
@@ -3912,7 +3939,7 @@ ${r.para ? `Para: ${r.para}
       </fieldset>
       <label class="ch2" ${editId ? "hidden" : ""}><input type="checkbox" id="mdl_save" ${IncStore.client ? "checked" : "disabled"}> <span><b>${editId ? "Guardar los cambios en el archivo" : "Guardar en el archivo de mapas"}</b> <span class="m">(${editId ? "el enlace ya enviado mostrará los cambios" : "enlace corto que siempre abre la última versión y, al compartirlo, muestra el título y una miniatura"})</span></span></label>
       <label class="ch2"><input type="checkbox" id="mdl_logo" checked> <span><b>Incluir logo y nombre de Cruz Roja</b> <span class="m">(desactívelo si el mapa no es institucional)</span></span></label>
-      <div class="row"><label>Mapa base <select id="mdl_b">${BASEMAPS.map(b => `<option value="${b.id}" ${b.id === CUR_BASE ? "selected" : ""}>${esc(b.short)}</option>`).join("")}</select></label></div>
+      <div class="row"><label>Mapa base <select id="mdl_b">${BASEMAPS.filter(b => !b.oculta || SITREP_MODO || preset?.b === b.id).map(b => `<option value="${b.id}" ${b.id === CUR_BASE ? "selected" : ""}>${esc(b.short)}</option>`).join("")}</select></label>${SITREP_MODO ? `<label>Encuadre <select id="mdl_z"><option value="">Áreas resaltadas</option><option value="dep">Todo el Tolima</option><option value="vista">Lo que se ve en el mapa</option></select></label>` : ""}</div>
       <div class="row mfoot"><span class="m" id="mdl_msg"></span><button type="button" class="btn" id="mdl_pv">Vista previa</button><button type="button" class="btn go" id="mdl_go">${editId ? "💾 Guardar cambios" : "Crear enlace"}</button></div>
       <div id="mdl_out" hidden></div>
     </form>`;
@@ -3930,6 +3957,9 @@ ${r.para ? `Para: ${r.para}
       if (preset.b && $(`#mdl_b option[value="${preset.b}"]`)) $("#mdl_b").value = preset.b;
       $("#mdl_lb").checked = !!preset.lb; $("#mdl_logo").checked = !!preset.g;
     }
+    if (SITREP_MODO) { $("#mdl_t").textContent = "Mapa del SITREP"; $("#mdl_go").textContent = "Usar en el SITREP"; if (preset) $("#mdl_z").value = preset.z || "";
+      dlg.querySelector("#mdl_f > .m").textContent = "Elija lo que debe mostrar el mapa: áreas resaltadas, elementos propios y capas del tablero. Para activar otras capas o mover el mapa, cierre esta ventana y vuelva a «Elegir contenido y usar».";
+      $("#mdl_save").checked = $("#mdl_logo").checked = false; for (const q of ["#mdl_save", "#mdl_logo", "#mdl_pa", "#mdl_no", "#mdl_pv"]) ($(q).closest("label") || $(q)).hidden = true; }
     // SEG_AT is newest first; keep the one-per-row checkbox list short when there is only one alert
     $("#mdl_ef").value = EQ_RANGE.from || eqYmd(new Date(Date.now() - 365 * 864e5)); $("#mdl_et").value = EQ_RANGE.to || today;
     const syncLayers = () => { const ch = new Set([...dlg.querySelectorAll(".mlayers input:checked")].map(i => i.value));
@@ -4037,6 +4067,7 @@ ${r.para ? `Para: ${r.para}
         v:[+c.lat.toFixed(4), +c.lng.toFixed(4), map.getZoom()]};
       if (L_.includes("eq")) { const f = $("#mdl_ef").value, to = $("#mdl_et").value; if (f && to && f <= to) o.eq = {f, t:to}; }
       if (L_.includes("luces")) o.luz = (map.hasLayer(LUCES) ? LUCES.estado() : 0) || preset?.luz || LUCES.estado();   // the nights chosen on the tablero
+      if ($("#mdl_z")?.value) o.z = $("#mdl_z").value; else if (preset?.z && !SITREP_MODO) o.z = preset.z;
       if ($("#mdl_logo").checked) o.g = 1;
       // own elements: imported shapes are simplified only as much as the link needs (drawn ones never)
       let enc, tol = 0;
@@ -4058,6 +4089,7 @@ ${r.para ? `Para: ${r.para}
       const goB = $("#mdl_go"); goB.disabled = true;
       let url, longUrl, saved = null, saveErr = ""; const wasEdit = !!editId;
       try { url = longUrl = await build(); } finally { goB.disabled = false; }
+      if (SITREP_MODO) { dlg.close(); parent.SitrepMapa.usar({enc:lastEnc, titulo:$("#mdl_ti").value.trim()}); return; }
       const t = $("#mdl_ti").value.trim(), pa = $("#mdl_pa").value.trim();
       if ($("#mdl_save").checked) { msg("Guardando en el archivo…");
         try { saved = await saveArchive(lastEnc, t, pa, x => { const st = dlg.querySelector("#mdl_st"); if (st) st.textContent = x; }); url = shortUrl(saved); msg(""); }
@@ -4620,6 +4652,9 @@ const BASEMAPS = [
   // Fuera del Tolima, la imagen satelital del IGAC.
   {id:"igac", jack:true, name:"Ortoimágenes IGAC (3 m + 10-50 cm)", short:"Ortoimágenes IGAC", src:"IGAC, Colombia en Mapas: Ortoimagen del Tolima 2025 (3 m) y ortofotos municipales de 10-50 cm", dark:true,
    make:() => L.layerGroup([MapasIGAC.leaflet("igacs", {max:22}), IgacOrto.leaflet(L)])},
+  // no base map: only the silhouette of the Tolima, the look of the maps in a SITREP (sitreps.html)
+  {id:"blanco", oculta:true, name:"Sin mapa base", short:"Sin mapa base (fondo blanco)", src:"sin mapa base",
+   make:() => L.geoJSON(TOLIMA_GEO.mun, {pane:"tilePane", interactive:false, style:{stroke:false, fillColor:"#e6eaf5", fillOpacity:1}})},
   ...(GOOGLE_TILES_KEY ? [
     {id:"groad", name:"Google · Mapa", short:"Google Mapa", src:"Google", make:() => googleBase("roadmap")},
     {id:"gsat", name:"Google · Satélite", short:"Google Satélite", src:"Google", dark:true, make:() => googleBase("satellite")},
@@ -4743,7 +4778,10 @@ let SATBASE = false, LUZON = false;   // LUZON: the black night lights picture i
 let BK = 1;
 // Jack 2026-12-17: back to the original look on satellite (light lines with a dark casing) but softer and thinner, so they
 // can be seen on the image without glaring; on the plain maps the thin grey borders as before
-const BSTY = () => SATBASE
+const BSTY = () => CUR_BASE === "blanco"
+  ? {mun:{color:"#b3bfd9", weight:.9, opacity:1}, dep:{color:"#0a1f4a", weight:1.8, opacity:1},
+     ver:{color:"#8f9dbd", weight:.5, opacity:.8}, munHalo:{color:"#fff", weight:3, opacity:.8}, munLine:{color:"#0a1f4a", weight:1.4}}
+  : SATBASE
   ? {mun:{color:"#f2e4a4", weight:1.3*BK, opacity:.85}, munCase:{color:"#000", weight:1.3*BK + 2, opacity:.3},
      dep:{color:"#f4f4f4", weight:2.2*BK, opacity:.9}, depCase:{color:"#000", weight:2.2*BK + 2.5, opacity:.35},
      ver:{color:"#ffffff", weight:.6, opacity:BK > 1 ? .3 : .5}, munHalo:{color:"#000", weight:1.6*BK + 2, opacity:.3}, munLine:{color:"#f2e4a4", weight:1.6*BK}}
@@ -5397,7 +5435,7 @@ function leyendasTablero(capas, ctrl, titulo, escala){
     {titulo:"Estaciones", capa:() => capa("est"), html:I(triSvg("#fff", 16, "#9e9e9e", 1.5, "2 2"), "Sin dato de lluvia en 24 h") + I(`<span class="xmark">✕</span>`, "Sin transmisión") + I(triSvg("#fff", 16, css("--warn"), 3), "Datos dudosos o incompletos")},
     {titulo:"Estaciones Davis", capa:() => capa("davis"), html:I(`<span class="dvdrop">${triSvg("#6fa8dc", 16, "#fff", 1.4)}<i>D</i></span>`, "Estación Davis (WeatherLink)")},
     {titulo:"Nivel del río (umbral IDEAM)", capa:() => capa("alert"), html:["verde", "amarilla", "naranja", "roja", "na"].map(k => I(`<span class="dia al-${k}"></span>`, ALERTS[k])).join("")},
-    {titulo:"Emergencias", capa:deCtrl("Emergencias registradas"), html:[["#c8102e", "activo"], ["#f39c12", "controlado"], ["#8a8f8d", "cerrado"]].map(([c, k]) => I(`<svg viewBox="0 0 26 32" width="15" height="19"><path d="M13 31C13 31 2 19 2 12a11 11 0 0 1 22 0c0 7-11 19-11 19z" fill="${c}"/></svg>`, INC_ESTADOS[k])).join("")},
+    {titulo:"Emergencias", capa:deCtrl("Emergencias registradas"), html:[["#d9111a", "activo"], ["#f0a232", "controlado"], ["#8a8f8d", "cerrado"]].map(([c, k]) => I(`<svg viewBox="0 0 26 32" width="15" height="19"><path d="M13 31C13 31 2 19 2 12a11 11 0 0 1 22 0c0 7-11 19-11 19z" fill="${c}"/></svg>`, INC_ESTADOS[k])).join("")},
     {titulo:"Reportes de voluntarios", capa:deCtrl("Reportes de voluntarios"), html:Object.values(REPORTE_TIPOS).map(t => I(t.e, t.n)).join("") + I(`<span style="width:15px;height:15px;border-radius:4px;border:3px solid #c8102e"></span>`, "Con personas heridas, atrapadas, fallecidas o en riesgo")},
     {titulo:"Equipo y vehículos en vivo", capa:deCtrl("Equipo y vehículos en vivo"), html:I("🚑", "Vehículo, con su número") + I("🧍", "Persona del equipo")},
     {titulo:"Límite departamental", capa:() => capa("dep"), html:I(linea("#17221f", 3), "Tolima")},
@@ -5429,13 +5467,13 @@ function filtrarCapas(ctrl, texto){
 }
 function renderMap(){
   if (!map) {
-    map = L.map("map", {scrollWheelZoom:!!SHARE}).setView([4.1,-75.1], 8);
+    map = L.map("map", {scrollWheelZoom:!!SHARE, ...(SHARE?.b === "blanco" ? {zoomSnap:0} : {})}).setView([4.1,-75.1], 8);
     initCoordBox(map);
     initMapFull(map);
     // base maps (see BASEMAPS); the tablero always starts on BASE_INI (Jack 2026-12-24), a shared map on the link's
     const BASES = {}, baseLayer = new Map();
-    for (const b of BASEMAPS) { b.layer = b.make(); if (!b.jack) BASES[b.name] = b.layer; baseLayer.set(b.layer, b); }
-    { const b0 = baseOf(SHARE ? SHARE.b : BASE_INI); CUR_BASE = b0.id; SATBASE = !!b0.dark; b0.layer.addTo(map); }
+    for (const b of BASEMAPS) { b.layer = b.make(); if (!b.jack && !b.oculta) BASES[b.name] = b.layer; baseLayer.set(b.layer, b); }
+    { const b0 = baseOf(SHARE ? SHARE.b : BASE_INI); CUR_BASE = b0.id; SATBASE = !!b0.dark; b0.layer.addTo(map); if (b0.id === "blanco") document.getElementById("map").style.background = "#fff"; }
     // municipal boundaries (hover shows the name) and the department outline
     const mun = L.geoJSON(TOLIMA_GEO.mun, {
       style: {color:"#3d4a46", weight:0.8, opacity:0.7, fill:true, fillColor:"#3d4a46", fillOpacity:0},

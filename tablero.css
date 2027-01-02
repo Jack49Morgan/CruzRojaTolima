@@ -102,14 +102,6 @@ header .controls .btn.new:hover,header .controls .btn.loginbtn:hover{background:
 .incexport{margin:0;font-size:13px}.incexport b{font-weight:500}
 .redbtn{border-radius:8px}
 .inclist{background:none;padding:0;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr))}
-.inccard.idx{background:var(--panel);color:var(--fg);border:1px solid var(--line);border-top:5px solid var(--e);border-radius:8px;box-shadow:none;padding:11px 13px 12px;gap:7px}
-.inccard.idx:hover{box-shadow:0 0 0 1px var(--line),0 8px 20px -12px #0b2a5b59}
-.inccard.idx h3{font:600 17px/1.25 var(--cond);color:var(--fg)}
-.inccard.idx .sub{color:var(--muted);font-size:13px}
-.inccard.idx .inctype{color:var(--fg)}
-.inccard.idx .inctype::before{content:"";display:inline-block;width:9px;height:9px;border-radius:2px;background:var(--c);margin-right:6px}
-.inccard.idx .incdesc{font-size:13.5px}.incemo b{color:var(--fg)}
-.incst.st-controlado{background:#b36200}
 .incwho{margin-bottom:8px}
 .incley{margin-top:10px;font-size:13px}.incley summary{cursor:pointer;color:var(--navy);font-weight:500}
 
@@ -232,13 +224,6 @@ button.info{font:600 11px/1 var(--sans)}
   .mira{grid-row:span 5;grid-template-rows:subgrid;row-gap:0;align-content:stretch}
   .mt{grid-row:span 4;grid-template-rows:subgrid;row-gap:0}
 }
-/* emergencias: red marks the state and the one button that registers; opening a card is a quiet button */
-.inccard.idx{border-top-width:3px;padding:12px 16px 16px;gap:8px}
-.inccard.idx h3{font-size:18px}
-.inccard.idx .incbtns{gap:8px}
-.inccard.idx .incbtns .redbtn{background:var(--navy-soft);border-color:transparent;color:var(--navy)}
-.inccard.idx .incbtns .redbtn:hover{background:var(--line)}
-.incst{font-size:12px;border-radius:6px}
 .inclist{gap:16px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
 /* legend under the map: the group names in one column, their symbols in the next */
 #legend{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:8px 16px;align-items:start;font-size:13px}
@@ -273,3 +258,33 @@ body.smode .wrap{padding-top:max(12px,env(safe-area-inset-top));margin-bottom:0}
 .ios-app body.smode .wrap{padding-top:max(calc(env(safe-area-inset-top) + 22px),64px)}
 body:is(.sexp,.sprint) .wrap{padding-top:0}
 @media print{.bnav,header,.stfil{display:none!important}}
+/* Emergencias registradas in the colours of a SITREP (Jack 2027-01-02; sitrep-doc.css): navy headings in the wide face, a red square
+   before each place, light blue cards, large red figures with their name beside them. State: red active, amber controlled, grey closed. */
+@font-face{font-family:"Archivo";src:url(vendor/archivo-6.0.3/archivo.woff2) format("woff2");font-weight:400 700;font-display:swap}
+@font-face{font-family:"Archivo Ancha";src:url(vendor/archivo-6.0.3/archivo-ancha.woff2) format("woff2");font-weight:600 900;font-display:swap}
+#incidents{--sn:#0a1f4a;--sr:#d9111a;--sa:#f0a232;--sf:#eceff8;--sm:#4c5876;--sl:#c9d0e2;font-family:"Archivo",var(--sans);border-top:6px solid var(--sn)}
+@media (prefers-color-scheme:dark){#incidents{--sn:#dfe6fb;--sr:#ff6b70;--sf:#17223f;--sm:#a9b5d3;--sl:#33426b;border-top-color:#3b5496}}
+#incidents h2{font:800 20px/26px "Archivo Ancha",var(--sans);color:var(--sn)}
+#incidents .btn.redbtn{background:#d9111a;border-color:#d9111a;color:#fff}#incidents .btn.redbtn:hover{background:#b50d15}
+#incidents :is(.btn,select,.incst,.incth){border-radius:4px}
+.inccard.idx{background:var(--sf);color:var(--fg);border:0;border-top:4px solid var(--e);border-radius:0;box-shadow:none;padding:14px 16px 16px;gap:9px}
+.inccard.idx.prac{--e:#7b1fa2}
+.inccard.idx:hover{box-shadow:0 0 0 1px var(--sl)}
+.inccard.idx h3{font:800 17px/22px "Archivo Ancha",var(--sans);color:var(--sn);text-wrap:balance;position:relative;padding-left:20px}
+.inccard.idx h3::before{content:"";position:absolute;left:0;top:5px;width:11px;height:11px;background:var(--e)}
+.inccard.idx .sub{color:var(--sm);font-size:13.5px;line-height:19px}
+.inccard.idx .inctype{color:var(--sn)}
+.inccard.idx .incdesc{font-size:14px;line-height:20px}
+.incemo{gap:7px 18px;font-size:13px;line-height:16px;color:var(--sm);padding:8px 0;border:solid var(--sl);border-width:1px 0}
+.incemo span{gap:7px}.incemo .cif b{font:800 24px/26px "Archivo Ancha",var(--sans);color:var(--sr);font-variant-numeric:tabular-nums}
+.incst{font-size:12px;border-radius:4px}
+#incidents .incst.st-activo{background:#d9111a}#incidents .incst.st-controlado{background:#f0a232;color:#1b1300}#incidents .incst.st-cerrado{background:#6d7385}#incidents .incst.st-imp{background:#0a1f4a}
+.incups time{color:var(--sr)}.incmore{border-top-color:var(--sl)}
+.inccard.idx .incbtns{gap:8px}
+.inccard.idx .incbtns .btn{background:transparent;border:1px solid var(--sl);color:var(--sn);text-decoration:none}
+.inccard.idx .incbtns .btn:hover{background:var(--panel)}
+#incidents .inccard.idx .incbtns .btn.redbtn{background:#0a1f4a;border-color:#0a1f4a;color:#fff}#incidents .inccard.idx .incbtns .btn.redbtn:hover{background:#16336e}
+.incley summary{color:var(--sn)}
+/* inside sitreps.html (index.html?sitrep=1): only the map, to make the maps of a SITREP */
+html.ensitrep :is(header,.bnav,footer,.status,.wrap>*:not(.main),.main>*:not(:has(#map))){display:none!important}
+html.ensitrep .wrap{padding:0;max-width:none}html.ensitrep .main{display:block}html.ensitrep body::before{display:none}html.ensitrep body{padding:0}html.ensitrep #map{height:calc(100dvh - 120px);min-height:300px;max-height:none}
