@@ -188,7 +188,7 @@
 @media (max-width:1000px){#edif3d .sol-on .e3l,#edif3d .sol-on .e3lo{display:none}}
 @media (max-width:600px){#edif3d .e3ep{right:10px;left:10px;width:auto;top:8px;max-height:62%}#edif3d .e3ep .e3es{display:none}#edif3d .e3h{display:none}#edif3d .e3b{flex-wrap:nowrap;overflow-x:auto;width:100%;scrollbar-width:none}#edif3d .e3b button{white-space:nowrap}#edif3d .e3l{font-size:11px;padding:6px 8px}}
 </style>
-<div class="e3t"><button type="button" class="e3x">← Volver al mapa</button><b>🏙️ Edificaciones en 3D</b><span class="e3o"><button type="button" class="e3ed on" title="Edificaciones: catastro de Ibagué y Google/OpenStreetMap (prender o apagar cada una) y el área a cargar">🏠 Edificaciones ▾</button><button type="button" class="e3m3d" hidden title="Modelo 3D fotográfico de Ibagué 2025 de la Alcaldía (MIVUC, Falcon Precision) en esta misma vista, en lugar de los bloques de edificaciones">🛩️ Modelo 3D</button><button type="button" class="e3cu" title="Cuencas oficiales de Cortolima: límites de los POMCA, microcuencas y quebradas (1:25.000)">🏞️ Cuencas</button><button type="button" class="e3sol" title="Luz del sol a cualquier fecha y hora: sombras de edificaciones y montañas, amanecer y atardecer">☀️ Sol</button><button type="button" class="e3no" title="Girar el mapa para que el norte quede arriba">⬆ Norte</button><button type="button" class="e3cap" title="Guardar una imagen de esta vista con el emblema de la Cruz Roja Seccional Tolima">📷 Imagen</button><button type="button" class="e3gif" title="GIF animado: la cámara da una vuelta completa alrededor del centro de la vista (para enviar por WhatsApp)">🎞️ GIF</button></span><span class="e3b">${BASES.map(b => `<button type="button" data-b="${b.id}">${esc(b.n)}</button>`).join("")}</span></div>
+<div class="e3t"><button type="button" class="e3x">← Volver al mapa</button><b>🏙️ Edificaciones en 3D</b><span class="e3o"><button type="button" class="e3ed on" title="Edificaciones: catastro de Ibagué y Google/OpenStreetMap (activar o desactivar cada una) y el área a cargar">🏠 Edificaciones ▾</button><button type="button" class="e3m3d" hidden title="Modelo 3D fotográfico de Ibagué 2025 de la Alcaldía (MIVUC, Falcon Precision) en esta misma vista, en lugar de los bloques de edificaciones">🛩️ Modelo 3D</button><button type="button" class="e3cu" title="Cuencas oficiales de Cortolima: límites de los POMCA, microcuencas y quebradas (1:25.000)">🏞️ Cuencas</button><button type="button" class="e3sol" title="Luz del sol a cualquier fecha y hora: sombras de edificaciones y montañas, amanecer y atardecer">☀️ Sol</button><button type="button" class="e3no" title="Girar el mapa para que el norte quede arriba">⬆ Norte</button><button type="button" class="e3cap" title="Guardar una imagen de esta vista con el emblema de la Cruz Roja Seccional Tolima">📷 Imagen</button><button type="button" class="e3gif" title="GIF animado: la cámara da una vuelta completa alrededor del centro de la vista (para enviar por WhatsApp)">🎞️ GIF</button></span><span class="e3b">${BASES.map(b => `<button type="button" data-b="${b.id}">${esc(b.n)}</button>`).join("")}</span></div>
 <div class="e3m"><div id="edif3dmap" style="position:absolute;inset:0"></div><div class="e3p" hidden></div><div class="e3ep" hidden></div>
 <button type="button" class="e3lo" hidden>🏠 Altura de las edificaciones</button><div class="e3l"><button type="button" class="e3lx" title="Cerrar">✕</button><b>Altura de las edificaciones</b><div class="e3g"></div><div class="e3k">${RAMP.map(r => `<span>${r[0]}${r === RAMP[RAMP.length - 1] ? "+" : ""} m</span>`).join("")}</div><div class="e3n">Cargando…</div></div>
 <div class="e3h">Girar e inclinar: clic derecho y arrastrar · en celular, dos dedos</div></div>`;
@@ -241,7 +241,7 @@
       // cuencas were on last time on this device: switch them on again with the map
       try { if (localStorage.getItem("satTolima.cuencas3d") === "1") m.once("load", cuencas3d); } catch (e) {}
       // out of graphics memory (too many buildings for the device): say so and draw again with less
-      m.on("webglcontextlost", () => { el.querySelector(".e3n").innerHTML = "<b>El equipo se quedó sin memoria gráfica para tantas edificaciones.</b> Acérquese o recorte un área (✂️); se vuelven a dibujar."; });
+      m.on("webglcontextlost", () => { el.querySelector(".e3n").innerHTML = "<b>El dispositivo agotó la memoria gráfica por la cantidad de edificaciones.</b> Acérquese o recorte un área (✂️); se dibujarán de nuevo."; });
       m.on("webglcontextrestored", () => { layers(); armarPronto(); });
       m.on("click", "edif", e => { const p = e.features[0]?.properties; if (!p) return; popupEdif(FC.features[p.i], e.lngLat); });
       m.on("mouseenter", "edif", () => m.getCanvas().style.cursor = "pointer"); m.on("mouseleave", "edif", () => m.getCanvas().style.cursor = "");
@@ -382,7 +382,7 @@
     if ((ESTADO.muchas || ESTADO.tope) && SRC.cat) partes.push("🏛️ Catastro: solo cerca del centro (alrededor, los bloques de Google/Microsoft/OSM); acérquese o recorte un área para verlo todo.");
     if (otras) partes.push(`${fmt(otras)} de Google, Microsoft u OpenStreetMap${nReal ? ` (<b>${fmt(nReal)}</b> con altura de OpenStreetMap${corr ? `, <b>${fmt(corr)}</b> corregidas por el equipo` : ""})` : corr ? ` (<b>${fmt(corr)}</b> corregidas por el equipo)` : ""}; altura estimada por el techo (3 a 10 m) en ${fmt(est)}.`);
     if (feats.length >= MAX_FEATS) partes.push("<b>Muchas edificaciones:</b> acérquese o recorte un área.");
-    if (!SRC.cat && !SRC.huellas) partes.push("Las dos fuentes están apagadas (menú 🏠 Edificaciones).");
+    if (!SRC.cat && !SRC.huellas) partes.push("Las dos fuentes están desactivadas (menú 🏠 Edificaciones).");
     else if (!feats.length && !cargando) partes.push("No hay edificaciones en esta zona.");
     note.innerHTML = partes.filter(Boolean).join(" ") + `<br>Fuentes: ${SRC.cat ? "Observatorio Catastral MIVUC (Alcaldía de Ibagué), " + (HAY_IGAC ? CatIGAC.FUENTE + ", " : "") : ""}${SRC.huellas ? "Google Open Buildings, Microsoft y OpenStreetMap (Overture Maps) · " : ""}${Relieve.corto()}, a su altura real`;
     if (!el.querySelector(".e3ep").hidden) estadoMenu();
@@ -485,7 +485,7 @@
       return; }
     const puede = !!IS()?.user?.() && !!sb();
     const fuente = p.corr ? `Corregida por el equipo${p.quien ? " (" + esc(p.quien.split("@")[0]) + ")" : ""}${p.cuando ? " el " + new Date(p.cuando).toLocaleDateString("es-CO") : ""}${p.pisos ? ` · ${p.pisos} pisos` : ""}`
-      : p.real ? (p.k ? "Altura real de OpenStreetMap" : "Según el número de pisos en OpenStreetMap (3 m por piso)") : "Altura estimada por el tamaño del techo: puede estar lejos de la real";
+      : p.real ? (p.k ? "Altura real de OpenStreetMap" : "Según el número de pisos en OpenStreetMap (3 m por piso)") : "Altura estimada por el tamaño del techo: puede diferir bastante de la real";
     const pop = new maplibregl.Popup({closeButton:true, maxWidth:"280px"}).setLngLat(ll).setHTML(`<b>🏠 Edificación</b><br>Altura: <b>${(+p.h).toLocaleString("es-CO", {maximumFractionDigits:1})} m</b><br><span style="color:#666">${fuente}</span>
       ${puede ? `<div class="e3c" style="margin-top:8px;border-top:1px solid #ddd;padding-top:6px"><b style="font-size:12px">✏️ Corregir la altura</b>
         <div style="display:flex;gap:6px;align-items:center;margin-top:4px;flex-wrap:wrap"><input type="number" min="1" max="90" step="1" placeholder="Pisos" data-pisos style="width:64px"> o
@@ -499,7 +499,7 @@
       const [lon, lat] = centro(f.geometry.coordinates[0]);
       msg.textContent = "Guardando…";
       const {error} = await sb().from("edif_alturas").insert({lat:+lat.toFixed(7), lon:+lon.toFixed(7), altura:metros, pisos});
-      if (error) { msg.style.color = "#c8102e"; msg.textContent = /relation|does not exist|schema cache/i.test(error.message) ? "Falta correr supabase/edif-alturas.sql en Supabase." : "No se pudo guardar: " + error.message; return; }
+      if (error) { msg.style.color = "#c8102e"; msg.textContent = /relation|does not exist|schema cache/i.test(error.message) ? "Falta ejecutar supabase/edif-alturas.sql en Supabase." : "No se pudo guardar: " + error.message; return; }
       Object.assign(p, {h:metros, corr:1, quien:IS()?.user?.() || "", cuando:new Date().toISOString(), pisos:pisos || 0});
       m.getSource("edif")?.setData(FC); pop.remove();
     };

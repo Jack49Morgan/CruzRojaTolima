@@ -83,7 +83,7 @@ details.ayuda dd{margin:0}
 </head>
 <body>
 <header>
-  <div class="t"><h1>🔑 Permisos</h1><div class="sub">Quién puede hacer qué en SAT Tolima · solo el administrador principal</div></div>
+  <div class="t"><h1>🔑 Permisos</h1><div class="sub">Permisos de cada cuenta en SAT Tolima · solo el administrador principal</div></div>
   <a class="btn" href="index.html">← Tablero</a>
 </header>
 <main>
@@ -100,8 +100,8 @@ details.ayuda dd{margin:0}
         <dl>
           <dt>Administrador</dt><dd>Dentro de 🚑 Vehículos: agregar, editar, clave nueva, ficha y kilometraje. 🧭 Planificación de operativo (con los vuelos de dron), 🔥 Monitoreo de incendios, fotos y descarga de predeberes, marcar eventos de práctica, editar o borrar mapas de otros.</dd>
           <dt>Calendario</dt><dd>📅 Crear, editar y borrar actividades del calendario (Reporte de salida, horas del mes, subir fotos y documentos). Sin este permiso la cuenta solo ve el calendario.</dd>
-          <dt>Mapas</dt><dd>🗺️ Mapa para compartir y 📁 Mapas guardados (crear, ver y editar mapas). Los enlaces de mapas ya enviados siguen abriendo para cualquiera.</dd>
-          <dt>Vehículos</dt><dd>🚑 Vehículos: la lista, los códigos QR, las fichas, el historial de recorridos y el Excel. 🚑 Mi vehículo (el conductor que escanea el QR) no lo necesita.</dd>
+          <dt>Mapas</dt><dd>🗺️ Mapa para compartir y 📁 Mapas guardados (crear, ver y editar mapas). Los enlaces de mapas ya enviados siguen disponibles para cualquier persona.</dd>
+          <dt>Vehículos</dt><dd>🚑 Vehículos: la lista, los códigos QR, las fichas, el historial de recorridos y el Excel. 🚑 Mi vehículo (para el conductor que escanea el QR) no lo requiere.</dd>
           <dt>Historial de alertas</dt><dd>🕘 Ver las alertas enviadas desde la página.</dd>
           <dt>Análisis</dt><dd>📊 Análisis espacial.</dd>
           <dt>Vigías</dt><dd>📻 Vigías comunitarios (reporte por radio).</dd>
@@ -109,16 +109,16 @@ details.ayuda dd{margin:0}
           <dt>Permisos</dt><dd>Abrir esta página y cambiar los permisos de todos.</dd>
           <dt>Bloqueada</dt><dd>La cuenta ya no puede iniciar sesión (no se borra nada; se puede desbloquear).</dd>
         </dl>
-        <p style="margin:12px 0 0"><b>En prueba.</b> Solo las ve el administrador principal hasta que las dé aquí, cuenta por cuenta. Los enlaces de «Compartir» que ya se enviaron siguen abriendo sin cuenta.</p>
+        <p style="margin:12px 0 0"><b>En prueba.</b> Solo son visibles para el administrador principal hasta que las autorice aquí, cuenta por cuenta. Los enlaces de «Compartir» ya enviados siguen disponibles sin cuenta.</p>
         <dl id="dlp" style="margin-bottom:10px"></dl>
-        <div class="muted small">Todas las cuentas, sin permisos extra, pueden registrar eventos, ver el calendario, usar Mi vehículo y enviar alertas. Las cuentas nuevas empiezan sin Mapas ni Vehículos: actívelos aquí. Para crear una cuenta nueva: Supabase › Authentication › Users › Invite user; aparece aquí en cuanto exista.</div>
+        <div class="muted small">Todas las cuentas, sin permisos adicionales, pueden registrar eventos, ver el calendario, usar Mi vehículo y enviar alertas. Las cuentas nuevas no incluyen Mapas ni Vehículos: actívelos aquí. Para crear una cuenta nueva: Supabase › Authentication › Users › Invite user; aparece aquí en cuanto exista.</div>
       </details>
       <div class="tools">
         <input type="search" id="qc" placeholder="Buscar por nombre o correo">
         <select id="fc"><option value="">Todas</option><option value="admin">Administradores</option><option value="calendario">Editan el calendario</option><option value="mapas">Mapas</option><option value="vehiculos">Vehículos</option><option value="historial">Historial de alertas</option><option value="analisis">Análisis</option><option value="vigias">Vigías</option><option value="convocatorias">Convocatorias</option><optgroup label="En prueba" id="fcp"></optgroup><option value="bloqueado">Bloqueadas</option><option value="nunca">Nunca han entrado</option></select>
         <span class="count" id="nc"></span>
       </div>
-      <div class="note" id="viejo" hidden>Los permisos de «En prueba» todavía no se pueden dar: falta volver a correr <code>supabase/permisos.sql</code> en Supabase › SQL Editor. Mientras tanto, esas páginas las ve solo el administrador principal.</div>
+      <div class="note" id="viejo" hidden>Los permisos de «En prueba» todavía no se pueden asignar: falta volver a ejecutar <code>supabase/permisos.sql</code> en Supabase › SQL Editor. Mientras tanto, esas páginas solo son visibles para el administrador principal.</div>
       <div class="lista" id="lc"></div>
     </section>
 
@@ -126,9 +126,9 @@ details.ayuda dd{margin:0}
       <details class="ayuda">
         <summary>¿Qué se cambia aquí?</summary>
         <div style="margin-top:6px">
-          <b>Activo</b>: solo las personas activas salen en las listas del calendario, eventos y planificación.
+          <b>Activo</b>: solo las personas activas aparecen en las listas del calendario, eventos y planificación.
           <b>Puede participar como</b>: los roles con que aparece al asignar personal (Coordinador, Conductor…).
-          <b>Cuenta</b>: une a la persona con su cuenta de inicio de sesión (así su perfil y sus horas quedan juntos).
+          <b>Cuenta</b>: une a la persona con su cuenta de inicio de sesión (así su perfil y sus horas quedan vinculados).
           Para agregar o editar datos personales use 👥 Personas en el Calendario.
         </div>
       </details>
@@ -156,13 +156,13 @@ const PERMISOS = [["admin", "Administrador", "Funciones de administrador del tab
   ["permisos", "Permisos", "🔑 Esta página"], ["bloqueado", "Bloqueada", "No puede iniciar sesión"]];
 // pages and layers in trial (INC_EN_PRUEBA in incstore.js): whoever has Permisos sees them all; the others, one by one
 const PRUEBA = [["simulacion", "Simulación", "🎬 Emergencias reales paso a paso: Combeima, Quetame, Montería, Mocoa e incendios del Tolima"],
-  ["aguas", "Aguas vivas", "🛟 Río animado para enseñar rescate"], ["nino", "El Niño", "🌡️ Municipios más expuestos a la sequía"],
-  ["machin", "Amenaza Machín", "🌋 Mapa de amenaza del volcán Cerro Machín (SGC, 2026)"], ["sismos", "Sismos en 3D", "🌎 Los sismos a la profundidad donde empezaron"],
-  ["ubicar", "Ubicar a distancia", "🔭 Hallar una emergencia vista a lo lejos"], ["pronosticos", "Pronósticos", "🔮 Modelos de lluvia comparados"],
+  ["aguas", "Aguas vivas", "🛟 Río animado para la formación en rescate"], ["nino", "El Niño", "🌡️ Municipios más expuestos a la sequía"],
+  ["machin", "Amenaza Machín", "🌋 Mapa de amenaza del volcán Cerro Machín (SGC, 2026)"], ["sismos", "Sismos en 3D", "🌎 Los sismos según la profundidad de su hipocentro"],
+  ["ubicar", "Ubicar a distancia", "🔭 Localizar una emergencia observada a distancia"], ["pronosticos", "Pronósticos", "🔮 Comparación de modelos de lluvia"],
   ["lluvia", "Visor de lluvia 3D", "🌧️ Lluvia de las últimas 24 horas y pronóstico, en 2D y 3D"],
   ["situacion", "Situación Colombia", "🇨🇴 Lluvia, ríos, alertas y reportes de una emergencia en cualquier departamento"],
   ["datos", "Visualización de datos", "🎨 Láminas de lluvia, temperatura y emergencias para descargar en JPG"],
-  ["calor", "Islas de calor", "🌆 Qué barrios de Ibagué se calientan más y por qué"], ["vivo", "Ibagué Vivo", "🏙️ La ciudad en 3D"],
+  ["calor", "Islas de calor", "🌆 Barrios de Ibagué con mayor temperatura superficial y sus causas"], ["vivo", "Ibagué Vivo", "🏙️ La ciudad en 3D"],
   ["ortofotos", "Ortofotos", "📷 Ortofotos de Ibagué y del IGAC, e imágenes de emergencia (Vantor, Planet), en los mapas"]];
 const TODOS = [...PERMISOS, ...PRUEBA];
 const ROLES = ["Coordinador", "Voluntario", "Aux. de enfermería", "Médico", "Conductor"];
@@ -187,7 +187,7 @@ function pintarCuentas(){
         <div class="m">${c.ultimo_ingreso ? "Último ingreso " + fecha(c.ultimo_ingreso) : c.confirmado ? "Nunca ha entrado" : "Invitación sin aceptar"} · creada ${fecha(c.creado)}</div></div>
       <div class="grupos"><div class="sw">${PERMISOS.map(([k, t]) => `<button class="tg${k === "bloqueado" ? " danger" : ""}${c[k] ? " on" : ""}" data-k="${k}" aria-pressed="${!!c[k]}" ${c.user_id === YO && (k === "permisos" || k === "bloqueado") ? `disabled title="No se puede quitar a sí mismo"` : `title="${esc(PERMISOS.find(p => p[0] === k)[2])}"`}>${t}</button>`).join("")}</div>
       <div class="sw"><span class="gt">En prueba</span>${PRUEBA.map(([k, t, d]) => `<button class="tg${c[k] || c.permisos ? " on" : ""}" data-k="${k}" aria-pressed="${!!(c[k] || c.permisos)}"
-        ${c.permisos ? `disabled title="${esc(d)}. Incluido: quien tiene Permisos ve todo lo que está en prueba"` : `title="${esc(d)}"`}>${t}</button>`).join("")}</div></div>
+        ${c.permisos ? `disabled title="${esc(d)}. Incluido: quien tiene Permisos ve todas las páginas en prueba"` : `title="${esc(d)}"`}>${t}</button>`).join("")}</div></div>
       <div class="extra">${per ? `Persona vinculada: ${esc(per.nombre)}${per.carne ? " · carné " + esc(per.carne) : ""}` : "Sin persona vinculada en la lista de voluntarios/funcionarios"}</div>
     </div>`; }).join("") || `<div class="muted">Ninguna cuenta coincide.</div>`;
   // the account's own permisos/bloqueo buttons stay disabled for good (not only while saving)
@@ -196,7 +196,7 @@ function pintarCuentas(){
 async function cambiarPermiso(b){
   const id = b.closest(".fila").dataset.id, k = b.dataset.k, c = CUENTAS.find(x => x.user_id === id), v = !c[k];
   if (k === "bloqueado" && v && !confirmar(b, `¿Bloquear a ${c.email}? No podrá iniciar sesión.`)) return;
-  if (k === "permisos" && v && !confirmar(b, `¿Dar Permisos a ${c.email}? Podrá cambiar los de todos y ver todo lo que está en prueba.`)) return;
+  if (k === "permisos" && v && !confirmar(b, `¿Otorgar Permisos a ${c.email}? Podrá cambiar los permisos de todas las cuentas y ver todas las páginas en prueba.`)) return;
   if (k === "admin" && v && !confirmar(b, `¿Hacer administrador a ${c.email}?`)) return;
   b.disabled = true;
   const r = await sb().rpc("permisos_cambiar", {cuenta:id, permiso:k, valor:v});
@@ -213,7 +213,7 @@ function confirmar(b, msg){
 
 // ---- Voluntarios y funcionarios
 function pintarPersonas(){
-  if (personasError) { $("#lv").innerHTML = `<div class="note">No se pudo leer la lista (${esc(personasError)}). ¿Ya se corrió <code>supabase/calendario-personas.sql</code>?</div>`; return; }
+  if (personasError) { $("#lv").innerHTML = `<div class="note">No se pudo leer la lista (${esc(personasError)}). ¿Ya se ejecutó <code>supabase/calendario-personas.sql</code>?</div>`; return; }
   const q = norm($("#qv").value), f = $("#fv").value, t = $("#tv").value;
   const l = PERSONAS.filter(p => (!q || norm([p.nombre, p.carne, p.docnum, p.correo].join(" ")).includes(q))
     && (!t || p.tipo === t)
@@ -243,12 +243,12 @@ function tab(t){ document.querySelectorAll(".tabs button").forEach(b => b.classL
 async function main(){
   await IncStore.ready().catch(() => {});
   const box = $("#authbox");
-  if (!IncStore.remote) { box.hidden = false; box.innerHTML = `<div class="note">No hay conexión con el servidor. Esta página necesita internet.</div>`; return; }
+  if (!IncStore.remote) { box.hidden = false; box.innerHTML = `<div class="note">No hay conexión con el servidor. Esta página requiere conexión a internet.</div>`; return; }
   if (!IncStore.user()) { box.hidden = false; return incLoginBox(box, () => location.reload(), "Permisos: solo el administrador principal. Inicie sesión."); }
   const pr = await sb().rpc("puede_permisos");
   if (pr.error || pr.data !== true) { box.hidden = false;
     box.innerHTML = pr.error && /puede_permisos/.test(pr.error.message)
-      ? `<div class="note">Falta correr <code>supabase/permisos.sql</code> en Supabase › SQL Editor.</div><a class="btn" href="index.html">← Volver al tablero</a>`
+      ? `<div class="note">Falta ejecutar <code>supabase/permisos.sql</code> en Supabase › SQL Editor.</div><a class="btn" href="index.html">← Volver al tablero</a>`
       : `<div class="note" style="max-width:560px">Esta página es solo para el administrador principal.</div><a class="btn" href="index.html">← Volver al tablero</a>`; return; }
   YO = (await sb().auth.getUser()).data.user?.id;
   $("#app").hidden = false;
@@ -270,7 +270,7 @@ async function main(){
     PERSONAS.forEach(x => { if (cta && x.user_id === cta) x.user_id = null; }); p.user_id = cta;
     pintarPersonas(); pintarCuentas(); toast(cta ? "Cuenta vinculada · " + p.nombre : "Cuenta desvinculada · " + p.nombre); };
   const [c, p] = await Promise.all([sb().rpc("permisos_cuentas"), sb().from("personas").select("*").order("nombre")]);
-  if (c.error) $("#lc").innerHTML = `<div class="note">No se pudieron leer las cuentas (${esc(c.error.message)}). Vuelva a correr <code>supabase/permisos.sql</code>.</div>`;
+  if (c.error) $("#lc").innerHTML = `<div class="note">No se pudieron leer las cuentas (${esc(c.error.message)}). Vuelva a ejecutar <code>supabase/permisos.sql</code>.</div>`;
   else CUENTAS = (c.data || []).map(x => ({...x, ...Object.fromEntries((x.paginas || []).filter(p => PRUEBA.some(q => q[0] === p)).map(p => [p, true]))}));
   if (!c.error && CUENTAS.length && !CUENTAS[0].paginas) $("#viejo").hidden = false;
   if (p.error) personasError = p.error.message; else PERSONAS = p.data || [];

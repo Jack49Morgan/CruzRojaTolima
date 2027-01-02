@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>🔭 Ubicar a distancia · SAT Tolima</title>
-<meta name="description" content="Ubicar un incendio, deslizamiento u otra emergencia vista a lo lejos: apunte el celular, SAT traza la línea de visión sobre el relieve y encuentra el punto.">
+<meta name="description" content="Ubicar un incendio, deslizamiento u otra emergencia vista a distancia: apunte el celular, SAT traza la línea de visión sobre el relieve y encuentra el punto.">
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <script src="acceso.js?v=5" data-pagina="ubicar" data-nombre="🔭 Ubicar a distancia"></script>
@@ -103,7 +103,7 @@ details summary{cursor:pointer;font-weight:600;font-size:13px}
   <div class="mapwrap"><div id="map"></div><div class="mapmsg" id="mapmsg" hidden></div></div>
   <div id="side">
     <div class="step" id="nube" style="padding:7px 10px"><span id="nubeTxt" class="hint">☁️ …</span> <button class="btn sm" id="nubeIn" type="button" hidden>🔐 Ingresar</button><div id="nubeLogin" hidden style="margin-top:6px"></div></div>
-    <p class="hint" style="margin-top:0">Vea un incendio, un deslizamiento u otra emergencia a lo lejos, apunte el celular hacia ella y SAT traza la <b>línea de visión</b> sobre las montañas: el primer terreno que la línea toca es donde está (como en una torre de vigilancia de incendios).</p>
+    <p class="hint" style="margin-top:0">Si observa a distancia un incendio, un deslizamiento u otra emergencia, apunte el celular hacia ese punto y el SAT traza la <b>línea de visión</b> sobre las montañas: el primer terreno que toca la línea es su ubicación (como en una torre de vigilancia de incendios).</p>
 
     <section class="step" id="s1">
       <h2><span class="n">1</span> Desde dónde mira</h2>
@@ -115,7 +115,7 @@ details summary{cursor:pointer;font-weight:600;font-size:13px}
           <label class="f">Piso<input id="obsPiso" type="number" min="0" max="60" step="1" placeholder="0"></label>
           <label class="f">Altura de los ojos sobre el suelo (m)<input id="obsH" type="number" min="0" max="300" step="0.5" value="1.6"></label>
         </div>
-        <p class="hint">Si pone el piso, la altura se calcula como 3 m por piso + 1,6 m. <span id="obsGround"></span></p>
+        <p class="hint">Si indica el piso, la altura se calcula como 3 m por piso + 1,6 m. <span id="obsGround"></span></p>
         <div class="row"><button class="btn red sm" id="obsSave" type="button">Guardar punto</button><button class="btn sm" id="obsCancel" type="button">Cancelar</button><button class="btn sm" id="obsDel" type="button" hidden>🗑️ Borrar</button></div>
       </div>
       <div id="obsInfo" class="hint"></div>
@@ -123,14 +123,14 @@ details summary{cursor:pointer;font-weight:600;font-size:13px}
 
     <section class="step" id="s2">
       <h2><span class="n">2</span> Calibrar la brújula <span class="pill" id="calPill">sin calibrar</span></h2>
-      <p class="hint">La brújula del celular suele fallar unos grados (500 m de error a 10 km). Apunte a algo que vea bien y conozca en el mapa (un pico, una antena, o mejor <b>la esquina de arriba de un edificio</b>: su altura se pone sola con el catastro): SAT calcula el error y lo corrige en adelante. <b>Con 2 o 3 referencias en distintas direcciones</b> SAT promedia y queda más preciso. Repítalo si cambia de celular o de forro.</p>
+      <p class="hint">La brújula del celular suele tener un error de algunos grados (500 m de error a 10 km). Apunte a un objeto que distinga bien y pueda ubicar en el mapa (un pico, una antena, o mejor <b>la esquina de arriba de un edificio</b>: su altura se completa con el catastro): el SAT calcula el error y lo corrige en adelante. <b>Con 2 o 3 referencias en distintas direcciones</b> el SAT calcula un promedio y el resultado es más preciso. Repítalo si cambia de celular o de funda.</p>
       <ul class="lst" id="refList"></ul>
       <div class="row"><button class="btn sm" id="refNew" type="button">＋ Punto de referencia</button></div>
       <div id="refEdit" hidden>
         <p class="hint">Toque en el mapa el punto de referencia.</p>
         <div class="row"><label class="f">Nombre<input id="refName" placeholder="Antena del cerro" maxlength="40"></label>
           <label class="f">Altura sobre el suelo (m): edificio, antena o torre<input id="refH" type="number" min="0" max="300" step="1" value="0"></label></div>
-        <p class="hint" id="refAlt">La altitud del terreno se pone sola al tocar el punto.</p>
+        <p class="hint" id="refAlt">La altitud del terreno se completa automáticamente al tocar el punto.</p>
         <div class="row"><button class="btn red sm" id="refSave" type="button">Guardar referencia</button><button class="btn sm" id="refCancel" type="button">Cancelar</button></div>
       </div>
       <div id="calInfo" class="hint"></div>
@@ -139,7 +139,7 @@ details summary{cursor:pointer;font-weight:600;font-size:13px}
     <section class="step" id="s3">
       <h2><span class="n">3</span> Apuntar a lo que ve</h2>
       <div class="row"><label class="f" style="flex:1">¿Qué ve?<select id="que"></select></label></div>
-      <p class="hint">Ponga la cruz de la cámara en <b id="queBase">la base del fuego o de la columna de humo</b> (donde toca la montaña), quieto, y toque <b>🎯 Marcar</b>. Aléjese de rejas y barandas de metal: desvían la brújula.</p>
+      <p class="hint">Ubique la cruz de la cámara en <b id="queBase">la base del fuego o de la columna de humo</b> (donde toca la montaña), mantenga el celular quieto y toque <b>🎯 Marcar</b>. Aléjese de rejas y barandas metálicas, porque desvían la brújula.</p>
       <div class="row"><button class="btn red big" id="aimFire" type="button">🔭 Apuntar con el celular</button></div>
       <details style="margin-top:6px"><summary>Sin sensores (computador) o a mano</summary>
         <div class="row">
@@ -148,7 +148,7 @@ details summary{cursor:pointer;font-weight:600;font-size:13px}
           <button class="btn sm" id="manGo" type="button">Trazar</button>
         </div>
         <div class="row"><button class="btn sm" id="mapDir" type="button">👆 Tocar en el mapa la dirección</button></div>
-        <p class="hint">Sin inclinación, SAT muestra solo los tramos del terreno que se ven desde su punto: lo que ve está en alguno de ellos.</p>
+        <p class="hint">Sin inclinación, el SAT muestra solo los tramos del terreno visibles desde su punto: lo observado está en alguno de ellos.</p>
       </details>
     </section>
 
@@ -171,11 +171,11 @@ details summary{cursor:pointer;font-weight:600;font-size:13px}
     <section class="step" id="s5">
       <h2>💾 Líneas guardadas y cruces</h2>
       <p id="nube2" class="hint"></p>
-      <p class="hint">Toque 👁 en una línea para analizarla de nuevo. Una segunda línea desde otro sitio (otra persona, o usted desde otro lugar) cruza la primera y fija el punto mejor.</p>
+      <p class="hint">Toque 👁 en una línea para analizarla de nuevo. Una segunda línea desde otro sitio (otra persona, o usted desde otro lugar) cruza la primera y precisa mejor el punto.</p>
       <ul class="lst" id="lineList"></ul>
       <div id="crossInfo" class="hint"></div>
       <div class="row" style="margin-top:8px"><button class="btn sm" id="v3all" type="button">🧊 Ver las líneas en 3D</button></div>
-      <details style="margin-top:8px"><summary>Descargar o pasar sin cuenta</summary>
+      <details style="margin-top:8px"><summary>Descargar o compartir sin cuenta</summary>
       <div class="row">
         <button class="btn sm" id="sendAll" type="button">📲 Enlace con todas</button>
         <button class="btn sm" id="dlKml" type="button">⬇️ KML (Google Earth)</button>
@@ -183,7 +183,7 @@ details summary{cursor:pointer;font-weight:600;font-size:13px}
         <button class="btn sm" id="dlCsv" type="button">⬇️ CSV (Excel)</button>
         <label class="btn sm" style="display:inline-block">📂 Abrir archivo<input id="upFile" type="file" accept=".geojson,.json,application/geo+json,application/json" hidden></label>
       </div>
-      <p class="hint">Con su cuenta no hace falta: todo se guarda solo. «Enlace con todas» sirve para pasar las líneas a otra persona; el GeoJSON descargado se puede volver a abrir aquí con 📂.</p></details>
+      <p class="hint">Con su cuenta no es necesario: todo se guarda automáticamente. «Enlace con todas» sirve para compartir las líneas con otra persona; el GeoJSON descargado se puede volver a abrir aquí con 📂.</p></details>
     </section>
 
     <p class="hint">Relieve: modelo de terreno del IGAC (a ~10 m) en los municipios que lo tienen, GEM-15 de Google (15 m) en el resto del Tolima, Copernicus GLO-30 (30 m) donde GEM-15 no tiene datos, y Mapzen/AWS (SRTM) más lejos. El de Copernicus puede incluir en parte la altura de los árboles. Se considera la curvatura de la Tierra y la refracción del aire. Focos de calor: NASA FIRMS y GOES. Todo queda guardado solo en este navegador.</p>
@@ -193,7 +193,7 @@ details summary{cursor:pointer;font-weight:600;font-size:13px}
 
 <div id="v3d" role="dialog" aria-label="Vista 3D" hidden>
   <div id="v3map"></div>
-  <div class="v3bar"><button class="btn sm" id="v3ojo" type="button" title="Detrás y encima de su punto, mirando a lo largo de la línea">🎯 A lo largo de la línea</button><button class="btn sm" id="v3gen" type="button">🗺️ Vista general</button>
+  <div class="v3bar"><button class="btn sm" id="v3ojo" type="button" title="Vista desde atrás y por encima de su punto, a lo largo de la línea">🎯 A lo largo de la línea</button><button class="btn sm" id="v3gen" type="button">🗺️ Vista general</button>
     <label class="hint" style="color:#fff;display:inline-flex;gap:4px;align-items:center"><input type="checkbox" id="v3todas" checked> Todas las líneas</label>
     <label class="hint" style="color:#fff;display:inline-flex;gap:4px;align-items:center"><input type="checkbox" id="v3edif" checked> 🏠 Edificaciones</label>
     <label class="hint" style="color:#fff;display:inline-flex;gap:4px;align-items:center" title="Modelo fotográfico 3D de Ibagué 2025 (Alcaldía, Falcon Precision); quita los bloques del catastro"><input type="checkbox" id="v3mod"> 🛩️ Modelo 3D de Ibagué</label>
@@ -416,7 +416,7 @@ $("#refList").onclick = e => { const o = curObs(), b = e.target.closest("button"
   if (b.dataset.rdel) { o.refs = o.refs.filter(r => r.id !== b.dataset.rdel); if (o.cals) { o.cals = o.cals.filter(c => c.rid !== b.dataset.rdel); calCombinar(o); } saveObs(); drawObsSel(); }
   if (b.dataset.cal) { const r = o.refs.find(r => r.id === b.dataset.cal); if (r) startAim("cal", r); } };
 $("#refNew").onclick = () => { if (!curObs()) return mapMsg("Guarde primero su punto de observación");
-  refEd = {id:uid()}; $("#refEdit").hidden = false; $("#refName").value = ""; $("#refH").value = 0; $("#refAlt").textContent = "La altitud del terreno se pone sola al tocar el punto.";
+  refEd = {id:uid()}; $("#refEdit").hidden = false; $("#refName").value = ""; $("#refH").value = 0; $("#refAlt").textContent = "La altitud del terreno se completa automáticamente al tocar el punto.";
   const ask = () => pickOnMap("Toque el punto de referencia (pico, antena, torre, o la esquina de un edificio que vea)", ll => { refEd.lat = +ll.lat.toFixed(6); refEd.lon = +ll.lng.toFixed(6);
     if (refMk) refMk.remove(); refMk = L.marker(ll, {icon:dot("#1a73e8", 7)}).addTo(map); ask();
     const o = curObs(), d = distM([o.lat, o.lon], [refEd.lat, refEd.lon]);
@@ -425,7 +425,7 @@ $("#refNew").onclick = () => { if (!curObs()) return mapMsg("Guarde primero su p
       if (ed) { $("#refH").value = ed.h; if (!$("#refName").value) $("#refName").value = ed.pisos ? `Edificio de ${ed.pisos} ${ed.pisos === 1 ? "piso" : "pisos"}` : "Edificio"; }
       $("#refAlt").innerHTML = `✔ Punto tocado: altitud del suelo <b>${Math.round(elev(yo.lat, yo.lon))} m s.n.m.</b> (automática), a ${fx(d / 1000, 1)} km de usted.`
         + (ed ? ` 🏢 Es una edificación de <b>${ed.pisos ? ed.pisos + (ed.pisos === 1 ? " piso" : " pisos") : ""} ≈ ${ed.h} m</b> (${ed.fuente}): apunte a <b>la esquina de arriba del techo</b> que tocó.` : "")
-        + (d < 500 ? ` <span class="warn">Está a solo ${Math.round(d)} m: tocar unos metros al lado ya da grados de error. Mejor algo a más de 500 m (y de 1 a 5 km, mejor aún).</span>` : "")
+        + (d < 500 ? ` <span class="warn">Está a solo ${Math.round(d)} m: un desvío de unos metros al tocar produce varios grados de error. Es preferible una referencia a más de 500 m (idealmente, de 1 a 5 km).</span>` : "")
         + " Ahora toque «Guardar referencia»."; }).catch(() => {}); });
   ask(); };
 const endRef = () => { $("#refEdit").hidden = true; if (refMk) refMk.remove(); refMk = null; refEd = null; pick = null; map.getContainer().classList.remove("picking"); mapMsg(""); };
@@ -490,14 +490,14 @@ async function startAim(mode, ref){ const o = curObs(); if (!o) return mapMsg("G
   const tick = () => { raf = requestAnimationFrame(tick); const m = meanOf(600);
     $("#aimMark").disabled = !m;
     if (!m) { $("#aimRd").textContent = sens === null ? "Esperando la brújula…" : "—";
-      if (performance.now() - t0 > 3000 && sens === null) $("#aimSm").innerHTML = `<span class="warn">${sinNorte ? "Este navegador da la inclinación pero no el norte. En Android use Chrome; en iPhone, Safari."
-        : "Este equipo no da la brújula (un computador no la tiene). Abra esta página en el celular."}</span>`; return; }
+      if (performance.now() - t0 > 3000 && sens === null) $("#aimSm").innerHTML = `<span class="warn">${sinNorte ? "Este navegador entrega la inclinación, pero no el norte. En Android use Chrome; en iPhone, Safari."
+        : "Este dispositivo no tiene brújula (los computadores no la incluyen). Abra esta página en el celular."}</span>`; return; }
     const c = mode === "fire" ? o.cal : null, h = norm(m.h + (c?.db || 0)), e = m.e + (c?.de || 0);
     $("#aimRd").textContent = `Rumbo ${fx(h)}° · Inclinación ${e >= 0 ? "+" : ""}${fx(e)}°`;
     const flat = Math.abs(e) > 60, shaky = m.sh > 1.5;
     $("#aimSm").innerHTML = flat ? `<span class="warn">Levante el celular como para tomar una foto.</span>`
-      : shaky ? `<span class="warn">Quieto… (se mueve ±${fx(m.sh)}°)</span>` : (mode === "fire" && !c ? `<span class="warn">Sin calibrar: el rumbo puede fallar unos grados.</span>` : "Estable ✔")
-      + (camNo ? "<br>Sin cámara: apunte con el borde de atrás del celular." : "");
+      : shaky ? `<span class="warn">Mantenga quieto el celular… (se mueve ±${fx(m.sh)}°)</span>` : (mode === "fire" && !c ? `<span class="warn">Sin calibrar: el rumbo puede tener un error de algunos grados.</span>` : "Estable ✔")
+      + (camNo ? "<br>Sin cámara: apunte con el borde superior del celular." : "");
   };
   const t0 = performance.now(); tick();
   // camera behind the crosshair (the readings work without it)
@@ -506,7 +506,7 @@ async function startAim(mode, ref){ const o = curObs(); if (!o) return mapMsg("G
     .catch(() => { camNo = true; }); }
 function endAim(){ cancelAnimationFrame(raf); stopSensors(); $("#aim").classList.remove("on"); if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; $("#vid").srcObject = null; $("#aimSm").textContent = ""; }
 $("#aimCancel").onclick = endAim;
-$("#aimMark").onclick = async () => { const m = meanOf(1200); if (!m) { $("#aimSm").innerHTML = `<span class="warn">Aún no hay lectura de la brújula: espere un segundo, quieto.</span>`; return; } const o = curObs(), mode = aimMode, ref = aimRef; endAim();
+$("#aimMark").onclick = async () => { const m = meanOf(1200); if (!m) { $("#aimSm").innerHTML = `<span class="warn">Aún no hay lectura de la brújula: espere un segundo sin mover el celular.</span>`; return; } const o = curObs(), mode = aimMode, ref = aimRef; endAim();
   if (mode === "cal") { const t = await trueTo(o, ref);
     if (o.cal && !o.cals) o.cals = [{rid:"", ref:o.cal.ref, db:o.cal.db, de:o.cal.de, t:o.cal.t}];   // calibration from before
     o.cals = (o.cals || []).filter(c => c.rid !== ref.id && (c.rid === "" ? false : (o.refs || []).some(r => r.id === c.rid)));
@@ -515,9 +515,9 @@ $("#aimMark").onclick = async () => { const m = meanOf(1200); if (!m) { $("#aimS
     // a reference hidden behind nearer terrain gives a wrong tilt correction
     const ey = {...(await eyeOf(o)), b:t.b}, hh = hit(await profile(ey, t.b, t.d + 100), ey, t.e - 0.05), tapada = hh && hh.d < t.d - 150;
     alertBox(`Calibrado con «${ref.name}»: la brújula se corrige ${fx(uno.db)}° y la inclinación ${fx(uno.de)}°.`
-      + (o.cal.n > 1 ? ` Con ${o.cal.n} referencias juntas: ${fx(o.cal.db)}° y ${fx(o.cal.de)}° (diferencia entre ellas ±${fx(o.cal.sd)}°${o.cal.sd > 2 ? "; es mucha, repita la que más se aleje" : ""}).` : " Calibre también con otra referencia en otra dirección para más precisión.")
-      + (Math.abs(uno.db) > 25 ? " La diferencia es grande: revise que tocó bien la referencia o aléjese del metal." : "")
-      + (tapada ? " Ojo: según el relieve, esa referencia queda tapada por una loma más cercana; mejor use otra que se vea completa." : ""));
+      + (o.cal.n > 1 ? ` Con ${o.cal.n} referencias juntas: ${fx(o.cal.db)}° y ${fx(o.cal.de)}° (diferencia entre ellas ±${fx(o.cal.sd)}°${o.cal.sd > 2 ? "; es alta, repita la referencia que más se aparte" : ""}).` : " Calibre también con otra referencia en otra dirección para más precisión.")
+      + (Math.abs(uno.db) > 25 ? " La diferencia es grande: verifique que tocó la referencia correcta o aléjese del metal." : "")
+      + (tapada ? " Atención: según el relieve, una loma más cercana oculta esa referencia; use otra que se vea completa." : ""));
   } else { const c = o.cal; await trace(norm(m.h + (c?.db || 0)), m.e + (c?.de || 0), {sh:m.sh, se:m.se, src:"celular"}); } };
 function alertBox(t){ mapMsg(t); setTimeout(() => { if ($("#mapmsg").textContent === t) mapMsg(""); }, 7000); }
 
@@ -526,7 +526,7 @@ const QUE = [
   {k:"incendio", n:"Incendio forestal", e:"🔥", art:"un incendio", base:"la base del fuego o de la columna de humo", focos:true},
   {k:"incendio_estructural", n:"Incendio estructural", e:"🔥", art:"un incendio", base:"la base del fuego o del humo", focos:true},
   {k:"deslizamiento", n:"Deslizamiento / movimiento en masa", e:"⛰️", art:"un deslizamiento", base:"el centro del deslizamiento (la mancha de tierra)"},
-  {k:"avenida", n:"Avenida torrencial", e:"🌊", art:"una avenida torrencial", base:"el punto del cauce que ve afectado"},
+  {k:"avenida", n:"Avenida torrencial", e:"🌊", art:"una avenida torrencial", base:"el punto del cauce que observa afectado"},
   {k:"inundacion", n:"Inundación", e:"💧", art:"una inundación", base:"el centro de la zona inundada"},
   {k:"colapso", n:"Estructura colapsada", e:"🏚️", art:"una estructura colapsada", base:"la estructura"},
   {k:"volcan", n:"Actividad volcánica", e:"🌋", art:"actividad volcánica", base:"la base de la columna o del flujo"},
@@ -545,7 +545,7 @@ $("#aimFire").onclick = () => startAim("fire");
 $("#manGo").onclick = () => { const b = parseFloat(String($("#manB").value).replace(",", ".")), es = String($("#manE").value).replace(",", ".");
   if (!isFinite(b)) return mapMsg("Escriba el rumbo"); trace(norm(b), es.trim() === "" ? null : parseFloat(es), {src:"manual"}); };
 $("#mapDir").onclick = () => { const o = curObs(); if (!o) return mapMsg("Guarde primero su punto de observación");
-  pickOnMap("Toque un punto en la dirección de lo que ve", ll => { const b = bearingTo([o.lat, o.lon], [ll.lat, ll.lng]); $("#manB").value = b.toFixed(1); trace(b, null, {src:"mapa"}); }); };
+  pickOnMap("Toque un punto en la dirección de lo que observa", ll => { const b = bearingTo([o.lat, o.lon], [ll.lat, ll.lng]); $("#manB").value = b.toFixed(1); trace(b, null, {src:"mapa"}); }); };
 $("#edifOn").onchange = () => { if (!last) return; const ln = last.meta.desde ? lines.find(l => l.id === last.lineId) : null;
   trace(last.b, last.e, {...last.meta, ajustado:true}, true, ln); };
 $("#nudge").onclick = e => { const b = e.target.closest("button"); if (!b || !last) return;
@@ -592,7 +592,7 @@ function drawResult(){ const {o, eye, b, e, sb, prof, h, zone, vis} = last; gRay
       <div class="kv"><b>Coordenadas</b><span>${ll.join(", ")}</span><b>Altitud</b><span>${Math.round(h.t)} m s.n.m.</span>
       <b>Lugar</b><span id="lugarTxt">buscando…</span><b>Rumbo / inclinación</b><span>${fx(b)}° / ${e >= 0 ? "+" : ""}${fx(e, 2)}°</span>
       <b>Precisión</b><span>zona naranja${far ? ` (hasta ~${far > 1000 ? fx(far / 1000, 1) + " km" : Math.round(far / 10) * 10 + " m"} del punto)` : ""}${o.cal ? "" : " · <span class=bad>sin calibrar</span>"}</span></div>`;
-    if (h.edif) html = `<p class="hint bad" style="font-weight:600">🏠 La línea choca con una edificación (≈${Math.round(h.edif)} m de alto) a ${Math.round(h.d)} m. Si desde ahí sí ve por encima, revise la altura de sus ojos (paso 1) o quite «Contar edificaciones»: fuera de Ibagué algunas alturas son estimadas.</p>` + html;
+    if (h.edif) html = `<p class="hint bad" style="font-weight:600">🏠 La línea encuentra una edificación (≈${Math.round(h.edif)} m de alto) a ${Math.round(h.d)} m. Si desde allí puede ver por encima, revise la altura de sus ojos (paso 1) o quite «Contar edificaciones»: fuera de Ibagué algunas alturas son estimadas.</p>` + html;
     const fit = L.latLngBounds([[o.lat, o.lon], h.p]); if (zone) zone.forEach(p => fit.extend(p)); map.fitBounds(fit.pad(0.15));
     lugar(h.p);
     const desc = `Ubicado con 🔭 Ubicar a distancia desde «${o.name}»: rumbo ${fx(b)}°, inclinación ${fx(e, 2)}°, a ${fx(h.d / 1000, 2)} km.`;
@@ -603,7 +603,7 @@ function drawResult(){ const {o, eye, b, e, sb, prof, h, zone, vis} = last; gRay
     html = `<div class="big1">La línea no toca el terreno</div><p class="hint">Con esa inclinación la línea pasa por encima de las montañas. Apunte más abajo, a ${Q().base}, o use ▼.</p>`;
     map.fitBounds(L.latLngBounds([[o.lat, o.lon], dest(o.lat, o.lon, b, 25000)]).pad(0.1));
   } else {
-    html = `<div class="big1">Línea al ${rumboTxt(b)} (${fx(b)}°)</div><p class="hint">Sin inclinación: lo que ve está en alguno de los tramos <b style="color:#16a34a">verdes</b> (terreno que se ve desde su punto). Marque con el celular o cruce con otra línea para fijarlo.</p>`;
+    html = `<div class="big1">Línea al ${rumboTxt(b)} (${fx(b)}°)</div><p class="hint">Sin inclinación: lo observado está en alguno de los tramos <b style="color:#16a34a">verdes</b> (terreno que se ve desde su punto). Marque con el celular o cruce con otra línea para fijarlo.</p>`;
     const lastVis = vis.length ? vis[vis.length - 1] : null;
     map.fitBounds(L.latLngBounds([[o.lat, o.lon], lastVis ? lastVis[lastVis.length - 1].p : dest(o.lat, o.lon, b, 25000)]).pad(0.1));
   }
@@ -782,8 +782,8 @@ async function nubeSubir(){ if (!nubeOK || nubeBusy) return nubeLuego(); nubeBus
       if (put.length) { const {error} = await sb.from("ubicar_distancia").upsert(put, {onConflict:"user_id,tipo,id"}); if (error) throw error; }
       if (del.length) { const {error} = await sb.from("ubicar_distancia").delete().eq("tipo", tipo).in("id", del); if (error) throw error; }
       SNAP[tipo] = now; LS.set(nubeK + tipo, now); }
-    nubeMsg(`☁️ Todo se guarda solo en su cuenta (${IncStore.handle() || IncStore.user()}): ${lines.length} líneas y ${obsList.length} puntos, iguales en el celular y en el computador.`, "hint ok");
-  } catch (err) { nubeMsg("☁️ No se pudo guardar en la cuenta: " + (err.message || err) + (/ubicar_distancia/.test(err.message || "") ? " (falta correr supabase/ubicar-distancia.sql)" : ""), "hint bad"); }
+    nubeMsg(`☁️ Todo se guarda automáticamente en su cuenta (${IncStore.handle() || IncStore.user()}): ${lines.length} líneas y ${obsList.length} puntos, iguales en el celular y en el computador.`, "hint ok");
+  } catch (err) { nubeMsg("☁️ No se pudo guardar en la cuenta: " + (err.message || err) + (/ubicar_distancia/.test(err.message || "") ? " (falta ejecutar supabase/ubicar-distancia.sql)" : ""), "hint bad"); }
   nubeBusy = false; }
 // first load: server items + local items (new here → uploaded; synced before but gone from the server → deleted elsewhere)
 async function nubeBajar(){ const {data, error} = await IncStore.client.from("ubicar_distancia").select("tipo,id,datos");
@@ -800,13 +800,13 @@ async function nubeBajar(){ const {data, error} = await IncStore.client.from("ub
 async function nubeIniciar(){
   if (typeof IncStore === "undefined" || !IncStore.remote) { $("#nube").hidden = true; return; }
   try { await IncStore.ready(); } catch {}
-  if (!IncStore.user()) { nubeOK = false; nubeMsg("⚠️ Sin sesión: sus líneas y puntos quedan solo en este equipo. Ingrese y se guardan solos en su cuenta (celular y computador).", "hint bad"); $("#nubeIn").hidden = false; return; }
-  $("#nubeIn").hidden = true; $("#nubeLogin").hidden = true; nubeMsg("☁️ Trayendo lo guardado en su cuenta…");
+  if (!IncStore.user()) { nubeOK = false; nubeMsg("⚠️ Sin sesión: sus líneas y puntos quedan solo en este dispositivo. Inicie sesión para guardarlos automáticamente en su cuenta (celular y computador).", "hint bad"); $("#nubeIn").hidden = false; return; }
+  $("#nubeIn").hidden = true; $("#nubeLogin").hidden = true; nubeMsg("☁️ Cargando lo guardado en su cuenta…");
   nubeK = "nube." + IncStore.user() + "."; SNAP = {linea:LS.get(nubeK + "linea", null), punto:LS.get(nubeK + "punto", null)};
   try { await nubeBajar(); nubeOK = true; await nubeSubir(); }
-  catch (err) { nubeOK = false; nubeMsg("☁️ No se pudo leer la cuenta: " + (err.message || err) + (/ubicar_distancia|relation|schema cache/.test(err.message || "") ? " (falta correr supabase/ubicar-distancia.sql)" : ""), "hint bad"); } }
+  catch (err) { nubeOK = false; nubeMsg("☁️ No se pudo leer la cuenta: " + (err.message || err) + (/ubicar_distancia|relation|schema cache/.test(err.message || "") ? " (falta ejecutar supabase/ubicar-distancia.sql)" : ""), "hint bad"); } }
 $("#nubeIn").onclick = () => { const box = $("#nubeLogin"); box.hidden = !box.hidden;
-  if (!box.hidden) incLoginBox(box, nubeIniciar, "Ingrese con su cuenta del equipo para guardar sus líneas y puntos."); };
+  if (!box.hidden) incLoginBox(box, nubeIniciar, "Inicie sesión con su cuenta del equipo para guardar sus líneas y puntos."); };
 if (typeof IncStore !== "undefined") IncStore.onAuth(() => nubeIniciar());
 
 // ---------- 🧊 3D: MapLibre terrain (1×, real heights); each line drawn ON the ground, green where the eye sees the ground ----------

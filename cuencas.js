@@ -260,7 +260,7 @@ function leaflet(){
   const ctl = L.control({position:"topright"});
   ctl.onAdd = () => { const d = L.DomUtil.create("div", "irleg cu-ctl" + (map.getSize().x < 600 || document.body.classList.contains("smode") ? " min" : ""));
     const ln = (c, w, t) => `<div class="r"><svg viewBox="0 0 22 8" width="22" height="8"><path d="M1 4H21" stroke="${c}" stroke-width="${w}"/></svg><span>${t}</span></div>`;
-    d.innerHTML = `<button type="button" class="iropen" title="Mostrar la leyenda y prender o apagar cada POMCA">🏞️ Cuencas POMCA</button><button type="button" class="irx" aria-label="Cerrar" title="Cerrar">✕</button><div class="hd">Cuencas POMCA</div>${ln("#0d3b8c", 3.2, "Límite de la cuenca (POMCA)")}${ln("#1565c0", 2.2, "Río principal")}${ln("#4f8fd6", 1, "Quebrada (al acercar)")}<div class="cup"></div>`;
+    d.innerHTML = `<button type="button" class="iropen" title="Mostrar la leyenda y activar o desactivar cada POMCA">🏞️ Cuencas POMCA</button><button type="button" class="irx" aria-label="Cerrar" title="Cerrar">✕</button><div class="hd">Cuencas POMCA</div>${ln("#0d3b8c", 3.2, "Límite de la cuenca (POMCA)")}${ln("#1565c0", 2.2, "Río principal")}${ln("#4f8fd6", 1, "Quebrada (al acercar)")}<div class="cup"></div>`;
     d.querySelector(".iropen").onclick = () => d.classList.remove("min"); d.querySelector(".irx").onclick = () => d.classList.add("min");
     L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d); panelPomcas(d.querySelector(".cup")); return d; };
   let tCambio = 0;
@@ -349,7 +349,7 @@ function ml(m, host, opts = {}){
   const filtrar = () => { for (const id of LAYERS) if (m.getLayer(id)) m.setFilter(id, filtro(BASEF[id], id)); visibles(); };
   // floating ☰ list of POMCA (on/off each) while the cuencas show
   const caja = document.createElement("div"); caja.className = innerWidth < 700 ? "cu3-box min" : "cu3-box"; caja.hidden = true;
-  caja.innerHTML = `<button type="button" class="cu3-t" title="Prender o apagar cada POMCA, los ríos y las quebradas">🏞️ POMCA, quebradas y áreas <span>${innerWidth < 700 ? "▸" : "▾"}</span></button><div class="cup"></div>`;
+  caja.innerHTML = `<button type="button" class="cu3-t" title="Activar o desactivar cada POMCA, los ríos y las quebradas">🏞️ POMCA, quebradas y áreas <span>${innerWidth < 700 ? "▸" : "▾"}</span></button><div class="cup"></div>`;
   caja.querySelector(".cu3-t").onclick = () => { caja.classList.toggle("min"); caja.querySelector(".cu3-t span").textContent = caja.classList.contains("min") ? "▸" : "▾"; };
   host.appendChild(caja); panelPomcas(caja.querySelector(".cup")).catch(() => {});
   const alCambio = () => { if (!caja.isConnected) { oyentes.delete(alCambio); return; } filtrar(); etiquetas(); pop?.remove(); if (on && VER.zon) cargarZon(); if (on) cargarAreas(); }; oyentes.add(alCambio);

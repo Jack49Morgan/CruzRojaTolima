@@ -33,8 +33,8 @@ function armar(){
 <div class="mw"><div class="mp"></div><details class="cj"><summary>Qué muestra</summary>
 <label><input type="checkbox" data-r="l" checked>Lluvia, Google PARDIG (mm por hora)</label><div class="ley">${O.clases.map(c => `<span><i style="background:${c[1]}"></i>${c[2]}</span>`).join("")}</div>
 <label><input type="checkbox" data-r="n" checked>Nubes, satélite GOES-19 (NOAA)</label><div class="gr"></div><div class="gn"><span>10 °C o más bajas</span><span>−70 °C, muy altas</span></div>
-<p><b>Real:</b> dónde y qué tan fuerte llueve, y la temperatura de las nubes, cada 30 minutos.</p><p><b>Dibujo:</b> el paso de una imagen a la otra y la altura de las nubes, calculada con su temperatura y hasta 5 veces más alta que la real. Por esa altura, la lluvia se ve un poco corrida; «Acercar al Tolima» la muestra desde arriba, en su sitio.</p>
-<p>No es en vivo: Google publica la lluvia cada 6 horas y la animación termina en su última imagen. PARDIG suele quedarse corto en los aguaceros fuertes. La sombra marca la noche.</p></details><div class="es" role="status"></div></div>
+<p><b>Real:</b> dónde y con qué intensidad llueve, y la temperatura de las nubes, cada 30 minutos.</p><p><b>Dibujo:</b> el paso de una imagen a la otra y la altura de las nubes, calculada con su temperatura y hasta 5 veces más alta que la real. Por esa altura, la lluvia se aprecia ligeramente desplazada; «Acercar al Tolima» la muestra desde arriba, en su posición.</p>
+<p>No es en vivo: Google publica la lluvia cada 6 horas y la animación termina en su última imagen. PARDIG suele subestimar los aguaceros fuertes. La sombra marca la noche.</p></details><div class="es" role="status"></div></div>
 <div class="barra"><div class="f1"><div class="cu">…</div><button type="button" class="b p pl">▶ Reproducir</button><select class="ve" aria-label="Velocidad">${VEL.map(([v, t]) => `<option value="${v}">${t}</option>`).join("")}</select>
 <button type="button" class="b tol">Acercar al Tolima</button></div><div class="tl"><input type="range" min="0" max="0" step="0.5" value="0" aria-label="Fecha y hora"><div class="ms"></div></div></div>`;
   document.body.append(el); const q = s => el.querySelector(s);
@@ -140,7 +140,7 @@ async function abrir(o){
         tol:{type:"geojson", data:{type:"Feature", properties:{}, geometry:O.dep}, attribution:'Lluvia: <a href="https://deepmind.google/blog/opening-the-datasets-behind-our-ai-weather-models/" target="_blank" rel="noopener">PARDIG, Google DeepMind</a> (CC BY 4.0) · Nubes: NOAA GOES-19'}},
         layers:[{id:"mar", type:"background", paint:{"background-color":"#071226"}}, {id:"fondo", type:"raster", source:"fondo", paint:{"raster-fade-duration":0}}]}});
     const mio = m; if (CALMA) m.dragRotate.disable(); m.addControl(new maplibregl.NavigationControl({visualizePitch:true}), "top-right");
-    m.on("webglcontextlost", () => { dice("El equipo reinició los gráficos. Vuelva al visor y abra otra vez la región."); tocar(false); });
+    m.on("webglcontextlost", () => { dice("El dispositivo reinició los gráficos. Vuelva al visor y abra otra vez la región."); tocar(false); });
     await new Promise(ok => mio.once("style.load", ok)); if (yo !== viva) return;
     m.addLayer(capa = crearCapa()); const L = (id, c, w2, op) => m.addLayer({id, type:"line", source:id, paint:{"line-color":c, "line-width":w2, "line-opacity":op}}); L("costa", "#fff", .7, .45); L("dep", "#fff", .6, .4); L("pais", "#fff", 1.3, .85); L("tol", "#ffd84d", 2.2, 1);
     const cr = q(".maplibregl-ctrl-attrib"); if (cr && innerWidth < 900) { cr.classList.remove("maplibregl-compact-show"); cr.removeAttribute("open"); }

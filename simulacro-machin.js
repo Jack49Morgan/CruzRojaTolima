@@ -128,7 +128,7 @@ async function abrir({map, sim, editar, guardar, elementos, nombre, jugar, enlac
   new ResizeObserver(() => stage.style.setProperty("--simalto", bar.offsetHeight + 14 + "px")).observe(bar);
   box.innerHTML = `<div class="al" role="status"></div><div class="ul"></div><div class="cu"><h4>Sismicidad</h4><canvas width="620" height="156" role="img" aria-label="Sismograma simulado de 10 minutos"></canvas><div class="nt">Sismograma simulado, 10 minutos</div><div class="ps"></div>
     <h4>En el mapa</h4><div class="lgs"></div><h4>Alcance hasta este momento</h4><div class="afe"></div><h4>Todas las novedades</h4><ul class="nv"></ul>
-    ${enlace ? `<h4>Compartir</h4><p class="nt">Mapa web de solo lectura, en 2D y 3D. Muestra la erupción, no los puntos del plan. No pide cuenta ni lleva al tablero.</p><button type="button" class="btn sm red" data-w="copiar">Copiar enlace</button> <a class="btn sm" data-w="abrir" target="_blank" rel="noopener">Abrir</a>` : ""}
+    ${enlace ? `<h4>Compartir</h4><p class="nt">Mapa web de solo lectura, en 2D y 3D. Muestra la erupción, no los puntos del plan. No requiere cuenta ni enlaza al tablero.</p><button type="button" class="btn sm red" data-w="copiar">Copiar enlace</button> <a class="btn sm" data-w="abrir" target="_blank" rel="noopener">Abrir</a>` : ""}
     <details><summary>Datos del escenario (para quien dirige)</summary><div class="esc"></div></details></div>`;
   const $ = s => box.querySelector(s), rg = bar.querySelector("input"), sel = bar.querySelector("select");
   box.querySelector(".ul").setAttribute("aria-live", "polite");
@@ -160,22 +160,22 @@ async function abrir({map, sim, editar, guardar, elementos, nombre, jugar, enlac
     for (let j = 0; j < n; j++) { tC[j] = llegaCdp(E, C, j); tL[j] = llegaLahar(E, C, j); const q = I.lug[C.lug[j] - 1]; if (!q || !C.pob[j]) continue;
       if (tC[j] < (mC.get(q[1]) ?? Infinity)) mC.set(q[1], tC[j]); if (q[2] && tL[j] < (mL.get(q[1]) ?? Infinity)) mL.set(q[1], tL[j]); }
     // ---- novedades: lo que se les va contando a los participantes
-    nov = [{t:F[0], x:"Empieza el ejercicio. Aumenta el número de sismos volcano-tectónicos, asociados a fracturamiento de roca."},
-      {t:E.freatica, x:"Erupción freática menor: emisión de vapor y un poco de ceniza cerca del cráter."}, {t:E.naranja, x:"Cambia a alerta naranja."},
-      {t:E.domo - 60, x:"La emisión de SO₂ baja de repente, mientras los sismos siguen aumentando."}, {t:E.domo, x:"Se observa un domo nuevo creciendo en el cráter."}, {t:E.crisis + 48, x:"Más sismos de largo periodo, menos profundos. La deformación se acelera."},
+    nov = [{t:F[0], x:"Comienza el ejercicio. Aumenta el número de sismos volcano-tectónicos, asociados a fracturamiento de roca."},
+      {t:E.freatica, x:"Erupción freática menor: emisión de vapor y de una pequeña cantidad de ceniza cerca del cráter."}, {t:E.naranja, x:"Cambia a alerta naranja."},
+      {t:E.domo - 60, x:"La emisión de SO₂ disminuye de forma repentina, mientras los sismos siguen aumentando."}, {t:E.domo, x:"Se observa un domo nuevo creciendo en el cráter."}, {t:E.crisis + 48, x:"Más sismos de largo periodo, menos profundos. La deformación se acelera."},
       ...E.previas.map((p, j) => ({t:p.t, x:`${j ? "Otra explosión" : "Primera explosión magmática"}, con una columna de ${num(p.col)} km.${j ? "" : " Cambia a alerta roja."}`})),
-      {t:0, x:`Empieza la erupción principal. La columna sube a ${num(E.columna)} km y el viento la lleva hacia el ${rumbo(E.viento)}.`},
+      {t:0, x:`Comienza la erupción principal. La columna sube a ${num(E.columna)} km y el viento la transporta hacia el ${rumbo(E.viento)}.`},
       ...E.pulsos.map(p => ({t:p.t, x:p.tipo === "domo" ? `Explosión y colapso de domos: corriente de densidad piroclástica hacia el ${rumbo(p.dir)}.` : "Colapso de la columna: corrientes de densidad piroclástica por los valles alrededor del volcán."})),
       ...[...mC].map(([m, t]) => ({t, x:`Las corrientes de densidad piroclástica llegan a zonas habitadas de ${m}.`})),
-      ...E.lahares.map(l => ({t:l.t, x:l.guamo ? "Lahar secundario: el río Coello se desborda cerca de Payandé hacia el sur." : l.sec ? "Llueve fuerte sobre la ceniza: baja un lahar secundario." : "Baja un lahar por los ríos Toche, Bermellón y Coello."})),
+      ...E.lahares.map(l => ({t:l.t, x:l.guamo ? "Lahar secundario: el río Coello se desborda cerca de Payandé hacia el sur." : l.sec ? "Lluvia fuerte sobre los depósitos de ceniza: desciende un lahar secundario." : "Desciende un lahar por los ríos Toche, Bermellón y Coello."})),
       ...[...mL].map(([m, t]) => ({t, x:`El lahar llega a la zona urbana de ${m}.`})),
-      {t:E.dura, x:"Termina la fase más fuerte de la erupción. Siguen los sismos y la caída de ceniza."}, {t:E.baja, x:"La actividad disminuye. Cambia a alerta naranja."}]
+      {t:E.dura, x:"Termina la fase más intensa de la erupción. Continúan los sismos y la caída de ceniza."}, {t:E.baja, x:"La actividad disminuye. Cambia a alerta naranja."}]
       .filter(x => isFinite(x.t) && x.t >= F[0]).sort((x, y) => x.t - y.t);
     rg.max = F.length - 1;
     const selec = (k, ops) => `<select data-e="${k}" ${editar ? "" : "disabled"}>${ops.map(([v, n]) => `<option value="${v}" ${String(sim[k]) === String(v) ? "selected" : ""}>${n}</option>`).join("")}</select>`;
-    $(".esc").innerHTML = `<p class="nt">El mapa del SGC muestra el máximo. Este escenario es menor y se sortea en cada simulacro.</p>
-      <label class="s">Tamaño ${selec("tam", [["azar", "Al azar"], ...Object.entries(TAM)])}</label><label class="s">El viento lleva la ceniza hacia ${selec("viento", [["azar", "Al azar, casi siempre al occidente"], ...RUMBO.map((n, k) => [k * 45, "El " + n])])}</label>
-      ${editar ? `<button type="button" class="btn sm" data-e="otro" style="margin:6px 0 10px">Sortear otro escenario</button>` : ""}
+    $(".esc").innerHTML = `<p class="nt">El mapa del SGC muestra el máximo. Este escenario es menor y se genera al azar en cada simulacro.</p>
+      <label class="s">Tamaño ${selec("tam", [["azar", "Al azar"], ...Object.entries(TAM)])}</label><label class="s">El viento transporta la ceniza hacia ${selec("viento", [["azar", "Al azar, casi siempre al occidente"], ...RUMBO.map((n, k) => [k * 45, "El " + n])])}</label>
+      ${editar ? `<button type="button" class="btn sm" data-e="otro" style="margin:6px 0 10px">Generar otro escenario</button>` : ""}
       <dl>${tabla(E).map(([a, b, c]) => `<div><dt>${a}</dt><dd>${b}</dd><dd>${c}</dd></div>`).join("")}</dl>
       <p class="nt">SGC: Memoria explicativa del mapa de amenaza volcánica del volcán Cerro Machín, segunda versión (2026). Pinatubo 1991: USGS y PHIVOLCS, «Fire and Mud».</p>`;
     $(".esc").querySelectorAll("select").forEach(s => s.onchange = () => { sim[s.dataset.e] = s.value; guardar?.(); parar(); preparar(); ir(0); });
@@ -196,7 +196,7 @@ async function abrir({map, sim, editar, guardar, elementos, nombre, jugar, enlac
     const km2 = I.km * I.km, por = {}; for (const x of lug) { const [n, m, u] = I.lug[x - 1]; const q = por[m] ||= {v:0, u:0}; u ? q.u = 1 : q.v++; }
     const redondo = n => n < 100 ? num(Math.round(n / 10) * 10) : num(Math.round(n / 100) * 100), dentro = enPeligro(t);
     $(".afe").innerHTML = (kC || kL ? `<div class="af"><b>${num(kC * km2)} km²</b><span>con corrientes de densidad piroclástica, donde viven unas ${redondo(pC)} personas</span><b>${num(kL * km2)} km²</b><span>con lahares, donde viven unas ${redondo(pL)} personas más</span></div>
-      <p style="margin:8px 0 0">${Object.entries(por).sort((x, y) => y[1].u - x[1].u || y[1].v - x[1].v).map(([m, q]) => `<b>${esc(m)}</b>: ${[q.u && "zona urbana", q.v && `${q.v} ${q.v === 1 ? "vereda" : "veredas"}`].filter(Boolean).join(" y ")}`).join("; ")}.</p><div class="nt">Población GHSL 2025 en las celdas alcanzadas, sin evacuación. No cuenta la ceniza.</div>` : `<div class="nt">Todavía no hay corrientes de densidad piroclástica ni lahares.</div>`)
+      <p style="margin:8px 0 0">${Object.entries(por).sort((x, y) => y[1].u - x[1].u || y[1].v - x[1].v).map(([m, q]) => `<b>${esc(m)}</b>: ${[q.u && "zona urbana", q.v && `${q.v} ${q.v === 1 ? "vereda" : "veredas"}`].filter(Boolean).join(" y ")}`).join("; ")}.</p><div class="nt">Población GHSL 2025 en las celdas alcanzadas, sin evacuación. No incluye la caída de ceniza.</div>` : `<div class="nt">Todavía no hay corrientes de densidad piroclástica ni lahares.</div>`)
       + (dentro.length ? `<div class="ojo"><b>Dentro del área alcanzada:</b> ${dentro.map(esc).join(", ")}</div>` : "");
     const hoy = nov.filter(x => x.t <= t + 1e-6); if ($(".nv").dataset.n !== hoy.length + ":" + sim.semilla + sim.tam) { $(".nv").dataset.n = hoy.length + ":" + sim.semilla + sim.tam; $(".nv").innerHTML = hoy.slice().reverse().map((x, j) => `<li class="${j ? "" : "u"}"><time>${relTxt(x.t)}</time>${esc(x.x)}</li>`).join(""); $(".ul").innerHTML = `<b>${relTxt(hoy.at(-1).t)}.</b> ${esc(hoy.at(-1).x)}`; }
     avisar(); }
@@ -231,7 +231,7 @@ async function abrir({map, sim, editar, guardar, elementos, nombre, jugar, enlac
   function params(n){ const t = F[n], paso = n ? t - F[n - 1] : 24, win = paso >= 20 ? 720 : paso >= .9 ? 72 : 6, i0 = Math.max(0, F.findIndex(x => x >= t - win)), T = win === 720 ? "30 días" : win === 72 ? "3 días" : "6 horas";
     $(".ps").innerHTML = PM.map(([k, nn, u, d]) => { const ps = []; let mx = -1e9, mn = 1e9; for (let j = i0; j <= n; j++) { const v = E.S[j][k]; if (!isFinite(v)) continue; ps.push([(F[j] - t + win) / win * 300, v]); mx = Math.max(mx, v); mn = Math.min(mn, v); }
       if (k !== "def") mn = 0; const h = mx - mn || 1, v = E.S[n][k], v2 = !isFinite(v) ? "sin medición" : (["vt", "lp"].includes(k) ? num(v) : k === "so2" ? num(Math.round(v / 50) * 50) : num(v, d)) + u;
-      return `<div class="pm"><span>${nn}</span><b>${v2}</b><svg viewBox="0 0 300 30" preserveAspectRatio="none" aria-hidden="true"><path d="${ps.map(([x, y], j) => (j ? "L" : "M") + x.toFixed(1) + " " + (28 - (y - mn) / h * 25).toFixed(1)).join("")}" fill="none" stroke="#c8102e" stroke-width="1.8" vector-effect="non-scaling-stroke"/></svg></div>`; }).join("") + `<div class="nt">Gráficas de los últimos ${T}. Valores inventados para el ejercicio.</div>`; }
+      return `<div class="pm"><span>${nn}</span><b>${v2}</b><svg viewBox="0 0 300 30" preserveAspectRatio="none" aria-hidden="true"><path d="${ps.map(([x, y], j) => (j ? "L" : "M") + x.toFixed(1) + " " + (28 - (y - mn) / h * 25).toFixed(1)).join("")}" fill="none" stroke="#c8102e" stroke-width="1.8" vector-effect="non-scaling-stroke"/></svg></div>`; }).join("") + `<div class="nt">Gráficas de los últimos ${T}. Valores ficticios, generados para el ejercicio.</div>`; }
 
   // ---------- reproducir ----------
   const bj = bar.querySelector("[data-a=jugar]"), txt = () => { bj.textContent = tocando ? "Pausar" : "Reproducir"; };
@@ -246,11 +246,11 @@ async function abrir({map, sim, editar, guardar, elementos, nombre, jugar, enlac
 
 // de dónde sale cada dato del escenario
 function tabla(E){ const S = p => `SGC, p. ${p}`, X = "Supuesto del ejercicio", c = E.pulsos.filter(p => p.tipo === "columna"), l = E.lahares[0];
-  return [["Tamaño", TAM[E.tam], `Sorteado. ${S(9)}: IEV de hasta 5`], ["Altura de la columna", num(E.columna) + " km", `Sorteada. ${S(42)}: hasta 27 km`], ["Volumen de ceniza y lapilli", num(E.vol, 2) + " km³", `Sorteado. ${S(42)}: 1,6 km³`],
+  return [["Tamaño", TAM[E.tam], `Al azar. ${S(9)}: IEV de hasta 5`], ["Altura de la columna", num(E.columna) + " km", `Sorteada. ${S(42)}: hasta 27 km`], ["Volumen de ceniza y lapilli", num(E.vol, 2) + " km³", `Al azar. ${S(42)}: 1,6 km³`],
     ["Viento hacia", rumbo(E.viento) + ", " + num(E.kmh) + " km/h", `${S(43)}: predomina al occidente. Velocidad: supuesto`], ["Zonas de ceniza", num(E.fCeniza * 100) + " % del tamaño del SGC", "Las del SGC, reducidas según el volumen y giradas con el viento"],
-    ["Proyectiles balísticos", num(E.balistico, 1) + " km de radio", `Sorteado. ${S(45)}: 7 km`], ["Colapso de domos", "H/L " + num(E.pulsos.find(p => p.tipo === "domo").mu, 2), `Cono de energía. ${S(36)}: fricción de 18° (0,32), hasta 5,5 km al sureste`],
+    ["Proyectiles balísticos", num(E.balistico, 1) + " km de radio", `Al azar. ${S(45)}: 7 km`], ["Colapso de domos", "H/L " + num(E.pulsos.find(p => p.tipo === "domo").mu, 2), `Cono de energía. ${S(36)}: fricción de 18° (0,32), hasta 5,5 km al sureste`],
     ...(c.length ? [["Colapso de columna", `${c.length} ${c.length === 1 ? "vez" : "veces"}, H/L ${num(Math.min(...c.map(p => p.mu)), 2)}`, `Cono de energía desde 500 m. ${S(37)}: mínimo 0,18 y hasta 700 m`]] : []),
-    ["Primer lahar", `${num(l.km)} km, ${num(l.kmh)} km/h`, `Sorteado. ${S(31)}: promedio 30 km/h; ${S(48)}: más de 100 km`], ["Lahares secundarios", String(E.lahares.length - 1), `${S(38)}: durante varios años después. Fechas: supuesto`],
+    ["Primer lahar", `${num(l.km)} km, ${num(l.kmh)} km/h`, `Al azar. ${S(31)}: promedio 30 km/h; ${S(48)}: más de 100 km`], ["Lahares secundarios", String(E.lahares.length - 1), `${S(38)}: durante varios años después. Fechas: supuesto`],
     ["Señales antes de la erupción", E.dias + " días", `Las señales: ${S("46 y 47")}. Orden y tiempos: como en el Pinatubo, 1991`], ["Cifras de sismos, SO₂ y deformación", "simuladas", X]]; }
 return {nuevo, abrir, escenario, tabla, direccion};
 })();

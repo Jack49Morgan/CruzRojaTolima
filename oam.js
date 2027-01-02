@@ -74,11 +74,11 @@ function buildOamLayer({esc, infoBtn, fmtFecha}){
     return `<button type="button" class="irx" aria-label="Cerrar leyenda" title="Cerrar leyenda">✕</button><button type="button" class="iropen" title="Mostrar leyenda">Fotos de dron y avión</button>`
       + `<div class="hd">Fotos de dron y avión ${infoBtn("oam", "fotos de OpenAerialMap")}</div>`
       + (err ? `<div class="ft">${err}</div>` : !D ? `<div class="ft">Cargando…</div>`
-        : `<div class="r"><span class="oamp"></span><span>Hay foto: tóquelo o elija un lugar</span></div>`
+        : `<div class="r"><span class="oamp"></span><span>Hay fotos: toque el marcador o elija un lugar</span></div>`
           + `<div class="isbody">` + [...por].map(([m, l]) => `<div class="isr"><span>${esc(m)}<br><span class="t">${l.length === 1 ? fmtFecha(l[0].fecha) : `${l.length} fotos, ${l[l.length - 1].fecha.slice(0, 4)} a ${l[0].fecha.slice(0, 4)}`}</span></span>`
             + `<button type="button" class="isv" data-om="${esc((l.find(x => !x.borde) || l[0]).id)}" aria-label="Ir a la foto más reciente de ${esc(m)}">Ir</button></div>`).join("") + `</div>`
           + `<label class="ft">Transparencia de las fotos<input type="range" min="20" max="100" value="${opac * 100}" class="isop"></label>`)
-      + (fallo ? `<div class="ft" style="color:#b71c1c">OpenAerialMap no entregó algunas partes de las fotos. Pruebe de nuevo en un rato.</div>` : "")
+      + (fallo ? `<div class="ft" style="color:#b71c1c">OpenAerialMap no entregó algunas partes de las fotos. Intente de nuevo en unos minutos.</div>` : "")
       + (D && !err ? `<div class="ft">© colaboradores de OpenAerialMap. Toque una foto para ver su autor y licencia.</div>` : "");
   };
   leg.onAdd = () => { el = L.DomUtil.create("div", "irleg isleg oamleg"); el.innerHTML = contenido();
@@ -94,7 +94,7 @@ function buildOamLayer({esc, infoBtn, fmtFecha}){
   async function cargar(){
     loading = true;
     try { const r = await fetch("data/oam-tolima.json", {cache:"no-cache"}); if (!r.ok) throw new Error(r.status); D = await r.json(); err = ""; }
-    catch (e) { loading = false; err = "No se pudo leer la lista de fotos. Apague y prenda la capa para intentar de nuevo."; leyenda(); return; }
+    catch (e) { loading = false; err = "No se pudo leer la lista de fotos. Desactive y vuelva a activar la capa para intentar de nuevo."; leyenda(); return; }
     loading = false;
     for (const it of items()) { const b = it.bbox;
       if (it.fecha < "2010") continue;   // the 1999 and 2009 flights are history: drawn only when asked for

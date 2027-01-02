@@ -84,7 +84,7 @@ input,textarea{font:18px/1.3 var(--sans);color:var(--fg);background:var(--panel)
     <div><button type="button" class="lnk" id="volver">← Cambiar</button><h2 id="dtit" tabindex="-1"></h2></div>
     <div id="pregs" class="col"></div>
     <div><h3>Foto <span class="sub">(si es seguro tomarla)</span></h3>
-      <p class="sub" style="margin-bottom:8px">El reporte es público: no muestre caras de las víctimas ni placas.</p>
+      <p class="sub" style="margin-bottom:8px">El reporte es público: no muestre rostros de las víctimas ni placas.</p>
       <input type="file" id="cam" accept="image/*" capture="environment" hidden><input type="file" id="gal" accept="image/*" hidden>
       <img id="prev" alt="Foto del reporte" hidden>
       <div class="fila" style="margin-top:8px"><button type="button" class="btn" id="tomar">📷 Tomar foto</button><button type="button" class="btn" id="galeria">Elegir foto</button><button type="button" class="lnk" id="sinfoto" hidden>Quitar foto</button></div></div>
@@ -103,7 +103,7 @@ input,textarea{font:18px/1.3 var(--sans);color:var(--fg);background:var(--panel)
     <button type="button" class="btn" id="fotootra" hidden>Subir la foto otra vez</button>
     <button type="button" class="btn red" id="otro">Hacer otro reporte</button>
     <a class="btn" href="index.html">Ver el tablero</a>
-    <button type="button" class="lnk" id="equivoque">Me equivoqué, quitar este reporte</button>
+    <button type="button" class="lnk" id="equivoque">Es un error: eliminar este reporte</button>
   </section>
 </main>
 <div class="barra" id="barra" hidden><div><p class="msg bad" id="emsg" role="alert"></p><button type="button" class="btn red" id="enviar">Enviar reporte</button></div></div>
@@ -123,7 +123,7 @@ input,textarea{font:18px/1.3 var(--sans);color:var(--fg);background:var(--panel)
   function ver(s){ SECC.forEach(x => $(x).hidden = x !== s); $("barra").hidden = s !== "detalle"; $("cuenta").hidden = s !== "entrar"; scrollTo(0, 0); if (s !== "detalle") pararGps(); }
   // sin señal, un pedido puede quedar colgado mucho rato: 25 s y se avisa
   const limite = (p, ms = 25e3) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error("red")), ms))]);
-  const SINRED = "No hay conexión. El reporte sigue aquí: busque señal y toque «Enviar reporte» otra vez.";
+  const SINRED = "No hay conexión. El reporte se conserva aquí: busque un lugar con señal y toque «Enviar reporte» otra vez.";
   async function rpc(fn, args){ const {data, error} = await limite(sb.rpc(fn, args));
     if (error) { if (error.code === "PGRST202") throw new Error("Reportar todavía no está activado. Avise al administrador del tablero."); throw new Error(/fetch|network|load failed/i.test(error.message) ? "red" : error.message); }
     return data; }
@@ -137,24 +137,24 @@ input,textarea{font:18px/1.3 var(--sans);color:var(--fg);background:var(--panel)
   F.busca.oninput = () => { clearTimeout(espera); const n = ++turno, q = F.busca.value.trim(); if (q.length < 3) { $("nombres").replaceChildren(); return fm(""); }
     espera = setTimeout(async () => { try { const l = await rpc("reportar_nombres", {p_texto:q}); if (n !== turno || elegido) return;
         $("nombres").replaceChildren(...l.map(p => { const b = document.createElement("button"); b.type = "button"; b.textContent = p.nombre; b.onclick = () => elegir(p); return b; }));
-        fm(l.length ? "" : "No aparece ese nombre. Pruebe con otro apellido o hable con su coordinador."); }
-      catch (err) { if (n === turno) fm(err.message === "red" ? "No hay conexión. Intente otra vez." : err.message, true); } }, 300); };
+        fm(l.length ? "" : "No aparece ese nombre. Intente con otro apellido o consulte a su coordinador."); }
+      catch (err) { if (n === turno) fm(err.message === "red" ? "No hay conexión. Intente de nuevo." : err.message, true); } }, 300); };
   F.onsubmit = async e => { e.preventDefault(); if (!elegido) return; const b = F.querySelector("[type=submit]"); if (!F.numero.value.trim()) { F.numero.focus(); return fm("Escriba su número de voluntario.", true); }
     b.disabled = true; fm("Entrando…");
     try { const r = await rpc("reportar_entrar", {p_persona:elegido.id, p_numero:F.numero.value});
       if (r.error) throw new Error(r.error);
       yo = r; ls.set(r); F.reset(); fm(""); if (tipo) { ver("detalle"); abrirMapa(); } else inicio(); }
-    catch (err) { fm(err.message === "red" ? "No hay conexión. Intente otra vez." : err.message, true); }
+    catch (err) { fm(err.message === "red" ? "No hay conexión. Intente de nuevo." : err.message, true); }
     b.disabled = false; };
   $("salir").onclick = () => { if (yo?.t) rpc("reportar_salir", {t:yo.t}).catch(() => {}); yo = null; ls.set(null); inicio(); };
   // la cuenta del tablero (la misma sesión de index.html); el ingreso con número, si ya se hizo en este celular, va primero
   async function conCuenta(){ await IncStore.ready().catch(() => {}); if (!IncStore.user()) return false;
-    let n = null; try { n = await rpc("reportar_yo"); if (!n) return false; } catch (e) { if (e.message !== "red") return false; }   // falta correr el SQL nuevo: se entra con número
+    let n = null; try { n = await rpc("reportar_yo"); if (!n) return false; } catch (e) { if (e.message !== "red") return false; }   // falta ejecutar el SQL nuevo: se entra con número
     yo = {t:null, nombre:n?.nombre || IncUtil.autor(IncStore.handle() || IncStore.user())}; return true; }
-  $("concuenta").onclick = async () => { const seguir = async () => { if (!await conCuenta()) return fm("No se pudo entrar con la cuenta. Entre con su nombre y su número.", true);
+  $("concuenta").onclick = async () => { const seguir = async () => { if (!await conCuenta()) return fm("No se pudo iniciar sesión con la cuenta. Ingrese con su nombre y su número.", true);
       $("loginbox").replaceChildren(); $("concuenta").hidden = false; if (tipo) { ver("detalle"); abrirMapa(); } else inicio(); };
     if (IncStore.user()) return seguir();
-    $("concuenta").hidden = true; incLoginBox($("loginbox"), seguir, "Entre con el correo y la contraseña del tablero."); $("loginbox").querySelector("input").focus(); };
+    $("concuenta").hidden = true; incLoginBox($("loginbox"), seguir, "Ingrese con el correo y la contraseña del tablero."); $("loginbox").querySelector("input").focus(); };
 
   // ---------- qué pasa ----------
   for (const [k, t] of Object.entries(REPORTE_TIPOS)) { const b = document.createElement("button"); b.type = "button";
@@ -184,7 +184,7 @@ input,textarea{font:18px/1.3 var(--sans);color:var(--fg);background:var(--panel)
     $("tomar").textContent = b ? "📷 Tomar otra" : "📷 Tomar foto"; }
   for (const [b, i] of [["tomar", "cam"], ["galeria", "gal"]]) { $(b).onclick = () => $(i).click();
     $(i).onchange = async e => { const f = e.target.files[0]; e.target.value = ""; if (!f) return;
-      try { ponerFoto(await reducir(f)); $("emsg").textContent = ""; } catch { $("emsg").textContent = "No se pudo leer esa foto. Pruebe con otra."; } }; }
+      try { ponerFoto(await reducir(f)); $("emsg").textContent = ""; } catch { $("emsg").textContent = "No se pudo leer la foto. Intente con otra."; } }; }
   $("sinfoto").onclick = () => ponerFoto(null);
 
   // ---------- ubicación ----------
@@ -199,15 +199,15 @@ input,textarea{font:18px/1.3 var(--sans);color:var(--fg);background:var(--panel)
     mk.on("dragstart", () => { aMano = true; pararGps(); circ?.remove(); }).on("dragend", () => { const p = mk.getLatLng(); punto = {lat:p.lat, lon:p.lng, pr:null}; decir(); });
     decir(); }
   const decir = (t, mal) => { $("gps").className = "msg" + (mal ? " bad" : "");
-    $("gps").textContent = t || (aMano ? "Punto puesto en el mapa." : `Su ubicación, con un margen de ${Math.max(1, Math.round(punto.pr))} m.` + (punto.pr > 200 ? " Si no está bien, mueva el punto." : "")); };
+    $("gps").textContent = t || (aMano ? "Punto puesto en el mapa." : `Su ubicación, con un margen de ${Math.max(1, Math.round(punto.pr))} m.` + (punto.pr > 200 ? " Si no es correcta, mueva el punto." : "")); };
   function pararGps(){ if (watch != null) navigator.geolocation.clearWatch(watch); watch = null; }
-  function gps(){ pararGps(); aMano = false; if (!navigator.geolocation) return decir("Este celular no comparte la ubicación. Toque el mapa donde está pasando.", true);
+  function gps(){ pararGps(); aMano = false; if (!navigator.geolocation) return decir("Este celular no comparte la ubicación. Toque en el mapa el lugar de los hechos.", true);
     decir("Buscando su ubicación…"); let primera = true;
     watch = navigator.geolocation.watchPosition(p => { if (aMano) return; const c = p.coords;
       if (!primera && punto && c.accuracy >= punto.pr) return;   // se queda con la mejor lectura
       punto = {lat:c.latitude, lon:c.longitude, pr:c.accuracy}; pintarPunto(); decir(); map?.setView([punto.lat, punto.lon], primera ? 16 : map.getZoom()); primera = false; $("emsg").textContent = "";
       if (c.accuracy <= 15) pararGps(); },
-    e => { if (punto) return; pararGps(); decir(e.code === 1 ? "No dio permiso para la ubicación. Toque el mapa donde está pasando, o actívela en los ajustes del celular." : "No se encontró su ubicación. Toque el mapa donde está pasando.", true); },
+    e => { if (punto) return; pararGps(); decir(e.code === 1 ? "No dio permiso para la ubicación. Toque en el mapa el lugar de los hechos, o actívela en los ajustes del celular." : "No se encontró su ubicación. Toque en el mapa el lugar de los hechos.", true); },
     {enableHighAccuracy:true, timeout:20e3, maximumAge:30e3}); }
   $("miubi").onclick = () => { punto = null; pintarPunto(); gps(); };
 
@@ -215,16 +215,16 @@ input,textarea{font:18px/1.3 var(--sans);color:var(--fg);background:var(--panel)
   const subir = ruta => limite(sb.storage.from("reportes").upload(ruta, foto, {contentType:"image/jpeg"}), 60e3)
     .then(({error}) => { if (error && !/exists|duplicate/i.test(error.message)) throw error; });
   $("enviar").onclick = async () => { const t = REPORTE_TIPOS[tipo], b = $("enviar"), nota = $("nota").value.trim(), mal = x => { $("emsg").textContent = x; };
-    if (t.nota && !nota) { $("nota").focus(); return mal("Escriba qué está pasando."); }
+    if (t.nota && !nota) { $("nota").focus(); return mal("Describa lo que está ocurriendo."); }
     if (t.p.length && !Object.keys(det).length) return mal("Marque al menos una opción.");
-    if (!punto) { $("map").scrollIntoView({block:"center"}); return mal("Falta la ubicación: toque el mapa donde está pasando."); }
+    if (!punto) { $("map").scrollIntoView({block:"center"}); return mal("Falta la ubicación: toque en el mapa el lugar de los hechos."); }
     b.disabled = true; b.textContent = "Enviando…"; mal("");
     try { const r = await rpc("reportar_enviar", {t:yo.t || "", p_id:rid, p_tipo:tipo, p_detalle:det, p_nota:nota || null,
         p_lat:+punto.lat.toFixed(6), p_lon:+punto.lon.toFixed(6), p_precision:punto.pr, p_foto:!!foto});
       if (r.salir) { yo = null; ls.set(null); inicio(); fm(r.error + " Su reporte no se pierde."); return; }
       if (r.error) throw new Error(r.error);
       ultimo = {id:r.id, ruta:r.foto};
-      $("ltit").textContent = "Reporte enviado"; $("ltxt").textContent = `${t.e} ${t.n}. Ya está en el tablero.`;
+      $("ltit").textContent = "Reporte enviado"; $("ltxt").textContent = `${t.e} ${t.n}. Ya está publicado en el tablero.`;
       $("lmsg").textContent = ""; $("fotootra").hidden = true; $("equivoque").hidden = false;
       if (foto && r.foto) await fotoYa();
       tipo = null; ver("listo"); $("ltit").focus({preventScroll:true}); }
@@ -232,12 +232,12 @@ input,textarea{font:18px/1.3 var(--sans);color:var(--fg);background:var(--panel)
     finally { b.disabled = false; b.textContent = "Enviar reporte"; } };
   async function fotoYa(){ const m = $("lmsg"); m.className = "msg"; m.textContent = "Subiendo la foto…"; $("enviar").textContent = "Subiendo la foto…"; $("fotootra").hidden = true;
     try { await subir(ultimo.ruta); m.textContent = "La foto también quedó."; }
-    catch { m.className = "msg bad"; m.textContent = "El reporte quedó, pero la foto no alcanzó a subir."; $("fotootra").hidden = false; } }
+    catch { m.className = "msg bad"; m.textContent = "El reporte se publicó, pero la foto no se pudo subir."; $("fotootra").hidden = false; } }
   $("fotootra").onclick = fotoYa;
   $("otro").onclick = inicio;
   $("equivoque").onclick = async () => { const m = $("lmsg");
-    try { await rpc("reportar_retirar", {t:yo.t || "", p_id:ultimo.id}); $("ltit").textContent = "Reporte quitado"; $("ltxt").textContent = "Ya no sale en el tablero."; m.className = "msg"; m.textContent = ""; $("equivoque").hidden = $("fotootra").hidden = true; }
-    catch { m.className = "msg bad"; m.textContent = "No se pudo quitar. Intente otra vez."; } };
+    try { await rpc("reportar_retirar", {t:yo.t || "", p_id:ultimo.id}); $("ltit").textContent = "Reporte eliminado"; $("ltxt").textContent = "Ya no aparece en el tablero."; m.className = "msg"; m.textContent = ""; $("equivoque").hidden = $("fotootra").hidden = true; }
+    catch { m.className = "msg bad"; m.textContent = "No se pudo eliminar. Intente de nuevo."; } };
 
   if (!sb) $("cargando").textContent = "Reportar necesita la conexión a Supabase."; else if (yo?.t) inicio(); else { yo = null; conCuenta().then(inicio, inicio); }
 })();

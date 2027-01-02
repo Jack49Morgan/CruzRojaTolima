@@ -106,7 +106,7 @@ const IncExport = (() => {
       else desde = RANGOS[sel.value][1]();
       msg.textContent = "Preparando…";
       const dm = f => f.split("-").reverse().join("/");   // day first
-      try { const n = await exportar(desde, hasta); msg.textContent = n ? `${n} evento(s) exportados (${dm(desde)} a ${dm(hasta)}).` : `No hay eventos entre ${dm(desde)} y ${dm(hasta)}; el archivo solo trae los títulos.`; }
+      try { const n = await exportar(desde, hasta); msg.textContent = n ? `${n} evento(s) exportados (${dm(desde)} a ${dm(hasta)}).` : `No hay eventos entre ${dm(desde)} y ${dm(hasta)}; el archivo solo contiene los encabezados.`; }
       catch (e) { msg.textContent = "No se pudo exportar: " + (e.message || e); }
     };
   }

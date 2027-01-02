@@ -10,7 +10,7 @@ const CEM_AYUDA = [["🏥", "Salud: hospital, clínica o puesto", q => ["Hospita
   ["🚒", "Bomberos", q => q.tipo === "Estación de bomberos"], ["👮", "Policía", q => q.cat === "seg" && q.tipo !== "Estación de bomberos"], ["🏛️", "Alcaldía", q => q.tipo === "Alcaldía municipal"]];
 // roofed buildings that are used as shelters; only a list to go and check
 const CEM_REFUGIO = ["Coliseo", "Cancha cubierta", "Escuela o colegio", "Casa de la cultura", "Centro de cultura", "Centro de congregación", "Hogar de paso", "Unidad deportiva"];
-const CEM_NOTA = "Lista para ir a revisar: ninguna está aprobada como albergue. Eso lo decide el Consejo Municipal de Gestión del Riesgo.";
+const CEM_NOTA = "Lista de edificaciones por verificar en el sitio: ninguna está aprobada como albergue. Eso lo decide el Consejo Municipal de Gestión del Riesgo.";
 const CEM_CERCA = 3000;   // metres around the area where shelter buildings are also looked for
 
 async function analizarCEM(z, test, out){
@@ -56,16 +56,16 @@ function htmlCEM(r){
   h.push(`<h3>🏛️ Edificios públicos <span class="src2">(${fmt(v.eq.length)}) · Fuente: DANE, 2025</span></h3>`);
   h.push(ks.length ? `<div class="chips" id="cemchips">${ks.map(k => `<button type="button" class="chip" data-c="${k}"><span class="d" style="background:${EQ[k][2]}">${EQ[k][0]}</span>${esc(EQ[k][1])} <b>${cats[k].length}</b></button>`).join("")}</div><div class="list" id="cemlist" hidden></div>`
     : `<div class="hint">El DANE no tiene edificios públicos en el área. Solo cubre cabeceras y centros poblados.</div>`);
-  if (v.ayuda.length) h.push(`<div class="mini"><b>Ayuda más cercana</b> al centro del área, en línea recta</div><div class="list">${v.ayuda.map((a, i) => `<div class="li" data-cem="a${i}"><span class="pin" style="width:18px;height:18px;background:${EQ[a.q.cat][2]};font-size:10px">${a.e}</span><span class="n" title="${esc(a.n)}">${esc(a.q.n)}</span><span class="s">${esc(a.q.mun)} · ${fmtDist(a.m)}</span></div>`).join("")}</div><div class="fu2">Según el DANE, que puede no tener todas las sedes. Confirme antes de contar con ellas.</div>`);
+  if (v.ayuda.length) h.push(`<div class="mini"><b>Servicios de emergencia más cercanos</b> al centro del área, en línea recta</div><div class="list">${v.ayuda.map((a, i) => `<div class="li" data-cem="a${i}"><span class="pin" style="width:18px;height:18px;background:${EQ[a.q.cat][2]};font-size:10px">${a.e}</span><span class="n" title="${esc(a.n)}">${esc(a.q.n)}</span><span class="s">${esc(a.q.mun)} · ${fmtDist(a.m)}</span></div>`).join("")}</div><div class="fu2">Según el DANE, cuyo registro puede estar incompleto. Confirme la sede antes de incluirla en un plan.</div>`);
   if (v.ref.length) { const den = v.ref.filter(x => !x.m).length;
     h.push(`<div class="mini"><b>Edificaciones que podrían servir de albergue</b>: ${fmt(den)} en el área y ${fmt(v.ref.length - den)} a menos de ${fmtDist(CEM_CERCA)}</div>
       <div class="list">${v.ref.slice(0, 30).map((x, i) => cemLi(x.q, "r", i, `${esc(x.q.tipo)} · ${x.m ? fmtDist(x.m) : "en el área"}`)).join("")}</div>${v.ref.length > 30 ? `<div class="hint">…y ${v.ref.length - 30} más (todas en el Excel)</div>` : ""}<div class="fu2">${CEM_NOTA}</div>`); }
   if (v.cat) { const filas = pisosFilas(v.cat.hist), mx = Math.max(1, ...filas.map(f => f[1]));
     h.push(`<h3>🏛️ Construcciones por número de pisos <span class="src2">(${fmt(v.cat.n)}) · Fuente: IGAC, catastro oct. 2026</span></h3>` + filas.map(([t, k]) => `<div class="bar"><span class="nm">${t}</span><span class="nb">${fmt(k)}</span><div class="tr"><i style="width:${Math.max(2, 100 * k / mx)}%;background:#6a1b9a"></i></div></div>`).join("")
-      + `<div class="fu2">${fmt(v.cat.n - v.cat.rural)} urbanas y ${fmt(v.cat.rural)} rurales. Municipios distintos de Ibagué. Al catastro del IGAC le faltan manzanas (por ejemplo en el centro de El Espinal) y buena parte de lo rural: puede dar menos que los techos del satélite.</div>`); }
-  if (v.inu) h.push(`<h3>🌊 Se ha inundado antes <span class="src2">· Fuente: IDEAM e IGAC, 1:100.000</span></h3>` + (v.inu.anos.length
+      + `<div class="fu2">${fmt(v.cat.n - v.cat.rural)} urbanas y ${fmt(v.cat.rural)} rurales. Municipios distintos de Ibagué. Al catastro del IGAC le faltan manzanas (por ejemplo en el centro de El Espinal) y buena parte de lo rural: la cifra puede ser menor que la de techos vistos por satélite.</div>`); }
+  if (v.inu) h.push(`<h3>🌊 Zonas inundadas en años de La Niña <span class="src2">· Fuente: IDEAM e IGAC, 1:100.000</span></h3>` + (v.inu.anos.length
     ? `<div class="mini">En La Niña de ${v.inu.anos.map(([y, p]) => `<b>${y}</b> se inundó ${cemPct(p)} del área`).join("; en la de ")}.</div>` : `<div class="hint">El área no aparece inundada en La Niña de 1988, 2000, 2011 ni 2012. No descarta crecientes de quebradas.</div>`));
-  if (v.sgc) h.push(`<h3>⛰️ Amenaza por movimientos en masa <span class="src2">· Fuente: SGC, 1:100.000</span></h3><div class="mini">Del municipio: ${cemSgc(v.sgc, "<b>", "</b>")}.</div><div class="fu2">Escala regional: no sirve para decidir sobre una ladera o una casa. Véala en el mapa con 🗺️ Tablero.</div>`);
+  if (v.sgc) h.push(`<h3>⛰️ Amenaza por movimientos en masa <span class="src2">· Fuente: SGC, 1:100.000</span></h3><div class="mini">Del municipio: ${cemSgc(v.sgc, "<b>", "</b>")}.</div><div class="fu2">Escala regional: no es adecuada para decidir sobre una ladera o una vivienda. Véala en el mapa con 🗺️ Tablero.</div>`);
   if (v.err.length) h.push(`<div class="hint">No se pudo leer: ${esc(v.err.join(", "))}.</div>`);
   return h.join(""); }
 
@@ -85,7 +85,7 @@ function textoCEM(r){ const v = r.cem; if (!v) return []; const c = {}; for (con
     v.ref.length ? `🏠 Edificaciones por revisar como posible albergue (ninguna aprobada): ${v.ref.filter(x => !x.m).length} en el área, ${v.ref.filter(x => x.m).length} a menos de ${fmtDist(CEM_CERCA)}` : "",
     v.cat ? `🏛️ Catastro (IGAC): ${fmt(v.cat.n)} construcciones (${pisosFilas(v.cat.hist).map(([t, k]) => `${t}: ${fmt(k)}`).join(", ")})` : "",
     v.sgc ? `⛰️ Amenaza por movimientos en masa en el municipio (SGC, 1:100.000): ${cemSgc(v.sgc)}` : "",
-    v.inu?.anos.length ? `🌊 Se inundó en La Niña de ${v.inu.anos.map(([y, p]) => `${y} (${cemPct(p)} del área)`).join(", ")}` : ""].filter(Boolean); }
+    v.inu?.anos.length ? `🌊 Zona inundada en La Niña de ${v.inu.anos.map(([y, p]) => `${y} (${cemPct(p)} del área)`).join(", ")}` : ""].filter(Boolean); }
 
 function excelCEM(wb, head, r){ const v = r.cem; if (!v) return [];
   const w = wb.addWorksheet("Edificios públicos"); head(w, [{header:"Grupo", width:36}, {header:"Tipo", width:34}, {header:"Nombre", width:44}, {header:"Municipio", width:20}, {header:"Latitud", width:11}, {header:"Longitud", width:11}]);

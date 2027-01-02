@@ -115,7 +115,7 @@ const CalPersonas = (() => {
     const vol = new Map(), fun = [["Funcionario", "Fecha", "Actividad", "Tipo", "Rol", "Horas"]];
     for (const a of delMes) {
       // hours only count once the activity has finished (Jack, 2026-12-07)
-      const fin = terminada(a), d = fin ? duracion(a) : {horas:0, nota:"aún no termina: no se cuentan horas"};
+      const fin = terminada(a), d = fin ? duracion(a) : {horas:0, nota:"sin terminar: aún no se contabilizan horas"};
       for (const p of participantes(a)) {
         det.push([dm(a.fecha), a.titulo, tipoNombre(a), p.nombre, p.tipo === "funcionario" ? "Funcionario" : "Voluntario", p.rol || "", fin ? "✅ Terminada" : "⏳ Pendiente", f2(d.inicio), f2(d.fin), d.horas, d.nota || ""]);
         if (p.tipo === "funcionario") fun.push([p.nombre, dm(a.fecha), a.titulo, tipoNombre(a), p.rol || "", d.horas]);
@@ -174,7 +174,7 @@ const CalPersonas = (() => {
     const pintar = () => {
       const l = lista.filter(p => !filtro || norm(p.nombre).includes(norm(filtro)));
       dlg.innerHTML = `<div class="cpb"><div class="cph"><h2>${CP_VI()} Voluntarios y funcionarios</h2><button class="btn sm" data-x type="button">✕ Cerrar</button></div>
-        <p class="small" style="margin:0;color:var(--muted)">Los voluntarios se agregan aquí. Los funcionarios con cuenta aparecen solos al llenar su 👤 Mi perfil. ${modo === "local" ? "<b>Falta correr supabase/calendario-personas.sql:</b> por ahora se guardan solo en este dispositivo." : ""}</p>
+        <p class="small" style="margin:0;color:var(--muted)">Los voluntarios se agregan aquí. Los funcionarios con cuenta aparecen automáticamente al completar su 👤 Mi perfil. ${modo === "local" ? "<b>Falta ejecutar supabase/calendario-personas.sql:</b> por ahora se guardan solo en este dispositivo." : ""}</p>
         ${ed ? formulario(ed) : `<div class="cph"><input data-q placeholder="Buscar nombre…" value="${esc(filtro)}" style="flex:1"><button class="btn sm red" data-nuevo type="button">＋ Voluntario</button></div>
         <div class="cpl">${l.length ? l.map(p => `<div class="cpr"><div class="n"><b>${esc(p.nombre)} ${p.activo === false ? '<span class="pill">inactivo</span>' : ""}</b>
           <span>${p.tipo === "funcionario" ? "🧑‍💼 Funcionario" : CP_VI(p.nombre) + (typeof esFemenino === "function" && esFemenino(p.nombre) ? " Voluntaria" : " Voluntario")}${p.docnum ? " · " + esc(p.doctipo || "") + " " + esc(p.docnum) : ""}${p.rh ? " · RH " + esc(p.rh) : ""}${p.roles?.length ? " · " + esc(p.roles.join(", ")) : ""}</span></div>

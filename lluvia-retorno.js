@@ -32,7 +32,7 @@ function retFrase(mm, L){
   const {si, no} = retCompara(mm, L), p = L[0].t;
   if (no === p) return [`Más frecuente que 1 vez cada ${p} años`, "--nr3"];
   if (si && no) return [`Entre 1 vez cada ${si} y cada ${no} años`, "--nr4"];
-  if (si) return [`Más rara que 1 vez cada ${si} años`, "--nr5"];
+  if (si) return [`Menos frecuente que 1 vez cada ${si} años`, "--nr5"];
   if (no) return [`Fuerte, pero no llega a 1 vez cada ${no} años`, "--nr4"];
   return ["Fuerte: los rangos del IDEAM no precisan cada cuánto", "--nr4"];
 }
@@ -43,12 +43,12 @@ function retornoHtml(s, corto){
   if (corto && mm < RET_AVISO) return "";
   const L = retLugar(s.lat, s.lon); if (!L) return "";
   const [t, c] = retFrase(mm, L), chip = `<span class="nrm" style="--c:var(${c})">${t}</span>`;
-  if (corto) return `<div class="nrmb"><b>¿Cada cuánto llueve así?</b><br>${chip}</div>`;
+  if (corto) return `<div class="nrmb"><b>¿Cada cuánto se presenta una lluvia así?</b><br>${chip}</div>`;
   const fila = x => `<tr><td>1 vez cada ${x.t} años</td><td>${Math.round(100 / x.t * 10) / 10} %</td><td><b>${clase(x)}</b></td></tr>`;
-  return `<div class="nrmb"><b>¿Cada cuánto llueve así?</b> ${mm < 10 ? "" : chip}<div>${periodo()}: <b>${fmt(mm)} mm</b></div>`
-    + `<details class="retd"${abierto ? " open" : ""}><summary>Qué lluvia de 24 h espera el IDEAM aquí</summary>`
+  return `<div class="nrmb"><b>¿Cada cuánto se presenta una lluvia así?</b> ${mm < 10 ? "" : chip}<div>${periodo()}: <b>${fmt(mm)} mm</b></div>`
+    + `<details class="retd"${abierto ? " open" : ""}><summary>Lluvia máxima en 24 h según el IDEAM (periodos de retorno)</summary>`
     + `<table><tr><th>En promedio</th><th>Probabilidad cada año</th><th>Lluvia en 24 h</th></tr>${L.map(fila).join("")}</table>`
-    + `<p>«1 vez cada 100 años» no es un turno: es una probabilidad de 1 % cada año, y puede pasar dos años seguidos.</p>`
+    + `<p>«1 vez cada 100 años» no significa que ocurra cada 100 años exactos: es una probabilidad de 1 % cada año, y puede presentarse en dos años seguidos.</p>`
     + `<p><b>Margen:</b> el IDEAM publica rangos de 50 mm, no un valor exacto. Son mapas nacionales con 30 años de datos (1981–2010): 50 y 100 años son una proyección, y el límite entre zonas es aproximado. No mide aguaceros cortos: 60 mm en una hora pueden causar una emergencia aunque 60 mm en 24 h sean comunes. No es un umbral de alerta.</p>`
     + `<small>Fuente: IDEAM, lluvias máximas absolutas en 24 horas por periodo de retorno.</small></details></div>`;
 }

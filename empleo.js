@@ -90,14 +90,14 @@ const Empleo = (() => {
       <div class="top"><span class="fu">${esc(MODOS[it.modo] || "")}</span><span>${esc(it.fuentenom || nom.get(it.fuente) || "")}</span>${(it.fecha || it.visto) >= hace3 ? `<span class="nuevo">Nuevo</span>` : ""}
         ${it.fecha ? `<span>Publicada ${dia(it.fecha)}</span>` : it.visto ? `<span>Vista ${dia(it.visto)}</span>` : ""}${it.retirada ? `<span>· ya no aparece en la fuente</span>` : ""}</div>
       <h3><a href="${esc(/^https?:\/\//.test(it.url) ? it.url : "#")}" target="_blank" rel="noopener">${resaltar(it.titulo, pats)}</a></h3>
-      <div class="ent">${esc(it.entidad || "")}${it.entidad && (it.lugar || it.region) ? " · " : ""}<span class="muted">${esc(it.lugar || "")}${it.region ? (it.lugar ? " · " : "") + "Abierta a: " + esc(it.region) : it.modo === "remoto" ? " (la fuente no dice desde qué países)" : ""}</span></div>
+      <div class="ent">${esc(it.entidad || "")}${it.entidad && (it.lugar || it.region) ? " · " : ""}<span class="muted">${esc(it.lugar || "")}${it.region ? (it.lugar ? " · " : "") + "Abierta a: " + esc(it.region) : it.modo === "remoto" ? " (la fuente no indica desde qué países)" : ""}</span></div>
       <div class="meta">${it.cierre ? `<span><b>Cierre:</b> ${dia(it.cierre)}</span>` : ""}${it.salario ? `<span><b>Salario:</b> ${esc(it.salario)}</span>` : ""}${it.contrato ? `<span>${esc(it.contrato)}</span>` : ""}</div>
       ${hits.length ? `<div>${hits.map(h => `<span class="kw">${esc(h.t)}${h.enT ? " · en el título" : ""}</span>`).join("")}</div>` : ""}
       ${it.texto ? `<details class="e-tx"><summary>Descripción</summary><div class="res">${resaltar(it.texto, pats)}</div></details>` : ""}
       <div class="e-ac"><button class="tg${P.guardadas[it.id] ? " on" : ""}" data-a="g">${P.guardadas[it.id] ? "⭐ Guardada" : "☆ Guardar"}</button>
         <button class="tg" data-a="o">${P.ocultas[it.id] ? "Volver a mostrar" : "No me interesa"}</button></div></article>`).join("")
       || `<div class="muted">${D.falta ? "Todavía no hay vacantes: aparecen después de la primera ejecución de la Action «Actualizar empleos»."
-        : vista !== "todas" ? "Nada por aquí todavía." : "Ninguna vacante cumple estos parámetros. Pruebe a bajar la afinidad mínima, ampliar los días o agregar palabras."}</div>`;
+        : vista !== "todas" ? "Nada por aquí todavía." : "Ninguna vacante cumple estos parámetros. Intente reducir la afinidad mínima, ampliar los días o agregar palabras."}</div>`;
     $("#e-mas").hidden = l.length <= limite;
   }
 
@@ -147,16 +147,16 @@ const Empleo = (() => {
         <div class="e-g"><div><b>Dónde</b><div class="tools" id="e-modos"></div></div>
         <label>Publicadas en los últimos <select id="e-dias"><option value="7">7 días</option><option value="15">15 días</option><option value="30">30 días</option><option value="60">60 días</option><option value="0">Sin límite</option></select></label>
         <label>Afinidad mínima <select id="e-min"><option value="1">1 · muchas, poco precisas</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="6">6 · pocas, muy precisas</option></select></label>
-        <label>Trabajo remoto: países o regiones que me sirven <input id="e-reg"></label>
+        <label>Trabajo remoto: países o regiones aceptados <input id="e-reg"></label>
         <label class="ck"><input type="checkbox" id="e-sreg"> Ocultar remotos limitados a otros países</label>
-        <label>No mostrar si el título dice <input id="e-exc" placeholder="p. ej. enfermero, call center"></label></div>
+        <label>No mostrar si el título contiene <input id="e-exc" placeholder="p. ej. enfermero, call center"></label></div>
         <details class="e-c" open><summary>Habilidades y temas</summary>
           <p class="muted small">Cada habilidad suma según su importancia (alta 3, media 2, baja 1) y vale el doble si está en el título de la vacante. Toque una para cambiarla.</p>
           <div id="e-hab"></div>
           <form class="add2" id="e-nueva"><input id="e-nt" placeholder="Nueva habilidad o palabra" required><button class="btn pri">＋ Agregar</button></form></details>
       </details>
       <details class="box e-c"><summary>🔎 Buscar también en otros portales</summary>
-        <p class="muted small">Estos sitios no dejan leer sus vacantes desde aquí. El enlace abre su buscador con la palabra elegida.</p>
+        <p class="muted small">Estos sitios no permiten consultar sus vacantes desde esta página. El enlace abre su buscador con la palabra elegida.</p>
         <div class="tools"><select id="e-pt"></select><input id="e-po" placeholder="u otra palabra"></div><div class="tools" id="e-pl"></div></details>
       <div class="chips" id="e-vista"></div>
       <div class="tools"><input type="search" id="e-q" placeholder="Buscar en las vacantes"><select id="e-f"></select>
@@ -206,7 +206,7 @@ const Empleo = (() => {
     if (D.items.length){ const viv = new Set(D.items.map(i => i.id)), lim = new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10);
       for (const [id, f] of Object.entries(P.ocultas)) if (!viv.has(id) && f < lim) delete P.ocultas[id]; }
     const av = $("#e-av");
-    if (!HAY_DB){ av.hidden = false; av.innerHTML = "⚠️ Falta correr <b>supabase/empleo.sql</b> en Supabase (SQL Editor). Puede probar los parámetros, pero no se guardan."; }
+    if (!HAY_DB){ av.hidden = false; av.innerHTML = "⚠️ Falta ejecutar <b>supabase/empleo.sql</b> en Supabase (SQL Editor). Puede probar los parámetros, pero no se guardan."; }
     else if (!HAY_FILA){ av.hidden = false; av.textContent = "Su búsqueda está vacía: abra «Parámetros de búsqueda» y agregue sus habilidades. Solo su cuenta las puede ver."; }
     if (!P.habilidades.length) $("#e-par").open = true;
     $("#e-f").innerHTML = `<option value="">Todas las fuentes</option>` + D.fuentes.map(f => `<option value="${esc(f.id)}">${esc(f.nombre)} (${D.items.filter(i => i.fuente === f.id).length})</option>`).join("");

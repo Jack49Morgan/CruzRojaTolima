@@ -8,16 +8,16 @@ function qmLimpiar(){ QM_UI.capa?.remove(); QM_UI.capa = null; QM_UI.res = null;
 function htmlQuema(r){
   const e = r.zona.evento, f = (e?.fecha || "").slice(0, 10) || new Date(Date.now() - 20 * 864e5).toISOString().slice(0, 10);
   return `<h3>🔥 Área quemada <span class="src2">· satélites Sentinel-2 y Landsat, antes y después</span></h3>
-    <div class="mini">Para incendios forestales: compara la vegetación antes y después de la fecha y calcula las hectáreas quemadas y qué tan grave fue.</div>
+    <div class="mini">Para incendios forestales: compara la vegetación antes y después de la fecha y calcula las hectáreas quemadas y la severidad de la quema.</div>
     <div class="row"><label style="font-size:12.5px;font-weight:600;color:var(--muted)">Fecha del incendio <input type="date" id="qmf" value="${esc(f)}" max="${new Date().toISOString().slice(0, 10)}" style="font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--fg)"></label>
       <button type="button" class="btn" id="qmgo">🔥 Calcular área quemada</button></div>
     <div id="qmstat" class="hint" hidden></div><div id="qmres"></div>
-    <div class="fu2">Sentinel-2 L2A (ESA Copernicus, píxeles de 20 m, pasa cada ~5 días) desde AWS Open Data; si está nublado, también Landsat 8/9 (USGS, 30 m, cada ~8 días) desde Microsoft Planetary Computer. Leído en este navegador. Índice dNBR con umbrales del USGS. Quedan fuera nubes, sombras y agua. Sirve para incendios de más de ~1 ha; espere a una imagen sin nubes después del incendio.</div>
+    <div class="fu2">Sentinel-2 L2A (ESA Copernicus, píxeles de 20 m, pasa cada ~5 días) desde AWS Open Data; si está nublado, también Landsat 8/9 (USGS, 30 m, cada ~8 días) desde Microsoft Planetary Computer. Leído en este navegador. Índice dNBR con umbrales del USGS. Se excluyen nubes, sombras y agua. Sirve para incendios de más de ~1 ha; espere a una imagen sin nubes después del incendio.</div>
     <div id="iaexp"></div>`; }
 function bindQuema(r){
   qmLimpiar(); const go = $("#qmgo"); if (!go) return;
   go.onclick = async () => {
-    if (QM_UI.busy) return; const fecha = $("#qmf").value; if (!fecha) { toast("Ponga la fecha del incendio."); return; }
+    if (QM_UI.busy) return; const fecha = $("#qmf").value; if (!fecha) { toast("Indique la fecha del incendio."); return; }
     QM_UI.busy = true; go.disabled = true; const st = $("#qmstat"); st.hidden = false;
     const prog = t => { if (S.result === r) st.innerHTML = `<span class="spin"></span> ${esc(t)}`; };
     try { const q = await QUEMA.auto(r.zona.polys, fecha, prog); if (S.result !== r) return;

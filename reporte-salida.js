@@ -154,7 +154,7 @@ function html(){
 <datalist id="rs-gente">${Object.keys(gente).map(n => `<option value="${esc(n)}">`).join("")}</datalist>
 <section data-s="coord"><h3>👤 Coordinador de la misión</h3>
   <div class="chk"><label><input type="checkbox" data-yo ${R.yoCoord !== false ? "checked" : ""}>Yo (👤 Mi perfil) soy el coordinador y firmo el reporte</label></div>
-  <p class="hint">${R.yoCoord !== false ? "Sus datos salen de Mi perfil; usted queda de primero en el personal y como quien firma." : "Se usa el Coordinador asignado en la actividad. Él aparece de primero en el personal y firma."}</p>
+  <p class="hint">${R.yoCoord !== false ? "Sus datos se toman de Mi perfil; usted aparece en primer lugar en el personal y como firmante." : "Se usa el Coordinador asignado en la actividad. Esa persona aparece en primer lugar en el personal y firma."}</p>
   <div class="g">${inp("seccional", "Seccional / Sede")}${inp("coord.nombre", "Nombre del coordinador")}${inp("coord.rh", "RH", {ph:"A+"})}
   ${inp("coord.tel", "Teléfono oficina", {type:"tel"})}${inp("coord.cel", "Celular", {type:"tel"})}${inp("coord.radio", "Indicativo radio")}
   ${inp("coord.carne", "No. carné Cruz Roja")}${sel("coord.doctipo", "Tipo de documento", [["C.C.", "C.C."], ["C.E.", "C.E."], ["Pasaporte", "Pasaporte"]])}${inp("coord.docnum", "No. de documento")}
@@ -167,13 +167,13 @@ function html(){
 <section data-s="ruta"><h3>🗺️ Ruta</h3>
   <div class="g">${inp("origen", "Origen")}${inp("destino", "Destino final")}</div>
   <div class="g w">${inp("intermedios", "Destinos intermedios (un día por línea)", {area:1, rows:7})}</div>
-  <button class="btn sm" type="button" data-dias>📅 Poner un renglón por cada día de la misión</button></section>
+  <button class="btn sm" type="button" data-dias>📅 Agregar una línea por cada día de la misión</button></section>
 <section data-s="lugar"><h3>📍 Lugar de actividades</h3>
   <div class="g">${inp("lugar", "Lugar de actividades")}${inp("correg", "Corregimiento")}${inp("municipio", "Municipio")}${inp("depto", "Departamento")}</div>
   ${sel("zona", "Zona", [["urbano", "Casco urbano"], ["rural", "Zona rural"]])}
   <div class="g">${inp("veredas", "Veredas")}${inp("barrios", "Barrios o sectores")}</div></section>
 <section data-s="trans"><h3>🚑 Vehículo</h3>
-  <p class="hint">Todos los vehículos son de pasajeros (la ambulancia, como ambulancia) y usan el emblema; eso se marca solo en el PDF.</p>
+  <p class="hint">Todos los vehículos son de pasajeros (la ambulancia, como ambulancia) y usan el emblema; estos datos se marcan automáticamente en el PDF.</p>
   <datalist id="rs-vehs">${[...new Set([R.t.vehiculo, R.t.vehiculo2, ...((ctx.actividad.roles || []).filter(r => r.veh).map(r => r.nombre))].filter(Boolean))].map(v => `<option value="${esc(v)}">`).join("")}</datalist>
   <div class="g">${inp(t + "vehiculo", "Vehículo 1", {list:"rs-vehs"})}${inp(t + "placa", "Placa 1")}${inp(t + "vehiculo2", "Vehículo 2 (opcional)", {list:"rs-vehs"})}${inp(t + "placa2", "Placa 2")}</div>
   <div class="g">${inp(t + "sal", "Hora de salida", {ph:"11:00 am"})}${inp(t + "sallleg", "Hora de llegada", {ph:"3:00 pm"})}
@@ -181,7 +181,7 @@ function html(){
 <section data-s="pers"><h3>👥 Personal participante</h3>
   <div class="g">${inp("alojamiento", "Lugar donde se alojarán", {area:1, rows:3})}${inp("telefonos", "Teléfonos", {area:1, rows:3})}</div>
   <div class="sub">Personal Cruz Roja</div>
-  <p class="hint">El coordinador y las personas asignadas a la salida ya están. Agregue más de la lista de voluntarios y funcionarios; el documento, carné y RH se llenan solos.</p>
+  <p class="hint">El coordinador y las personas asignadas a la salida ya están incluidos. Agregue otras personas de la lista de voluntarios y funcionarios; el documento, el carné y el RH se completan automáticamente.</p>
   <div id="rs-pers"></div>
   <div class="g"><label class="f"><span>＋ Agregar de la lista</span><select id="rs-addlista"><option value="">Elegir voluntario o funcionario…</option>${(ctx.personas || []).filter(x => x.activo !== false).sort((a, b) => (a.nombre || "").localeCompare(b.nombre || "")).map(x => `<option value="${esc(x.nombre)}">${x.tipo === "funcionario" ? "🧑‍💼" : "⛑️"} ${esc(x.nombre)}</option>`).join("")}</select></label></div>
   <button class="btn sm" type="button" data-add="personal">＋ Persona (escribir)</button>
@@ -198,9 +198,9 @@ function firmaHtml(){
   const otro = R.yoCoord === false && R.coord?.nombre && sinTilde(R.coord.nombre) !== sinTilde(yo);
   return `<div class="firmab">${firmado ? `<img src="${R.firma}" alt="Firma">` : `<div class="sinf">Sin firmar</div>`}
     <div><b>${esc(R.firmaNombre || "—")}</b><div class="pre">${esc(R.firmaCargo || "")}</div>
-    <div class="hint">${firmado ? `Firmado${mio ? " por usted" : ""} con 👤 Mi perfil.` : otro ? `Debe firmar ${esc(R.coord.nombre)} desde su propia cuenta: al abrir este reporte y pulsar «Firmar», su nombre, cargo y firma salen de su 👤 Mi perfil. Si firma usted, sale su nombre.` : "Nombre y cargo salen de su 👤 Mi perfil."}</div></div></div>
+    <div class="hint">${firmado ? `Firmado${mio ? " por usted" : ""} con 👤 Mi perfil.` : otro ? `Debe firmar ${esc(R.coord.nombre)} desde su propia cuenta: al abrir este reporte y pulsar «Firmar», su nombre, cargo y firma se toman de su 👤 Mi perfil. Si firma usted, aparecerá su nombre.` : "El nombre y el cargo se toman de su 👤 Mi perfil."}</div></div></div>
   ${yo ? "" : `<p class="hint" style="color:#b00">Para firmar, escriba su nombre en 👤 Mi perfil.</p>`}
-  ${yo && !ctx.perfil?.firma ? `<p class="hint">Guarde su firma en 👤 Mi perfil y aquí solo tendrá que pulsar «Firmar».</p>` : ""}
+  ${yo && !ctx.perfil?.firma ? `<p class="hint">Guarde su firma en 👤 Mi perfil y aquí bastará con pulsar «Firmar».</p>` : ""}
   <div style="margin-top:6px">${yo && ctx.perfil?.firma && !mio ? `<button class="btn sm red" type="button" data-firmar>✍️ Firmar${otro ? " yo (con mi perfil)" : ""}</button> ` : ""}${firmado ? `<button class="btn sm" type="button" data-borrarfirma>Quitar firma</button>` : ""}</div>`;
 }
 
@@ -289,7 +289,7 @@ function abrir(o){
     else if (b.dataset.add) { R[b.dataset.add].push({nombre:"", doc:"", carne:"", entidad:"", rh:""}); filas(); }
     else if (b.dataset.del) { const [l, i] = b.dataset.del.split(":"); R[l].splice(+i, 1); filas(); }
     else if ("dias" in b.dataset) {
-      if (!R.fsal || !R.fret) return msg("Ponga primero las fechas de salida y retorno.", true);
+      if (!R.fsal || !R.fret) return msg("Indique primero las fechas de salida y retorno.", true);
       const DS = ["Domingo","Lunes","Martes","Miércoles","Jueves","Viernes","Sábado"], out = [];
       for (let d = new Date(R.fsal + "T12:00"); d <= new Date(R.fret + "T12:00") && out.length < 31; d.setDate(d.getDate() + 1))
         out.push(`${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${String(d.getFullYear()).slice(2)} ${DS[d.getDay()]}: `);

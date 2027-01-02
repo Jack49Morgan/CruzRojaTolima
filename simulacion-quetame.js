@@ -25,7 +25,7 @@ const VISTAS = {
 // damage classes of the Cruz Roja map: colour, label
 const DAN = {total:["#e31a1c", "Viviendas dentro de la zona inundada"], parcial:["#ffe83b", "Viviendas con una parte dentro"], edificio:["#ff7f00", "Otros edificios dentro (peaje)"], no:["#4daf4a", "Edificios fuera de la zona"]}, SIN = "#e9e4da";
 const FOTOS = [["mapa-cruz-roja.webp", "Mapa de daños, Cruz Roja Colombiana. Base: Google; edificios: OpenStreetMap; inundación: Sentinel-2.", "Mapa de la Cruz Roja Colombiana con los edificios afectados por la creciente súbita de Quetame"],
-  ["foto-naranjal-1.webp", "Vereda Naranjal después del flujo. Foto: Noticias Caracol.", "Rescatistas entre casas destruidas y lodo en la vereda Naranjal, vista desde el aire"],
+  ["foto-naranjal-1.webp", "Vereda Naranjal después del flujo. Foto: Noticias Caracol.", "Rescatistas entre viviendas destruidas y lodo en la vereda Naranjal, vista desde el aire"],
   ["foto-naranjal-2.webp", "La quebrada y las casas que quedaron en pie. Autor de la foto por confirmar.", "Cauce de la quebrada Naranjal lleno de rocas y lodo junto a varias casas en pie"]].slice(SinLogos.on ? 1 : 0);   // the first picture carries the emblem; its numbers and credit stay
 const BLOQUE = {c:[-73.84, 4.28], z:11.3, b:-18, p:52};
 const LUG = [["Quetame", -73.8642, 4.3306, "g"], ["Guayabetal", -73.8150, 4.2153, "g"], ["Cáqueza", -73.9469, 4.4053], ["Bogotá", -74.0836, 4.6097, "g"], ["Villavicencio", -73.6266, 4.1420, "g"],
@@ -34,8 +34,8 @@ const LUG = [["Quetame", -73.8642, 4.3306, "g"], ["Guayabetal", -73.8150, 4.2153
 // ---------- documented facts (t, text, source, url, label of the time, big) ----------
 const BIT = [
   [0, "Unas 12 horas antes, el IDEAM advierte de crecientes súbitas en los ríos Negro y Guayuriba y pide atención especial en Guayabetal.", "El Colombiano", "https://www.elcolombiano.com/colombia/idem-alerto-riesgo-de-avalancha-en-cundinamarca-quetame-meta-muertos-FM21963024", "17 jul, hacia el mediodía"],
-  [380, "Primer golpe fuerte de lluvia en Gutiérrez, a 19 km: 6,0 mm en 10 minutos.", "IDEAM"],
-  [510, "Segundo golpe en Gutiérrez: 6,6 mm en 10 minutos.", "IDEAM"],
+  [380, "Primer pulso de lluvia intensa en Gutiérrez, a 19 km: 6,0 mm en 10 minutos.", "IDEAM"],
+  [510, "Segundo pulso en Gutiérrez: 6,6 mm en 10 minutos.", "IDEAM"],
   [660, "El río Negro llega a 2,59 m en Guayabetal, la lectura más alta de la noche.", "IDEAM"],
   [675, "Un flujo torrencial llega a la vereda Naranjal, según los bomberos de Cundinamarca.", "Noticias RCN", "https://www.noticiasrcn.com/colombia/video-avalancha-de-tragedia-en-quetame-el-naranjal-450091", "", 1],
   [709, "Empiezan los reportes de desaparecidos. Los vecinos avisan que la avalancha entró al peaje y dañó el puente.", "El Tiempo", "https://www.eltiempo.com/bogota/avalancha-en-quetame-y-el-naranjal-en-cundinamarca-hablan-las-victimas-787405"],
@@ -209,35 +209,35 @@ function cursor(){
 function textos(){
   const acum = G.f.reduce((s, f) => s + (f.r || 0), 0) / 6, f2 = s => `${+s.slice(6)} ${["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"][+s.slice(4, 6) - 1]} ${s.slice(0, 4)}`;
   $("#exth").textContent = `El polígono completo mide ${nf(K.ha, 1)} ha, contando el cauce normal. El flujo de la quebrada cubre ${nf(haQuebrada(FIN))} ha, con el tramo del río Negro que sigue después de la desembocadura; el resto es río Negro aguas arriba. El recorrido de la quebrada mide ${nf(K.largo_quebrada_m / 1000, 1)} km hasta el peaje.`;
-  $("#s2h").textContent = `Antes: ${S2.antes.map(f2).join(", ")}. Después: ${S2.despues.map(f2).join(", ")}. Se usa la primera fecha sin nubes en cada punto. Al verlas se oculta la zona inundada.`;
+  $("#s2h").textContent = `Antes: ${S2.antes.map(f2).join(", ")}. Después: ${S2.despues.map(f2).join(", ")}. Se usa la primera fecha sin nubes en cada punto. Al mostrarlas se oculta la zona inundada.`;
   $("#res").innerHTML = `<table>${[["Personas fallecidas", "29"], ["Personas heridas", "6"], ["Personas afectadas", "137 (47 familias)"], ["Viviendas destruidas", "15"], ["Viviendas averiadas", "4"], ["Puentes vehiculares afectados", "4"], ["Vías afectadas", "17"]].map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join("")}</table>
-    <p class="hint">Fuente: consolidado de emergencias de la <a href="https://www.datos.gov.co/d/rgre-6ak4" target="_blank" rel="noopener">UNGRD</a>. Los reportes de los primeros días traían otras cifras, por ejemplo 22 viviendas destruidas.</p>
+    <p class="hint">Fuente: consolidado de emergencias de la <a href="https://www.datos.gov.co/d/rgre-6ak4" target="_blank" rel="noopener">UNGRD</a>. Los reportes de los primeros días presentaban otras cifras, por ejemplo 22 viviendas destruidas.</p>
     <p style="margin-top:12px"><b>Respuesta.</b> El registro de la UNGRD cuenta 168 personas en terreno en el primer reporte detallado, 14 de ellas de la Cruz Roja, y 313 en uno posterior.</p>`;
   const D = DN.mapa, ic = (e, n, x) => `<i class="ic">${e}</i><b>${n}</b><span>${x}</span>`, mt = f => nf(DN.vias.filter(f).reduce((a, v) => a + v.m, 0));
   $("#dan").innerHTML = `<div class="dan">${Object.entries(DAN).map(([k, [c, x]]) => `<i style="background:${c}"></i><b>${D[k]}</b><span>${x}</span>`).join("")}${ic("🌉", D.puentes, "Puentes de la vía Bogotá-Villavicencio")}${ic("🚧", D.vias, "Puntos de vía afectada")}</div>
     <p>La zona inundada cubre ${mt(v => v.tipo === "trunk" && v.puente)} m de puentes y ${mt(v => v.tipo === "trunk" && !v.puente)} m de calzada de la vía principal, y ${mt(v => v.tipo !== "trunk")} m de vías locales, dentro del área del mapa.</p>
-    <p class="hint">Conteo del mapa de la Cruz Roja Colombiana. Dice qué edificios quedaron dentro de la zona, no cuáles se cayeron: en las fotos hay casas en pie dentro de ella. La UNGRD registró 15 viviendas destruidas y 4 averiadas.</p>`;
+    <p class="hint">Conteo del mapa de la Cruz Roja Colombiana. Indica qué edificios quedaron dentro de la zona, no cuáles colapsaron: en las fotos hay viviendas en pie dentro de ella. La UNGRD registró 15 viviendas destruidas y 4 averiadas.</p>`;
   $("#fotos").innerHTML = FOTOS.map(([f, x, a], i) => `<figure><button type="button" data-i="${i}" aria-label="Ampliar: ${esc(a)}"><img src="${DIR + f}" alt="${esc(a)}" loading="lazy"></button><figcaption>${esc(x)}</figcaption></figure>`).join("");
   const dg = $("#foto"); $("#fotos").onclick = e => { const b = e.target.closest("button"); if (!b) return; const [f, x, a] = FOTOS[+b.dataset.i]; dg.querySelector("img").src = DIR + f; dg.querySelector("img").alt = a; dg.querySelector("p").textContent = x; dg.showModal(); };
   dg.onclick = e => { if (e.target === dg || e.target.closest(".btn")) dg.close(); };
-  $("#fte").innerHTML = `<p><b>Qué es medido</b></p><ul>
-    <li><b>Lluvia y nivel</b>: estaciones del IDEAM (<a href="https://www.datos.gov.co" target="_blank" rel="noopener">datos.gov.co</a>). Las de lluvia que funcionaban están a 18 y 19 km. La de Pollo Olímpico, a 6 km, marcó 0 toda la noche y no se tiene en cuenta.</li>
-    <li><b>Nubes y rayos</b>: GOES-16 de <a href="https://registry.opendata.aws/noaa-goes/" target="_blank" rel="noopener">NOAA</a>. En 3D, la altura de la cima (producto ACHA2KM, 2 km); la textura, los bordes y el grosor son dibujo, y al acercar el mapa se borran. En el suelo, la temperatura de la banda 13, el infrarrojo.</li>
-    <li><b>Lluvia por satélite</b>: son dos estimaciones de NOAA. GOES-16 (producto RRQPE, 2 km, cada 10 minutos) da apenas ${nf(acum, 1)} mm sobre la cuenca en las 18 horas. <a href="https://www.ncei.noaa.gov/products/climate-data-records/precipitation-cmorph" target="_blank" rel="noopener">CMORPH</a> (celdas de 8 km, promedio de cada media hora) suma 27 mm en Gutiérrez, donde la estación del IDEAM midió 51. Sirven para ver por dónde pasó la tormenta, no para saber cuánta agua cayó.</li>
+  $("#fte").innerHTML = `<p><b>Datos medidos</b></p><ul>
+    <li><b>Lluvia y nivel</b>: estaciones del IDEAM (<a href="https://www.datos.gov.co" target="_blank" rel="noopener">datos.gov.co</a>). Las de lluvia que funcionaban están a 18 y 19 km. La de Pollo Olímpico, a 6 km, registró 0 toda la noche y no se tiene en cuenta.</li>
+    <li><b>Nubes y rayos</b>: GOES-16 de <a href="https://registry.opendata.aws/noaa-goes/" target="_blank" rel="noopener">NOAA</a>. En 3D, la altura del tope (producto ACHA2KM, 2 km); la textura, los bordes y el espesor son una representación gráfica, y al acercar el mapa se ocultan. En el suelo, la temperatura de la banda 13, el infrarrojo.</li>
+    <li><b>Lluvia por satélite</b>: son dos estimaciones de NOAA. GOES-16 (producto RRQPE, 2 km, cada 10 minutos) calcula solo ${nf(acum, 1)} mm sobre la cuenca en las 18 horas. <a href="https://www.ncei.noaa.gov/products/climate-data-records/precipitation-cmorph" target="_blank" rel="noopener">CMORPH</a> (celdas de 8 km, promedio de cada media hora) suma 27 mm en Gutiérrez, donde la estación del IDEAM midió 51. Permiten identificar la trayectoria de la tormenta, no la cantidad de lluvia.</li>
     <li><b>Imágenes de antes y después</b>: Sentinel-2 (Copernicus). <b>Relieve</b>: Copernicus DEM GLO-30, a altura real. <b>Fondo</b>: Esri World Imagery.</li></ul>
     <p><b>Zona inundada</b></p><ul>
     <li>Es el polígono «Flood extent» entregado al proyecto, sin cambios en su forma. Coincide con el del mapa de daños de la Cruz Roja Colombiana, que lo obtuvo de una imagen Sentinel-2.</li></ul>
     <p><b>Análisis de daños</b></p><ul>
     <li>Las cifras y los colores son los del mapa «Creciente Súbita Quetame (Cundinamarca) 18/07/23» de la Cruz Roja Colombiana. Los edificios se calcaron de ese mapa y de <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> (© colaboradores, ODbL).</li>
     <li>En el mapa se dibujan ${DN.calcados.total} de las ${DN.mapa.total} viviendas dentro de la zona, ${DN.calcados.parcial} de las ${DN.mapa.parcial} con una parte dentro y ${DN.calcados.no} de los ${DN.mapa.no} edificios de afuera: los demás no se distinguen en la imagen del mapa o quedan fuera de su marco.</li>
-    <li>La altura con que se dibujan los edificios es ilustrativa. Los metros de vía salen de cruzar OpenStreetMap con la zona inundada. En las vías que suben la ladera, el polígono pudo confundir el pavimento con lodo.</li></ul>
-    <p><b>Qué es estimado</b></p><ul>
-    <li>La hora en que el flujo llega a cada punto. Se supone que baja a ${nf(K.vel)} metros por segundo y se ajusta para que llegue al peaje a las 11:15 p. m., la hora que dieron los bomberos. No es un modelo hidráulico.</li>
+    <li>La altura con que se dibujan los edificios es ilustrativa. Los metros de vía se obtienen al cruzar OpenStreetMap con la zona inundada. En las vías que suben la ladera, el polígono pudo confundir el pavimento con lodo.</li></ul>
+    <p><b>Datos estimados</b></p><ul>
+    <li>La hora en que el flujo llega a cada punto. Se supone que baja a ${nf(K.vel)} metros por segundo y se ajusta para que llegue al peaje a las 11:15 p. m., la hora que informaron los bomberos. No es un modelo hidráulico.</li>
     <li>El ancho del río Negro sigue el nivel medido en Guayabetal y llena el polígono en la lectura más alta.</li>
-    <li>El movimiento y los colores del agua y el lodo son ilustración.</li></ul>
+    <li>El movimiento y los colores del agua y el lodo son ilustrativos.</li></ul>
     <p><b>Lo que no se puede afirmar</b></p><ul>
     <li>Cuánto llovió en la quebrada: ninguna estación ni el satélite lo registró bien.</li>
-    <li>Que un sensor habría dado tiempo de evacuar: nadie medía la quebrada, y el río ya había estado en 2,29 m ese mediodía.</li>
+    <li>Que un sensor habría dado tiempo de evacuar: la quebrada no tenía medición, y el río ya había estado en 2,29 m ese mediodía.</li>
     <li>La otra avenida torrencial de esa noche, en la quebrada Contador, cerca de Quetame, no está en el polígono y por eso no se dibuja. El <a href="https://www2.sgc.gov.co/Noticias/Paginas/SGC-advierte-que-en-Quetame-y-sus-alrededores-las-condiciones-continuan-inestables.aspx" target="_blank" rel="noopener">Servicio Geológico Colombiano</a> describe las causas.</li></ul>`;
   $("#bit").innerHTML = BIT.map((b, i) => `<li><button type="button" data-i="${i}"><span class="q">${esc(b.q || cuando(b.t))}</span><span>${esc(b.x)}</span></button><span class="src">${b.u ? `<a href="${esc(b.u)}" target="_blank" rel="noopener">${esc(b.f)}</a>` : `<span class="hint">${esc(b.f)}</span>`}</span></li>`).join("");
   $("#bit").onclick = e => { const b = e.target.closest("button"); if (b) { ir(BIT[+b.dataset.i].t); if (MOVIL()) $(".mapwrap").scrollIntoView({behavior:"smooth"}); } };
@@ -310,7 +310,7 @@ function mapa(laminas, corte){
     if (k === "r" || k === "f") { const z = () => el.style.display = m.getZoom() >= (k === "f" ? 10.5 : 12) ? "" : "none"; m.on("zoom", z); z(); } }
   for (const [c, e] of Object.entries(I.est)) { const el = document.createElement("div"); el.className = "est" + (c === RIO ? " gr" : c === MUDA ? " no" : "");
     marcas[c] = new maplibregl.Marker({element:el, anchor:c === MUDA ? "right" : "top", offset:c === MUDA ? [-34, -8] : [0, 2], opacityWhenCovered:.9}).setLngLat([e.lon, e.lat]).addTo(m); SimMapa.marca(marcas[c]);
-    el.onclick = ev => { ev.stopPropagation(); new maplibregl.Popup({maxWidth:"250px"}).setLngLat([e.lon, e.lat]).setHTML(`<b>${esc(e.n)}</b><br>IDEAM ${esc(c)} · ${cuando(t)}<br>` + (c === RIO ? `Nivel: ${nf(nivel(t)?.[1], 2)} m, una lectura por hora` : c === MUDA ? "Marcó 0 toda la noche mientras el río crecía: sensor sin datos confiables" : `Lluvia: ${nf(lluvia(c, t, 60), 1)} mm en 1 hora, ${nf(lluvia(c, t, 180), 1)} en 3 horas, ${nf(lluvia(c, t, 1440), 1)} en 24 horas`)).addTo(m); }; }
+    el.onclick = ev => { ev.stopPropagation(); new maplibregl.Popup({maxWidth:"250px"}).setLngLat([e.lon, e.lat]).setHTML(`<b>${esc(e.n)}</b><br>IDEAM ${esc(c)} · ${cuando(t)}<br>` + (c === RIO ? `Nivel: ${nf(nivel(t)?.[1], 2)} m, una lectura por hora` : c === MUDA ? "Registró 0 toda la noche mientras el río crecía: sensor sin datos confiables" : `Lluvia: ${nf(lluvia(c, t, 60), 1)} mm en 1 hora, ${nf(lluvia(c, t, 180), 1)} en 3 horas, ${nf(lluvia(c, t, 1440), 1)} en 24 horas`)).addTo(m); }; }
   m.on("zoomend", () => { if (!play) tablero(); });
   for (const ev of ["dragstart", "zoomstart", "rotatestart", "pitchstart"]) m.on(ev, e => { if (e.originalEvent) { ponCine(false); marcarVista(null); } });
   return vestido.then(() => { m.addLayer(capaAgua); capasDanos(); nubes3(); SimMapa.poner(SimMapa.pedido(false)); SimMapa.quieto(6000).then(() => { const a = $(".maplibregl-ctrl-attrib"); a?.classList.remove("maplibregl-compact-show"); a?.removeAttribute("open"); }); });
@@ -322,7 +322,7 @@ function nubes3(){
   if (!NB) { for (const id of ["cNub", "cGot", "cCmo"]) { $("#" + id).checked = false; $("#" + id).disabled = true; } return; }
   NB.poner(m, {antes:"fuera", lejos:9.8, cerca:12, falla:() => { capas.nub = $("#cNub").checked = false; $("#cNub").disabled = true; }}); verNubes(); $("#nubD").oninput = e => NB.opacidad(+e.target.value); NB.opacidad(+$("#nubD").value);
   m.on("click", e => { if (m.queryRenderedFeatures(e.point, {layers:["danos"]}).length) return; const q = NB.toca(e.point), p = q ? [q.lon, q.lat] : e.lngLat.toArray(), l = NB.texto(p[1], p[0]), f = NB.cuadro(utc(t));
-    if (q || l) new maplibregl.Popup({maxWidth:"260px"}).setLngLat(p).setHTML((q ? `<b>☁️ Cima de la nube: ${nf(q.km, 1)} km</b><br>sobre el nivel del mar` : "<b>Satélites de NOAA</b>") + l + (f ? `<br>GOES-16, ${cuando((f.ms - utc(0)) / 6e4)}` : "")).addTo(m); });
+    if (q || l) new maplibregl.Popup({maxWidth:"260px"}).setLngLat(p).setHTML((q ? `<b>☁️ Tope de la nube: ${nf(q.km, 1)} km</b><br>sobre el nivel del mar` : "<b>Satélites de NOAA</b>") + l + (f ? `<br>GOES-16, ${cuando((f.ms - utc(0)) / 6e4)}` : "")).addTo(m); });
 }
 const pre = new Map();
 function capasMapa(){

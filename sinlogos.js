@@ -32,6 +32,6 @@ function compartir({titulo, texto, con, sin, extra = ""}){   // con, sin: direcc
   d.onclick = async e => { const b = e.target.closest("[data-a]"), a = b?.dataset.a; if (e.target === d || a === "cerrar") return d.close(); if (a === "enviar") return navigator.share({url:u.value}).catch(() => {});
     if (a === "copiar") { try { await navigator.clipboard.writeText(u.value); } catch { u.select(); document.execCommand("copy"); } b.textContent = "Copiado"; setTimeout(() => { b.textContent = "Copiar enlace"; }, 1500); } };
   d.showModal(); }
-const CASILLA = "Sin logos ni nombre de la Cruz Roja Seccional Tolima", AVISO = "Se quitan de la página, de la vista previa y de lo que se descargue ahí. La dirección del enlace sigue diciendo «CruzRojaTolima», porque es la del sitio.";
+const CASILLA = "Sin logos ni nombre de la Cruz Roja Seccional Tolima", AVISO = "Se retiran de la página, de la vista previa y de los archivos que se descarguen allí. La dirección del enlace conserva «CruzRojaTolima», porque es la del sitio.";
 return {on, NOMBRA, limpiar, propio, evento, avance, cabeza, compartir, CASILLA, AVISO};
 })();

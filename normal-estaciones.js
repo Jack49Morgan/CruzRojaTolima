@@ -73,8 +73,8 @@ async function cargarNormal(){
 // few stations whose gauge kept its zero have one: in the others an old average says nothing about today's reading.
 const NIV = {est:null};
 async function cargarNiveles(){ try { NIV.est ||= (await fetch("data/niveles-normales.json").then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })).est; } catch (e) { console.warn("niveles normales:", e.message); } }
-const NIV_NO = {cero:"La referencia de medida de este río cambió con los años (se movió la regla o cambió el cauce), así que su promedio histórico no sirve para comparar.",
-  vivo:"El archivo histórico del IDEAM no coincide con la lectura en vivo, o no hay lectura reciente con qué comprobarlo.", historia:"No hay 15 años de historia entre 1991 y 2020."};
+const NIV_NO = {cero:"La referencia de medida de este río cambió con los años (se trasladó la mira o cambió el cauce), por lo que su promedio histórico no permite comparar.",
+  vivo:"El archivo histórico del IDEAM no coincide con la lectura en vivo, o no hay una lectura reciente para comprobarlo.", historia:"No hay 15 años de historia entre 1991 y 2020."};
 function nivelHtml(s, corto){
   const e = NIV.est?.[String(s.id).replace(/^0+/, "")]; if (!e || s.level == null) return "";
   if (!e.m) return corto ? "" : `<div class="nrmb"><b>Nivel frente a lo normal</b> Sin comparación. ${NIV_NO[e.no]}</div>`;
@@ -91,17 +91,17 @@ const nrmNombre = id => { const s = estaciones().find(x => x.id === id); return 
 const nrmChip = p => { const c = nrmClase(p); return `<span class="nrm" style="--c:var(${c[2]})">${c[1]}</span>`; };
 const nrmPeriodo = () => `${nrmDM(NORMAL.dias[0])} al ${nrmDM(NORMAL.dias[1])}`;
 // why a gauge is doubtful, in words
-function dudaTexto(s){ const d = nrmDe(s)?.duda; return d ? `Marcó ${fmt(d.mm)} mm en ${d.dias} días (${nrmPeriodo()}), mientras las ${d.vec.length} estaciones más cercanas midieron ${fmt(d.med, 0)} mm en esos mismos días (valor del medio). Puede estar tapado o dañado: su lluvia no se cuenta.` : ""; }
+function dudaTexto(s){ const d = nrmDe(s)?.duda; return d ? `Marcó ${fmt(d.mm)} mm en ${d.dias} días (${nrmPeriodo()}), mientras las ${d.vec.length} estaciones más cercanas midieron ${fmt(d.med, 0)} mm en esos mismos días (mediana). Puede estar obstruido o dañado: su lluvia no se incluye.` : ""; }
 // the block shown in the station popup and in its detail panel
 function normalHtml(s, corto){
   if (s.vec || s.davis || !s.has?.rain && !nrmDe(s)) return "";
   if (!NORMAL.ok) return NORMAL.err ? "" : `<div class="nrmb"><b>Frente a lo normal</b> calculando…</div>`;
   const e = nrmDe(s); if (!e) return "";
-  if (e.duda && corto) return `<div class="nrmb duda"><b>Pluviómetro dudoso:</b> marcó ${fmt(e.duda.mm)} mm en 30 días y sus vecinas, ${fmt(e.duda.med, 0)} mm. No se cuenta.</div>`;
-  if (e.duda) return `<div class="nrmb duda"><b>Pluviómetro dudoso</b> ${esc(dudaTexto(s))}</div>`;
+  if (e.duda && corto) return `<div class="nrmb duda"><b>Pluviómetro con datos dudosos:</b> marcó ${fmt(e.duda.mm)} mm en 30 días y sus vecinas, ${fmt(e.duda.med, 0)} mm. No se incluye.</div>`;
+  if (e.duda) return `<div class="nrmb duda"><b>Pluviómetro con datos dudosos</b> ${esc(dudaTexto(s))}</div>`;
   if (corto && e.pct == null) return "";
   if (!e.ref) return `<div class="nrmb"><b>Frente a lo normal</b> El IDEAM no publica un promedio 1991–2020 para esta estación.</div>`;
-  if (e.pct == null) return `<div class="nrmb"><b>Frente a lo normal</b> ${e.parcial ? "Sin comparación: el pluviómetro dejó de marcar durante parte de los últimos 30 días." : `Sin comparación: solo ${e.dias} de ${NRM.dias} días tienen datos completos.`}</div>`;
+  if (e.pct == null) return `<div class="nrmb"><b>Frente a lo normal</b> ${e.parcial ? "Sin comparación: el pluviómetro dejó de registrar durante parte de los últimos 30 días." : `Sin comparación: solo ${e.dias} de ${NRM.dias} días tienen datos completos.`}</div>`;
   if (corto) return `<div class="nrmb"><b>30 días:</b> ${fmt(e.mm, 0)} mm de ${fmt(e.nor, 0)} normales <b>(${fmt(e.pct, 0)} %)</b><br>${nrmChip(e.pct)}</div>`;
   const mx = Math.max(e.mm, e.nor) * 1.05, w = v => (100 * v / mx).toFixed(1);
   return `<div class="nrmb"><b>Lluvia frente a lo normal</b> ${nrmChip(e.pct)}`

@@ -9,7 +9,7 @@ const VueloDron = (() => {
   const ft = s => { s = Math.round(s); return s < 3600 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")} min` : `${Math.floor(s / 3600)} h ${Math.round(s % 3600 / 60)} min`; };
   const slug = s => (s || "vuelo").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\w]+/g, "-").replace(/^-|-$/g, "").toLowerCase().slice(0, 50) || "vuelo";
   const TIPOS = {area:{e:"▦", n:"Mapear una zona"}, corredor:{e:"〰️", n:"Seguir un río o vía"}, orbita:{e:"⭕", n:"Rodear un punto"}, espiral:{e:"🌀", n:"Espiral"}, pano:{e:"🌐", n:"Panorámica 360°"}};
-  const CAP = {foto:"Una foto en cada punto", intervalo:"Fotos por intervalo (usted las enciende)", video:"Video", nada:"Nada"};
+  const CAP = {foto:"Una foto en cada punto", intervalo:"Fotos por intervalo (se activan manualmente)", video:"Video", nada:"Nada"};
   let X = null, G = null, GP = null, v = null, sel = new Set(), varios = false, draft = null, base = null, R = {}, sim = null, viento = null, abiertos = new Set(), tok = 0, tT = null, pila = [], rehacer = [], herr = null, arrastra = null, mk = null, fp = null;
   const vuelos = () => X.D().vuelos ||= [];
   const wide = () => matchMedia("(min-width:901px)").matches;
@@ -62,12 +62,12 @@ const VueloDron = (() => {
   const fin = () => { quitaHerr(); X.panel(true); panel(); };
   function ponerDespegue(primero){
     const pon = p => { foto(); v.desp = p; delete v.dz; fin(); cambio(); };
-    ponHerr("🛫 <b>Despegue</b>: toque el sitio exacto desde donde va a despegar. Las alturas se cuentan desde ahí.", [["📍 Mi ubicación", "", async () => { try { const p = await X.ubicacion(); X.map.setView(p, Math.max(X.map.getZoom(), 17)); pon(C.r7(p)); } catch { X.toast("No se pudo leer el GPS."); } }], [primero ? "Después" : "Cancelar", "", fin]], {click:e => pon(ll(e))}); }
+    ponHerr("🛫 <b>Despegue</b>: toque el sitio exacto de despegue. Las alturas se miden desde ese punto.", [["📍 Mi ubicación", "", async () => { try { const p = await X.ubicacion(); X.map.setView(p, Math.max(X.map.getZoom(), 17)); pon(C.r7(p)); } catch { X.toast("No se pudo leer el GPS."); } }], [primero ? "Después" : "Cancelar", "", fin]], {click:e => pon(ll(e))}); }
   function ponerPuntos(){
     const agrega = e => { foto(); const u = v.wps.at(-1), w = C.wp(ll(e), u?.h ?? 50, u?.m || "s", {ac:[]}); if (u?.g != null) w.g = u.g; if (u?.v) w.v = u.v; v.wps.push(w); sel = new Set([v.wps.length - 1]); cambio(); };
     ponHerr("✏️ <b>Puntos</b>: toque el mapa para agregar cada punto de la ruta.", [["Listo", "red", fin], ["↶ Quitar último", "", () => { if (!v.wps.length) return; foto(); v.wps.pop(); sel = new Set(); cambio(); }]], {click:agrega}); }
   function ponerPoi(luego){
-    ponHerr("🎯 <b>Punto de interés</b>: toque lo que la cámara debe mirar.", [["Cancelar", "", fin]], {click:e => { foto(); const p = {id:C.uid(), n:"Interés " + (v.pois.length + 1), p:ll(e), h:0, m:"s"}; v.pois.push(p); fin(); cambio(); luego?.(p); X.toast("Listo. Ahora diga qué puntos lo miran: elija un punto y ponga su rumbo."); }}); }
+    ponHerr("🎯 <b>Punto de interés</b>: toque el lugar hacia donde debe apuntar la cámara.", [["Cancelar", "", fin]], {click:e => { foto(); const p = {id:C.uid(), n:"Interés " + (v.pois.length + 1), p:ll(e), h:0, m:"s"}; v.pois.push(p); fin(); cambio(); luego?.(p); X.toast("Listo. Ahora indique qué puntos apuntan hacia él: elija un punto y defina su rumbo."); }}); }
   // draw a line or an area by tapping
   function trazar(forma, html, listo){
     const pts = [], l = forma === "area" ? L.polygon([], {color:"#ff8c00", weight:3, dashArray:"6 5", fillOpacity:.12, interactive:false}) : L.polyline([], {color:"#ff8c00", weight:4, dashArray:"6 5", interactive:false}); l.addTo(GP); const min = forma === "area" ? 3 : 2;
@@ -85,10 +85,10 @@ const VueloDron = (() => {
     return out; }
   const limpia = c => { c = c.map(p => C.r7(p)); if (c.length > 3 && C.dist(c[0], c.at(-1)) < .5) c.pop(); return c; };
   function empezar(t){
-    const xs = delPlan(t), dibuja = () => t === "area" ? trazar("area", "▦ <b>Zona</b>: toque las esquinas de lo que quiere mapear.", c => borrador(t, c)) : t === "corredor" ? trazar("linea", "〰️ <b>Río o vía</b>: toque el recorrido, punto por punto.", c => borrador(t, c))
+    const xs = delPlan(t), dibuja = () => t === "area" ? trazar("area", "▦ <b>Zona</b>: toque las esquinas del área por cartografiar.", c => borrador(t, c)) : t === "corredor" ? trazar("linea", "〰️ <b>Río o vía</b>: toque el recorrido, punto por punto.", c => borrador(t, c))
       : ponHerr(`${TIPOS[t].e} <b>${TIPOS[t].n}</b>: toque el centro.`, [["Cancelar", "", fin]], {click:e => { const p = ll(e); quitaHerr(); X.panel(true); borrador(t, p); }});
     if (!xs.length) return dibuja();
-    X.dialog(TIPOS[t].e + " " + TIPOS[t].n, `<button type="button" class="btn red" id="vdib" style="width:100%;justify-content:center">✏️ Dibujar en el mapa</button><p class="small muted" style="margin:12px 0 6px">O usar algo que ya está en el plan:</p><div class="items">${xs.map(([n], i) => `<div class="it" data-x="${i}"><span class="nm">${esc(n)}</span></div>`).join("")}</div>`, [["Cancelar"]]);
+    X.dialog(TIPOS[t].e + " " + TIPOS[t].n, `<button type="button" class="btn red" id="vdib" style="width:100%;justify-content:center">✏️ Dibujar en el mapa</button><p class="small muted" style="margin:12px 0 6px">O usar un elemento que ya está en el plan:</p><div class="items">${xs.map(([n], i) => `<div class="it" data-x="${i}"><span class="nm">${esc(n)}</span></div>`).join("")}</div>`, [["Cancelar"]]);
     const d = $("#dlg"); $("#vdib").onclick = () => { d.close(); dibuja(); }; d.querySelectorAll("[data-x]").forEach(b => b.onclick = () => { d.close(); const g = xs[b.dataset.x][1]; borrador(t, Array.isArray(g[0]) ? limpia(g) : C.r7(g)); });
   }
   function borrador(t, c, id){ const k = id || C.uid(), ya = id && v.comps[id]; draft = {id:k, t, c, nuevo:!id, par:{...INI[t], ...(ya ? JSON.parse(JSON.stringify(ya.par)) : {})}, v:JSON.parse(JSON.stringify(v))}; if ((t === "orbita" || t === "espiral") && !draft.par.poi) draft.par.poi = C.uid(); if (ya) draft.giro = v.cfg.giro; sel = new Set(); cerrarSim(); panel(); calcular().then(encuadre); }
@@ -118,9 +118,9 @@ const VueloDron = (() => {
       <div class="vg2">${inp("tilt", "Inclinación", q.tilt, "−90 = abajo")}${inp("vel", "Velocidad", q.vel, "m/s")}</div>
       ${d.t === "area" ? `<div class="vg2">${inp("ang", "Dirección de las líneas", q.ang, "°", 'placeholder="automática"')}${inp("margen", "Margen por fuera", q.margen, "m")}</div>${chk("cruz", "Dos pasadas cruzadas (mejor para 3D)", q.cruz)}` : inp("ancho", "Ancho que hay que cubrir", q.ancho, "m; 0 = una pasada")}
       ${opt("mp", "Fotos de", [[12, "12 megapíxeles"], [48, "48 megapíxeles (cada 5 s)"]], q.mp)}`;
-    else if (d.t === "pano") h += `<div class="vg2">${inp("h", "Altura", q.h, "m")}${inp("n", "Fotos por vuelta", q.n)}</div>${opt("m", "Altura medida", m, q.m)}${inp("filas", "Inclinaciones", q.filas.join("; "), "°")}${chk("abajo", "Una foto hacia abajo", q.abajo)}<p class="small muted">Las fotos se unen después en el computador (por ejemplo con Hugin). El dron da un giro muy pequeño, de 1,5 m, para apuntar cada foto.</p>`;
+    else if (d.t === "pano") h += `<div class="vg2">${inp("h", "Altura", q.h, "m")}${inp("n", "Fotos por vuelta", q.n)}</div>${opt("m", "Altura medida", m, q.m)}${inp("filas", "Inclinaciones", q.filas.join("; "), "°")}${chk("abajo", "Una foto hacia abajo", q.abajo)}<p class="small muted">Las fotos se unen después en el computador (por ejemplo con Hugin). El dron describe un giro muy pequeño, de 1,5 m, para apuntar cada foto.</p>`;
     else { const e = d.t === "espiral"; h += `<div class="vg2">${inp("r", e ? "Radio al empezar" : "Radio", q.r, "m")}${e ? inp("r2", "Radio al final", q.r2, "m") : inp("h", "Altura", q.h, "m")}${e ? inp("h", "Altura al empezar", q.h, "m") + inp("h2", "Altura al final", q.h2, "m") : ""}${inp("vueltas", "Vueltas", q.vueltas)}${inp("n", "Puntos por vuelta", q.n)}</div>
-      ${opt("m", "Altura medida", [["c", "sobre el suelo del centro (constante)"], ...m], q.m)}<div class="vg2">${opt("sentido", "Sentido", [[1, "Horario"], [-1, "Antihorario"]], q.sentido)}${inp("ini", "Empieza en", q.ini, "° desde el norte")}</div>${inp("hp", "Altura de lo que mira la cámara", q.hp, "m sobre el suelo")}${opt("cap", "Cámara", [["video", CAP.video], ["foto", CAP.foto], ["nada", CAP.nada]], q.cap)}`; }
+      ${opt("m", "Altura medida", [["c", "sobre el suelo del centro (constante)"], ...m], q.m)}<div class="vg2">${opt("sentido", "Sentido", [[1, "Horario"], [-1, "Antihorario"]], q.sentido)}${inp("ini", "Empieza en", q.ini, "° desde el norte")}</div>${inp("hp", "Altura del objetivo de la cámara", q.hp, "m sobre el suelo")}${opt("cap", "Cámara", [["video", CAP.video], ["foto", CAP.foto], ["nada", CAP.nada]], q.cap)}`; }
     h += `<div id="vnum"></div><div class="vpie"><button type="button" class="btn red" id="vok">${d.nuevo ? "Agregar al vuelo" : "Guardar cambios"}</button><button type="button" class="btn" id="vno">Cancelar</button></div>`;
     p.innerHTML = h;
     const lee = el => { const k = el.dataset.c; if (el.type === "checkbox") q[k] = el.checked; else if (["m", "cap"].includes(k)) q[k] = el.value; else if (k === "ang") q.ang = num(el.value); else if (k === "filas") { const xs = el.value.split(/[;\s]+/).map(s => num(s)).filter(n => n != null && n >= -90 && n <= 60); if (xs.length) q.filas = xs; }
@@ -136,8 +136,8 @@ const VueloDron = (() => {
     const vm = s ? s.foto / int : 0, malos = R.A.filter(a => a.k === "mal" && !/despegue\. Las alturas/.test(a.t));
     b.innerHTML = `<div class="vres"><b>${ft(R.T.total)}</b> · ${R.n} ${R.n === 1 ? "batería" : "baterías"} · ${fm(R.T.largo)} · ${R.q.wps.length} puntos${C.nFotos(R.q, R.T) ? ` · ${C.nFotos(R.q, R.T)} fotos` : ""}${draft.t === "area" ? ` · ${f1(X.area(draft.c) / 1e4, 2)} ha` : ""}</div>
       ${mapa && s ? `<div class="small muted">Líneas cada ${f1(s.linea)} m${q.cap !== "video" ? `, fotos cada ${f1(s.foto)} m` : ""}.</div>` : ""}
-      ${mapa && q.cap === "intervalo" ? `<div class="vchk ${q.vel > vm ? "mal" : "ojo"}">En DJI Fly ponga <b>Disparo temporizado cada ${int} s</b> y enciéndalo al llegar al primer punto. ${q.vel > vm ? `A ${f1(q.vel)} m/s no alcanza el traslapo: baje a ${f1(vm)} m/s o menos.` : `Hasta ${f1(vm)} m/s alcanza el traslapo.`}</div>` : ""}
-      ${mapa && q.cap === "foto" && R.n > 1 ? `<div class="small muted">Parar en cada foto toma tiempo. Con «Fotos por intervalo» el dron no para y gasta menos baterías, pero usted enciende el disparo.</div>` : ""}
+      ${mapa && q.cap === "intervalo" ? `<div class="vchk ${q.vel > vm ? "mal" : "ojo"}">En DJI Fly configure <b>Disparo temporizado cada ${int} s</b> y actívelo al llegar al primer punto. ${q.vel > vm ? `A ${f1(q.vel)} m/s no alcanza el traslapo: baje a ${f1(vm)} m/s o menos.` : `Hasta ${f1(vm)} m/s alcanza el traslapo.`}</div>` : ""}
+      ${mapa && q.cap === "foto" && R.n > 1 ? `<div class="small muted">Detenerse en cada foto toma tiempo. Con «Fotos por intervalo» el dron no se detiene y consume menos baterías, pero usted debe activar el disparo.</div>` : ""}
       ${malos.map(a => `<div class="vchk mal">${a.t}</div>`).join("")}`; }
 
   // ---------- map drawing ----------
@@ -176,8 +176,8 @@ const VueloDron = (() => {
     const o = e?.originalEvent; if (varios || o?.shiftKey || o?.metaKey || o?.ctrlKey) { sel.has(i) ? sel.delete(i) : sel.add(i); } else sel = new Set([i]); dibujar(); panel(); if (!varios && !herr) { X.panel(true); setTimeout(() => $("#vedit")?.scrollIntoView({block:"nearest"}), 60); } }
   function insertar(i){ const a = v.wps[i], b = v.wps[i + 1]; foto(); const w = b ? C.wp([(a.p[0] + b.p[0]) / 2, (a.p[1] + b.p[1]) / 2], +((a.h + (a.m === b.m ? b.h : a.h)) / 2).toFixed(1), a.m, {ac:[]}) : C.wp(C.mover(a.p, C.rumboEn(v, i), 30), a.h, a.m, {ac:[]});
     if (a.v) w.v = a.v; if (a.g != null) w.g = b?.g != null ? (a.g + b.g) / 2 : a.g; if (a.poi && (!b || b.poi === a.poi)) w.poi = a.poi; v.wps.splice(i + 1, 0, w); sel = new Set([i + 1]); cambio(); }
-  function editaPoi(P){ X.dialog("🎯 Punto de interés", `<label class="f"><span>Nombre</span><input id="pn" value="${esc(P.n)}"></label><label class="f"><span>Altura de lo que mira la cámara (m sobre el suelo)</span><input id="ph" inputmode="decimal" value="${P.h}"></label>
-      <button type="button" class="btn sm" id="pall">🎥 Que todos los puntos lo miren</button>`, [["Cancelar"], ["Guardar", "red", "ok"]]); const d = $("#dlg"), g = () => { P.n = $("#pn").value.trim() || P.n; P.h = Math.max(0, num($("#ph").value, P.h)); P.m = "s"; };
+  function editaPoi(P){ X.dialog("🎯 Punto de interés", `<label class="f"><span>Nombre</span><input id="pn" value="${esc(P.n)}"></label><label class="f"><span>Altura del objetivo de la cámara (m sobre el suelo)</span><input id="ph" inputmode="decimal" value="${P.h}"></label>
+      <button type="button" class="btn sm" id="pall">🎥 Orientar todos los puntos hacia él</button>`, [["Cancelar"], ["Guardar", "red", "ok"]]); const d = $("#dlg"), g = () => { P.n = $("#pn").value.trim() || P.n; P.h = Math.max(0, num($("#ph").value, P.h)); P.m = "s"; };
     $("#dlgf [data-v=ok]").onclick = () => { foto(); g(); d.close(); cambio(); }; $("#pall").onclick = () => { foto(); g(); for (const w of v.wps) w.poi = P.id; d.close(); cambio(); };
     $("#dlgf").insertAdjacentHTML("beforeend", `<button class="btn" type="button" id="prm">🗑️ Borrar</button>`); $("#prm").onclick = () => { foto(); v.pois = v.pois.filter(x => x !== P); for (const w of v.wps) if (w.poi === P.id) delete w.poi; for (const k of Object.keys(v.comps)) if (v.comps[k].par.poi === P.id) delete v.comps[k]; d.close(); cambio(); }; }
 
@@ -222,9 +222,9 @@ const VueloDron = (() => {
       ${ed && Object.keys(v.comps).some(k => v.wps.some(w => w.k === k)) ? `<h3>Partes del vuelo</h3><div class="items">${Object.entries(v.comps).filter(([k]) => v.wps.some(w => w.k === k)).map(([k, o]) => `<div class="it" data-k="${k}">${TIPOS[o.t].e}<span class="nm">${TIPOS[o.t].n}</span><span class="ms">${v.wps.filter(w => w.k === k).length} puntos</span><button type="button" class="del" data-a="ed" title="Cambiar">✏️</button><button type="button" class="del" data-a="rm" title="Borrar">🗑️</button></div>`).join("")}</div>` : ""}
       ${ed ? detalle("aj", "⚙️ Ajustes del vuelo", `<div class="vg2">${inp("vel", "Velocidad", c.vel, "m/s")}${inp("min", "Altura mínima al suelo", c.min, "m")}</div>
         ${opt("giro", "Al pasar por cada punto", [["curva", "Curva suave que pasa por el punto"], ["pasa", "Línea recta, sin parar"], ["para", "Línea recta, para en el punto"], ["redondo", "Redondea la esquina (solo Litchi)"]], c.giro)}
-        ${opt("rumbo", "Hacia dónde mira el dron", [["ruta", "Hacia adelante"], ["poi", "Al punto de interés más cercano"], ["fijo", "Siempre al mismo lado"], ["libre", "Lo muevo yo con la palanca"]], c.rumbo)}${c.rumbo === "fijo" ? inp("rfijo", "Rumbo", c.rfijo, "° desde el norte") : ""}
-        ${opt("gim", "Inclinación de la cámara", [["punto", "La de cada punto, cambia poco a poco"], ["poi", "Al punto de interés más cercano"], ["off", "La muevo yo con la rueda"]], c.gim)}
-        ${opt("fin", "Al terminar", [["goHome", "Volver al despegue y aterrizar"], ["noAction", "Quedarse quieto en el aire"], ["autoLand", "Aterrizar ahí mismo"], ["gotoFirstWaypoint", "Volver al primer punto"]], c.fin)}
+        ${opt("rumbo", "Hacia dónde mira el dron", [["ruta", "Hacia adelante"], ["poi", "Al punto de interés más cercano"], ["fijo", "Siempre al mismo lado"], ["libre", "Control manual con la palanca"]], c.rumbo)}${c.rumbo === "fijo" ? inp("rfijo", "Rumbo", c.rfijo, "° desde el norte") : ""}
+        ${opt("gim", "Inclinación de la cámara", [["punto", "La de cada punto, con cambio gradual"], ["poi", "Al punto de interés más cercano"], ["off", "La muevo yo con la rueda"]], c.gim)}
+        ${opt("fin", "Al terminar", [["goHome", "Volver al despegue y aterrizar"], ["noAction", "Mantenerse en vuelo estacionario"], ["autoLand", "Aterrizar en ese punto"], ["gotoFirstWaypoint", "Volver al primer punto"]], c.fin)}
         ${opt("rc", "Si se pierde la señal", [["goBack", "Volver al despegue"], ["goContinue", "Seguir la misión"], ["hover", "Quedarse quieto"], ["landing", "Aterrizar"]], c.rc)}
         <div class="vg2">${opt("bat", "Batería", Object.entries(C.DRON.bat).map(([k, b]) => [k, `${b.n} (máx. ${b.max} min)`]), c.bat)}${inp("util", "Minutos por batería", C.utilMin(v), "min")}</div><p class="small muted">DJI mide el máximo sin viento. Los minutos por batería dejan una reserva; cámbielos según su experiencia.</p>
         ${opt("dem", "Altura del terreno", [["sat", "Relieve del SAT (IGAC, GEM-15, Copernicus)"], ...X.dems().map(d => [d.id, "Modelo del dron: " + d.nombre])], c.dem)}`) : ""}
@@ -247,7 +247,7 @@ const VueloDron = (() => {
     if (m === "terr") { if (v.wps.some(w => w.m !== "s")) return X.aviso("Para seguir el terreno, las alturas deben ir «sobre el suelo». Elija todos los puntos y cámbielo."); await llenar(v); const r = await C.seguirTerreno(v, sueloDe(v), 5); if (!r.n) return X.toast("La ruta ya sigue el terreno (diferencia menor de 5 m)."); foto(); v.wps = r.wps; sel = new Set(); X.toast(`Se agregaron ${r.n} puntos para seguir el terreno.`); }
     if (m === "inv") { foto(); C.invertir(v); sel = new Set(); }
     if (m === "idv") { foto(); const q = JSON.parse(JSON.stringify(v)); C.invertir(q); const g = v.wps.some(w => w.ac?.some(a => a.t === "graba")); if (g) { for (const w of [...v.wps]) w.ac = (w.ac || []).filter(a => a.t !== "para"); for (const w of q.wps) w.ac = (w.ac || []).filter(a => a.t !== "graba"); } v.wps.push(...q.wps.slice(1)); v.comps = {}; for (const w of v.wps) delete w.k; }
-    if (m === "rep") { const n = num(await X.askText("¿Cuántas veces en total debe volar la ruta?", "2")); if (!(n > 1)) return; foto(); const una = JSON.stringify(v.wps.map(w => { const {k, ...o} = w; return o; })); v.wps = Array.from({length:Math.min(20, Math.round(n))}, () => JSON.parse(una)).flat(); v.comps = {}; sel = new Set(); }
+    if (m === "rep") { const n = num(await X.askText("¿Cuántas veces en total debe recorrerse la ruta?", "2")); if (!(n > 1)) return; foto(); const una = JSON.stringify(v.wps.map(w => { const {k, ...o} = w; return o; })); v.wps = Array.from({length:Math.min(20, Math.round(n))}, () => JSON.parse(una)).flat(); v.comps = {}; sel = new Set(); }
     if (m === "tra") { const g = num(p.querySelector("[data-c=tgiro]").value, 0), e = num(p.querySelector("[data-c=tesc]").value, 100) / 100; if (!g && e === 1) return; foto(); C.transformar(v, {giro:g, escala:Math.max(.05, Math.min(20, e))}); }
     if (m === "mov") { return ponHerr("✥ <b>Mover</b>: toque dónde debe quedar el centro de la misión.", [["Cancelar", "", fin]], {click:e => { foto(); const c = C.centro(v), a = ll(e), d = C.dist(c, a), b = C.rumbo(c, a) * Math.PI / 180; C.transformar(v, {dn:d * Math.cos(b), de:d * Math.sin(b)}); fin(); cambio(); }}); }
     cambio();
@@ -287,7 +287,7 @@ const VueloDron = (() => {
   }
   const DE = d => ["norte", "nororiente", "oriente", "suroriente", "sur", "suroccidente", "occidente", "noroccidente"][Math.round(d / 45) % 8];
   function resultados(){
-    const b = $("#vresu"); if (!b || !v) return; if (v.wps.length < 1) { b.innerHTML = `<p class="small muted" style="margin:10px 0">${v.desp ? "Elija arriba cómo quiere volar." : "Primero ponga el despegue; después elija cómo quiere volar."}</p>`; return; }
+    const b = $("#vresu"); if (!b || !v) return; if (v.wps.length < 1) { b.innerHTML = `<p class="small muted" style="margin:10px 0">${v.desp ? "Elija arriba el tipo de vuelo." : "Primero ubique el despegue; después elija el tipo de vuelo."}</p>`; return; }
     if (R.q !== v || !R.T || R.T.lleg.length !== v.wps.length) { b.innerHTML = `<p class="small muted" style="margin:10px 0">Calculando…</p>`; return; }
     const T = R.T, nf = C.nFotos(v, T), w = viento?.d, orden = {mal:0, ojo:1, ok:2}, u = demDe(v);
     b.innerHTML = `<div class="vres"><b>${ft(T.total)}</b> · ${R.n} ${R.n === 1 ? "batería" : "baterías"} · ${fm(T.largo)} · ${v.wps.length} puntos${nf ? ` · ${nf} ${nf === 1 ? "foto" : "fotos"}` : ""}</div>
@@ -314,14 +314,14 @@ const VueloDron = (() => {
     and:["RC-N2 o RC-N3 con Android", ["En DJI Fly guarde una misión cualquiera de 2 puntos. Cierre DJI Fly del todo.", "Conecte el celular a un computador, o use un administrador de archivos que pueda abrir <code>Android/data</code>.", "Abra <code>Android/data/dji.go.v5/files/waypoint</code> y entre a la carpeta más reciente.", "Reemplace el <code>.kmz</code> que está ahí por este, <b>con el mismo nombre</b>.", "Abra DJI Fly y revise la ruta y las alturas."]]};
   async function descargas(){
     await calcular(); const ps = C.partes(v), A = R.A, malos = A.filter(a => a.k === "mal"), T = ps.map(p => C.tiempos(p)), cm = C.compat(v), sinZ = v.wps.some(w => w.z == null) && v.wps.some(w => w.m === "s"), listo = v.desp && !sinZ; let bs = new Map();
-    X.dialog("⬇ Archivo para el dron", `${!listo ? `<div class="vchk mal">${!v.desp ? "Falta el punto de despegue: sin él, las alturas del archivo quedarían mal." : "Faltan alturas del terreno en algunos puntos. Revise la conexión y vuelva a intentar."}</div>` : malos.map(a => `<div class="vchk mal">${a.t}</div>`).join("")}
+    X.dialog("⬇ Archivo para el dron", `${!listo ? `<div class="vchk mal">${!v.desp ? "Falta el punto de despegue: sin él, las alturas del archivo serían incorrectas." : "Faltan alturas del terreno en algunos puntos. Revise la conexión y vuelva a intentar."}</div>` : malos.map(a => `<div class="vchk mal">${a.t}</div>`).join("")}
       <h4 class="vh4">1. Antes de volar, en DJI Fly</h4><ul class="vul"><li>Altura máxima: <b>${A.dji?.alto} m</b> o más.</li><li>Altura de regreso (RTH): <b>${A.dji?.rth} m</b>.</li><li>Despegue desde el punto 🛫 exacto${v.desp ? ` (${v.desp.map(x => x.toFixed(5)).join(", ")})` : ""}. Si despega más arriba o más abajo, toda la ruta sube o baja igual.</li></ul>
       <h4 class="vh4">2. Archivo para DJI Fly</h4><div id="vpar">${ps.map((p, i) => `<div class="vpt"><span>${ps.length > 1 ? `Vuelo ${i + 1} de ${ps.length}` : "Misión completa"} · ${p.wps.length} puntos · ${ft(T[i].total)}</span><button type="button" class="btn sm red" data-p="${i}" ${listo ? "" : "disabled"}>⬇ KMZ</button><label class="btn sm mfile ${listo ? "" : "off"}" title="Elija el .kmz de la misión de 2 puntos que guardó DJI Fly">🔁 Con el nombre de DJI<input type="file" data-b="${i}" hidden accept=".kmz,.zip" ${listo ? "" : "disabled"}></label></div>`).join("")}</div>
       <p class="small muted"><b>🔁 Con el nombre de DJI</b>: elija el .kmz de la misión de 2 puntos que guardó DJI Fly. El archivo sale con ese mismo nombre y con los datos de su dron, listo para reemplazarlo.</p>
       ${ps.length > 1 ? `<p class="small muted">Guarde en DJI Fly una misión de 2 puntos por cada vuelo.</p>` : ""}
       <h4 class="vh4">3. Pasarlo al control</h4>${Object.values(PASOS).map(([t, xs]) => `<details class="vdet"><summary>${t}</summary><ol class="vul">${xs.map(s => `<li>${s}</li>`).join("")}</ol></details>`).join("")}
-      ${cm.length ? `<h4 class="vh4">Lo que cambia en DJI Fly</h4><ul class="vul">${cm.map(s => `<li>${s}</li>`).join("")}</ul>` : ""}
-      <div class="vchk ojo">DJI no documenta este formato para DJI Fly. Haga la primera prueba en un campo abierto y tenga el botón de pausa a la mano.</div>
+      ${cm.length ? `<h4 class="vh4">Diferencias en DJI Fly</h4><ul class="vul">${cm.map(s => `<li>${s}</li>`).join("")}</ul>` : ""}
+      <div class="vchk ojo">DJI no documenta este formato para DJI Fly. Haga la primera prueba en un campo abierto y tenga el botón de pausa a su alcance.</div>
       <h4 class="vh4">Otros archivos</h4><div class="vpre"><button type="button" class="btn sm" id="vcsv" ${listo ? "" : "disabled"}>⬇ Litchi (CSV)</button><button type="button" class="btn sm" id="vkml">⬇ Google Earth (KML)</button></div>`, [["Cerrar"]]);
     const nm = i => slug(v.n) + (ps.length > 1 ? `-${i + 1}-de-${ps.length}` : ""), d = $("#dlg"), KM = "application/vnd.google-earth.kmz";
     d.querySelectorAll("[data-p]").forEach(b => b.onclick = () => X.download(new Blob([C.kmz(ps[+b.dataset.p])], {type:KM}), nm(+b.dataset.p) + ".kmz"));
@@ -333,7 +333,7 @@ const VueloDron = (() => {
     try { const n = f.name.replace(/\.[^.]+$/, "").slice(0, 60); let r = null;
       if (/\.csv$/i.test(f.name)) r = C.deCsv(await f.text());
       else { let txt = null; if (/\.(kmz|zip)$/i.test(f.name)) { const z = await MapAdd.unzip(await f.arrayBuffer()), w = Object.keys(z).find(k => /waylines\.wpml$/i.test(k)); if (w) r = C.deWpml(new TextDecoder().decode(z[w])); }
-        if (!r) { const fs = (await MapAdd.readFiles([f])).features, l = fs.find(x => x.t === "l"), a = fs.find(x => x.t === "a"), pts = fs.filter(x => x.t === "p"); if (!l && !a && pts.length < 2) throw new Error("El archivo no trae una línea, una zona ni puntos.");
+        if (!r) { const fs = (await MapAdd.readFiles([f])).features, l = fs.find(x => x.t === "l"), a = fs.find(x => x.t === "a"), pts = fs.filter(x => x.t === "p"); if (!l && !a && pts.length < 2) throw new Error("El archivo no contiene una línea, una zona ni puntos.");
           if (!l && a) { const q = nuevo(n); vuelos().push(q); abrirVuelo(q); return borrador("area", limpia(a.g[0][0])); }
           r = {cfg:{giro:"pasa"}, wps:(l ? limpiaLinea(l.g[0]) : pts.map(p => p.g)).map(p => C.wp(p, 50, "s", {ac:[]}))}; } }
       const q = nuevo(n, {wps:r.wps, pois:r.pois || []}); Object.assign(q.cfg, r.cfg); vuelos().push(q); abrirVuelo(q); X.save(); X.toast(`Se abrió «${esc(n)}» con ${r.wps.length} puntos.`); ponerDespegue(true); }
@@ -345,7 +345,7 @@ const VueloDron = (() => {
       for (let n = i + 1; n < j; n++) { const px = (c[n][1] - c[i][1]) * k * K, py = (c[n][0] - c[i][0]) * K, u = L2 ? Math.max(0, Math.min(1, (px * dx + py * dy) / L2)) : 0, d = Math.hypot(px - u * dx, py - u * dy); if (d > md) { md = d; m = n; } }
       if (m > 0) { si[m] = 1; st.push([i, m], [m, j]); } }
     return c.filter((_, i) => si[i]); }
-  async function deOtro(){ X.dialog("📋 Traer un vuelo de otro plan", `<p class="muted">Buscando…</p>`, [["Cancelar"]]); let xs = []; try { xs = await X.otros(); } catch (e) { $("#dlgb").textContent = "No se pudo leer: " + e.message; return; }
+  async function deOtro(){ X.dialog("📋 Importar un vuelo de otro plan", `<p class="muted">Buscando…</p>`, [["Cancelar"]]); let xs = []; try { xs = await X.otros(); } catch (e) { $("#dlgb").textContent = "No se pudo leer: " + e.message; return; }
     $("#dlgb").innerHTML = xs.length ? `<div class="items">${xs.map(([t, q], i) => `<div class="it" data-x="${i}"><span class="nm">🚁 ${esc(q.n)}</span><span class="ms">${esc(t)}</span></div>`).join("")}</div>` : `<p class="muted">Los otros planes no tienen vuelos.</p>`;
     document.querySelectorAll("#dlgb [data-x]").forEach(b => b.onclick = () => { const q = JSON.parse(JSON.stringify(xs[b.dataset.x][1])); q.id = C.uid(); vuelos().push(q); $("#dlg").close(); X.save(); abrirVuelo(q); }); }
 

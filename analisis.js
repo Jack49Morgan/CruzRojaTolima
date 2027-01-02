@@ -407,7 +407,7 @@ function render(r){
       <button type="button" class="btn navy" id="v3b">🧊 Ver en 3D</button>
       <button type="button" class="btn" id="gjs">🗺️ Área (GeoJSON)</button>
     </div>
-    <div class="note"><b>Fuentes:</b> edificaciones: Google Open Buildings v3 (CC BY 4.0), techos detectados en imágenes de satélite, más los de Microsoft y OpenStreetMap donde Google no tiene (Overture Maps, ODbL); no dicen si son viviendas y en zonas rurales con árboles faltan algunas. Personas: GHS-POP 2025 (JRC) de cada vereda y cabecera, repartida según el área de techos. Lugares y vías: © colaboradores de OpenStreetMap (ODbL). Límites: DANE. Movimientos en masa: SGC (SIMMA). Datos abiertos: ${FUENTES_TXT}, ${FUENTES_AGUA_TXT}. Son estimaciones para dimensionar, no un censo.</div>`;
+    <div class="note"><b>Fuentes:</b> edificaciones: Google Open Buildings v3 (CC BY 4.0), techos detectados en imágenes de satélite, más los de Microsoft y OpenStreetMap donde Google no tiene (Overture Maps, ODbL); no indican si son viviendas, y en zonas rurales arboladas faltan algunas. Personas: GHS-POP 2025 (JRC) de cada vereda y cabecera, repartida según el área de techos. Lugares y vías: © colaboradores de OpenStreetMap (ODbL). Límites: DANE. Movimientos en masa: SGC (SIMMA). Datos abiertos: ${FUENTES_TXT}, ${FUENTES_AGUA_TXT}. Son estimaciones para dimensionar la situación, no un censo.</div>`;
   $("#clr").onclick = () => { setZona(null); S.result = null; $("#res").innerHTML = `<div class="empty"><div class="big">🧭</div><div>Elija una herramienta para analizar otra área.</div></div>`; };
   $$("#rchips .chip").forEach(b => b.onclick = () => {
     const on = !b.classList.contains("on"); $$("#rchips .chip").forEach(x => x.classList.remove("on")); const l = $("#rlist");
@@ -480,7 +480,7 @@ const TOOLS = {
       <label id="drl" hidden>Radio del círculo ${radSel("dr", 500)}</label><div class="hint" id="dh"></div>`,
     init(){ let kind = "pol"; const start = () => { stopDraw(); S.draw = {kind, pts:[]}; map.getContainer().style.cursor = "crosshair"; map.doubleClickZoom.disable();
         $("#drl").hidden = kind !== "cir";
-        const h = hint(kind === "pol" ? `Toque los vértices; para cerrar toque el primero o <button class="btn" id="fin" disabled>Terminar</button> <button class="btn" id="und">↶ Deshacer</button> <button class="btn" id="rst">🗑 Empezar de nuevo</button>` : kind === "rect" ? "Toque dos esquinas opuestas" : "Toque el centro del círculo");
+        const h = hint(kind === "pol" ? `Toque los vértices; para cerrar toque el primero o <button class="btn" id="fin" disabled>Terminar</button> <button class="btn" id="und">↶ Deshacer</button> <button class="btn" id="rst">🗑 Reiniciar</button>` : kind === "rect" ? "Toque dos esquinas opuestas" : "Toque el centro del círculo");
         h.querySelector("#fin")?.addEventListener("click", finish); h.querySelector("#und")?.addEventListener("click", () => { S.draw?.pts.pop(); paint(); });
         h.querySelector("#rst")?.addEventListener("click", () => { if (S.draw) S.draw.pts = []; paint(); }); L.DomEvent.disableClickPropagation(h); };
       $$("#dk button").forEach(b => b.onclick = () => { $$("#dk button").forEach(x => x.classList.toggle("on", x === b)); kind = b.dataset.k; start(); });
@@ -631,7 +631,7 @@ function panels(){
   ].map(([a, b]) => `<div class="src"><b>${a}</b>${esc(b)}</div>`).join("");
   $("#motorinfo").innerHTML = S.motor === "postgis"
     ? "✅ <b>PostGIS activo.</b> Las edificaciones se cuentan en la base de datos de Supabase (PostgreSQL + PostGIS), con los mismos datos que se dibujan en el mapa."
-    : "Los cálculos se hacen en este navegador con los archivos del sitio. Cuando se corra <code>supabase/analisis.sql</code> y se carguen las tablas, se harán en PostGIS (Supabase).";
+    : "Los cálculos se hacen en este navegador con los archivos del sitio. Cuando se ejecute <code>supabase/analisis.sql</code> y se carguen las tablas, se harán en PostGIS (Supabase).";
   const mb = $("#motor"); mb.classList.toggle("pg", S.motor === "postgis"); mb.querySelector("span").textContent = S.motor === "postgis" ? "PostGIS" : "Navegador"; }
 
 // ---------- start ----------
@@ -644,7 +644,7 @@ async function start(){
   if (st !== true) {
     gate.hidden = false;
     if (st === null) { gate.innerHTML = `<h2>📊 Análisis espacial</h2><div id="lb"></div>`; incLoginBox($("#lb"), () => location.reload(), "Inicie sesión para usar Análisis."); }
-    else gate.innerHTML = `<h2>📊 Análisis espacial</h2><p>${st === "sql" ? "Falta activar Análisis en la base de datos: corra <b>supabase/analisis.sql</b> en Supabase &gt; SQL Editor." : "Por ahora Análisis está disponible solo para algunas cuentas del equipo."}</p><a class="btn" href="index.html">← Volver al tablero</a>`;
+    else gate.innerHTML = `<h2>📊 Análisis espacial</h2><p>${st === "sql" ? "Falta activar Análisis en la base de datos: ejecute <b>supabase/analisis.sql</b> en Supabase &gt; SQL Editor." : "Por ahora Análisis está disponible solo para algunas cuentas del equipo."}</p><a class="btn" href="index.html">← Volver al tablero</a>`;
     $("#motor").hidden = true; return; }
   try { JACK = await IncStore.puede("ortofotos"); } catch { JACK = false; }
   $("#app").hidden = false; map.invalidateSize();

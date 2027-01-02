@@ -162,16 +162,16 @@ details ul,details ol{padding-left:18px;margin:6px 0;font-size:13px}
     <div id="tl">
       <div class="row">
         <button class="btn" id="play" type="button">▶ Reproducir</button>
-        <select id="vel" aria-label="Velocidad: tiempo real por cada segundo" title="Tiempo que pasa en cada segundo. Alrededor de las 11:30 p. m. va más despacio."></select>
-        <button class="btn on" id="cine" type="button" aria-pressed="true" title="La cámara acompaña al flujo. Se apaga cuando usted mueve el mapa.">🎥 Cámara<span class="md"> automática</span></button>
-        <span class="leg"><span><i style="background:#4a78c9"></i>Lluvia en Mocoa cada 10 min (mm)</span><span><i style="background:#d9a6ff;height:3px;vertical-align:3px"></i>Nubes: más arriba, más frías</span><span><i style="background:#ffb27a;width:2px"></i>11:30 p. m.</span></span>
+        <select id="vel" aria-label="Velocidad: tiempo real por cada segundo" title="Tiempo que transcurre en cada segundo. Alrededor de las 11:30 p. m. la velocidad se reduce."></select>
+        <button class="btn on" id="cine" type="button" aria-pressed="true" title="La cámara acompaña al flujo. Se desactiva cuando usted mueve el mapa.">🎥 Cámara<span class="md"> automática</span></button>
+        <span class="leg"><span><i style="background:#4a78c9"></i>Lluvia en Mocoa cada 10 min (mm)</span><span><i style="background:#d9a6ff;height:3px;vertical-align:3px"></i>Nubes: a mayor altura, más frías</span><span><i style="background:#ffb27a;width:2px"></i>11:30 p. m.</span></span>
       </div>
       <div class="graf" id="graf"><canvas id="cg"></canvas><input type="range" id="rango" min="0" step="1" aria-label="Momento del evento"></div>
     </div>
   </div>
   <aside id="side">
     <section><h2>Avenida torrencial de Mocoa, 31 de marzo de 2017</h2>
-      <p>Hacia las 11:30 de la noche, después de una lluvia muy fuerte, un flujo de lodo, rocas y árboles bajó por la quebrada Taruca y los ríos Sangoyaco y Mulato y arrasó barrios enteros de Mocoa (Putumayo). <b>Murieron 332 personas y 77 quedaron desaparecidas</b>, según el balance oficial de 2017.</p>
+      <p>Hacia las 11:30 de la noche, después de una lluvia muy intensa, un flujo de lodo, rocas y árboles bajó por la quebrada Taruca y los ríos Sangoyaco y Mulato y destruyó barrios enteros de Mocoa (Putumayo). <b>Murieron 332 personas y 77 quedaron desaparecidas</b>, según el balance oficial de 2017.</p>
       <p>La repetición va del mediodía del 31 de marzo a las 6:00 a. m. del 1 de abril.</p></section>
     <section><h2>En este momento</h2><div class="met" id="met"></div><p class="hint" id="meth"></p></section>
     <section id="danos"><h2>Mapa de daños de UNOSAT</h2><div id="dan"></div>
@@ -183,17 +183,17 @@ details ul,details ol{padding-left:18px;margin:6px 0;font-size:13px}
       <canvas class="gp" id="ca" role="img" aria-label="Lluvia acumulada desde el mediodía"></canvas><p class="hint" id="llh"></p></section>
     <section><h2>Cronología</h2><ol class="bit" id="bit"></ol></section>
     <section class="capas"><h2>Capas</h2>
-      <label><input type="checkbox" disabled><span>☁️ Nubes en 3D<small>No hay: en marzo de 2017 GOES-16 estaba en pruebas y NOAA no publicó la altura de las nubes. Se ven en el suelo, con el infrarrojo</small></span></label>
-      <label><input type="checkbox" id="cNubes" checked><span>🛰️ Infrarrojo GOES-16<small>Cada 15 minutos. Gris: nubes bajas y medias. Azul, verde, amarillo y rojo: cada vez más altas y frías. No mide la lluvia. Se borra al acercar el mapa y no se dibuja con «Quitar alrededores»</small></span></label>
+      <label><input type="checkbox" disabled><span>☁️ Nubes en 3D<small>No hay: en marzo de 2017 GOES-16 estaba en pruebas y NOAA no publicó la altura de las nubes. Se muestran sobre el suelo, con el infrarrojo</small></span></label>
+      <label><input type="checkbox" id="cNubes" checked><span>🛰️ Infrarrojo GOES-16<small>Cada 15 minutos. Gris: nubes bajas y medias. Azul, verde, amarillo y rojo: cada vez más altas y frías. No mide la lluvia. Se oculta al acercar el mapa y no se muestra con «Quitar alrededores»</small></span></label>
       <div id="lluvias"></div>
-      <label><input type="checkbox" id="cDanos" checked><span>🏚️ Edificios dañados<small>toman color cuando llega el flujo. Desde lejos se dibujan más grandes para que se vean</small></span></label>
+      <label><input type="checkbox" id="cDanos" checked><span>🏚️ Edificios dañados<small>toman color cuando llega el flujo. En la vista lejana se dibujan más grandes para que sean visibles</small></span></label>
       <label><input type="checkbox" id="cDens"><span><svg class="calor" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="8.5" fill="#ffeda0"/><circle cx="9" cy="9" r="6.4" fill="#feb24c"/><circle cx="9" cy="9" r="4.2" fill="#f03b20"/><circle cx="9" cy="9" r="2" fill="#7a0177"/></svg> Dónde se concentran los daños</span></label>
       <label><input type="checkbox" id="cEst" checked><span>🌧️ Estaciones IDEAM<small>lluvia de las últimas 3 horas</small></span></label>
       <label><input type="checkbox" id="cBar" checked><span>🏘️ Barrios</span></label>
       <div style="margin-top:8px">Imagen Sentinel-2<br><span class="seg" id="s2" style="margin-top:5px"><button type="button" data-s="" class="on">No</button><button type="button" data-s="antes">Antes</button><button type="button" data-s="despues">Después</button></span><p class="hint" id="s2h"></p></div>
     </section>
     <section><h2>Balance oficial</h2><div id="res"></div></section>
-    <section><details><summary>Cómo se hizo, fuentes y límites</summary><div id="fte"></div></details></section>
+    <section><details><summary>Metodología, fuentes y limitaciones</summary><div id="fte"></div></details></section>
   </aside>
 </div>
 <script src="vendor/maplibre-gl-5.24.1/maplibre-gl.js"></script>

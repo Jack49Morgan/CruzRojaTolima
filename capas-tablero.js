@@ -31,7 +31,7 @@ const CapasTablero = (() => {
     cem:["⚱️", "Cementerios y funerarias", "#607d8b"], par:["🌳", "Parques, plazas y zonas verdes", "#558b2f"]};
   let eqP = null;
   const equipamientos = () => eqP ||= getJSON("data/cem/equipamientos.json").then(d => d.p.map(([x, y, t, m, n]) => ({lon:x / 1e5, lat:y / 1e5, cat:d.tipos[t][0], tipo:d.tipos[t][1], mun:d.mun[m], n:n || d.tipos[t][1]}))).catch(e => { eqP = null; throw e; });
-  const EQ_NOTA = "Cabeceras y centros poblados, no lo rural disperso. Estar en la lista no lo hace un albergue aprobado.";
+  const EQ_NOTA = "Cabeceras y centros poblados, no lo rural disperso. Figurar en la lista no significa que el lugar esté aprobado como albergue.";
 
   // ---------- SGC landslide hazard: own tiles, the category under a point is read from the tile's colour ----------
   const SGC_T = () => location.href.replace(/[?#].*$/, "").replace(/[^/]*$/, "") + "data/cem/amenaza-mm/{z}/{x}/{y}.png";
@@ -82,7 +82,7 @@ const CapasTablero = (() => {
     pomca:{g:"Agua", e:"🏞️", n:"Cuencas POMCA y ríos principales", f:"CORTOLIMA", geo:async () => { const d = await getJSON("data/cuencas/indice.json");
       return [...d.pomca.features.map(f => ({type:"Feature", geometry:f.geometry, properties:{n:"Cuenca " + String(f.properties.n).replace(/\s*-\s*(NSS|SZH)\s*$/, ""), a:[["Área", f.properties.ha ? num(f.properties.ha) + " ha" : ""]], c:"#0d3b8c", w:2.5, o:0}})),
         ...d.rios.features.map(f => ({type:"Feature", geometry:f.geometry, properties:{n:f.properties.n || "Río", c:"#1565c0", w:1.8}}))]; }},
-    inu:{g:"Amenaza", e:"🌊", n:"Se ha inundado antes (La Niña)", f:"IDEAM e IGAC, 1:100.000", area:true, copia:y => `Inundado en La Niña ${y}`, geo:inundaciones, subs:Object.fromEntries(Object.entries(INU).map(([y, c]) => [y, ["", y, c, true]]))},
+    inu:{g:"Amenaza", e:"🌊", n:"Zonas inundadas en años de La Niña", f:"IDEAM e IGAC, 1:100.000", area:true, copia:y => `Inundado en La Niña ${y}`, geo:inundaciones, subs:Object.fromEntries(Object.entries(INU).map(([y, c]) => [y, ["", y, c, true]]))},
     sgc:{g:"Amenaza", e:"⛰️", n:"Amenaza por movimientos en masa", f:"SGC, 1:100.000", area:true, op:.5, ley:SGC_COL.slice(0, 4).map(c => [c[1], c[0]]), tes:{url:SGC_T, z0:7, z1:12, b:TOL}},
     mm:{g:"Amenaza", e:"🪨", n:"Movimientos en masa registrados", f:"SGC, inventario SIMMA", geo:async () => (await limites()).mm.map(m => punto(m[0], m[1], {n:m[3] || m[2], a:[["Tipo", m[2]], ["Municipio", m[5]], ["Código", m[4]]], c:"#8d5524", r:4.5}))},
     equi:{g:"Servicios", e:"🏛️", n:"Edificios públicos y equipamientos", f:"DANE 2025", nota:EQ_NOTA, copia:t => `${t} (DANE)`, subs:Object.fromEntries(Object.entries(EQ).map(([k, v]) => [k, [v[0], v[1], v[2], ["edu", "sal", "seg", "bie", "dep"].includes(k)]])),
@@ -105,7 +105,7 @@ const CapasTablero = (() => {
   async function enPunto(lat, lon, act){
     const h = [];
     if (act.sgc) { const [c, m] = await Promise.all([amenaza(lat, lon), munEn(lat, lon).catch(() => "")]), t = m ? await sgcMun(m).catch(() => null) : null;
-      if (c) h.push(`<b>⛰️ Amenaza ${esc(c.toLowerCase())} por movimientos en masa</b>${t ? `<br>${esc(m)}: ${num(t[2] + t[3])} % del municipio en amenaza alta o muy alta` : ""}<br><span style="font-size:11px;opacity:.75">SGC, 1:100.000. Escala regional: no sirve para decidir sobre una ladera o una casa.</span>`); }
+      if (c) h.push(`<b>⛰️ Amenaza ${esc(c.toLowerCase())} por movimientos en masa</b>${t ? `<br>${esc(m)}: ${num(t[2] + t[3])} % del municipio en amenaza alta o muy alta` : ""}<br><span style="font-size:11px;opacity:.75">SGC, 1:100.000. Escala regional: no es adecuada para decidir sobre una ladera o una vivienda.</span>`); }
     if (act.inu) { const ys = [...new Set((await datos("inu")).filter(f => act.inu[f.properties.sub] && enPoli(lon, lat, f.geometry)).map(f => f.properties.sub))];
       if (ys.length) h.push(`<b>🌊 Aparece inundado en La Niña de ${esc(ys.join(", ").replace(/, ([^,]*)$/, " y $1"))}</b><br><span style="font-size:11px;opacity:.75">IDEAM e IGAC, 1:100.000, con imágenes de satélite.</span>`); }
     if (act.cap) for (const f of (await datos("cap")).filter(f => enPoli(lon, lat, f.geometry))) h.push(ficha(f.properties, "cap"));
@@ -150,9 +150,9 @@ const CapasTablero = (() => {
   function panel(caja, sin, est, cambiar, cambiarSub){
     css(); L_stop(caja);
     const ids = Object.keys(CAPAS).filter(id => !sin.includes(id) && (!CAPAS[id].si || CAPAS[id].si()));
-    caja.innerHTML = `<button type="button" title="Traer capas del tablero a este mapa" aria-expanded="false">🗺️ Tablero</button><div class="tabp" hidden></div>`;
+    caja.innerHTML = `<button type="button" title="Importar capas del tablero a este mapa" aria-expanded="false">🗺️ Tablero</button><div class="tabp" hidden></div>`;
     const b = caja.firstChild, p = caja.lastChild;
-    const pinta = () => { const y = p.scrollTop; let g = "", h = `<div class="tabh"><span>Traer del tablero</span><button type="button" data-x aria-label="Cerrar">✕</button></div>`;
+    const pinta = () => { const y = p.scrollTop; let g = "", h = `<div class="tabh"><span>Importar del tablero</span><button type="button" data-x aria-label="Cerrar">✕</button></div>`;
       for (const id of ids) { const c = CAPAS[id], on = est.on.has(id); if (c.g !== g) { g = c.g; h += `<div class="tabg">${esc(g)}</div>`; }
         h += `<label><input type="checkbox" data-c="${id}"${on ? " checked" : ""}><span>${c.e} ${esc(c.n)}<small${est.err?.[id] ? ' class="taberr"' : ""}>${esc(est.msg[id] || c.f)}</small></span></label>`;
         if (on && c.subs) h += `<div class="tabs">${Object.entries(c.subs).map(([k, v]) => `<label><input type="checkbox" data-c="${id}" data-s="${k}"${est.subs[id][k] ? " checked" : ""}><span><i class="c" style="background:${v[2]}"></i>${v[0]} ${esc(v[1])}</span></label>`).join("")}</div>`;
@@ -189,7 +189,7 @@ const CapasTablero = (() => {
     for (const id of [...est.on]) if (CAPAS[id].si && !CAPAS[id].si()) est.on.delete(id);
     const poner = (id, on) => { if (!on) { if (capas[id]) map.removeLayer(capas[id]); return; }
       if (!capas[id]) { const l = capas[id] = capa(id, map); if (l.subs) l.subs = Object.assign(l.subs, est.subs[id]);
-        l.on("tabcarga", () => { est.msg[id] = "Cargando…"; est.err[id] = false; pinta(); }).on("tabok", e => { est.msg[id] = e.n ? "" : "Nada para mostrar ahora"; pinta(); }).on("taberror", () => { est.msg[id] = "No se pudo cargar. Apáguela y préndala para probar otra vez."; est.err[id] = true; pinta(); }); }
+        l.on("tabcarga", () => { est.msg[id] = "Cargando…"; est.err[id] = false; pinta(); }).on("tabok", e => { est.msg[id] = e.n ? "" : "Nada para mostrar ahora"; pinta(); }).on("taberror", () => { est.msg[id] = "No se pudo cargar. Desactívela y vuelva a activarla para intentar de nuevo."; est.err[id] = true; pinta(); }); }
       map.addLayer(capas[id]); };
     const c = L.control({position:posicion});
     c.onAdd = () => { const d = L.DomUtil.create("div", "tabctl leaflet-control"); pinta = panel(d, sin, est, poner, id => { Object.assign(capas[id].subs, est.subs[id]); capas[id].pintar(); }); return d; };

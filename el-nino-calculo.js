@@ -78,8 +78,8 @@ function evento(m, e){ const I = []; for (let i = e.i; i <= e.j; i++) I.push(i);
 
 // --- puesto: cada dato se cambia por su posición entre los 47 municipios (0 = el menos expuesto, 100 = el más) y se promedia
 const CRIT = {
-  seca:{n:"Cuánto se seca con El Niño", d:"menos lluvia, menos humedad en el suelo y máximas más altas en los El Niño pasados", f:[m => -m.efe.todo.lluvia, m => -m.efe.todo.hs, m => m.efe.todo.tx]},
-  verano:{n:"Qué tan seca es su época seca normal", d:"lluvia normal de junio a agosto: donde llueve poco hay menos reserva", f:[m => -(m.clim[5] + m.clim[6] + m.clim[7])]},
+  seca:{n:"Grado de sequía con El Niño", d:"menos lluvia, menos humedad en el suelo y temperaturas máximas más altas en los eventos anteriores de El Niño", f:[m => -m.efe.todo.lluvia, m => -m.efe.todo.hs, m => m.efe.todo.tx]},
+  verano:{n:"Severidad de su temporada seca normal", d:"lluvia normal de junio a agosto: donde llueve menos hay menos reserva de agua", f:[m => -(m.clim[5] + m.clim[6] + m.clim[7])]},
   agro:{n:"Cuánto depende del campo", d:"hectáreas sembradas y cabezas de ganado por cada km² del municipio", f:[m => m.ha / m.km2, m => (m.res || 0) / m.km2]}};
 function posicion(f){ const v = nombres.map(q => f(M[q])); return v.map(x => 100 * (v.filter(y => y < x).length + (v.filter(y => y === x).length - 1) / 2) / (v.length - 1)); }
 function puestos(activos){ const P = {}; for (const k in CRIT) { const Z = CRIT[k].f.map(posicion); P[k] = nombres.map((_, i) => prom(Z.map(z => z[i]))); }
