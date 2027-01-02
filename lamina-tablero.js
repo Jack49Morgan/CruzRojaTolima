@@ -207,7 +207,7 @@ const LaminaTablero = (() => {
     const muestraTodo = () => { for (const [e, d] of ocultos.splice(0).reverse()) e.style.display = d; };
     const ALTAS = ".leaflet-marker-pane,.leaflet-shadow-pane,.leaflet-tooltip-pane", mp = map.getPane("mapPane");
     const foto = async (s, altas) => { esconde(); if (altas) { const f = el.getBoundingClientRect(); for (const q of $$(".leaflet-marker-pane>*", mp)) { const a = q.getBoundingClientRect(); if (a.width && (a.left < f.left || a.top < f.top || a.right > f.right || a.bottom > f.bottom)) { ocultos.push([q, q.style.display]); q.style.display = "none"; } } }      // sin símbolos cortados en el borde
-      try { const im = await MapExport.render(el, 2 * s, e => e.parentElement === el ? e !== mp : e.parentElement === mp ? e.matches(".leaflet-popup-pane") || e.matches(ALTAS) !== altas : false, "transparent"); R.falta += im._stats.tilesMissing;
+      try { const im = await MapExport.render(el, 2 * s, e => e.parentElement === el ? e !== mp : e.parentElement === mp ? e.matches(".leaflet-popup-pane,.leaflet-miubi-pane") || e.matches(ALTAS) !== altas : false, "transparent"); R.falta += im._stats.tilesMissing;
         if (altas) R.cajas = $$(".leaflet-marker-pane>*", mp).map(q => q.getBoundingClientRect()).filter(q => q.width).map(q => { const f = el.getBoundingClientRect(); return [q.left - f.left, q.top - f.top, q.width, q.height]; });
         const z = map.getZoom(), p0 = map.project(map.containerPointToLatLng([0, 0]), 0); return {im, x:p0.x, y:p0.y, e:s * 2 ** z, pp:s, w:im.width / 2, h:im.height / 2}; } finally { muestraTodo(); } };
     try {
