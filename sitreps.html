@@ -46,6 +46,7 @@ input:not([type=checkbox],[type=radio],[type=file]),select,textarea{width:100%;b
 .it{background:var(--f);padding:8px 12px 13px;display:grid;gap:9px;margin-bottom:8px}.it .it{background:#fff}.itb{display:flex;align-items:center;gap:2px}.itb b{flex:1;color:var(--n)}.q{border:0;background:none;color:var(--n);min-width:32px;min-height:32px;border-radius:4px}.q:hover{background:#0a1f4a14}.q:disabled{opacity:.25}
 .fo{display:grid;gap:9px}.fo img{max-width:100%;max-height:210px;border:1px solid var(--linea);justify-self:start}.fo select{width:auto}.cols{display:flex;gap:8px}.cols label{position:relative;cursor:pointer}.cols input{position:absolute;opacity:0;width:28px;height:28px;margin:0}.cols i{display:block;width:28px;height:28px}.cols input:checked+i{outline:3px solid var(--n);outline-offset:2px}.cols input:focus-visible+i{outline:3px solid #2f7de1;outline-offset:2px}
 .tb{overflow-x:auto}.tb table{border-collapse:collapse;width:100%}.tb td{padding:0 3px 4px 0}.tb input{min-width:84px;padding:6px 7px}.tb tr:first-child input{font-weight:700;background:var(--f)}.avr{background:#fff4dc;padding:9px 12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}.b.sat{border-color:var(--n)}.fin{border-top:1px solid var(--linea);padding-top:12px}.final{margin-top:18px;justify-content:space-between}
+#dlg.quita [type=submit]{background:#c4101a;border-color:#c4101a;color:#fff}#dlg.quita .cu p{margin:0 0 10px}
 .fijo{background:#fff4dc;border-left:5px solid var(--a);padding:11px 14px 13px;margin-bottom:14px}.fijo p{margin:0 0 9px}
 body.lee #mods :is(.mc,.sw) :is(input,select,textarea){pointer-events:none}body.lee #mods :is(.mc,.sw),body.lee #mods .mc *{cursor:not-allowed}body.lee #mods .mc :is(input,select,textarea){background:#eef0f5;color:#55607a}body.lee #mods :is(.sw,.ch,.cols){opacity:.5}
 body.lee #mods .mc :is(.b,.q,.fm),body.lee .final .b:not(.siempre){display:none}
@@ -80,7 +81,7 @@ dialog{border:0;padding:0;color:var(--tx);width:min(620px,calc(100vw - 20px));ma
 <script src="fecha-dmy.js?v=1"></script>
 <script src="mapadd.js?v=5"></script>
 <script src="sitrep-doc.js?v=1"></script>
-<script src="sitreps.js?v=3"></script>
+<script src="sitreps.js?v=4"></script>
 <script>new ResizeObserver(([e]) => document.documentElement.style.setProperty("--alto", e.target.offsetHeight + "px")).observe(document.querySelector(".top"));</script>
 </body>
 </html>
