@@ -67,6 +67,8 @@ tr.g td{padding:2px 0 12px;border-bottom:1px solid var(--line);text-align:left}
 .dias{position:absolute;left:8px;right:8px;bottom:0;height:14px;font-size:11.5px;color:var(--muted)}.dias span{position:absolute;transform:translateX(-50%);white-space:nowrap}
 #carga{position:absolute;z-index:5;left:50%;bottom:14px;transform:translateX(-50%);background:#17221fee;color:#fff;border-radius:9px;padding:7px 13px;font-size:13.5px;max-width:92%;text-align:center}
 dialog{border:0;border-radius:14px;padding:18px 20px;width:min(480px,calc(100vw - 24px));color:var(--fg)}dialog::backdrop{background:#0008}dialog h2{margin:0 0 10px;font-size:18px}dialog label{display:block;font-weight:600;margin:10px 0 3px}dialog select,dialog input[type=text]{width:100%}.dos{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pie{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.chips .b{padding:4px 10px;font-size:13px}
+/* the link to share (?solo=1, mapas/situacion/): one situation, read only */
+.solo header a,.solo #cual,.solo #imp,.solo #nueva,.solo #bcomp{display:none!important}.solo #estaes{font-size:15px;min-width:0}#comp p{margin:0 0 10px}#comp a{text-decoration:none;color:inherit}#comp .pie{flex-wrap:wrap}
 /* before and after (antes-despues.js) */
 #ad{display:none}.fuera #ad{display:flex;flex:1;min-height:0}.fuera .cuerpo,.fuera #imp,.fuera #resumir,.fuera .elige .de{display:none}
 .ad-vista{flex:1;min-width:0;display:flex;flex-direction:column}.ad-barra{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line)}.ad-grupo{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.ad-grupo:empty{display:none}.ad-grupo span{font-size:13px;color:var(--muted)}.ad-barra .b[aria-pressed=true]{background:var(--navy);border-color:var(--navy);color:#fff}#ad-full{margin-left:auto}
@@ -75,7 +77,7 @@ dialog{border:0;border-radius:14px;padding:18px 20px;width:min(480px,calc(100vw 
 .ad-bola{position:absolute;left:2px;top:50%;width:44px;height:44px;margin-top:-22px;border-radius:50%;background:#fff;color:var(--navy);box-shadow:0 1px 6px #0008;display:grid;place-items:center;font-size:15px;letter-spacing:-1px;user-select:none}
 .ad-t{position:absolute;top:10px;background:#fffffff0;color:var(--navy);border-radius:7px;padding:4px 9px;font-size:13px;line-height:1.2;white-space:nowrap;pointer-events:none;user-select:none;box-shadow:0 1px 4px #0005}.ad-t i{font-style:normal;display:block;color:var(--fg)}.ad-t:first-child{right:30px;text-align:right}.ad-t:last-child{left:30px}
 #ad-aviso{position:absolute;z-index:4;left:50%;bottom:34px;transform:translateX(-50%);background:#17221fee;color:#fff;border-radius:9px;padding:7px 13px;font-size:13.5px;max-width:92%;text-align:center}
-.ad-datos{width:400px;flex:none;overflow:auto;background:var(--panel);border-left:1px solid var(--line);padding:14px 16px 40px}.ad-datos h2{font-size:19px;line-height:1.25;margin:0}.ad-datos h3{font-size:15px;color:var(--navy);margin:20px 0 5px}.ad-datos p{margin:7px 0}.ad-datos td .sub{display:block}.ad-datos summary{cursor:pointer;color:var(--navy);font-weight:600;padding:5px 0}.ad-graf{position:relative;height:210px}
+.ad-ban{width:21px;height:14px;margin-right:6px;vertical-align:-2px;border-radius:2px;box-shadow:0 0 0 1px #0003}.ad-datos{width:320px;flex:none;overflow:auto;background:var(--panel);border-left:1px solid var(--line);padding:14px 16px 40px}.ad-datos h2{font-size:19px;line-height:1.25;margin:0}.ad-datos h3{font-size:15px;color:var(--navy);margin:20px 0 5px}.ad-datos p{margin:7px 0}.ad-datos td .sub{display:block}.ad-datos summary{cursor:pointer;color:var(--navy);font-weight:600;padding:5px 0}.ad-datos>details{border-top:1px solid var(--line)}.ad-datos>details>summary{padding:10px 0}.ad-datos>p.sub{margin-bottom:12px}.ad-graf{position:relative;height:210px}
 #ad.llena{position:fixed;inset:0;z-index:50;background:#fff}#ad.llena .ad-datos{display:none}#ad.llena .ad-barra{padding-top:max(8px,env(safe-area-inset-top))}
 textarea{width:100%;min-height:170px;resize:vertical}
 #impreso{display:none}
@@ -92,7 +94,7 @@ textarea{width:100%;min-height:170px;resize:vertical}
 </head>
 <body>
 <header><a href="index.html">← Tablero</a><h1>🌎 Situación Colombia / América Latina</h1></header>
-<div class="elige"><select id="cual" aria-label="Situación"></select><button type="button" class="b p" id="imp">📥 Importar datos</button><button type="button" class="b" id="nueva">＋ Otra situación</button><button type="button" class="b" id="resumir">📄 Una página</button><span class="de" id="leido"></span></div>
+<div class="elige"><b id="estaes" hidden></b><select id="cual" aria-label="Situación"></select><button type="button" class="b p" id="imp">📥 Importar datos</button><button type="button" class="b" id="nueva">＋ Otra situación</button><button type="button" class="b" id="resumir">📄 Una página</button><button type="button" class="b" id="bcomp">🔗 Compartir</button><span class="de" id="leido"></span></div>
 <div class="cuerpo">
   <div class="mapcol">
     <div class="mapwrap"><div id="map"></div><details id="capas" open><summary>Capas del mapa</summary><div id="lista"></div></details><div id="dock"></div><div id="lbase"></div>
@@ -109,6 +111,8 @@ textarea{width:100%;min-height:170px;resize:vertical}
   <label for="ftit">Nombre (opcional)</label><input type="text" id="ftit" maxlength="90" placeholder="p. ej. Deslizamientos en Cauca">
   <p class="mal" id="ferr" hidden></p>
   <div class="pie"><button type="button" class="b" id="fno">Cancelar</button><button type="submit" class="b p">Ver la situación</button></div></form></dialog>
+<dialog id="comp" aria-labelledby="compT"><h2 id="compT">Compartir esta situación</h2><p>Quien abra el enlace verá solo <b id="compq"></b>, sin el tablero. No requiere cuenta y no permite modificar nada. Sus notas no se incluyen.</p>
+  <input type="text" readonly aria-label="Enlace"><div class="pie"><button type="button" class="b" data-a="cerrar">Cerrar</button><a class="b" target="_blank" rel="noopener">Abrir</a><button type="button" class="b" data-a="enviar">Enviar…</button><button type="button" class="b p" data-a="copiar">Copiar enlace</button></div></dialog>
 <dialog id="dimp" aria-labelledby="dimpt"><div class="ih"><h2 id="dimpt">Importar datos<button type="button" id="icer" aria-label="Cerrar">✕</button></h2>
   <label for="imun" style="margin-top:0">Municipio</label><select id="imun"></select>
   <input type="search" id="ibus" aria-label="Buscar una fuente de datos" placeholder="Buscar: estaciones, Sentinel, incendio…" autocomplete="off"></div><div id="ires"></div></dialog>
@@ -121,7 +125,7 @@ textarea{width:100%;min-height:170px;resize:vertical}
 <script src="vendor/chart.js-4.4.1/chart.umd.min.js"></script>
 <script src="situacion-importar.js?v=1"></script>
 <script src="memoria3d.js?v=1"></script>
-<script src="antes-despues.js?v=1"></script>
-<script src="situacion.js?v=5"></script>
+<script src="antes-despues.js?v=2"></script>
+<script src="situacion.js?v=6"></script>
 </body>
 </html>
