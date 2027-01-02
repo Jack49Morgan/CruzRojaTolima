@@ -181,15 +181,16 @@ const MapAdd = (() => {
   const Q = 1e5, q = v => Math.round(v * Q);
   const packPath = (pts, tol) => { const s = dp(pts, tol), o = []; let y = 0, x = 0; for (const [la, lo] of s) { const Y = q(la), X = q(lo); if (o.length && Y === y && X === x) continue; o.push(Y - y, X - x); y = Y; x = X; } return o; };
   const unpackPath = a => { const o = []; let y = 0, x = 0; for (let i = 0; i + 1 < a.length; i += 2) { y += a[i]; x += a[i + 1]; o.push([y / Q, x / Q]); } return o; };
+  // k: a point that is only a text ("t") or a line that ends in an arrow ("f"); older readers show them as a point and a line
   const T = {p:0, l:1, a:2}, TI = ["p", "l", "a"];
   function packFeature(f, tol){
     const g = f.t === "p" ? [q(f.g[0]), q(f.g[1])] : f.t === "l" ? f.g.map(l => packPath(l, tol)).filter(l => l.length > 2)
       : f.g.map(p => p.map(r => packPath(r, tol)).filter(r => r.length > 4)).filter(p => p.length);
-    const o = [T[f.t], f.n || "", g]; if (f.c || f.w != null || f.o != null) o.push(f.c || "", f.w ?? "", f.o ?? ""); return o;
+    const o = [T[f.t], f.n || "", g]; if (f.c || f.w != null || f.o != null || f.k) o.push(f.c || "", f.w ?? "", f.o ?? ""); if (f.k) o.push(f.k); return o;
   }
   function unpackFeature(a){
     const t = TI[a[0]], g = t === "p" ? [a[2][0] / Q, a[2][1] / Q] : t === "l" ? a[2].map(unpackPath) : a[2].map(p => p.map(unpackPath));
-    const f = {t, n:a[1] || "", g}; if (a[3]) f.c = a[3]; if (a[4] !== "" && a[4] != null) f.w = +a[4]; if (a[5] !== "" && a[5] != null) f.o = +a[5]; return f;
+    const f = {t, n:a[1] || "", g}; if (a[3]) f.c = a[3]; if (a[4] !== "" && a[4] != null) f.w = +a[4]; if (a[5] !== "" && a[5] != null) f.o = +a[5]; if (a[6] === "t" && t === "p" || a[6] === "f" && t === "l") f.k = a[6]; return f;
   }
   // groups: [{n, s:{c, w, o}, lb, f:[features]}] → compact arrays; tol in degrees (imports are simplified, drawn shapes are not)
   const pack = (groups, tol = 0) => groups.map(gr => [gr.n, [gr.s.c, gr.s.w, gr.s.o], gr.lb ? 1 : 0, gr.f.map(f => packFeature(f, gr.drawn ? 0 : tol)), gr.drawn ? 1 : 0]);
