@@ -85,14 +85,14 @@ end $$;
 
 -- Páginas y capas EN PRUEBA (24-12-2026): simulacion, aguas, nino, machin, sismos, ubicar, pronosticos, calor, vivo, ortofotos;
 -- desde el 25-12-2026 también lluvia (Visor de lluvia 3D) y desde el 27-12-2026 datos (Visualización de datos) y situacion (Situación Colombia / América Latina);
--- desde el 02-01-2027 taller (Cómo se hacen las gráficas, antes incluida en datos) y empleo (pestaña Empleo de Convocatorias, antes incluida en convocatorias).
+-- desde el 02-01-2027 taller (Cómo se hacen las gráficas, antes incluida en datos) y empleo (pestaña Empleo de Convocatorias, antes incluida en convocatorias) y sitreps (reportes de situación).
 -- No se llena ninguna lista: las ve solo el administrador principal (public.permisos_admin) hasta que se le den a una cuenta.
 
 -- La lista está SOLO aquí: la usa permisos_cambiar, y permisos.html la lee para avisar si falta volver a ejecutar este archivo.
 create or replace function public.permisos_en_prueba() returns text[]
 language sql immutable set search_path = public as $$
   select array['simulacion', 'aguas', 'nino', 'machin', 'sismos', 'ubicar', 'pronosticos', 'calor', 'vivo', 'ortofotos',
-               'lluvia', 'situacion', 'datos', 'taller', 'empleo'];
+               'lluvia', 'situacion', 'datos', 'taller', 'empleo', 'sitreps'];
 $$;
 revoke all on function public.permisos_en_prueba() from public, anon;
 grant execute on function public.permisos_en_prueba() to authenticated;
