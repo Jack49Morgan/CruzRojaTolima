@@ -767,8 +767,8 @@ body.sprint #shbar{display:flex} #shbar b{margin-right:auto} #shbar .btn[aria-pr
       <div class="mg solo"><div class="mgp"><a data-d="Voluntarios: lluvia, incendio, accidente" class="btn" id="repbtn" href="reportar.html" hidden><span class="em">📍 </span>Reportar</a></div></div>
       <div class="mg"><button type="button" class="mgt" aria-expanded="false">Operación</button><div class="mgp">
         <a data-d="Reportes de situación por emergencia, con mapas y PDF" class="btn" id="sitrepbtn" href="sitreps.html" hidden title="En prueba: se da en 🔑 Permisos">📄 Sitreps</a>
-        <a data-d="Mapa y plan de un operativo" class="btn" id="planbtn" href="operativo.html" hidden title="En prueba: solo administradores">🧭 Planificación</a>
-        <a data-d="Focos de calor y perímetros" class="btn" id="incmonbtn" href="incendios.html" hidden title="Monitoreo de incendios con focos NASA FIRMS (en prueba: solo administradores)">🔥 Incendios</a>
+        <a data-d="Mapa y plan de un operativo" class="btn" id="planbtn" href="operativo.html" hidden title="Se da en 🔑 Permisos">🧭 Planificación</a>
+        <a data-d="Focos de calor y perímetros" class="btn" id="incmonbtn" href="incendios.html" hidden title="Monitoreo de incendios con focos NASA FIRMS (se da en 🔑 Permisos)">🔥 Incendios</a>
         <a data-d="Localizar una emergencia observada a distancia" class="btn" id="fuegobtn" href="ubicar-fuego.html?v=11" hidden title="Localizar un incendio, deslizamiento u otra emergencia observada a distancia, por su línea de visión (en prueba: se da en 🔑 Permisos)">🔭 Ubicar a distancia</a>
         <button data-d="Ubicación, predeberes e informes" class="btn" id="vehbtn" type="button" aria-haspopup="dialog" hidden>🚑 Vehículos</button>
         <button data-d="Panel del conductor" class="btn" id="mivehbtn" type="button" hidden>🚑 Mi vehículo</button>
@@ -1039,7 +1039,7 @@ const fmtPeople = n => n == null ? "sin dato" : n < 10 ? "menos de 10" : "~" + (
   </form>
 </dialog>
 <script src="vendor/supabase-2.118.0.min.js"></script>
-<script src="incstore.js?v=53"></script>
+<script src="incstore.js?v=54"></script>
 <script src="situaciones-evento.js?v=1"></script>
 <script src="sgc-sismos.js?v=1"></script>
 <script src="relieve.js?v=4"></script>
@@ -1049,7 +1049,7 @@ const fmtPeople = n => n == null ? "sin dato" : n < 10 ? "menos de 10" : "~" + (
 <script src="mapexport.js?v=rot1"></script>
 <script src="mapadd.js?v=5"></script>
 <script src="alertas.js?v=4" defer></script>
-<script src="enviar-alerta.js?v=4" defer></script>
+<script src="enviar-alerta.js?v=5" defer></script>
 <script src="informe-vehiculos.js?v=2"></script>
 <script src="ubicaciones.js?v=29"></script>
 <script src="reportar-tipos.js?v=1"></script>
@@ -1148,6 +1148,7 @@ function initIncidents(map, ctrl){
   // login form, opened from the header "🔐 Ingresar" button or the one in the Eventos panel
   function abrirLogin(){ loginBox.hidden = false;
     incLoginBox(loginBox, rr, "Inicie sesión con su cuenta del equipo para registrar emergencias y publicar actualizaciones.");
+    const vb = document.createElement("div"); loginBox.append(vb); incVoluntarioBox(vb, () => { loginBox.hidden = true; rr(); });
     pane.scrollIntoView({behavior:"smooth", block:"start"});
     setTimeout(() => loginBox.querySelector("input[type=email]")?.focus({preventScroll:true}), 350); }
   document.getElementById("loginbtn")?.addEventListener("click", abrirLogin);
@@ -1157,7 +1158,7 @@ function initIncidents(map, ctrl){
     who.hidden = !IncStore.user();
     document.querySelectorAll(".pracleg").forEach(e => e.hidden = !IncStore.user());
     // only signed-in team members get "Registrar evento" (and the update box / edit buttons, which need a login to work)
-    const canEdit = !IncStore.remote || !!IncStore.user();
+    const canEdit = !IncStore.remote || !!IncStore.user() && await IncStore.puede("emergencias"), alertar = canEdit && await IncStore.puede("alertas");   // 🔑 Permisos
     document.querySelectorAll("[data-newinc]").forEach(b => b.hidden = !canEdit);
     // Excel export: team members only (the public view has no names or e-mails to give out anyway)
     const xb = document.getElementById("incexport"); xb.hidden = !canEdit || typeof IncExport === "undefined";
@@ -1168,7 +1169,10 @@ function initIncidents(map, ctrl){
       document.getElementById("incname").onclick = () => incAskHandle(rr); }
     else if (IncStore.remote) { who.hidden = false;
       who.innerHTML = `Vista pública de solo lectura · <button type="button" class="btn sm redbtn" id="incin">🔐 Ingresar (equipo)</button>`;
-      document.getElementById("incin").onclick = abrirLogin; }
+      document.getElementById("incin").onclick = abrirLogin;
+      // volunteer signed in with their number: the menu shows the pages given to them in 🔑 Permisos
+      const v = await IncStore.voluntario(); if (v && !IncStore.user() && !document.getElementById("incvolout")) { who.insertAdjacentHTML("afterbegin", `Voluntario: <b>${escI(v.nombre)}</b> <button type="button" id="incvolout">Salir</button> · `);
+        document.getElementById("incvolout").onclick = () => IncStore.salirVoluntario(); } }
     const lb = document.getElementById("loginbtn"); if (lb) lb.hidden = !IncStore.remote || !!IncStore.user();
     // events saved only in this browser (before the shared server was connected): offer to upload them.
     // Runs on the side so it can never hold up the list.
@@ -1248,7 +1252,7 @@ function initIncidents(map, ctrl){
             <label class="btn" title="Agregar fotos o videos">📷 Foto/Video<input type="file" name="f" multiple hidden accept="image/*,video/*"></label>
             <span class="qm" role="status"></span></div>
         </form>` : ""}
-          ${IncStore.remote && IncStore.user() && window.SATAlert && !inc.practica ? `<button type="button" class="btn" data-alert="${escI(inc.id)}" title="Avisar a todos los celulares suscritos">📣 Enviar como alerta</button>` : ""}
+          ${IncStore.remote && IncStore.user() && alertar && window.SATAlert && !inc.practica ? `<button type="button" class="btn" data-alert="${escI(inc.id)}" title="Avisar a todos los celulares suscritos">📣 Enviar como alerta</button>` : ""}
         </div>
         <div class="incbtns"><button type="button" class="btn sm redbtn" data-edit="${escI(inc.id)}" title="${canEdit ? "Seguimiento, actualizaciones y datos de la emergencia" : "Seguimiento de la emergencia (solo lectura)"}">Abrir</button>
           ${canEdit ? `<button type="button" class="btn sm" data-sitnueva="${escI(inc.id)}" title="Registrar una situación que resulta de esta emergencia: árbol caído, vía obstruida, corte de energía…">＋ Situación</button>` : ""}
@@ -3768,8 +3772,8 @@ function shareBuilder(){
   IncStore.ready().then(show, () => {}); IncStore.onAuth(show);
   const ctb = document.getElementById("compbtn"), showComp = () => { ctb.hidden = !IncStore.user(); }; IncStore.ready().then(showComp, () => {}); IncStore.onAuth(showComp);
   ctb.onclick = () => SinLogos.compartir({titulo:"Compartir el tablero", texto:"El enlace abre el tablero público, con los datos del momento. No requiere cuenta. La versión sin logos no incluye el menú ni las páginas del equipo.", con:"./", sin:"mapas/tablero/ver/"});
-  // Planificación de operativo: in trial, administrators only (operativo.html checks again)
-  const pb = document.getElementById("planbtn"), showPlan = () => IncStore.esAdmin().then(a => { pb.hidden = !a; const ib = document.getElementById("incmonbtn"); if (ib) ib.hidden = !a; }, () => {});
+  // Planificación de operativo and Incendios: each has its own switch in 🔑 Permisos (operativo.html checks again)
+  const pb = document.getElementById("planbtn"), ib = document.getElementById("incmonbtn"), showPlan = () => { IncStore.puede("planificacion").then(a => { pb.hidden = !a; }, () => {}); IncStore.puede("incendios").then(a => { if (ib) ib.hidden = !a; }, () => {}); };
   if (pb) { IncStore.ready().then(showPlan, () => {}); IncStore.onAuth(showPlan); }
   // Análisis espacial: in trial, only accounts in public.analistas (supabase/analisis.sql; analisis.html checks again)
   const ab = document.getElementById("anbtn"), showAn = () => { if (!IncStore.remote || !IncStore.user()) { ab.hidden = true; return; }
@@ -3792,7 +3796,7 @@ function shareBuilder(){
   // Pages in trial: only the main administrator, and the accounts given each page in 🔑 Permisos (IncStore.puede; each page checks again)
   const EN_PRUEBA = {sitrepbtn:"sitreps", fuegobtn:"ubicar", simbtn:"simulacion", ninobtn:"nino", sis3dbtn:"sismos", machbtn:"machin", aguasbtn:"aguas", pronbtn:"pronosticos", lluviabtn:"lluvia", sitbtn:"situacion", datosbtn:"datos", tallerbtn:"taller", calurbtn:"calor", vivobtn:"vivo"};
   const showPrueba = () => { for (const [id, p] of Object.entries(EN_PRUEBA)) { const b = document.getElementById(id); if (!b) continue;
-    if (!IncStore.user()) b.hidden = true; else IncStore.puede(p).then(v => { b.hidden = !v; }, () => { b.hidden = true; }); } };
+    IncStore.puede(p).then(v => { b.hidden = !v; }, () => { b.hidden = true; }); } };
   IncStore.ready().then(showPrueba, () => {}); IncStore.onAuth(showPrueba);
   const dlg = document.createElement("dialog"); dlg.id = "mapdlg"; dlg.setAttribute("aria-labelledby", "mdl_t");
   document.body.appendChild(dlg);
@@ -5466,7 +5470,7 @@ function initLluvia3D(map, capa){
   let aviso = "";
   const abre = vuelta => { if (!vuelta) aviso = "";
       Lluvia3D.open({map, vuelta, capas:capas(), goes:GOESCTL, estaciones:() => stations.filter(s => !s.vec && !lluviaDudosa(s)).map(s => MOM.t != null ? {...s, rain:s.today, ventana:`las 24 h hasta las ${horaCO(MOM.t)} (hora de la imagen GOES)`} : s), colorMm:v => rbin(v).color, mun:TOLIMA_GEO.mun, pob:n => MUNPOP[n]?.[2],
-        satinfo:() => [aviso, txt("satinfo")].filter(Boolean).join(" · "), idfinfo:() => txt("idfinfo"), visor:() => IncStore.user() ? IncStore.puede("lluvia") : false}); };
+        satinfo:() => [aviso, txt("satinfo")].filter(Boolean).join(" · "), idfinfo:() => txt("idfinfo"), visor:() => IncStore.puede("lluvia")}); };
   const ctl = L.control({position:"topleft"});
   ctl.onAdd = () => {
     const d = L.DomUtil.create("div", "leaflet-bar l3d"), a = L.DomUtil.create("a", "", d);
@@ -5765,7 +5769,7 @@ function renderMap(){
       const isL = buildImgSatLayer(), isLab = `Imágenes de emergencia (Vantor, Planet) ${infoBtn("imgsat", "imágenes satelitales de emergencia")}`;
       isL._shId = "imgsat"; groupOf.set(L.stamp(isL), "Imágenes satelitales"); let isOn = false;
       const jackBases = BASEMAPS.filter(b => b.jack);
-      const jkSync = async () => { const j = !!IncStore.user() && await IncStore.puede("ortofotos").catch(() => false);
+      const jkSync = async () => { const j = await IncStore.puede("ortofotos").catch(() => false);
         if (j === isOn) return; JACK = j; isOn = j;
         if (j) { for (const b of jackBases) ctrl.addBaseLayer(b.layer, b.name); ctrl.addOverlay(isL, isLab); }
         else { const back = jackBases.some(b => b.id === CUR_BASE);

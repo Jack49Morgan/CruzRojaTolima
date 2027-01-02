@@ -428,12 +428,10 @@ const OpStore = (() => {
       const {error} = await sb().from("operativos").select("id").limit(1);
       return modo = error ? "local" : "nube";
     },
-    puede: async () => {   // may this account plan? (for now: administrators only)
+    puede: async (incendios = false) => {   // 🔑 Permisos: 🧭 Planificación and 🔥 Incendios have a switch each
       if (!IncStore.remote) return false;
       if (!IncStore.user()) return false;
-      const {data, error} = await sb().rpc("puede_planificar");
-      if (!error) return !!data;
-      return IncStore.esAdmin();   // the SQL has not been run yet
+      return IncStore.puede(incendios ? "incendios" : "planificacion");
     },
     list: async () => (await S.modo()) === "nube" ? ok(await sb().from("operativos").select("id,titulo,incidente_id,creado,actualizado,datos->info,datos->capas,datos->monitoreo,datos->simulacro").order("actualizado", {ascending:false})) : local.list(),
     // drone flights of every plan (to bring one into another plan): [{id, titulo, vuelos}]
