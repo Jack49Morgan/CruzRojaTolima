@@ -10,7 +10,7 @@
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <script src="sinlogos.js?v=1"></script>
-<script src="acceso.js?v=4" data-pagina="lluvia" data-nombre="🌧️ Visor de lluvia 3D"></script>
+<script src="acceso.js?v=5" data-pagina="lluvia" data-nombre="🌧️ Visor de lluvia 3D"></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@500;600;700&display=swap">
 <link rel="stylesheet" href="vendor/maplibre-gl-5.24.1/maplibre-gl.css">
 <!-- 🌧️ Visor de lluvia 3D (Jack 2026-12-25): the rain of the last 24 hours and the forecast, in 2D and 3D. Code, layers and texts: visor-lluvia.js -->
@@ -30,14 +30,14 @@ aside{background:var(--panel);overflow:auto;flex:none;overscroll-behavior:contai
 .mapcol{flex:1;min-width:0;display:flex;flex-direction:column}
 .mapwrap{position:relative;flex:1;min-height:0;overflow:hidden;background:#dde5ea}#map{position:absolute;inset:0}
 #izq .seg{display:flex;margin-bottom:10px}#izq .seg button{flex:1;padding:8px 4px}
-.g{border-top:1px solid var(--line);padding:9px 0 5px}.g:first-of-type{border-top:0}
-.g>h2,.g>summary{font-size:13px;font-weight:700;color:var(--navy);margin:0 0 4px}.g>summary{cursor:pointer}
+.g{border-top:1px solid var(--line);padding:12px 0 8px}.g:first-of-type{border-top:0}
+.g>h2,.g>summary{font-size:14px;font-weight:600;color:var(--navy);margin:0 0 4px}.g>summary{cursor:pointer}
 .c{padding:3px 0}.c>.f{display:flex;gap:8px;align-items:flex-start}.c label{display:flex;gap:8px;align-items:flex-start;flex:1;cursor:pointer;line-height:1.3;padding:2px 0}
 .c input[type=checkbox]{width:17px;height:17px;margin:1px 0 0;accent-color:var(--navy);flex:none}
-.info{flex:none;width:21px;height:21px;border-radius:50%;border:1.5px solid var(--navy);background:#fff;color:var(--navy);font:italic 700 13px/1 Georgia,serif;padding:0;position:relative}.info::after{content:"";position:absolute;inset:-7px}
-.c .m{margin:3px 0 5px 25px;font-size:12.5px;color:var(--muted)}.c.no label{color:var(--muted);cursor:default}
+.info{flex:none;width:21px;height:21px;border-radius:50%;border:1px solid #8fa0bb;background:#fff;color:var(--navy);font:600 13px/1 var(--sans);padding:0;position:relative}.info::after{content:"";position:absolute;inset:-7px}
+.c .m{margin:3px 0 5px 25px;font-size:13px;color:var(--muted)}.c.no label{color:var(--muted);cursor:default}
 .ley{display:flex;flex-wrap:wrap;gap:2px 9px;color:var(--fg)}.ley span{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}.ley i{width:16px;height:11px;border-radius:3px;border:1px solid #0003;flex:none}
-.ord{background:none;border:0;padding:6px 0;margin:0;font:inherit;color:inherit;white-space:nowrap}.ord[aria-pressed=true]{color:var(--navy);font-weight:700}
+.ord{background:none;border:0;padding:6px 0;margin:0;font:inherit;color:inherit;white-space:nowrap}.ord[aria-pressed=true]{color:var(--navy);font-weight:600}
 .op{display:grid;grid-template-columns:70px 1fr;gap:5px 8px;align-items:center;margin:5px 0}.op input,.op select{width:100%;min-width:0;margin:0;accent-color:var(--navy)}
 select{border:1px solid #b9c2bf;border-radius:7px;background:#fff;padding:4px 6px}
 .mal{color:#9a3d00;font-weight:600}
@@ -45,26 +45,31 @@ select{border:1px solid #b9c2bf;border-radius:7px;background:#fff;padding:4px 6p
 .barra .f1{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
 .b{border:1px solid #b9c2bf;background:#fff;border-radius:8px;padding:6px 10px;font-weight:600;white-space:nowrap}.b.p{background:var(--navy);border-color:var(--navy);color:#fff;min-width:112px}
 .b:disabled{opacity:.5;cursor:default}
-#cuando{font:600 21px/1.15 var(--cond);font-variant-numeric:tabular-nums;color:var(--navy);margin-right:auto;min-width:168px}#cuando small{display:block;font:12.5px/1.3 var(--sans);color:var(--muted)}
+#cuando{font:600 21px/1.15 var(--cond);font-variant-numeric:tabular-nums;color:var(--navy);margin-right:auto;min-width:168px}#cuando small{display:block;font:13px/1.3 var(--sans);color:var(--muted)}
 .tl{position:relative;padding-bottom:17px;margin-top:5px}.tl input{width:100%;margin:0;accent-color:var(--navy);height:22px}
-.tl .ms{position:absolute;left:8px;right:8px;bottom:0;height:15px;font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums}.tl .ms span{position:absolute;transform:translateX(-50%);white-space:nowrap}
-.flota{position:absolute;z-index:4;display:flex;gap:6px;flex-wrap:wrap;left:10px;top:10px;right:60px}
-.flota .b{box-shadow:0 1px 5px #0003;font-size:13px;padding:7px 10px}.flota .b[aria-pressed=true]{background:var(--navy);color:#fff;border-color:var(--navy)}.flota select{box-shadow:0 1px 5px #0003;font-weight:600;font-size:13px;padding:7px 8px}
-#aviso{position:absolute;z-index:4;left:10px;bottom:10px;background:#fffffff2;color:#17221f;box-shadow:0 1px 6px #0003;border-radius:9px;padding:6px 10px;font-size:12.5px;line-height:1.35;max-width:calc(100% - 130px);width:max-content;}
+.tl .ms{position:absolute;left:8px;right:8px;bottom:0;height:15px;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}.tl .ms span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+/* Buttons over the map, January 2027: four groups instead of eleven loose buttons, one family of line icons. Checklist: unslop by heydamir, CC BY 4.0 */
+.flota{position:absolute;z-index:4;display:flex;gap:8px;flex-wrap:wrap;left:12px;top:12px;right:60px;pointer-events:none}
+.gb{display:flex;flex-wrap:wrap;gap:1px;background:var(--line);border-radius:8px;overflow:hidden;box-shadow:0 1px 4px #0003;pointer-events:auto}
+.flota .gb>*{flex:1 0 auto;border:0;border-radius:0;box-shadow:none;height:34px;font-size:13px;font-weight:500;padding:0 9px;background:#fff}.gb .b:hover,.gb .plb:hover{background:#eef2f7}.gb .b[aria-pressed=true]{background:var(--navy);color:#fff}
+.gb #quitar{flex:none}.gb #quitar::before{margin:0}.gb :focus-visible{outline-offset:-3px}.gb .b::before{color:var(--navy)}.gb .b[aria-pressed=true]::before{color:#fff}
+.b[data-ic]::before{content:"";display:inline-block;width:16px;height:16px;margin:0 6px 0 0;vertical-align:-3px;background:currentColor;-webkit-mask:var(--ic) center/contain no-repeat;mask:var(--ic) center/contain no-repeat}[data-ic=punto]{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 21s7-6.2 7-11.5a7 7 0 0 0-14 0C5 14.8 12 21 12 21z'/%3E%3Ccircle cx='12' cy='9.5' r='2.5'/%3E%3C/svg%3E")}[data-ic=x]{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 6l12 12M18 6L6 18'/%3E%3C/svg%3E")}[data-ic=globo]{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 15c3.5-1.5 6-4 6-7a6 6 0 0 0-12 0c0 3 2.5 5.5 6 7zM12 15v3M10 18h4v3h-4z'/%3E%3C/svg%3E")}[data-ic=agua]{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3s6.5 7 6.5 11.5a6.5 6.5 0 0 1-13 0C5.5 10 12 3 12 3z'/%3E%3C/svg%3E")}[data-ic=corte]{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9'/%3E%3C/svg%3E")}[data-ic=norte]{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3l6 17-6-4-6 4z'/%3E%3C/svg%3E")}[data-ic=foto]{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 8h3l2-3h6l2 3h3v11H4z'/%3E%3Ccircle cx='12' cy='13' r='3.5'/%3E%3C/svg%3E")}[data-ic=video]{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 6h12v12H3zM15 11l6-4v10l-6-4'/%3E%3C/svg%3E")}[data-ic=enlace]{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1'/%3E%3C/svg%3E")}
+#pie{position:absolute;z-index:4;left:12px;bottom:12px;max-width:calc(100% - 130px);display:flex;flex-direction:column;align-items:flex-start;gap:8px;pointer-events:none}#pie>*{pointer-events:auto}
+#aviso{background:#fff;color:var(--fg);box-shadow:0 1px 4px #0003;border-radius:8px;padding:6px 12px;font-size:13px;line-height:1.35;max-width:100%}
 #aviso.exa{background:#fff4e5;color:#7a2e00;border:1px solid #e0a060}
 #carga{position:absolute;inset:0;z-index:6;display:grid;place-content:center;text-align:center;background:#e8edf0;color:var(--navy);font-weight:600;transition:opacity .4s}#carga.ya{opacity:0;pointer-events:none}
 .mapwrap.suelto,.mapwrap.suelto #map{--sim-fa:#f1f5f7;--sim-fb:#c3d0d9}.mapwrap #map{background:none}
-.mm{font:700 11.5px/15px var(--cond);color:var(--navy);background:#fffffff0;border-bottom:3px solid var(--k);border-radius:5px;padding:0 5px;box-shadow:0 1px 4px #0006;cursor:pointer}
+.mm{font:700 12px/15px var(--cond);color:var(--navy);background:#fffffff0;border-bottom:3px solid var(--k);border-radius:5px;padding:0 5px;box-shadow:0 1px 4px #0006;cursor:pointer}
 .pin{width:22px;height:22px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:var(--red);border:2.5px solid #fff;box-shadow:0 2px 6px #0007}
-#der h2{font-size:16px;margin:0 0 2px;line-height:1.25}#der h3{font-size:13.5px;margin:16px 0 4px;color:var(--navy)}#der p{margin:5px 0}.sub{color:var(--muted);font-size:12.5px}
+#der h2{font-size:16px;margin:0 0 2px;line-height:1.25}#der h3{font-size:14px;font-weight:600;margin:20px 0 4px;color:var(--navy)}#der p{margin:5px 0}.sub{color:var(--muted);font-size:13px}
 .ir{display:flex;gap:6px;margin-bottom:12px}.ir select{flex:1;min-width:0;padding:7px 8px}
 .gran{display:flex;align-items:baseline;gap:9px;margin:8px 0 0}.gran b{font:600 40px/1 var(--cond);font-variant-numeric:tabular-nums;white-space:nowrap}
 .tot{display:grid;grid-template-columns:repeat(auto-fit,minmax(52px,1fr));border:1px solid var(--line);border-radius:9px;margin:9px 0;overflow:hidden}.tot div{padding:5px 4px;text-align:center;border-left:1px solid var(--line)}.tot div:first-child{border-left:0}.tot small{display:block;color:var(--muted);font-size:12px}.tot b{font:600 17px/1.2 var(--cond);font-variant-numeric:tabular-nums}
-.barr{height:11px;border-radius:5px;margin:4px 0 1px}.barn{display:flex;justify-content:space-between;font-size:11.5px;line-height:1.25;color:var(--muted)}h4{font-size:13px;margin:8px 0 0}.op input[type=date]{font:inherit;font-size:13px;padding:4px 6px;border:1px solid #b9c2bf;border-radius:7px;background:#fff}
-.graf{position:relative;margin:4px 0}.graf svg{display:block;width:100%;height:auto;overflow:visible}.graf text{font:11.5px var(--sans);fill:var(--muted);font-variant-numeric:tabular-nums}
+.barr{height:11px;border-radius:5px;margin:4px 0 1px}.barn{display:flex;justify-content:space-between;font-size:12px;line-height:1.25;color:var(--muted)}h4{font-size:13px;margin:8px 0 0}.op input[type=date]{font:inherit;font-size:13px;padding:4px 6px;border:1px solid #b9c2bf;border-radius:7px;background:#fff}
+.graf{position:relative;margin:4px 0}.graf svg{display:block;width:100%;height:auto;overflow:visible}.graf text{font:12px var(--sans);fill:var(--muted);font-variant-numeric:tabular-nums}
 .graf .bar{fill:var(--azul)}.graf .z{fill:transparent}.graf .z:hover,.graf .z:focus{fill:#0b2a5b14;outline:0}
-.tip{position:absolute;pointer-events:none;background:#17221f;color:#fff;border-radius:7px;padding:4px 8px;font-size:12.5px;white-space:nowrap;z-index:3;transform:translate(-50%,-100%)}
-table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th{font-size:12.5px;font-weight:600;color:var(--muted);text-align:right;padding:4px 0 4px 8px;border-bottom:1px solid var(--line);vertical-align:bottom}td{padding:6px 0 6px 8px;border-bottom:1px solid var(--line);text-align:right;vertical-align:top}th:first-child,td:first-child{text-align:left;padding-left:0}td small{display:block;color:var(--muted)}
+.tip{position:absolute;pointer-events:none;background:#17221f;color:#fff;border-radius:7px;padding:4px 8px;font-size:13px;white-space:nowrap;z-index:3;transform:translate(-50%,-100%)}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th{font-size:13px;font-weight:600;color:var(--muted);text-align:right;padding:4px 0 4px 8px;border-bottom:1px solid var(--line);vertical-align:bottom}td{padding:6px 0 6px 8px;border-bottom:1px solid var(--line);text-align:right;vertical-align:top}th:first-child,td:first-child{text-align:left;padding-left:0}td small{display:block;color:var(--muted)}
 td button{border:0;background:none;padding:0;text-align:left;font-weight:600;color:var(--navy);text-decoration:underline;text-underline-offset:2px}
 dialog{border:0;border-radius:14px;padding:18px 20px;width:min(560px,calc(100vw - 24px));max-height:min(80vh,720px);overflow:auto;color:var(--fg)}dialog::backdrop{background:#0008}dialog h2{margin:0 34px 6px 0;font-size:18px;line-height:1.25}dialog p{margin:8px 0}dialog a{color:var(--navy)}dialog .x{position:absolute;right:12px;top:12px;border:0;background:#eef1f0;width:34px;height:34px;border-radius:50%;font-size:16px}
 .maplibregl-ctrl-attrib{font-size:11px}
@@ -73,42 +78,43 @@ dialog{border:0;border-radius:14px;padding:18px 20px;width:min(560px,calc(100vw 
 @media (max-width:900px){
   .cuerpo{position:relative}.hojas{display:flex;gap:7px;padding:7px 10px 0;background:var(--panel)}.hojas .b{flex:1;padding:9px 6px}.hojas .b[aria-expanded=true]{background:var(--navy);color:#fff}
   aside{position:absolute;left:0;right:0;bottom:0;width:auto!important;max-height:72%;z-index:20;border:0!important;border-radius:14px 14px 0 0;box-shadow:0 -4px 20px #0004;display:none;padding-bottom:max(24px,env(safe-area-inset-bottom))!important}aside.ver{display:block}
-  .cerrar{display:block!important}.solo-pc,#llena span{display:none}.barra .plb{order:-1}#cuando{flex-basis:50%}.barra .plb{height:38px}.flota .plb{height:auto}
+  .cerrar{display:block!important}.solo-pc,#llena span{display:none}#cuando{flex-basis:50%}.barra .plb{height:38px}.flota .plb{height:auto}
   .barra{padding:7px 10px max(8px,env(safe-area-inset-bottom))}#cuando{font-size:18px;flex:1 1 60%;order:-1}.b{padding:8px 9px}.b.p{min-width:104px}#vel{order:-1}
-  header h1{font-size:15px}.flota{right:52px}.flota .b,.flota select{padding:8px 8px;font-size:12.5px}#aviso{font-size:11.5px}
+  header h1{font-size:15px}.flota{left:10px;top:10px;right:56px}.flota .gb>*{height:40px}.flota .plb{height:40px}#pie{left:10px;bottom:10px}#aviso{font-size:12px}.flota.pleg~#pie #clima{display:none}
+  header>.una{flex:1 1 0}.barra .f1{gap:6px}.barra .f1>.b{flex:1 1 auto;padding:8px 4px;min-width:0}.barra .f1>.b.p{flex-grow:2}
 }
 .cerrar{display:none;position:sticky;top:0;float:right;border:0;background:#eef1f0;width:36px;height:36px;border-radius:50%;font-size:16px;z-index:2}
 @media (pointer:coarse){.c label{padding:5px 0}.seg button{min-height:38px}}
-#clima{display:flex;gap:9px;align-items:center;background:#fffffff2;color:#17221f;border-radius:9px;box-shadow:0 1px 5px #0003;padding:5px 9px;font-size:13px;line-height:1.3}#clima small{display:block;color:var(--muted);font-size:12px}
-.f2{display:flex;gap:10px;align-items:center;margin-top:4px}.f2 .b{padding:4px 10px;font-size:13px}#aldia{font-size:12.5px;line-height:1.3;color:var(--muted)}#aldia b{color:var(--navy)}
-.rio{border:0;background:none;padding:6px;display:grid;justify-items:center;gap:3px;font:700 11.5px/1 var(--cond);color:var(--navy)}.rio i,.ro{display:inline-block;width:12px;height:12px;transform:rotate(45deg);background:var(--k);border:1.5px solid #fff;box-shadow:0 0 0 1px #0b2a5b,0 1px 4px #0007}.rio span{background:#fffffff0;border-radius:4px;padding:1px 4px;box-shadow:0 1px 3px #0005;white-space:nowrap}.rio span:empty,.lejos .rio span{display:none}.lejos .rio i{width:10px;height:10px}
+#clima{display:flex;gap:8px;align-items:center;background:#fff;color:var(--fg);border-radius:8px;box-shadow:0 1px 4px #0003;padding:6px 12px;font-size:13px;line-height:1.3}#clima small{display:block;color:var(--muted);font-size:12px}
+.f2{display:flex;gap:10px;align-items:center;margin-top:4px}.f2 .b{padding:4px 10px;font-size:13px}#aldia{font-size:13px;line-height:1.3;color:var(--muted)}#aldia b{color:var(--navy)}
+.rio{border:0;background:none;padding:6px;display:grid;justify-items:center;gap:3px;font:700 12px/1 var(--cond);color:var(--navy)}.rio i,.ro{display:inline-block;width:12px;height:12px;transform:rotate(45deg);background:var(--k);border:1.5px solid #fff;box-shadow:0 0 0 1px #0b2a5b,0 1px 4px #0007}.rio span{background:#fffffff0;border-radius:4px;padding:1px 4px;box-shadow:0 1px 3px #0005;white-space:nowrap}.rio span:empty,.lejos .rio span{display:none}.lejos .rio i{width:10px;height:10px}
 .ley i.ro{width:10px;height:10px;border:0;border-radius:0;margin:0 3px;box-shadow:0 0 0 1px #0b2a5b}.globo .ro{width:10px;height:10px;margin:0 5px 0 2px}
 .globo{z-index:7}.globo.corrido .maplibregl-popup-tip{visibility:hidden}@media (max-width:900px){.globo{transform:none!important;left:8px!important;right:8px;top:auto!important;bottom:8px;max-width:none!important;width:auto}.globo .maplibregl-popup-tip{display:none}.globo .maplibregl-popup-content{width:auto!important;max-height:min(420px,46vh)!important}}
-.globo .maplibregl-popup-content{padding:12px 14px;border-radius:12px;font:13.5px/1.4 var(--sans);width:300px;max-height:min(440px,58vh);overflow:auto}.globo h2{font-size:15.5px;margin:0 22px 0 0;line-height:1.25}.globo h3{font-size:13px;margin:10px 0 2px;color:var(--navy)}.globo p{margin:4px 0}.globo .gran b{font-size:30px}.globo .maplibregl-popup-close-button{width:32px;height:32px;font-size:19px}
-.mod{overflow-x:auto}.mod th{padding:3px 2px;text-align:center;font-size:11.5px;line-height:1.2}.mod td{padding:4px 2px;text-align:center;font-size:12.5px;border:1px solid #fff}.mod td:first-child{font-size:12.5px;line-height:1.2;padding-right:5px;border-left:0}.mod td small{font-size:11px}.mod td b{display:block;font-weight:600}.mod td small{color:inherit}.mod td:first-child small{color:var(--muted)}.mod .gru td:first-child{color:var(--muted)}.zona select{font:inherit;font-size:14px;padding:7px 8px;border:1px solid #b9c2bf;border-radius:8px;background:#fff}
-.ojo{background:#fff4d6;border-left:4px solid #d99a00;border-radius:6px;padding:8px 10px;margin:6px 0 10px;font-size:13px;line-height:1.4}
-.mod .pri td:first-child{font-weight:700;color:var(--navy)}
+.globo .maplibregl-popup-content{padding:12px 14px;border-radius:12px;font:14px/1.4 var(--sans);width:300px;max-height:min(440px,58vh);overflow:auto}.globo h2{font-size:16px;margin:0 22px 0 0;line-height:1.25}.globo h3{font-size:13px;margin:10px 0 2px;color:var(--navy)}.globo p{margin:4px 0}.globo .gran b{font-size:30px}.globo .maplibregl-popup-close-button{width:32px;height:32px;font-size:19px}
+.mod{overflow-x:auto}.mod th{padding:3px 2px;text-align:center;font-size:12px;line-height:1.2}.mod td{padding:4px 2px;text-align:center;font-size:13px;border:1px solid #fff}.mod td:first-child{font-size:13px;line-height:1.2;padding-right:5px;border-left:0}.mod td small{font-size:11px}.mod td b{display:block;font-weight:600}.mod td small{color:inherit}.mod td:first-child small{color:var(--muted)}.mod .gru td:first-child{color:var(--muted)}.zona select{font:inherit;font-size:14px;padding:7px 8px;border:1px solid #b9c2bf;border-radius:8px;background:#fff}
+.ojo{background:#fff4d6;border-radius:8px;padding:8px 12px;margin:6px 0 10px;font-size:13px;line-height:1.4}
+.mod .pri td:first-child{font-weight:600;color:var(--navy)}
 .sem{margin-top:5px;white-space:normal}dialog figure{margin:12px 0}dialog figcaption{font-weight:600}dialog img{width:100%;height:auto;aspect-ratio:800/618;border:1px solid var(--line);border-radius:8px}
 /* folding boxes and full screen (visor-cajas.js) */
-.plb{border:1px solid #b9c2bf;background:#fff;color:var(--navy);border-radius:8px;min-width:34px;height:34px;padding:0 8px;font-weight:700;flex:none;line-height:1}.plb::before{content:"▾"}.plb[aria-expanded=false]::before{content:"▴"}
+.plb{border:1px solid #b9c2bf;background:#fff;color:var(--navy);border-radius:8px;min-width:34px;height:34px;padding:0 8px;font-weight:600;flex:none;line-height:1}.plb::before{content:"▾"}.plb[aria-expanded=false]::before{content:"▴"}
 .plc{border:0;background:none;color:var(--navy);width:26px;height:26px;padding:0;flex:none;font-weight:700;position:relative}.plc::before{content:"▴"}.plc[aria-expanded=false]::before{content:"▾"}.plc::after{content:"";position:absolute;inset:-6px}
-.panp{float:right;margin:0 0 6px 8px}#izq .panp::before{content:"« Plegar"}#der .panp::before{content:"Plegar »"}.panp{border:0;background:none;color:var(--muted);font-size:12.5px;font-weight:600;padding:2px 0}
+.panp{float:right;margin:0 0 6px 8px}#izq .panp::before{content:"« Plegar"}#der .panp::before{content:"Plegar »"}.panp{border:0;background:none;color:var(--muted);font-size:13px;font-weight:600;padding:2px 0}
 .lat{position:absolute;z-index:5;top:50%;border:1px solid #b9c2bf;background:#fff;color:var(--navy);font-weight:600;font-size:13px;padding:12px 7px;box-shadow:0 1px 5px #0003;writing-mode:vertical-rl;display:none}#lizq{left:0;border-left:0;border-radius:0 9px 9px 0}#lder{right:0;border-right:0;border-radius:9px 0 0 9px}
 @media (min-width:901px){.sin-izq #izq,.sin-der #der{display:none}.sin-izq #lizq,.sin-der #lder{display:block}}
 .g>summary{list-style:none;display:flex;align-items:center;gap:8px;padding:2px 0}.g>summary::-webkit-details-marker{display:none}.g>summary::after,.plh::before{content:"▴";margin-left:auto;font-size:12px;color:var(--muted)}.g:not([open])>summary::after,.pleg>.plh::before{content:"▾"}.g>summary small{font-weight:500;color:var(--muted)}.g[open]>summary small{display:none}
 #punto h3{cursor:pointer;display:flex;align-items:center;gap:6px}.plh{margin-left:auto;border:0;background:none;padding:0 2px;width:28px;height:24px;flex:none}.ra-q+.plh{margin-left:0}.plo{display:none!important}
-.barra.pleg .plb{order:1}.flota.pleg>:not(#llena,.plb){display:none!important}.flota .plb{box-shadow:0 1px 5px #0003}.flota .plb::before{content:"▴ Botones"}.flota .plb[aria-expanded=false]::before{content:"▾ Botones"}
+.barra.pleg .plb{order:1}.flota.pleg>:not(.g1){display:none!important}.flota .plb::before{content:"▴ Botones"}.flota .plb[aria-expanded=false]::before{content:"▾ Botones"}
 #clima.pleg small,#clima.pleg .info{display:none}#aviso{display:flex;gap:4px;align-items:center}#aviso.pleg>span{display:none}#aviso.pleg::before{content:attr(data-corto);font-weight:600}
 .llena header,.llena .hojas{display:none!important}
 .barra.pleg{display:flex;align-items:center;gap:10px;padding-top:5px}.barra.pleg .f1{flex:none;flex-wrap:nowrap}.barra.pleg :is(#men,#mas,#ya,#vel,.f2,.ms,#cuando small){display:none}.barra.pleg .tl{flex:1;min-width:0;padding:0;margin:0}.barra.pleg #cuando{font-size:16px;min-width:0;flex:none;order:0}.barra.pleg .b.p{min-width:0;width:40px;height:34px;padding:0;font-size:0}.barra.pleg .b.p::first-letter{font-size:15px}
 /* the tapped cuenca */
-.cupr{pointer-events:none;background:#fffffff5;color:var(--fg);border:2px solid var(--navy);border-radius:8px;padding:3px 8px;font:12.5px/1.25 var(--sans);box-shadow:0 2px 7px #0006;white-space:nowrap;text-align:center}.cupr b{font:700 16px/1.15 var(--cond);font-variant-numeric:tabular-nums}.cupr small{display:block;font-size:11.5px;color:var(--muted)}@media (max-width:900px){.cupr{padding:2px 6px;font-size:12px}.cupr b{font-size:14.5px}.cupr small{font-size:11px}}
-#soltar{float:right;margin:0 0 4px 8px;padding:6px 10px;font-size:12.5px}
+.cupr{pointer-events:none;background:#fffffff5;color:var(--fg);border:2px solid var(--navy);border-radius:8px;padding:3px 8px;font:13px/1.25 var(--sans);box-shadow:0 2px 7px #0006;white-space:nowrap;text-align:center}.cupr b{font:700 16px/1.15 var(--cond);font-variant-numeric:tabular-nums}.cupr small{display:block;font-size:12px;color:var(--muted)}@media (max-width:900px){.cupr{padding:2px 6px;font-size:12px}.cupr b{font-size:14.5px}.cupr small{font-size:11px}}
+#soltar{float:right;margin:0 0 4px 8px;padding:6px 10px;font-size:13px}
 </style>
 <link rel="stylesheet" href="barra.css?v=2">
 </head>
 <body>
-<header><a href="index.html">← Tablero</a><h1>🌧️ Visor de lluvia 3D</h1>
+<header><a href="index.html">← Tablero</a><h1 class="una">🌧️ Visor de lluvia 3D</h1>
   <div class="seg" role="group" aria-label="Vista"><button type="button" data-v="2">2D</button><button type="button" data-v="3">3D</button></div></header>
 <div class="cuerpo">
   <aside id="izq" aria-label="Capas"><button type="button" class="cerrar" aria-label="Cerrar">✕</button><button type="button" class="panp solo-pc" data-pl="izq"></button>
@@ -117,15 +123,19 @@ dialog{border:0;border-radius:14px;padding:18px 20px;width:min(560px,calc(100vw 
   <div class="mapcol">
     <div class="mapwrap"><svg width="0" height="0" style="position:absolute" aria-hidden="true"><pattern id="raya" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="#eef1f0"/><path d="M0 0V5" stroke="#b9c2bf" stroke-width="2"/></pattern></svg><div id="cielo"></div><div id="map"></div>
       <button type="button" class="lat" id="lizq" data-pl="izq">Capas ▸</button><button type="button" class="lat" id="lder" data-pl="der">◂ Lluvia</button>
-      <div class="flota"><button type="button" class="b" id="llena" aria-pressed="false">⛶<span> Pantalla completa</span></button><button type="button" class="plb" data-pl="bot"></button><select id="base" aria-label="Mapa base"></select><button type="button" class="b" id="cut">🧊 Quitar alrededores</button><button type="button" class="b" id="norte">⬆ Norte</button><button type="button" class="b" id="marcar" aria-pressed="false" title="Ver la lluvia en un punto del mapa">📍 Marcar un punto</button><button type="button" class="b" id="bsond" title="Ver cómo está el aire desde el suelo hasta 16 km en un punto y qué tan favorable es para tormentas">🎈 Sondeo del aire</button><button type="button" class="b" id="rio" aria-pressed="false" title="Ver por dónde baja el agua de un río o quebrada y qué lluvia le llega">💧 ¿A dónde va el agua?</button><button type="button" class="b" id="limg" title="Descargar una imagen de este mapa y elegir título, capas, leyendas y tamaño">📷 Bajar imagen</button><button type="button" class="b" id="lcomp" title="Descargar un mapa o un video corto de la lluvia en una zona, para WhatsApp">📤 Mapa o video</button><button type="button" class="b" id="lenl" title="Enviar un enlace que abre este visor sin cuenta">🔗 Compartir</button><button type="button" class="b" id="quitar" hidden>✕ Quitar punto</button><div id="clima" role="status" hidden><span></span><button type="button" class="info" data-i="clima" aria-label="Qué es el fondo">i</button><button type="button" class="plc" data-pl="cli"></button></div></div>
-      <div id="aviso" role="status" hidden><span></span><button type="button" class="plc" data-pl="avi"></button></div><div id="carga">Cargando el mapa…</div></div>
+      <div class="flota">
+        <div class="gb g1"><button type="button" class="b" id="llena" aria-pressed="false">⛶<span> Pantalla completa</span></button><button type="button" class="plb" data-pl="bot"></button></div>
+        <div class="gb" role="group" aria-label="Consultar"><button type="button" class="b" id="marcar" data-ic="punto" aria-pressed="false" title="Ver la lluvia en un punto del mapa">Marcar un punto</button><button type="button" class="b" id="quitar" data-ic="x" title="Quitar el punto" aria-label="Quitar el punto" hidden></button><button type="button" class="b" id="bsond" data-ic="globo" title="Ver cómo está el aire desde el suelo hasta 16 km en un punto y qué tan favorable es para tormentas">Sondeo del aire</button><button type="button" class="b" id="rio" data-ic="agua" aria-pressed="false" title="Ver por dónde baja el agua de un río o quebrada y qué lluvia le llega">¿A dónde va el agua?</button></div>
+        <div class="gb" role="group" aria-label="Mapa"><select id="base" aria-label="Mapa base"></select><button type="button" class="b" id="cut" data-ic="corte">Quitar alrededores</button><button type="button" class="b" id="norte" data-ic="norte">Norte</button></div>
+        <div class="gb" role="group" aria-label="Descargar y compartir"><button type="button" class="b" id="limg" data-ic="foto" title="Descargar una imagen de este mapa y elegir título, capas, leyendas y tamaño">Bajar imagen</button><button type="button" class="b" id="lcomp" data-ic="video" title="Descargar un mapa o un video corto de la lluvia en una zona, para WhatsApp">Mapa o video</button><button type="button" class="b" id="lenl" data-ic="enlace" title="Enviar un enlace que abre este visor sin cuenta">Compartir</button></div></div>
+      <div id="pie"><div id="clima" role="status" hidden><span></span><button type="button" class="info" data-i="clima" aria-label="Qué es el fondo">i</button><button type="button" class="plc" data-pl="cli"></button></div><div id="aviso" role="status" hidden><span></span><button type="button" class="plc" data-pl="avi"></button></div></div><div id="carga">Cargando el mapa…</div></div>
     <div class="hojas"><button type="button" class="b" data-h="izq" aria-expanded="false">Capas</button><button type="button" class="b" data-h="der" aria-expanded="false">Punto o cuenca</button></div>
     <div class="barra"><div class="f1"><div id="cuando" aria-live="off">…</div><button type="button" class="b p" id="play">▶ Reproducir</button><button type="button" class="b" id="men"></button><button type="button" class="b" id="mas"></button><button type="button" class="b" id="ya">Ahora</button>
       <select id="vel" aria-label="Velocidad"><option value="2">1 h en 2 s</option><option value="4">1 h en 4 s</option><option value="8">1 h en 8 s</option></select><button type="button" class="plb" data-pl="bar"></button></div>
       <div class="tl"><input type="range" id="tiempo" min="0" max="0" step="1" value="0" aria-label="Hora"><div class="ms"></div></div><div class="f2"><button type="button" class="b" id="act" title="Traer lo más nuevo de NOAA, la NASA y el IDEAM">⟳ Actualizar</button><div id="aldia" role="status"></div></div></div>
   </div>
   <aside id="der" aria-label="Lluvia en un punto"><button type="button" class="cerrar" aria-label="Cerrar">✕</button><button type="button" class="panp solo-pc" data-pl="der"></button>
-    <div class="ir" style="clear:both"><select id="mun" aria-label="Ir a un municipio"><option value="">Ir a un municipio…</option></select><button type="button" class="b" id="aqui" title="Usar la ubicación de este equipo">📍 Aquí</button></div>
+    <div class="ir" style="clear:both"><select id="mun" aria-label="Ir a un municipio"><option value="">Ir a un municipio…</option></select><button type="button" class="b" id="aqui" data-ic="punto" title="Usar la ubicación de este equipo">Aquí</button></div>
     <div id="punto"></div></aside>
 </div>
 <dialog id="dlg" aria-labelledby="dlgt"><button type="button" class="x" aria-label="Cerrar">✕</button><h2 id="dlgt"></h2><div id="dlgb"></div></dialog>
@@ -137,20 +147,20 @@ dialog{border:0;border-radius:14px;padding:18px 20px;width:min(560px,calc(100vw 
 <script src="nubes3d.js?v=5"></script>
 <script src="gotas3d.js?v=5"></script>
 <script src="pluviometro3d.js?v=1"></script>
-<script src="cuencas.js?v=11"></script>
+<script src="cuencas.js?v=12"></script>
 <script src="visor-teselas.js?v=4"></script>
 <script src="cielo-lluvia.js?v=4"></script>
 <script src="lluvia-cuencas.js?v=3"></script>
 <script src="rio-abajo.js?v=3"></script>
-<script src="lluvia-compartir.js?v=5"></script>
-<script src="lamina-tablero.js?v=4"></script>
+<script src="lluvia-compartir.js?v=6"></script>
+<script src="lamina-tablero.js?v=5"></script>
 <script src="lamina-visor.js?v=1"></script>
 <script src="geologia3d.js?v=4"></script>
 <script src="visor-reinicio.js?v=2"></script>
 <script src="visor-cajas.js?v=1"></script>
 <script src="deslizamientos-lluvia.js?v=3"></script>
-<script src="sondeo-lluvia.js?v=2"></script>
+<script src="sondeo-lluvia.js?v=3"></script>
 <script src="memoria3d.js?v=1"></script>
-<script src="visor-lluvia.js?v=21"></script>
+<script src="visor-lluvia.js?v=22"></script>
 </body>
 </html>

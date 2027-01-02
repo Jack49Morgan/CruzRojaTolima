@@ -313,7 +313,7 @@ function setBase(id){ base = id; el.querySelectorAll(".l3bs button").forEach(b =
 function build(){
   el = document.createElement("div"); el.id = "lluvia3d"; el.hidden = true;
   el.innerHTML = `<style>
-#lluvia3d{position:fixed;inset:0;z-index:3000;background:#20262e;display:flex;flex-direction:column;font:14px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+#lluvia3d{position:fixed;inset:0;z-index:3000;background:#20262e;display:flex;flex-direction:column;font:14px "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 #lluvia3d .l3t{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 10px;padding-top:max(8px,env(safe-area-inset-top));background:#0b2a5b;color:#fff}
 #lluvia3d .l3t b{font-size:15px;margin-right:auto}
 #lluvia3d button{font:600 13px inherit;border-radius:8px;border:1px solid #ffffff55;background:#ffffff18;color:#fff;padding:6px 10px;cursor:pointer}
