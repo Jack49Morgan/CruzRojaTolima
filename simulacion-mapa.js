@@ -93,6 +93,41 @@ function cielo(o){ cieloP = o; if (m && !suelto) m.setSky(o); }   // las página
 // 0 día … 1 noche: con el bloque suelto lo muestra el fondo. La página que no lo llama se queda con el fondo oscuro
 function noche(n){ const c = (a, b) => `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * n))})`, s = document.documentElement.style; s.setProperty("--sim-fa", c([228, 236, 243], [42, 53, 71])); s.setProperty("--sim-fb", c([158, 178, 196], [11, 17, 28])); }
 
+// MapLibre le pregunta a la tarjeta gráfica, punto por punto, si el relieve tapa cada marcador: con 75 marcadores eran unas 200 lecturas por
+// imagen (26 ms en un Mac M1) y el mapa se trababa. Aquí se lee la profundidad de toda la pantalla una sola vez, cada RATO ms como mucho,
+// y con ella se resuelven todos los marcadores. La barra de escala también leía la pantalla: ahora mide a la altura del centro del mapa, sin leerla.
+const RATO = 300;
+function aliviar(mapa){
+  const K = maplibregl.Marker.prototype; if (!K._updateOpacity || !mapa.painter?.context.gl.fenceSync) return;   // otra versión de MapLibre o WebGL 1: queda como venía
+  if (!K._opacidadUna) { K._opacidadUna = K._updateOpacity; K._updateOpacity = function(f){ this._map?._alivio && this._map.terrain ? this._map._alivio(this) : this._opacidadUna(f); }; }
+  // si la tarjeta gráfica aún no termina las dos imágenes anteriores, esta se deja para el siguiente turno: no se acumulan atrasos
+  if (mapa._render) { const gl = mapa.painter.context.gl, pinta = mapa._render, van = []; let desde = 0;
+    mapa._render = function(...a){ while (van.length && gl.clientWaitSync(van[0], 0, 0) !== gl.TIMEOUT_EXPIRED) gl.deleteSync(van.shift());
+      if (van.length > 1 && performance.now() - desde < 2000 && !gl.isContextLost()) { this.triggerRepaint(); return this; }
+      desde = performance.now(); const r = pinta.apply(this, a), s = !this._removed && gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); if (s) { van.push(s); gl.flush(); } return r; }; }
+  const esperan = new Set(); let reloj = 0, ult = -1e9, buf = null, pbo = null;
+  mapa._alivio = k => { if (k) esperan.add(k); if (!reloj) reloj = setTimeout(todos, Math.max(0, RATO - (performance.now() - ult))); };
+  // la copia se pide sin esperarla: se recoge cuando la tarjeta gráfica termina, y mientras tanto el mapa sigue
+  function todos(){
+    ult = performance.now(); const T = mapa.terrain; if (!esperan.size || mapa._removed) { reloj = 0; return; }
+    if (!T) { reloj = 0; for (const k of esperan) if (k._map === mapa) k._opacidadUna(true); esperan.clear(); return; }
+    const cx = mapa.painter.context, gl = cx.gl, fb = T.getFramebuffer("depth"), w = Math.floor(fb.width), h = Math.floor(fb.height), n = w * h * 4, alto = mapa.painter.height / devicePixelRatio, ks = [...esperan]; esperan.clear();
+    if (buf?.length !== n) { buf = new Uint8Array(n); if (pbo) gl.deleteBuffer(pbo); pbo = null; }
+    const lee = () => { gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pbo); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, buf); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+      reloj = 0; if (mapa.terrain === T) reparte(T, ks, w, h, alto); if (esperan.size) mapa._alivio(); };
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pbo ||= gl.createBuffer()); gl.bufferData(gl.PIXEL_PACK_BUFFER, n, gl.STREAM_READ);
+    cx.bindFramebuffer.set(fb.framebuffer); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, 0); cx.bindFramebuffer.set(null); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+    const s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
+    const mira = () => { if (mapa._removed || gl.isContextLost()) { reloj = 0; return; } const e = gl.clientWaitSync(s, 0, 0); if (e === gl.TIMEOUT_EXPIRED) { reloj = setTimeout(mira, 16); return; } gl.deleteSync(s); lee(); };
+    reloj = setTimeout(mira, 8);
+  }
+  function reparte(T, ks, w, h, alto){
+    T.depthAtPoint = p => { const x = Math.trunc(p.x), y = Math.trunc(alto - p.y - 1); if (x < 0 || y < 0 || x >= w || y >= h) return 0; const i = (y * w + x) * 4; return (buf[i] / 16777216 + buf[i + 1] / 65536 + buf[i + 2] / 256 + buf[i + 3]) / 256; };
+    try { for (const k of ks) if (k._map === mapa) { clearTimeout(k._opacityTimeout); k._opacityTimeout = null; k._opacidadUna(true); } } finally { delete T.depthAtPoint; }
+  }
+}
+function escala(mapa){for (const c of mapa._controls || []) if (c._onMove && c.options?.unit) { const mide = c._onMove; let r = 0; mapa.off("move", mide); mapa.on("move", () => { r ||= setTimeout(() => { r = 0; if (!c._map) return; const u = mapa.unproject; mapa.unproject = p => mapa.transform.screenPointToLocation(maplibregl.Point.convert(p)); try { mide(); } finally { mapa.unproject = u; } }, RATO); }); } }
+
 /* Se llama justo después de crear el mapa. MapLibre dibuja el terreno completo; para quitar los alrededores se borra la imagen
    que va pegada al terreno por fuera del contorno (capa «corte», borrador()) y el sombreador del terreno no pinta lo que quedó transparente.
    fondo: altura fija de la base del bloque, en metros; tramos: en cuántos pasos se parte el ancho del bloque para seguir el relieve del borde.
@@ -101,12 +136,12 @@ async function vestir(mapa, {c, laminas = [], sobre, antes, pintura = {}, fondo 
   // MapLibre places the markers while the camera still has the old height of the ground: they are placed again when the frame is drawn
   let mal = false; mapa.on("move", e => { if (!e.otraVez) mal = true; }); mapa.on("render", () => { if (mal) { mal = false; mapa.fire("move", {otraVez:true}); } });
   mapa.on("idle", () => mapa.fire("move", {otraVez:true}));   // and once more when the last piece of relief has arrived
-  m = mapa; corte = c; window.simCorte = {poner, get suelto(){ return suelto; }, dentro};   // pruebas
+  aliviar(mapa); m = mapa; corte = c; window.simCorte = {poner, get suelto(){ return suelto; }, dentro};   // pruebas
   const gl = m.painter.context.gl, sh = gl.shaderSource.bind(gl), A = "fragColor=surface_color;";
   gl.shaderSource = (s, t) => sh(s, t.includes("u_fog_ground_blend_opacity") && t.includes(A) ? t.replace(A, "{if(surface_color.a<.02)discard;" + A + "}") : t);
   const P = m.painter, pinta = P.renderLayer.bind(P); let borra = null;
   P.renderLayer = (p, f, l, coords, ...r) => { if (l.id !== "corte") return pinta(p, f, l, coords, ...r); if (!suelto) return; P.setCustomLayerDefaults(); (borra ||= borrador(gl, corte.p))(coords[0].canonical); P.context.setDirty(); P.setBaseState(); P.currentStencilSource = undefined; };
-  await new Promise(ok => m.isStyleLoaded() ? ok() : m.once("style.load", ok));
+  await new Promise(ok => m.isStyleLoaded() ? ok() : m.once("style.load", ok)); escala(m);
   // la falda que MapLibre cuelga de cada cuadro para tapar rendijas asomaría por debajo del bloque: suelto, casi no cuelga
   const falda = m.terrain.getMeshFrameDelta.bind(m.terrain); m.terrain.getMeshFrameDelta = z => falda(z) * (suelto ? .06 : 1);
   laminas.forEach((l, i) => { m.addSource("lam" + i, {type:"canvas", canvas:l.c, coordinates:l.coordinates, animate:false}); m.addLayer({id:"lam" + i, type:"raster", source:"lam" + i, minzoom:l.desde, paint:{"raster-fade-duration":0, ...pintura}}, sobre); });
@@ -182,7 +217,12 @@ const alCambiar = f => avisos.add(f);
 
 // ---------- esperar la primera vista ----------
 // con el viento o el agua en movimiento MapLibre nunca queda en «idle»: se mira que hayan llegado los cuadros
-const quieto = (tope = 8000) => new Promise(ok => { const a = performance.now(), q = setInterval(() => { const d = performance.now() - a; if (d > tope || (d > 500 && m.areTilesLoaded())) { clearInterval(q); ok(); } }, 120); });
+// sin: fuentes que no se esperan (la foto de cerca, cuando debajo ya está la lámina del mismo lugar)
+const llegaron = sin => { const t = m.style?.tileManagers; return !sin || !t ? m.areTilesLoaded() : Object.entries(t).every(([k, s]) => sin.includes(k) || s.areTilesLoaded()); };
+const quieto = (tope = 8000, sin) => new Promise(ok => { const a = performance.now(), q = setInterval(() => { const d = performance.now() - a; if (d > tope || (d > (sin ? 250 : 500) && llegaron(sin))) { clearInterval(q); ok(); } }, 120); });
+// espera a que la tarjeta gráfica termine de dibujar lo pedido, para no mostrar el mapa antes de tiempo en un dispositivo lento
+const dibujado = (tope = 8000) => new Promise(ok => { const gl = m.painter.context.gl, a = performance.now(); if (!gl.fenceSync) return ok(); m.once("render", () => { const s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
+  const q = setInterval(() => { if (performance.now() - a > tope || gl.isContextLost() || gl.clientWaitSync(s, 0, 0) !== gl.TIMEOUT_EXPIRED) { clearInterval(q); gl.deleteSync(s); ok(); } }, 30); }); m.triggerRepaint(); setTimeout(ok, tope); });
 // baja de una vez la foto de las próximas vistas, para que al llegar ya esté
 let turno = 0;
 async function adelantar(vistas, id = "sat"){ const s = m.getSource(id); if (navigator.connection?.saveData || !s) return; const yo = ++turno, us = new Set();
@@ -219,5 +259,5 @@ function botones({ev, titulo, en, estado, alQuitar}){
 // barra de la pantalla de carga
 function carga(e){ e.insertAdjacentHTML("beforeend", '<span class="pc"><i></i></span>'); const i = e.querySelector(".pc i"); dice = v => i.style.width = Math.round(v * 100) + "%"; }
 
-return {solo, params, tajo, forro, pedido:q => params.has("bloque") ? params.get("bloque") === "1" : q, corte:c => corte = c, relieve, fuente, cuadros, tesela, paraMapa, foto, vestir, cielo, noche, poner, vistaBloque, marca, dentro, visible, alCambiar, quieto, adelantar, botones, carga, alAvanzar:f => dice = f, get suelto(){ return suelto; }, TIERRA};
+return {solo, params, tajo, forro, pedido:q => params.has("bloque") ? params.get("bloque") === "1" : q, corte:c => corte = c, relieve, fuente, cuadros, tesela, paraMapa, foto, vestir, cielo, noche, poner, vistaBloque, marca, dentro, visible, alCambiar, quieto, dibujado, adelantar, botones, carga, alAvanzar:f => dice = f, get suelto(){ return suelto; }, TIERRA};
 })();
