@@ -235,15 +235,15 @@ details summary{cursor:pointer;font-weight:600}
   </aside>
 </div>
 <script src="relieve.js?v=4"></script>
-<script src="simulacion-mapa.js?v=10"></script>
+<script src="simulacion-mapa.js?v=11"></script>
 <script src="sirenas.js?v=2"></script>
-<script src="medios-sim.js?v=1"></script>
+<script src="medios-sim.js?v=2"></script>
 <script src="memoria3d.js?v=1"></script>
-<script src="simulacro3d.js?v=12"></script>
+<script src="simulacro3d.js?v=13"></script>
 <script src="mapas-igac.js?v=4"></script>
 <script src="capas-tablero.js?v=1"></script>
 <script src="goes-productos.js?v=15"></script>
-<script src="nubes3d.js?v=5"></script>
+<script src="nubes3d.js?v=6"></script>
 <script src="gotas3d.js?v=5"></script>
 <script src="simulacion-nubes.js?v=3"></script>
 <script>
@@ -637,32 +637,7 @@ map.on("click", e => {
 let lastGoes = "", CM = null, cmLayer = null, cmI = -1;
 SimNubes.controles($("#lluvias"), {sat:"GOES-16", solo3d:true, al:() => render()});
 SimNubes.cmorph(D).then(c => { CM = c; if (IDEAM) render(); }).catch(e => { console.warn("CMORPH", e); const c = $("#cCmo"); c.checked = false; c.disabled = true; });
-function render(){
-  const t = st.t;
-  $("#now").textContent = fecha(t);
-  $("#slider").value = t;
-  // GOES
-  const g = goesFrame(t);
-  if ($("#cGoes").checked && g) {
-    const url = D + "goes/" + g.t + ".png";
-    if (!goesLayer) goesLayer = L.imageOverlay(url, GOES.bounds, {pane:"nubes", opacity:.62, interactive:false}).addTo(map);
-    else if (lastGoes !== url) goesLayer.setUrl(url);
-    if (!map.hasLayer(goesLayer)) goesLayer.addTo(map);
-    lastGoes = url; precargar(t);
-    $("#flag").textContent = `☁️ GOES-16 ${hora(g.m)}`;
-  } else { if (goesLayer && map.hasLayer(goesLayer)) map.removeLayer(goesLayer); $("#flag").textContent = ""; }
-  // CMORPH: here on the 2D map; in 3D simulacion-nubes.js draws it, with its own switch
-  const ci = CM && SimNubes.quiere.cmorph ? CM.cual(T0 + t * 60000) : -1;
-  if (ci >= 0) { if (!cmLayer) { const [w, s, e, n] = CM.bbox; cmLayer = L.imageOverlay(CM.url(ci), [[s, w], [n, e]], {pane:"nubes", opacity:.7, interactive:false, className:"celdas"}); } else if (ci !== cmI) cmLayer.setUrl(CM.url(ci)); cmI = ci; if (!map.hasLayer(cmLayer)) cmLayer.addTo(map); }
-  else if (cmLayer && map.hasLayer(cmLayer)) map.removeLayer(cmLayer);
-  if (CM && SimNubes.quiere.cmorph) CM.dice(ci);
-  // IMERG
-  if ($("#cImerg").checked) {
-    const it = imergTime(t);
-    if (it !== imergT) { if (imergLayer) map.removeLayer(imergLayer);
-      imergLayer = L.tileLayer(`https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/IMERG_Precipitation_Rate_30min/default/${it}/GoogleMapsCompatible_Level6/{z}/{y}/{x}.png`,
-        {pane:"nubes", maxNativeZoom:6, maxZoom:19, opacity:.75, attribution:"NASA GIBS · GPM IMERG"}).addTo(map); imergT = it; }
-  } else if (imergLayer) { map.removeLayer(imergLayer); imergLayer = null; imergT = ""; }
+function pintarPlano(t){
   // stations
   if ($("#cLluvia").checked) capaLluvia.addTo(map); else map.removeLayer(capaLluvia);
   if ($("#cNivel").checked) capaNivel.addTo(map); else map.removeLayer(capaNivel);
@@ -673,10 +648,40 @@ function render(){
   if ($("#cAmenaza").checked) capaAmenaza.addTo(map); else map.removeLayer(capaAmenaza);
   if ($("#cCuencas").checked) capaCuencas.addTo(map); else map.removeLayer(capaCuencas);
   if ($("#cSirenas").checked) capaSirenas.addTo(map); else map.removeLayer(capaSirenas);
-  Sirenas.sonar(suenan(t));
   if ($("#cMedios").checked) capaMedios.addTo(map); else map.removeLayer(capaMedios);
-  Medios.hora(t, st.play && $("#cMedios").checked);
   if ($("#cRayos").checked) { capaRayos.addTo(map); pintarRayos(); } else map.removeLayer(capaRayos);
+}
+function render(){
+  const t = st.t, plano = !Sim3D.tapa();   // with the 3D view on top, the flat map is not redrawn on each step; vista(false) brings it up to date
+  $("#now").textContent = fecha(t);
+  $("#slider").value = t;
+  // GOES
+  const g = goesFrame(t);
+  if ($("#cGoes").checked && g) {
+    const url = D + "goes/" + g.t + ".png";
+    precargar(t); $("#flag").textContent = `☁️ GOES-16 ${hora(g.m)}`;
+    if (!plano) ;
+    else if (!goesLayer) goesLayer = L.imageOverlay(url, GOES.bounds, {pane:"nubes", opacity:.62, interactive:false}).addTo(map);
+    else if (lastGoes !== url) goesLayer.setUrl(url);
+    if (plano) { if (!map.hasLayer(goesLayer)) goesLayer.addTo(map); lastGoes = url; }
+  } else { if (goesLayer && map.hasLayer(goesLayer)) map.removeLayer(goesLayer); $("#flag").textContent = ""; }
+  // CMORPH: here on the 2D map; in 3D simulacion-nubes.js draws it, with its own switch
+  const ci = CM && SimNubes.quiere.cmorph ? CM.cual(T0 + t * 60000) : -1;
+  if (!plano) ;
+  else if (ci >= 0) { if (!cmLayer) { const [w, s, e, n] = CM.bbox; cmLayer = L.imageOverlay(CM.url(ci), [[s, w], [n, e]], {pane:"nubes", opacity:.7, interactive:false, className:"celdas"}); } else if (ci !== cmI) cmLayer.setUrl(CM.url(ci)); cmI = ci; if (!map.hasLayer(cmLayer)) cmLayer.addTo(map); }
+  else if (cmLayer && map.hasLayer(cmLayer)) map.removeLayer(cmLayer);
+  if (CM && SimNubes.quiere.cmorph) CM.dice(ci);
+  // IMERG
+  if (!plano) ;
+  else if ($("#cImerg").checked) {
+    const it = imergTime(t);
+    if (it !== imergT) { if (imergLayer) map.removeLayer(imergLayer);
+      imergLayer = L.tileLayer(`https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/IMERG_Precipitation_Rate_30min/default/${it}/GoogleMapsCompatible_Level6/{z}/{y}/{x}.png`,
+        {pane:"nubes", maxNativeZoom:6, maxZoom:19, opacity:.75, attribution:"NASA GIBS · GPM IMERG"}).addTo(map); imergT = it; }
+  } else if (imergLayer) { map.removeLayer(imergLayer); imergLayer = null; imergT = ""; }
+  if (plano) pintarPlano(t);
+  Sirenas.sonar(suenan(t));
+  Medios.hora(t, st.play && $("#cMedios").checked);
   if (window.Sim3D) Sim3D.render(t);
   // bitácora
   let cur = -1; eventos.forEach((e, i) => { if (e.t <= t) cur = i; });
@@ -729,7 +734,7 @@ const ctx3d = () => ({el:$("#map3d"), D, CU, RAYOS, IDEAM, GOES, IBG, UMB, esc, 
 function vista(tres, solo){
   $("#b3d").classList.toggle("on", tres); $("#b2d").classList.toggle("on", !tres); $("#cine").hidden = !tres;
   const u = new URL(location.href); u.searchParams.set("vista", tres ? "3d" : "2d"); history.replaceState(null, "", u);
-  if (!tres) { Sim3D.cerrar(); map.invalidateSize(); return; }
+  if (!tres) { Sim3D.cerrar(); map.invalidateSize(); if (IDEAM) render(); return; }
   const b = $("#b3d"), x = b.textContent; b.disabled = true; SimMapa.alAvanzar(v => { b.textContent = `🏔️ Cargando 3D ${Math.round(v * 100)} %`; });
   return Sim3D.abrir(ctx3d()).catch(e => { if (solo) console.warn("3D", e); else alert("No se pudo abrir la vista 3D: " + e.message); vista(false); }).finally(() => { SimMapa.alAvanzar(null); b.textContent = x; b.disabled = false; });
 }
@@ -784,6 +789,8 @@ Promise.all(["ideam.json", "goes.json", "s2.json", "ibague.json", "cuencas.json"
       if (!q && !st.play && st.t === 4320 && Sim3D.abierto() && !matchMedia("(prefers-reduced-motion:reduce)").matches) reproducir(); });
   })
   .catch(e => { $("#loading").textContent = "No se pudieron cargar los datos: " + e.message; });
+// what the 3D view needs is asked for now, without waiting for the data above
+if (new URLSearchParams(location.search).get("vista") !== "2d" || SimMapa.pedido(false)) Sim3D.adelantar(D);
 })();
 </script>
 <script src="sim-cajas.js?v=1"></script>

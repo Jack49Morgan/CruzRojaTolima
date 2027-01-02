@@ -243,7 +243,7 @@ function pintar(t){
     if (C.IDEAM.vars.lluvia[c] && cap.lluvia) { const mm = C.lluvia(c, t, C.win()), sz = Math.round(Math.min(40, 16 + Math.sqrt(mm) * 3)), muerta = c === "21215180";
       h.push(`<div class="lluv" style="width:${sz}px;height:${sz}px;background:${muerta ? "#bdbdbd" : C.colLluvia(mm)}">${muerta ? "×" : mm >= 0.5 ? C.fmt(mm, mm >= 10 ? 0 : 1) : ""}</div>`); }
     if (C.IDEAM.vars.nivel[c] && cap.nivel) { const nv = C.nivelAt(c, t); h.push(`<span class="niv ${C.UMB[c] ? C.nivelAlerta(nv, C.UMB[c]) : ""}" style="transform:none">🌊 ${nv == null ? "—" : C.fmt(nv, 2) + " m"}</span>`); }
-    el.innerHTML = h.join(""); el.style.display = h.length ? "" : "none";
+    const x = h.join(""); if (mk.dibujo !== x) { mk.dibujo = x; el.innerHTML = x; el.style.display = x ? "" : "none"; }
   }
 }
 
@@ -270,14 +270,21 @@ function panel(el){
     m.setLayoutProperty("sat", "visibility", base === "sat" ? "visible" : "none"); m.setLayoutProperty("osm", "visibility", base === "osm" ? "visible" : "none"); });
 }
 
+// everything the first view needs from the network, asked for together as soon as the page opens, and not one thing after the other
+let PREVIO = null;
+const previo = D => PREVIO ||= (SimMapa.relieve(D), Promise.all([SimMapa.foto([[7, [-79, 0, -71, 8]], [11, [-75.7, 4.15, -74.85, 4.85], 7], [MOVIL() ? 12 : 13, [-75.39, 4.38, -75.17, 4.65], 9.5]]), fetch(D + "corte.json").then(r => r.json()), loadML(),
+  SimNubes.cargar(D).catch(e => { console.warn("Nubes", e); return null; })]).catch(e => { PREVIO = null; throw e; }));
+
 window.Sim3D = {
+  adelantar:D => { previo(D).catch(() => {}); },
+  tapa:() => ready && !C.el.hidden && C.el.style.opacity === "1",   // the flat map is fully hidden behind
   get nubes(){ return NB; },
   abierto:() => !!m && !C.el.hidden,
   async abrir(ctx){
     C = ctx; C.el.hidden = false;
     if (m) { m.resize(); pintar(C.t()); return; }
     C.el.style.opacity = 0;   // stays behind the 2D map until its first view is complete
-    SimMapa.relieve(C.D); const [laminas, corte, , nub] = await Promise.all([SimMapa.foto([[7, [-79, 0, -71, 8]], [11, [-75.7, 4.15, -74.85, 4.85], 7], [MOVIL() ? 12 : 13, [-75.39, 4.38, -75.17, 4.65], 9.5]]), fetch(C.D + "corte.json").then(r => r.json()), loadML(), SimNubes.cargar(C.D).catch(e => { console.warn("Nubes", e); return null; })]);
+    const [laminas, corte, , nub] = await previo(C.D);
     m = Memoria3D.crear({container:C.el, style:estilo(), ...vista(plano = planoDe(C.t())), maxPitch:80, attributionControl:{compact:true}, fadeDuration:0});
     C.el.style.background = "#e8eef5";   // = horizon colour: at steep tilts MapLibre leaves a thin strip unpainted between sky and fog
     window.sim3d = m;   // tests / console
@@ -290,7 +297,7 @@ window.Sim3D = {
     capas(); sirenas(); medios(); for (const id of ["corte-l", "corte"]) m.moveLayer(id, "rayos-g");   // the cut goes over everything draped on the relief
     if (nub) { NB = nub; NB.poner(m, {antes:"pomca", lejos:9.8, cerca:11.4, falla:C.sinNubes}); NB.opacidad(C.densidad()); NB.ver({nubes:C.capas().nubes}); } else C.sinNubes();
     SimMapa.alCambiar(() => pintar(C.t())); ready = true; pintar(C.t()); SimMapa.poner(SimMapa.pedido(false)); if (SimMapa.suelto) ponCine(false);
-    await SimMapa.quieto(); const cr = C.el.querySelector(".maplibregl-ctrl-attrib"); cr?.classList.remove("maplibregl-compact-show"); cr?.removeAttribute("open"); C.el.style.opacity = 1; SimMapa.adelantar(Object.keys(VISTAS).map(vista));
+    await SimMapa.quieto(8000, ["sat"]); await SimMapa.quieto(1200); await SimMapa.dibujado(); const cr = C.el.querySelector(".maplibregl-ctrl-attrib"); cr?.classList.remove("maplibregl-compact-show"); cr?.removeAttribute("open"); C.el.style.opacity = 1; setTimeout(() => SimMapa.adelantar(Object.keys(VISTAS).map(vista)), 3000);
   },
   render(t){ if (m && !C.el.hidden) pintar(t); },
   camara, encuadrar,

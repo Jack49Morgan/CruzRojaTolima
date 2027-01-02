@@ -82,11 +82,12 @@ const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
 function preparar(nx, ny, h, tb, kmCelda, det){
   const N = nx * ny * 4, d = new Float32Array(N * CAPAS), r0 = det === 10 ? 5 : 2, sg = det === 10 ? 2.6 : 1.3, W = [];
   for (let y = -r0; y <= r0; y++) for (let x = -r0; x <= r0; x++) W.push([x, y, Math.exp(-(x * x + y * y) / (2 * sg * sg))]);
+  const nW = W.length, WX = Int8Array.from(W, w => w[0]), WY = Int8Array.from(W, w => w[1]), WK = Float64Array.from(W, w => w[2]);
   let u = h;
   for (let paso = 0; paso < 2; paso++) { const s = new Float32Array(nx * ny).fill(NaN);
     for (let r = 0; r < ny; r++) for (let c = 0; c < nx; c++) { const i = r * nx + c, v = u[i]; if (!(v > 0)) continue;
       let a = 0, w = 0, t = 0, tot = 0;
-      for (const [x, y, k] of W) { const cc = c + x, rr = r + y; if (cc < 0 || rr < 0 || cc >= nx || rr >= ny) continue; tot += k;
+      for (let n = 0; n < nW; n++) { const cc = c + WX[n], rr = r + WY[n], k = WK[n]; if (cc < 0 || rr < 0 || cc >= nx || rr >= ny) continue; tot += k;
         const j = rr * nx + cc, q = u[j]; if (!(q > 0) || Math.abs(q - v) >= SALTO) continue; a += q * k; w += k; t += (tb?.[j] > 0 ? tb[j] : 260) * k; }
       s[i] = a / w; if (!paso) { const bo = Math.min(1, (Math.min(c, r, nx - 1 - c, ny - 1 - r) + .5) / 5);   // fades at the border of the Tolima crop, not a straight cut
         d[i * 4 + 1] = bo * Math.max(.3, Math.min(1, w / tot * 1.35)); d[i * 4 + 2] = t / w; d[i * 4 + 3] = v; } }
