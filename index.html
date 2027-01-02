@@ -1056,11 +1056,12 @@ const fmtPeople = n => n == null ? "sin dato" : n < 10 ? "menos de 10" : "~" + (
 <script src="oam.js?v=1"></script>
 <script src="capas-tablero.js?v=1"></script>
 <script src="calaviso.js?v=1"></script>
-<script src="swipe.js?v=1"></script>
+<script src="swipe.js?v=2"></script>
+<script src="luces-noche.js?v=1"></script>
 <script src="leyendas.js?v=2"></script>
 <script src="normal-estaciones.js?v=1"></script>
 <script src="lluvia-retorno.js?v=1"></script>
-<script src="lamina-tablero.js?v=5"></script>
+<script src="lamina-tablero.js?v=6"></script>
 <script>window.CalAviso?.iniciar();
 // ▾ every panel of the tablero folds to its title (phone and tablet: less scrolling); remembered on this device (Jack 2026-12-17)
 (() => {
@@ -1933,7 +1934,7 @@ const acPopLine = muni => {
     + (st ? `<br><span class="sub">Promedio del municipio ${fmt(st.mean, st.mean < 10 ? 1 : 0)} mm · máximo ${fmt(st.max, 0)} mm</span>` : "")
     + `<br><span class="sub">${acDelAl()}. ${acSinIncluir()}.</span></div>`;
 };
-let ACLICK = null;
+let ACLICK = null, LUCES = null;   // LUCES: the night lights layer (luces-noche.js), read at the tapped point while it is on
 SAT.acum = {name:"Lluvia acumulada en todo el mapa (satélite NASA IMERG)", info:"acum", every:30, attribution:GIBS_ATTR,
   make: () => L.layerGroup()};
 SAT.acum.latest = async () => {
@@ -2021,7 +2022,7 @@ const infoBtn = (k, label = "") => `<button type="button" class="info" data-info
 // Population popups (tap/click) for municipios and veredas; tooltips only on devices with a mouse
 const HOVER = matchMedia("(hover: hover)").matches;
 const popHtml = (title, sub, n) => `<div class="flpop"><b>${esc(title)}</b>${sub ? `<br><span class="sub">${esc(sub)}</span>` : ""}
-  <div style="margin-top:4px">Población: <b>${fmtPeople(n)}</b> personas</div><div class="sub">GHS-POP 2025 (JRC) ${infoBtn("poblacion", "población")}</div>${acPopLine(sub === "Municipio" ? title : null)}${ACLICK ? altSlot(ACLICK, "Altitud del punto tocado") : ""}${sub === "Municipio" && !SHARE && CL.on ? `<button type="button" class="btn sm" data-climun="${esc(title)}" style="margin-top:6px">📈 Histórico climático</button>` : ""}</div>`;
+  <div style="margin-top:4px">Población: <b>${fmtPeople(n)}</b> personas</div><div class="sub">GHS-POP 2025 (JRC) ${infoBtn("poblacion", "población")}</div>${acPopLine(sub === "Municipio" ? title : null)}${ACLICK ? altSlot(ACLICK, "Altitud del punto tocado") : ""}${LUCES?.hueco(ACLICK) || ""}${sub === "Municipio" && !SHARE && CL.on ? `<button type="button" class="btn sm" data-climun="${esc(title)}" style="margin-top:6px">📈 Histórico climático</button>` : ""}</div>`;
 function renderSatInfo(){
   ACLEG.update();
   const el = document.getElementById("satinfo"); if (!el) return;
@@ -3428,7 +3429,7 @@ const SH_SRC = {dep:"Límites: shapefile del Tolima (MAGNA-SIRGAS), simplificado
   volc:"Alerta volcánica: SGC", ...Object.fromEntries(SEG_AT.map(a => [a.lid, `Seguridad: Defensoría del Pueblo, ${a.id}`])), est:"Estaciones: IDEAM (datos.gov.co)", alert:"Umbrales de nivel: IDEAM (FEWS)",
   davis:"Estaciones Davis: WeatherLink", emb:"Embalses: XM", focos:"Focos de calor: NASA FIRMS / NOAA GOES-19", ...Object.fromEntries(GoesProd.ORDER.map(k => ["goes-" + k, `GOES-19: NOAA ${GoesProd.P[k].prod}`])), calor:"Calor: Open-Meteo (fórmula de índice de calor de NOAA)", bulbo:"Bulbo húmedo: Open-Meteo", uv:"Índice UV: Open-Meteo (clases de la OMS)", fwi:"Peligro de incendio: GWIS (Copernicus)",
   relieve:Relieve.corto(), sgc:"Amenaza por movimientos en masa: SGC, 1:100.000", inu:"Zonas inundadas en La Niña: IDEAM e IGAC, 1:100.000", equi:"Edificios públicos: DANE, equipamientos 2025", spi:"SPI-3: lluvia CHIRPS (UCSB), cálculo propio", fc:"Pronóstico: Open-Meteo", suelo:"Humedad del suelo: Open-Meteo", slide:"Riesgo orientativo: Open-Meteo (cálculo propio)", glofas:"Caudales: GloFAS (Copernicus)",
-  salud:"Prestadores de salud: REPS (MinSalud)", vias:"Vías: © colaboradores de OpenStreetMap (ODbL); rutas nacionales: INVÍAS", cierres:"Cierres viales: INVÍAS / Policía Nacional (Estado de las vías)", imgsat:"Imágenes satelitales: Vantor Open Data / Planet Disaster Data (CC BY-NC 4.0)", oam:"Fotos de dron y avión: colaboradores de OpenAerialMap (autor y licencia en cada foto)", inc:"Eventos: registros de Cruz Roja Tolima", cam:"Cámaras: SGC"};
+  salud:"Prestadores de salud: REPS (MinSalud)", vias:"Vías: © colaboradores de OpenStreetMap (ODbL); rutas nacionales: INVÍAS", cierres:"Cierres viales: INVÍAS / Policía Nacional (Estado de las vías)", imgsat:"Imágenes satelitales: Vantor Open Data / Planet Disaster Data (CC BY-NC 4.0)", oam:"Fotos de dron y avión: colaboradores de OpenAerialMap (autor y licencia en cada foto)", luces:"Luces de la noche: NASA Black Marble (GIBS)", inc:"Eventos: registros de Cruz Roja Tolima", cam:"Cámaras: SGC"};
 const shDate = d => d.toLocaleString("es-CO", {timeZone:"America/Bogota", day:"numeric", month:"long", year:"numeric", hour:"numeric", minute:"2-digit"});
 const shDay = s => fmtFecha(s);
 
@@ -3503,6 +3504,7 @@ function shareAfterMap({ctrl, hl, adds = []}){
     dep:() => `<div>${sw("transparent", "#17221f", "border-width:0 0 3px;border-radius:0;height:8px")}Límite departamental</div>`,
     mun:() => `<div>${sw("transparent", "#3d4a46", "border-width:0 0 1.5px;border-radius:0;height:8px")}Límite municipal</div>`,
     ver:() => `<div>${sw("transparent", "#9a7b4f", "border-width:0 0 1px;border-radius:0;height:8px")}Veredas (DANE 2024)</div>`,
+    luces:() => `<div>${sw("linear-gradient(90deg,#070707,#fff)", "#0006")}Luces de la noche (menos a más luz)</div>`,
     oam:() => `<div><span class="shdot" style="background:#8e24aa"></span>Fotos de dron y avión (OpenAerialMap)</div>`,
     cierres:() => `<div><span class="shdot" style="background:#b71c1c"></span>Cierre total</div><div><span class="shdot" style="background:#ef6c00"></span>Cierre parcial u obras (INVÍAS)</div>`,
     vias:() => VIA_CLS.map(k => `<div><svg width="22" height="10" viewBox="0 0 22 10" aria-hidden="true"><path d="M1 5H21" stroke="${k.c}" stroke-width="${Math.max(1.5, k.w[1])}"${k.dash ? ` stroke-dasharray="${k.dash}"` : ""}/></svg>${k.n}</div>`).join(""),
@@ -4034,6 +4036,7 @@ ${r.para ? `Para: ${r.para}
         d:new Date().toISOString().slice(0, 16) + "Z", L:L_, hg, lb:$("#mdl_lb").checked ? 1 : 0, b:$("#mdl_b").value,
         v:[+c.lat.toFixed(4), +c.lng.toFixed(4), map.getZoom()]};
       if (L_.includes("eq")) { const f = $("#mdl_ef").value, to = $("#mdl_et").value; if (f && to && f <= to) o.eq = {f, t:to}; }
+      if (L_.includes("luces")) o.luz = (map.hasLayer(LUCES) ? LUCES.estado() : 0) || preset?.luz || LUCES.estado();   // the nights chosen on the tablero
       if ($("#mdl_logo").checked) o.g = 1;
       // own elements: imported shapes are simplified only as much as the link needs (drawn ones never)
       let enc, tol = 0;
@@ -4735,7 +4738,7 @@ function googleBase(mapType, layerTypes){
   return g;
 }
 // border colours for the plain map and for the satellite basemap (light lines with a dark halo read better on imagery)
-let SATBASE = false;
+let SATBASE = false, LUZON = false;   // LUZON: the black night lights picture is on, so the borders go light as on the satellite bases
 // k thickens lines when zoomed out (set from the map zoom); on satellite every border gets a dark casing underneath
 let BK = 1;
 // Jack 2026-12-17: back to the original look on satellite (light lines with a dark casing) but softer and thinner, so they
@@ -5134,6 +5137,13 @@ const INFO = {
     `<p>Cierres de vías nacionales en el Tolima declarados por el <b>INVÍAS</b> mediante resolución, tal como los publica la Policía Nacional en <a href="https://www.policia.gov.co/estado-de-las-vias" target="_blank" rel="noopener">Estado de las vías</a>: vía, PR (punto de referencia, el kilómetro de la vía), tipo de cierre, motivo, vía alterna, fechas y resolución.</p>
      <p>El sitio revisa esa lista cada hora y muestra solo los cierres vigentes (sin fecha de fin, con fecha de fin futura o indefinidos). La lista no trae coordenadas: cada cierre se ubica en la Red Vial Nacional del INVÍAS según su PR, así que el punto es aproximado (unos cientos de metros). Los que no se pueden ubicar aparecen en la leyenda, sin punto en el mapa.</p>
      <p><b>No incluye</b> derrumbes o cierres de última hora que aún no tienen resolución, ni vías departamentales o veredales. Para eso: línea #767 de la Policía de Tránsito y las redes del INVÍAS. Algunas filas de la fuente tienen errores (por ejemplo, una vía de Santander marcada como Tolima).</p>`],
+  luces: ["Luces de la noche (NASA Black Marble)",
+    `<p>Muestra la luz eléctrica que se ve desde el espacio. La mide el satélite NOAA-20, que pasa sobre el Tolima hacia la 1:30 de la madrugada; la fecha es la de esa madrugada. Sirve para comparar una noche de antes y otra de después de una emergencia y ver qué pueblos perdieron luz.</p>
+     <p><b>Cómo se usa:</b> elija la noche o marque <b>Comparar dos noches</b> y mueva la barra del mapa. Toque un pueblo, o cualquier punto, para leer cuánta luz midió la NASA alrededor.</p>
+     <p><b>Cuidado con las nubes.</b> Cuando una noche está nublada, la NASA rellena ese pedazo con la luz de noches anteriores: un pueblo sin energía bajo las nubes <b>se seguiría viendo iluminado</b>. Por eso lo nublado sale con un velo azul, y al tocar un punto se dice si la luz es de esa noche. El velo viene de otro producto de la NASA y puede fallar en los bordes de las nubes. <b>Ver con nubes y luna</b> muestra lo que vio el satélite esa noche, sin rellenar ni corregir, y suele llegar uno o dos días antes.</p>
+     <p><b>Una baja no prueba un apagón.</b> La luz cambia sola de una noche a otra. Lo revisamos en las 47 cabeceras del Tolima con las noches despejadas de diciembre de 2026: en los pueblos con más luz, uno de cada diez cambios pasó del 23 %; en los de poca luz, del 57 %. Confirme siempre con el pueblo o con la empresa de energía.</p>
+     <p><b>Límites:</b> cada cuadro mide unos 500 m, así que sirve para pueblos y no para casas. Es una sola pasada por noche y la imagen limpia llega dos o tres días después: un corte que empezó y terminó antes de la 1:30 no se ve. Los centros más brillantes pasan de la escala (38 nW/cm²·sr).</p>
+     <p>Fuente: <a href="https://www.earthdata.nasa.gov/data/projects/black-marble" target="_blank" rel="noopener">NASA Black Marble</a> (VJ146A2, VJ146A1) y confianza de cielo despejado de VIIRS, servidos por <a href="https://earthdata.nasa.gov/gibs" target="_blank" rel="noopener">NASA GIBS</a>.</p>`],
   oam: ["Fotos de dron y avión (OpenAerialMap)",
     `<p><a href="https://openaerialmap.org/" target="_blank" rel="noopener">OpenAerialMap</a> es un archivo abierto donde cualquier persona o entidad publica sus fotos aéreas. Esta capa muestra las que tocan el Tolima: fotos de dron muy detalladas de sitios pequeños (se distinguen casas y carros) y vuelos antiguos del IGAC sobre Villarrica, Cunday y Dolores, útiles para comparar cómo era antes.</p>
      <p><b>Cómo se usa:</b> los círculos y recuadros morados marcan dónde hay fotos. Toque uno para ver la fecha, el detalle, el autor y la licencia, y el botón <b>Acercar</b> para ir a la foto. Las fotos se dibujan al acercarse. Donde hay varias del mismo sitio se ve la más reciente, y las anteriores a 2010 empiezan apagadas; con <b>Ver</b> y <b>Quitar</b> puede cambiarla.</p>
@@ -5401,7 +5411,7 @@ const CAPA_PALABRAS = {eq:"temblor terremoto", focos:"incendio fuego", fwi:"fueg
   salud:"clinica ips puesto", equi:"colegio escuela iglesia bomberos policia albergue", vias:"carretera calle", cierres:"carretera", inu:"inundacion creciente", alert:"inundacion creciente",
   glofas:"inundacion creciente rio", emb:"represa prado", idf:"precipitacion", fc:"precipitacion", est:"lluvia precipitacion temperatura", davis:"lluvia precipitacion", clima:"precipitacion", volc:"ruiz machin", cam:"ruiz machin",
   "goes-tasa":"goes precipitacion aguacero", "goes-dsr":"goes sol luz energia w/m2 vatios", uv:"sol ultravioleta radiacion piel", "sat-ir":"nubes tormenta satelite", "sat-acum":"precipitacion imerg",
-  oam:"drone dron ortofoto foto aerea imagen satelital", dep:"limites", mun:"limites", ver:"limites", cuencas:"microcuenca hidrografia"};
+  luces:"luz energia electricidad apagon corte noche nocturnas satelite", oam:"drone dron ortofoto foto aerea imagen satelital", dep:"limites", mun:"limites", ver:"limites", cuencas:"microcuenca hidrografia"};
 const sinTildes = t => String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 function filtrarCapas(ctrl, texto){
   const ps = sinTildes(texto).split(/\s+/).filter(Boolean); let n = 0;
@@ -5470,7 +5480,9 @@ function renderMap(){
       showCase(munCase, mun, map.hasLayer(mun) && !vOn, b.munCase); showCase(depCase, dep, map.hasLayer(dep), b.depCase);
     };
     map.on("baselayerchange", e => { const b = baseLayer.get(e.layer); if (!b) return;
-      CUR_BASE = b.id; SATBASE = !!b.dark; applyBorders(); });
+      CUR_BASE = b.id; SATBASE = !!b.dark || LUZON; applyBorders(); });
+    const lucesL = LUCES = buildLucesLayer({esc, infoBtn, fmtFecha, inicial:SHARE?.luz, alCambiar:() => setTimeout(() => ctrlRef?._update(), 0),
+      oscuro:on => { LUZON = on; SATBASE = on || !!baseOf(CUR_BASE).dark; applyBorders(); }});
     // switch base map from code (shared links, Google fallback); the layer control follows the map's layers
     setBase = id => { const b = baseOf(id), cur = baseOf(CUR_BASE); if (b === cur && map.hasLayer(b.layer)) return;
       map.removeLayer(cur.layer); b.layer.addTo(map); map.fire("baselayerchange", {layer:b.layer, name:b.name}); };
@@ -5526,7 +5538,8 @@ function renderMap(){
         [`Se ha inundado antes: La Niña (IDEAM, IGAC) ${infoBtn("inunda", "inundaciones pasadas")}`, buildTabLayer("inu"), "inu"],
         ...(window.Cuencas ? [[`Cuencas POMCA, ríos y quebradas (Cortolima) ${infoBtn("cuencas", "cuencas")}`, Cuencas.leaflet(), "cuencas"]] : [])]],
       // drawn in the panel under "Imágenes satelitales y aéreas", next to the base maps
-      ["Imágenes satelitales", [[`Fotos de dron y avión (OpenAerialMap) ${infoBtn("oam", "fotos de OpenAerialMap")}`, buildOamLayer({esc, infoBtn, fmtFecha}), "oam"]]],
+      ["Imágenes satelitales", [[`Fotos de dron y avión (OpenAerialMap) ${infoBtn("oam", "fotos de OpenAerialMap")}`, buildOamLayer({esc, infoBtn, fmtFecha}), "oam"],
+        [`Luces de la noche: antes y después (NASA Black Marble) ${infoBtn("luces", "luces de la noche")}`, lucesL, "luces"]]],
       ["Investigación", [
         [`Sismos M4+ (elija las fechas) ${infoBtn("sismos", "sismos")}`, buildEqLayer(), "eq"],
         [`Movimientos en masa (SGC, ${MOVMASA.length}) ${infoBtn("movmasa", "movimientos en masa")}`, buildMovLayer(), "movmasa"],
