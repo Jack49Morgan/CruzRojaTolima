@@ -28,22 +28,22 @@ SECA = "La imagen anterior es de la época seca: parte del cambio de color de la
 LUGARES = {
     "tumbes": ([-80.495, -3.606, -80.415, -3.536], [
         ("pre-event/planetscope-2026-09-12", "20260912_162024_95_254a", PS, 0, SECA, None),
-        ("post-event/skysat-2026-12-06", "20261206_201910_ssc8_u0001", SS, 1, "Las zonas de color café claro junto al río corresponden probablemente a agua con lodo o a sedimentos que dejó la creciente. La imagen sola no permite confirmarlo.", None),
+        ("post-event/skysat-2026-12-06", "20261206_201910_ssc8_u0001", SS, 1, "El color café claro junto al río es probablemente lodo o agua con sedimentos. La imagen sola no permite confirmarlo.", None),
         ("post-event/skysat-2026-12-20", "20261220_202515_ssc6_u0001", SS, 0, "La imagen cubre solo una parte de la zona.", None),
-        ("post-event/pelican-2026-12-27", "20261227_160136_89_300c", PE, 0, "Las zonas de color café claro junto al río corresponden probablemente a agua con lodo o a sedimentos que dejó la creciente. La imagen sola no permite confirmarlo.", None)]),
+        ("post-event/pelican-2026-12-27", "20261227_160136_89_300c", PE, 0, "El color café claro junto al río es probablemente lodo o agua con sedimentos. La imagen sola no permite confirmarlo.", None)]),
     "huaquillas": ([-80.277, -3.512, -80.197, -3.455], [
         ("pre-event/planetscope-2026-07-08", "20260708_163444_90_251b", PS, 0, "La imagen anterior tiene nubes al sur y es de la época seca.", None),
-        ("post-event/skysat-2026-12-06", "20261206_201837_ssc7_u0001", SS, 1, "El cambio más claro es el río Zarumilla, más ancho y con sedimentos. No se observan barrios inundados ese día.", None)]),
+        ("post-event/skysat-2026-12-06", "20261206_201837_ssc7_u0001", SS, 1, "El río Zarumilla se observa más ancho y con sedimentos. No se observan barrios inundados.", None)]),
     "sanvicente": ([-80.432, -.632, -80.362, -.562], [
         ("pre-event/planetscope-2026-11-29", "20261129_154452_24_255d", PS, 0, None, None),
-        ("post-event/planetscope-2026-12-08", "20261208_162401_45_2538", PS, 1, "Se observan el lodo que bajó por las quebradas hasta la zona urbana y muchos deslizamientos nuevos en las laderas.", None),
+        ("post-event/planetscope-2026-12-08", "20261208_162401_45_2538", PS, 1, "Se observan el lodo que bajó por las quebradas y muchos deslizamientos nuevos.", None),
         ("post-event/planetscope-2026-12-27", "20261227_154705_78_255d", PS, 0, "Imagen de calidad de prueba, según Planet. Se corrigió su posición comparándola con la del 8 de diciembre.", 1)]),
     "guayaquil": ([-79.97, -2.238, -79.892, -2.155], [
         ("pre-event/planetscope-2026-06-15", "20260615_161752_45_252b", PS, 0, None, None),
-        ("post-event/pelican-2026-12-21", "20261221_165550_58_3009", PE, 1, "En esta imagen, tomada cinco días después, no se observan calles inundadas. Sirve como registro del estado de la ciudad ese día.", None)]),
+        ("post-event/pelican-2026-12-21", "20261221_165550_58_3009", PE, 1, "Imagen tomada cinco días después: no se observan calles inundadas.", None)]),
     "manta": ([-80.77, -1.0, -80.67, -.9], [
         ("", "20260627_sentinel2", S2, 0, SECA, None),
-        ("", "20261219_sentinel2", S2, 1, "Imagen del día siguiente a la inundación. Se observan zonas de color café a lo largo del río, desde el suroccidente hasta el centro, y una mancha de sedimentos en el mar. Con 10 m de detalle no se distinguen calles ni viviendas inundadas. Hay nubes al sur y al oriente.", None)]),
+        ("", "20261219_sentinel2", S2, 1, "Al día siguiente se observan zonas de color café a lo largo del río y una mancha de sedimentos en el mar. Con 10 m de detalle no se distinguen calles ni viviendas inundadas.", None)]),
 }
 LADO, RM = 512, 20037508.342789244
 merc = lambda lo, la: (lo * RM / 180, math.log(math.tan((90 + la) * math.pi / 360)) * RM / math.pi)

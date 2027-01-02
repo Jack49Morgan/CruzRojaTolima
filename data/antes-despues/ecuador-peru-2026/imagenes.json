@@ -36,7 +36,7 @@
       -80.362,
       -0.562
      ],
-     "nota": "Se observan el lodo que bajó por las quebradas hasta la zona urbana y muchos deslizamientos nuevos en las laderas.",
+     "nota": "Se observan el lodo que bajó por las quebradas y muchos deslizamientos nuevos.",
      "mejor": true
     },
     {
@@ -95,7 +95,7 @@
       -80.415,
       -3.536
      ],
-     "nota": "Las zonas de color café claro junto al río corresponden probablemente a agua con lodo o a sedimentos que dejó la creciente. La imagen sola no permite confirmarlo.",
+     "nota": "El color café claro junto al río es probablemente lodo o agua con sedimentos. La imagen sola no permite confirmarlo.",
      "mejor": true
     },
     {
@@ -132,7 +132,7 @@
       -80.415,
       -3.536
      ],
-     "nota": "Las zonas de color café claro junto al río corresponden probablemente a agua con lodo o a sedimentos que dejó la creciente. La imagen sola no permite confirmarlo."
+     "nota": "El color café claro junto al río es probablemente lodo o agua con sedimentos. La imagen sola no permite confirmarlo."
     }
    ]
   },
@@ -172,7 +172,7 @@
       -80.197,
       -3.455
      ],
-     "nota": "El cambio más claro es el río Zarumilla, más ancho y con sedimentos. No se observan barrios inundados ese día.",
+     "nota": "El río Zarumilla se observa más ancho y con sedimentos. No se observan barrios inundados.",
      "mejor": true
     }
    ]
@@ -212,7 +212,7 @@
       -79.892,
       -2.155
      ],
-     "nota": "En esta imagen, tomada cinco días después, no se observan calles inundadas. Sirve como registro del estado de la ciudad ese día.",
+     "nota": "Imagen tomada cinco días después: no se observan calles inundadas.",
      "mejor": true
     }
    ]
@@ -253,7 +253,7 @@
       -80.67,
       -0.9
      ],
-     "nota": "Imagen del día siguiente a la inundación. Se observan zonas de color café a lo largo del río, desde el suroccidente hasta el centro, y una mancha de sedimentos en el mar. Con 10 m de detalle no se distinguen calles ni viviendas inundadas. Hay nubes al sur y al oriente.",
+     "nota": "Al día siguiente se observan zonas de color café a lo largo del río y una mancha de sedimentos en el mar. Con 10 m de detalle no se distinguen calles ni viviendas inundadas.",
      "mejor": true
     }
    ]

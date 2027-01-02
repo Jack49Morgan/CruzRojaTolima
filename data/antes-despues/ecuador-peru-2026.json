@@ -13,8 +13,8 @@
  "cifrasFuente": {"n": "Extra", "u": "https://www.extra.ec/noticia/ecuador/nino-ecuador-114-fallecidos-403-000-personas-afectadas-cierre-2026-172467.html"},
  "lugares": [
   {
-   "id": "tumbes", "vista": [-80.498, -3.606, -80.445, -3.566], "n": "Tumbes", "pais": "Perú", "lo": -80.455, "la": -3.566,
-   "que": "El río Tumbes superó varias veces el umbral rojo. La medición más alta de las que se reunieron aquí es del 5 de diciembre, un día antes de la primera imagen posterior.",
+   "id": "tumbes", "vista": [-80.498, -3.606, -80.445, -3.566], "n": "Tumbes", "pais": "Perú", "banderas": ["pe"], "lo": -80.455, "la": -3.566,
+   "que": "El río Tumbes superó varias veces el umbral rojo. El 5 de diciembre llegó a 1.658 m³/s.",
    "caudal": {
     "rio": "Río Tumbes", "est": "El Tigre", "umbral": 1000,
     "umbralFuente": {"n": "Primicias", "u": "https://www.primicias.ec/internacional/rio-tumbes-peru-frontera-ecuador-caudal-inundaciones-fenomeno-elnino-140577/"},
@@ -40,8 +40,8 @@
    ]
   },
   {
-   "id": "huaquillas", "vista": [-80.27, -3.505, -80.224, -3.462], "n": "Huaquillas y Zarumilla", "pais": "frontera Ecuador–Perú", "lo": -80.235, "la": -3.485,
-   "que": "El río Zarumilla y el canal internacional separan a Huaquillas (Ecuador) de Aguas Verdes y Zarumilla (Perú). Se han desbordado en varias ocasiones desde noviembre.",
+   "id": "huaquillas", "vista": [-80.27, -3.505, -80.224, -3.462], "n": "Huaquillas y Zarumilla", "pais": "frontera Ecuador–Perú", "banderas": ["ec", "pe"], "lo": -80.235, "la": -3.485,
+   "que": "El río Zarumilla y el canal internacional se han desbordado varias veces desde noviembre.",
    "inamhi": [-3.48, -80.23], "red": "INAMHI",
    "hechos": [
     {"f": "2026-12-26", "t": "Las cámaras del ECU 911 detectan el desborde de un afluente del canal internacional en Huaquillas. Hasta la publicación no se reportaban daños.", "n": "Machala Móvil", "u": "https://machalamovil.com/crecida-de-afluente-provoca-desbordamiento-en-el-canal-fronterizo-de-huaquillas/"},
@@ -49,8 +49,8 @@
    ]
   },
   {
-   "id": "sanvicente", "vista": [-80.425, -0.605, -80.383, -0.567], "n": "San Vicente", "pais": "Ecuador", "lo": -80.405, "la": -0.6,
-   "que": "En la noche del 4 al 5 de diciembre varias quebradas se desbordaron a la vez y un aluvión de lodo, piedras y árboles cubrió parte de la zona urbana. Hubo otra creciente súbita, con más víctimas, el 18 de diciembre, después de la imagen posterior.",
+   "id": "sanvicente", "vista": [-80.425, -0.605, -80.383, -0.567], "n": "San Vicente", "pais": "Ecuador", "banderas": ["ec"], "lo": -80.405, "la": -0.6,
+   "que": "Un aluvión cubrió parte de la zona urbana en la noche del 4 al 5 de diciembre. El 18 de diciembre hubo otra creciente, con más víctimas.",
    "inamhi": [-0.6, -80.41], "red": "INAMHI",
    "hechos": [
     {"f": "2026-12-18", "t": "Creciente súbita de varias quebradas y del río Alcatraz: 21 personas fallecidas, unas 8.420 afectadas y 3.626 viviendas afectadas.", "n": "SNGR, informe 168", "u": "https://www.gestionderiesgos.gob.ec/wp-content/uploads/2026/12/SitRep_No_168_Lluvias_29082026_al_26122026_16h56.pdf"},
@@ -59,9 +59,9 @@
    ]
   },
   {
-   "id": "manta", "vista": [-80.765, -0.985, -80.705, -0.937], "n": "Manta", "menorDetalle": true, "pais": "Ecuador", "lo": -80.72, "la": -0.955,
-   "fuente": {"credito": "Contiene datos modificados de Copernicus Sentinel (2026)", "licencia": "uso libre con atribución", "catalogo": "https://planetarycomputer.microsoft.com/dataset/sentinel-2-l2a", "catalogoN": "catálogo de Sentinel-2"},
-   "que": "En la madrugada del 18 de diciembre se desbordaron los ríos Burro y Manta. La imagen posterior se tomó al día siguiente. Planet no publicó imágenes de esta ciudad: se usan las del satélite Sentinel-2, de menor detalle.",
+   "id": "manta", "vista": [-80.765, -0.985, -80.705, -0.937], "n": "Manta", "menorDetalle": true, "pais": "Ecuador", "banderas": ["ec"], "lo": -80.72, "la": -0.955,
+   "fuente": {"credito": "Contiene datos modificados de Copernicus Sentinel (2026)", "licencia": "uso libre con atribución", "catalogo": "https://planetarycomputer.microsoft.com/dataset/sentinel-2-l2a", "catalogoN": "catálogo de Sentinel-2", "nota": "Planet no publicó imágenes de esta ciudad: se usan las del satélite Sentinel-2, de menor detalle."},
+   "que": "Los ríos Burro y Manta se desbordaron el 18 de diciembre.",
    "inamhi": [-0.95, -80.72], "red": "INAMHI",
    "lluvia": [
     {"e": "Manta, aeropuerto", "p": "17 y 18/12/2026, preliminar", "v": 161.6, "n": "Primicias", "u": "https://www.primicias.ec/sociedad/lluvias-2026-eclipsan-registro-nino-1982-cinco-estaciones-claves-costa-ecuador-139912/"}
@@ -73,8 +73,8 @@
    ]
   },
   {
-   "id": "guayaquil", "n": "Guayaquil", "pais": "Ecuador", "lo": -79.885, "la": -2.19,
-   "que": "La ciudad recibió 551,6 mm de lluvia en octubre y 548,4 mm en noviembre; lo normal es 5,9 y 22,2 mm. La imagen posterior se tomó cinco días después de las inundaciones del 16 de diciembre.",
+   "id": "guayaquil", "n": "Guayaquil", "pais": "Ecuador", "banderas": ["ec"], "lo": -79.885, "la": -2.19,
+   "que": "La ciudad se inundó el 16 de diciembre, después de dos meses con lluvias muy superiores a lo normal.",
    "inamhi": [-2.19, -79.89], "red": "INAMHI",
    "lluvia": [
     {"e": "Guayaquil", "p": "octubre de 2026 (normal: 5,9 mm)", "v": 551.6, "n": "El Universo", "u": "https://www.eluniverso.com/comunidad/ecuador/guayaquil-supera-por-tercer-mes-consecutivo-su-promedio-de-lluvias-analista-del-inamhi-explica-que-se-espera-para-diciembre-nota/"},
