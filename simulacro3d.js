@@ -42,8 +42,8 @@ const planoDe = t => { const k = GUION.findLast(g => g[0] <= t)?.[1] || "canon";
 function camara(dt){
   if (!cine || !ready) return;
   seg += dt;
-  const k = planoDe(C.t()); if (k !== plano && performance.now() - planoT > 2500) { plano = k; planoT = performance.now(); }   // at high speed it does not jump from view to view
-  const q = vista(plano), c = m.getCenter(), f = 1 - Math.exp(-dt * 1.1), b = m.getBearing(), giro = CALMA ? 0 : 5 * Math.sin(seg * .07), db = ((q.bearing + giro - b) % 360 + 540) % 360 - 180;
+  const k = planoDe(C.t()), x = C.foco?.(); if (k !== plano && performance.now() - planoT > 2500) { plano = k; planoT = performance.now(); }   // at high speed it does not jump from view to view
+  const q = x ? {center:[x.lon, x.lat], zoom:MOVIL() ? 13 : 13.6, pitch:58, bearing:-38} : vista(plano), c = m.getCenter(), f = 1 - Math.exp(-dt * 1.1), b = m.getBearing(), giro = CALMA ? 0 : 5 * Math.sin(seg * .07), db = ((q.bearing + giro - b) % 360 + 540) % 360 - 180;
   m.jumpTo({center:[mez(c.lng, q.center[0], f), mez(c.lat, q.center[1], f)], zoom:mez(m.getZoom(), q.zoom, f), bearing:b + db * f * .7, pitch:mez(m.getPitch(), q.pitch, f)});
 }
 function encuadrar(ms = 0){ if (!cine || !ready) return; const k = planoDe(C.t()); if (!ms && k === plano) return; plano = k; planoT = performance.now(); m.flyTo({...vista(k), duration:CALMA ? 0 : ms || 900, essential:true}); }
@@ -206,6 +206,10 @@ function sirenas(){
   const nm = () => C.el.classList.toggle("sin-nombres", m.getZoom() < 10.8); m.on("zoomend", nm); nm();
 }
 
+// 📷 photos and videos (medios-sim.js): which ones are already there is decided by Medios.hora
+let med = [];
+function medios(){ med = Medios.lista.map(x => SimMapa.marca(new maplibregl.Marker({element:Medios.icono(x), anchor:"bottom"}).setLngLat([x.lon, x.lat]).addTo(m))); Medios.hora(C.t(), false); }
+
 function pintar(t){
   if (!ready) return;
   lastT = t;
@@ -232,6 +236,7 @@ function pintar(t){
   // barrios once the river is out of its bed
   m.setLayoutProperty("barrios", "visibility", cap.barrios && t >= 4620 ? "visible" : "none");
   for (const k of sir) k.getElement().style.display = cap.sirenas ? "" : "none";
+  C.el.classList.toggle("sin-medios", !cap.medios);
   // stations
   for (const [c, mk] of Object.entries(marks)) {
     const el = mk.getElement(), h = [];
@@ -254,6 +259,7 @@ function panel(el){
       <div><span class="ln" style="border-top:3px solid #1e88e5"></span>Quebrada principal de cada microcuenca</div>
       <div><span class="ln" style="border-top:1.5px solid #4fc3f7"></span>Tributarios (1:25.000)</div>
       <div><span class="sw" style="background:#ffeb3b;border-radius:50%"></span>Rayo (GOES GLM, últimos 30 min)</div>
+      <div>📷 Foto o video tomado en ese lugar; aparece a su hora</div>
       <div>📢 Sirenas del cañón. En rojo y con ondas = activadas</div>
       <div>☁️ Nubes en 3D: altura del tope, NOAA GOES-16. Se ocultan al acercar el mapa; use la vista ☁️ Nubes. Toque una nube para ver su altura.</div>
       <div>🌧️ Gotas: lluvia que estima la NOAA con GOES-16. Las gotas son una representación gráfica.</div>
@@ -281,7 +287,7 @@ window.Sim3D = {
     for (const ev of ["dragstart", "zoomstart", "rotatestart", "pitchstart"]) m.on(ev, e => { if (e.originalEvent && cine) ponCine(false); });
     if (typeof CapasTablero !== "undefined") CapasTablero.ml(m, C.el, {clave:"combeima3d", sin:CapasTablero.DE_AHORA, estilo:"right:54px;top:10px", tocar:false});
     await SimMapa.vestir(m, {c:corte, laminas, sobre:"sat", pintura:FOTO});
-    capas(); sirenas(); for (const id of ["corte-l", "corte"]) m.moveLayer(id, "rayos-g");   // the cut goes over everything draped on the relief
+    capas(); sirenas(); medios(); for (const id of ["corte-l", "corte"]) m.moveLayer(id, "rayos-g");   // the cut goes over everything draped on the relief
     if (nub) { NB = nub; NB.poner(m, {antes:"pomca", lejos:9.8, cerca:11.4, falla:C.sinNubes}); NB.opacidad(C.densidad()); NB.ver({nubes:C.capas().nubes}); } else C.sinNubes();
     SimMapa.alCambiar(() => pintar(C.t())); ready = true; pintar(C.t()); SimMapa.poner(SimMapa.pedido(false)); if (SimMapa.suelto) ponCine(false);
     await SimMapa.quieto(); const cr = C.el.querySelector(".maplibregl-ctrl-attrib"); cr?.classList.remove("maplibregl-compact-show"); cr?.removeAttribute("open"); C.el.style.opacity = 1; SimMapa.adelantar(Object.keys(VISTAS).map(vista));
