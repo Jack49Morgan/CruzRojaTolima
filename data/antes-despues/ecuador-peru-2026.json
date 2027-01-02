@@ -1,0 +1,76 @@
+{
+ "titulo": "Inundaciones en Ecuador y Perú",
+ "credito": "Imagery © Planet Labs PBC",
+ "licencia": "CC BY-NC 4.0",
+ "catalogo": "https://source.coop/planet/disasterdata",
+ "resumen": "Las lluvias de El Niño causan inundaciones, crecientes y aluviones en la costa de Ecuador y el norte de Perú desde septiembre de 2026. La emergencia sigue en curso.",
+ "cifras": [
+  {"b": "114", "t": "personas fallecidas en Ecuador"},
+  {"b": "403.325", "t": "personas impactadas en Ecuador"},
+  {"b": "103.370", "t": "viviendas afectadas en Ecuador y 569 destruidas"}
+ ],
+ "cifrasNota": "Del 29/08 al 31/12/2026. Secretaría Nacional de Gestión de Riesgos de Ecuador, citada por",
+ "cifrasFuente": {"n": "Extra", "u": "https://www.extra.ec/noticia/ecuador/nino-ecuador-114-fallecidos-403-000-personas-afectadas-cierre-2026-172467.html"},
+ "lugares": [
+  {
+   "id": "tumbes", "vista": [-80.498, -3.606, -80.445, -3.566], "n": "Tumbes", "pais": "Perú", "lo": -80.455, "la": -3.566,
+   "que": "El río Tumbes superó varias veces el umbral rojo. La medición más alta de las que se reunieron aquí es del 5 de diciembre, un día antes de la primera imagen posterior.",
+   "caudal": {
+    "rio": "Río Tumbes", "est": "El Tigre", "umbral": 1000,
+    "umbralFuente": {"n": "Primicias", "u": "https://www.primicias.ec/internacional/rio-tumbes-peru-frontera-ecuador-caudal-inundaciones-fenomeno-elnino-140577/"},
+    "d": [
+     {"f": "2026-11-02T05:00", "v": 1021.33, "n": "Caretas", "u": "https://caretas.pe/nacional/tumbes-desborde-del-rio-zarumilla-inunda-puerto-peru-y-deja-mas-de-300-familias-afectadas/"},
+     {"f": "2026-11-27", "v": 1125.97, "n": "RPP", "u": "https://rpp.pe/peru/tumbes/senamhi-rio-tumbes-alcanzo-caudal-extremo-durante-la-madrugada-noticia-1720080"},
+     {"f": "2026-12-05T05:00", "v": 1657.71, "n": "Caretas", "u": "https://caretas.pe/nacional/rio-tumbes-umbral-rojo-desborde"},
+     {"f": "2026-12-06T02:00", "v": 811.93, "n": "La República", "u": "https://larepublica.pe/sociedad/2026/12/06/lluvias-golpean-el-norte-del-peru-piura-registra-mas-de-50-mm-de-agua-acumulada-y-senamhi-alerta-por-crecida-de-rios-216858"},
+     {"f": "2026-12-25T22:00", "v": 600.43, "n": "Infobae", "u": "https://www.infobae.com/peru/2026/12/26/alerta-en-tumbes-por-incremento-del-caudal-del-rio-senamhi-advierte-y-recomienda-mantenerse-alejado-de-las-zonas-vulnerables/"},
+     {"f": "2026-12-28", "v": 1035.57, "n": "Andina", "u": "https://andina.pe/agencia/noticia-alertas-rio-tumbes-ingreso-al-umbral-rojo-esta-madrugada-y-hay-riesgo-desborde-1105397.aspx"},
+     {"f": "2026-12-29", "v": 1024.88, "n": "Andina", "u": "https://andina.pe/agencia/noticia-alertas-rio-tumbes-ingreso-al-umbral-rojo-esta-madrugada-y-hay-riesgo-desborde-1105397.aspx"}
+    ]
+   },
+   "lluvia": [
+    {"e": "El Salto", "p": "24 horas, 02/11/2026", "v": 104.1, "n": "Caretas", "u": "https://caretas.pe/nacional/tumbes-desborde-del-rio-zarumilla-inunda-puerto-peru-y-deja-mas-de-300-familias-afectadas/"},
+    {"e": "Rica Playa", "p": "24 horas, hasta el 06/12/2026", "v": 20.2, "n": "La República", "u": "https://larepublica.pe/sociedad/2026/12/06/lluvias-golpean-el-norte-del-peru-piura-registra-mas-de-50-mm-de-agua-acumulada-y-senamhi-alerta-por-crecida-de-rios-216858"},
+    {"e": "Rica Playa", "p": "un día, informado el 26/12/2026", "v": 120.6, "n": "Andina", "u": "https://andina.pe/agencia/noticia-tumbes-lluvia-superior-a-120-mm-provoca-aniegos-y-aumento-del-caudal-del-rio-1105164.aspx"}
+   ],
+   "red": "SENAMHI",
+   "hechos": [
+    {"f": "2026-12-26", "t": "Se inundan El Bendito, Puerto 25 y Puerto Perú. La quebrada Santa María deja incomunicado el distrito de Pampas de Hospital. Andina informa 1.411 m³/s en el río Tumbes, sin nombrar la estación.", "n": "Andina", "u": "https://andina.pe/agencia/noticia-tumbes-lluvia-superior-a-120-mm-provoca-aniegos-y-aumento-del-caudal-del-rio-1105164.aspx"},
+    {"f": "2026-11-03", "t": "Balance preliminar del COEN para la región Tumbes: 324 damnificados, 625 afectados, 2 viviendas destruidas y 110 inhabitables.", "n": "Crónica Viva", "u": "https://www.cronicaviva.com.pe/coen-lluvias-en-tumbes-causaron-324-damnificados-y-625-afectados/"}
+   ]
+  },
+  {
+   "id": "huaquillas", "vista": [-80.27, -3.505, -80.224, -3.462], "n": "Huaquillas y Zarumilla", "pais": "frontera Ecuador–Perú", "lo": -80.235, "la": -3.485,
+   "que": "El río Zarumilla y el canal internacional separan a Huaquillas (Ecuador) de Aguas Verdes y Zarumilla (Perú). Se han desbordado en varias ocasiones desde noviembre.",
+   "inamhi": [-3.48, -80.23], "red": "INAMHI",
+   "hechos": [
+    {"f": "2026-12-26", "t": "Las cámaras del ECU 911 detectan el desborde de un afluente del canal internacional en Huaquillas. Hasta la publicación no se reportaban daños.", "n": "Machala Móvil", "u": "https://machalamovil.com/crecida-de-afluente-provoca-desbordamiento-en-el-canal-fronterizo-de-huaquillas/"},
+    {"f": "2026-11-02", "t": "El río Zarumilla inunda Puerto Perú, en Aguas Verdes: más de 300 familias afectadas.", "n": "Caretas", "u": "https://caretas.pe/nacional/tumbes-desborde-del-rio-zarumilla-inunda-puerto-peru-y-deja-mas-de-300-familias-afectadas/"}
+   ]
+  },
+  {
+   "id": "sanvicente", "vista": [-80.425, -0.605, -80.383, -0.567], "n": "San Vicente", "pais": "Ecuador", "lo": -80.405, "la": -0.6,
+   "que": "En la noche del 4 al 5 de diciembre varias quebradas se desbordaron a la vez y un aluvión de lodo, piedras y árboles cubrió parte de la zona urbana. Hubo otra creciente súbita, con más víctimas, el 18 de diciembre, después de la imagen posterior.",
+   "inamhi": [-0.6, -80.41], "red": "INAMHI",
+   "hechos": [
+    {"f": "2026-12-18", "t": "Creciente súbita de varias quebradas y del río Alcatraz: 21 personas fallecidas, unas 8.420 afectadas y 3.626 viviendas afectadas.", "n": "SNGR, informe 168", "u": "https://www.gestionderiesgos.gob.ec/wp-content/uploads/2026/12/SitRep_No_168_Lluvias_29082026_al_26122026_16h56.pdf"},
+    {"f": "2026-12-12", "t": "Balance del aluvión del 5 de diciembre: 6 personas fallecidas, 48 heridas y 2 desaparecidas; 6.725 viviendas afectadas y 60 destruidas.", "n": "SNGR, informe 8 de San Vicente", "u": "https://www.gestionderiesgos.gob.ec/wp-content/uploads/2026/12/Informe-de-Situacion-Lluvias-El-Nino-No-08-Canton-San-Vicente-05082026-al-12122026-19h00.pdf"},
+    {"f": "2026-12-05", "t": "Tres quebradas se desbordan al mismo tiempo después de varias horas de lluvia intensa.", "n": "El Diario", "u": "https://www.eldiario.ec/manabi/conozca-que-provoco-el-aluvion-que-cubrio-de-lodo-a-san-vicente-en-manabi-07122026/"}
+   ]
+  },
+  {
+   "id": "guayaquil", "n": "Guayaquil", "pais": "Ecuador", "lo": -79.885, "la": -2.19,
+   "que": "La ciudad recibió 551,6 mm de lluvia en octubre y 548,4 mm en noviembre; lo normal es 5,9 y 22,2 mm. La imagen posterior se tomó cinco días después de las inundaciones del 16 de diciembre.",
+   "inamhi": [-2.19, -79.89], "red": "INAMHI",
+   "lluvia": [
+    {"e": "Guayaquil", "p": "octubre de 2026 (normal: 5,9 mm)", "v": 551.6, "n": "El Universo", "u": "https://www.eluniverso.com/comunidad/ecuador/guayaquil-supera-por-tercer-mes-consecutivo-su-promedio-de-lluvias-analista-del-inamhi-explica-que-se-espera-para-diciembre-nota/"},
+    {"e": "Guayaquil", "p": "noviembre de 2026 (normal: 22,2 mm)", "v": 548.4, "n": "El Universo", "u": "https://www.eluniverso.com/comunidad/ecuador/guayaquil-supera-por-tercer-mes-consecutivo-su-promedio-de-lluvias-analista-del-inamhi-explica-que-se-espera-para-diciembre-nota/"},
+    {"e": "Paraíso, norte", "p": "16/12/2026, preliminar", "v": 72.4, "n": "El Universo", "u": "https://www.eluniverso.com/comunidad/ecuador/guayaquil-supera-por-tercer-mes-consecutivo-su-promedio-de-lluvias-analista-del-inamhi-explica-que-se-espera-para-diciembre-nota/"},
+    {"e": "La Pradera, sur", "p": "16/12/2026, preliminar", "v": 49.7, "n": "El Universo", "u": "https://www.eluniverso.com/comunidad/ecuador/guayaquil-supera-por-tercer-mes-consecutivo-su-promedio-de-lluvias-analista-del-inamhi-explica-que-se-espera-para-diciembre-nota/"}
+   ],
+   "hechos": [
+    {"f": "2026-12-16", "t": "Segura EP cuenta 69 puntos anegados en la ciudad.", "n": "Metro Ecuador", "u": "https://www.metroecuador.com.ec/noticias/2026/12/16/lluvias-afectan-a-69-sectores-de-guayaquil-inamhi-preve-nuevas-precipitaciones-durante-la-noche/"}
+   ]
+  }
+ ]
+}

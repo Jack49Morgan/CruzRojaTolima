@@ -1,0 +1,221 @@
+{
+ "v": "1",
+ "lugares": {
+  "sanvicente": {
+   "antes": {
+    "dir": "sanvicente-2026-11-29",
+    "f": "2026-11-29",
+    "id": "20261129_154452_24_255d",
+    "sat": "PlanetScope",
+    "m": 3,
+    "z": [
+     12,
+     15
+    ],
+    "caja": [
+     -80.432,
+     -0.632,
+     -80.362,
+     -0.562
+    ]
+   },
+   "despues": [
+    {
+     "dir": "sanvicente-2026-12-08",
+     "f": "2026-12-08",
+     "id": "20261208_162401_45_2538",
+     "sat": "PlanetScope",
+     "m": 3,
+     "z": [
+      12,
+      15
+     ],
+     "caja": [
+      -80.432,
+      -0.632,
+      -80.362,
+      -0.562
+     ],
+     "nota": "Se observan el lodo que bajó por las quebradas hasta la zona urbana y muchos deslizamientos nuevos en las laderas.",
+     "mejor": true
+    },
+    {
+     "dir": "sanvicente-2026-12-27",
+     "f": "2026-12-27",
+     "id": "20261227_154705_78_255d",
+     "sat": "PlanetScope",
+     "m": 3,
+     "z": [
+      12,
+      15
+     ],
+     "caja": [
+      -80.432,
+      -0.632,
+      -80.362,
+      -0.562
+     ],
+     "nota": "Imagen de calidad de prueba, según Planet. Se corrigió su posición comparándola con la del 8 de diciembre."
+    }
+   ]
+  },
+  "tumbes": {
+   "antes": {
+    "dir": "tumbes-2026-09-12",
+    "f": "2026-09-12",
+    "id": "20260912_162024_95_254a",
+    "sat": "PlanetScope",
+    "m": 3,
+    "z": [
+     12,
+     15
+    ],
+    "caja": [
+     -80.495,
+     -3.606,
+     -80.415,
+     -3.536
+    ],
+    "nota": "La imagen anterior es de la época seca: parte del cambio de color de la vegetación se debe a las lluvias y no a la inundación."
+   },
+   "despues": [
+    {
+     "dir": "tumbes-2026-12-06",
+     "f": "2026-12-06",
+     "id": "20261206_201910_ssc8_u0001",
+     "sat": "SkySat",
+     "m": 0.8,
+     "z": [
+      12,
+      16
+     ],
+     "caja": [
+      -80.495,
+      -3.606,
+      -80.415,
+      -3.536
+     ],
+     "nota": "Las zonas de color café claro junto al río corresponden probablemente a agua con lodo o a sedimentos que dejó la creciente. La imagen sola no permite confirmarlo.",
+     "mejor": true
+    },
+    {
+     "dir": "tumbes-2026-12-20",
+     "f": "2026-12-20",
+     "id": "20261220_202515_ssc6_u0001",
+     "sat": "SkySat",
+     "m": 0.8,
+     "z": [
+      12,
+      16
+     ],
+     "caja": [
+      -80.495,
+      -3.606,
+      -80.415,
+      -3.536
+     ],
+     "nota": "La imagen cubre solo una parte de la zona."
+    },
+    {
+     "dir": "tumbes-2026-12-27",
+     "f": "2026-12-27",
+     "id": "20261227_160136_89_300c",
+     "sat": "Pelican",
+     "m": 0.6,
+     "z": [
+      12,
+      16
+     ],
+     "caja": [
+      -80.495,
+      -3.606,
+      -80.415,
+      -3.536
+     ],
+     "nota": "Las zonas de color café claro junto al río corresponden probablemente a agua con lodo o a sedimentos que dejó la creciente. La imagen sola no permite confirmarlo."
+    }
+   ]
+  },
+  "huaquillas": {
+   "antes": {
+    "dir": "huaquillas-2026-07-08",
+    "f": "2026-07-08",
+    "id": "20260708_163444_90_251b",
+    "sat": "PlanetScope",
+    "m": 3,
+    "z": [
+     12,
+     15
+    ],
+    "caja": [
+     -80.277,
+     -3.512,
+     -80.197,
+     -3.455
+    ],
+    "nota": "La imagen anterior tiene nubes al sur y es de la época seca."
+   },
+   "despues": [
+    {
+     "dir": "huaquillas-2026-12-06",
+     "f": "2026-12-06",
+     "id": "20261206_201837_ssc7_u0001",
+     "sat": "SkySat",
+     "m": 0.8,
+     "z": [
+      12,
+      16
+     ],
+     "caja": [
+      -80.277,
+      -3.512,
+      -80.197,
+      -3.455
+     ],
+     "nota": "El cambio más claro es el río Zarumilla, más ancho y con sedimentos. No se observan barrios inundados ese día.",
+     "mejor": true
+    }
+   ]
+  },
+  "guayaquil": {
+   "antes": {
+    "dir": "guayaquil-2026-06-15",
+    "f": "2026-06-15",
+    "id": "20260615_161752_45_252b",
+    "sat": "PlanetScope",
+    "m": 3,
+    "z": [
+     12,
+     15
+    ],
+    "caja": [
+     -79.97,
+     -2.238,
+     -79.892,
+     -2.155
+    ]
+   },
+   "despues": [
+    {
+     "dir": "guayaquil-2026-12-21",
+     "f": "2026-12-21",
+     "id": "20261221_165550_58_3009",
+     "sat": "Pelican",
+     "m": 0.6,
+     "z": [
+      12,
+      16
+     ],
+     "caja": [
+      -79.97,
+      -2.238,
+      -79.892,
+      -2.155
+     ],
+     "nota": "En esta imagen, tomada cinco días después, no se observan calles inundadas. Sirve como registro del estado de la ciudad ese día.",
+     "mejor": true
+    }
+   ]
+  }
+ }
+}

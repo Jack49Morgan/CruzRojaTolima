@@ -4,15 +4,15 @@
 <meta charset="utf-8">
 <meta name="copyright" content="© 2026 Cruz Roja Colombiana, Seccional Tolima. Todos los derechos reservados.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Situación Colombia · SAT Tolima</title>
+<title>Situación Colombia / América Latina · SAT Tolima</title>
 <meta name="theme-color" content="#c8102e">
 <meta name="robots" content="noindex">
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<script src="acceso.js?v=5" data-pagina="situacion" data-nombre="🇨🇴 Situación Colombia"></script>
+<script src="acceso.js?v=5" data-pagina="situacion" data-nombre="🌎 Situación Colombia / América Latina"></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@500;600;700&display=swap">
 <link rel="stylesheet" href="vendor/maplibre-gl-5.24.1/maplibre-gl.css">
-<!-- 🇨🇴 Situación Colombia (Jack 2026-12-27): what is happening, or happened, in any departamento, from published data. Code and sources: situacion.js -->
+<!-- 🌎 Situación Colombia / América Latina (Jack 2026-12-27): what is happening, or happened, in any departamento, from published data. Code and sources: situacion.js; before and after outside Colombia: antes-despues.js -->
 <style>
 :root{--navy:#0b2a5b;--fg:#17221f;--muted:#56645f;--line:#d6dcda;--bg:#f4f6f5;--panel:#fff;--azul:#2a63b0;--roja:#c62828;--naranja:#e07b00;--amarilla:#e8c100;--sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--cond:"IBM Plex Sans Condensed",var(--sans);color-scheme:light}
 *{box-sizing:border-box}[hidden]{display:none!important}
@@ -67,11 +67,22 @@ tr.g td{padding:2px 0 12px;border-bottom:1px solid var(--line);text-align:left}
 .dias{position:absolute;left:8px;right:8px;bottom:0;height:14px;font-size:11.5px;color:var(--muted)}.dias span{position:absolute;transform:translateX(-50%);white-space:nowrap}
 #carga{position:absolute;z-index:5;left:50%;bottom:14px;transform:translateX(-50%);background:#17221fee;color:#fff;border-radius:9px;padding:7px 13px;font-size:13.5px;max-width:92%;text-align:center}
 dialog{border:0;border-radius:14px;padding:18px 20px;width:min(480px,calc(100vw - 24px));color:var(--fg)}dialog::backdrop{background:#0008}dialog h2{margin:0 0 10px;font-size:18px}dialog label{display:block;font-weight:600;margin:10px 0 3px}dialog select,dialog input[type=text]{width:100%}.dos{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pie{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.chips .b{padding:4px 10px;font-size:13px}
+/* before and after (antes-despues.js) */
+#ad{display:none}.fuera #ad{display:flex;flex:1;min-height:0}.fuera .cuerpo,.fuera #imp,.fuera #resumir,.fuera .elige .de{display:none}
+.ad-vista{flex:1;min-width:0;display:flex;flex-direction:column}.ad-barra{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line)}.ad-grupo{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.ad-grupo:empty{display:none}.ad-grupo span{font-size:13px;color:var(--muted)}.ad-barra .b[aria-pressed=true]{background:var(--navy);border-color:var(--navy);color:#fff}#ad-full{margin-left:auto}
+.ad-mapa{position:relative;flex:1;min-height:0;overflow:hidden;background:#dde5ea}#ad-a,#ad-b{position:absolute;inset:0}#ad-a .maplibregl-control-container{display:none}
+#ad-asa{position:absolute;z-index:3;top:0;bottom:0;width:48px;margin-left:-24px;cursor:ew-resize;touch-action:none;outline-offset:-4px}#ad-asa::before{content:"";position:absolute;left:22.5px;top:0;bottom:0;width:3px;background:#fff;box-shadow:0 0 4px #000a}
+.ad-bola{position:absolute;left:2px;top:50%;width:44px;height:44px;margin-top:-22px;border-radius:50%;background:#fff;color:var(--navy);box-shadow:0 1px 6px #0008;display:grid;place-items:center;font-size:15px;letter-spacing:-1px;user-select:none}
+.ad-t{position:absolute;top:10px;background:#fffffff0;color:var(--navy);border-radius:7px;padding:4px 9px;font-size:13px;line-height:1.2;white-space:nowrap;pointer-events:none;user-select:none;box-shadow:0 1px 4px #0005}.ad-t i{font-style:normal;display:block;color:var(--fg)}.ad-t:first-child{right:30px;text-align:right}.ad-t:last-child{left:30px}
+#ad-aviso{position:absolute;z-index:4;left:50%;bottom:34px;transform:translateX(-50%);background:#17221fee;color:#fff;border-radius:9px;padding:7px 13px;font-size:13.5px;max-width:92%;text-align:center}
+.ad-datos{width:400px;flex:none;overflow:auto;background:var(--panel);border-left:1px solid var(--line);padding:14px 16px 40px}.ad-datos h2{font-size:19px;line-height:1.25;margin:0}.ad-datos h3{font-size:15px;color:var(--navy);margin:20px 0 5px}.ad-datos p{margin:7px 0}.ad-datos td .sub{display:block}.ad-datos summary{cursor:pointer;color:var(--navy);font-weight:600;padding:5px 0}.ad-graf{position:relative;height:210px}
+#ad.llena{position:fixed;inset:0;z-index:50;background:#fff}#ad.llena .ad-datos{display:none}#ad.llena .ad-barra{padding-top:max(8px,env(safe-area-inset-top))}
 textarea{width:100%;min-height:170px;resize:vertical}
 #impreso{display:none}
 @media (max-width:900px){
   .elige{flex-wrap:wrap;gap:6px;padding:7px 10px}.elige .b{padding:8px 7px;font-size:13px;flex:1 1 auto}.elige select{flex:1 1 60%}.elige .de{display:none}
   body{overflow:auto;height:auto;display:block}.cuerpo{display:block}.mapwrap{flex:none;height:52dvh}#panel{width:auto;border:0}#hoja{overflow:visible;padding-bottom:60px}.tabs{position:sticky;top:0;background:#fff;z-index:6}
+  #ad-full span{display:none}  .fuera #ad{display:block}.ad-mapa{flex:none;height:62dvh}.ad-datos{width:auto;border:0;overflow:visible}.ad-barra{gap:7px;padding:7px 10px}.ad-barra .b{padding:8px 10px;font-size:13px}.fuera #ad.llena{display:flex}#ad.llena .ad-mapa{flex:1;height:auto}
   #capas{width:min(278px,calc(100% - 64px))}#lbase{left:10px;max-width:calc(100% - 80px)}#dock{max-height:calc(100% - 200px)}.lg-l,.irleg .ft{display:none}.scale{gap:0 6px}.tiempo{flex-wrap:wrap;gap:5px 8px}.tiempo .c{flex:1;order:-1}.tiempo .l{flex-basis:100%;order:3}
 }
 @media (pointer:coarse){#capas label{padding:6px 0}.b{padding:9px 12px}}
@@ -80,7 +91,7 @@ textarea{width:100%;min-height:170px;resize:vertical}
 <link rel="stylesheet" href="barra.css?v=2">
 </head>
 <body>
-<header><a href="index.html">← Tablero</a><h1>🇨🇴 Situación Colombia</h1></header>
+<header><a href="index.html">← Tablero</a><h1>🌎 Situación Colombia / América Latina</h1></header>
 <div class="elige"><select id="cual" aria-label="Situación"></select><button type="button" class="b p" id="imp">📥 Importar datos</button><button type="button" class="b" id="nueva">＋ Otra situación</button><button type="button" class="b" id="resumir">📄 Una página</button><span class="de" id="leido"></span></div>
 <div class="cuerpo">
   <div class="mapcol">
@@ -110,6 +121,7 @@ textarea{width:100%;min-height:170px;resize:vertical}
 <script src="vendor/chart.js-4.4.1/chart.umd.min.js"></script>
 <script src="situacion-importar.js?v=1"></script>
 <script src="memoria3d.js?v=1"></script>
-<script src="situacion.js?v=4"></script>
+<script src="antes-despues.js?v=1"></script>
+<script src="situacion.js?v=5"></script>
 </body>
 </html>
