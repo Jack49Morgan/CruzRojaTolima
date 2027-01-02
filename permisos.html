@@ -167,6 +167,7 @@ const PRUEBA = [["simulacion", "Simulación", "🎬 Emergencias reales paso a pa
   ["situacion", "Situación Colombia / América Latina", "🌎 Lluvia, ríos, alertas y reportes de una emergencia en cualquier departamento; imágenes de antes y después en otros países"],
   ["datos", "Visualización de datos", "🎨 Láminas y mapas de lluvia, temperatura y emergencias para descargar en JPG"],
   ["taller", "Cómo se hacen las gráficas", "🐍 Lecciones de Python y diseño de gráficas, en inglés"],
+  ["sitreps", "Sitreps", "📋 Crear, actualizar y descargar los reportes de situación (SITREP) por situación"],
   ["empleo", "Empleo", "💼 Pestaña de vacantes dentro de 📰 Convocatorias (requiere también el permiso Convocatorias). Cada cuenta ve solo su propia búsqueda"],
   ["calor", "Islas de calor", "🌆 Barrios de Ibagué con mayor temperatura superficial y sus causas"], ["vivo", "Ibagué Vivo", "🏙️ La ciudad en 3D"],
   ["ortofotos", "Ortofotos", "📷 Ortofotos de Ibagué y del IGAC, e imágenes de emergencia (Vantor, Planet), en los mapas"]];
@@ -289,7 +290,7 @@ async function main(){
   if (c.error) $("#lc").innerHTML = `<div class="note">No se pudieron leer las cuentas (${esc(c.error.message)}). Vuelva a ejecutar <code>supabase/permisos.sql</code>.</div>`;
   else CUENTAS = (c.data || []).map(x => ({...x, ...Object.fromEntries((x.paginas || []).filter(p => PRUEBA.some(q => q[0] === p)).map(p => [p, true]))}));
   // permisos_en_prueba() = the trial keys known to the SQL that was last run; missing function = an older file, so the newest keys are not there
-  const conoce = k.error ? PRUEBA.map(x => x[0]).filter(x => x !== "taller" && x !== "empleo") : k.data || [];
+  const conoce = k.error ? PRUEBA.map(x => x[0]).filter(x => !["taller", "empleo", "sitreps"].includes(x)) : k.data || [];
   FALTAN = new Set(!c.error && CUENTAS.length && !CUENTAS[0].paginas ? PRUEBA.map(x => x[0]) : PRUEBA.map(x => x[0]).filter(x => !conoce.includes(x)));
   if (FALTAN.size) { $("#viejo").hidden = false;
     $("#viejo").innerHTML = `Falta volver a ejecutar <code>supabase/permisos.sql</code> en Supabase › SQL Editor. Mientras tanto no se pueden asignar: <b>${PRUEBA.filter(x => FALTAN.has(x[0])).map(x => esc(x[1])).join(", ")}</b>. Solo son visibles para el administrador principal.`; }
